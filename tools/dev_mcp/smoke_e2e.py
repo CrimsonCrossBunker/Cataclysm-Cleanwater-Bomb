@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live 11-tool MCP stdio end-to-end smoke test against ./cataclysm."""
+"""Live 12-tool MCP stdio end-to-end smoke test against ./cataclysm."""
 
 from __future__ import annotations
 
@@ -113,9 +113,9 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
 
         tools_list = client.rpc("tools/list")
         tool_names = [t["name"] for t in tools_list["tools"]]
-        if len(tool_names) != 11:
-            raise AssertionError(f"Expected 11 MCP tools, got {tool_names}")
-        print(f"[1/11] tools/list ok: {len(tool_names)} tools")
+        if len(tool_names) != 12 or "ccb_controller" not in tool_names:
+            raise AssertionError(f"Expected 12 MCP tools including ccb_controller, got {tool_names}")
+        print(f"[1/12] tools/list ok: {len(tool_names)} tools")
 
         t0 = time.time()
         launch = client.call_tool(
@@ -129,16 +129,16 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             },
         )
         info_path = launch["info_path"]
-        print(f"[2/11] ccb_launch ok in {time.time() - t0:.2f}s ({launch['host']}:{launch['port']})")
+        print(f"[2/12] ccb_launch ok in {time.time() - t0:.2f}s ({launch['host']}:{launch['port']})")
 
         conn = client.call_tool("ccb_connect", {"info_path": info_path})
         if not conn.get("ok"):
             raise AssertionError(f"ccb_connect failed: {conn}")
-        print("[3/11] ccb_connect ok")
+        print("[3/12] ccb_connect ok")
 
         screen = client.call_tool("ccb_screen_text", {})
         non_empty = [line for line in screen["lines"] if line.strip()]
-        print(f"[4/11] initial ccb_screen_text ok ({len(non_empty)} lines)")
+        print(f"[4/12] initial ccb_screen_text ok ({len(non_empty)} lines)")
 
         joined = "\n".join(non_empty)
         if "Lua" in joined or "Enter" in joined or "Space" in joined or "MOTD" not in joined:
@@ -149,15 +149,15 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         st = client.call_tool("ccb_status", {})
         if not st.get("in_world"):
             raise AssertionError(f"Failed to enter world: status={st}, nav={nav}")
-        print(f"[5/11] entered world (settled={nav['settled']}, turn={st.get('turn')})")
+        print(f"[5/12] entered world (settled={nav['settled']}, turn={st.get('turn')})")
 
         snap1 = client.call_tool("ccb_snapshot", {"radius": 8})
-        print(f"[6/11] ccb_snapshot ok (pos={snap1['player']['pos_bub']})")
+        print(f"[6/12] ccb_snapshot ok (pos={snap1['player']['pos_bub']})")
 
         step = client.call_tool("ccb_send_keys", {"keys": ["."], "wait_ms": 5000})
         if not step.get("settled"):
             raise AssertionError(f"Turn advance did not settle: {step}")
-        print("[7/11] advance turn ok")
+        print("[7/12] advance turn ok")
 
         assert client.call_tool("ccb_debug_action", {"action": "give_item", "item_id": "crowbar", "count": 1})["ok"]
         assert client.call_tool(
@@ -179,22 +179,71 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         assert client.call_tool("ccb_debug_action", {"action": "set_trait", "trait_id": "FASTHEALER", "enabled": True})["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "heal_all"})["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "quicksave"})["ok"]
-        print("[8/11] all 8 debug_action subcommands ok")
+        print("[8/12] all debug_action subcommands ok")
 
         lua_res = client.call_tool("ccb_eval_lua", {"code": "return 6 * 7"})
         if not lua_res.get("ok") or "42" not in lua_res.get("output", ""):
             raise AssertionError(f"Unexpected ccb_eval_lua result: {lua_res}")
-        print("[9/11] ccb_eval_lua ok")
+        print("[9/12] ccb_eval_lua ok")
 
         rel_res = client.call_tool("ccb_reload_lua", {})
         if not rel_res.get("ok"):
             raise AssertionError(f"Unexpected ccb_reload_lua result: {rel_res}")
-        print("[10/11] ccb_reload_lua ok")
+        print("[10/12] ccb_reload_lua ok")
+
+        ctrl0 = client.call_tool("ccb_controller", {"action": "status"})
+        if not ctrl0.get("ok") or ctrl0.get("mode") != "attached_actor" or ctrl0.get("primary_actor", -1) <= 0:
+            raise AssertionError(f"Unexpected initial controller status: {ctrl0}")
+        primary_id = ctrl0["primary_actor"]
+        if ctrl0.get("attached_actor") != primary_id or ctrl0.get("pending_prompts") != []:
+            raise AssertionError(f"Expected primary actor attached with no prompts: {ctrl0}")
+
+        zeus = client.call_tool(
+            "ccb_controller",
+            {"action": "release_zeus", "dx": 3, "dy": -2, "dz": 0, "view_radius": 32},
+        )
+        if zeus.get("mode") != "zeus_observer" or zeus.get("view_radius") != 32:
+            raise AssertionError(f"Unexpected release_zeus result: {zeus}")
+        if zeus["observer_pos"]["x"] != ctrl0["view_center"]["x"] + 3 or zeus["observer_pos"]["y"] != ctrl0["view_center"]["y"] - 2:
+            raise AssertionError(f"Unexpected observer_pos after release_zeus: {zeus}")
+
+        moved = client.call_tool(
+            "ccb_controller",
+            {"action": "move_observer", "dx": 4, "dy": 5, "dz": 0, "view_radius": 24},
+        )
+        if moved.get("mode") != "zeus_observer" or moved.get("view_radius") != 24:
+            raise AssertionError(f"Unexpected move_observer result: {moved}")
+        if moved["observer_pos"]["x"] != zeus["observer_pos"]["x"] + 4 or moved["observer_pos"]["y"] != zeus["observer_pos"]["y"] + 5:
+            raise AssertionError(f"Unexpected observer_pos after move_observer: {moved}")
+
+        npc_spawn = client.call_tool(
+            "ccb_debug_action",
+            {"action": "spawn_npc", "npc_id": "bandit", "dx": 2, "dy": 0, "radius": 6},
+        )
+        npc_id = npc_spawn.get("actor_id", -1)
+        if not npc_spawn.get("ok") or npc_id <= 0 or npc_id == primary_id:
+            raise AssertionError(f"Unexpected spawn_npc result: {npc_spawn}")
+
+        listed = client.call_tool("ccb_controller", {"action": "list_actors", "radius": 24})
+        actors = listed.get("actors", [])
+        if not any(a["handle"] == npc_id and not a["is_player_avatar"] and a["alive"] for a in actors):
+            raise AssertionError(f"Spawned NPC {npc_id} missing from list_actors: {actors}")
+        if not any(a["handle"] == primary_id and a["is_player_avatar"] for a in actors):
+            raise AssertionError(f"Primary avatar {primary_id} missing from list_actors: {actors}")
+
+        possessed = client.call_tool("ccb_controller", {"action": "possess_actor", "actor_id": npc_id})
+        if possessed.get("mode") != "attached_actor" or possessed.get("attached_actor") != npc_id:
+            raise AssertionError(f"Unexpected possess_actor result: {possessed}")
+
+        restored = client.call_tool("ccb_controller", {"action": "restore_primary"})
+        if restored.get("mode") != "attached_actor" or restored.get("attached_actor") != primary_id:
+            raise AssertionError(f"Unexpected restore_primary result: {restored}")
+        print("[11/12] ccb_controller roundtrip ok")
 
         errs = client.call_tool("ccb_drain_errors", {})
         if errs.get("total_debugmsg_count", -1) != 0 or errs.get("count", -1) != 0:
             raise AssertionError(f"Unexpected debugmsg errors: {errs}")
-        print("[11/11] ccb_drain_errors ok (0 errors)")
+        print("[12/12] ccb_drain_errors ok (0 errors)")
 
         stopped = client.call_tool("ccb_stop", {})
         if not stopped.get("ok"):
@@ -210,7 +259,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run live 11-tool CCB MCP smoke test.")
+    parser = argparse.ArgumentParser(description="Run live 12-tool CCB MCP smoke test.")
     parser.add_argument("--binary", type=Path, default=resolve_default_binary())
     parser.add_argument("--server", type=Path, default=DEFAULT_SERVER)
     parser.add_argument("--timeout-sec", type=float, default=30.0)

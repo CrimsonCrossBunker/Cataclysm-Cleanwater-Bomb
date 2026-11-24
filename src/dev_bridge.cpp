@@ -36,6 +36,7 @@
 #include "catacharset.h"
 #include "character.h"
 #include "coordinates.h"
+#include "core/arch_layer.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
@@ -57,6 +58,9 @@
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "protocol/commands.h"
+#include "protocol/handles.h"
+#include "session/live_world_adapter.h"
 #include "type_id.h"
 #include "ui_manager.h"
 #include "units.h"
@@ -737,6 +741,40 @@ std::string handle_debug_action( const JsonObject &params )
         }
         js.member( "monster_id", mon_id_str );
         write_point_obj( js, "pos_bub", placed->pos_bub( here ) );
+    } else if( action == "spawn_npc" ) {
+        const std::string npc_id_str = params.get_string( "npc_id", "bandit" );
+        const npc_template_id tid( npc_id_str );
+        if( npc_id_str.empty() || !tid.is_valid() ) {
+            throw std::runtime_error( "Invalid npc_id: " + npc_id_str );
+        }
+        const int dx = params.get_int( "dx", 2 );
+        const int dy = params.get_int( "dy", 0 );
+        const int dz = params.get_int( "dz", 0 );
+        const int radius = std::clamp( params.get_int( "radius", 4 ), 0, 10 );
+        const tripoint_bub_ms target = you.pos_bub() + tripoint( dx, dy, dz );
+        tripoint_bub_ms spawn_point;
+        bool found = g->find_nearby_spawn_point( target, 0, radius, spawn_point, false, false, false );
+        if( !found ) {
+            found = g->find_nearby_spawn_point( you.pos_bub(), 1, std::max( radius, 6 ),
+                                                spawn_point, false, false, false );
+        }
+        if( !found ) {
+            throw std::runtime_error( "Failed to find valid NPC spawn position" );
+        }
+        std::string unique_id;
+        std::vector<trait_id> traits;
+        if( !g->spawn_npc( spawn_point, tid, unique_id, traits, std::nullopt ) ) {
+            throw std::runtime_error( "Failed to spawn NPC: " + npc_id_str );
+        }
+        npc *placed = get_creature_tracker().creature_at<npc>( spawn_point, true );
+        if( placed == nullptr || !placed->getID().is_valid() ) {
+            throw std::runtime_error( "Spawned NPC unavailable in creature tracker" );
+        }
+        js.member( "npc_id", npc_id_str );
+        js.member( "actor_id", static_cast<std::int64_t>( placed->getID().get_value() ) );
+        js.member( "name", placed->name );
+        write_point_obj( js, "pos_bub", placed->pos_bub( here ) );
+        write_point_obj( js, "pos_abs", placed->pos_abs() );
     } else if( action == "clear_monsters" ) {
         const int radius = std::clamp( params.get_int( "radius", 20 ), 1, 120 );
         const tripoint_bub_ms center = you.pos_bub();
@@ -781,6 +819,163 @@ std::string handle_debug_action( const JsonObject &params )
         g->uquit = QUIT_NOSAVED;
     } else {
         throw std::runtime_error( "Unknown debug_action: " + action );
+    }
+
+    js.end_object();
+    return os.str();
+}
+
+void write_world_coord( JsonOut &js, const std::string &name,
+                        const ccb::protocol::world_coord &p )
+{
+    js.member( name );
+    js.start_object();
+    js.member( "x", p.x );
+    js.member( "y", p.y );
+    js.member( "z", p.z );
+    js.end_object();
+}
+
+void write_controller_state( JsonOut &js,
+                             const ccb::sim::session_controller &ctrl,
+                             const ccb::session::live_world_adapter &world )
+{
+    const ccb::sim::controller_state &st = ctrl.state();
+    js.member( "ok", true );
+    js.member( "mode",
+               st.mode() == ccb::protocol::controller_mode::zeus_observer
+               ? "zeus_observer"
+               : "attached_actor" );
+    js.member( "attached_actor", st.attached_actor().value );
+    js.member( "primary_actor", ctrl.primary_actor().value );
+    write_world_coord( js, "observer_pos", st.observer_position() );
+    write_world_coord( js, "view_center", ctrl.effective_view_center( world ) );
+    js.member( "view_radius", ctrl.effective_view_radius() );
+    js.member( "pending_prompts" );
+    js.start_array();
+    for( const ccb::protocol::prompt_request &pr : ctrl.prompts().pending() ) {
+        js.start_object();
+        js.member( "prompt_id", pr.prompt_id );
+        js.member( "title", pr.title );
+        js.member( "message", pr.message );
+        js.end_object();
+    }
+    js.end_array();
+}
+
+ccb::protocol::world_coord resolve_target_coord( const JsonObject &params,
+        const ccb::protocol::world_coord &base )
+{
+    if( params.has_member( "x" ) || params.has_member( "y" ) || params.has_member( "z" ) ) {
+        return ccb::protocol::world_coord{
+            params.get_int( "x", base.x ),
+            params.get_int( "y", base.y ),
+            params.get_int( "z", base.z )
+        };
+    }
+    return ccb::protocol::world_coord{
+        base.x + params.get_int( "dx", 0 ),
+        base.y + params.get_int( "dy", 0 ),
+        base.z + params.get_int( "dz", 0 )
+    };
+}
+
+std::string handle_controller( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "controller requires an active in-world game session" );
+    }
+    const std::string action = params.get_string( "action", "status" );
+    if( action.empty() ) {
+        throw std::runtime_error( "controller requires non-empty 'action'" );
+    }
+
+    ccb::session::live_world_adapter world;
+    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
+    ccb::session::sync_active_controller_with_world( world );
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+
+    if( action == "status" ) {
+        js.member( "action", action );
+        write_controller_state( js, ctrl, world );
+    } else if( action == "list_actors" ) {
+        const int radius = std::clamp( params.get_int( "radius", 24 ), 1, 120 );
+        const ccb::protocol::world_coord origin = ctrl.effective_view_center( world );
+        const std::vector<ccb::sim::actor_summary> actors = world.list_actors_near( origin, radius );
+        js.member( "ok", true );
+        js.member( "action", action );
+        write_world_coord( js, "origin", origin );
+        js.member( "radius", radius );
+        js.member( "actors" );
+        js.start_array();
+        for( const ccb::sim::actor_summary &actor : actors ) {
+            js.start_object();
+            js.member( "handle", actor.handle.value );
+            js.member( "name", actor.name );
+            write_world_coord( js, "pos", actor.pos );
+            js.member( "is_player_avatar", actor.is_player_avatar );
+            js.member( "alive", actor.alive );
+            js.end_object();
+        }
+        js.end_array();
+    } else if( action == "release_zeus" ) {
+        const ccb::protocol::world_coord origin =
+            resolve_target_coord( params, ctrl.effective_view_center( world ) );
+        const int view_radius = params.get_int( "view_radius", ctrl.effective_view_radius() );
+        ccb::protocol::control_command_envelope env;
+        env.sequence = ctrl.state().last_sequence() + 1;
+        env.authority = ccb::protocol::command_authority::dev_mcp;
+        env.payload = ccb::protocol::release_actor_cmd{ origin, view_radius };
+        const ccb::core::status res = ctrl.apply( env, world );
+        if( !res.ok() ) {
+            throw std::runtime_error( res.message );
+        }
+        js.member( "action", action );
+        write_controller_state( js, ctrl, world );
+    } else if( action == "move_observer" ) {
+        const ccb::protocol::world_coord dest =
+            resolve_target_coord( params, ctrl.state().observer_position() );
+        const int view_radius = params.get_int( "view_radius", ctrl.effective_view_radius() );
+        ccb::protocol::control_command_envelope env;
+        env.sequence = ctrl.state().last_sequence() + 1;
+        env.authority = ccb::protocol::command_authority::dev_mcp;
+        env.payload = ccb::protocol::move_observer_cmd{ dest, view_radius };
+        const ccb::core::status res = ctrl.apply( env, world );
+        if( !res.ok() ) {
+            throw std::runtime_error( res.message );
+        }
+        js.member( "action", action );
+        write_controller_state( js, ctrl, world );
+    } else if( action == "possess_actor" ) {
+        if( !params.has_member( "actor_id" ) || !params.has_int( "actor_id" ) ) {
+            throw std::runtime_error( "possess_actor requires integer 'actor_id'" );
+        }
+        const std::int64_t actor_id = params.get_int64( "actor_id" );
+        ccb::protocol::control_command_envelope env;
+        env.sequence = ctrl.state().last_sequence() + 1;
+        env.authority = ccb::protocol::command_authority::dev_mcp;
+        env.payload = ccb::protocol::possess_actor_cmd{ ccb::protocol::actor_handle{ actor_id } };
+        const ccb::core::status res = ctrl.apply( env, world );
+        if( !res.ok() ) {
+            throw std::runtime_error( res.message );
+        }
+        js.member( "action", action );
+        write_controller_state( js, ctrl, world );
+    } else if( action == "restore_primary" ) {
+        const ccb::core::status res = ctrl.restore_primary(
+                                          ctrl.state().last_sequence() + 1,
+                                          ccb::protocol::command_authority::dev_mcp,
+                                          world );
+        if( !res.ok() ) {
+            throw std::runtime_error( res.message );
+        }
+        js.member( "action", action );
+        write_controller_state( js, ctrl, world );
+    } else {
+        throw std::runtime_error( "Unknown controller action: " + action );
     }
 
     js.end_object();
@@ -851,6 +1046,8 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
             result_json = handle_screen_text();
         } else if( cmd->method == "debug_action" ) {
             result_json = handle_debug_action( params );
+        } else if( cmd->method == "controller" ) {
+            result_json = handle_controller( params );
         } else {
             cmd->response_promise.set_value(
                 json_rpc_error( cmd->rpc_id_json, -32601, "Unknown method: " + cmd->method ) );
@@ -1252,7 +1449,10 @@ input_event wait_for_headless_input( const int timeout_ms )
 
 void set_in_world( const bool active )
 {
-    state().in_world.store( active, std::memory_order_release );
+    const bool prev = state().in_world.exchange( active, std::memory_order_acq_rel );
+    if( !active || !prev ) {
+        ccb::session::reset_active_controller();
+    }
 }
 
 } // namespace dev_bridge
