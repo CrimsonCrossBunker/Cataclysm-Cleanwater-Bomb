@@ -263,6 +263,10 @@ void character_content_transaction::impl::validate_spells_and_missions(
         [&staged_species]( const std::string & id ) {
             return staged_species( id ) || species_id( id ).is_valid();
         } );
+        const auto body_part_exists = [&index]( const std::string & id ) {
+            return index_defines( index.defines_body_part, id ) ||
+                   bodypart_str_id( id ).is_valid();
+        };
         validate_spell_string_list(
             definition.affected_bodyparts, "affected body part", body_part_exists );
         const auto spell_exists = [&staged_spell_id]( const std::string & id ) {

@@ -17,7 +17,7 @@ struct quality_requirement_definition {
 
 
 std::vector<quality_requirement_definition> read_quality_alternatives(
-    const sol::table &choices, const std::string &description );
+    const sol::table &choices, std::string_view description );
 
 struct component_requirement {
     std::string id;

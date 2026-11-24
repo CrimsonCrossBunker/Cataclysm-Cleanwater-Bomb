@@ -277,7 +277,8 @@ void character_content_transaction::impl::validate_professions_and_widgets(
         for( const std::string &mission : definition.missions ) {
             require_valid_id( mission, "profession mission" );
             if( !unique.insert( mission ).second ||
-                ( check_engine_state && !defines_mission_definition( mission ) &&
+                ( check_engine_state &&
+                  !registration_id_exists( pimpl_->mission_definitions, mission ) &&
                   !mission_type_id( mission ).is_valid() ) ) {
                 throw std::runtime_error( "profession '" + definition.id +
                                           "' has an unknown or duplicate mission '" + mission + "'" );
