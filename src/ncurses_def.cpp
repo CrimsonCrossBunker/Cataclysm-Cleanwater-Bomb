@@ -6,6 +6,7 @@
 // defines that clash with the constants defined in input.h (e.g. KEY_UP).
 #include "input.h"
 #include "input_replay.h"
+#include "dev_bridge.h"
 #include "point.h"
 #include "translations.h"
 #include "cata_imgui.h"
@@ -25,6 +26,7 @@
     #include <curses.h>
 #endif
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -444,14 +446,33 @@ input_event input_manager::get_input_event( const keyboard_mode /*preferred_keyb
         // input should be skipped in caller's code
         throw std::runtime_error( "input_manager::get_input_event called in test mode" );
     }
+    if( dev_bridge::is_active() ) {
+        dev_bridge::on_wait_poll_boundary();
+        dev_bridge::pump_main_thread();
+        input_event injected;
+        if( dev_bridge::try_pop_injected_key( injected ) ) {
+            previously_pressed_key = injected.get_first_input();
+            input_replay::on_record( injected );
+            return injected;
+        }
+    }
 
     int key = ERR;
     input_event rval;
+    bool bridge_retry = false;
     do {
+        bridge_retry = false;
         previously_pressed_key = 0;
         // flush any output
         catacurses::doupdate();
+        const bool bridge_poll = dev_bridge::is_active() && input_timeout < 0;
+        if( bridge_poll ) {
+            timeout( 25 );
+        }
         key = getch();
+        if( bridge_poll ) {
+            timeout( input_timeout );
+        }
         if( key != ERR ) {
             int newch;
             // Clear the buffer of characters that match the one we're going to act on.
@@ -468,6 +489,20 @@ input_event input_manager::get_input_event( const keyboard_mode /*preferred_keyb
         }
         rval = input_event();
         if( key == ERR ) {
+            if( dev_bridge::is_active() ) {
+                dev_bridge::on_wait_poll_boundary();
+                dev_bridge::pump_main_thread();
+                input_event injected;
+                if( dev_bridge::try_pop_injected_key( injected ) ) {
+                    previously_pressed_key = injected.get_first_input();
+                    input_replay::on_record( injected );
+                    return injected;
+                }
+                if( bridge_poll ) {
+                    bridge_retry = true;
+                    continue;
+                }
+            }
             if( input_timeout > 0 ) {
                 rval.type = input_event_t::timeout;
             } else {
@@ -546,7 +581,7 @@ input_event input_manager::get_input_event( const keyboard_mode /*preferred_keyb
             rval.add_input( key );
         }
         imclient->process_input( &rval );
-    } while( key == KEY_RESIZE );
+    } while( key == KEY_RESIZE || bridge_retry );
 
     input_replay::on_record( rval );
     return rval;
@@ -657,6 +692,55 @@ void set_title( const std::string & )
 {
     // curses does not seem to have a portable way of setting the window title.
 }
+
+namespace dev_bridge
+{
+std::vector<std::string> capture_curses_screen_text()
+{
+    std::vector<std::string> lines;
+    ::WINDOW *const w = ::curscr != nullptr ? ::curscr : catacurses::stdscr.get<::WINDOW>();
+    if( w == nullptr ) {
+        return lines;
+    }
+    int rows = 0;
+    int cols = 0;
+    getmaxyx( w, rows, cols );
+    if( rows <= 0 || cols <= 0 ) {
+        return lines;
+    }
+    lines.reserve( static_cast<size_t>( rows ) );
+    for( int y = 0; y < rows; ++y ) {
+        std::string row;
+        for( int x = 0; x < cols; ++x ) {
+#if defined(NCURSES_WIDECHAR)
+            cchar_t cch{};
+            if( ::mvwin_wch( w, y, x, &cch ) == OK ) {
+                std::array<wchar_t, 16> wbuf{};
+                attr_t attrs = 0;
+                short pair = 0;
+                if( ::getcchar( &cch, wbuf.data(), &attrs, &pair, nullptr ) == OK ) {
+                    for( const wchar_t wc : wbuf ) {
+                        if( wc == L'\0' ) {
+                            break;
+                        }
+                        row += utf32_to_utf8( static_cast<uint32_t>( wc ) );
+                    }
+                    continue;
+                }
+            }
+#endif
+            const chtype ch = ::mvwinch( w, y, x );
+            const unsigned int byte = static_cast<unsigned int>( ch & A_CHARTEXT );
+            row.push_back( byte >= 32 && byte < 127 ? static_cast<char>( byte ) : ' ' );
+        }
+        while( !row.empty() && row.back() == ' ' ) {
+            row.pop_back();
+        }
+        lines.push_back( std::move( row ) );
+    }
+    return lines;
+}
+} // namespace dev_bridge
 
 #pragma GCC diagnostic pop
 #endif
