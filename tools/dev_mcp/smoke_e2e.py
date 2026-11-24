@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live 12-tool MCP stdio end-to-end smoke test against ./cataclysm."""
+"""Live 13-tool MCP stdio end-to-end smoke test against ./cataclysm."""
 
 from __future__ import annotations
 
@@ -113,9 +113,11 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
 
         tools_list = client.rpc("tools/list")
         tool_names = [t["name"] for t in tools_list["tools"]]
-        if len(tool_names) != 12 or "ccb_controller" not in tool_names:
-            raise AssertionError(f"Expected 12 MCP tools including ccb_controller, got {tool_names}")
-        print(f"[1/12] tools/list ok: {len(tool_names)} tools")
+        if len(tool_names) != 13 or "ccb_controller" not in tool_names or "ccb_play_command" not in tool_names:
+            raise AssertionError(
+                f"Expected 13 MCP tools including ccb_controller and ccb_play_command, got {tool_names}"
+            )
+        print(f"[1/13] tools/list ok: {len(tool_names)} tools")
 
         t0 = time.time()
         launch = client.call_tool(
@@ -129,16 +131,16 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             },
         )
         info_path = launch["info_path"]
-        print(f"[2/12] ccb_launch ok in {time.time() - t0:.2f}s ({launch['host']}:{launch['port']})")
+        print(f"[2/13] ccb_launch ok in {time.time() - t0:.2f}s ({launch['host']}:{launch['port']})")
 
         conn = client.call_tool("ccb_connect", {"info_path": info_path})
         if not conn.get("ok"):
             raise AssertionError(f"ccb_connect failed: {conn}")
-        print("[3/12] ccb_connect ok")
+        print("[3/13] ccb_connect ok")
 
         screen = client.call_tool("ccb_screen_text", {})
         non_empty = [line for line in screen["lines"] if line.strip()]
-        print(f"[4/12] initial ccb_screen_text ok ({len(non_empty)} lines)")
+        print(f"[4/13] initial ccb_screen_text ok ({len(non_empty)} lines)")
 
         joined = "\n".join(non_empty)
         if "Lua" in joined or "Enter" in joined or "Space" in joined or "MOTD" not in joined:
@@ -149,15 +151,15 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         st = client.call_tool("ccb_status", {})
         if not st.get("in_world"):
             raise AssertionError(f"Failed to enter world: status={st}, nav={nav}")
-        print(f"[5/12] entered world (settled={nav['settled']}, turn={st.get('turn')})")
+        print(f"[5/13] entered world (settled={nav['settled']}, turn={st.get('turn')})")
 
         snap1 = client.call_tool("ccb_snapshot", {"radius": 8})
-        print(f"[6/12] ccb_snapshot ok (pos={snap1['player']['pos_bub']})")
+        print(f"[6/13] ccb_snapshot ok (pos={snap1['player']['pos_bub']})")
 
         step = client.call_tool("ccb_send_keys", {"keys": ["."], "wait_ms": 5000})
         if not step.get("settled"):
             raise AssertionError(f"Turn advance did not settle: {step}")
-        print("[7/12] advance turn ok")
+        print("[7/13] advance turn ok")
 
         assert client.call_tool("ccb_debug_action", {"action": "give_item", "item_id": "crowbar", "count": 1})["ok"]
         assert client.call_tool(
@@ -179,17 +181,17 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         assert client.call_tool("ccb_debug_action", {"action": "set_trait", "trait_id": "FASTHEALER", "enabled": True})["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "heal_all"})["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "quicksave"})["ok"]
-        print("[8/12] all debug_action subcommands ok")
+        print("[8/13] all debug_action subcommands ok")
 
         lua_res = client.call_tool("ccb_eval_lua", {"code": "return 6 * 7"})
         if not lua_res.get("ok") or "42" not in lua_res.get("output", ""):
             raise AssertionError(f"Unexpected ccb_eval_lua result: {lua_res}")
-        print("[9/12] ccb_eval_lua ok")
+        print("[9/13] ccb_eval_lua ok")
 
         rel_res = client.call_tool("ccb_reload_lua", {})
         if not rel_res.get("ok"):
             raise AssertionError(f"Unexpected ccb_reload_lua result: {rel_res}")
-        print("[10/12] ccb_reload_lua ok")
+        print("[10/13] ccb_reload_lua ok")
 
         ctrl0 = client.call_tool("ccb_controller", {"action": "status"})
         if not ctrl0.get("ok") or ctrl0.get("mode") != "attached_actor" or ctrl0.get("primary_actor", -1) <= 0:
@@ -238,12 +240,61 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         restored = client.call_tool("ccb_controller", {"action": "restore_primary"})
         if restored.get("mode") != "attached_actor" or restored.get("attached_actor") != primary_id:
             raise AssertionError(f"Unexpected restore_primary result: {restored}")
-        print("[11/12] ccb_controller roundtrip ok")
+        print("[11/13] ccb_controller roundtrip ok")
+
+        snap_before_play = client.call_tool("ccb_snapshot", {"radius": 8})
+        pos_before_play = snap_before_play["player"]["pos_bub"]
+        move_res = client.call_tool("ccb_play_command", {"action": "move_rel", "dx": 1, "dy": 0, "dz": 0})
+        if not move_res.get("ok") or not move_res.get("events"):
+            raise AssertionError(f"Unexpected move_rel result: {move_res}")
+        if move_res["events"][0].get("kind") != "entity_moved":
+            raise AssertionError(f"Expected entity_moved event: {move_res}")
+        snap_after_move = client.call_tool("ccb_snapshot", {"radius": 8})
+        pos_after_move = snap_after_move["player"]["pos_bub"]
+        if pos_after_move["x"] != pos_before_play["x"] + 1 or pos_after_move["y"] != pos_before_play["y"]:
+            raise AssertionError(f"move_rel did not advance position: before={pos_before_play}, after={pos_after_move}")
+
+        drop_res = client.call_tool("ccb_play_command", {"action": "drop_item", "item_id": "crowbar", "count": 1})
+        if not drop_res.get("ok"):
+            raise AssertionError(f"Unexpected drop_item result: {drop_res}")
+        snap_after_drop = client.call_tool("ccb_snapshot", {"radius": 8})
+        if "crowbar" in [it["id"] for it in snap_after_drop["player"]["inventory"]]:
+            raise AssertionError(f"crowbar still in inventory after drop_item: {snap_after_drop['player']['inventory']}")
+
+        pick_res = client.call_tool(
+            "ccb_play_command",
+            {"action": "pickup_items", "item_id": "crowbar", "count": 1, "dx": 0, "dy": 0, "dz": 0},
+        )
+        if not pick_res.get("ok"):
+            raise AssertionError(f"Unexpected pickup_items result: {pick_res}")
+        snap_after_pick = client.call_tool("ccb_snapshot", {"radius": 8})
+        if "crowbar" not in [it["id"] for it in snap_after_pick["player"]["inventory"]]:
+            raise AssertionError(f"crowbar missing from inventory after pickup_items: {snap_after_pick['player']['inventory']}")
+
+        z_spawn = client.call_tool(
+            "ccb_debug_action",
+            {"action": "spawn_monster", "monster_id": "mon_zombie", "dx": 1, "dy": 0, "radius": 1},
+        )
+        z_pos = z_spawn["pos_bub"]
+        melee_res = client.call_tool(
+            "ccb_play_command",
+            {
+                "action": "melee_attack",
+                "dx": z_pos["x"] - pos_after_move["x"],
+                "dy": z_pos["y"] - pos_after_move["y"],
+                "dz": z_pos["z"] - pos_after_move["z"],
+            },
+        )
+        if not melee_res.get("ok") or not melee_res.get("events"):
+            raise AssertionError(f"Unexpected melee_attack result: {melee_res}")
+        if not any(ev.get("kind") == "melee_strike" for ev in melee_res["events"]):
+            raise AssertionError(f"Expected melee_strike event: {melee_res}")
+        print("[12/13] ccb_play_command roundtrip ok")
 
         errs = client.call_tool("ccb_drain_errors", {})
         if errs.get("total_debugmsg_count", -1) != 0 or errs.get("count", -1) != 0:
             raise AssertionError(f"Unexpected debugmsg errors: {errs}")
-        print("[12/12] ccb_drain_errors ok (0 errors)")
+        print("[13/13] ccb_drain_errors ok (0 errors)")
 
         stopped = client.call_tool("ccb_stop", {})
         if not stopped.get("ok"):
@@ -259,7 +310,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run live 12-tool CCB MCP smoke test.")
+    parser = argparse.ArgumentParser(description="Run live 13-tool CCB MCP smoke test.")
     parser.add_argument("--binary", type=Path, default=resolve_default_binary())
     parser.add_argument("--server", type=Path, default=DEFAULT_SERVER)
     parser.add_argument("--timeout-sec", type=float, default=30.0)

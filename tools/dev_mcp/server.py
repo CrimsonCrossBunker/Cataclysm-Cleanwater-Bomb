@@ -200,6 +200,40 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "ccb_play_command",
+        "description": "Dispatch a live gameplay command (move_rel, interact_tile, pickup_items, drop_item, wear_item, wield_item, melee_attack) through the session command router.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "move_rel",
+                        "interact_tile",
+                        "pickup_items",
+                        "drop_item",
+                        "wear_item",
+                        "wield_item",
+                        "melee_attack",
+                    ],
+                },
+                "actor_id": {"type": "integer"},
+                "dx": {"type": "integer"},
+                "dy": {"type": "integer"},
+                "dz": {"type": "integer"},
+                "x": {"type": "integer"},
+                "y": {"type": "integer"},
+                "z": {"type": "integer"},
+                "item_id": {"type": "string"},
+                "count": {"type": "integer", "minimum": 1},
+                "wear": {"type": "boolean"},
+                "technique_id": {"type": "string"},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -509,6 +543,8 @@ class DevBridgeManager:
             return self._rpc("debug_action", arguments)
         if name == "ccb_controller":
             return self._rpc("controller", arguments)
+        if name == "ccb_play_command":
+            return self._rpc("play_command", arguments)
         raise KeyError(f"Unknown tool: {name}")
 
 
