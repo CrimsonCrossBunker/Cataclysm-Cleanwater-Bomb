@@ -45,6 +45,14 @@ add_subdirectory(${CATA_REPO_ROOT}/src/third-party third-party)
 
 file(GLOB CATA_SOURCES CONFIGURE_DEPENDS ${CATA_REPO_ROOT}/src/*.cpp
      ${CATA_REPO_ROOT}/src/cata_allocator_c.c)
+file(GLOB_RECURSE CATA_MODULAR_SOURCES CONFIGURE_DEPENDS
+     ${CATA_REPO_ROOT}/src/core/*.cpp
+     ${CATA_REPO_ROOT}/src/protocol/*.cpp
+     ${CATA_REPO_ROOT}/src/sim/*.cpp
+     ${CATA_REPO_ROOT}/src/scripting/*.cpp
+     ${CATA_REPO_ROOT}/src/session/*.cpp
+     ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp)
+list(APPEND CATA_SOURCES ${CATA_MODULAR_SOURCES})
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 file(GLOB_RECURSE BUILTIN_MOD_SOURCES CONFIGURE_DEPENDS

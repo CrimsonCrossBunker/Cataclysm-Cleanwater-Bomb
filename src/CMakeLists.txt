@@ -123,6 +123,50 @@ add_custom_command(
         COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/version.cmake
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
+# Layered modular engine targets (enforces compile-time dependency boundaries:
+# core <- protocol <- sim <- higher engine / frontends).
+file(GLOB_RECURSE CCB_CORE_HEADERS CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.h)
+file(GLOB_RECURSE CCB_CORE_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)
+file(GLOB_RECURSE CCB_PROTOCOL_HEADERS CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocol/*.h)
+file(GLOB_RECURSE CCB_PROTOCOL_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/protocol/*.cpp)
+file(GLOB_RECURSE CCB_SIM_HEADERS CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/*.h)
+file(GLOB_RECURSE CCB_SIM_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/sim/*.cpp)
+file(GLOB_RECURSE CCB_HIGHER_MODULAR_HEADERS CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/session/*.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/*.h)
+file(GLOB_RECURSE CCB_HIGHER_MODULAR_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/session/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/*.cpp)
+list(APPEND CATACLYSM_DDA_HEADERS ${CCB_HIGHER_MODULAR_HEADERS})
+list(APPEND CATACLYSM_DDA_SOURCES ${CCB_HIGHER_MODULAR_SOURCES})
+
+add_library(ccb_core INTERFACE)
+target_compile_features(ccb_core INTERFACE cxx_std_17)
+target_include_directories(ccb_core INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_library(ccb_protocol INTERFACE)
+target_link_libraries(ccb_protocol INTERFACE ccb_core)
+
+add_library(ccb_sim STATIC
+    ${CCB_CORE_SOURCES}
+    ${CCB_PROTOCOL_SOURCES}
+    ${CCB_SIM_SOURCES}
+    ${CCB_CORE_HEADERS}
+    ${CCB_PROTOCOL_HEADERS}
+    ${CCB_SIM_HEADERS})
+target_link_libraries(ccb_sim PUBLIC ccb_protocol)
+if (TARGET cata_tracy)
+    target_link_libraries(ccb_sim PUBLIC cata_tracy)
+endif()
+
 # Build tiles version if requested
 if (TILES)
     add_library(
@@ -133,7 +177,7 @@ if (TILES)
     target_include_directories(cataclysm-tiles-common PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
     target_include_directories(cataclysm-tiles-common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 
-    target_link_libraries(cataclysm-tiles-common PUBLIC third-party)
+    target_link_libraries(cataclysm-tiles-common PUBLIC third-party ccb_sim)
     configure_lua_platform(cataclysm-tiles-common)
 
     if (TARGET cata_tracy)
@@ -364,7 +408,7 @@ if (CURSES)
     add_dependencies(cataclysm-common builtin_mod_manifest)
     target_include_directories(cataclysm-common PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
     target_include_directories(cataclysm-common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(cataclysm-common PUBLIC third-party)
+    target_link_libraries(cataclysm-common PUBLIC third-party ccb_sim)
     configure_lua_platform(cataclysm-common)
 
     if (TARGET cata_tracy)
@@ -461,7 +505,7 @@ if (HEADLESS)
     add_dependencies(cataclysm-common builtin_mod_manifest)
     target_include_directories(cataclysm-common PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
     target_include_directories(cataclysm-common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(cataclysm-common PUBLIC third-party)
+    target_link_libraries(cataclysm-common PUBLIC third-party ccb_sim)
     configure_lua_platform(cataclysm-common)
     target_compile_definitions(cataclysm-common PUBLIC HEADLESS)
     if(NOT "${CMAKE_EXPORT_COMPILE_COMMANDS}")

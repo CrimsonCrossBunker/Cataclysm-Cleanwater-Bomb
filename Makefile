@@ -1057,11 +1057,14 @@ else
 endif
 
 # Enumerations of all the source files and headers.
+MODULAR_SUBDIRS := core protocol sim scripting session legacy_frontends
+MODULAR_CPP_SOURCES := $(foreach dir,$(MODULAR_SUBDIRS),$(wildcard $(SRC_DIR)/$(dir)/*.cpp $(SRC_DIR)/$(dir)/*/*.cpp $(SRC_DIR)/$(dir)/*/*/*.cpp))
+MODULAR_HEADERS := $(foreach dir,$(MODULAR_SUBDIRS),$(wildcard $(SRC_DIR)/$(dir)/*.h $(SRC_DIR)/$(dir)/*/*.h $(SRC_DIR)/$(dir)/*/*/*.h))
 ifeq ($(HEADERPOPULARITY), 1)
   # Alternate source file enumeration sorted in order of how many times the matching header file is included in source files
-  SOURCES := $(shell echo "$$(echo $$(grep -oh "^#include \"[^\"]*.h\"" $(SRC_DIR)/*.cpp | sort | uniq -c | sort -rn | cut -d \" -f 2 | sed -e 's/\.h$$/.cpp/' | sed -e 's/^/$(SRC_DIR)\//') | xargs -n 1 ls 2> /dev/null; ls -1 $(SRC_DIR)/*.cpp)" | awk '!x[$$0]++')
+  SOURCES := $(shell echo "$$(echo $$(grep -oh "^#include \"[^\"]*.h\"" $(SRC_DIR)/*.cpp | sort | uniq -c | sort -rn | cut -d \" -f 2 | sed -e 's/\.h$$/.cpp/' | sed -e 's/^/$(SRC_DIR)\//') | xargs -n 1 ls 2> /dev/null; ls -1 $(SRC_DIR)/*.cpp)" | awk '!x[$$0]++') $(MODULAR_CPP_SOURCES)
 else
-  SOURCES := $(wildcard $(SRC_DIR)/*.cpp)
+  SOURCES := $(wildcard $(SRC_DIR)/*.cpp) $(MODULAR_CPP_SOURCES)
 endif
 C_SOURCES := $(SRC_DIR)/cata_allocator_c.c
 LUA_C_SOURCE_NAMES := \
@@ -1107,7 +1110,7 @@ LUA_PLATFORM_ENABLED_SOURCES := \
   $(SRC_DIR)/lua_platform_values.cpp
 THIRD_PARTY_SOURCES := $(wildcard $(SRC_DIR)/third-party/flatbuffers/*.cpp $(SRC_DIR)/third-party/fmt/*.cc)
 THIRD_PARTY_C_SOURCES := $(wildcard $(SRC_DIR)/third-party/zstd/common/*.c $(SRC_DIR)/third-party/zstd/compress/*.c $(SRC_DIR)/third-party/zstd/decompress/*.c)
-HEADERS := $(wildcard $(SRC_DIR)/*.h)
+HEADERS := $(wildcard $(SRC_DIR)/*.h) $(MODULAR_HEADERS)
 TESTSRC := $(wildcard tests/*.cpp)
 TESTHDR := $(wildcard tests/*.h)
 JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/wcwidth.cpp src/json.cpp
@@ -1324,6 +1327,7 @@ DIRS = $(sort $(dir $(OBJS) $(PCH_P)))
 $(shell mkdir -p $(DIRS))
 
 $(ODIR)/%.inc: $(SRC_DIR)/%.cpp
+	@mkdir -p $(@D)
 	$(COMPILE.cc) -o /dev/null -Wno-error -H -E $< 2> $@
 
 $(ODIR)/%.inc: $(SRC_DIR)/%.cc
@@ -1349,6 +1353,7 @@ $(ODIR)/lua/%.o: $(SRC_DIR)/lua/%.c
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) $(LUA_NATIVE_CFLAGS) -w -MMD -MP $<
 
 $(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_P)
+	@mkdir -p $(@D)
 	$(COMPILE.cc) $(OUTPUT_OPTION) $(PCHFLAGS) -MMD -MP $<
 
 $(ODIR)/%.o: $(SRC_DIR)/%.c
@@ -1384,6 +1389,7 @@ $(TEST_MO): data/mods/TEST_DATA/lang/po/ru.po
 
 MO_DEPS := \
   $(wildcard lang/*.sh lang/*.py src/*.cpp src/*.h) \
+  $(MODULAR_CPP_SOURCES) $(MODULAR_HEADERS) \
   $(shell find data/raw data/json data/mods data/core -type f -name '*.json')
 
 lang/mo_built.stamp: $(MO_DEPS)

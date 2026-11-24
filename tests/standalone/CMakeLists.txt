@@ -49,3 +49,9 @@ if(UNIX)
     add_test(NAME ai_reachability_fault COMMAND ai_reachability_fault_test)
     set_tests_properties(ai_reachability_fault PROPERTIES TIMEOUT 30)
 endif()
+
+add_executable(arch_foundation_test
+    arch_foundation_test.cpp
+    "${CCB_ROOT}/src/sim/control/controller_state.cpp")
+target_include_directories(arch_foundation_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME arch_foundation COMMAND arch_foundation_test)
