@@ -12,6 +12,7 @@
 #include <fstream>
 #include <future>
 #include <iomanip>
+#include <limits>
 #include <list>
 #include <memory>
 #include <mutex>
@@ -36,8 +37,10 @@
 #include "calendar.h"
 #include "catacharset.h"
 #include "character.h"
+#include "character_id.h"
 #include "coordinates.h"
 #include "core/arch_layer.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
@@ -64,6 +67,7 @@
 #include "protocol/play_commands.h"
 #include "protocol/world_view.h"
 #include "session/command_router.h"
+#include "session/live_dialogue_session.h"
 #include "session/live_play_adapters.h"
 #include "session/live_world_adapter.h"
 #include "type_id.h"
@@ -124,6 +128,10 @@ struct bridge_state {
     std::mutex error_mutex;
     std::uint64_t next_error_seq = 1;
     std::deque<buffered_debugmsg> errors;
+
+    ccb::core::scripted_ui_prompt_handler prompt_handler{
+        ccb::core::ui_prompt_fallback_policy::first_enabled
+    };
 
     std::atomic<bool> pumping_main_thread{ false };
 };
@@ -1117,6 +1125,9 @@ std::string handle_play_command( const JsonObject &params )
     const ccb::protocol::world_coord base_pos =
         world.actor_position( env.actor ).value_or( ctrl.effective_view_center( world ) );
 
+    ccb::session::dispatch_result res;
+    bool handled_directly = false;
+
     if( action == "move_rel" ) {
         env.payload = ccb::protocol::move_rel_cmd{
             params.get_int( "dx", 0 ),
@@ -1147,16 +1158,92 @@ std::string handle_play_command( const JsonObject &params )
         env.payload = ccb::protocol::wield_item_cmd{
             params.get_string( "item_id", "" )
         };
+    } else if( action == "use_item" ) {
+        ccb::protocol::world_target target = std::monostate{};
+        if( params.has_object( "target" ) || params.has_member( "x" ) || params.has_member( "y" ) ||
+            params.has_member( "z" ) || params.has_member( "dx" ) || params.has_member( "dy" ) ||
+            params.has_member( "dz" ) ) {
+            target = resolve_play_coord( params, "target", base_pos );
+        }
+        env.payload = ccb::protocol::use_item_cmd{
+            params.get_string( "item_id", "" ),
+            target
+        };
     } else if( action == "melee_attack" ) {
         env.payload = ccb::protocol::melee_attack_cmd{
             resolve_play_coord( params, "target", base_pos ),
             params.get_string( "technique_id", "" )
         };
+    } else if( action == "fire_weapon" ) {
+        env.payload = ccb::protocol::fire_weapon_cmd{
+            resolve_play_coord( params, "target", base_pos ),
+            params.get_int( "burst", 1 )
+        };
+    } else if( action == "throw_item" ) {
+        env.payload = ccb::protocol::throw_item_cmd{
+            params.get_string( "item_id", "" ),
+            resolve_play_coord( params, "target", base_pos )
+        };
+    } else if( action == "craft_recipe" ) {
+        env.payload = ccb::protocol::craft_recipe_cmd{
+            params.get_string( "recipe_id", "" ),
+            params.get_int( "batch", 1 )
+        };
+    } else if( action == "dialogue_reply" ) {
+        std::uint64_t session_id = 0;
+        if( params.has_member( "session_id" ) ) {
+            if( !params.has_int( "session_id" ) ) {
+                throw std::runtime_error( "play_command 'session_id' must be an integer" );
+            }
+            const std::int64_t raw_sid = params.get_int64( "session_id" );
+            if( raw_sid < 0 ) {
+                throw std::runtime_error( "play_command 'session_id' must be non-negative" );
+            }
+            session_id = static_cast<std::uint64_t>( raw_sid );
+        }
+        const int response_index = params.get_int( "response_index", 0 );
+        std::int64_t npc_id = 0;
+        if( params.has_member( "npc_id" ) ) {
+            if( !params.has_int( "npc_id" ) ) {
+                throw std::runtime_error( "play_command 'npc_id' must be an integer" );
+            }
+            npc_id = params.get_int64( "npc_id" );
+        }
+        if( session_id == 0 ) {
+            Character *speaker = nullptr;
+            if( env.actor.is_valid() && env.actor.value <= std::numeric_limits<int>::max() ) {
+                const character_id cid( static_cast<int>( env.actor.value ) );
+                avatar &you = get_avatar();
+                if( you.getID() == cid ) {
+                    speaker = you.is_dead_state() ? nullptr : &you;
+                } else {
+                    const shared_ptr_fast<npc> guy = overmap_buffer.find_npc( cid );
+                    speaker = ( guy && !guy->is_dead_state() ) ? guy.get() : nullptr;
+                }
+            }
+            if( !speaker ) {
+                throw std::runtime_error( "Dialogue actor not found or dead" );
+            }
+            std::string err;
+            std::optional<ccb::protocol::dialogue_view_model> dlg =
+                ccb::session::shared_live_dialogue_sessions().start_dialogue_nearest(
+                    *speaker, npc_id, err );
+            if( !dlg ) {
+                throw std::runtime_error( err.empty() ? "Failed to start dialogue" : err );
+            }
+            res.status = ccb::core::status::success();
+            res.dialogue_view = std::move( dlg );
+            handled_directly = true;
+        } else {
+            env.payload = ccb::protocol::dialogue_select_cmd{ session_id, response_index };
+        }
     } else {
         throw std::runtime_error( "Unknown play_command action: " + action );
     }
 
-    const ccb::session::dispatch_result res = ccb::session::dispatch_live_play( env, ctrl.prompts() );
+    if( !handled_directly ) {
+        res = ccb::session::dispatch_live_play( env, ctrl.prompts() );
+    }
     if( !res.status.ok() && res.prompt_id == 0 ) {
         throw std::runtime_error( res.status.message.empty()
                                   ? "play_command failed"
@@ -1178,6 +1265,164 @@ std::string handle_play_command( const JsonObject &params )
         write_world_event( js, ev );
     }
     js.end_array();
+    if( res.dialogue_view ) {
+        js.member( "dialogue" );
+        js.start_object();
+        js.member( "session_id", res.dialogue_view->session_id );
+        js.member( "speaker_name", res.dialogue_view->speaker_name );
+        js.member( "body_text", res.dialogue_view->body_text );
+        js.member( "responses" );
+        js.start_array();
+        for( const ccb::protocol::dialogue_response_view &rv : res.dialogue_view->responses ) {
+            js.start_object();
+            js.member( "index", rv.index );
+            js.member( "text", rv.text );
+            js.member( "enabled", rv.enabled );
+            js.end_object();
+        }
+        js.end_array();
+        js.end_object();
+    }
+    if( res.crafting_view ) {
+        js.member( "crafting" );
+        js.start_object();
+        js.member( "owner", res.crafting_view->owner.value );
+        js.member( "recipe_count", static_cast<int>( res.crafting_view->recipes.size() ) );
+        js.end_object();
+    }
+    js.end_object();
+    return os.str();
+}
+
+const char *prompt_kind_name( const ccb::core::ui_prompt_kind kind )
+{
+    switch( kind ) {
+        case ccb::core::ui_prompt_kind::confirm_yn:
+            return "confirm_yn";
+        case ccb::core::ui_prompt_kind::confirm_ynq:
+            return "confirm_ynq";
+        case ccb::core::ui_prompt_kind::choose_option:
+            return "choose_option";
+        case ccb::core::ui_prompt_kind::popup_info:
+            return "popup_info";
+        case ccb::core::ui_prompt_kind::text_input:
+            return "text_input";
+        case ccb::core::ui_prompt_kind::number_input:
+            return "number_input";
+    }
+    return "unknown";
+}
+
+const char *prompt_policy_name( const ccb::core::ui_prompt_fallback_policy policy )
+{
+    switch( policy ) {
+        case ccb::core::ui_prompt_fallback_policy::cancel:
+            return "cancel";
+        case ccb::core::ui_prompt_fallback_policy::accept_default:
+            return "accept_default";
+        case ccb::core::ui_prompt_fallback_policy::first_enabled:
+            return "first_enabled";
+    }
+    return "unknown";
+}
+
+std::string handle_step_turn( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "step_turn requires an active in-world game session" );
+    }
+    const int turns = std::clamp( params.get_int( "turns", 1 ), 1, 100 );
+    const bool process_activities = params.get_bool( "process_activities", true );
+    const int turn_before = to_turn<int>( calendar::turn );
+    int turns_stepped = 0;
+    bool game_over = false;
+    for( int i = 0; i < turns; ++i ) {
+        game_over = g->step_headless_turn( process_activities );
+        ++turns_stepped;
+        if( game_over ) {
+            break;
+        }
+    }
+    const int turn_after = to_turn<int>( calendar::turn );
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "turns_stepped", turns_stepped );
+    js.member( "turn_before", turn_before );
+    js.member( "turn_after", turn_after );
+    js.member( "game_over", game_over );
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_prompt_control( const JsonObject &params )
+{
+    const std::string action = params.get_string( "action", "" );
+    if( action.empty() ) {
+        throw std::runtime_error( "prompt_control requires non-empty 'action'" );
+    }
+
+    ccb::core::scripted_ui_prompt_handler &handler = state().prompt_handler;
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "action", action );
+
+    if( action == "get_audit" ) {
+        const std::vector<ccb::core::ui_prompt_audit_entry> &entries = handler.audit_log();
+        js.member( "policy", prompt_policy_name( handler.fallback_policy() ) );
+        js.member( "pending_queue_size", static_cast<int>( handler.pending_queue_size() ) );
+        js.member( "count", static_cast<int>( entries.size() ) );
+        js.member( "entries" );
+        js.start_array();
+        for( const ccb::core::ui_prompt_audit_entry &entry : entries ) {
+            js.start_object();
+            js.member( "seq", entry.seq );
+            js.member( "kind", prompt_kind_name( entry.kind ) );
+            js.member( "source", entry.source );
+            js.member( "title", entry.title );
+            js.member( "message", entry.message );
+            js.member( "option_count", static_cast<int>( entry.option_count ) );
+            js.member( "cancelled", entry.cancelled );
+            js.member( "accepted", entry.accepted );
+            js.member( "selected_retval", entry.selected_retval );
+            js.member( "selected_id", entry.selected_id );
+            js.end_object();
+        }
+        js.end_array();
+    } else if( action == "clear_audit" ) {
+        handler.clear_audit();
+        js.member( "count", 0 );
+    } else if( action == "set_policy" ) {
+        const std::string policy_str = params.get_string( "policy", "" );
+        if( policy_str == "cancel" ) {
+            handler.set_fallback_policy( ccb::core::ui_prompt_fallback_policy::cancel );
+        } else if( policy_str == "accept_default" ) {
+            handler.set_fallback_policy( ccb::core::ui_prompt_fallback_policy::accept_default );
+        } else if( policy_str == "first_enabled" ) {
+            handler.set_fallback_policy( ccb::core::ui_prompt_fallback_policy::first_enabled );
+        } else {
+            throw std::runtime_error( "Unknown prompt_control policy: " + policy_str );
+        }
+        js.member( "policy", policy_str );
+    } else if( action == "enqueue_response" ) {
+        ccb::core::ui_prompt_decision dec;
+        dec.handled = true;
+        dec.cancelled = params.get_bool( "cancelled", false );
+        dec.accepted = params.get_bool( "accepted", !dec.cancelled );
+        dec.selected_retval = params.get_int( "selected_retval", -1 );
+        dec.selected_id = params.get_string( "selected_id", "" );
+        dec.text_value = params.get_string( "text_value", "" );
+        dec.number_value = params.get_float( "number_value", 0.0 );
+        handler.enqueue_decision( std::move( dec ) );
+        js.member( "pending_queue_size", static_cast<int>( handler.pending_queue_size() ) );
+    } else {
+        throw std::runtime_error( "Unknown prompt_control action: " + action );
+    }
+
     js.end_object();
     return os.str();
 }
@@ -1245,11 +1490,19 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
         } else if( cmd->method == "screen_text" ) {
             result_json = handle_screen_text();
         } else if( cmd->method == "debug_action" ) {
+            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
             result_json = handle_debug_action( params );
         } else if( cmd->method == "controller" ) {
+            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
             result_json = handle_controller( params );
         } else if( cmd->method == "play_command" ) {
+            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
             result_json = handle_play_command( params );
+        } else if( cmd->method == "step_turn" ) {
+            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            result_json = handle_step_turn( params );
+        } else if( cmd->method == "prompt_control" ) {
+            result_json = handle_prompt_control( params );
         } else {
             cmd->response_promise.set_value(
                 json_rpc_error( cmd->rpc_id_json, -32601, "Unknown method: " + cmd->method ) );
@@ -1653,6 +1906,7 @@ void set_in_world( const bool active )
 {
     const bool prev = state().in_world.exchange( active, std::memory_order_acq_rel );
     if( !active || !prev ) {
+        ccb::session::shared_live_dialogue_sessions().clear();
         ccb::session::reset_active_controller();
     }
 }

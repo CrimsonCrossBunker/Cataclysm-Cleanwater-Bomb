@@ -46,6 +46,7 @@
 #include "color.h"
 #include "condition.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "crafting_gui.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -215,13 +216,13 @@ namespace
 {
 struct sub_effect_parser {
     using f_t = talk_effect_fun_t::func( * )( const JsonObject &, std::string_view,
-                std::string_view src );
+        std::string_view src );
     using f_t_beta = talk_effect_fun_t::func( * )( const JsonObject &, std::string_view,
-                     std::string_view src, bool );
+        std::string_view src, bool );
     using f_t_effect = talk_effect_fun_t ( * )( const JsonObject &, std::string_view,
-                       std::string_view src );
+        std::string_view src );
     using f_t_beta_effect = talk_effect_fun_t ( * )( const JsonObject &, std::string_view,
-                            std::string_view src, bool );
+        std::string_view src, bool );
 
     sub_effect_parser( std::string_view key_alpha_, jarg arg_, f_t f_ ) : key_alpha( key_alpha_ ),
         arg( arg_ ) {
@@ -338,7 +339,7 @@ struct item_search_data {
         }
         if( jo.has_object( "excluded_flags" ) || jo.has_string( "excluded_flags" ) ) {
             excluded_flags.emplace_back( get_str_or_var( jo.get_member( "excluded_flags" ),
-                                         "excluded_flags" ) );
+                    "excluded_flags" ) );
         }
         if( jo.has_member( "condition" ) ) {
             read_condition( jo, "condition", condition, false );
@@ -731,6 +732,38 @@ enum npc_chat_menu {
     NPC_CHAT_ACTIVITIES_VEHICLE_REPAIR,
     NPC_CHAT_ACTIVITIES_UNASSIGN
 };
+
+void notify_or_popup( const std::string &source, const std::string &msg,
+                      const PopupFlags flags = PF_NONE )
+{
+    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+        add_msg( m_info, msg );
+    } else {
+        popup( msg, flags );
+    }
+}
+
+bool confirm_yn_or_headless( const std::string &source, const std::string &msg )
+{
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+        return *ans;
+    }
+    return query_yn( msg );
+}
+
+int validate_headless_choice( const std::optional<int> &chosen,
+                              const std::vector<ccb::core::ui_prompt_option> &options )
+{
+    if( !chosen || *chosen < 0 ) {
+        return UILIST_CANCEL;
+    }
+    for( const ccb::core::ui_prompt_option &opt : options ) {
+        if( opt.enabled && opt.retval == *chosen ) {
+            return *chosen;
+        }
+    }
+    return UILIST_CANCEL;
+}
 } // namespace
 
 // given a vector of NPCs, presents a menu to allow a player to pick one.
@@ -745,24 +778,35 @@ static int npc_select_menu( const std::vector < npc * > &npc_list, const std::st
     const int npc_count = npc_list.size();
     if( npc_count == 1 ) {
         return 0;
-    } else {
-        uilist nmenu;
-        std::vector < tripoint_bub_ms > locations;
-        nmenu.text = prompt;
-        for( const npc *elem : npc_list ) {
-            nmenu.addentry( -1, true, MENU_AUTOASSIGN, elem->name_and_activity() );
-            locations.emplace_back( elem->pos_bub() );
+    }
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( npc_list.size() + ( everyone ? 1 : 0 ) );
+        for( int i = 0; i < npc_count; ++i ) {
+            options.push_back( { i, std::to_string( i ), npc_list[i]->name_and_activity(), true } );
         }
         if( npc_count > 1 && everyone ) {
-            nmenu.addentry( -1, true, MENU_AUTOASSIGN, _( "Everyone" ) );
-            locations.emplace_back( get_avatar().pos_bub() );
+            options.push_back( { npc_count, "everyone", _( "Everyone" ), true } );
         }
-        pointmenu_cb callback( locations );
-        nmenu.callback = &callback;
-        nmenu.query();
-        return nmenu.ret;
+        return validate_headless_choice(
+                   ccb::core::try_headless_choose( "npctalk::npc_select_menu", prompt, options, true ),
+                   options );
     }
-
+    uilist nmenu;
+    std::vector < tripoint_bub_ms > locations;
+    nmenu.text = prompt;
+    for( const npc *elem : npc_list ) {
+        nmenu.addentry( -1, true, MENU_AUTOASSIGN, elem->name_and_activity() );
+        locations.emplace_back( elem->pos_bub() );
+    }
+    if( npc_count > 1 && everyone ) {
+        nmenu.addentry( -1, true, MENU_AUTOASSIGN, _( "Everyone" ) );
+        locations.emplace_back( get_avatar().pos_bub() );
+    }
+    pointmenu_cb callback( locations );
+    nmenu.callback = &callback;
+    nmenu.query();
+    return nmenu.ret;
 }
 
 static int creature_select_menu( const std::vector < Creature * > &talker_list,
@@ -775,27 +819,42 @@ static int creature_select_menu( const std::vector < Creature * > &talker_list,
     const int npc_count = talker_list.size();
     if( npc_count == 1 ) {
         return 0;
-    } else {
-        uilist nmenu;
-        std::vector < tripoint_bub_ms > locations;
-        nmenu.text = prompt;
-        for( const Creature *elem : talker_list ) {
-            if( elem->is_npc() ) {
-                nmenu.addentry( -1, true, MENU_AUTOASSIGN, elem->as_npc()->name_and_activity() );
-            } else {
-                nmenu.addentry( -1, true, MENU_AUTOASSIGN, elem->disp_name() );
-            }
-            locations.emplace_back( elem->pos_bub() );
+    }
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( talker_list.size() + ( everyone ? 1 : 0 ) );
+        for( int i = 0; i < npc_count; ++i ) {
+            const Creature *elem = talker_list[i];
+            const std::string label = elem->is_npc() ? elem->as_npc()->name_and_activity() :
+                                      elem->disp_name();
+            options.push_back( { i, std::to_string( i ), label, true } );
         }
         if( npc_count > 1 && everyone ) {
-            nmenu.addentry( -1, true, MENU_AUTOASSIGN, _( "Everyone" ) );
-            locations.emplace_back( get_avatar().pos_bub() );
+            options.push_back( { npc_count, "everyone", _( "Everyone" ), true } );
         }
-        pointmenu_cb callback( locations );
-        nmenu.callback = &callback;
-        nmenu.query();
-        return nmenu.ret;
+        return validate_headless_choice(
+                   ccb::core::try_headless_choose( "npctalk::creature_select_menu", prompt, options, true ),
+                   options );
     }
+    uilist nmenu;
+    std::vector < tripoint_bub_ms > locations;
+    nmenu.text = prompt;
+    for( const Creature *elem : talker_list ) {
+        if( elem->is_npc() ) {
+            nmenu.addentry( -1, true, MENU_AUTOASSIGN, elem->as_npc()->name_and_activity() );
+        } else {
+            nmenu.addentry( -1, true, MENU_AUTOASSIGN, elem->disp_name() );
+        }
+        locations.emplace_back( elem->pos_bub() );
+    }
+    if( npc_count > 1 && everyone ) {
+        nmenu.addentry( -1, true, MENU_AUTOASSIGN, _( "Everyone" ) );
+        locations.emplace_back( get_avatar().pos_bub() );
+    }
+    pointmenu_cb callback( locations );
+    nmenu.callback = &callback;
+    nmenu.query();
+    return nmenu.ret;
 }
 
 std::vector < int > npcs_select_menu( const std::vector < Character * > &npc_list,
@@ -825,6 +884,31 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
         return picked;
     }
     const int npc_count = names.size();
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( npc_count + 2 );
+        for( int i = 0; i < npc_count; ++i ) {
+            options.push_back( { i, std::to_string( i ), names[i], npc_enabled( i ) } );
+        }
+        options.push_back( { npc_count, "everyone", _( "Everyone" ), true } );
+        options.push_back( { npc_count + 1, "finish", _( "Finish selection" ), true } );
+        const int chosen_ret = validate_headless_choice(
+                                   ccb::core::try_headless_choose( "npctalk::npcs_select_menu", prompt, options, true ),
+                                   options );
+        if( chosen_ret < 0 || chosen_ret > npc_count ) {
+            return picked;
+        }
+        if( chosen_ret == npc_count ) {
+            for( int i = 0; i < npc_count; ++i ) {
+                if( npc_enabled( i ) ) {
+                    picked.emplace_back( i );
+                }
+            }
+            return picked;
+        }
+        picked.push_back( chosen_ret );
+        return picked;
+    }
     int last_index = 0;
     do {
         uilist nmenu;
@@ -869,39 +953,48 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
 
 static std::string training_select_menu( const Character &c, const std::string &prompt )
 {
-    int i = 0;
-    uilist nmenu;
-    nmenu.text = prompt;
-    std::vector < std::string > trainlist;
+    std::vector<ccb::core::ui_prompt_option> options;
+    std::vector<std::string> trainlist;
+    const auto add_option = [&]( const std::string & id, const std::string & label,
+    const bool enabled ) {
+        const int idx = static_cast<int>( trainlist.size() );
+        options.push_back( { idx, id, label, enabled } );
+        trainlist.emplace_back( id );
+    };
     for( const std::pair < const skill_id, SkillLevel > &s : *c._skills ) {
         bool enabled = s.first->is_teachable() && s.second.level() > 0;
         std::string entry = string_format( "%s: %s (%d)", _( "Skill" ), s.first->name(), s.second.level() );
-        nmenu.addentry( i, enabled, MENU_AUTOASSIGN, entry );
-        trainlist.emplace_back( s.first.c_str() );
-        i++;
+        add_option( s.first.c_str(), entry, enabled );
     }
     for( const proficiency_id &p : c.known_proficiencies() ) {
         std::string entry = string_format( "%s: %s", _( "Proficiency" ), p->name() );
         // Cleanwater: 撤销 PR #85498 — NPC可教授未学习过的熟练度
-        nmenu.addentry( i, p->is_teachable(), MENU_AUTOASSIGN, entry );
-        trainlist.emplace_back( p.c_str() );
-        i++;
+        add_option( p.c_str(), entry, p->is_teachable() );
     }
     for( const matype_id &m : c.known_styles( true ) ) {
         std::string entry = string_format( "%s: %s", _( "Style" ), m->name.translated() );
-        nmenu.addentry( i, m->teachable, MENU_AUTOASSIGN, entry );
-        trainlist.emplace_back( m.c_str() );
-        i++;
+        add_option( m.c_str(), entry, m->teachable );
     }
     for( const spell_id &s : c.magic->spells() ) {
         std::string entry = string_format( "%s: %s", _( "Spell" ), s->name.translated() );
-        nmenu.addentry( i, s->teachable, MENU_AUTOASSIGN, entry );
-        trainlist.emplace_back( s.c_str() );
-        i++;
+        add_option( s.c_str(), entry, s->teachable );
     }
-    nmenu.query();
-    if( nmenu.ret > -1 && nmenu.ret < static_cast < int >( trainlist.size() ) ) {
-        return trainlist[nmenu.ret];
+    int chosen_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        chosen_ret = validate_headless_choice(
+                         ccb::core::try_headless_choose( "npctalk::training_select_menu", prompt, options, true ),
+                         options );
+    } else {
+        uilist nmenu;
+        nmenu.text = prompt;
+        for( const ccb::core::ui_prompt_option &opt : options ) {
+            nmenu.addentry( opt.retval, opt.enabled, MENU_AUTOASSIGN, opt.label );
+        }
+        nmenu.query();
+        chosen_ret = nmenu.ret;
+    }
+    if( chosen_ret > -1 && chosen_ret < static_cast < int >( trainlist.size() ) ) {
+        return trainlist[chosen_ret];
     }
     return "";
 }
@@ -922,12 +1015,11 @@ static void npc_temp_orders_menu( const std::vector < npc * > &npc_list )
     npc *guy = npc_list.front();
     Character &player_character = get_player_character();
     bool done = false;
-    uilist nmenu;
 
     while( !done ) {
         int override_count = 0;
         std::string output_string = string_format( _( "%s currently has these temporary orders:" ),
-                                    guy->get_name() );
+            guy->get_name() );
         for( const auto &rule : ally_rule_strs ) {
             if( guy->rules.has_override_enable( rule.second.rule ) ) {
                 override_count++;
@@ -943,34 +1035,74 @@ static void npc_temp_orders_menu( const std::vector < npc * > &npc_list )
             output_string += std::string( "\n" ) +
                              _( "Other followers might have different temporary orders." );
         }
-        nmenu.reset();
-        nmenu.text = _( "Issue what temporary order?" );
-        nmenu.desc_enabled = true;
         parse_tags( output_string, player_character, *guy );
-        nmenu.footer_text = output_string;
-        nmenu.addentry( NPC_CHAT_DONE, true, 'd', _( "Done issuing orders" ) );
-        nmenu.addentry( NPC_CHAT_FORBID_ENGAGE, true, 'f',
-                        guy->rules.has_override_enable( ally_rule::forbid_engage ) ?
-                        _( "Go back to your usual engagement habits" ) : _( "Don't engage hostiles for the time being" ) );
-        nmenu.addentry( NPC_CHAT_NO_GUNS, true, 'g', guy->rules.has_override_enable( ally_rule::use_guns ) ?
-                        _( "Use whatever weapon you normally would" ) : _( "Don't use ranged weapons for a while" ) );
-        nmenu.addentry( NPC_CHAT_PULP, true, 'p', guy->rules.has_override_enable( ally_rule::allow_pulp ) ?
-                        _( "Pulp zombies if you like" ) : _( "Hold off on pulping zombies for a while" ) );
-        nmenu.addentry( NPC_CHAT_FOLLOW_CLOSE, true, 'c',
-                        guy->rules.has_override_enable( ally_rule::follow_close ) &&
-                        guy->rules.has_override( ally_rule::follow_close ) ?
-                        _( "Go back to keeping your usual distance" ) : _( "Stick close to me for now" ) );
-        nmenu.addentry( NPC_CHAT_MOVE_FREELY, true, 'm',
-                        guy->rules.has_override_enable( ally_rule::follow_close ) &&
-                        !guy->rules.has_override( ally_rule::follow_close ) ?
-                        _( "Go back to keeping your usual distance" ) : _( "Move farther from me if you need to" ) );
-        nmenu.addentry( NPC_CHAT_SLEEP, true, 's',
-                        guy->rules.has_override_enable( ally_rule::allow_sleep ) ?
-                        _( "Go back to your usual sleeping habits" ) : _( "Take a nap if you need it" ) );
-        nmenu.addentry( NPC_CHAT_CLEAR_OVERRIDES, true, 'o', _( "Let's go back to your usual behaviors" ) );
-        nmenu.query();
 
-        switch( nmenu.ret ) {
+        struct temp_order_entry {
+            int retval;
+            char hotkey;
+            std::string label;
+        };
+        const std::vector<temp_order_entry> entries = {
+            { NPC_CHAT_DONE, 'd', _( "Done issuing orders" ) },
+            {
+                NPC_CHAT_FORBID_ENGAGE, 'f',
+                guy->rules.has_override_enable( ally_rule::forbid_engage ) ?
+                          _( "Go back to your usual engagement habits" ) : _( "Don't engage hostiles for the time being" )
+            },
+            {
+                NPC_CHAT_NO_GUNS, 'g',
+                guy->rules.has_override_enable( ally_rule::use_guns ) ?
+                          _( "Use whatever weapon you normally would" ) : _( "Don't use ranged weapons for a while" )
+            },
+            {
+                NPC_CHAT_PULP, 'p',
+                guy->rules.has_override_enable( ally_rule::allow_pulp ) ?
+                          _( "Pulp zombies if you like" ) : _( "Hold off on pulping zombies for a while" )
+            },
+            {
+                NPC_CHAT_FOLLOW_CLOSE, 'c',
+                guy->rules.has_override_enable( ally_rule::follow_close ) &&
+                          guy->rules.has_override( ally_rule::follow_close ) ?
+                          _( "Go back to keeping your usual distance" ) : _( "Stick close to me for now" )
+            },
+            {
+                NPC_CHAT_MOVE_FREELY, 'm',
+                guy->rules.has_override_enable( ally_rule::follow_close ) &&
+                          !guy->rules.has_override( ally_rule::follow_close ) ?
+                          _( "Go back to keeping your usual distance" ) : _( "Move farther from me if you need to" )
+            },
+            {
+                NPC_CHAT_SLEEP, 's',
+                guy->rules.has_override_enable( ally_rule::allow_sleep ) ?
+                          _( "Go back to your usual sleeping habits" ) : _( "Take a nap if you need it" )
+            },
+            { NPC_CHAT_CLEAR_OVERRIDES, 'o', _( "Let's go back to your usual behaviors" ) }
+        };
+
+        int chosen_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( entries.size() );
+            for( const temp_order_entry &entry : entries ) {
+                options.push_back( { entry.retval, std::to_string( entry.retval ), entry.label, true } );
+            }
+            chosen_ret = validate_headless_choice(
+                             ccb::core::try_headless_choose(
+                                 "npctalk::npc_temp_orders_menu", _( "Issue what temporary order?" ), options, true ),
+                             options );
+        } else {
+            uilist nmenu;
+            nmenu.text = _( "Issue what temporary order?" );
+            nmenu.desc_enabled = true;
+            nmenu.footer_text = output_string;
+            for( const temp_order_entry &entry : entries ) {
+                nmenu.addentry( entry.retval, true, entry.hotkey, entry.label );
+            }
+            nmenu.query();
+            chosen_ret = nmenu.ret;
+        }
+
+        switch( chosen_ret ) {
             case NPC_CHAT_FORBID_ENGAGE:
                 npc_batch_override_toggle( npc_list, ally_rule::forbid_engage, true );
                 break;
@@ -1004,30 +1136,47 @@ static void npc_temp_orders_menu( const std::vector < npc * > &npc_list )
 
 static int npc_activities_menu()
 {
+    struct activity_entry {
+        int retval;
+        char hotkey;
+        std::string label;
+    };
+    const std::vector<activity_entry> entries = {
+        { NPC_CHAT_ACTIVITIES_MOVE_LOOT, 'l', _( "Organizing loot into zones" ) },
+        { NPC_CHAT_ACTIVITIES_BUTCHERY, 'b', _( "Butchering corpses" ) },
+        { NPC_CHAT_ACTIVITIES_CHOP_TREES, 't', _( "Chopping down trees" ) },
+        { NPC_CHAT_ACTIVITIES_CHOP_PLANKS, 'p', _( "Chopping logs into planks" ) },
+        { NPC_CHAT_ACTIVITIES_CONSTRUCTION, 'c', _( "Constructing blueprints" ) },
+        { NPC_CHAT_ACTIVITIES_CRAFT, 'C', _( "Crafting item" ) },
+        { NPC_CHAT_ACTIVITIES_DISASSEMBLY, 'd', _( "Disassembly of items" ) },
+        { NPC_CHAT_ACTIVITIES_FARMING, 'f', _( "Farming plots" ) },
+        { NPC_CHAT_ACTIVITIES_FISHING, 'F', _( "Fishing in a zone" ) },
+        { NPC_CHAT_ACTIVITIES_MINING, 'M', _( "Mining out tiles" ) },
+        { NPC_CHAT_ACTIVITIES_MOPPING, 'm', _( "Mopping up stains" ) },
+        { NPC_CHAT_ACTIVITIES_READ_REPEATEDLY, 'R', _( "Study from books you have in order" ) },
+        { NPC_CHAT_ACTIVITIES_STUDY, 's', _( "Study from books in study zones" ) },
+        { NPC_CHAT_ACTIVITIES_VEHICLE_DECONSTRUCTION, 'v', _( "Deconstructing vehicles" ) },
+        { NPC_CHAT_ACTIVITIES_VEHICLE_REPAIR, 'V', _( "Repairing vehicles" ) },
+        { NPC_CHAT_ACTIVITIES_UNASSIGN, '-', _( "Taking it easy (Stop what they are working on)" ) }
+    };
+
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( const activity_entry &entry : entries ) {
+            options.push_back( { entry.retval, std::to_string( entry.retval ), entry.label, true } );
+        }
+        return validate_headless_choice(
+                   ccb::core::try_headless_choose(
+                       "npctalk::npc_activities_menu", _( "What should be worked on?" ), options, true ),
+                   options );
+    }
+
     uilist nmenu;
     nmenu.text = _( "What should be worked on?" );
-
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_MOVE_LOOT, true, 'l', _( "Organizing loot into zones" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_BUTCHERY, true, 'b', _( "Butchering corpses" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_CHOP_TREES, true, 't', _( "Chopping down trees" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_CHOP_PLANKS, true, 'p', _( "Chopping logs into planks" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_CONSTRUCTION, true, 'c', _( "Constructing blueprints" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_CRAFT, true, 'C', _( "Crafting item" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_DISASSEMBLY, true, 'd', _( "Disassembly of items" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_FARMING, true, 'f', _( "Farming plots" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_FISHING, true, 'F', _( "Fishing in a zone" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_MINING, true, 'M', _( "Mining out tiles" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_MOPPING, true, 'm', _( "Mopping up stains" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_READ_REPEATEDLY, true, 'R',
-                    _( "Study from books you have in order" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_STUDY, true, 's',
-                    _( "Study from books in study zones" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_VEHICLE_DECONSTRUCTION, true, 'v',
-                    _( "Deconstructing vehicles" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_VEHICLE_REPAIR, true, 'V', _( "Repairing vehicles" ) );
-    nmenu.addentry( NPC_CHAT_ACTIVITIES_UNASSIGN, true, '-',
-                    _( "Taking it easy (Stop what they are working on)" ) );
-
+    for( const activity_entry &entry : entries ) {
+        nmenu.addentry( entry.retval, true, entry.hotkey, entry.label );
+    }
     nmenu.query();
 
     return nmenu.ret;
@@ -1175,8 +1324,13 @@ void game::chat( const std::optional < tripoint_bub_ms > &p )
         }
     }
 
-    uilist nmenu;
-    nmenu.text = std::string( _( "What do you want to do?" ) );
+    struct chat_menu_entry {
+        int retval;
+        bool enabled;
+        char hotkey;
+        std::string label;
+    };
+    std::vector<chat_menu_entry> chat_entries;
 
     if( !available.empty() ) {
         const Creature *guy = available.front();
@@ -1186,9 +1340,10 @@ void game::chat( const std::optional < tripoint_bub_ms > &p )
         } else if( guy->is_monster() ) {
             title = guy->as_monster()->disp_name();
         }
-        nmenu.addentry( NPC_CHAT_TALK, true, 't', available_count == 1 ?
-                        string_format( _( "Talk to %s" ), title ) :
-                        _( "Talk to…" ) );
+        chat_entries.push_back( {
+            NPC_CHAT_TALK, true, 't',
+            available_count == 1 ? string_format( _( "Talk to %s" ), title ) : _( "Talk to…" )
+        } );
     }
 
     if( !available_for_activities.empty() ) {
@@ -1199,69 +1354,102 @@ void game::chat( const std::optional < tripoint_bub_ms > &p )
         } else if( guy->is_monster() ) {
             title = guy->as_monster()->disp_name();
         }
-        nmenu.addentry( NPC_CHAT_ACTIVITIES, true, 'A', available_for_activities_count == 1 ?
-                        string_format( _( "Tell %s to work on…" ), title ) :
-                        _( "Tell someone to work on…" )
-                      );
+        chat_entries.push_back( {
+            NPC_CHAT_ACTIVITIES, true, 'A',
+            available_for_activities_count == 1 ?
+            string_format( _( "Tell %s to work on…" ), title ) : _( "Tell someone to work on…" )
+        } );
     }
 
-    nmenu.addentry( NPC_CHAT_YELL, true, 'a', _( "Yell" ) );
-    nmenu.addentry( NPC_CHAT_SENTENCE, true, 'b', _( "Yell a sentence" ) );
-    nmenu.addentry( NPC_CHAT_EMOTE, true, 'E', _( "Emote" ) );
+    chat_entries.push_back( { NPC_CHAT_YELL, true, 'a', _( "Yell" ) } );
+    chat_entries.push_back( { NPC_CHAT_SENTENCE, true, 'b', _( "Yell a sentence" ) } );
+    chat_entries.push_back( { NPC_CHAT_EMOTE, true, 'E', _( "Emote" ) } );
     if( !animal_vehicles.empty() ) {
-        nmenu.addentry( NPC_CHAT_ANIMAL_VEHICLE_FOLLOW, true, 'F',
-                        _( "Whistle at your animals pulling vehicles to follow you." ) );
+        chat_entries.push_back( {
+            NPC_CHAT_ANIMAL_VEHICLE_FOLLOW, true, 'F',
+            _( "Whistle at your animals pulling vehicles to follow you." )
+        } );
     }
     if( !magic_vehicles.empty() ) {
-        nmenu.addentry( NPC_CHAT_COMMAND_MAGIC_VEHICLE_FOLLOW, true, 'Q',
-                        _( "Utter a magical command that will order your magical vehicles to follow you." ) );
+        chat_entries.push_back( {
+            NPC_CHAT_COMMAND_MAGIC_VEHICLE_FOLLOW, true, 'Q',
+            _( "Utter a magical command that will order your magical vehicles to follow you." )
+        } );
     }
     if( !magic_following_vehicles.empty() ) {
-        nmenu.addentry( NPC_CHAT_COMMAND_MAGIC_VEHICLE_STOP_FOLLOW, true, 'q',
-                        _( "Utter a magical command that will order your magical vehicles to stop following you." ) );
+        chat_entries.push_back( {
+            NPC_CHAT_COMMAND_MAGIC_VEHICLE_STOP_FOLLOW, true, 'q',
+            _( "Utter a magical command that will order your magical vehicles to stop following you." )
+        } );
     }
     if( !following_vehicles.empty() ) {
-        nmenu.addentry( NPC_CHAT_ANIMAL_VEHICLE_STOP_FOLLOW, true, 'S',
-                        _( "Whistle at your animals pulling vehicles to stop following you." ) );
+        chat_entries.push_back( {
+            NPC_CHAT_ANIMAL_VEHICLE_STOP_FOLLOW, true, 'S',
+            _( "Whistle at your animals pulling vehicles to stop following you." )
+        } );
     }
     if( !guards.empty() ) {
-        nmenu.addentry( NPC_CHAT_FOLLOW, true, 'f', guard_count == 1 ?
-                        string_format( _( "Tell %s to follow" ), guards.front()->get_name() ) :
-                        _( "Tell someone to follow…" )
-                      );
+        chat_entries.push_back( {
+            NPC_CHAT_FOLLOW, true, 'f',
+            guard_count == 1 ? string_format( _( "Tell %s to follow" ), guards.front()->get_name() ) :
+            _( "Tell someone to follow…" )
+        } );
     }
     if( !followers.empty() ) {
         bool enable_seminar = !player_character.has_effect( effect_asked_to_train );
-        nmenu.addentry( NPC_CHAT_START_SEMINAR, enable_seminar, 'T',
-                        enable_seminar ? _( "Start a training seminar" ) :
-                        _( "Start a training seminar (You've already taught enough for now)" ) );
-        nmenu.addentry( NPC_CHAT_GUARD, true, 'g', follower_count == 1 ?
-                        string_format( _( "Tell %s to guard" ), followers.front()->get_name() ) :
-                        _( "Tell someone to guard…" )
-                      );
-        nmenu.addentry( NPC_CHAT_MOVE_TO_POS, true, 'G',
-                        follower_count == 1 ? string_format( _( "Tell %s to move to location" ),
-                                followers.front()->get_name() ) : _( "Tell someone to move to location…" ) );
-        nmenu.addentry( NPC_CHAT_AWAKE, true, 'w', _( "Tell everyone on your team to wake up" ) );
-        nmenu.addentry( NPC_CHAT_MOUNT, true, 'M', _( "Tell everyone on your team to mount up" ) );
-        nmenu.addentry( NPC_CHAT_DISMOUNT, true, 'm', _( "Tell everyone on your team to dismount" ) );
-        nmenu.addentry( NPC_CHAT_DANGER, true, 'D',
-                        _( "Tell everyone on your team to prepare for danger" ) );
-        nmenu.addentry( NPC_CHAT_CLEAR_OVERRIDES, true, 'r',
-                        _( "Tell everyone on your team to relax (Clear Overrides)" ) );
-        nmenu.addentry( NPC_CHAT_ORDERS, true, 'o', _( "Tell everyone on your team to temporarily…" ) );
+        chat_entries.push_back( {
+            NPC_CHAT_START_SEMINAR, enable_seminar, 'T',
+            enable_seminar ? _( "Start a training seminar" ) :
+            _( "Start a training seminar (You've already taught enough for now)" )
+        } );
+        chat_entries.push_back( {
+            NPC_CHAT_GUARD, true, 'g',
+            follower_count == 1 ? string_format( _( "Tell %s to guard" ), followers.front()->get_name() ) :
+            _( "Tell someone to guard…" )
+        } );
+        chat_entries.push_back( {
+            NPC_CHAT_MOVE_TO_POS, true, 'G',
+            follower_count == 1 ? string_format( _( "Tell %s to move to location" ),
+                                                 followers.front()->get_name() ) :
+            _( "Tell someone to move to location…" )
+        } );
+        chat_entries.push_back( { NPC_CHAT_AWAKE, true, 'w', _( "Tell everyone on your team to wake up" ) } );
+        chat_entries.push_back( { NPC_CHAT_MOUNT, true, 'M', _( "Tell everyone on your team to mount up" ) } );
+        chat_entries.push_back( { NPC_CHAT_DISMOUNT, true, 'm', _( "Tell everyone on your team to dismount" ) } );
+        chat_entries.push_back( { NPC_CHAT_DANGER, true, 'D', _( "Tell everyone on your team to prepare for danger" ) } );
+        chat_entries.push_back( { NPC_CHAT_CLEAR_OVERRIDES, true, 'r', _( "Tell everyone on your team to relax (Clear Overrides)" ) } );
+        chat_entries.push_back( { NPC_CHAT_ORDERS, true, 'o', _( "Tell everyone on your team to temporarily…" ) } );
     }
     std::string message;
     std::string yell_msg;
     std::string emote_msg;
     bool is_order = true;
-    nmenu.query();
+    int menu_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( chat_entries.size() );
+        for( const chat_menu_entry &entry : chat_entries ) {
+            options.push_back( { entry.retval, std::to_string( entry.retval ), entry.label, entry.enabled } );
+        }
+        menu_ret = validate_headless_choice(
+                       ccb::core::try_headless_choose(
+                           "npctalk::game_chat", _( "What do you want to do?" ), options, true ),
+                       options );
+    } else {
+        uilist nmenu;
+        nmenu.text = std::string( _( "What do you want to do?" ) );
+        for( const chat_menu_entry &entry : chat_entries ) {
+            nmenu.addentry( entry.retval, entry.enabled, entry.hotkey, entry.label );
+        }
+        nmenu.query();
+        menu_ret = nmenu.ret;
+    }
 
-    if( nmenu.ret < 0 ) {
+    if( menu_ret < 0 ) {
         return;
     }
 
-    switch( nmenu.ret ) {
+    switch( menu_ret ) {
         case NPC_CHAT_TALK: {
             const int npcselect = creature_select_menu( available, _( "Talk to whom?" ), false );
             if( npcselect < 0 ) {
@@ -1276,28 +1464,38 @@ void game::chat( const std::optional < tripoint_bub_ms > &p )
             break;
         case NPC_CHAT_SENTENCE: {
             std::string popupdesc = _( "Enter a sentence to yell" );
-            string_input_popup_imgui popup( 80 );
-            popup.set_label( _( "Yell a sentence" ) );
-            popup.set_description( popupdesc );
-            popup.set_identifier( "sentence" );
-            yell_msg = popup.query();
+            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                    "npctalk::yell_sentence", _( "Yell a sentence" ) ) ) {
+                yell_msg = *res;
+            } else if( !ccb::core::has_active_ui_prompt_hook() ) {
+                string_input_popup_imgui popup( 80 );
+                popup.set_label( _( "Yell a sentence" ) );
+                popup.set_description( popupdesc );
+                popup.set_identifier( "sentence" );
+                yell_msg = popup.query();
+            }
             is_order = false;
             break;
         }
         case NPC_CHAT_EMOTE: {
             std::string popupdesc =
                 _( "What do you want to emote?  (This will have no in-game effect!)" );
-            string_input_popup_imgui popup( 80 );
-            popup.set_label( _( "Emote" ) );
-            popup.set_description( popupdesc );
-            popup.set_identifier( "sentence" );
-            emote_msg = popup.query();
+            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                    "npctalk::emote", _( "Emote" ) ) ) {
+                emote_msg = *res;
+            } else if( !ccb::core::has_active_ui_prompt_hook() ) {
+                string_input_popup_imgui popup( 80 );
+                popup.set_label( _( "Emote" ) );
+                popup.set_description( popupdesc );
+                popup.set_identifier( "sentence" );
+                emote_msg = popup.query();
+            }
             is_order = false;
             break;
         }
         case NPC_CHAT_START_SEMINAR: {
             const std::string &t = training_select_menu( player_character,
-                                   _( "What would you like to teach?" ) );
+                _( "What would you like to teach?" ) );
             if( t.empty() ) {
                 return;
             }
@@ -1374,7 +1572,8 @@ void game::chat( const std::optional < tripoint_bub_ms > &p )
                 return;
             }
 
-            std::optional < tripoint_bub_ms > p = look_around();
+            std::optional < tripoint_bub_ms > p = ccb::core::has_active_ui_prompt_hook() ?
+                                                  std::nullopt : look_around();
 
             if( !p ) {
                 return;
@@ -1698,9 +1897,9 @@ static std::string bye_message( const npc *npc_actor )
         return "";
     }
     const std::optional < translation > &bye_message = SNIPPET.random_from_category(
-                bye_snippet.value() );
+            bye_snippet.value() );
     return bye_message.value_or( no_translation( string_format( "No snippet value for %s",
-                                 bye_snippet.value() ) ) ).translated();
+            bye_snippet.value() ) ) ).translated();
 }
 
 dialogue_start_result dialogue::begin_conversation( const bool radio_contact,
@@ -1948,7 +2147,7 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
             return avatar_talk_to_result::not_started;
         }
         if( const std::optional < bool > handled = cata_mp::client_start_dialogue(
-                    *talk_with, radio_contact, is_computer, is_not_conversation, remote_name ) ) {
+                *talk_with, radio_contact, is_computer, is_not_conversation, remote_name ) ) {
             return *handled ? avatar_talk_to_result::completed : avatar_talk_to_result::not_started;
         }
     }
@@ -2007,6 +2206,15 @@ std::string dialogue::speaker_name( const dialogue_window &d_win ) const
         return d_win.remote_name;
     }
     return actor( true )->disp_name();
+}
+
+std::string dialogue::speaker_name_headless() const
+{
+    if( !has_beta || !mission_dialogue::participants_live( *this ) ) {
+        return "";
+    }
+    const talker *speaker = actor( true );
+    return speaker != nullptr ? speaker->disp_name() : "";
 }
 
 std::string dialogue::dynamic_line( const talk_topic &the_topic )
@@ -2089,8 +2297,8 @@ std::string dialogue::make_dynamic_line( const talk_topic &the_topic, bool &nati
                                  "off in %2$s." ),
                               actor( true )->disp_name(),
                               to_string_approx( speaker->estimate_effect_dur( skill_firstaid,
-                                                effect_narcosis, 90_minutes, 60_minutes, 6,
-                                                *actor( true )->get_npc() ) ) );
+                                      effect_narcosis, 90_minutes, 60_minutes, 6,
+                                      *actor( true )->get_npc() ) ) );
     }
 
     // Those topics are handled by the mission system, see there.
@@ -2505,8 +2713,8 @@ void dialogue::gen_responses( const talk_topic &the_topic )
         const std::vector < skill_id > &trainable = actor( true )->skills_offered_to( *actor( false ) );
         const std::vector < spell_id > &teachable = actor( true )->spells_offered_to( *actor( false ) );
         const std::vector < proficiency_id > &proficiencies = actor( true )->proficiencies_offered_to(
-                    *actor(
-                        false ) );
+                *actor(
+                    false ) );
         if( trainable.empty() && styles.empty() && teachable.empty() && proficiencies.empty() ) {
             add_response_none( _( "Oh, okay." ) );
             return;
@@ -3135,7 +3343,7 @@ global_variables::impl_t const &const_dialogue::get_context() const
 }
 
 const std::unordered_map < std::string, std::function < bool( const_dialogue const & )>>
-        &const_dialogue::get_conditionals() const
+&const_dialogue::get_conditionals() const
 {
     return conditionals;
 }
@@ -3697,14 +3905,16 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
             okay = true;
             std::set < dialogue_consequence > consequences = responses[response_ind].get_consequences( *this );
             if( consequences.count( dialogue_consequence::hostile ) > 0 ) {
-                okay = query_yn( _( "You may be attacked!  Proceed?" ) );
+                okay = confirm_yn_or_headless(
+                           "npctalk::dialogue_hostile", _( "You may be attacked!  Proceed?" ) );
             } else if( consequences.count( dialogue_consequence::helpless ) > 0 ) {
-                okay = query_yn( _( "You'll be helpless!  Proceed?" ) );
+                okay = confirm_yn_or_headless(
+                           "npctalk::dialogue_helpless", _( "You'll be helpless!  Proceed?" ) );
             }
         } while( !okay );
 
         const std::optional < talk_topic > selected = select_response(
-                    response_ind, response_revision(), debug_mode );
+                response_ind, response_revision(), debug_mode );
         if( selected ) {
             d_win.add_history_separator();
             d_win.add_to_history( response_lines[response_ind].text, _( "You" ), c_light_blue );
@@ -3812,8 +4022,8 @@ std::vector < std::string > dialogue::build_debug_info( const dialogue_window &d
         if( d_win.show_response_conditionals ) {
             if( actual_response.condition && debug_info.find( "condition" ) != debug_info.end() ) {
                 debug_output.emplace_back( std::string( "Conditional: [" ) + ( actual_response.condition(
-                                               *this ) ? colorize( "true", c_light_green ) : colorize( "false",
-                                                       c_light_red ) ) + std::string( "] - " ) + debug_info["condition"] );
+                            *this ) ? colorize( "true", c_light_green ) : colorize( "false",
+                                    c_light_red ) ) + std::string( "] - " ) + debug_info["condition"] );
             } else {
                 debug_output.emplace_back( "No conditionals" );
             }
@@ -3822,8 +4032,8 @@ std::vector < std::string > dialogue::build_debug_info( const dialogue_window &d
             if( d_win.show_response_conditionals ) {
                 if( actual_response.trial.condition ) {
                     debug_output.emplace_back( std::string( "Trial: [" ) + ( actual_response.trial.condition(
-                                                   *this ) ? colorize( "true", c_light_green ) : colorize( "false",
-                                                           c_light_red ) ) + std::string( "] - " ) + debug_info["trial"] );
+                                *this ) ? colorize( "true", c_light_green ) : colorize( "false",
+                                        c_light_red ) ) + std::string( "] - " ) + debug_info["trial"] );
                 } else {
                     debug_output.emplace_back( "Trial: " + debug_info["trial"] );
                 }
@@ -4151,7 +4361,8 @@ talk_effect_fun_t::func dialogue_action::add_effect( bool is_npc, str_or_var new
     };
 }
 
-talk_effect_fun_t::func dialogue_action::remove_effects( bool is_npc, std::vector<str_or_var> old_effects,
+talk_effect_fun_t::func dialogue_action::remove_effects( bool is_npc,
+        std::vector<str_or_var> old_effects,
         str_or_var target )
 {
     return [is_npc, old_effects, target]( dialogue const & d ) {
@@ -4231,18 +4442,20 @@ talk_effect_fun_t::func dialogue_action::set_ally_rule( str_or_var rule, bool en
     };
 }
 
-std::function<bool( dialogue & )> dialogue_action::purchase_pet( str_or_var monster_type, dbl_or_var cost,
+std::function<bool( dialogue & )> dialogue_action::purchase_pet( str_or_var monster_type,
+        dbl_or_var cost,
         dbl_or_var count, bool pacified, translation_or_var name )
 {
     return [monster_type, cost, count, pacified, name]( dialogue & d ) {
         const mtype_id type( monster_type.evaluate( d ) );
         const translation pet_name = no_translation( name.evaluate( d ).translated() );
         return d.actor( false )->buy_monster( *d.actor( true ), type, cost.evaluate( d ),
-                count.evaluate( d ), pacified, pet_name );
+                                              count.evaluate( d ), pacified, pet_name );
     };
 }
 
-std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var item_name, dbl_or_var count,
+std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var item_name,
+        dbl_or_var count,
         dbl_or_var cost )
 {
     return [item_name, cost, count]( dialogue & d ) {
@@ -4264,19 +4477,23 @@ std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var it
         } else {
             if( is_local_avatar ) {
                 //~ %1$s is a translated item name
-                popup( _( "You don't have a %1$s!" ), item::nname( current_item_name ) );
+                notify_or_popup( "npctalk::transfer_items",
+                                 string_format( _( "You don't have a %1$s!" ),
+                                                item::nname( current_item_name ) ) );
             }
             return false;
         }
         if( is_local_avatar ) {
             if( current_count == 1 ) {
                 //~ %1%s is the NPC name, %2$s is an item
-                popup( _( "You give %1$s a %2$s." ), d.actor( true )->disp_name(),
-                       item::nname( current_item_name ) );
+                notify_or_popup( "npctalk::transfer_items",
+                                 string_format( _( "You give %1$s a %2$s." ), d.actor( true )->disp_name(),
+                                                item::nname( current_item_name ) ) );
             } else {
                 //~ %1%s is the NPC name, %2$d is a number of items, %3$s are items
-                popup( _( "You give %1$s %2$d %3$s." ), d.actor( true )->disp_name(),
-                       current_count, item::nname( current_item_name, current_count ) );
+                notify_or_popup( "npctalk::transfer_items",
+                                 string_format( _( "You give %1$s %2$d %3$s." ), d.actor( true )->disp_name(),
+                                                current_count, item::nname( current_item_name, current_count ) ) );
             }
         }
         d.actor( true )->add_debt( cost.evaluate( d ) );
@@ -4365,14 +4582,14 @@ static void expand_dialogue_variable_tags( std::string &text, const dialogue &d 
 
 static void popup_dialogue_message( const std::string &message, const PopupFlags flags )
 {
-    popup( message, flags );
+    notify_or_popup( "npctalk::dialogue_message", message, flags );
     g->cancel_activity_or_ignore_query( distraction_type::eoc, "" );
 }
 
 talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var message,
         game_message_type severity )
 {
-    return [message = std::move( message ), severity]( const dialogue &d ) {
+    return [message = std::move( message ), severity]( const dialogue & d ) {
         Character *actor = d.actor( false )->get_character();
         if( actor && !actor->is_npc() ) {
             std::string text = message.evaluate( d ).translated();
@@ -4385,7 +4602,7 @@ talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var messa
 
 std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_or_var topic )
 {
-    return [topic = std::move( topic )]( const dialogue &d ) {
+    return [topic = std::move( topic )]( const dialogue & d ) {
         const std::string actual_topic = topic.evaluate( d );
         Character *speaker = d.actor( false )->get_character();
         if( !speaker || !speaker->is_avatar() ) {
@@ -4394,7 +4611,7 @@ std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_
         if( actual_topic.empty() ) {
             get_avatar().talk_to( d.actor( true )->clone() );
         } else {
-            get_avatar().talk_to( get_talker_for( std::vector<std::string>{ actual_topic } ),
+            get_avatar().talk_to( get_talker_for( std::vector<std::string> { actual_topic } ),
                                   false, false, true );
         }
         return true;
@@ -4530,7 +4747,8 @@ talk_effect_fun_t::func f_add_trait( const JsonObject &jo, std::string_view memb
 
     optional( jo, false, "variant", new_variant );
 
-    return dialogue_action::replace_mutation( is_npc, std::move( new_trait ), std::move( new_variant ) );
+    return dialogue_action::replace_mutation( is_npc, std::move( new_trait ),
+            std::move( new_variant ) );
 }
 
 talk_effect_fun_t::func f_activate_trait( const JsonObject &jo, std::string_view member,
@@ -4739,7 +4957,7 @@ talk_effect_fun_t::func f_pick_bodypart( const JsonObject &jo, std::string_view 
     jo.read( "title", title );
 
     return [is_npc, var, whitelist_flag, blacklist_flag, whitelist_type,
-            blacklist_type, wounded, pick_random, allow_cancel, title]( dialogue & d ) {
+    blacklist_type, wounded, pick_random, allow_cancel, title]( dialogue & d ) {
 
         std::vector < bodypart_id > final_bp;
         for( const bodypart_id &bp_id : d.actor( is_npc )->get_all_body_parts(
@@ -4802,21 +5020,37 @@ talk_effect_fun_t::func f_pick_bodypart( const JsonObject &jo, std::string_view 
             return;
         }
 
-        uilist list;
-        list.allow_cancel = allow_cancel;
-        list.title = title.translated();
+        int picked_idx = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( final_bp.size() );
+            for( size_t i = 0; i < final_bp.size(); ++i ) {
+                options.push_back( {
+                    static_cast<int>( i ), final_bp[i].id().str(), body_part_name( final_bp[i] ), true
+                } );
+            }
+            picked_idx = validate_headless_choice(
+                             ccb::core::try_headless_choose(
+                                 "npctalk::pick_bodypart", title.translated(), options, allow_cancel ),
+                             options );
+        } else {
+            uilist list;
+            list.allow_cancel = allow_cancel;
+            list.title = title.translated();
 
-        for( const bodypart_id &bp : final_bp ) {
-            list.addentry( MENU_AUTOASSIGN, true, MENU_AUTOASSIGN, body_part_name( bp ) );
+            for( const bodypart_id &bp : final_bp ) {
+                list.addentry( MENU_AUTOASSIGN, true, MENU_AUTOASSIGN, body_part_name( bp ) );
+            }
+
+            list.query();
+            picked_idx = list.ret;
         }
 
-        list.query();
-
-        if( list.ret < 0 ) {
+        if( picked_idx < 0 || static_cast<size_t>( picked_idx ) >= final_bp.size() ) {
             return;
         }
 
-        const bodypart_id picked_bp = final_bp[list.ret];
+        const bodypart_id picked_bp = final_bp[picked_idx];
         write_var_value( var.type, var.name, &d, picked_bp.id().str() );
     };
 }
@@ -4956,11 +5190,14 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
         if( add_talker && !suppress_message && d.has_beta && !d.actor( true )->disp_name().empty() ) {
             if( count == 1 ) {
                 //~ %1%s is the NPC name, %2$s is an item
-                popup( _( "%1$s gives you a %2$s." ), d.actor( true )->disp_name(), new_item.tname() );
+                notify_or_popup( "npctalk::receive_item",
+                                 string_format( _( "%1$s gives you a %2$s." ), d.actor( true )->disp_name(),
+                                                new_item.tname() ) );
             } else {
                 //~ %1%s is the NPC name, %2$d is a number of items, %3$s are items
-                popup( _( "%1$s gives you %2$d %3$s." ), d.actor( true )->disp_name(), count,
-                       new_item.tname() );
+                notify_or_popup( "npctalk::receive_item",
+                                 string_format( _( "%1$s gives you %2$d %3$s." ), d.actor( true )->disp_name(), count,
+                                                new_item.tname() ) );
             }
         }
     } else {
@@ -4975,7 +5212,9 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
         }
         if( add_talker && !suppress_message && d.has_beta && !d.actor( true )->disp_name().empty() ) {
             //~ %1%s is the NPC name, %2$s is an item
-            popup( _( "%1$s gives you a %2$s." ), d.actor( true )->disp_name(), container.tname() );
+            notify_or_popup( "npctalk::receive_item",
+                             string_format( _( "%1$s gives you a %2$s." ), d.actor( true )->disp_name(),
+                                            container.tname() ) );
         }
     }
 }
@@ -5012,7 +5251,7 @@ void receive_item_group( const item_group_id &group_id, const dialogue &d, bool 
         }
     }
     if( !popup_message.empty() ) {
-        popup( popup_message );
+        notify_or_popup( "npctalk::receive_item_group", popup_message );
     }
 }
 
@@ -5042,7 +5281,7 @@ talk_effect_fun_t f_spawn_item( const JsonObject &jo, std::string_view member,
         flags.emplace_back( get_str_or_var( jv, "flags" ) );
     }
     talk_effect_fun_t ret( [item_name, count, container_name, use_item_group, suppress_message,
-               add_talker, loc_var, force_equip, flags]( dialogue & d ) {
+    add_talker, loc_var, force_equip, flags]( dialogue & d ) {
         tripoint_abs_ms target_location;
         if( loc_var ) {
             target_location = read_var_value( *loc_var, d ).tripoint();
@@ -5107,7 +5346,7 @@ talk_effect_fun_t::func f_quote_npc_trade_item( const JsonObject &jo, std::strin
             quote_item.charges = current_count;
         }
         const int quoted_cost = npc_trading::trading_price_for_order( *buyer, *seller, quote_item,
-                                current_count );
+            current_count );
         set_quote( item_id.str(), item::nname( item_id, current_count ), current_count,
                    quoted_cost > 0 ? quoted_cost : -1 );
     };
@@ -5132,10 +5371,10 @@ talk_effect_fun_t::func f_u_buy_item( const JsonObject &jo, std::string_view mem
     }
     str_or_var item_name = get_str_or_var( jo.get_member( member ), member, true );
     return [item_name, cost, count, container_name, true_eocs, false_eocs,
-               use_item_group, suppress_message, flags]( dialogue & d ) {
+    use_item_group, suppress_message, flags]( dialogue & d ) {
         if( !d.actor( true )->buy_from( cost.evaluate( d ) ) ) {
             if( mission_dialogue::resolve_dialogue_character( d, false ) == &get_avatar() ) {
-                popup( _( "You can't afford it!" ) );
+                notify_or_popup( "npctalk::buy_item", _( "You can't afford it!" ) );
             }
             run_eoc_vector( false_eocs, d );
             return;
@@ -5168,7 +5407,7 @@ talk_effect_fun_t::func f_u_sell_item( const JsonObject &jo, std::string_view me
     optional( jo, false, "count", count, 1 );
     str_or_var item_name = get_str_or_var( jo.get_member( member ), member, true );
     return [give = dialogue_action::transfer_items( std::move( item_name ), std::move( count ),
-                   std::move( cost ) ), true_eocs, false_eocs]( dialogue & d ) {
+    std::move( cost ) ), true_eocs, false_eocs]( dialogue & d ) {
         run_eoc_vector( give( d ) ? true_eocs : false_eocs, d );
     };
 }
@@ -5204,7 +5443,8 @@ talk_effect_fun_t::func f_consume_item( const JsonObject &jo, std::string_view m
             } else {
                 item old_item( item_name );
                 //~ %1%s is the "You" or the NPC name, %2$s are a translated item name
-                popup( _( "%1$s doesn't have a %2$s!" ), p.disp_name(), old_item.tname() );
+                notify_or_popup( "npctalk::consume_item",
+                                 string_format( _( "%1$s doesn't have a %2$s!" ), p.disp_name(), old_item.tname() ) );
             }
         };
         if( is_npc ) {
@@ -5212,11 +5452,13 @@ talk_effect_fun_t::func f_consume_item( const JsonObject &jo, std::string_view m
         } else {
             if( do_popup ) {
                 if( current_count == 1 ) {
-                    popup( _( "You give %1$s a %2$s." ), d.actor( true )->disp_name(),
-                           item::nname( current_item_name ) );
+                    notify_or_popup( "npctalk::consume_item",
+                                     string_format( _( "You give %1$s a %2$s." ), d.actor( true )->disp_name(),
+                                                    item::nname( current_item_name ) ) );
                 } else {
-                    popup( _( "You give %1$s %2$d %3$s." ), d.actor( true )->disp_name(), current_count,
-                           item::nname( current_item_name ), current_count );
+                    notify_or_popup( "npctalk::consume_item",
+                                     string_format( _( "You give %1$s %2$d %3$s." ), d.actor( true )->disp_name(),
+                                                    current_count, item::nname( current_item_name ), current_count ) );
                 }
             }
             consume_item( *d.actor( false ), current_item_name, current_count, current_charges );
@@ -5250,7 +5492,7 @@ talk_effect_fun_t::func f_consume_item_sum( const JsonObject &jo, std::string_vi
             return it.is_owned_by( *you );
         };
         std::unordered_set < item_location > all_items = get_map().all_items( legal_to_consume,
-                *you, Access_Inventory | Access_Map_Around | Access_Vehicle );
+            *you, Access_Inventory | Access_Map_Around | Access_Vehicle );
 
         for( const auto &pair : item_and_amount ) {
             item_to_remove = itype_id( pair.first.evaluate( d ) );
@@ -5487,8 +5729,8 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
 
     return [dov_min_radius, dov_max_radius, var_name, outdoor_only, passable_only, target_params,
-                            is_npc, type, dov_x_adjust, dov_y_adjust, dov_z_adjust, z_override, true_eocs, false_eocs,
-                    search_target, search_type, dov_target_min_radius, dov_target_max_radius]( dialogue & d ) {
+            is_npc, type, dov_x_adjust, dov_y_adjust, dov_z_adjust, z_override, true_eocs, false_eocs,
+    search_target, search_type, dov_target_min_radius, dov_target_max_radius]( dialogue & d ) {
         talker *target = d.actor( is_npc );
         tripoint_abs_ms talker_pos = target->pos_abs();
         tripoint_abs_ms target_pos = talker_pos;
@@ -5514,7 +5756,7 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
             std::string cur_search_target = search_target.value().evaluate( d );
             bool found = false;
             tripoint_range < tripoint_bub_ms > points = here.points_in_radius( here.get_bub( abs_ms ),
-                    size_t( dov_target_max_radius.evaluate( d ) ), size_t( 0 ) );
+                size_t( dov_target_max_radius.evaluate( d ) ), size_t( 0 ) );
             for( const tripoint_bub_ms &search_loc : points ) {
                 if( rl_dist( here.get_bub( talker_pos ), search_loc ) <= min_target_dist ) {
                     continue;
@@ -5606,8 +5848,8 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
             int min_radius = dov_min_radius.evaluate( d );
             for( int attempts = 0; attempts < 25; attempts++ ) {
                 target_pos = talker_pos + tripoint_rel_ms( rng( -max_radius, max_radius ), rng( -max_radius,
-                             max_radius ),
-                             0 );
+                    max_radius ),
+                    0 );
                 if( ( !outdoor_only || here.is_outside( here.get_bub( target_pos ) ) ) &&
                     ( !passable_only || here.passable_through( here.get_bub( target_pos ) ) ) &&
                     rl_dist( target_pos, talker_pos ) >= min_radius ) {
@@ -5663,7 +5905,7 @@ talk_effect_fun_t::func f_location_variable_adjust( const JsonObject &jo,
     std::optional < var_info > output_var;
     optional( jo, false, "output_var", output_var );
     return [input_var, dov_x_adjust, dov_y_adjust, dov_z_adjust, z_override,
-               output_var, overmap_tile ]( dialogue & d ) {
+    output_var, overmap_tile ]( dialogue & d ) {
         tripoint_abs_ms target_pos = read_var_value( input_var, d ).tripoint();
 
         if( overmap_tile ) {
@@ -5693,7 +5935,7 @@ talk_effect_fun_t::func f_transform_radius( const JsonObject &jo, std::string_vi
                                            "ter_furn_transform", true );
     dbl_or_var dov = get_dbl_or_var( jo, member );
     duration_or_var dov_time_in_future = get_duration_or_var( jo, "time_in_future", false,
-                                         0_seconds );
+        0_seconds );
     std::optional < var_info > target_var;
     optional( jo, false, "target_var", target_var );
     str_or_var key;
@@ -5769,8 +6011,8 @@ talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view memb
     dbl_or_var flashbang_radius = get_dbl_or_var( jo, "flashbang_radius", false, 8 );
 
     return [target_var, dov_power, dov_distance_factor, dov_max_noise, fire, dov_shrapnel_casing_mass,
-                        dov_shrapnel_fragment_mass, dov_shrapnel_recovery, dov_shrapnel_drop, emp_blast, scrambler_blast,
-                flashbang, flashbang_avatar_is_immune, flashbang_radius, is_npc, &here]( dialogue const & d ) {
+            dov_shrapnel_fragment_mass, dov_shrapnel_recovery, dov_shrapnel_drop, emp_blast, scrambler_blast,
+    flashbang, flashbang_avatar_is_immune, flashbang_radius, is_npc, &here]( dialogue const & d ) {
         tripoint_bub_ms target_pos;
         if( target_var.has_value() ) {
             tripoint_abs_ms abs_ms = read_var_value( *target_var, d ).tripoint();
@@ -5835,7 +6077,7 @@ talk_effect_fun_t::func f_query_tile( const JsonObject &jo, std::string_view mem
             debugmsg( "Effect has range, but uses type \"%s\".  %s", type, d.get_callstack() );
         }
 
-        if( ch && ch->as_avatar() ) {
+        if( ch && ch->as_avatar() && !ccb::core::has_active_ui_prompt_hook() ) {
             if( type == "anywhere" ) {
                 if( !message.empty() ) {
                     static_popup popup;
@@ -5887,7 +6129,7 @@ talk_effect_fun_t::func f_query_omt( const JsonObject &jo, std::string_view memb
     return [message, var, spread, distance_limit, target_var, is_npc]( dialogue & d ) {
 
         Character const *ch = d.const_actor( is_npc )->get_const_character();
-        if( ch && ch->as_avatar() ) {
+        if( ch && ch->as_avatar() && !ccb::core::has_active_ui_prompt_hook() ) {
 
             tripoint_abs_omt target_pos = d.actor( is_npc )->pos_abs_omt();
             if( target_var.has_value() ) {
@@ -5944,7 +6186,7 @@ talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::
     read_condition( jo, "condition", cond, true );
 
     return [output_var, target_var, message, failure_message, allow_vertical, allow_autoselect, cond,
-                false_eocs, is_npc, &here]( dialogue & d ) {
+    false_eocs, is_npc, &here]( dialogue & d ) {
         tripoint_bub_ms target_pos;
         if( target_var.has_value() ) {
             tripoint_abs_ms abs_ms = read_var_value( *target_var, d ).tripoint();
@@ -5960,8 +6202,8 @@ talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::
         };
 
         std::optional < tripoint_bub_ms > picked_coord = choose_adjacent_highlight(
-                    here, target_pos, message.evaluate( d ).translated(),
-                    failure_message.evaluate( d ).translated(), f, allow_vertical, allow_autoselect );
+                here, target_pos, message.evaluate( d ).translated(),
+                failure_message.evaluate( d ).translated(), f, allow_vertical, allow_autoselect );
 
         if( picked_coord.has_value() ) {
             write_var_value( output_var.type, output_var.name, &d,
@@ -6035,7 +6277,7 @@ talk_effect_fun_t::func f_clear_dimension( const JsonObject &jo, std::string_vie
         const std::string target_dimension_id = target_dimension.evaluate(
                 d );
         const std::vector < cata_path > dimensions_query = get_directories_with( target_dimension_id,
-                PATH_INFO::dimensions_save_path() );
+            PATH_INFO::dimensions_save_path() );
         if( dimensions_query.size() == 1 ) {
             // Sky Island clears the destination before travel_to_dimension.
             // Capture the previous complete save before deleting its maps.
@@ -6052,7 +6294,7 @@ talk_effect_fun_t::func f_mapgen_update( const JsonObject &jo, std::string_view 
     mission_target_params target_params = mission_util::parse_mission_om_target( jo );
     std::vector < str_or_var > update_ids;
     duration_or_var dov_time_in_future = get_duration_or_var( jo, "time_in_future", false,
-                                         0_seconds );
+        0_seconds );
     if( jo.has_string( member ) ) {
         update_ids.emplace_back( get_str_or_var( jo.get_member( member ), member ) );
     } else if( jo.has_array( member ) ) {
@@ -6074,7 +6316,7 @@ talk_effect_fun_t::func f_alter_timed_events( const JsonObject &jo, std::string_
 {
     str_or_var key = get_str_or_var( jo.get_member( member ), member, true );
     duration_or_var time_in_future = get_duration_or_var( jo, "time_in_future", false,
-                                     0_seconds );
+        0_seconds );
     return [key, time_in_future]( dialogue & d ) {
         get_timed_events().set_all( key.evaluate( d ), time_in_future.evaluate( d ) );
     };
@@ -6182,7 +6424,7 @@ talk_effect_fun_t::func f_npc_goal( const JsonObject &jo, std::string_view membe
                                     std::string_view src, bool is_npc )
 {
     mission_target_params dest_params = mission_util::parse_mission_om_target( jo.get_object(
-                                            member ) );
+            member ) );
     std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
     return [dest_params, true_eocs, false_eocs, is_npc]( dialogue & d ) {
@@ -6191,7 +6433,7 @@ talk_effect_fun_t::func f_npc_goal( const JsonObject &jo, std::string_view membe
             tripoint_abs_omt destination = mission_util::get_om_terrain_pos( dest_params, d );
             guy->goal = destination;
             guy->omt_path = overmap_buffer.get_travel_path( guy->pos_abs_omt(), guy->goal,
-                            overmap_path_params::for_npc() ).points;
+                overmap_path_params::for_npc() ).points;
             if( destination == tripoint_abs_omt() || destination.is_invalid() ||
                 guy->omt_path.empty() ) {
                 guy->goal = npc::no_goal_point;
@@ -6266,7 +6508,7 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
                     break; // bulk donate has a variable number to transfer but bulk trade always takes everything
                 }
             }
-            if( !query_yn( warning ) ) {
+            if( !confirm_yn_or_headless( "npctalk::bulk_trade_confirm", warning ) ) {
                 return;
             }
         }
@@ -6295,18 +6537,20 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
             int num_transferred_currency_units = price / int_value_of_one_currency_unit;
             if( is_npc ) {
                 num_transferred_currency_units = std::min( num_transferred_currency_units,
-                                                 buyer->charges_of( currency_type ) );
+                    buyer->charges_of( currency_type ) );
                 buyer->use_charges( currency_type, num_transferred_currency_units );
             } else {
 
                 if( num_transferred_currency_units == 1 ) {
                     //~ %1%s is the NPC name, %2$s is an item
-                    popup( _( "%1$s gives you a %2$s." ), buyer->disp_name(),
-                           one_currency_unit.tname() );
+                    notify_or_popup( "npctalk::bulk_trade",
+                                     string_format( _( "%1$s gives you a %2$s." ), buyer->disp_name(),
+                                                    one_currency_unit.tname() ) );
                 } else if( num_transferred_currency_units > 1 ) {
                     //~ %1%s is the NPC name, %2$d is a number of items, %3$s are items
-                    popup( _( "%1$s gives you %2$d %3$s." ), buyer->disp_name(), num_transferred_currency_units,
-                           one_currency_unit.tname() );
+                    notify_or_popup( "npctalk::bulk_trade",
+                                     string_format( _( "%1$s gives you %2$d %3$s." ), buyer->disp_name(),
+                                                    num_transferred_currency_units, one_currency_unit.tname() ) );
                 }
 
             }
@@ -6402,7 +6646,7 @@ talk_effect_fun_t::func f_u_buy_monster( const JsonObject &jo, std::string_view 
     std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
     return [buy = dialogue_action::purchase_pet( std::move( monster_type_id ), std::move( cost ),
-                  std::move( count ), pacified, std::move( name ) ), true_eocs, false_eocs]( dialogue & d ) {
+    std::move( count ), pacified, std::move( name ) ), true_eocs, false_eocs]( dialogue & d ) {
         run_eoc_vector( buy( d ) ? true_eocs : false_eocs, d );
     };
 }
@@ -6464,12 +6708,12 @@ talk_effect_fun_t::func f_forget_recipe( const JsonObject &jo, std::string_view 
     }
 
     return [forgotten_recipe, forgotten_recipe_is_category, forgotten_recipe_subcategory,
-                      is_npc]( dialogue const & d ) {
+    is_npc]( dialogue const & d ) {
         if( forgotten_recipe_is_category ) {
             const recipe_subset &known_recipes = d.actor( is_npc )->get_character()->get_learned_recipes();
             const crafting_category_id category_to_use( forgotten_recipe.evaluate( d ) );
             const std::string subcategory_to_forget = !forgotten_recipe_subcategory ? "" :
-                    forgotten_recipe_subcategory.value().evaluate( d );
+                forgotten_recipe_subcategory.value().evaluate( d );
             const std::vector < const recipe * > recipes_to_forget =
                 recipes_from_cat( known_recipes, category_to_use, subcategory_to_forget ).first;
             for( const recipe *recipe_to_forget : recipes_to_forget ) {
@@ -6528,7 +6772,7 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
     optional( jo, false, "type", type_string, "neutral" );
 
     return [snip_id, message, outdoor_only, sound, snippet, same_snippet, type_string, popup_msg,
-                     popup_w_interrupt_query_msg, popup_flag, interrupt_type, global, store_in_lore, is_npc]
+            popup_w_interrupt_query_msg, popup_flag, interrupt_type, global, store_in_lore, is_npc]
     ( dialogue const & d ) {
         Character *target;
         if( global ) {
@@ -6682,7 +6926,7 @@ talk_effect_fun_t::func f_open_dialogue( const JsonObject &jo, std::string_view 
         topic = get_str_or_var( innerJo.get_member( "topic" ), "topic" );
     }
     return [open = dialogue_action::open_conversation( std::move( topic ) ),
-                 true_eocs, false_eocs]( dialogue const &d ) {
+    true_eocs, false_eocs]( dialogue const & d ) {
         run_eoc_vector( open( d ) ? true_eocs : false_eocs, d );
     };
 }
@@ -6750,7 +6994,7 @@ talk_effect_fun_t::func f_sound_effect( const JsonObject &jo, std::string_view m
                 sfx::play_variant_sound( id.evaluate( d ), variant.evaluate( d ), local_volume,
                                          random_direction() );
             } else if( one_in( std::max( roll_remainder( 2.0f * here.get_abs_sub().z() /
-                                         target->hearing_ability() ), 1 ) ) ) {
+                    target->hearing_ability() ), 1 ) ) ) {
                 if( local_volume == -1 ) {
                     local_volume = 80 * target->hearing_ability();
                 }
@@ -6821,8 +7065,8 @@ talk_effect_fun_t::func f_cast_spell( const JsonObject &jo, std::string_view mem
     }
 
     return [is_npc, id, hit_self, dov_max_level, trigger_once_in, level, trigger_message,
-                    npc_trigger_message, targeted, loc_var, true_eocs,
-            false_eocs]( dialogue & d ) {
+            npc_trigger_message, targeted, loc_var, true_eocs,
+    false_eocs]( dialogue & d ) {
         std::optional < int > max_level;
         int max_level_int = dov_max_level.evaluate( d );
         if( max_level_int == -1 ) {
@@ -6873,7 +7117,7 @@ talk_effect_fun_t::func f_attack( const JsonObject &jo, std::string_view member,
     dbl_or_var forced_movecost = get_dbl_or_var( jo, "forced_movecost", false, -1.0 );
 
     return [is_npc, allow_special, force_technique, allow_unarmed,
-            forced_movecost]( dialogue & d ) {
+    forced_movecost]( dialogue & d ) {
         // if beta is attacking then target is the alpha
         talker *target = d.actor( !is_npc );
         talker *attacker = d.actor( is_npc );
@@ -7042,17 +7286,24 @@ talk_effect_fun_t::func f_set_string_var( const JsonObject &jo, std::string_view
                                     d ).translated() : "";
             std::string str_temp = input_params.value().default_text ?
                                    input_params.value().default_text->evaluate( d ).translated() : "";
-            string_input_popup_imgui popup( input_params.value().width + label.size(), str_temp );
-            popup.set_label( input_params.value().title ? input_params.value().title->evaluate(
-                                 d ).translated() : "" );
-            popup.set_description( input_params.value().description ?
-                                   input_params.value().description->evaluate( d ).translated() : "" );
-            popup.set_identifier( input_params.value().identifier ? input_params.value().identifier->evaluate(
-                                      d ) : "" );
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                        "npctalk::set_string_var", label, str_temp ) ) {
+                    str = *res;
+                }
+            } else {
+                string_input_popup_imgui popup( input_params.value().width + label.size(), str_temp );
+                popup.set_label( input_params.value().title ? input_params.value().title->evaluate(
+                                     d ).translated() : "" );
+                popup.set_description( input_params.value().description ?
+                                       input_params.value().description->evaluate( d ).translated() : "" );
+                popup.set_identifier( input_params.value().identifier ? input_params.value().identifier->evaluate(
+                                          d ) : "" );
 
-            str_temp = popup.query();
-            if( !popup.cancelled() ) {
-                str = str_temp;
+                str_temp = popup.query();
+                if( !popup.cancelled() ) {
+                    str = str_temp;
+                }
             }
         }
 
@@ -7419,7 +7670,7 @@ talk_effect_fun_t::func f_make_sound( const JsonObject &jo, std::string_view mem
     optional( jo, false, "target_var", target_var );
 
     return [is_npc, snip_id, message, volume, ambient, type, target_var, snippet,
-            same_snippet]( dialogue & d ) {
+    same_snippet]( dialogue & d ) {
         tripoint_abs_ms target_pos;
         if( target_var ) {
             target_pos = read_var_value( *target_var, d ).tripoint();
@@ -7600,7 +7851,7 @@ talk_effect_fun_t::func f_run_eocs( const JsonObject &jo, std::string_view membe
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
 
     return [eocs, cond, iterations, dov_time, random_time, alpha_var, beta_var, alpha_loc,
-          beta_loc, false_eocs, context]( dialogue & d ) {
+    beta_loc, false_eocs, context]( dialogue & d ) {
 
         std::unique_ptr < talker > alpha = get_talker( d, alpha_var, alpha_loc, false );
         std::unique_ptr < talker > beta = get_talker( d, beta_var, beta_loc, true );
@@ -7718,19 +7969,22 @@ talk_effect_fun_t::func f_run_eoc_selector( const JsonObject &jo, std::string_vi
     }
 
     return [eocs, context, title, eoc_names, eoc_keys, eoc_descriptions,
-          hide_failing, allow_cancel, hilight_disabled]( dialogue & d ) {
-        uilist eoc_list;
-
+    hide_failing, allow_cancel, hilight_disabled]( dialogue & d ) {
         std::unique_ptr < talker > default_talker = get_talker_for( get_player_character() );
         talker &alpha = d.has_alpha ? *d.actor( false ) : *default_talker;
         talker &beta = d.has_beta ? *d.actor( true ) : *default_talker;
 
+        std::string list_text = title.translated();
+        parse_tags( list_text, alpha, beta, d );
 
-        eoc_list.text = title.translated();
-        eoc_list.allow_cancel = allow_cancel;
-        eoc_list.desc_enabled = !eoc_descriptions.empty();
-        eoc_list.hilight_disabled = hilight_disabled;
-        parse_tags( eoc_list.text, alpha, beta, d );
+        struct eoc_menu_item {
+            int retval;
+            bool enabled;
+            std::optional<input_event> hotkey;
+            std::string name;
+            std::string description;
+        };
+        std::vector<eoc_menu_item> eoc_entries;
 
         for( size_t i = 0; i < eocs.size(); i++ ) {
 
@@ -7767,22 +8021,44 @@ talk_effect_fun_t::func f_run_eoc_selector( const JsonObject &jo, std::string_vi
                 description = wrap60( description );
             }
 
-            if( eoc_keys.empty() ) {
-                eoc_list.entries.emplace_back( static_cast < int >( i ), display, std::nullopt, name,
-                                               description );
-            } else {
-                eoc_list.entries.emplace_back( static_cast < int >( i ), display, eoc_keys[i], name, description );
-            }
+            eoc_entries.push_back( {
+                static_cast<int>( i ), display,
+                eoc_keys.empty() ? std::nullopt : std::optional<input_event>( eoc_keys[i] ),
+                name, description
+            } );
         }
 
-        if( eoc_list.entries.empty() ) {
+        if( eoc_entries.empty() ) {
             // if we have no entries should exit with error
             debugmsg( "No options for EOC_LIST" );
             return;
         }
 
-        eoc_list.query();
-        if( eoc_list.ret < 0 ) {
+        int chosen_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( eoc_entries.size() );
+            for( const eoc_menu_item &item : eoc_entries ) {
+                options.push_back( { item.retval, std::to_string( item.retval ), item.name, item.enabled } );
+            }
+            chosen_ret = validate_headless_choice(
+                             ccb::core::try_headless_choose(
+                                 "npctalk::eoc_list", list_text, options, allow_cancel ),
+                             options );
+        } else {
+            uilist eoc_list;
+            eoc_list.text = list_text;
+            eoc_list.allow_cancel = allow_cancel;
+            eoc_list.desc_enabled = !eoc_descriptions.empty();
+            eoc_list.hilight_disabled = hilight_disabled;
+            for( const eoc_menu_item &item : eoc_entries ) {
+                eoc_list.entries.emplace_back( item.retval, item.enabled, item.hotkey, item.name,
+                                               item.description );
+            }
+            eoc_list.query();
+            chosen_ret = eoc_list.ret;
+        }
+        if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= eocs.size() ) {
             return;
         }
 
@@ -7790,7 +8066,7 @@ talk_effect_fun_t::func f_run_eoc_selector( const JsonObject &jo, std::string_vi
         dialogue newDialog( d );
         int contextIndex = 0;
         if( context.size() > 1 ) {
-            contextIndex = eoc_list.ret;
+            contextIndex = chosen_ret;
         }
         if( !context.empty() ) {
             for( const auto &val : context[contextIndex] ) {
@@ -7799,8 +8075,8 @@ talk_effect_fun_t::func f_run_eoc_selector( const JsonObject &jo, std::string_vi
         }
 
         effect_on_condition_id chosen_eoc_id =
-            eocs[eoc_list.ret].var ? effect_on_condition_id( eocs[eoc_list.ret].var->evaluate(
-                        d ) ) : eocs[eoc_list.ret].id;
+            eocs[chosen_ret].var ? effect_on_condition_id( eocs[chosen_ret].var->evaluate(
+                    d ) ) : eocs[chosen_ret].id;
         chosen_eoc_id->activate( newDialog );
     };
 }
@@ -7838,7 +8114,7 @@ talk_effect_fun_t::func f_run_npc_eocs( const JsonObject &jo,
     bool npc_must_see = jo.get_bool( "npc_must_see", false );
     if( local ) {
         return [eocs, unique_ids, npc_must_see, npc_range, z_span, is_npc,
-              &here]( dialogue const & d ) {
+        &here]( dialogue const & d ) {
             tripoint_bub_ms actor_pos = d.actor( is_npc )->pos_bub( here );
             std::vector < std::string > ids;
             ids.reserve( unique_ids.size() );
@@ -7849,9 +8125,9 @@ talk_effect_fun_t::func f_run_npc_eocs( const JsonObject &jo,
             int z_min = z_span.min.evaluate( d );
             int z_max = z_span.max.evaluate( d );
             const std::vector < npc * > available = g->get_npcs_if( [npc_must_see, npc_range, z_span, z_min,
-                                                                  z_max,
-                                                                  actor_pos,
-                          ids, &here]( const npc & guy ) {
+                z_max,
+                actor_pos,
+            ids, &here]( const npc & guy ) {
                 bool id_valid = ids.empty();
                 for( const std::string &id : ids ) {
                     if( id == guy.get_unique_id() ) {
@@ -7919,7 +8195,7 @@ talk_effect_fun_t::func f_run_monster_eocs( const JsonObject &jo,
 
     bool monster_must_see = jo.get_bool( "monster_must_see", false );
     return [eocs, mtype_ids, monster_must_see, monster_range, z_span, is_npc,
-          &here]( dialogue const & d ) {
+    &here]( dialogue const & d ) {
         std::vector < mtype_id > ids;
         ids.reserve( mtype_ids.size() );
         for( const str_or_var &id : mtype_ids ) {
@@ -7930,7 +8206,7 @@ talk_effect_fun_t::func f_run_monster_eocs( const JsonObject &jo,
         int z_min = z_span.min.evaluate( d );
         int z_max = z_span.max.evaluate( d );
         const std::vector < Creature * > available = g->get_creatures_if( [ids, monster_must_see,
-             monster_range, z_span, z_min, z_max, actor_pos, &here ]( const Creature & critter ) {
+        monster_range, z_span, z_min, z_max, actor_pos, &here ]( const Creature & critter ) {
             bool id_valid = ids.empty();
             bool creature_is_monster = critter.is_monster();
             if( creature_is_monster ) {
@@ -8087,7 +8363,7 @@ talk_effect_fun_t::func f_map_run_item_eocs( const JsonObject &jo, std::string_v
     bool accessible = jo.get_bool( "accessible", true );
 
     return [is_npc, option, true_eocs, false_eocs, data, loc_var, dov_min_radius, dov_max_radius,
-            title, accessible]( dialogue & d ) {
+    title, accessible]( dialogue & d ) {
         tripoint_abs_ms target_location;
         if( loc_var ) {
             target_location = read_var_value( *loc_var, d ).tripoint();
@@ -8109,7 +8385,7 @@ talk_effect_fun_t::func f_map_run_item_eocs( const JsonObject &jo, std::string_v
         Character *guy = d.actor( is_npc )->get_character();
         guy = guy ? guy : &get_player_character();
         const auto f = [d, guy, title, center, min_radius,
-           max_radius, accessible, &here]( const item_location_filter & filter ) {
+        max_radius, accessible, &here]( const item_location_filter & filter ) {
             inventory_filter_preset preset( filter );
             inventory_pick_selector inv_s( *guy, preset );
             inv_s.set_title( title.evaluate( d ).translated() );
@@ -8125,13 +8401,17 @@ talk_effect_fun_t::func f_map_run_item_eocs( const JsonObject &jo, std::string_v
                 }
             }
             if( inv_s.empty() ) {
-                popup( _( "You don't have the necessary item at hand." ), PF_GET_KEY );
+                notify_or_popup( "npctalk::run_inv_eocs",
+                                 _( "You don't have the necessary item at hand." ), PF_GET_KEY );
+                return item_location();
+            }
+            if( ccb::core::has_active_ui_prompt_hook() ) {
                 return item_location();
             }
             return inv_s.execute();
         };
         const item_menu_mul f_mul = [d, guy, title, center, min_radius,
-           max_radius, accessible, &here]( const item_location_filter & filter ) {
+        max_radius, accessible, &here]( const item_location_filter & filter ) {
             inventory_filter_preset preset( filter );
             inventory_multiselector inv_s( *guy, preset );
             inv_s.set_title( title.evaluate( d ).translated() );
@@ -8147,7 +8427,11 @@ talk_effect_fun_t::func f_map_run_item_eocs( const JsonObject &jo, std::string_v
                 }
             }
             if( inv_s.empty() ) {
-                popup( _( "You don't have the necessary item at hand." ), PF_GET_KEY );
+                notify_or_popup( "npctalk::run_inv_eocs",
+                                 _( "You don't have the necessary item at hand." ), PF_GET_KEY );
+                return drop_locations();
+            }
+            if( ccb::core::has_active_ui_prompt_hook() ) {
                 return drop_locations();
             }
             return inv_s.execute();
@@ -8172,7 +8456,7 @@ talk_effect_fun_t::func f_map_run_eocs( const JsonObject &jo, std::string_view m
     bool stop_at_first = jo.get_bool( "stop_at_first", true );
 
     return [is_npc, eocs, target_var, cond, range, store_coordinates_in,
-            stop_at_first]( dialogue & d ) {
+    stop_at_first]( dialogue & d ) {
 
         tripoint_abs_ms pos;
         if( target_var.has_value() ) {
@@ -8442,7 +8726,7 @@ talk_effect_fun_t::func f_add_morale( const JsonObject &jo, std::string_view mem
     duration_or_var dov_decay_start = get_duration_or_var( jo, "decay_start", false, 30_minutes );
     const bool capped = jo.get_bool( "capped", false );
     return [is_npc, new_type, dov_bonus, dov_max_bonus, dov_duration, dov_decay_start,
-            capped]( dialogue & d ) {
+    capped]( dialogue & d ) {
         d.actor( is_npc )->add_morale( morale_type( new_type.evaluate( d ) ),
                                        dov_bonus.evaluate( d ),
                                        dov_max_bonus.evaluate( d ),
@@ -8540,7 +8824,7 @@ talk_effect_fun_t::func f_fill_stomach( const JsonObject &jo, std::string_view m
     std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
     return [is_npc, capacity_fraction, calories_per_ml, true_eocs,
-            false_eocs]( dialogue & d ) {
+    false_eocs]( dialogue & d ) {
         Character *target = d.actor( is_npc )->get_character();
         if( !target ) {
             return;
@@ -8553,7 +8837,7 @@ talk_effect_fun_t::func f_fill_stomach( const JsonObject &jo, std::string_view m
         const units::volume amount = units::from_milliliter( amount_ml );
         if( amount > 0_ml ) {
             target->stomach.mod_calories( static_cast < int >( amount_ml *
-                                          calories_per_ml.evaluate( d ) ) );
+                    calories_per_ml.evaluate( d ) ) );
             target->stomach.mod_contents( amount );
             run_eoc_vector( true_eocs, d );
         } else {
@@ -8715,7 +8999,7 @@ talk_effect_fun_t::func f_deal_damage( const JsonObject &jo, std::string_view me
     optional( jo, false, "bodypart", bodypart, "RANDOM" );
 
     return [is_npc, dmg_type, dmg_amount, bodypart, arpen, arpen_mult, dmg_mult, dbl_min_hit,
-            dbl_max_hit, dbl_hit_roll, can_attack_high]( dialogue & d ) {
+    dbl_max_hit, dbl_hit_roll, can_attack_high]( dialogue & d ) {
 
         damage_instance dmg_inst;
         damage_type_id damage_type = damage_type_id( dmg_type.evaluate( d ) );
@@ -8793,9 +9077,9 @@ talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view 
     std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
     return [monster_id, dov_target_range, dov_hallucination_count, dov_real_count, dov_min_radius,
-                        dov_max_radius, outdoor_only, indoor_only, group, single_target, dov_lifespan, target_var,
-                        spawn_message, spawn_message_plural, true_eocs, false_eocs, open_air_allowed, temporary_drop_items,
-                friendly, summoner_is_alpha, summoner_is_beta, set_mon_var, is_npc, &here]( dialogue & d ) {
+            dov_max_radius, outdoor_only, indoor_only, group, single_target, dov_lifespan, target_var,
+            spawn_message, spawn_message_plural, true_eocs, false_eocs, open_air_allowed, temporary_drop_items,
+    friendly, summoner_is_alpha, summoner_is_beta, set_mon_var, is_npc, &here]( dialogue & d ) {
         monster target_monster;
         std::vector < Creature * > target_monsters;
         mongroup_id target_mongroup;
@@ -8807,7 +9091,7 @@ talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view 
             }
             if( single_target ) {
                 target_monster = monster( MonsterGroupManager::GetRandomMonsterFromGroup( mongroup_id(
-                                              monster_id.evaluate( d ) ) ) );
+                        monster_id.evaluate( d ) ) ) );
             } else {
                 target_mongroup = mongroup_id( monster_id.evaluate( d ) );
             }
@@ -8989,9 +9273,9 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
     std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
     return [sov_npc_class, unique_id, traits, dov_hallucination_count, dov_real_count,
-                           dov_min_radius,
-                           dov_max_radius, outdoor_only, indoor_only, dov_lifespan, target_var, spawn_message,
-                   spawn_message_plural, true_eocs, false_eocs, open_air_allowed, is_npc, &here]( dialogue & d ) {
+            dov_min_radius,
+            dov_max_radius, outdoor_only, indoor_only, dov_lifespan, target_var, spawn_message,
+    spawn_message_plural, true_eocs, false_eocs, open_air_allowed, is_npc, &here]( dialogue & d ) {
         int min_radius = dov_min_radius.evaluate( d );
         int max_radius = dov_max_radius.evaluate( d );
         int real_count = dov_real_count.evaluate( d );
@@ -9172,7 +9456,7 @@ talk_effect_fun_t::func f_field( const JsonObject &jo, std::string_view member,
     optional( jo, false, "target_var", target_var );
 
     return [new_field, dov_intensity, dov_age, dov_radius, outdoor_only,
-               hit_player, square, target_var, is_npc, indoor_only]( dialogue & d ) {
+    hit_player, square, target_var, is_npc, indoor_only]( dialogue & d ) {
         map &here = get_map();
         const int radius = dov_radius.evaluate( d );
         const field_type_str_id field = field_type_str_id( new_field.evaluate( d ) );
@@ -9321,7 +9605,7 @@ talk_effect_fun_t::func f_teleport( const JsonObject &jo, std::string_view membe
     bool force_safe = jo.get_bool( "force_safe", false );
 
     return [is_npc, target_var, fail_message, success_message, force,
-            force_safe]( dialogue const & d ) {
+    force_safe]( dialogue const & d ) {
         tripoint_abs_ms target_pos = read_var_value( target_var, d ).tripoint();
         Creature *teleporter = d.actor( is_npc )->get_creature();
         if( teleporter ) {
@@ -9395,7 +9679,7 @@ talk_effect_fun_t::func f_travel_to_dimension( const JsonObject &jo, std::string
 
 
     return [fail_message, success_message, dimension_prefix, npc_travel_filter, target_location,
-                  npc_travel_radius, item_travel_radius, take_vehicle]( dialogue const & d ) {
+    npc_travel_radius, item_travel_radius, take_vehicle]( dialogue const & d ) {
         Creature *teleporter = d.actor( false )->get_creature();
         if( teleporter ) {
             dimension_id prefix( dimension_prefix.evaluate( d ) );
@@ -9516,7 +9800,7 @@ talk_effect_fun_t dialogue_action::mission_item_reward( const std::string &id, i
             talk_effect_fun::receive_item_group( item_group_id( id ), d, false, {}, true, pos );
         } else {
             talk_effect_fun::receive_item( itype_id( id ), count, itype_id( container ), d, false, {}, true,
-                                          pos );
+                                           pos );
         }
     } );
     if( preview ) {
@@ -10096,7 +10380,7 @@ void talk_effect_t::parse_string_effect( const std::string &effect_id, const Jso
         effect_id == "u_bulk_donate" || effect_id == "npc_bulk_donate" ) {
         bool is_npc = effect_id == "npc_bulk_trade_accept" || effect_id == "npc_bulk_donate";
         set_effect( talk_effect_fun_t( talk_effect_fun::f_bulk_trade_accept( jo, effect_id, src,
-                                       is_npc ) ) );
+                is_npc ) ) );
         return;
     }
 
@@ -10411,7 +10695,7 @@ bool json_talk_response::gen_responses( dialogue &d, bool switch_done )
     if( !is_switch || !switch_done || d.debug_ignore_conditionals ) {
         if( condition_result || show_anyways( d ) || d.debug_ignore_conditionals ) {
             actual_response.ignore_conditionals = !condition_result && ( show_anyways( d ) ||
-                                                  d.debug_ignore_conditionals );
+                d.debug_ignore_conditionals );
             d.add_gen_response( actual_response, false, !!condition, condition_result );
             return is_switch && !is_default;
         } else if( !failure_explanation.empty() || !failure_topic.empty() ) {
@@ -10797,7 +11081,7 @@ void json_talk_topic::load( const JsonObject &jo, std::string_view src,
         jo.throw_error_at( "responses", "no responses for talk topic defined" );
     }
     replace_built_in_responses = jo.get_bool( "replace_built_in_responses",
-                                 replace_built_in_responses );
+        replace_built_in_responses );
 }
 
 bool json_talk_topic::gen_responses( dialogue &d )

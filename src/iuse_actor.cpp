@@ -43,6 +43,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -272,7 +273,7 @@ static ret_val<void> transform_fits_parent_pocket( const Character &p, const ite
         const item &result, map *here, const tripoint_bub_ms &pos )
 {
     const std::optional<item_location> loc = try_form_loc(
-                const_cast<Character &>( p ), here, pos, const_cast<item &>( it ) );
+            const_cast<Character &>( p ), here, pos, const_cast<item &>( it ) );
     if( !loc || !loc->has_parent() ) {
         return ret_val<void>::make_success();
     }
@@ -286,7 +287,7 @@ static ret_val<void> transform_fits_parent_pocket( const Character &p, const ite
     const std::vector<const item_pocket *> innermost = loc->get_item()->get_standard_pockets();
     const item_pocket *current_pocket = innermost.empty() ? nullptr : innermost.front();
     const pocket_data *current_pocket_data = current_pocket ? current_pocket->get_pocket_data()
-            : nullptr;
+        : nullptr;
 
     item_location current = *loc;
     while( current.has_parent() ) {
@@ -380,7 +381,16 @@ bool iuse_transform::query_activation_choices( item_activation_choices &choices 
         return true;
     }
     int seconds = 0;
-    if( !query_int( seconds, false, _( "Set the timer to how many seconds (0 to cancel)?" ) ) ) {
+    const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<double> val = ccb::core::try_headless_number_input(
+                                              "iuse_actor::iuse_transform_timer", prompt_msg, 0.0 );
+        if( !val || !std::isfinite( *val ) || *val <= 0.0 ||
+            *val > static_cast<double>( std::numeric_limits<int>::max() ) ) {
+            return false;
+        }
+        seconds = static_cast<int>( *val );
+    } else if( !query_int( seconds, false, prompt_msg ) ) {
         return false;
     }
     choices.timer_seconds = seconds;
@@ -583,8 +593,8 @@ ret_val<void> iuse_transform::can_use( const Character &p, const item &it,
         return string_format( "%s %d", unmet_req.first.obj().name, unmet_req.second );
     } );
     return ret_val<void>::make_failure( n_gettext( "You need a tool with %s.",
-                                        "You need tools with %s.",
-                                        unmet_reqs.size() ), unmet_reqs_string );
+            "You need tools with %s.",
+            unmet_reqs.size() ), unmet_reqs_string );
 }
 
 std::string iuse_transform::get_name() const
@@ -725,16 +735,31 @@ std::optional<RGBColor> paint_vehicle_select_color()
         return localized_compare( a.second, b.second );
     } );
 
-    uilist menu;
-    menu.title = _( "Choose paint color" );
-    for( size_t i = 0; i < colors.size(); ++i ) {
-        menu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, colors[i].second );
+    int ret = UILIST_CANCEL;
+    const std::string title = _( "Choose paint color" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( colors.size() );
+        for( size_t i = 0; i < colors.size(); ++i ) {
+            options.push_back( { static_cast<int>( i ), std::to_string( i ), colors[i].second, true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse_actor::paint_vehicle_color", title, options, true ) ) {
+            ret = *chosen;
+        }
+    } else {
+        uilist menu;
+        menu.title = title;
+        for( size_t i = 0; i < colors.size(); ++i ) {
+            menu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, colors[i].second );
+        }
+        menu.query();
+        ret = menu.ret;
     }
-    menu.query();
-    if( menu.ret < 0 || menu.ret >= static_cast<int>( colors.size() ) ) {
+    if( ret < 0 || ret >= static_cast<int>( colors.size() ) ) {
         return std::nullopt;
     }
-    return colors[menu.ret].first;
+    return colors[ret].first;
 }
 } // namespace
 
@@ -772,18 +797,27 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     const RGBColor color = chosen.value();
 
     // Two-corner rectangular area selection (mirrors debug_menu.cpp kill_area()).
-    static_popup popup;
-    popup.on_top( true );
-    popup.message( "%s", _( "Select first corner." ) );
+    std::optional<static_popup> corner_popup;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        add_msg( m_info, "%s", _( "Select first corner." ) );
+    } else {
+        corner_popup.emplace();
+        corner_popup->on_top( true );
+        corner_popup->message( "%s", _( "Select first corner." ) );
+    }
 
     tripoint_bub_ms center = pos;
     const look_around_result first = g->look_around( false, center, center, false, true, false );
     if( !first.position ) {
         return std::nullopt;
     }
-    popup.message( "%s", _( "Select second corner." ) );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        add_msg( m_info, "%s", _( "Select second corner." ) );
+    } else if( corner_popup ) {
+        corner_popup->message( "%s", _( "Select second corner." ) );
+    }
     const look_around_result second = g->look_around( false, center, first.position.value(), true, true,
-                                      false );
+        false );
     if( !second.position ) {
         return std::nullopt;
     }
@@ -1055,7 +1089,7 @@ void explosion_iuse::info( const item &, std::vector<iteminfo> &dump ) const
     if( sd.casing_mass > 0 ) {
         dump.emplace_back( "TOOL", _( "Casing mass: " ), sd.casing_mass );
         dump.emplace_back( "TOOL", _( "Fragment mass: " ), string_format( "%.2f",
-                           sd.fragment_mass ) );
+                sd.fragment_mass ) );
     }
 }
 
@@ -1391,8 +1425,8 @@ std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
                                         const tripoint_bub_ms & ) const
 {
     const tripoint_range<tripoint_bub_ms> target_range = place_randomly ?
-            points_in_radius( p->pos_bub( *here ), radius ) :
-            points_in_radius( choose_adjacent( _( "Place NPC where?" ) ).value_or( p->pos_bub( *here ) ), 0 );
+        points_in_radius( p->pos_bub( *here ), radius ) :
+        points_in_radius( choose_adjacent( _( "Place NPC where?" ) ).value_or( p->pos_bub( *here ) ), 0 );
 
     const std::optional<tripoint_bub_ms> target_pos =
     random_point( target_range, [here]( const tripoint_bub_ms & t ) {
@@ -1495,9 +1529,12 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
 
     const int height = pnt.z() - where.z();
     if( height > 1 && here->has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_FLOOR, pnt ) ) {
-        if( !query_yn(
-                _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
-                it.tname(), height ) ) {
+        const std::string prompt_msg = string_format(
+                                           _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
+                                           it.tname(), height );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse_actor::deploy_furn_height", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }
     }
@@ -1647,7 +1684,7 @@ void reveal_map_actor::reveal_targets( const tripoint_abs_omt &center,
                                        int reveal_distance ) const
 {
     const auto places = overmap_buffer.find_all( center, target.first, radius, false,
-                        target.second );
+        target.second );
     for( const tripoint_abs_omt &place : places ) {
         if( overmap_buffer.seen( place ) != om_vision_level::full ) {
             // Should be replaced with the character using the item passed as an argument if NPCs ever learn to use maps
@@ -1785,7 +1822,10 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
         }
     }
     if( target_is_firewood && !confirmed ) {
-        if( !query_yn( _( "Do you really want to burn your firewood source?" ) ) ) {
+        const std::string prompt_msg = _( "Do you really want to burn your firewood source?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse_actor::firestarter_firewood", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
             return start_type::NONE;
         }
     }
@@ -1802,8 +1842,11 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
                 continue;
             }
             if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
-                if( !query_yn(
-                        _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." ) ) ) {
+                const std::string prompt_msg =
+                    _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." );
+                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iuse_actor::firestarter_adjacent_container", prompt_msg );
+                if( ans ? !*ans : !query_yn( prompt_msg ) ) {
                     return start_type::NONE;
                 } else {
                     // Don't ask multiple times if they say no and there are multiple fireplaces
@@ -1819,10 +1862,14 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
             has_unactivated_brazier = true;
         }
     }
-    if( !confirmed && has_unactivated_brazier &&
-        !query_yn(
-            _( "There's a brazier there but you haven't set it up to contain the fire.  Continue?" ) ) ) {
-        return start_type::NONE;
+    if( !confirmed && has_unactivated_brazier ) {
+        const std::string prompt_msg =
+            _( "There's a brazier there but you haven't set it up to contain the fire.  Continue?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse_actor::firestarter_unactivated_brazier", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            return start_type::NONE;
+        }
     }
 
     return start_type::FIRE;
@@ -1904,8 +1951,8 @@ ret_val<void> firestarter_actor::can_use( const Character &p, const item &it,
         return string_format( "%s %d", unmet_req.first.obj().name, unmet_req.second );
     } );
     return ret_val<void>::make_failure( n_gettext( "You need a tool with %s.",
-                                        "You need tools with %s.",
-                                        unmet_reqs.size() ), unmet_reqs_string );
+            "You need tools with %s.",
+            unmet_reqs.size() ), unmet_reqs_string );
 
     return ret_val<void>::make_success();
 }
@@ -2027,7 +2074,7 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
     item_location tinder;
     if( it.has_flag( flag_REQUIRES_TINDER ) ) {
         tinder = choices.fire_tinder ? resolve_item_source( *p, *here, *choices.fire_tinder,
-                 pickup_range ) : item_location();
+            pickup_range ) : item_location();
         if( !tinder || !tinder->has_flag( flag_TINDER ) || tinder->count() <= 0 ||
             tinder.get_item() == &it ||
             !tinder->is_owned_by( *p, true ) ) {
@@ -2090,7 +2137,7 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
         return std::nullopt;
     }
     p->assign_activity( fire_start_activity_actor( here->get_abs( pos ), tool,
-                        potential_skill_gain, moves, false, tinder ) );
+            potential_skill_gain, moves, false, tinder ) );
     // charges to use are handled by the activity
     return 0;
 }
@@ -2255,9 +2302,15 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
         theft = theft || entry.allow_theft;
         selected.push_back( entry );
     }
-    if( theft && !who.query_yn(
-            _( "Cutting these items may anger the people who own them, continue?" ) ) ) {
-        return false;
+    if( theft ) {
+        const std::string prompt_msg =
+            _( "Cutting these items may anger the people who own them, continue?" );
+        const std::optional<bool> ans = who.is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse_actor::salvage_theft", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !who.query_yn( prompt_msg ) ) {
+            return false;
+        }
     }
     if( !lifetime || !context ) {
         return false;
@@ -2444,9 +2497,19 @@ bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) 
     if( p ) {
         // Softer warnings at the end so we don't ask permission and then tell them no.
         if( &it == p->get_wielded_item().get_item() ) {
-            return query_yn( _( "You are wielding that, are you sure?" ) );
+            const std::string prompt_msg = _( "You are wielding that, are you sure?" );
+            if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iuse_actor::salvage_wielded", prompt_msg ) ) {
+                return *ans;
+            }
+            return query_yn( prompt_msg );
         } else if( p->is_worn( it ) ) {
-            return query_yn( _( "You're wearing that, are you sure?" ) );
+            const std::string prompt_msg = _( "You're wearing that, are you sure?" );
+            if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iuse_actor::salvage_worn", prompt_msg ) ) {
+                return *ans;
+            }
+            return query_yn( prompt_msg );
         }
     }
 
@@ -2494,9 +2557,9 @@ std::map<itype_id, int> salvage_actor::salvage_results( item_location cut, doubl
 
 
     auto distribute_uniformly = [&mat_to_weight]( const item & x, float num_adjusted ) -> void {
-        for( const auto &type : x.made_of() )
-        {
-            mat_to_weight[type.first] += proportional_weight( x, type.second ) * num_adjusted;
+for( const auto &type : x.made_of() )
+    {
+        mat_to_weight[type.first] += proportional_weight( x, type.second ) * num_adjusted;
         }
     };
 
@@ -2508,8 +2571,8 @@ std::map<itype_id, int> salvage_actor::salvage_results( item_location cut, doubl
 
         // If it is one of the basic components, add it into the list
         if( curr.type->is_basic_component() )
-        {
-            int num_actual = static_cast<int>( num_adjusted );
+    {
+        int num_actual = static_cast<int>( num_adjusted );
             salvage[curr.typeId()] += num_actual;
             return;
         }
@@ -2517,22 +2580,22 @@ std::map<itype_id, int> salvage_actor::salvage_results( item_location cut, doubl
         // Discard invalid component
         // Non-salvageable items are discarded even if made of appropriate material
         if( !curr.made_of_any( mat_set ) || !curr.is_salvageable() )
-        {
-            return;
-        }
+    {
+        return;
+    }
 
-        // Items count by charges are not always smaller than base materials
-        // Necessary for e.g. bones -> bone splinters
-        if( curr.count_by_charges() )
-        {
-            distribute_uniformly( curr, num_adjusted );
+    // Items count by charges are not always smaller than base materials
+    // Necessary for e.g. bones -> bone splinters
+    if( curr.count_by_charges() )
+    {
+        distribute_uniformly( curr, num_adjusted );
             return;
         }
 
         // All intact components are also cut up and destroyed
         if( !curr.components.empty() )
-        {
-            for( const item_components::type_vector_pair &tvp : curr.components ) {
+    {
+        for( const item_components::type_vector_pair &tvp : curr.components ) {
                 for( const item &iter : tvp.second ) {
                     cut_up_component( iter, num_adjusted );
                 }
@@ -2543,8 +2606,8 @@ std::map<itype_id, int> salvage_actor::salvage_results( item_location cut, doubl
         // Try to find an available recipe and "restore" its components
         std::optional<recipe> uncraft = find_uncraft_recipe( curr );
         if( uncraft )
-        {
-            const requirement_data requirements = uncraft->simple_requirements();
+    {
+        const requirement_data requirements = uncraft->simple_requirements();
 
             units::mass ingredient_weight = 0_gram;
             for( const auto &altercomps : requirements.get_components() ) {
@@ -2760,15 +2823,29 @@ bool inscribe_actor::item_inscription( item &tool, item &cut ) const
         INSCRIPTION_NOTE,
     };
 
-    uilist menu;
-    menu.text = string_format( _( "%s meaning?" ), verb );
-    menu.addentry( INSCRIPTION_LABEL, true, -1, _( "It's a label" ) );
-    menu.addentry( INSCRIPTION_NOTE, true, -1, _( "It's a note" ) );
-    menu.query();
+    int inscription_ret = UILIST_CANCEL;
+    const std::string meaning_title = string_format( _( "%s meaning?" ), verb );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { INSCRIPTION_LABEL, "label", _( "It's a label" ), true },
+            { INSCRIPTION_NOTE, "note", _( "It's a note" ), true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse_actor::inscribe_meaning", meaning_title, options, true ) ) {
+            inscription_ret = *chosen;
+        }
+    } else {
+        uilist menu;
+        menu.text = meaning_title;
+        menu.addentry( INSCRIPTION_LABEL, true, -1, _( "It's a label" ) );
+        menu.addentry( INSCRIPTION_NOTE, true, -1, _( "It's a note" ) );
+        menu.query();
+        inscription_ret = menu.ret;
+    }
 
     std::string carving;
     std::string carving_tool;
-    switch( menu.ret ) {
+    switch( inscription_ret ) {
         case INSCRIPTION_LABEL:
             carving = "item_label";
             carving_tool = "item_label_tool";
@@ -2785,14 +2862,28 @@ bool inscribe_actor::item_inscription( item &tool, item &cut ) const
     std::string messageprefix = ( hasnote ? _( "(To delete, clear the text and confirm)\n" ) : "" ) +
                                 //~ %1$s: gerund (e.g. carved), %2$s: item name
                                 string_format( pgettext( "carving", "%1$s on the %2$s is: " ),
-                                        gerund, cut.type_name() );
+                                    gerund, cut.type_name() );
 
-    string_input_popup_imgui popup( 50, hasnote ? cut.get_var( carving ) : std::string() );
-    popup.set_label( string_format( _( "%s what?" ), verb ) );
-    popup.set_description( messageprefix );
-    popup.set_identifier( "inscribe_item" );
-    const std::string message = popup.query();
-    if( popup.cancelled() ) {
+    const std::string default_text = hasnote ? cut.get_var( carving ) : std::string();
+    const std::string prompt_label = string_format( _( "%s what?" ), verb );
+    std::string message;
+    bool cancelled = false;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
+                "iuse_actor::inscribe_item", prompt_label, default_text ) ) {
+            message = *input;
+        } else {
+            cancelled = true;
+        }
+    } else {
+        string_input_popup_imgui popup( 50, default_text );
+        popup.set_label( prompt_label );
+        popup.set_description( messageprefix );
+        popup.set_identifier( "inscribe_item" );
+        message = popup.query();
+        cancelled = popup.cancelled();
+    }
+    if( cancelled ) {
         return false;
     }
     if( message.empty() ) {
@@ -2824,12 +2915,26 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
 
     int choice = INT_MAX;
     if( on_terrain && on_items ) {
-        uilist imenu;
-        imenu.text = string_format( _( "%s on what?" ), verb );
-        imenu.addentry( 0, true, MENU_AUTOASSIGN, _( "The terrain" ) );
-        imenu.addentry( 1, true, MENU_AUTOASSIGN, _( "An item" ) );
-        imenu.query();
-        choice = imenu.ret;
+        const std::string target_title = string_format( _( "%s on what?" ), verb );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "terrain", _( "The terrain" ), true },
+                { 1, "item", _( "An item" ), true },
+            };
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iuse_actor::inscribe_target", target_title, options, true ) ) {
+                choice = *chosen;
+            } else {
+                choice = UILIST_CANCEL;
+            }
+        } else {
+            uilist imenu;
+            imenu.text = target_title;
+            imenu.addentry( 0, true, MENU_AUTOASSIGN, _( "The terrain" ) );
+            imenu.addentry( 1, true, MENU_AUTOASSIGN, _( "An item" ) );
+            imenu.query();
+            choice = imenu.ret;
+        }
     } else if( on_terrain ) {
         choice = 0;
     } else {
@@ -3297,7 +3402,6 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         return std::nullopt;
     }
     std::vector<uilist_entry> uilist_initializer;
-    uilist spellbook_uilist;
     spellbook_callback sp_cb;
     bool know_it_all = true;
     for( const std::string &sp_id_str : spells ) {
@@ -3331,13 +3435,34 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         return std::nullopt;
     }
 
-    spellbook_uilist.entries = uilist_initializer;
-    spellbook_uilist.desired_bounds = { -1.0, -1.0, 80 * ImGui::CalcTextSize( "X" ).x, 24 * ImGui::GetTextLineHeightWithSpacing() };
-    spellbook_uilist.callback = &sp_cb;
-    spellbook_uilist.title = _( "Study a spell:" );
-    spellbook_uilist.query();
-    const int action = spellbook_uilist.ret;
-    if( action < 0 ) {
+    int action = UILIST_CANCEL;
+    const std::string study_title = _( "Study a spell:" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( uilist_initializer.size() );
+        for( size_t i = 0; i < uilist_initializer.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                spells[i],
+                uilist_initializer[i].txt,
+                uilist_initializer[i].enabled
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse_actor::learn_spell", study_title, options, true ) ) {
+            action = *chosen;
+        }
+    } else {
+        uilist spellbook_uilist;
+        spellbook_uilist.entries = uilist_initializer;
+        spellbook_uilist.desired_bounds = { -1.0, -1.0, 80 * ImGui::CalcTextSize( "X" ).x, 24 * ImGui::GetTextLineHeightWithSpacing() };
+        spellbook_uilist.callback = &sp_cb;
+        spellbook_uilist.title = study_title;
+        spellbook_uilist.query();
+        action = spellbook_uilist.ret;
+    }
+    if( action < 0 || static_cast<size_t>( action ) >= spells.size() ||
+        !uilist_initializer[action].enabled ) {
         return std::nullopt;
     }
     const spell_id selected_spell( spells[action] );
@@ -3353,13 +3478,27 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
             to_string( ui_times[4] ),
             _( "Until you gain a spell level" )
         };
-        const int ui_index = uilist( _( "Spend how long studying?" ), ui_entries );
-        if( ui_index < 0 ) {
+        int ui_index = UILIST_CANCEL;
+        const std::string duration_title = _( "Spend how long studying?" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( ui_entries.size() );
+            for( size_t i = 0; i < ui_entries.size(); ++i ) {
+                options.push_back( { static_cast<int>( i ), std::to_string( i ), ui_entries[i], true } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iuse_actor::learn_spell_duration", duration_title, options, true ) ) {
+                ui_index = *chosen;
+            }
+        } else {
+            ui_index = uilist( duration_title, ui_entries );
+        }
+        if( ui_index < 0 || static_cast<size_t>( ui_index ) >= ui_entries.size() ) {
             return std::nullopt;
         }
         if( ui_index == 5 ) {
             p->assign_activity( study_spell_activity_actor( selected_spell,
-                                p->magic->get_spell( selected_spell ).get_level() + 1 ) );
+                    p->magic->get_spell( selected_spell ).get_level() + 1 ) );
             return 0;
         }
         time_duration study_time = ui_times[ui_index];
@@ -3394,12 +3533,12 @@ void cast_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
 {
     if( mundane ) {
         const std::string message = string_format( _( "This item when activated: %1$s" ),
-                                    item_spell->description );
+            item_spell->description );
         dump.emplace_back( "DESCRIPTION", message );
     } else {
         //~ %1$s: spell name, %2$i: spell level
         const std::string message = string_format( _( "This item casts %1$s at level %2$i." ),
-                                    item_spell->name, spell_level );
+            item_spell->name, spell_level );
         dump.emplace_back( "DESCRIPTION", message );
         if( no_fail ) {
             dump.emplace_back( "DESCRIPTION", _( "This item never fails." ) );
@@ -3506,8 +3645,22 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
 
     item *internal_item = nullptr;
     if( opts.size() > 1 ) {
-        int ret = uilist( string_format( _( "Use %s" ), it.tname() ), opts );
-        if( ret < 0 ) {
+        int ret = UILIST_CANCEL;
+        const std::string title = string_format( _( "Use %s" ), it.tname() );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( opts.size() );
+            for( size_t i = 0; i < opts.size(); ++i ) {
+                options.push_back( { static_cast<int>( i ), std::to_string( i ), opts[i], true } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iuse_actor::holster", title, options, true ) ) {
+                ret = *chosen;
+            }
+        } else {
+            ret = uilist( title, opts );
+        }
+        if( ret < 0 || static_cast<size_t>( ret ) >= opts.size() ) {
             pos = -2;
         } else {
             pos += ret;
@@ -3579,7 +3732,7 @@ void ammobelt_actor::load( const JsonObject &obj, const std::string & )
 void ammobelt_actor::info( const item &, std::vector<iteminfo> &dump ) const
 {
     dump.emplace_back( "AMMO", string_format( _( "Can be used to assemble: %s" ),
-                       item::nname( belt ) ) );
+            item::nname( belt ) ) );
 }
 
 
@@ -4364,7 +4517,7 @@ int heal_actor::get_bandaged_level( const Character &healer ) const
         /** @EFFECT_FIRSTAID increases healing item effects */
         float total_bonus = bandages_power + bandages_scaling * prof_bonus;
         total_bonus = healer.enchantment_cache->modify_value( enchant_vals::mod::BANDAGE_BONUS,
-                      total_bonus );
+            total_bonus );
         return round( total_bonus );
     }
 
@@ -4382,7 +4535,7 @@ int heal_actor::get_disinfected_level( const Character &healer ) const
                      prof_bonus + 2 : prof_bonus;
         float total_bonus = disinfectant_power + disinfectant_scaling * prof_bonus;
         total_bonus = healer.enchantment_cache->modify_value( enchant_vals::mod::DISINFECTANT_BONUS,
-                      total_bonus );
+            total_bonus );
         return round( total_bonus );
     }
 
@@ -4400,7 +4553,7 @@ int heal_actor::get_stopbleed_level( const Character &healer ) const
                      prof_bonus + 2 : prof_bonus;
         float total_bonus = bleed * prof_bonus;
         total_bonus = healer.enchantment_cache->modify_value( enchant_vals::mod::BLEED_STOP_BONUS,
-                      total_bonus );
+            total_bonus );
         return round( total_bonus );
     }
 
@@ -4450,7 +4603,7 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         if( pwr > patient.get_effect_int( effect_bleed, healed ) ) {
             effect &wound = patient.get_effect( effect_bleed, healed );
             time_duration dur = wound.get_duration() - ( get_stopbleed_level( healer ) *
-                                wound.get_int_dur_factor() );
+                wound.get_int_dur_factor() );
             wound.set_duration( std::max( 0_turns, dur ) );
             if( wound.get_duration() == 0_turns ) {
                 heal_msg( m_good, _( "You stop the bleeding." ), _( "The bleeding is stopped." ) );
@@ -4599,8 +4752,8 @@ static bodypart_id pick_part_to_heal(
                            healer.get_per() >= 20 );
     while( true ) {
         bodypart_id healed_part = patient.body_window( menu_header, force, precise,
-                                  limb_power, head_bonus, torso_bonus,
-                                  bleed_stop, bite_chance, infect_chance, bandage_power, disinfectant_power );
+            limb_power, head_bonus, torso_bonus,
+            bleed_stop, bite_chance, infect_chance, bandage_power, disinfectant_power );
         if( healed_part == bodypart_str_id::NULL_ID() ) {
             return healed_part;
         }
@@ -4686,9 +4839,9 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
         // Player healing NPC
         // TODO: Remove this hack, allow using activities on NPCs
         const std::string menu_header = string_format( pgettext( "healing",
-                                        //~ %1$s: patient name, %2$s: healing item name
-                                        "Select a body part of %1$s for %2$s:" ),
-                                        patient.disp_name(), it.tname() );
+            //~ %1$s: patient name, %2$s: healing item name
+            "Select a body part of %1$s for %2$s:" ),
+            patient.disp_name(), it.tname() );
         healed = pick_part_to_heal( healer, patient, menu_header, limb_power, head_bonus, torso_bonus,
                                     get_stopbleed_level( healer ), bite, infect, force, get_bandaged_level( healer ),
                                     get_disinfected_level( healer ) );
@@ -4717,7 +4870,7 @@ void heal_actor::info( const item &, std::vector<iteminfo> &dump ) const
             dump.emplace_back( "HEAL_ACT", _( "  Torso: " ), "", iteminfo::no_newline,
                                get_heal_value( player_character, bodypart_id( "torso" ) ) );
             dump.emplace_back( "HEAL_ACT", _( "  Limbs: " ), get_heal_value( player_character,
-                               bodypart_id( "arm_l" ) ) );
+                    bodypart_id( "arm_l" ) ) );
         }
     }
 
@@ -4889,8 +5042,8 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
         return std::nullopt;
     }
     const std::optional<tripoint_bub_ms> pos_ = choose_adjacent( string_format(
-                _( "Place %s where?" ),
-                it.tname() ) );
+            _( "Place %s where?" ),
+            it.tname() ) );
     if( !pos_ ) {
         return std::nullopt;
     }
@@ -4922,7 +5075,13 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     const bool is_diggable = here->has_flag( ter_furn_flag::TFLAG_DIGGABLE, pos );
     bool bury = false;
     if( could_bury && has_shovel && is_diggable ) {
-        bury = query_yn( "%s", bury_question );
+        const std::string bury_msg = bury_question.translated();
+        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "iuse_actor::place_trap_bury", bury_msg ) ) {
+            bury = *ans;
+        } else {
+            bury = query_yn( "%s", bury_msg );
+        }
     }
     const place_trap_actor::data &data = bury ? buried_data : unburied_data;
 
@@ -4935,8 +5094,8 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
 
     //Total time to set the trap will be determined by player's skills and proficiencies
     int move_cost_final = std::round( ( data.moves * std::min( 1,
-                                        ( data.practice ^ 2 ) ) ) / ( p->get_skill_level( skill_traps ) <= 1 ? 1 : p->get_skill_level(
-                                                skill_traps ) ) );
+        ( data.practice ^ 2 ) ) ) / ( p->get_skill_level( skill_traps ) <= 1 ? 1 : p->get_skill_level(
+                                          skill_traps ) ) );
     if( !p->has_proficiency( proficiency_prof_trapsetting ) ) {
         move_cost_final = move_cost_final * 2;
     }
@@ -5187,18 +5346,38 @@ std::optional<int> molle_detach_actor::use( Character *p, item &it,
 {
 
     std::vector<const item *> items_attached = it.get_contents().get_added_pockets();
-    uilist prompt;
-    prompt.text = _( "Remove which accessory?" );
+    int ret = UILIST_CANCEL;
+    const std::string prompt_text = _( "Remove which accessory?" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( items_attached.size() );
+        for( size_t i = 0; i != items_attached.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                std::to_string( i ),
+                items_attached[i]->tname(),
+                true
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse_actor::molle_detach", prompt_text, options, true ) ) {
+            ret = *chosen;
+        }
+    } else {
+        uilist prompt;
+        prompt.text = prompt_text;
 
-    for( size_t i = 0; i != items_attached.size(); ++i ) {
-        prompt.addentry( uilist_entry( i, true, -1, items_attached[i]->tname(),
-                                       c_white, items_attached[i]->color_in_inventory() ) );
+        for( size_t i = 0; i != items_attached.size(); ++i ) {
+            prompt.addentry( uilist_entry( i, true, -1, items_attached[i]->tname(),
+                                           c_white, items_attached[i]->color_in_inventory() ) );
+        }
+
+        prompt.query();
+        ret = prompt.ret;
     }
 
-    prompt.query();
-
-    if( prompt.ret >= 0 ) {
-        p->i_add( it.get_contents().remove_pocket( prompt.ret ) );
+    if( ret >= 0 && static_cast<size_t>( ret ) < items_attached.size() ) {
+        p->i_add( it.get_contents().remove_pocket( ret ) );
         p->add_msg_if_player( _( "You remove the item from your %s." ), it.tname() );
         return 0;
     }
@@ -5330,9 +5509,18 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
     if( mod_index >= 0 ) {
         gun_copy.remove_item( *mods_copy[mod_index] );
 
-        if( p->meets_requirements( *mods[mod_index], gun_copy ) ||
-            query_yn( _( "Are you sure?  You may be lacking the skills needed to reattach this modification." ) ) ) {
-
+        bool confirmed = p->meets_requirements( *mods[mod_index], gun_copy );
+        if( !confirmed ) {
+            const std::string prompt_msg =
+                _( "Are you sure?  You may be lacking the skills needed to reattach this modification." );
+            if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iuse_actor::detach_gunmod_skill", prompt_msg ) ) {
+                confirmed = *ans;
+            } else {
+                confirmed = query_yn( prompt_msg );
+            }
+        }
+        if( confirmed ) {
             if( game_menus::inv::compare_item_menu( it, gun_copy, _( "Remove modification?" ) ).show() ) {
                 p->gunmod_remove( it, *mods[mod_index] );
                 return 0;
@@ -5395,21 +5583,42 @@ std::optional<int> modify_gunmods_actor::use( Character *p, item &it,
         }
     }
 
-    uilist prompt;
-    prompt.text = _( "Modify which part" );
+    int ret = UILIST_CANCEL;
+    const std::string prompt_text = _( "Modify which part" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( mods.size() );
+        for( size_t i = 0; i != mods.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                std::to_string( i ),
+                string_format( "%s: %s", mods[i]->tname(),
+                mods[i]->get_use( "transform" )->get_name() ),
+                true
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse_actor::modify_gunmods", prompt_text, options, true ) ) {
+            ret = *chosen;
+        }
+    } else {
+        uilist prompt;
+        prompt.text = prompt_text;
 
-    for( size_t i = 0; i != mods.size(); ++i ) {
-        prompt.addentry( i, true, -1, string_format( "%s: %s", mods[i]->tname(),
-                         mods[i]->get_use( "transform" )->get_name() ) );
+        for( size_t i = 0; i != mods.size(); ++i ) {
+            prompt.addentry( i, true, -1, string_format( "%s: %s", mods[i]->tname(),
+                mods[i]->get_use( "transform" )->get_name() ) );
+        }
+
+        prompt.query();
+        ret = prompt.ret;
     }
 
-    prompt.query();
-
-    if( prompt.ret >= 0 ) {
+    if( ret >= 0 && static_cast<size_t>( ret ) < mods.size() ) {
         // set gun to default in case this changes anything
         it.gun_set_mode( gun_mode_DEFAULT );
         // TODO: make 'invoke_item' map aware.
-        p->invoke_item( mods[prompt.ret], "transform", pos );
+        p->invoke_item( mods[ret], "transform", pos );
         it.on_contents_changed();
         return 0;
     }
@@ -5521,15 +5730,15 @@ void link_up_actor::info( const item &it, std::vector<iteminfo> &dump ) const
     dummy.update_link_traits();
 
     std::string length_all_info = string_format( _( "<bold>Cable length</bold>: %d" ),
-                                  dummy.max_link_length() );
+        dummy.max_link_length() );
     std::string length_solo_info = no_extensions ? "" : string_format( _( " (%d without extensions)" ),
-                                   cable_length != -1 ? cable_length : dummy.type->maximum_charges() );
+        cable_length != -1 ? cable_length : dummy.type->maximum_charges() );
     dump.emplace_back( "TOOL", length_all_info, length_solo_info );
 
     if( charge_rate != 0_W ) {
         //~ Power in Watts. %+4.1f is a 4 digit number with 1 decimal point (ex: 4737.3 W)
         dump.emplace_back( "TOOL", _( "<bold>Wattage</bold>: " ), string_format( _( "%+4.1f W" ),
-                           units::to_milliwatt( charge_rate ) / 1000.f ) );
+                units::to_milliwatt( charge_rate ) / 1000.f ) );
     }
 
     if( !can_extend.empty() ) {
@@ -5555,67 +5764,73 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     const bool past_respool_threshold = it.link_length() > item::LINK_RESPOOL_THRESHOLD;
     vehicle *t_veh = it.has_link_data() ? it.link().t_veh.get() : nullptr;
 
-    uilist link_menu;
+    std::string prompt_text;
+    std::vector<ccb::core::ui_prompt_option> prompt_options;
+    const auto add_link_option = [&prompt_options]( int retval, bool enabled,
+    const std::string & label ) {
+        prompt_options.push_back( { retval, std::to_string( retval ), label, enabled } );
+    };
+
     if( !is_cable_item || it.has_no_links() ) {
         // This is either a device or a cable item without any connections.
-        link_menu.text = string_format( _( "What to do with the %s?%s" ), it.link_name(), t_veh ?
-                                        string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
+        prompt_text = string_format( _( "What to do with the %s?%s" ), it.link_name(), t_veh ?
+                                     string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
         if( targets.count( link_state::vehicle_port ) > 0 ) {
-            link_menu.addentry( 0, has_loose_end, -1,
-                                _( "Attach to dashboard, electronics control unit or appliance" ) );
+            add_link_option( 0, has_loose_end,
+                             _( "Attach to dashboard, electronics control unit or appliance" ) );
         }
         if( targets.count( link_state::vehicle_battery ) > 0 ) {
-            link_menu.addentry( 1, has_loose_end, -1, _( "Attach to vehicle battery or appliance" ) );
+            add_link_option( 1, has_loose_end, _( "Attach to vehicle battery or appliance" ) );
         }
         if( targets.count( link_state::vehicle_tow ) > 0 ) {
-            link_menu.addentry( 10, has_loose_end, -1, _( "Attach tow cable to towing vehicle" ) );
-            link_menu.addentry( 11, has_loose_end, -1, _( "Attach tow cable to towed vehicle" ) );
+            add_link_option( 10, has_loose_end, _( "Attach tow cable to towing vehicle" ) );
+            add_link_option( 11, has_loose_end, _( "Attach tow cable to towed vehicle" ) );
         }
         if( targets.count( link_state::bio_cable ) > 0 ) {
             if( !who.get_remote_fueled_bionic().is_empty() ) {
-                link_menu.addentry( 20, has_loose_end, -1, _( "Attach to Cable Charger System CBM" ) );
+                add_link_option( 20, has_loose_end, _( "Attach to Cable Charger System CBM" ) );
             }
         }
         if( targets.count( link_state::ups ) > 0 && who.cache_has_item_with( flag_IS_UPS ) ) {
-            link_menu.addentry( 21, has_loose_end, -1, _( "Attach to UPS" ) );
+            add_link_option( 21, has_loose_end, _( "Attach to UPS" ) );
         }
         if( targets.count( link_state::solarpack ) > 0 ) {
             const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
             if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
-                link_menu.addentry( 22, has_loose_end && has_solar_pack_on, -1, _( "Attach to solar pack" ) );
+                add_link_option( 22, has_loose_end && has_solar_pack_on, _( "Attach to solar pack" ) );
             }
         }
         if( !is_cable_item || !can_extend.empty() ) {
             const bool has_extensions = !unspooled &&
                                         !it.all_items_top( pocket_type::CABLE ).empty();
-            link_menu.addentry( 30, has_loose_end, -1,
-                                is_cable_item ? _( "Extend another cable" ) : _( "Extend with another cable" ) );
-            link_menu.addentry( 31, has_extensions, -1, _( "Remove cable extensions" ) );
+            add_link_option( 30, has_loose_end,
+                             is_cable_item ? _( "Extend another cable" ) : _( "Extend with another cable" ) );
+            add_link_option( 31, has_extensions, _( "Remove cable extensions" ) );
         }
         if( targets.count( link_state::no_link ) > 0 ) {
             if( unspooled ) {
-                link_menu.addentry( 998, true, -1, _( "Re-spool" ) );
+                add_link_option( 998, true, _( "Re-spool" ) );
             } else {
-                link_menu.addentry( 999, !it.has_no_links(), -1,
-                                    past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
+                add_link_option( 999, !it.has_no_links(),
+                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
             }
         }
 
     } else if( it.link_has_state( link_state::vehicle_tow ) ) {
         // Cables that started a tow can finish one or detach; nothing else.
-        link_menu.text = string_format( _( "What to do with the %s?%s" ), it.link_name(), t_veh ?
-                                        string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
+        prompt_text = string_format( _( "What to do with the %s?%s" ), it.link_name(), t_veh ?
+                                     string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
 
-        link_menu.addentry( 10, has_loose_end && it.link().target == link_state::vehicle_tow, -1,
-                            _( "Attach loose end to towing vehicle" ) );
-        link_menu.addentry( 11, has_loose_end && it.link().source == link_state::vehicle_tow, -1,
-                            _( "Attach loose end to towed vehicle" ) );
+        add_link_option( 10, has_loose_end && it.link().target == link_state::vehicle_tow,
+                         _( "Attach loose end to towing vehicle" ) );
+        add_link_option( 11, has_loose_end && it.link().source == link_state::vehicle_tow,
+                         _( "Attach loose end to towed vehicle" ) );
         if( targets.count( link_state::no_link ) > 0 ) {
             if( unspooled ) {
-                link_menu.addentry( 998, true, -1, _( "Re-spool" ) );
+                add_link_option( 998, true, _( "Re-spool" ) );
             } else {
-                link_menu.addentry( 999, true, -1,
-                                    past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
+                add_link_option( 999, true,
+                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
             }
         }
 
@@ -5648,58 +5863,76 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
                 state_desc_rhs = _( "Cable Charger System" );
             }
         }
-        link_menu.text = string_format( _( "What to do with the %s?%s%s" ), it.link_name(),
-                                        state_desc_lhs, state_desc_rhs );
+        prompt_text = string_format( _( "What to do with the %s?%s%s" ), it.link_name(),
+                                     state_desc_lhs, state_desc_rhs );
 
         // TODO: Allow plugging UPSes and Solar Packs into more than just bionics.
         // There is already code to support setting up a link, but none for actual functionality.
         if( targets.count( link_state::vehicle_port ) > 0 ) {
-            link_menu.addentry( 0, has_loose_end && !it.link_has_state( link_state::ups ) &&
-                                !it.link_has_state( link_state::solarpack ),
-                                -1, _( "Attach loose end to vehicle controls or appliance" ) );
+            add_link_option( 0, has_loose_end && !it.link_has_state( link_state::ups ) &&
+                             !it.link_has_state( link_state::solarpack ),
+                             _( "Attach loose end to vehicle controls or appliance" ) );
         }
         if( targets.count( link_state::vehicle_battery ) > 0 ) {
-            link_menu.addentry( 1, has_loose_end && !it.link_has_state( link_state::ups ) &&
-                                !it.link_has_state( link_state::solarpack ),
-                                -1, _( "Attach loose end to vehicle battery or appliance" ) );
+            add_link_option( 1, has_loose_end && !it.link_has_state( link_state::ups ) &&
+                             !it.link_has_state( link_state::solarpack ),
+                             _( "Attach loose end to vehicle battery or appliance" ) );
         }
         if( targets.count( link_state::bio_cable ) > 0 && !who.get_remote_fueled_bionic().is_empty() ) {
-            link_menu.addentry( 20, has_loose_end && !it.link_has_state( link_state::bio_cable ),
-                                -1, _( "Attach loose end to Cable Charger System CBM" ) );
+            add_link_option( 20, has_loose_end && !it.link_has_state( link_state::bio_cable ),
+                             _( "Attach loose end to Cable Charger System CBM" ) );
         }
         if( targets.count( link_state::ups ) > 0 && who.cache_has_item_with( flag_IS_UPS ) ) {
-            link_menu.addentry( 21, has_loose_end && it.link_has_state( link_state::bio_cable ),
-                                -1, _( "Attach loose end to UPS" ) );
+            add_link_option( 21, has_loose_end && it.link_has_state( link_state::bio_cable ),
+                             _( "Attach loose end to UPS" ) );
         }
         if( targets.count( link_state::solarpack ) > 0 ) {
             const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
             if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
-                link_menu.addentry( 22, has_loose_end && has_solar_pack_on &&
-                                    it.link_has_state( link_state::bio_cable ),
-                                    -1, _( "Attach loose end to solar pack" ) );
+                add_link_option( 22, has_loose_end && has_solar_pack_on &&
+                                 it.link_has_state( link_state::bio_cable ),
+                                 _( "Attach loose end to solar pack" ) );
             }
         }
         if( !can_extend.empty() ) {
             const bool has_extensions = !unspooled &&
                                         !it.all_items_top( pocket_type::CABLE ).empty();
-            link_menu.addentry( 30, has_loose_end, -1, _( "Extend another cable" ) );
-            link_menu.addentry( 31, has_extensions, -1, _( "Remove cable extensions" ) );
+            add_link_option( 30, has_loose_end, _( "Extend another cable" ) );
+            add_link_option( 31, has_extensions, _( "Remove cable extensions" ) );
         }
         if( targets.count( link_state::no_link ) > 0 ) {
             if( unspooled ) {
-                link_menu.addentry( 998, true, -1, _( "Re-spool" ) );
+                add_link_option( 998, true, _( "Re-spool" ) );
             } else {
-                link_menu.addentry( 999, true, -1,
-                                    past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
+                add_link_option( 999, true,
+                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
             }
         }
     }
 
-    if( link_menu.entries.empty() ) {
+    if( prompt_options.empty() ) {
         return -1;
     }
     if( targets.size() == 1 ) {
-        return link_menu.entries.front().retval;
+        return prompt_options.front().retval;
+    }
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "iuse_actor::link_up_action", prompt_text, prompt_options, true );
+        if( !chosen || *chosen < 0 ) {
+            return -1;
+        }
+        for( const ccb::core::ui_prompt_option &opt : prompt_options ) {
+            if( opt.enabled && opt.retval == *chosen ) {
+                return *chosen;
+            }
+        }
+        return -1;
+    }
+    uilist link_menu;
+    link_menu.text = prompt_text;
+    for( const ccb::core::ui_prompt_option &opt : prompt_options ) {
+        link_menu.addentry( opt.retval, opt.enabled, -1, opt.label );
     }
     link_menu.query();
     return link_menu.ret;
@@ -5903,8 +6136,8 @@ std::optional<int> link_up_actor::link_to_veh_app( Character *p, item &it,
         return ovp && ovp->vehicle().avail_linkable_part( ovp->mount_pos3(), to_ports ) != -1;
     };
     const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
-                here, _( "Attach the cable where?" ),
-                "", can_link, false, false );
+            here, _( "Attach the cable where?" ),
+            "", can_link, false, false );
     if( !pnt_ ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
@@ -5952,7 +6185,7 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
         }
         const item::link_data &first = it.link();
         const int port = previous->avail_linkable_part( first.t_mount,
-                         first.target == link_state::vehicle_port );
+            first.target == link_state::vehicle_port );
         if( port < 0 || ( first.t_part_uid > 0 &&
                           previous->part( port ).get_base().uid().get_value() != first.t_part_uid ) ) {
             who.add_msg_if_player( m_bad, _( "The first end of the cable is no longer connected." ) );
@@ -5973,7 +6206,7 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
 
     const bool had_bio_link = it.link_has_state( link_state::bio_cable );
     const ret_val<void> result = it.link_to( destination, endpoint.mount_pos3(),
-                                 to_ports ? link_state::vehicle_port : link_state::vehicle_battery );
+        to_ports ? link_state::vehicle_port : link_state::vehicle_battery );
     if( !result.success() ) {
         who.add_msg_if_player( m_bad, result.str() );
         return std::nullopt;
@@ -6014,8 +6247,8 @@ std::optional<int> link_up_actor::link_tow_cable( Character *p, item &it,
     };
 
     const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
-                here, to_towing ? _( "Attach cable to the vehicle that will do the towing." ) :
-                _( "Attach cable to the vehicle that will be towed." ), "", can_link, false, false );
+            here, to_towing ? _( "Attach cable to the vehicle that will do the towing." ) :
+            _( "Attach cable to the vehicle that will be towed." ), "", can_link, false, false );
     if( !pnt_ ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
@@ -6040,7 +6273,7 @@ std::optional<int> link_up_actor::attach_tow_cable( Character &who, item &it, ma
     }
     vehicle &destination = endpoint.vehicle();
     const ret_val<void> result = it.link_to( destination, endpoint.mount_pos3(),
-                                 link_state::vehicle_tow );
+        link_state::vehicle_tow );
     if( !result.success() ) {
         who.add_msg_if_player( m_bad, result.str() );
         return std::nullopt;
@@ -6143,7 +6376,7 @@ std::optional<prepared_cable_extension> prepare_cable_extension( Character &who,
           work.receiver.weight_capacity() < work.combined.weight() - work.receiver->weight() ) ) {
         const item_location parent = work.receiver.parent_item();
         work.relocate = parent && parent->can_contain( work.combined, false, false, false, false,
-                        item_location(), 10000000_ml, false ).success();
+            item_location(), 10000000_ml, false ).success();
         work.needs_spill = !work.relocate;
     }
     return work;
@@ -6157,10 +6390,18 @@ bool link_up_actor::confirm_cable_extension( Character &who, item_location cable
     if( !work ) {
         return false;
     }
-    allow_spill = work->needs_spill && who.query_yn(
-                      _( "The %1$s can't contain the %2$s with the %3$s attached.  Continue?" ),
-                      work->receiver.parent_item()->type_name(), work->receiver->type_name(),
-                      work->extension->type_name() );
+    if( work->needs_spill ) {
+        const std::string prompt_msg = string_format(
+                                           _( "The %1$s can't contain the %2$s with the %3$s attached.  Continue?" ),
+                                           work->receiver.parent_item()->type_name(), work->receiver->type_name(),
+                                           work->extension->type_name() );
+        const std::optional<bool> ans = who.is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse_actor::cable_extension_spill", prompt_msg )
+                                        : std::nullopt;
+        allow_spill = ans ? *ans : who.query_yn( prompt_msg );
+    } else {
+        allow_spill = false;
+    }
     return !work->needs_spill || allow_spill;
 }
 
@@ -6319,7 +6560,7 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
         return std::nullopt;
     }
     const std::optional<tripoint_rel_ms> dir = choose_direction( string_format(
-                _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
+            _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
     if( !dir ) {
         return std::nullopt;
     }
@@ -6329,7 +6570,7 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     // spaces away from the player.
     // First check there's enough room.
     const tripoint_bub_ms center = p->pos_bub( *here ) + point_rel_ms( ( radius + 1 ) * direction.x(),
-                                   ( radius + 1 ) * direction.y() );
+        ( radius + 1 ) * direction.y() );
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_bub_ms &dest : here->points_in_radius( center, radius ) ) {
         if( const optional_vpart_position vp = here->veh_at( dest ) ) {
@@ -6400,12 +6641,23 @@ std::optional<int> weigh_self_actor::use( Character *p, item &, map *,
     // this is a weight, either in kgs or in lbs.
     double weight = convert_weight( p->get_weight() );
     if( weight > convert_weight( max_weight ) ) {
-        popup( _( "ERROR: Max weight of %.0f %s exceeded" ), convert_weight( max_weight ), weight_units() );
+        const std::string msg = string_format( _( "ERROR: Max weight of %.0f %s exceeded" ),
+                                               convert_weight( max_weight ), weight_units() );
+        if( !ccb::core::try_headless_notify_popup( "iuse_actor::weigh_self_overweight", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
     } else {
         p->set_value( "last_weighting_weight_kg", units::to_kilogram( p->bodyweight_with_bionic() ) );
         p->set_value( "last_weighting_time", to_turn<int>( calendar::turn ) );
 
-        popup( "%.0f %s", weight, weight_units() );
+        const std::string msg = string_format( "%.0f %s", weight, weight_units() );
+        if( !ccb::core::try_headless_notify_popup( "iuse_actor::weigh_self_result", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
     }
     return 0;
 }
@@ -6494,7 +6746,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     // Go through all discovered repair items and see if we have any of them available
     for( const clothing_mod &cm : clothing_mods::get_all() ) {
         has_enough[cm.item_string] = crafting_inv.has_amount( cm.item_string, items_needed, false,
-                                     is_filthy_filter );
+            is_filthy_filter );
     }
 
     int mod_count = 0;
@@ -6513,8 +6765,14 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
                                              c_red );
     };
 
-    uilist tmenu;
-    tmenu.text = _( "How do you want to modify it?" );
+    struct sew_mod_entry {
+        int index;
+        bool enab;
+        std::string prompt;
+        std::string desc;
+    };
+    std::vector<sew_mod_entry> mod_entries;
+    mod_entries.reserve( clothing_mods.size() );
 
     int index = 0;
     for( const clothing_mod_id &cm : clothing_mods ) {
@@ -6559,34 +6817,55 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         // FIXME: Remove sew_advanced_actor, no longer used since before 0.G
         desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Bash" ), mod.resist( damage_bash ),
                                          temp_item.resist( damage_bash ) ), get_compare_color( mod.resist( damage_bash ),
-                                                 temp_item.resist( damage_bash ), true ) );
+                                             temp_item.resist( damage_bash ), true ) );
         desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Cut" ), mod.resist( damage_cut ),
                                          temp_item.resist( damage_cut ) ), get_compare_color( mod.resist( damage_cut ),
-                                                 temp_item.resist( damage_cut ), true ) );
+                                             temp_item.resist( damage_cut ), true ) );
         desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Ballistic" ),
                                          mod.resist( damage_bullet ),
                                          temp_item.resist( damage_bullet ) ), get_compare_color( mod.resist( damage_bullet ),
-                                                 temp_item.resist( damage_bullet ),
-                                                 true ) );
+                                             temp_item.resist( damage_bullet ),
+                                             true ) );
         desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Acid" ), mod.resist( damage_acid ),
                                          temp_item.resist( damage_acid ) ), get_compare_color( mod.resist( damage_acid ),
-                                                 temp_item.resist( damage_acid ), true ) );
+                                             temp_item.resist( damage_acid ), true ) );
         desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Fire" ), mod.resist( damage_heat ),
                                          temp_item.resist( damage_heat ) ), get_compare_color( mod.resist( damage_heat ),
-                                                 temp_item.resist( damage_heat ), true ) );
+                                             temp_item.resist( damage_heat ), true ) );
         desc += colorize( string_format( "%s: %d->%d\n", _( "Warmth" ), mod.get_warmth(),
                                          temp_item.get_warmth() ), get_compare_color( mod.get_warmth(), temp_item.get_warmth(), true ) );
         desc += colorize( string_format( "%s: %d->%d\n", _( "Encumbrance" ), mod.get_avg_encumber( *p ),
                                          temp_item.get_avg_encumber( *p ) ), get_compare_color( mod.get_avg_encumber( *p ),
-                                                 temp_item.get_avg_encumber( *p ), false ) );
+                                             temp_item.get_avg_encumber( *p ), false ) );
 
-        tmenu.addentry_desc( index++, enab, MENU_AUTOASSIGN, prompt, desc );
+        mod_entries.push_back( { index++, enab, std::move( prompt ), std::move( desc ) } );
     }
-    tmenu.desc_enabled = true;
-    tmenu.query();
-    const int choice = tmenu.ret;
 
-    if( choice < 0 || choice >= static_cast<int>( clothing_mods.size() ) ) {
+    int choice = UILIST_CANCEL;
+    const std::string menu_title = _( "How do you want to modify it?" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( mod_entries.size() );
+        for( const sew_mod_entry &entry : mod_entries ) {
+            options.push_back( { entry.index, std::to_string( entry.index ), entry.prompt, entry.enab } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse_actor::sew_advanced", menu_title, options, true ) ) {
+            choice = *chosen;
+        }
+    } else {
+        uilist tmenu;
+        tmenu.text = menu_title;
+        for( const sew_mod_entry &entry : mod_entries ) {
+            tmenu.addentry_desc( entry.index, entry.enab, MENU_AUTOASSIGN, entry.prompt, entry.desc );
+        }
+        tmenu.desc_enabled = true;
+        tmenu.query();
+        choice = tmenu.ret;
+    }
+
+    if( choice < 0 || choice >= static_cast<int>( clothing_mods.size() ) ||
+        !mod_entries[choice].enab ) {
         return std::nullopt;
     }
 
@@ -6595,7 +6874,10 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
 
     // If the picked mod already exists, player wants to destroy it
     if( mod.has_own_flag( the_mod ) ) {
-        if( query_yn( _( "Are you sure?  You will not gain any materials back." ) ) ) {
+        const std::string prompt_msg = _( "Are you sure?  You will not gain any materials back." );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse_actor::sew_advanced_destroy", prompt_msg );
+        if( ans ? *ans : query_yn( prompt_msg ) ) {
             mod.unset_flag( the_mod );
         }
         mod.update_clothing_mod_val();

@@ -202,7 +202,7 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_play_command",
-        "description": "Dispatch a live gameplay command (move_rel, interact_tile, pickup_items, drop_item, wear_item, wield_item, melee_attack) through the session command router.",
+        "description": "Dispatch a live gameplay command (move_rel, interact_tile, pickup_items, drop_item, wear_item, wield_item, use_item, melee_attack, fire_weapon, throw_item, craft_recipe, dialogue_reply) through the session command router.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -215,7 +215,12 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                         "drop_item",
                         "wear_item",
                         "wield_item",
+                        "use_item",
                         "melee_attack",
+                        "fire_weapon",
+                        "throw_item",
+                        "craft_recipe",
+                        "dialogue_reply",
                     ],
                 },
                 "actor_id": {"type": "integer"},
@@ -229,6 +234,49 @@ TOOLS_SPEC: list[dict[str, Any]] = [
                 "count": {"type": "integer", "minimum": 1},
                 "wear": {"type": "boolean"},
                 "technique_id": {"type": "string"},
+                "burst": {"type": "integer", "minimum": 1},
+                "recipe_id": {"type": "string"},
+                "batch": {"type": "integer", "minimum": 1},
+                "session_id": {"type": "integer", "minimum": 0},
+                "response_index": {"type": "integer", "minimum": 0},
+                "npc_id": {"type": "integer"},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ccb_step_turn",
+        "description": "Advance the headless game simulation by 1..100 turns without blocking on interactive UI input.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "turns": {"type": "integer", "default": 1, "minimum": 1, "maximum": 100},
+                "process_activities": {"type": "boolean", "default": True},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ccb_prompt_control",
+        "description": "Inspect or control the headless UI prompt hook audit log, fallback policy, and scripted prompt response queue.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["get_audit", "clear_audit", "set_policy", "enqueue_response"],
+                },
+                "policy": {
+                    "type": "string",
+                    "enum": ["cancel", "accept_default", "first_enabled"],
+                },
+                "accepted": {"type": "boolean"},
+                "cancelled": {"type": "boolean"},
+                "selected_retval": {"type": "integer"},
+                "selected_id": {"type": "string"},
+                "text_value": {"type": "string"},
+                "number_value": {"type": "number"},
             },
             "required": ["action"],
             "additionalProperties": False,
@@ -545,6 +593,10 @@ class DevBridgeManager:
             return self._rpc("controller", arguments)
         if name == "ccb_play_command":
             return self._rpc("play_command", arguments)
+        if name == "ccb_step_turn":
+            return self._rpc("step_turn", arguments)
+        if name == "ccb_prompt_control":
+            return self._rpc("prompt_control", arguments)
         raise KeyError(f"Unknown tool: {name}")
 
 

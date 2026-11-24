@@ -40,6 +40,7 @@
 #include "character_martial_arts.h"
 #include "clzones.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
@@ -987,7 +988,7 @@ static int vehicle_part_repair_service_cost( const vehicle_part &part,
                                 ( 1.0 - damage_ratio ) * ( 1.0 - fault_value_multiplier );
     const double calculated_cost = std::ceil( pristine_value * repair_ratio * price_multiplier );
     return std::max( 1, static_cast<int>( std::min<double>( calculated_cost,
-                                          std::numeric_limits<int>::max() ) ) );
+            std::numeric_limits<int>::max() ) ) );
 }
 
 static int add_vehicle_repair_service_cost( const int total, const int cost )
@@ -1088,7 +1089,7 @@ static int vehicle_full_repair_service_cost( const vehicle &veh,
     int result = 0;
     for( const int index : part_indices ) {
         result = add_vehicle_repair_service_cost( result,
-                 vehicle_part_repair_service_cost( veh.part( index ), price_multiplier ) );
+            vehicle_part_repair_service_cost( veh.part( index ), price_multiplier ) );
     }
     return result;
 }
@@ -1149,7 +1150,7 @@ void talk_function::quote_vehicle_full_repair( npc &p )
     }
 
     const int cost = vehicle_full_repair_service_cost( *veh, part_indices,
-                     vehicle_part_repair_multiplier( p ) );
+        vehicle_part_repair_multiplier( p ) );
     if( cost <= 0 ) {
         p.set_value( vehicle_full_repair_status, "no_value" );
         return;
@@ -1160,7 +1161,7 @@ void talk_function::quote_vehicle_full_repair( npc &p )
     for( const int index : part_indices ) {
         repair_time = std::min( maximum_repair_time,
                                 repair_time + std::min( maximum_repair_time,
-                                        vehicle_part_repair_service_time( veh->part( index ), p ) ) );
+                                    vehicle_part_repair_service_time( veh->part( index ), p ) ) );
     }
     veh->set_value( vehicle_full_repair_snapshot,
                     talk_function::vehicle_service_state_snapshot( *veh ) );
@@ -1184,7 +1185,7 @@ void talk_function::start_vehicle_full_repair( npc &p )
         return;
     }
     const time_duration repair_time = time_duration::from_turns( static_cast<int>
-                                      ( time_value->dbl() ) );
+        ( time_value->dbl() ) );
     get_player_character().assign_activity( vehicle_part_repair_service_activity_actor(
             repair_time, p.getID(), true ) );
     p.add_effect( effect_currently_busy, repair_time );
@@ -1273,6 +1274,37 @@ struct vehicle_part_install_candidate {
     int total_cost = 0;
 };
 
+void notify_or_popup( const std::string &source, const std::string &msg )
+{
+    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+        add_msg( m_info, msg );
+    } else {
+        popup( msg );
+    }
+}
+
+bool confirm_yn_or_headless( const std::string &source, const std::string &msg )
+{
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+        return *ans;
+    }
+    return query_yn( msg );
+}
+
+int validate_headless_choice( const std::optional<int> &chosen,
+                              const std::vector<ccb::core::ui_prompt_option> &options )
+{
+    if( !chosen || *chosen < 0 ) {
+        return UILIST_CANCEL;
+    }
+    for( const ccb::core::ui_prompt_option &opt : options ) {
+        if( opt.enabled && opt.retval == *chosen ) {
+            return *chosen;
+        }
+    }
+    return UILIST_CANCEL;
+}
+
 } // namespace
 
 static std::optional<std::string> choose_vehicle_part_variant( const vpart_info &part )
@@ -1280,19 +1312,33 @@ static std::optional<std::string> choose_vehicle_part_variant( const vpart_info 
     if( part.variants.size() <= 1 ) {
         return part.variant_default;
     }
-    uilist menu;
-    menu.text = _( "Choose cosmetic variant:" );
     std::vector<std::string> variants;
+    std::vector<ccb::core::ui_prompt_option> options;
     for( const std::pair<const std::string, vpart_variant> &entry : part.variants ) {
+        const int idx = static_cast<int>( variants.size() );
         variants.push_back( entry.first );
-        menu.addentry( static_cast<int>( variants.size() - 1 ), true, MENU_AUTOASSIGN,
-                       entry.second.get_label() );
+        options.push_back( { idx, entry.first, entry.second.get_label(), true } );
     }
-    menu.query();
-    if( menu.ret < 0 || menu.ret >= static_cast<int>( variants.size() ) ) {
+    int chosen_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        chosen_ret = validate_headless_choice(
+                         ccb::core::try_headless_choose(
+                             "npctalk_funcs::choose_vehicle_part_variant",
+                             _( "Choose cosmetic variant:" ), options, true ),
+                         options );
+    } else {
+        uilist menu;
+        menu.text = _( "Choose cosmetic variant:" );
+        for( const ccb::core::ui_prompt_option &opt : options ) {
+            menu.addentry( opt.retval, opt.enabled, MENU_AUTOASSIGN, opt.label );
+        }
+        menu.query();
+        chosen_ret = menu.ret;
+    }
+    if( chosen_ret < 0 || chosen_ret >= static_cast<int>( variants.size() ) ) {
         return std::nullopt;
     }
-    return variants[menu.ret];
+    return variants[chosen_ret];
 }
 
 static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh,
@@ -1301,6 +1347,14 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
     if( !( part.has_flag( VPFLAG_CONE_LIGHT ) || part.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
            part.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) ) {
         return 0;
+    }
+
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        notify_or_popup( "npctalk_funcs::choose_vehicle_part_direction",
+                         string_format(
+                             _( "Choose a facing direction for the new %s and confirm, or cancel the installation." ),
+                             part.name() ) );
+        return std::nullopt;
     }
 
     avatar &player_character = get_avatar();
@@ -1334,7 +1388,7 @@ static std::vector<vehicle_part_install_candidate> vehicle_part_sources(
                 continue;
             }
             const int item_cost = supplied_by_mechanic ? std::max( 0,
-                                  npc_trading::trading_price( player_character, mechanic,
+                npc_trading::trading_price( player_character, mechanic,
             { location, 1 } ) ) : 0;
             candidates.push_back( { location, supplied_by_mechanic, item_cost, labor_cost,
                                     add_vehicle_repair_service_cost( item_cost, labor_cost ) } );
@@ -1356,27 +1410,45 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
         return candidates.front();
     }
 
-    uilist menu;
-    menu.text = _( "Choose the exact part and supplier:" );
+    std::vector<ccb::core::ui_prompt_option> options;
+    options.reserve( candidates.size() );
     for( size_t index = 0; index < candidates.size(); ++index ) {
         const vehicle_part_install_candidate &candidate = candidates[index];
         const std::string source = candidate.supplied_by_mechanic ? _( "mechanic" ) : _( "yours" );
         const std::string price = candidate.supplied_by_mechanic ?
                                   string_format( _( "part %1$s + labor %2$s = %3$s" ),
-                                          format_money( candidate.item_cost ),
-                                          format_money( candidate.labor_cost ),
-                                          format_money( candidate.total_cost ) ) :
+                                      format_money( candidate.item_cost ),
+                                      format_money( candidate.labor_cost ),
+                                      format_money( candidate.total_cost ) ) :
                                   string_format( _( "labor %s" ), format_money( candidate.labor_cost ) );
-        menu.addentry( static_cast<int>( index ), true, MENU_AUTOASSIGN,
-                       string_format( _( "%1$s: %2$s — %3$s; %4$s" ), source,
-                                      candidate.location->tname(), price,
-                                      to_string_approx( install_time ) ) );
+        options.push_back( {
+            static_cast<int>( index ), std::to_string( index ),
+            string_format( _( "%1$s: %2$s — %3$s; %4$s" ), source,
+            candidate.location->tname(), price,
+            to_string_approx( install_time ) ),
+            true
+        } );
     }
-    menu.query();
-    if( menu.ret < 0 || menu.ret >= static_cast<int>( candidates.size() ) ) {
+    int chosen_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        chosen_ret = validate_headless_choice(
+                         ccb::core::try_headless_choose(
+                             "npctalk_funcs::choose_vehicle_part_source",
+                             _( "Choose the exact part and supplier:" ), options, true ),
+                         options );
+    } else {
+        uilist menu;
+        menu.text = _( "Choose the exact part and supplier:" );
+        for( const ccb::core::ui_prompt_option &opt : options ) {
+            menu.addentry( opt.retval, opt.enabled, MENU_AUTOASSIGN, opt.label );
+        }
+        menu.query();
+        chosen_ret = menu.ret;
+    }
+    if( chosen_ret < 0 || chosen_ret >= static_cast<int>( candidates.size() ) ) {
         return std::nullopt;
     }
-    return candidates[menu.ret];
+    return candidates[chosen_ret];
 }
 
 static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources(
@@ -1403,27 +1475,42 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
         }
     }
     if( sources.empty() ) {
-        popup( _( "Neither side has a tradable vehicle part available for installation." ) );
+        notify_or_popup( "npctalk_funcs::choose_vehicle_part_batch_sources",
+                         _( "Neither side has a tradable vehicle part available for installation." ) );
         return {};
     }
     const size_t install_count = std::min( count, sources.size() );
     if( install_count < count ) {
-        uilist shortage_menu;
-        shortage_menu.text = string_format(
-                                 _( "This area needs %1$d parts, but only %2$d are available between you and "
-                                    "the mechanic.  Installing these would leave %3$d compatible tiles unchanged." ),
-                                 count, install_count, count - install_count );
-        shortage_menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Cancel installation" ) );
-        shortage_menu.addentry( 1, true, MENU_AUTOASSIGN,
-                                string_format( _( "Install as many as possible (%d parts)" ), install_count ) );
-        shortage_menu.query();
-        if( shortage_menu.ret != 1 ) {
+        const std::string shortage_prompt = string_format(
+                                                _( "This area needs %1$d parts, but only %2$d are available between you and "
+                                                    "the mechanic.  Installing these would leave %3$d compatible tiles unchanged." ),
+                                                count, install_count, count - install_count );
+        const std::vector<ccb::core::ui_prompt_option> shortage_options = {
+            { 0, "cancel", _( "Cancel installation" ), true },
+            { 1, "install", string_format( _( "Install as many as possible (%d parts)" ), install_count ), true }
+        };
+        int shortage_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            shortage_ret = validate_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "npctalk_funcs::vehicle_part_shortage",
+                                   shortage_prompt, shortage_options, true ),
+                               shortage_options );
+        } else {
+            uilist shortage_menu;
+            shortage_menu.text = shortage_prompt;
+            for( const ccb::core::ui_prompt_option &opt : shortage_options ) {
+                shortage_menu.addentry( opt.retval, opt.enabled, MENU_AUTOASSIGN, opt.label );
+            }
+            shortage_menu.query();
+            shortage_ret = shortage_menu.ret;
+        }
+        if( shortage_ret != 1 ) {
             return {};
         }
     }
 
-    uilist menu;
-    menu.text = _( "Choose supplies for the batch installation (one part per position):" );
+    std::vector<ccb::core::ui_prompt_option> options;
     std::vector<std::vector<vehicle_part_install_candidate>> orders;
     for( const bool shop_first : {
              false, true
@@ -1445,26 +1532,45 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
             shop_count += source.supplied_by_mechanic ? 1 : 0;
         }
         const bool valid_cost = total_cost <= std::numeric_limits<int>::max();
-        menu.addentry( static_cast<int>( orders.size() ), valid_cost, MENU_AUTOASSIGN,
-                       valid_cost ? string_format( _( "%1$s: %2$d yours, %3$d from mechanic; total %4$s" ),
-                               shop_first ? _( "Buy from mechanic first" ) : _( "Use your parts first" ),
-                               install_count - shop_count, shop_count, format_money( static_cast<int>( total_cost ) ) ) :
-                       _( "The total price is too high.  Choose a smaller area." ) );
+        const int idx = static_cast<int>( orders.size() );
+        const std::string label = valid_cost ?
+                                  string_format( _( "%1$s: %2$d yours, %3$d from mechanic; total %4$s" ),
+                                      shop_first ? _( "Buy from mechanic first" ) : _( "Use your parts first" ),
+                                      install_count - shop_count, shop_count,
+                                      format_money( static_cast<int>( total_cost ) ) ) :
+                                  _( "The total price is too high.  Choose a smaller area." );
+        options.push_back( { idx, shop_first ? "shop_first" : "yours_first", label, valid_cost } );
         orders.push_back( std::move( order ) );
     }
-    menu.query();
-    if( menu.ret < 0 || menu.ret >= static_cast<int>( orders.size() ) ) {
+    int chosen_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        chosen_ret = validate_headless_choice(
+                         ccb::core::try_headless_choose(
+                             "npctalk_funcs::choose_vehicle_part_batch_sources",
+                             _( "Choose supplies for the batch installation (one part per position):" ),
+                             options, true ),
+                         options );
+    } else {
+        uilist menu;
+        menu.text = _( "Choose supplies for the batch installation (one part per position):" );
+        for( const ccb::core::ui_prompt_option &opt : options ) {
+            menu.addentry( opt.retval, opt.enabled, MENU_AUTOASSIGN, opt.label );
+        }
+        menu.query();
+        chosen_ret = menu.ret;
+    }
+    if( chosen_ret < 0 || chosen_ret >= static_cast<int>( orders.size() ) ) {
         return {};
     }
-    return orders[menu.ret];
+    return orders[chosen_ret];
 }
 
 static std::optional<tripoint_abs_ms> vehicle_service_output_position( map &here,
         const npc &mechanic )
 {
     const std::unordered_set<tripoint_abs_ms> candidates = zone_manager::get_manager().get_near(
-                zone_type_VEHICLE_SERVICE_OUTPUT, mechanic.pos_abs(), MAX_VIEW_DISTANCE, nullptr,
-                mechanic.get_fac_id() );
+            zone_type_VEHICLE_SERVICE_OUTPUT, mechanic.pos_abs(), MAX_VIEW_DISTANCE, nullptr,
+            mechanic.get_fac_id() );
     std::optional<tripoint_abs_ms> result;
     size_t result_item_count = std::numeric_limits<size_t>::max();
     for( const tripoint_abs_ms &candidate : candidates ) {
@@ -1498,7 +1604,8 @@ void talk_function::select_vehicle_part_service( npc &p )
     vehicle *veh = marked_vehicle_part_repair_target( here );
     if( veh == nullptr ) {
         p.set_value( vehicle_part_service_status, "no_vehicle" );
-        popup( _( "No eligible player vehicle is marked for service." ) );
+        notify_or_popup( "npctalk_funcs::select_vehicle_part_service",
+                         _( "No eligible player vehicle is marked for service." ) );
         return;
     }
 
@@ -1518,6 +1625,9 @@ void talk_function::select_vehicle_part_service( npc &p )
             available_base_items.insert( location->typeId() );
         }
     }
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        return;
+    }
     const std::optional<veh_interact::service_selection> selection =
         veh_interact::select_service_action_at_grid( here, *veh, available_base_items,
     []( const map &, const vehicle_part & part ) {
@@ -1535,16 +1645,19 @@ void talk_function::select_vehicle_part_service( npc &p )
         }
         const vehicle_part &part = veh->part( selection->part_index );
         const int cost = vehicle_part_repair_service_cost( part,
-                         vehicle_part_repair_multiplier( p ) );
+            vehicle_part_repair_multiplier( p ) );
         if( cost <= 0 ) {
             p.set_value( vehicle_part_service_status, "no_value" );
-            popup( _( "The selected repair has no payable post-Cataclysm value." ) );
+            notify_or_popup( "npctalk_funcs::select_vehicle_part_service",
+                             _( "The selected repair has no payable post-Cataclysm value." ) );
             return;
         }
         const time_duration repair_time = vehicle_part_repair_service_time( part, p );
-        if( !query_yn( _( "Repair the %1$s's %2$s to pristine condition for %3$s?  "
-                          "Estimated time: %4$s." ), veh->name, part.name(), format_money( cost ),
-                       to_string_approx( repair_time ) ) ) {
+        if( !confirm_yn_or_headless(
+                "npctalk_funcs::repair_vehicle_part",
+                string_format( _( "Repair the %1$s's %2$s to pristine condition for %3$s?  "
+                                  "Estimated time: %4$s." ), veh->name, part.name(), format_money( cost ),
+                               to_string_approx( repair_time ) ) ) ) {
             return;
         }
         if( !npc_trading::pay_npc( p, cost ) ) {
@@ -1556,7 +1669,7 @@ void talk_function::select_vehicle_part_service( npc &p )
                                  selection->part_index < veh->part_count() &&
                                  vehicle_part_repair_is_selectable( veh->part( selection->part_index ) ) &&
                                  vehicle_part_repair_service_cost( veh->part( selection->part_index ),
-                                         vehicle_part_repair_multiplier( p ) ) == cost;
+                                     vehicle_part_repair_multiplier( p ) ) == cost;
         if( !order_valid ) {
             p.op_of_u.owed += cost;
             p.set_value( vehicle_part_service_status, "invalidated" );
@@ -1578,13 +1691,15 @@ void talk_function::select_vehicle_part_service( npc &p )
         if( selection->part_index < 0 || selection->part_index >= veh->part_count() ||
             veh_interact::service_removal_denial( *veh, selection->part_index ) ) {
             p.set_value( vehicle_part_service_status, "invalidated" );
-            popup( _( "The selected vehicle part cannot be removed by the mechanic." ) );
+            notify_or_popup( "npctalk_funcs::select_vehicle_part_service",
+                             _( "The selected vehicle part cannot be removed by the mechanic." ) );
             return;
         }
         const std::optional<tripoint_abs_ms> output = vehicle_service_output_position( here, p );
         if( !output ) {
             p.set_value( vehicle_part_service_status, "no_output" );
-            popup( _( "No valid vehicle service output zone is available for the removed items." ) );
+            notify_or_popup( "npctalk_funcs::select_vehicle_part_service",
+                             _( "No valid vehicle service output zone is available for the removed items." ) );
             return;
         }
         const vehicle_part &part = veh->part( selection->part_index );
@@ -1595,17 +1710,23 @@ void talk_function::select_vehicle_part_service( npc &p )
                              vehicle_part_install_multiplier( p ) );
         const bool disable_flyable = veh->would_removal_prevent_flyable( part, player_character );
         if( disable_flyable &&
-            !query_yn( _( "Removing this part will make the vehicle no longer flightworthy.  Continue?" ) ) ) {
+            !confirm_yn_or_headless(
+                "npctalk_funcs::remove_vehicle_part_flyable",
+                _( "Removing this part will make the vehicle no longer flightworthy.  Continue?" ) ) ) {
             return;
         }
         if( veh->part_count_real() <= 1 &&
-            !query_yn( _( "Removing this final part will completely dismantle the vehicle.  Continue?" ) ) ) {
+            !confirm_yn_or_headless(
+                "npctalk_funcs::remove_vehicle_part_final",
+                _( "Removing this final part will completely dismantle the vehicle.  Continue?" ) ) ) {
             return;
         }
-        if( !query_yn( _( "Remove the %1$s from the %2$s for %3$s?  All recovered items will be "
-                          "placed on the front counter.  Estimated time: %4$s." ),
-                       part.name(), veh->name, format_money( cost ),
-                       to_string_approx( removal_time ) ) ) {
+        if( !confirm_yn_or_headless(
+                "npctalk_funcs::remove_vehicle_part",
+                string_format( _( "Remove the %1$s from the %2$s for %3$s?  All recovered items will be "
+                                  "placed on the front counter.  Estimated time: %4$s." ),
+                               part.name(), veh->name, format_money( cost ),
+                               to_string_approx( removal_time ) ) ) ) {
             return;
         }
         if( cost > 0 && !npc_trading::pay_npc( p, cost ) ) {
@@ -1643,7 +1764,7 @@ void talk_function::select_vehicle_part_service( npc &p )
         return;
     }
     const std::vector<vehicle_part_install_candidate> sources = vehicle_part_sources(
-                player_character, p, part, install_time, trade_items );
+            player_character, p, part, install_time, trade_items );
     std::vector<vehicle_part_install_candidate> candidates;
     if( batch ) {
         candidates = choose_vehicle_part_batch_sources( sources, mounts.size() );
@@ -1657,7 +1778,8 @@ void talk_function::select_vehicle_part_service( npc &p )
     mounts.resize( candidates.size() );
     if( to_turns<int64_t>( install_time ) >
         std::numeric_limits<int>::max() / 100 / static_cast<int64_t>( candidates.size() ) ) {
-        popup( _( "The installation would take too long.  Choose a smaller area." ) );
+        notify_or_popup( "npctalk_funcs::select_vehicle_part_service",
+                         _( "The installation would take too long.  Choose a smaller area." ) );
         return;
     }
     const time_duration total_time = install_time * static_cast<int>( candidates.size() );
@@ -1671,13 +1793,15 @@ void talk_function::select_vehicle_part_service( npc &p )
     }
     if( sum_cost > std::numeric_limits<int>::max() ||
         static_cast<int64_t>( p.op_of_u.owed ) - sum_cost < std::numeric_limits<int>::min() ) {
-        popup( _( "The total price is too high.  Choose a smaller area." ) );
+        notify_or_popup( "npctalk_funcs::select_vehicle_part_service",
+                         _( "The total price is too high.  Choose a smaller area." ) );
         return;
     }
     if( !vehicle_part_install_service_activity_actor::can_install_order(
             here, *veh, selection->part_id, entries ) ) {
-        popup( _( "These parts cannot all be installed together as one order.  "
-                  "Choose a smaller area or a different part." ) );
+        notify_or_popup( "npctalk_funcs::select_vehicle_part_service",
+                         _( "These parts cannot all be installed together as one order.  "
+                            "Choose a smaller area or a different part." ) );
         return;
     }
     const int total_cost = static_cast<int>( sum_cost );
@@ -1691,24 +1815,27 @@ void talk_function::select_vehicle_part_service( npc &p )
         return;
     }
     if( veh->is_foldable() && !part.folded_volume &&
-        !query_yn( _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) ) {
+        !confirm_yn_or_headless(
+            "npctalk_funcs::install_vehicle_part_unfoldable",
+            _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) ) {
         return;
     }
     const bool disable_flyable = veh->would_install_prevent_flyable( part, player_character );
     if( disable_flyable &&
-        !query_yn(
+        !confirm_yn_or_headless(
+            "npctalk_funcs::install_vehicle_part_flyable",
             _( "Installing this part will make the vehicle no longer flightworthy.  Continue?" ) ) ) {
         return;
     }
     const std::string confirmation = batch ?
                                      string_format( _( "Install %1$d copies of %2$s in the selected area of the %3$s "
-                                             "for %4$s?  Estimated total time: %5$s." ),
-                                             entries.size(), part.name(), veh->name, format_money( total_cost ),
-                                             to_string_approx( total_time ) ) :
+                      "for %4$s?  Estimated total time: %5$s." ),
+                                         entries.size(), part.name(), veh->name, format_money( total_cost ),
+                                         to_string_approx( total_time ) ) :
                                      string_format( _( "Install %1$s into the %2$s for %3$s?  Estimated time: %4$s." ),
-                                             candidates.front().location->tname(), veh->name, format_money( total_cost ),
-                                             to_string_approx( total_time ) );
-    if( !query_yn( confirmation ) ) {
+                                         candidates.front().location->tname(), veh->name, format_money( total_cost ),
+                                         to_string_approx( total_time ) );
+    if( !confirm_yn_or_headless( "npctalk_funcs::install_vehicle_part", confirmation ) ) {
         return;
     }
 
@@ -1815,8 +1942,6 @@ void talk_function::do_disassembly( npc &p )
 void talk_function::goto_location( npc &p )
 {
     int i = 0;
-    uilist selection_menu;
-    selection_menu.text = _( "Select a destination" );
     std::vector<basecamp *> camps;
     tripoint_abs_omt destination;
     Character &player_character = get_player_character();
@@ -1834,19 +1959,41 @@ void talk_function::goto_location( npc &p )
         basecamp *temp_camp = *camp;
         camps.push_back( temp_camp );
     }
+    std::vector<ccb::core::ui_prompt_option> options;
     for( const basecamp *iter : camps ) {
         //~ %1$s: camp name, %2$s: coordinates of the camp
-        selection_menu.addentry( i++, true, MENU_AUTOASSIGN, pgettext( "camp", "%1$s at %2$s" ),
-                                 iter->camp_name(), iter->camp_omt_pos().to_string() );
+        options.push_back( {
+            i++, std::to_string( i ),
+            string_format( pgettext( "camp", "%1$s at %2$s" ),
+            iter->camp_name(), iter->camp_omt_pos().to_string() ),
+            true
+        } );
     }
-    selection_menu.addentry( i++, p.pos_abs_omt() != player_character.pos_abs_omt(),
-                             MENU_AUTOASSIGN, _( "My current location" ) );
-    selection_menu.addentry( i++, !player_character.omt_path.empty(), MENU_AUTOASSIGN,
-                             _( "My destination" ) );
-    selection_menu.addentry( i, true, MENU_AUTOASSIGN, _( "Cancel" ) );
-    selection_menu.selected = 0;
-    selection_menu.query();
-    int index = selection_menu.ret;
+    options.push_back( {
+        i++, "current_location", _( "My current location" ),
+        p.pos_abs_omt() != player_character.pos_abs_omt()
+    } );
+    options.push_back( {
+        i++, "my_destination", _( "My destination" ),
+        !player_character.omt_path.empty()
+    } );
+    options.push_back( { i, "cancel", _( "Cancel" ), true } );
+    int index = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        index = validate_headless_choice(
+                    ccb::core::try_headless_choose(
+                        "npctalk_funcs::goto_location", _( "Select a destination" ), options, true ),
+                    options );
+    } else {
+        uilist selection_menu;
+        selection_menu.text = _( "Select a destination" );
+        for( const ccb::core::ui_prompt_option &opt : options ) {
+            selection_menu.addentry( opt.retval, opt.enabled, MENU_AUTOASSIGN, opt.label );
+        }
+        selection_menu.selected = 0;
+        selection_menu.query();
+        index = selection_menu.ret;
+    }
     if( index < 0 || index >= i ) {
         return;
     }
@@ -1861,7 +2008,7 @@ void talk_function::goto_location( npc &p )
     }
     p.goal = destination;
     p.omt_path = overmap_buffer.get_travel_path( p.pos_abs_omt(), p.goal,
-                 overmap_path_params::for_npc() ).points;
+        overmap_path_params::for_npc() ).points;
     if( destination == tripoint_abs_omt::zero || destination.is_invalid() ||
         p.omt_path.empty() ) {
         p.goal = npc::no_goal_point;
@@ -1869,15 +2016,19 @@ void talk_function::goto_location( npc &p )
         add_msg( m_info, _( "That is not a valid destination for %s." ), p.disp_name() );
         return;
     }
-    g->follower_path_to_show = &p; // Necessary for overmap display in tiles version...
-    ui::omap::display_npc_path( p.pos_abs_omt(), p.omt_path );
-    g->follower_path_to_show = nullptr;
+    if( !ccb::core::has_active_ui_prompt_hook() ) {
+        g->follower_path_to_show = &p; // Necessary for overmap display in tiles version...
+        ui::omap::display_npc_path( p.pos_abs_omt(), p.omt_path );
+        g->follower_path_to_show = nullptr;
+    }
     int tiles_to_travel = p.omt_path.size();
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
     ETA = ETA * rng_float( 0.8, 1.2 ); // Add +-20% variance in our estimate
-    if( !query_yn(
-            _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
-            to_string_approx( ETA ), tiles_to_travel ) ) {
+    if( !confirm_yn_or_headless(
+            "npctalk_funcs::goto_location_confirm",
+            string_format(
+                _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
+                to_string_approx( ETA ), tiles_to_travel ) ) ) {
         p.goal = npc::no_goal_point;
         p.omt_path.clear();
         return;
@@ -1966,7 +2117,7 @@ void talk_function::return_to_camp_duties( npc &p )
         tripoint_abs_omt surface = p.pos_abs_omt();
         surface.z() = 0;
         p.omt_path = overmap_buffer.get_travel_path( surface, *p.assigned_camp,
-                     overmap_path_params::for_npc() ).points;
+            overmap_path_params::for_npc() ).points;
     } else {
         p.goal = npc::no_goal_point;
         p.omt_path.clear();
@@ -2087,7 +2238,8 @@ static void bionic_remove_common( npc &p, Character &patient )
 {
     const bionic_collection all_bio = *patient.my_bionics;
     if( all_bio.empty() ) {
-        popup( _( "%s doesn't have any bionics installed…" ), patient.get_name() );
+        notify_or_popup( "npctalk_funcs::bionic_remove",
+                         string_format( _( "%s doesn't have any bionics installed…" ), patient.get_name() ) );
         return;
     }
 
@@ -2108,11 +2260,26 @@ static void bionic_remove_common( npc &p, Character &patient )
         }
     }
     // Choose bionic if applicable
-    int bionic_index = uilist( _( "Which bionic do you wish to uninstall?" ),
-                               bionic_names );
+    int bionic_index = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( bionic_names.size() );
+        for( size_t idx = 0; idx < bionic_names.size(); ++idx ) {
+            options.push_back( {
+                static_cast<int>( idx ), bionic_types[idx].str(), bionic_names[idx], true
+            } );
+        }
+        bionic_index = validate_headless_choice(
+                           ccb::core::try_headless_choose(
+                               "npctalk_funcs::bionic_remove",
+                               _( "Which bionic do you wish to uninstall?" ), options, true ),
+                           options );
+    } else {
+        bionic_index = uilist( _( "Which bionic do you wish to uninstall?" ), bionic_names );
+    }
     // Did we cancel?
-    if( bionic_index < 0 ) {
-        popup( _( "You decide to hold off…" ) );
+    if( bionic_index < 0 || static_cast<size_t>( bionic_index ) >= bionics.size() ) {
+        notify_or_popup( "npctalk_funcs::bionic_remove", _( "You decide to hold off…" ) );
         return;
     }
 
@@ -2186,7 +2353,8 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
     }
     if( giving.empty() ) {
         if( &player_character == &get_avatar() ) {
-            popup( _( "%s has nothing to give!" ), p.get_name() );
+            notify_or_popup( "npctalk_funcs::give_equipment",
+                             string_format( _( "%s has nothing to give!" ), p.get_name() ) );
         }
         return;
     }
@@ -2197,7 +2365,8 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
     item it = *giving[chosen].loc.get_item();
     giving[chosen].loc.remove_item();
     if( &player_character == &get_avatar() ) {
-        popup( _( "%1$s gives you a %2$s." ), p.get_name(), it.tname() );
+        notify_or_popup( "npctalk_funcs::give_equipment",
+                         string_format( _( "%1$s gives you a %2$s." ), p.get_name(), it.tname() ) );
     }
     it.set_owner( player_character );
     player_character.i_add( it );
@@ -2350,16 +2519,15 @@ void talk_function::repair_bionic_limbs( npc &p, Character &player_character )
 
 static void generic_barber( const std::string &mut_type )
 {
-    uilist hair_menu;
     std::string menu_text;
     if( mut_type == "hair_style" ) {
         menu_text = _( "Choose a new hairstyle" );
     } else if( mut_type == "facial_hair" ) {
         menu_text = _( "Choose a new facial hair style" );
     }
-    hair_menu.text = menu_text;
     int index = 0;
-    hair_menu.addentry( index, true, 'q', _( "Actually…  I've changed my mind." ) );
+    std::vector<ccb::core::ui_prompt_option> options;
+    options.push_back( { index, "cancel", _( "Actually…  I've changed my mind." ), true } );
     std::vector<trait_and_var> hair_muts = mutations_var_in_type( mut_type );
     Character &player_character = get_player_character();
     trait_and_var cur_hair;
@@ -2368,10 +2536,24 @@ static void generic_barber( const std::string &mut_type )
             cur_hair = elem;
         }
         index += 1;
-        hair_menu.addentry( index, true, MENU_AUTOASSIGN, elem.name() );
+        options.push_back( { index, elem.variant, elem.name(), true } );
     }
-    hair_menu.query();
-    const int choice = hair_menu.ret;
+    int choice = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        choice = validate_headless_choice(
+                     ccb::core::try_headless_choose(
+                         "npctalk_funcs::generic_barber", menu_text, options, true ),
+                     options );
+    } else {
+        uilist hair_menu;
+        hair_menu.text = menu_text;
+        hair_menu.addentry( 0, true, 'q', options.front().label );
+        for( size_t i = 1; i < options.size(); ++i ) {
+            hair_menu.addentry( options[i].retval, options[i].enabled, MENU_AUTOASSIGN, options[i].label );
+        }
+        hair_menu.query();
+        choice = hair_menu.ret;
+    }
     if( choice <= 0 || static_cast<std::size_t>( choice ) > hair_muts.size() ) {
         return;
     }
@@ -2544,7 +2726,7 @@ void talk_function::leave( npc &p )
     p.job.clear_all_priorities();
     // create a new "lone wolf" faction for this one NPC
     faction *new_solo_fac = g->faction_manager_ptr->add_new_faction( p.name,
-                            faction_id( new_fac_id ), faction_no_faction );
+        faction_id( new_fac_id ), faction_no_faction );
     p.set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     if( new_solo_fac ) {
         new_solo_fac->known_by_u = true;
@@ -2700,7 +2882,7 @@ void talk_function::lead_to_safety( npc &p )
 void talk_function::lead_to_safety( npc &p, Character &u )
 {
     mission *reach_safety_mission = mission::reserve_new( mission_MISSION_REACH_SAFETY,
-                                    character_id() );
+        character_id() );
     reach_safety_mission->assign( u );
     p.goal = reach_safety_mission->get_target();
     p.set_attitude( NPCATT_LEAD );
@@ -3178,22 +3360,41 @@ npc *pick_follower()
         }
     }
 
-    pointmenu_cb callback( locations );
+    int chosen_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( followers.size() );
+        for( size_t i = 0; i < followers.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                std::to_string( followers[i]->getID().get_value() ),
+                followers[i]->get_name(),
+                true
+            } );
+        }
+        chosen_ret = validate_headless_choice(
+                         ccb::core::try_headless_choose(
+                             "npctalk_funcs::pick_follower", _( "Select a follower" ), options, true ),
+                         options );
+    } else {
+        pointmenu_cb callback( locations );
 
-    uilist menu;
-    menu.text = _( "Select a follower" );
-    menu.callback = &callback;
+        uilist menu;
+        menu.text = _( "Select a follower" );
+        menu.callback = &callback;
 
-    for( const npc *p : followers ) {
-        menu.addentry( -1, true, MENU_AUTOASSIGN, p->get_name() );
+        for( const npc *p : followers ) {
+            menu.addentry( -1, true, MENU_AUTOASSIGN, p->get_name() );
+        }
+
+        menu.query();
+        chosen_ret = menu.ret;
     }
-
-    menu.query();
-    if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= followers.size() ) {
+    if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= followers.size() ) {
         return nullptr;
     }
 
-    return followers[ menu.ret ];
+    return followers[ chosen_ret ];
 }
 
 void talk_function::distribute_food_auto( npc &p )
