@@ -477,7 +477,7 @@ void write_static_tile_object( native_flex_writer &json, const sol::table &optio
 }
 
 void write_static_int_triplet( native_flex_writer &json, const sol::table &entry,
-                               const char *field, const char *native );
+                               const char *field );
 void write_static_string_or_ids( native_flex_writer &json, const sol::table &options,
                                  const char *field, const char *native );
 

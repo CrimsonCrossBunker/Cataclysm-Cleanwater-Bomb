@@ -14,11 +14,10 @@
 #include <utility>
 #include <vector>
 
+#include "json.h"
 #include "lua_platform_loader.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_sol.h"
-
-class JsonObject;
 
 namespace cata::lua_platform
 {
@@ -142,6 +141,11 @@ class static_fb_capture_scope
 
     private:
         struct state;
+        static state *&active_capture();
+        friend void taint_static_fb_capture();
+        friend void emit_static_fb_record( static_fb_loader kind,
+                                           std::vector<std::uint8_t> bytes,
+                                           const std::string &source );
         std::unique_ptr<state> state_;
         state *previous_ = nullptr;
 };
@@ -181,6 +185,17 @@ bool try_replay_static_fb( const std::string &source_id, const std::string &path
                            std::uint64_t src_size, std::int64_t src_mtime_ms );
 void dispatch_static_fb_loader( static_fb_loader kind, const JsonObject &definition,
                                 const std::string &source );
+
+template<typename Loader>
+void invoke_static_fb_loader( Loader load, const JsonObject &definition, const std::string &source )
+{
+    static_cast<void>( definition.get_string( "type" ) );
+    if constexpr( std::is_invocable_v<Loader, const JsonObject &, const std::string &> ) {
+        load( definition, source );
+    } else {
+        load( definition );
+    }
+}
 
 runtime_state load_source(
     const mod_source &source,

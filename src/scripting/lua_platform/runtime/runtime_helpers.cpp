@@ -354,7 +354,7 @@ std::optional<weather_sound_category> platform_weather_sound_category( std::stri
            ( found->second );
 }
 
-std::uint64_t fnv1a( std::string_view value, std::uint64_t state = 1469598103934665603ULL )
+std::uint64_t fnv1a( std::string_view value, std::uint64_t state )
 {
     for( const unsigned char byte : value ) {
         state ^= byte;

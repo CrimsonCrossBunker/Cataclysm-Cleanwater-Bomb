@@ -25,6 +25,7 @@
 #include "mapdata.h"
 #include "mapgen.h"
 #include "martialarts.h"
+#include "mod_manager.h"
 #include "mod_tracker.h"
 #include "monfaction.h"
 #include "monstergenerator.h"
@@ -36,26 +37,17 @@
 #include "proficiency.h"
 #include "regional_climate.h"
 #include "regional_settings.h"
+#include "riding_config.h"
 #include "scenario.h"
 #include "start_location.h"
 #include "trap.h"
 #include "veh_type.h"
 #include "vehicle_group.h"
 #include "vehicle_part_location.h"
+#include "worldfactory.h"
 
 namespace cata::lua_platform::loader_detail
 {
-
-template<typename Loader>
-void invoke_static_fb_loader( Loader load, const JsonObject &definition, const std::string &source )
-{
-    static_cast<void>( definition.get_string( "type" ) );
-    if constexpr( std::is_invocable_v<Loader, const JsonObject &, const std::string &> ) {
-        load( definition, source );
-    } else {
-        load( definition );
-    }
-}
 
 void dispatch_static_fb_loader( static_fb_loader kind, const JsonObject &definition,
                                 const std::string &source )

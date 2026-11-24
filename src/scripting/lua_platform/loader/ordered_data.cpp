@@ -46,6 +46,8 @@ namespace cata::lua_platform
 namespace loader_detail
 {
 
+namespace
+{
 template<typename Writer>
 auto static_catalog_definition( const std::string &source, const char *type,
                                 static_fb_loader kind, Writer write_fields )
@@ -75,6 +77,7 @@ auto tainted_catalog_definition( const std::string &source, const char *type,
         invoke_static_fb_loader( load, definition, source );
     };
 }
+} // namespace
 
 runtime_state load_source( const mod_source &source,
                            const std::shared_ptr<const std::set<std::string>> &selected_mod_ids )
@@ -108,6 +111,8 @@ runtime_state load_source( const mod_source &source,
     return result;
 }
 
+namespace
+{
 bool valid_ordered_mod_segment( std::string_view id )
 {
     return !id.empty() && id.size() <= 256 &&
@@ -152,6 +157,7 @@ return function(prev_require, taint)
 end
 )lua", lua["require"], &taint_static_fb_capture );
 }
+} // namespace
 
 void install_ordered_data_api( sol::state &lua, sol::table &content,
                                const std::string &source_id,

@@ -143,6 +143,8 @@ void write_static_technique( native_flex_writer &json, const sol::table &options
     } );
 }
 
+namespace
+{
 void write_static_martial_art_buff( native_flex_writer &json, const sol::table &buff )
 {
     json.start_object();
@@ -227,6 +229,7 @@ void write_static_martial_art_buff( native_flex_writer &json, const sol::table &
     write_static_catalog_array( json, buff, "mult_bonuses", "mult_bonuses", write_bonus );
     json.end_object();
 }
+} // namespace
 
 void write_static_martial_art( native_flex_writer &json, const sol::table &options )
 {
@@ -297,6 +300,8 @@ void write_static_martial_art( native_flex_writer &json, const sol::table &optio
     }
 }
 
+namespace
+{
 void write_static_spell_energy( native_flex_writer &json, const sol::table &options )
 {
     const sol::object energy = options.raw_get<sol::object>( "energy_source" );
@@ -311,6 +316,7 @@ void write_static_spell_energy( native_flex_writer &json, const sol::table &opti
         json.end_object();
     }
 }
+} // namespace
 
 void write_static_magic_type( native_flex_writer &json, const sol::table &options )
 {

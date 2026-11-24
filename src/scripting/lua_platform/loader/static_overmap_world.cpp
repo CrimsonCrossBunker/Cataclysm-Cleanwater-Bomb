@@ -14,6 +14,7 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "mod_tracker.h"
+#include "scripting/lua_platform/loader/static_dialogue_types.h"
 #include "weakpoint.h"
 
 namespace cata::lua_platform::loader_detail
@@ -163,6 +164,8 @@ void write_static_trait_group( native_flex_writer &json, const sol::table &optio
     write_static_catalog_array( json, options, "entries", "traits", write_static_trait_group_entry );
 }
 
+namespace
+{
 template<typename Number>
 void write_static_weakpoint_range( native_flex_writer &json, const sol::table &options,
                                    const char *field,
@@ -225,6 +228,7 @@ void write_weakpoint_members( native_flex_writer &json, const sol::table &entry 
     }
     write_static_catalog_array( json, entry, "effects", "effects", write_static_weakpoint_effect );
 }
+} // namespace
 
 void write_inline_monster_weakpoints( native_flex_writer &json, const sol::table &options )
 {
@@ -238,6 +242,8 @@ void write_inline_monster_weakpoints( native_flex_writer &json, const sol::table
     } );
 }
 
+namespace
+{
 weakpoint read_static_weakpoint( const sol::table &entry, const std::string &source,
                                  const std::string &set_id )
 {
@@ -268,6 +274,7 @@ weakpoint read_static_weakpoint( const sol::table &entry, const std::string &sou
     }
     return point;
 }
+} // namespace
 
 void load_static_weakpoint_set( const sol::table &options, const std::string &source )
 {
@@ -285,6 +292,8 @@ void load_static_weakpoint_set( const sol::table &options, const std::string &so
     detail::weakpoint_set_registry().insert( definition );
 }
 
+namespace
+{
 void write_static_monster_faction_relations( native_flex_writer &json, const sol::table &options )
 {
     for( const char *kind : {
@@ -298,6 +307,7 @@ void write_static_monster_faction_relations( native_flex_writer &json, const sol
         }
     }
 }
+} // namespace
 
 void write_static_monster_faction( native_flex_writer &json, const sol::table &options )
 {
@@ -316,6 +326,8 @@ void write_static_monster_faction( native_flex_writer &json, const sol::table &o
         }
     }
 }
+namespace
+{
 void write_static_overmap_tile( native_flex_writer &json, const sol::table &tile )
 {
     json.start_object();
@@ -338,6 +350,7 @@ void write_static_overmap_connection( native_flex_writer &json, const sol::table
     write_placement_member<bool>( json, connection, "existing", "existing" );
     json.end_object();
 }
+} // namespace
 
 void write_static_fixed_overmap_layout( native_flex_writer &json, const sol::table &options )
 {
@@ -366,6 +379,8 @@ void write_static_fixed_overmap_special( native_flex_writer &json, const sol::ta
     write_placement_member<int>( json, options, "priority", "priority" );
 }
 
+namespace
+{
 void write_static_mutable_overmap_join_entry( native_flex_writer &json, const sol::object &entry )
 {
     if( entry.get_type() == sol::type::string ) {
@@ -437,6 +452,7 @@ void write_static_mutable_phase_max( native_flex_writer &json, const sol::object
     write_mapgen_range( json, "bounds", bounds );
     json.end_object();
 }
+} // namespace
 
 void write_static_mutable_overmap_special( native_flex_writer &json, const sol::table &options )
 {
@@ -578,6 +594,8 @@ void write_static_external_option( native_flex_writer &json, const sol::table &o
         throw std::runtime_error( "Unknown external option kind: " + kind );
     }
 }
+namespace
+{
 void write_modifier_operation( native_flex_writer &json, const char *field,
                                const std::string &operation )
 {
@@ -591,6 +609,7 @@ void write_modifier_operation( native_flex_writer &json, const char *field,
         throw std::invalid_argument( "modifier operation must be add, multiply or none" );
     }
 }
+} // namespace
 
 void write_static_character_modifier( native_flex_writer &json, const sol::table &options )
 {

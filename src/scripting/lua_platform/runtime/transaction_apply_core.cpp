@@ -66,25 +66,24 @@
 namespace cata::lua_platform
 {
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-void apply_transaction_core( content_transaction::impl &impl, std::string &error )
+void content_transaction::impl::apply_core( std::string &error )
 {
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::foundations, error ) ) {
         throw std::runtime_error( error );
     }
 
     for( const bash_damage_profile_registration &entry :
-         impl.bash_damage_profiles ) {
+         bash_damage_profiles ) {
         const bash_damage_profile_id id( entry.definition->id );
-        impl.bash_damage_profile_undo.emplace_back(
+        bash_damage_profile_undo.emplace_back(
             id, id.is_valid() ? std::optional<bash_damage_profile>( id.obj() ) :
             std::nullopt );
         bash_damage_profile native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         for( const auto &[damage_id, factor] : entry.definition->factors ) {
             native.profile[damage_type_id( damage_id )] = factor;
@@ -95,9 +94,9 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         detail::bash_damage_profile_registry().restore( native );
     }
 
-    for( const damage_info_order_registration &entry : impl.damage_info_orders ) {
+    for( const damage_info_order_registration &entry : damage_info_orders ) {
         const damage_info_order_id id( entry.definition->id );
-        impl.damage_info_order_undo.emplace_back(
+        damage_info_order_undo.emplace_back(
             id, id.is_valid() ? std::optional<damage_info_order>( id.obj() ) :
             std::nullopt );
         const damage_info_order_definition_data &source = *entry.definition;
@@ -131,55 +130,55 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         native.was_loaded = true;
         detail::damage_info_order_registry().restore( native );
     }
-    if( !impl.damage_info_orders.empty() ) {
+    if( !damage_info_orders.empty() ) {
         detail::refresh_damage_info_order_registry();
     }
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::materials, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::catalogs, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::foundations, error ) ) {
         throw std::runtime_error( error );
     }
 
     for( const construction_category_registration &entry :
-         impl.construction_categories ) {
+         construction_categories ) {
         const construction_category_id id( entry.definition->id );
-        impl.construction_category_undo.emplace_back(
+        construction_category_undo.emplace_back(
             id, id.is_valid() ? std::optional<construction_category>( id.obj() ) :
             std::nullopt );
         construction_category native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native._name = entry.definition->name.native();
         detail::construction_category_registry().restore( native );
     }
 
-    for( const construction_group_registration &entry : impl.construction_groups ) {
+    for( const construction_group_registration &entry : construction_groups ) {
         const construction_group_str_id id( entry.definition->id );
-        impl.construction_group_undo.emplace_back(
+        construction_group_undo.emplace_back(
             id, id.is_valid() ? std::optional<construction_group>( id.obj() ) : std::nullopt );
         construction_group native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native._name = entry.definition->name.native();
         detail::construction_group_registry().restore( native );
     }
 
     for( const vehicle_part_location_registration &entry :
-         impl.vehicle_part_locations ) {
+         vehicle_part_locations ) {
         const vpart_location_id id( entry.definition->id );
-        impl.vehicle_part_location_undo.emplace_back(
+        vehicle_part_location_undo.emplace_back(
             id, id.is_valid() ? std::optional<vpart_location>( id.obj() ) : std::nullopt );
         vpart_location native;
         native.id = id;
@@ -192,11 +191,11 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
     }
 
     for( const vehicle_part_category_registration &entry :
-         impl.vehicle_part_categories ) {
+         vehicle_part_categories ) {
         const std::string &id = entry.definition->id;
         const vpart_category *previous =
             detail::vehicle_part_category_registry_find( id );
-        impl.vehicle_part_category_undo.emplace_back(
+        vehicle_part_category_undo.emplace_back(
             id, previous ? std::optional<vpart_category>( *previous ) : std::nullopt );
         vpart_category native;
         native.id_ = id;
@@ -205,17 +204,17 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         native.priority_ = static_cast<int>( entry.definition->priority );
         detail::vehicle_part_category_registry_set( native );
     }
-    if( !impl.vehicle_part_categories.empty() ) {
+    if( !vehicle_part_categories.empty() ) {
         detail::vehicle_part_category_registry_finalize();
     }
 
-    for( const mood_face_registration &entry : impl.mood_faces ) {
+    for( const mood_face_registration &entry : mood_faces ) {
         const mood_face_id id( entry.definition->id );
-        impl.mood_face_undo.emplace_back(
+        mood_face_undo.emplace_back(
             id, id.is_valid() ? std::optional<mood_face>( id.obj() ) : std::nullopt );
         mood_face native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         for( const mood_face_value_definition_data &source : entry.definition->values ) {
             mood_face_value value;
@@ -231,9 +230,9 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         detail::mood_face_registry().restore( native );
     }
 
-    if( !impl.named_colors.empty() ) {
-        impl.named_color_undo = detail::named_color_registry_snapshot();
-        for( const named_color_registration &entry : impl.named_colors ) {
+    if( !named_colors.empty() ) {
+        named_color_undo = detail::named_color_registry_snapshot();
+        for( const named_color_registration &entry : named_colors ) {
             const named_color_definition_data &source = *entry.definition;
             detail::named_color_registry_set( {
                 source.name,
@@ -245,32 +244,32 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         }
     }
 
-    if( !impl.rotatable_symbols.empty() ) {
-        impl.rotatable_symbol_undo = detail::rotatable_symbol_registry_snapshot();
-        for( const rotatable_symbol_registration &entry : impl.rotatable_symbols ) {
+    if( !rotatable_symbols.empty() ) {
+        rotatable_symbol_undo = detail::rotatable_symbol_registry_snapshot();
+        for( const rotatable_symbol_registration &entry : rotatable_symbols ) {
             detail::rotatable_symbol_registry_set( entry.definition->symbols );
         }
     }
 
-    for( const ascii_art_registration &entry : impl.ascii_arts ) {
+    for( const ascii_art_registration &entry : ascii_arts ) {
         const ascii_art_id id( entry.definition->id );
-        impl.ascii_art_undo.emplace_back(
+        ascii_art_undo.emplace_back(
             id, id.is_valid() ? std::optional<ascii_art>( id.obj() ) : std::nullopt );
         ascii_art native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.picture = entry.definition->lines;
         detail::ascii_art_registry().restore( native );
     }
 
-    for( const limb_score_registration &entry : impl.limb_scores ) {
+    for( const limb_score_registration &entry : limb_scores ) {
         const limb_score_id id( entry.definition->id );
-        impl.limb_score_undo.emplace_back(
+        limb_score_undo.emplace_back(
             id, id.is_valid() ? std::optional<limb_score>( id.obj() ) : std::nullopt );
         limb_score native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native._name = no_translation( entry.definition->name );
         native.wound_affect = entry.definition->affected_by_wounds;
         native.encumb_affect = entry.definition->affected_by_encumbrance;
@@ -278,28 +277,28 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         detail::limb_score_registry().restore( native );
     }
 
-    if( !impl.hit_ranges.empty() ) {
-        impl.hit_range_undo = Creature::dispersion_for_even_chance_of_good_hit;
+    if( !hit_ranges.empty() ) {
+        hit_range_undo = Creature::dispersion_for_even_chance_of_good_hit;
         Creature::dispersion_for_even_chance_of_good_hit.clear();
         Creature::dispersion_for_even_chance_of_good_hit.reserve(
-            impl.hit_ranges.front().definition->even_good.size() );
+            hit_ranges.front().definition->even_good.size() );
         for( const std::int64_t value :
-             impl.hit_ranges.front().definition->even_good ) {
+             hit_ranges.front().definition->even_good ) {
             Creature::dispersion_for_even_chance_of_good_hit.push_back(
                 static_cast<int>( value ) );
         }
     }
 
     for( const overmap_land_use_code_registration &entry :
-         impl.overmap_land_use_codes ) {
+         overmap_land_use_codes ) {
         const overmap_land_use_code_id id( entry.definition->id );
-        impl.overmap_land_use_code_undo.emplace_back(
+        overmap_land_use_code_undo.emplace_back(
             id, id.is_valid() ? std::optional<overmap_land_use_code>( id.obj() ) :
             std::nullopt );
         const overmap_land_use_code_definition_data &source = *entry.definition;
         overmap_land_use_code native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.land_use_code = static_cast<int>( source.code );
         native.name = no_translation( source.name );
@@ -309,13 +308,13 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         detail::overmap_land_use_code_registry().restore( native );
     }
 
-    for( const overmap_vision_registration &entry : impl.overmap_visions ) {
+    for( const overmap_vision_registration &entry : overmap_visions ) {
         const oter_vision_id id( entry.definition->id );
-        impl.overmap_vision_undo.emplace_back(
+        overmap_vision_undo.emplace_back(
             id, id.is_valid() ? std::optional<oter_vision>( id.obj() ) : std::nullopt );
         oter_vision native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         for( const overmap_vision_level_definition_data &source :
              entry.definition->levels ) {
@@ -332,17 +331,17 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         }
         detail::overmap_vision_registry().restore( native );
     }
-    if( !impl.overmap_visions.empty() ) {
+    if( !overmap_visions.empty() ) {
         detail::overmap_vision_registry().finalize();
     }
 
-    for( const overmap_location_registration &entry : impl.overmap_locations ) {
+    for( const overmap_location_registration &entry : overmap_locations ) {
         const overmap_location_id id( entry.definition->id );
-        impl.overmap_location_undo.emplace_back(
+        overmap_location_undo.emplace_back(
             id, id.is_valid() ? std::optional<overmap_location>( id.obj() ) : std::nullopt );
         overmap_location native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         for( const std::string &terrain : entry.definition->terrains ) {
             native.terrains.insert( oter_type_str_id( terrain ) );
@@ -350,27 +349,27 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         native.flags = entry.definition->terrain_flags;
         detail::overmap_location_registry().restore( native );
     }
-    if( !impl.overmap_locations.empty() ) {
+    if( !overmap_locations.empty() ) {
         detail::overmap_location_registry().finalize();
     }
 
-    apply_character_phase( impl,  character_content_apply_phase::profession );
-    apply_character_phase( impl,  character_content_apply_phase::profession_group );
-    apply_character_phase( impl,  character_content_apply_phase::widget );
-    apply_character_phase( impl,  character_content_apply_phase::enchantment );
-    apply_character_phase( impl,  character_content_apply_phase::bionic );
-    apply_character_phase( impl,  character_content_apply_phase::spell );
-    apply_character_phase( impl,  character_content_apply_phase::mission_definition );
-    if( !impl.creatures.apply_phase(
+    apply_character_phase( character_content_apply_phase::profession, error );
+    apply_character_phase( character_content_apply_phase::profession_group, error );
+    apply_character_phase( character_content_apply_phase::widget, error );
+    apply_character_phase( character_content_apply_phase::enchantment, error );
+    apply_character_phase( character_content_apply_phase::bionic, error );
+    apply_character_phase( character_content_apply_phase::spell, error );
+    apply_character_phase( character_content_apply_phase::mission_definition, error );
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::mutation, error ) ) {
         rollback();
         return false;
     }
-    apply_character_phase( impl,  character_content_apply_phase::profession_item );
+    apply_character_phase( character_content_apply_phase::profession_item, error );
 
-    for( const map_extra_collection_registration &entry : impl.map_extra_collections ) {
+    for( const map_extra_collection_registration &entry : map_extra_collections ) {
         const map_extra_collection_id id( entry.definition->id );
-        impl.map_extra_collection_undo.emplace_back(
+        map_extra_collection_undo.emplace_back(
             id, id.is_valid() ? std::optional<map_extra_collection>( id.obj() ) : std::nullopt );
         map_extra_collection native;
         native.id = id;
@@ -381,14 +380,14 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         }
         detail::map_extra_collection_registry().restore( native );
     }
-    if( !impl.map_extra_collections.empty() ) {
+    if( !map_extra_collections.empty() ) {
         detail::map_extra_collection_registry().finalize();
     }
 
-    for( const vehicle_group_registration &entry : impl.vehicle_groups ) {
+    for( const vehicle_group_registration &entry : vehicle_groups ) {
         const VehicleGroup *const previous =
             detail::vehicle_group_registry_find( entry.definition->id );
-        impl.vehicle_group_undo.emplace_back(
+        vehicle_group_undo.emplace_back(
             entry.definition->id,
             previous ? std::optional<VehicleGroup>( *previous ) : std::nullopt );
         VehicleGroup native;
@@ -398,10 +397,10 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         detail::vehicle_group_registry_set( entry.definition->id, native );
     }
 
-    for( const vehicle_placement_registration &entry : impl.vehicle_placements ) {
+    for( const vehicle_placement_registration &entry : vehicle_placements ) {
         const VehiclePlacement *const previous =
             detail::vehicle_placement_registry_find( entry.definition->id );
-        impl.vehicle_placement_undo.emplace_back(
+        vehicle_placement_undo.emplace_back(
             entry.definition->id,
             previous ? std::optional<VehiclePlacement>( *previous ) : std::nullopt );
         VehiclePlacement native;
@@ -422,10 +421,10 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         detail::vehicle_placement_registry_set( entry.definition->id, native );
     }
 
-    for( const vehicle_spawn_registration &entry : impl.vehicle_spawns ) {
+    for( const vehicle_spawn_registration &entry : vehicle_spawns ) {
         const VehicleSpawn *const previous =
             detail::vehicle_spawn_registry_find( entry.definition->id );
-        impl.vehicle_spawn_undo.emplace_back(
+        vehicle_spawn_undo.emplace_back(
             entry.definition->id,
             previous ? std::optional<VehicleSpawn>( *previous ) : std::nullopt );
         VehicleSpawn native;
@@ -461,9 +460,9 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         detail::vehicle_spawn_registry_set( entry.definition->id, native );
     }
 
-    for( const fault_group_registration &entry : impl.fault_groups ) {
+    for( const fault_group_registration &entry : fault_groups ) {
         const fault_group_id id( entry.definition->id );
-        impl.fault_group_undo.emplace_back(
+        fault_group_undo.emplace_back(
             id, id.is_valid() ? std::optional<fault_group>( id.obj() ) : std::nullopt );
         fault_group native;
         native.id = id;
@@ -473,18 +472,18 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         }
         detail::fault_group_registry().restore( native );
     }
-    if( !impl.fault_groups.empty() ) {
+    if( !fault_groups.empty() ) {
         detail::fault_group_registry().finalize();
     }
 
-    for( const explosion_light_registration &entry : impl.explosion_lights ) {
+    for( const explosion_light_registration &entry : explosion_lights ) {
         const explosion_light_str_id id( entry.definition->id );
-        impl.explosion_light_undo.emplace_back(
+        explosion_light_undo.emplace_back(
             id, id.is_valid() ? std::optional<explosion_light>( id.obj() ) : std::nullopt );
         const explosion_light_definition_data &source = *entry.definition;
         explosion_light native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.stops = source.stops;
         native.easing = *platform_vfx_easing( source.easing );
@@ -510,18 +509,18 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         native.shockwave_thickness = static_cast<float>( source.shockwave_thickness );
         get_all_explosion_lights().restore( native );
     }
-    if( !impl.explosion_lights.empty() ) {
+    if( !explosion_lights.empty() ) {
         get_all_explosion_lights().finalize();
     }
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::ammunition_effects, error ) ) {
         throw std::runtime_error( error );
     }
 
-    for( const addiction_type_registration &entry : impl.addiction_types ) {
+    for( const addiction_type_registration &entry : addiction_types ) {
         const addiction_id id( entry.definition->id );
-        impl.addiction_type_undo.emplace_back(
+        addiction_type_undo.emplace_back(
             id, id.is_valid() ? std::optional<add_type>( id.obj() ) : std::nullopt );
         const addiction_type_definition_data &source = *entry.definition;
         add_type native;
@@ -545,18 +544,18 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         native._lua_policy = true;
         detail::addiction_type_registry().restore( native );
     }
-    if( !impl.addiction_types.empty() ) {
+    if( !addiction_types.empty() ) {
         detail::addiction_type_registry().finalize();
     }
 
-    for( const character_modifier_registration &entry : impl.character_modifiers ) {
+    for( const character_modifier_registration &entry : character_modifiers ) {
         const character_modifier_id id( entry.definition->id );
-        impl.character_modifier_undo.emplace_back(
+        character_modifier_undo.emplace_back(
             id, id.is_valid() ? std::optional<character_modifier>( id.obj() ) : std::nullopt );
         const character_modifier_definition_data &source = *entry.definition;
         character_modifier native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.desc = no_translation( source.description );
         native.modtype = source.operation == "add" ? character_modifier::ADD :
@@ -566,13 +565,12 @@ void apply_transaction_core( content_transaction::impl &impl, std::string &error
         native.limbscores.clear();
         detail::character_modifier_registry().restore( native );
     }
-    if( !impl.character_modifiers.empty() ) {
+    if( !character_modifiers.empty() ) {
         detail::character_modifier_registry().finalize();
     }
 
 }
 
-} // namespace runtime_detail
 
 } // namespace cata::lua_platform
 

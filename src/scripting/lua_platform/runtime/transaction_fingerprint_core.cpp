@@ -66,13 +66,12 @@
 namespace cata::lua_platform
 {
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-void fingerprint_transaction_core( const content_transaction::impl &impl, std::uint64_t &state )
+void content_transaction::impl::fingerprint_core( std::uint64_t &state ) const
 {
-    impl.world.append_fingerprint( state );
-    for( const blacklist_registration &entry : impl.blacklists ) {
+    world.append_fingerprint( state );
+    for( const blacklist_registration &entry : blacklists ) {
         const detail::platform_blacklist_data &value = *entry.definition;
         if( value.kind == "scenario" ) {
             hash_part( state, "scenario_filter" );
@@ -102,9 +101,9 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, species );
         }
     }
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::technique, state );
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::martial_art, state );
     const auto hash_bash = [&state]( const tile_bash_definition_data & value ) {
         hash_part( state, "bash" );
@@ -116,7 +115,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         hash_part( state, value.result );
         hash_part( state, value.result_from_above );
     };
-    for( const furniture_registration &entry : impl.furniture ) {
+    for( const furniture_registration &entry : furniture ) {
         hash_part( state, "furniture" );
         hash_part( state, operation_name( entry.operation ) );
         const furniture_definition_data &value = *entry.definition;
@@ -165,7 +164,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, flag );
         }
     }
-    for( const terrain_registration &entry : impl.terrain ) {
+    for( const terrain_registration &entry : terrain ) {
         hash_part( state, "terrain" );
         hash_part( state, operation_name( entry.operation ) );
         const terrain_definition_data &value = *entry.definition;
@@ -248,7 +247,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, flag );
         }
     }
-    for( const monster_group_registration &entry : impl.monster_groups ) {
+    for( const monster_group_registration &entry : monster_groups ) {
         const monster_group_definition_data &value = *entry.definition;
         hash_part( state, "monster_group" );
         hash_part( state, operation_name( entry.operation ) );
@@ -292,7 +291,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             }
         }
     }
-    for( const trap_registration &entry : impl.traps ) {
+    for( const trap_registration &entry : traps ) {
         hash_part( state, "trap" );
         hash_part( state, operation_name( entry.operation ) );
         const trap_definition_data &value = *entry.definition;
@@ -330,10 +329,10 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, std::to_string( charges ) );
         }
     }
-    impl.item_content.append_fingerprint(
+    item_content.append_fingerprint(
         items_content_fingerprint_phase::foundations, state );
     for( const bash_damage_profile_registration &entry :
-         impl.bash_damage_profiles ) {
+         bash_damage_profiles ) {
         hash_part( state, "bash_damage_profile" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -342,9 +341,9 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, std::to_string( factor ) );
         }
     }
-    impl.item_content.append_fingerprint(
+    item_content.append_fingerprint(
         items_content_fingerprint_phase::damage_types, state );
-    for( const damage_info_order_registration &entry : impl.damage_info_orders ) {
+    for( const damage_info_order_registration &entry : damage_info_orders ) {
         hash_part( state, "damage_info_order" );
         hash_part( state, operation_name( entry.operation ) );
         const damage_info_order_definition_data &value = *entry.definition;
@@ -357,26 +356,26 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, section.show_type ? "shown" : "hidden" );
         }
     }
-    impl.item_content.append_fingerprint(
+    item_content.append_fingerprint(
         items_content_fingerprint_phase::materials, state );
-    impl.item_content.append_fingerprint(
+    item_content.append_fingerprint(
         items_content_fingerprint_phase::catalogs, state );
-    impl.creatures.append_fingerprint(
+    creatures.append_fingerprint(
         creatures_content_fingerprint_phase::foundations, state );
     for( const construction_category_registration &entry :
-         impl.construction_categories ) {
+         construction_categories ) {
         hash_part( state, "construction_category" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
         hash_part( state, entry.definition->name );
     }
-    for( const construction_group_registration &entry : impl.construction_groups ) {
+    for( const construction_group_registration &entry : construction_groups ) {
         hash_part( state, "construction_group" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
         hash_part( state, entry.definition->name );
     }
-    for( const construction_registration &entry : impl.constructions ) {
+    for( const construction_registration &entry : constructions ) {
         hash_part( state, "construction" );
         hash_part( state, operation_name( entry.operation ) );
         const construction_definition_data &value = *entry.definition;
@@ -421,7 +420,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         hash_part( state, requirements.str() );
     }
     for( const vehicle_part_location_registration &entry :
-         impl.vehicle_part_locations ) {
+         vehicle_part_locations ) {
         hash_part( state, "vehicle_part_location" );
         hash_part( state, operation_name( entry.operation ) );
         const vehicle_part_location_definition_data &value = *entry.definition;
@@ -432,7 +431,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         hash_part( state, std::to_string( value.list_order ) );
     }
     for( const vehicle_part_category_registration &entry :
-         impl.vehicle_part_categories ) {
+         vehicle_part_categories ) {
         hash_part( state, "vehicle_part_category" );
         hash_part( state, operation_name( entry.operation ) );
         const vehicle_part_category_definition_data &value = *entry.definition;
@@ -441,7 +440,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         hash_part( state, value.short_name );
         hash_part( state, std::to_string( value.priority ) );
     }
-    for( const mood_face_registration &entry : impl.mood_faces ) {
+    for( const mood_face_registration &entry : mood_faces ) {
         hash_part( state, "mood_face" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -450,7 +449,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, value.face );
         }
     }
-    for( const named_color_registration &entry : impl.named_colors ) {
+    for( const named_color_registration &entry : named_colors ) {
         hash_part( state, "named_color" );
         hash_part( state, operation_name( entry.operation ) );
         const named_color_definition_data &value = *entry.definition;
@@ -460,14 +459,14 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         hash_part( state, std::to_string( value.blue ) );
         hash_part( state, std::to_string( value.alpha ) );
     }
-    for( const rotatable_symbol_registration &entry : impl.rotatable_symbols ) {
+    for( const rotatable_symbol_registration &entry : rotatable_symbols ) {
         hash_part( state, "rotatable_symbol" );
         hash_part( state, operation_name( entry.operation ) );
         for( const std::uint32_t symbol : entry.definition->symbols ) {
             hash_part( state, std::to_string( symbol ) );
         }
     }
-    for( const ascii_art_registration &entry : impl.ascii_arts ) {
+    for( const ascii_art_registration &entry : ascii_arts ) {
         hash_part( state, "ascii_art" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -475,7 +474,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, line );
         }
     }
-    for( const limb_score_registration &entry : impl.limb_scores ) {
+    for( const limb_score_registration &entry : limb_scores ) {
         hash_part( state, "limb_score" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -484,7 +483,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         hash_part( state, entry.definition->affected_by_encumbrance ?
                    "encumbrance" : "no_encumbrance" );
     }
-    for( const hit_range_registration &entry : impl.hit_ranges ) {
+    for( const hit_range_registration &entry : hit_ranges ) {
         hash_part( state, "hit_range" );
         hash_part( state, operation_name( entry.operation ) );
         for( const std::int64_t value : entry.definition->even_good ) {
@@ -492,7 +491,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         }
     }
     for( const overmap_land_use_code_registration &entry :
-         impl.overmap_land_use_codes ) {
+         overmap_land_use_codes ) {
         hash_part( state, "overmap_land_use_code" );
         hash_part( state, operation_name( entry.operation ) );
         const overmap_land_use_code_definition_data &value = *entry.definition;
@@ -503,7 +502,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         hash_part( state, std::to_string( value.symbol ) );
         hash_part( state, value.color );
     }
-    for( const overmap_vision_registration &entry : impl.overmap_visions ) {
+    for( const overmap_vision_registration &entry : overmap_visions ) {
         hash_part( state, "overmap_vision" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -516,7 +515,7 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, level.looks_like );
         }
     }
-    for( const overmap_location_registration &entry : impl.overmap_locations ) {
+    for( const overmap_location_registration &entry : overmap_locations ) {
         hash_part( state, "overmap_location" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -529,9 +528,9 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
             hash_part( state, flag );
         }
     }
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::profession, state );
-    for( const scenario_registration &entry : impl.scenarios ) {
+    for( const scenario_registration &entry : scenarios ) {
         hash_part( state, "scenario" );
         hash_part( state, operation_name( entry.operation ) );
         const scenario_definition_data &value = *entry.definition;
@@ -605,25 +604,24 @@ void fingerprint_transaction_core( const content_transaction::impl &impl, std::u
         hash_text( value.requirement );
         hash_text( value.start_handler );
     }
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::profession_group, state );
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::widget, state );
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::enchantment, state );
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::bionic, state );
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::spell, state );
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::mission_definition, state );
-    impl.creatures.append_fingerprint(
+    creatures.append_fingerprint(
         creatures_content_fingerprint_phase::mutation, state );
-    impl.character.append_fingerprint(
+    character.append_fingerprint(
         character_content_fingerprint_phase::profession_item, state );
 }
 
-} // namespace runtime_detail
 
 } // namespace cata::lua_platform
 

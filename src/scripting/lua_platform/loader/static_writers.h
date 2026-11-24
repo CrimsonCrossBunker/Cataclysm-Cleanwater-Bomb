@@ -67,7 +67,7 @@ void write_item_variants( native_flex_writer &json, const sol::table &options );
 void write_item_conditional_names( native_flex_writer &json, const sol::table &names );
 void write_item_faults( native_flex_writer &json, const sol::table &faults );
 void write_item_qualities( native_flex_writer &json, const sol::table &qualities,
-                           const char *field );
+                           const char *field = "qualities" );
 void write_item_inheritance( native_flex_writer &json, const sol::table &options );
 void write_item_tool( native_flex_writer &json, const sol::table &tool );
 void write_item_bionic( native_flex_writer &json, const sol::table &bionic );

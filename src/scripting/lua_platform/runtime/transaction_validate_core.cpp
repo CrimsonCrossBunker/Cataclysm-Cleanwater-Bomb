@@ -66,13 +66,11 @@
 namespace cata::lua_platform
 {
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-bool validate_transaction_core( const content_transaction::impl &impl,
-                                const runtime &owner_runtime,
-                                transaction_validation_context &ctx,
-                                std::string &error )
+bool content_transaction::impl::validate_core( const runtime &owner_runtime,
+        runtime_detail::transaction_validation_context &ctx,
+        std::string &error ) const
 {
     const auto validate_operation = [&ctx]( const definition_operation operation,
     const bool exists, const std::string & id, const char *kind ) {
@@ -80,194 +78,194 @@ bool validate_transaction_core( const content_transaction::impl &impl,
     };
 
     items_content_validation_context items_context;
-    const auto furniture_is_staged = [&impl]( const std::string_view id ) {
-        return is_id_staged( impl.furniture, id );
+    const auto furniture_is_staged = [this]( const std::string_view id ) {
+        return is_id_staged( furniture, id );
     };
     items_context.defines_furniture = furniture_is_staged;
-    items_context.defines_explosion_light = [&impl]( const std::string_view id ) {
+    items_context.defines_explosion_light = [this]( const std::string_view id ) {
         return std::any_of(
-                   impl.explosion_lights.begin(), impl.explosion_lights.end(),
+                   explosion_lights.begin(), explosion_lights.end(),
         [id]( const explosion_light_registration & entry ) {
             return entry.definition->id == id;
         } );
     };
-    items_context.defines_species = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_species( id );
+    items_context.defines_species = [this]( const std::string_view id ) {
+        return creatures.defines_species( id );
     };
-    items_context.defines_effect_type = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_effect_type( id );
+    items_context.defines_effect_type = [this]( const std::string_view id ) {
+        return creatures.defines_effect_type( id );
     };
-    items_context.defines_field_type = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_field_type( id );
+    items_context.defines_field_type = [this]( const std::string_view id ) {
+        return creatures.defines_field_type( id );
     };
-    items_context.defines_spell = [&impl]( const std::string_view id ) {
-        return impl.character.defines_spell( id );
+    items_context.defines_spell = [this]( const std::string_view id ) {
+        return character.defines_spell( id );
     };
-    items_context.defines_body_part = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_body_part( id );
+    items_context.defines_body_part = [this]( const std::string_view id ) {
+        return creatures.defines_body_part( id );
     };
-    items_context.defines_sub_body_part = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_sub_body_part( id );
+    items_context.defines_sub_body_part = [this]( const std::string_view id ) {
+        return creatures.defines_sub_body_part( id );
     };
-    items_context.defines_relic_procgen = [&impl]( const std::string_view id ) {
+    items_context.defines_relic_procgen = [this]( const std::string_view id ) {
         return std::any_of(
-                   impl.relic_procgens.begin(), impl.relic_procgens.end(),
+                   relic_procgens.begin(), relic_procgens.end(),
         [id]( const relic_procgen_registration & entry ) {
             return entry.definition->id == id;
         } );
     };
-    if( !impl.item_content.validate(
+    if( !item_content.validate(
             owner_runtime, ctx.check_engine_state, items_context, error ) ) {
         return false;
     }
     creatures_content_validation_index creatures_index;
-    creatures_index.defines_item = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_item( id );
+    creatures_index.defines_item = [this]( const std::string_view id ) {
+        return item_content.defines_item( id );
     };
-    creatures_index.defines_material = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_material( id );
+    creatures_index.defines_material = [this]( const std::string_view id ) {
+        return item_content.defines_material( id );
     };
-    creatures_index.defines_damage_type = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_damage_type( id );
+    creatures_index.defines_damage_type = [this]( const std::string_view id ) {
+        return item_content.defines_damage_type( id );
     };
-    creatures_index.defines_skill = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_skill( id );
+    creatures_index.defines_skill = [this]( const std::string_view id ) {
+        return item_content.defines_skill( id );
     };
-    creatures_index.defines_proficiency = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_proficiency( id );
+    creatures_index.defines_proficiency = [this]( const std::string_view id ) {
+        return item_content.defines_proficiency( id );
     };
-    creatures_index.defines_vitamin = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_vitamin( id );
+    creatures_index.defines_vitamin = [this]( const std::string_view id ) {
+        return item_content.defines_vitamin( id );
     };
-    creatures_index.defines_limb_score = [&impl]( const std::string_view id ) {
-        return std::any_of( impl.limb_scores.begin(), impl.limb_scores.end(),
+    creatures_index.defines_limb_score = [this]( const std::string_view id ) {
+        return std::any_of( limb_scores.begin(), limb_scores.end(),
         [id]( const limb_score_registration & entry ) {
             return entry.definition->id == id;
         } );
     };
-    creatures_index.defines_trait = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_mutation( id ) ||
+    creatures_index.defines_trait = [this]( const std::string_view id ) {
+        return creatures.defines_mutation( id ) ||
                trait_id( std::string( id ) ).is_valid();
     };
-    creatures_index.validate_scaled_requirements = [&impl](
+    creatures_index.validate_scaled_requirements = [this](
             const std::vector<std::pair<std::string, std::int64_t>> &requirements,
     std::string & requirement_error ) {
-        return impl.item_content.validate_scaled_requirement_set(
+        return item_content.validate_scaled_requirement_set(
                    requirements, requirement_error );
     };
-    if( !impl.creatures.validate(
+    if( !creatures.validate(
             owner_runtime, ctx.check_engine_state, creatures_index, error ) ) {
         return false;
     }
     character_content_validation_index character_index;
-    character_index.defines_item = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_item( id );
+    character_index.defines_item = [this]( const std::string_view id ) {
+        return item_content.defines_item( id );
     };
-    character_index.defines_item_group = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_item_group( id );
+    character_index.defines_item_group = [this]( const std::string_view id ) {
+        return item_content.defines_item_group( id );
     };
-    character_index.defines_skill = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_skill( id );
+    character_index.defines_skill = [this]( const std::string_view id ) {
+        return item_content.defines_skill( id );
     };
-    character_index.defines_proficiency = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_proficiency( id );
+    character_index.defines_proficiency = [this]( const std::string_view id ) {
+        return item_content.defines_proficiency( id );
     };
-    character_index.defines_recipe = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_recipe( id );
+    character_index.defines_recipe = [this]( const std::string_view id ) {
+        return item_content.defines_recipe( id );
     };
-    character_index.defines_requirement = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_requirement( id );
+    character_index.defines_requirement = [this]( const std::string_view id ) {
+        return item_content.defines_requirement( id );
     };
-    character_index.defines_material = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_material( id );
+    character_index.defines_material = [this]( const std::string_view id ) {
+        return item_content.defines_material( id );
     };
-    character_index.defines_json_flag = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_json_flag( id );
+    character_index.defines_json_flag = [this]( const std::string_view id ) {
+        return item_content.defines_json_flag( id );
     };
-    character_index.defines_damage_type = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_damage_type( id );
+    character_index.defines_damage_type = [this]( const std::string_view id ) {
+        return item_content.defines_damage_type( id );
     };
-    character_index.defines_vitamin = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_vitamin( id );
+    character_index.defines_vitamin = [this]( const std::string_view id ) {
+        return item_content.defines_vitamin( id );
     };
     character_index.defines_weapon_category = [&ctx]( const std::string_view id ) {
         return ctx.staged_items.weapon_categories.count( std::string( id ) ) != 0;
     };
-    character_index.defines_monster = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_monster( id );
+    character_index.defines_monster = [this]( const std::string_view id ) {
+        return creatures.defines_monster( id );
     };
-    character_index.defines_species = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_species( id );
+    character_index.defines_species = [this]( const std::string_view id ) {
+        return creatures.defines_species( id );
     };
-    character_index.defines_body_part = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_body_part( id );
+    character_index.defines_body_part = [this]( const std::string_view id ) {
+        return creatures.defines_body_part( id );
     };
-    character_index.defines_body_graph = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_body_graph( id );
+    character_index.defines_body_graph = [this]( const std::string_view id ) {
+        return creatures.defines_body_graph( id );
     };
-    character_index.defines_effect_type = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_effect_type( id );
+    character_index.defines_effect_type = [this]( const std::string_view id ) {
+        return creatures.defines_effect_type( id );
     };
-    character_index.defines_emission = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_emission( id );
+    character_index.defines_emission = [this]( const std::string_view id ) {
+        return creatures.defines_emission( id );
     };
-    character_index.defines_field_type = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_field_type( id );
+    character_index.defines_field_type = [this]( const std::string_view id ) {
+        return creatures.defines_field_type( id );
     };
-    character_index.defines_trait = [&impl]( const std::string_view id ) {
-        return impl.creatures.defines_mutation( id );
+    character_index.defines_trait = [this]( const std::string_view id ) {
+        return creatures.defines_mutation( id );
     };
-    character_index.defines_addiction = [&impl]( const std::string_view id ) {
-        return std::any_of( impl.addiction_types.begin(), impl.addiction_types.end(),
+    character_index.defines_addiction = [this]( const std::string_view id ) {
+        return std::any_of( addiction_types.begin(), addiction_types.end(),
         [id]( const addiction_type_registration & entry ) {
             return entry.definition->id == id;
         } );
     };
-    character_index.defines_achievement = [&impl]( const std::string_view id ) {
-        return std::any_of( impl.achievements.begin(), impl.achievements.end(),
+    character_index.defines_achievement = [this]( const std::string_view id ) {
+        return std::any_of( achievements.begin(), achievements.end(),
         [id]( const achievement_registration & entry ) {
             return entry.definition->id == id;
         } );
     };
-    character_index.defines_trait_group = [&impl]( const std::string_view id ) {
-        return std::any_of( impl.trait_groups.begin(), impl.trait_groups.end(),
+    character_index.defines_trait_group = [this]( const std::string_view id ) {
+        return std::any_of( trait_groups.begin(), trait_groups.end(),
         [id]( const trait_group_registration & entry ) {
             return entry.definition->id == id;
         } );
     };
-    character_index.defines_attack_vector = [&impl]( const std::string_view id ) {
-        return std::any_of( impl.attack_vectors.begin(), impl.attack_vectors.end(),
+    character_index.defines_attack_vector = [this]( const std::string_view id ) {
+        return std::any_of( attack_vectors.begin(), attack_vectors.end(),
         [id]( const attack_vector_registration & entry ) {
             return entry.definition->id == id;
         } );
     };
-    character_index.defines_explosion_light = [&impl]( const std::string_view id ) {
-        return std::any_of( impl.explosion_lights.begin(), impl.explosion_lights.end(),
+    character_index.defines_explosion_light = [this]( const std::string_view id ) {
+        return std::any_of( explosion_lights.begin(), explosion_lights.end(),
         [id]( const explosion_light_registration & entry ) {
             return entry.definition->id == id;
         } );
     };
     character_index.defines_limb_score = creatures_index.defines_limb_score;
-    character_index.defines_math_function = [&impl]( const std::string_view id ) {
-        return impl.item_content.defines_math_function( id );
+    character_index.defines_math_function = [this]( const std::string_view id ) {
+        return item_content.defines_math_function( id );
     };
-    character_index.defines_vehicle = [&impl]( const std::string_view id ) {
-        return impl.world.defines_vehicle( std::string( id ) );
+    character_index.defines_vehicle = [this]( const std::string_view id ) {
+        return world.defines_vehicle( std::string( id ) );
     };
-    character_index.defines_npc_class = [&impl]( const std::string_view id ) {
-        return impl.world.defines_npc_class( std::string( id ) );
+    character_index.defines_npc_class = [this]( const std::string_view id ) {
+        return world.defines_npc_class( std::string( id ) );
     };
-    character_index.defines_overmap_terrain_type = [&impl]( const std::string_view id ) {
-        return impl.world.defines_overmap_terrain_type( std::string( id ) );
+    character_index.defines_overmap_terrain_type = [this]( const std::string_view id ) {
+        return world.defines_overmap_terrain_type( std::string( id ) );
     };
-    if( !impl.character.validate(
+    if( !character.validate(
             owner_runtime, ctx.check_engine_state, character_index, error ) ) {
         return false;
     }
 
     std::set<std::string> bash_damage_profile_ids;
     for( const bash_damage_profile_registration &entry :
-         impl.bash_damage_profiles ) {
+         bash_damage_profiles ) {
         const bash_damage_profile_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "bash damage profile" );
         if( !bash_damage_profile_ids.insert( definition.id ).second ) {
@@ -293,7 +291,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
 
 
     std::set<std::string> clothing_mod_ids;
-    for( const clothing_mod_registration &entry : impl.clothing_mods ) {
+    for( const clothing_mod_registration &entry : clothing_mods ) {
         const clothing_mod_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "clothing modification" );
         if( definition.flag.empty() || definition.material_item.empty() ||
@@ -330,7 +328,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
 
     std::set<std::string> land_use_code_ids;
     for( const overmap_land_use_code_registration &entry :
-         impl.overmap_land_use_codes ) {
+         overmap_land_use_codes ) {
         const overmap_land_use_code_definition_data &definition = *entry.definition;
         // The legacy registry holds a real null entry (empty id, code 0)
         // meaning "no land use"; it is migrated verbatim and must stay
@@ -356,7 +354,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
     }
 
     std::set<std::string> overmap_vision_ids;
-    for( const overmap_vision_registration &entry : impl.overmap_visions ) {
+    for( const overmap_vision_registration &entry : overmap_visions ) {
         const overmap_vision_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "overmap vision" );
         if( definition.id.find( '$' ) != std::string::npos ||
@@ -381,7 +379,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
                             definition.id, "overmap vision" );
     }
 
-    for( const overmap_location_registration &entry : impl.overmap_locations ) {
+    for( const overmap_location_registration &entry : overmap_locations ) {
         const overmap_location_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "overmap location" );
         if( !ctx.overmap_location_ids.insert( definition.id ).second ||
@@ -392,7 +390,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
         std::set<std::string> selectors;
         for( const std::string &terrain : definition.terrains ) {
             if( !selectors.insert( "terrain:" + terrain ).second ||
-                ( ctx.check_engine_state && !impl.world.defines_overmap_terrain_type( terrain ) &&
+                ( ctx.check_engine_state && !world.defines_overmap_terrain_type( terrain ) &&
                   !oter_type_str_id( terrain ).is_valid() &&
                   !detail::overmap_terrain_type_is_pending( terrain ) ) ) {
                 throw std::runtime_error( "overmap location '" + definition.id +
@@ -413,7 +411,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
                             definition.id, "overmap location" );
     }
 
-    for( const map_extra_registration &entry : impl.map_extras ) {
+    for( const map_extra_registration &entry : map_extras ) {
         const map_extra_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "map extra" );
         if( definition.name.empty() ||
@@ -426,7 +424,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
                             definition.id, "map extra" );
     }
 
-    for( const map_extra_collection_registration &entry : impl.map_extra_collections ) {
+    for( const map_extra_collection_registration &entry : map_extra_collections ) {
         const map_extra_collection_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "map-extra collection" );
         if( !ctx.map_extra_collection_ids.insert( definition.id ).second ||
@@ -453,7 +451,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
     }
 
     std::set<std::string> vehicle_group_ids;
-    for( const vehicle_group_registration &entry : impl.vehicle_groups ) {
+    for( const vehicle_group_registration &entry : vehicle_groups ) {
         const vehicle_group_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "vehicle group" );
         if( !vehicle_group_ids.insert( definition.id ).second || definition.entries.empty() ) {
@@ -465,7 +463,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
         for( const auto &[vehicle, weight] : definition.entries ) {
             if( weight <= 0 ||
                 weight > std::numeric_limits<int>::max() ||
-                ( ctx.check_engine_state && !impl.world.defines_vehicle( vehicle ) &&
+                ( ctx.check_engine_state && !world.defines_vehicle( vehicle ) &&
                   !vproto_id( vehicle ).is_valid() ) ) {
                 throw std::runtime_error( "vehicle group '" + definition.id +
                                           "' has an unknown or invalidly weighted vehicle '" +
@@ -478,7 +476,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
     }
 
     std::set<std::string> vehicle_placement_ids;
-    for( const vehicle_placement_registration &entry : impl.vehicle_placements ) {
+    for( const vehicle_placement_registration &entry : vehicle_placements ) {
         const vehicle_placement_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "vehicle placement" );
         if( !vehicle_placement_ids.insert( definition.id ).second ||
@@ -514,7 +512,7 @@ bool validate_transaction_core( const content_transaction::impl &impl,
     }
 
     std::set<std::string> vehicle_spawn_ids;
-    for( const vehicle_spawn_registration &entry : impl.vehicle_spawns ) {
+    for( const vehicle_spawn_registration &entry : vehicle_spawns ) {
         const vehicle_spawn_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "vehicle spawn" );
         if( !vehicle_spawn_ids.insert( definition.id ).second ||
@@ -590,7 +588,6 @@ bool validate_transaction_core( const content_transaction::impl &impl,
     return true;
 }
 
-} // namespace runtime_detail
 
 } // namespace cata::lua_platform
 

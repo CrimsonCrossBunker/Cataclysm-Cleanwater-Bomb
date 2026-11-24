@@ -53,6 +53,7 @@ extern "C" {
 #include "harvest.h"
 #include "item_factory.h"
 #include "json.h"
+#include "lua_platform_content.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_runtime_internal.h"
 #include "magic.h"

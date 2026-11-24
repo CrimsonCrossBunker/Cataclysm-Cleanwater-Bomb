@@ -36,6 +36,8 @@ sol::table static_gendered_dialogue_line( sol::this_state state, const std::stri
     return line;
 }
 
+namespace
+{
 bool dialogue_participant_is_interlocutor( std::string_view role )
 {
     if( role == "interlocutor" ) {
@@ -120,6 +122,7 @@ static_dialogue_predicate combine_dialogue_predicates( const sol::table &values,
                std::any_of( rules.begin(), rules.end(), matches );
     } };
 }
+} // namespace
 
 void install_static_dialogue_predicates( sol::state &lua, sol::table &content,
         const std::string &mod_id )

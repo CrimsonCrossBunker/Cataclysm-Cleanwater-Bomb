@@ -66,19 +66,18 @@
 namespace cata::lua_platform
 {
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-void apply_transaction_effects( content_transaction::impl &impl, std::string &error )
+void content_transaction::impl::apply_effects( std::string &error )
 {
-    for( const start_location_registration &entry : impl.start_locations ) {
+    for( const start_location_registration &entry : start_locations ) {
         const start_location_id id( entry.definition->id );
-        impl.start_location_undo.emplace_back(
+        start_location_undo.emplace_back(
             id, id.is_valid() ? std::optional<start_location>( id.obj() ) : std::nullopt );
         const start_location_definition_data &source = *entry.definition;
         start_location native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native._name = source.name.native();
         native._flags = source.flags;
@@ -102,18 +101,18 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         }
         detail::start_location_registry().restore( native );
     }
-    if( !impl.start_locations.empty() ) {
+    if( !start_locations.empty() ) {
         detail::start_location_registry().finalize();
     }
 
-    for( const climbing_aid_registration &entry : impl.climbing_aids ) {
+    for( const climbing_aid_registration &entry : climbing_aids ) {
         const climbing_aid_id id( entry.definition->id );
-        impl.climbing_aid_undo.emplace_back(
+        climbing_aid_undo.emplace_back(
             id, id.is_valid() ? std::optional<climbing_aid>( id.obj() ) : std::nullopt );
         const climbing_aid_definition_data &source = *entry.definition;
         climbing_aid native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.slip_chance_mod = static_cast<int>( source.slip_chance_modifier );
         native.base_condition.cat = *platform_climbing_category( source.category );
@@ -141,18 +140,18 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         native.down.deploy_furn = furn_str_id( source.deploy_furniture );
         detail::climbing_aid_registry().restore( native );
     }
-    if( !impl.climbing_aids.empty() ) {
+    if( !climbing_aids.empty() ) {
         detail::refresh_climbing_aid_registry();
     }
 
-    for( const weather_type_registration &entry : impl.weather_types ) {
+    for( const weather_type_registration &entry : weather_types ) {
         const weather_type_id id( entry.definition->id );
-        impl.weather_type_undo.emplace_back(
+        weather_type_undo.emplace_back(
             id, id.is_valid() ? std::optional<weather_type>( id.obj() ) : std::nullopt );
         const weather_type_definition_data &source = *entry.definition;
         weather_type native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.name = source.name.native();
         native.color = color_from_string( source.color, report_color_error::no );
@@ -224,38 +223,38 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         native.debug_leave_eoc.reset();
         detail::weather_type_registry().restore( native );
     }
-    if( !impl.weather_types.empty() ) {
+    if( !weather_types.empty() ) {
         detail::weather_type_registry().finalize();
     }
 
-    for( const event_transformation_registration &entry : impl.event_transformations ) {
-        impl.event_transformation_undo.emplace_back(
+    for( const event_transformation_registration &entry : event_transformations ) {
+        event_transformation_undo.emplace_back(
             entry.definition->id,
             detail::snapshot_event_transformation( entry.definition->id ) );
-        detail::register_event_transformation( *entry.definition, impl.owner );
+        detail::register_event_transformation( *entry.definition, owner );
     }
-    if( !impl.event_transformations.empty() ) {
+    if( !event_transformations.empty() ) {
         detail::finalize_event_transformations();
     }
 
-    for( const event_statistic_registration &entry : impl.event_statistics ) {
-        impl.event_statistic_undo.emplace_back(
+    for( const event_statistic_registration &entry : event_statistics ) {
+        event_statistic_undo.emplace_back(
             entry.definition->id,
             detail::snapshot_event_statistic( entry.definition->id ) );
-        detail::register_event_statistic( *entry.definition, impl.owner );
+        detail::register_event_statistic( *entry.definition, owner );
     }
-    if( !impl.event_statistics.empty() ) {
+    if( !event_statistics.empty() ) {
         detail::finalize_event_statistics();
     }
 
-    for( const relic_procgen_registration &entry : impl.relic_procgens ) {
+    for( const relic_procgen_registration &entry : relic_procgens ) {
         const relic_procgen_id id( entry.definition->id );
-        impl.relic_procgen_undo.emplace_back(
+        relic_procgen_undo.emplace_back(
             id, id.is_valid() ? std::optional<relic_procgen_data>( id.obj() ) :
             std::nullopt );
         relic_procgen_data native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         for( const relic_procgen_passive_definition_data &source :
              entry.definition->passive_values ) {
@@ -324,17 +323,17 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         }
         detail::relic_procgen_registry().restore( native );
     }
-    if( !impl.relic_procgens.empty() ) {
+    if( !relic_procgens.empty() ) {
         detail::relic_procgen_registry().finalize();
     }
 
-    if( !impl.presentation.apply( error ) ) {
+    if( !presentation.apply( error ) ) {
         throw std::runtime_error( error );
     }
 
-    for( const attack_vector_registration &entry : impl.attack_vectors ) {
+    for( const attack_vector_registration &entry : attack_vectors ) {
         const attack_vector_id id( entry.definition->id );
-        impl.attack_vector_undo.emplace_back(
+        attack_vector_undo.emplace_back(
             id, id.is_valid() ? std::optional<attack_vector>( id.obj() ) : std::nullopt );
         const attack_vector_definition_data &source = *entry.definition;
         attack_vector native;
@@ -366,17 +365,17 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         detail::attack_vector_registry().restore( native );
     }
 
-    apply_character_phase( impl,  character_content_apply_phase::technique );
-    apply_character_phase( impl,  character_content_apply_phase::martial_art );
-    for( const trap_registration &entry : impl.traps ) {
+    apply_character_phase( character_content_apply_phase::technique, error );
+    apply_character_phase( character_content_apply_phase::martial_art, error );
+    for( const trap_registration &entry : traps ) {
         const trap_str_id id( entry.definition->id );
-        impl.trap_undo.emplace_back(
+        trap_undo.emplace_back(
             id, id.is_valid() ? std::optional<trap>( id.obj() ) :
             std::nullopt );
         const trap_definition_data &source = *entry.definition;
         trap native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.name_ = source.name.native();
         native.color = color_from_string( source.color, report_color_error::no );
         native.sym = static_cast<int>( source.symbol[0] );
@@ -387,7 +386,7 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         if( !source.spell.empty() ) {
             native.spell_data.id = spell_id( source.spell );
         }
-        native.lua_platform_mod = impl.owner;
+        native.lua_platform_mod = owner;
         native.lua_platform_trigger_handler = source.trigger_handler;
         if( !source.memorial_male.empty() && !source.memorial_female.empty() ) {
             native.memorial_male = source.memorial_male.native();
@@ -422,14 +421,14 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         native.was_loaded = true;
         detail::trap_registry().restore( native );
     }
-    if( !impl.traps.empty() ) {
+    if( !traps.empty() ) {
         detail::trap_registry().finalize();
     }
 
     // The global finalizer combines requirements after Mods and vehicle frames are loaded.
-    for( const construction_registration &entry : impl.constructions ) {
+    for( const construction_registration &entry : constructions ) {
         const construction_str_id id( entry.definition->id );
-        impl.construction_undo.emplace_back(
+        construction_undo.emplace_back(
             id, id.is_valid() ? std::optional<construction>( id.obj() ) :
             std::nullopt );
         const construction_definition_data &source = *entry.definition;
@@ -437,7 +436,7 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
             "inline_construction_" + source.id );
         const auto previous_requirement =
             requirement_data::registry().find( inline_requirement );
-        impl.construction_requirement_undo.emplace_back(
+        construction_requirement_undo.emplace_back(
             inline_requirement,
             previous_requirement == requirement_data::registry().end() ?
             std::optional<requirement_data>() :
@@ -483,9 +482,9 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         detail::construction_registry().restore( native );
     }
 
-    for( const furniture_registration &entry : impl.furniture ) {
+    for( const furniture_registration &entry : furniture ) {
         const furn_str_id id( entry.definition->id );
-        impl.furniture_undo.emplace_back(
+        furniture_undo.emplace_back(
             id, id.is_valid() ? std::optional<furn_t>( id.obj() ) :
             std::nullopt );
         const furniture_definition_data &source = *entry.definition;
@@ -548,19 +547,18 @@ void apply_transaction_effects( content_transaction::impl &impl, std::string &er
         if( !source.examine_handler.empty() ) {
             native.examine_actor.emplace_back(
                 make_lua_examine_actor(
-                    "furniture", source.id, impl.owner,
+                    "furniture", source.id, owner,
                     source.examine_handler, source.examine_name ) );
         }
         native.was_loaded = true;
         detail::furniture_registry().restore( native );
     }
-    if( !impl.furniture.empty() ) {
+    if( !furniture.empty() ) {
         detail::furniture_registry().finalize();
     }
 
 }
 
-} // namespace runtime_detail
 
 } // namespace cata::lua_platform
 

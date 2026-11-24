@@ -15,8 +15,10 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "debug.h"
 #include "lua_platform_content_text.h"
 #include "math_parser_type.h"
+#include "scripting/lua_platform/loader/static_dialogue_types.h"
 #include "widget.h"
 
 namespace cata::lua_platform::loader_detail
@@ -37,6 +39,8 @@ void write_static_vehicle_part_location( native_flex_writer &json, const sol::ta
     write_item_fields<int>( json, options, { { "z_order", "z_order" }, { "list_order", "list_order" } } );
 }
 
+namespace
+{
 void write_forest_weights( native_flex_writer &json, const sol::table &options, const char *field )
 {
     if( const auto entries = options.get<sol::optional<sol::table>>( field ) ) {
@@ -70,6 +74,7 @@ void write_region_set_change( native_flex_writer &json, const sol::table &option
         json.end_object();
     }
 }
+} // namespace
 
 void write_static_region_settings_river( native_flex_writer &json, const sol::table &options )
 {
@@ -437,6 +442,8 @@ void install_static_widget_conditions( sol::state &lua, sol::table &content )
     content["widget_conditions"] = std::move( predicates );
 }
 
+namespace
+{
 void write_static_widget_clause( native_flex_writer &json, const sol::table &options )
 {
     json.start_object();
@@ -462,6 +469,7 @@ void write_static_widget_clause( native_flex_writer &json, const sol::table &opt
     write_static_string_or_ids( json, options, "widgets", "widgets" );
     json.end_object();
 }
+} // namespace
 
 void write_static_widget( native_flex_writer &json, const sol::table &options )
 {

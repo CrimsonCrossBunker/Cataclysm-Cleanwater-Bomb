@@ -194,6 +194,8 @@ void write_item_comestible( native_flex_writer &json, const sol::table &food )
     }
 }
 
+namespace
+{
 void write_item_damage_unit( native_flex_writer &json, const sol::table &unit )
 {
     json.start_object();
@@ -218,6 +220,7 @@ void write_item_damage_unit( native_flex_writer &json, const sol::table &unit )
     }
     json.end_object();
 }
+} // namespace
 
 void write_item_damage( native_flex_writer &json, const sol::table &options,
                         const char *field, const char *native )
@@ -283,7 +286,7 @@ void write_item_magazine( native_flex_writer &json, const sol::table &magazine )
 }
 
 void write_item_gun_modes( native_flex_writer &json, const sol::table &modes,
-                           const char *field = "modes" )
+                           const char *field )
 {
     json.member( field );
     json.start_array();
@@ -318,7 +321,7 @@ void write_item_gun_modes( native_flex_writer &json, const sol::table &modes,
     json.end_array();
 }
 
-std::string read_item_display_id( const sol::object &value, std::string_view context = {} )
+std::string read_item_display_id( const sol::object &value, std::string_view context )
 {
     if( value.get_type() == sol::type::string ) {
         return value.as<std::string>();
@@ -404,7 +407,7 @@ void write_item_gun( native_flex_writer &json, const sol::table &gun )
 }
 
 void write_item_pockets( native_flex_writer &json, const sol::table &pockets,
-                         const char *field = "pocket_data" )
+                         const char *field )
 {
     json.member( field );
     json.start_array();

@@ -15,6 +15,8 @@
 namespace cata::lua_platform::loader_detail
 {
 
+namespace
+{
 void write_mapgen_glyph_alternatives( native_flex_writer &json, std::string_view member,
                                       const sol::object &value )
 {
@@ -335,6 +337,7 @@ void write_mapgen_palette_fields( native_flex_writer &json, const sol::table &la
         }
     }
 }
+} // namespace
 
 void write_static_mapgen_layout_fields( native_flex_writer &json, const sol::table &layout,
                                         std::size_t max_rows )
@@ -386,6 +389,8 @@ void write_static_mapgen_layout_fields( native_flex_writer &json, const sol::tab
     }
 }
 
+namespace
+{
 void write_static_mapgen_layout( native_flex_writer &json, const sol::table &layout,
                                  std::size_t max_rows )
 {
@@ -394,6 +399,7 @@ void write_static_mapgen_layout( native_flex_writer &json, const sol::table &lay
     write_static_mapgen_layout_fields( json, layout, max_rows );
     json.end_object();
 }
+} // namespace
 
 void write_overmap_mapgens( native_flex_writer &json, const char *key, const sol::table &variants )
 {
@@ -420,6 +426,8 @@ void write_overmap_mapgens( native_flex_writer &json, const char *key, const sol
     json.end_array();
 }
 
+namespace
+{
 void write_static_mapgen_targets( native_flex_writer &json, const sol::object &id )
 {
     if( id.get_type() != sol::type::table ) {
@@ -441,6 +449,7 @@ void write_static_mapgen_targets( native_flex_writer &json, const sol::object &i
     }
     json.member( "om_terrain", grid );
 }
+} // namespace
 
 void load_static_mapgen( const sol::table &options )
 {

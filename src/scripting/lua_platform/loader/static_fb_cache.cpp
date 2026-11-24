@@ -72,11 +72,14 @@ struct static_fb_cache_store {
     bool dirty = false;
 };
 
+namespace
+{
 static_fb_cache_store &lua_static_fb_cache()
 {
     static static_fb_cache_store store;
     return store;
 }
+} // namespace
 
 struct static_fb_capture_scope::state {
     bool cacheable = true;
@@ -84,18 +87,32 @@ struct static_fb_capture_scope::state {
     std::uint32_t record_count = 0;
 };
 
-thread_local static_fb_capture_scope::state *active_static_fb_capture = nullptr;
+static_fb_capture_scope::state *&static_fb_capture_scope::active_capture()
+{
+    static thread_local state *current = nullptr;
+    return current;
+}
+
+static std::string make_static_fb_key( std::string_view source_id, std::string_view path_key )
+{
+    std::string key;
+    key.reserve( source_id.size() + 1 + path_key.size() );
+    key.append( source_id );
+    key.push_back( '\0' );
+    key.append( path_key );
+    return key;
+}
 
 static_fb_capture_scope::static_fb_capture_scope() :
     state_( std::make_unique<state>() ),
-    previous_( active_static_fb_capture )
+    previous_( active_capture() )
 {
-    active_static_fb_capture = state_.get();
+    active_capture() = state_.get();
 }
 
 static_fb_capture_scope::~static_fb_capture_scope()
 {
-    active_static_fb_capture = previous_;
+    active_capture() = previous_;
 }
 
 void static_fb_capture_scope::commit_if_cacheable(
@@ -121,11 +138,13 @@ void static_fb_capture_scope::commit_if_cacheable(
 
 void taint_static_fb_capture()
 {
-    if( active_static_fb_capture != nullptr ) {
-        active_static_fb_capture->cacheable = false;
+    if( static_fb_capture_scope::state *const active = static_fb_capture_scope::active_capture() ) {
+        active->cacheable = false;
     }
 }
 
+namespace
+{
 std::uint64_t static_fb_build_fingerprint()
 {
     std::uint64_t h = 0xcbf29ce484222325ULL;
@@ -151,16 +170,6 @@ fs::path static_fb_pack_path()
         return {};
     }
     return user_dir / fs::u8path( "cache" ) / fs::u8path( "lua_static_fb.pack" );
-}
-
-std::string make_static_fb_key( std::string_view source_id, std::string_view path_key )
-{
-    std::string key;
-    key.reserve( source_id.size() + 1 + path_key.size() );
-    key.append( source_id );
-    key.push_back( '\0' );
-    key.append( path_key );
-    return key;
 }
 
 void ensure_disk_static_fb_pack_loaded()
@@ -232,6 +241,7 @@ void ensure_disk_static_fb_pack_loaded()
         store.entries.try_emplace( std::move( item.first ), std::move( item.second ) );
     }
 }
+} // namespace
 
 void flush_disk_static_fb_pack()
 {
@@ -311,19 +321,20 @@ void flush_disk_static_fb_pack()
 void emit_static_fb_record( static_fb_loader kind, std::vector<std::uint8_t> bytes,
                             const std::string &source )
 {
-    if( active_static_fb_capture != nullptr && active_static_fb_capture->cacheable ) {
+    if( static_fb_capture_scope::state *const active = static_fb_capture_scope::active_capture();
+        active != nullptr && active->cacheable ) {
         if( bytes.size() <= std::numeric_limits<std::uint32_t>::max() ) {
             static_fb_record_header rh{};
             rh.loader_kind = static_cast<std::uint16_t>( kind );
             rh.reserved = 0;
             rh.fb_len = static_cast<std::uint32_t>( bytes.size() );
-            active_static_fb_capture->serialized_records.append(
+            active->serialized_records.append(
                 reinterpret_cast<const char *>( &rh ), sizeof( rh ) );
-            active_static_fb_capture->serialized_records.append(
+            active->serialized_records.append(
                 reinterpret_cast<const char *>( bytes.data() ), bytes.size() );
-            ++active_static_fb_capture->record_count;
+            ++active->record_count;
         } else {
-            active_static_fb_capture->cacheable = false;
+            active->cacheable = false;
         }
     }
     const JsonValue parsed = json_loader::from_flexbuffer( std::move( bytes ) );

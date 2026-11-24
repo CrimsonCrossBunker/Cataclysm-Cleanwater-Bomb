@@ -39,6 +39,8 @@ void write_item_transformation( native_flex_writer &json, const sol::table &opti
     }
 }
 
+namespace
+{
 void write_item_transform_action( native_flex_writer &json, const sol::table &options )
 {
     write_item_transformation( json, options );
@@ -124,6 +126,7 @@ void write_item_drug_action( native_flex_writer &json, const sol::table &options
     }
     write_item_action_effects( json, options );
 }
+} // namespace
 
 void write_item_blast( native_flex_writer &json, const sol::table &options )
 {
@@ -152,6 +155,8 @@ void write_item_blast( native_flex_writer &json, const sol::table &options )
     }
 }
 
+namespace
+{
 void write_item_explosion_action( native_flex_writer &json, const sol::table &options )
 {
     write_item_blast( json, options );
@@ -226,6 +231,7 @@ void write_item_instrument_action( native_flex_writer &json, const sol::table &o
         }
     }
 }
+} // namespace
 
 
 void write_item_native_action( native_flex_writer &json, const sol::object &action )

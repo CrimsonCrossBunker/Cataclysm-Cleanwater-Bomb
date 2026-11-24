@@ -54,9 +54,9 @@ void write_mapgen_range( native_flex_writer &json, const char *field, const sol:
 
 void write_bounded_string_array( native_flex_writer &json, const char *native_field,
                                  const sol::table &values, std::string_view field,
-                                 std::size_t max_entries = 256,
-                                 std::string_view context = "ModDefinition",
-                                 const char *empty_error = nullptr )
+                                 std::size_t max_entries,
+                                 std::string_view context,
+                                 const char *empty_error )
 {
     lua_State *L = values.lua_state();
     const lua_stack_guard guard( L );
@@ -176,7 +176,7 @@ void write_item_ids( native_flex_writer &json, const sol::table &values,
 }
 
 void write_item_text_value( native_flex_writer &json, const char *field, const sol::object &value,
-                            bool allow_plural, bool infer_regular_plural = false )
+                            bool allow_plural, bool infer_regular_plural )
 {
     if( value.get_type() == sol::type::string ) {
         lua_State *L = value.lua_state();
@@ -208,7 +208,7 @@ void write_item_text_value( native_flex_writer &json, const char *field, const s
 }
 
 void write_item_text( native_flex_writer &json, const char *field, const sol::object &value,
-                      bool allow_plural, bool infer_regular_plural = false )
+                      bool allow_plural, bool infer_regular_plural )
 {
     if( value.get_type() != sol::type::nil ) {
         json.member( field );

@@ -13,6 +13,8 @@
 namespace cata::lua_platform::loader_detail
 {
 
+namespace
+{
 void write_static_tile_practice( native_flex_writer &json, const sol::table &options )
 {
     json.start_object();
@@ -117,6 +119,7 @@ void write_static_tile_plant( native_flex_writer &json, const sol::table &option
     } );
     json.end_object();
 }
+} // namespace
 
 void write_static_tile_workbench( native_flex_writer &json, const sol::table &options )
 {
@@ -127,6 +130,8 @@ void write_static_tile_workbench( native_flex_writer &json, const sol::table &op
     json.end_object();
 }
 
+namespace
+{
 void write_static_tile_growth( native_flex_writer &json, const sol::table &options )
 {
     json.start_object();
@@ -326,6 +331,7 @@ void write_static_tile_shared( native_flex_writer &json, const sol::table &optio
     write_static_tile_object( json, options, "delete", "delete", write_static_tile_extends );
     write_static_tile_examine( json, options );
 }
+} // namespace
 
 void write_static_tile_terrain( native_flex_writer &json, const sol::table &options )
 {
@@ -364,6 +370,8 @@ void write_static_tile_furniture( native_flex_writer &json, const sol::table &op
     write_static_tile_object( json, options, "workbench", "workbench", write_static_tile_workbench );
 }
 
+namespace
+{
 void write_static_trap_vehicle( native_flex_writer &json, const sol::table &options )
 {
     json.start_object();
@@ -395,6 +403,7 @@ void write_static_trap_vehicle( native_flex_writer &json, const sol::table &opti
     }
     json.end_object();
 }
+} // namespace
 
 void write_static_trap( native_flex_writer &json, const sol::table &options )
 {

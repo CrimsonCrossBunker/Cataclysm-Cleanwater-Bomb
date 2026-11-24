@@ -13,6 +13,8 @@
 namespace cata::lua_platform::loader_detail
 {
 
+namespace
+{
 void write_static_monster_spell( native_flex_writer &json, const sol::table &options,
                                  const char *field,
                                  const char *native )
@@ -125,6 +127,7 @@ void write_monster_attack_cooldown( native_flex_writer &json, const sol::object 
     json.write( bounds.raw_get<int>( 2 ) );
     json.end_array();
 }
+} // namespace
 
 void write_static_monster_attack_fields( native_flex_writer &json, const sol::table &attack,
         const char *kind_field )
@@ -217,6 +220,8 @@ void write_static_monster_attack_fields( native_flex_writer &json, const sol::ta
     }
 }
 
+namespace
+{
 void write_static_monster_attacks( native_flex_writer &json, const sol::table &options )
 {
     if( const auto attacks = options.get<sol::optional<sol::table>>( "attacks" ) ) {
@@ -475,6 +480,7 @@ void write_static_monster_inheritance( native_flex_writer &json, const sol::tabl
         json.end_object();
     }
 }
+} // namespace
 
 void load_static_monster( const sol::table &options, const std::string &source )
 {

@@ -15,6 +15,8 @@
 namespace cata::lua_platform::loader_detail
 {
 
+namespace
+{
 void write_static_vehicle_part_variant( native_flex_writer &json, const sol::table &variant )
 {
     json.start_object();
@@ -77,6 +79,7 @@ void write_static_vehicle_part_controls( native_flex_writer &json, const sol::ta
     }
     json.end_object();
 }
+} // namespace
 
 void write_static_vehicle_part( native_flex_writer &json, const sol::table &options )
 {
@@ -190,6 +193,8 @@ void write_static_vehicle_part( native_flex_writer &json, const sol::table &opti
     }
 }
 
+namespace
+{
 void write_static_vehicle_part_placement( native_flex_writer &json, const sol::object &placement )
 {
     if( placement.get_type() == sol::type::string ) {
@@ -254,6 +259,7 @@ void write_static_vehicle_zone( native_flex_writer &json, const sol::table &zone
     write_item_fields<std::string>( json, zone, { { "name", "name" }, { "filter", "filter" } } );
     json.end_object();
 }
+} // namespace
 
 void write_static_vehicle( native_flex_writer &json, const sol::table &options )
 {
@@ -314,6 +320,8 @@ void write_static_npc( native_flex_writer &json, const sol::table &options )
     } );
 }
 
+namespace
+{
 void write_static_npc_distribution( native_flex_writer &json, const sol::object &value )
 {
     if( value.get_type() == sol::type::number ) {
@@ -389,6 +397,7 @@ void write_static_npc_price_rule( native_flex_writer &json, const sol::table &ru
     write_static_shop_condition( json, rule, mod, class_id );
     json.end_object();
 }
+} // namespace
 
 void write_static_npc_class( native_flex_writer &json, const sol::table &options,
                              const std::string &mod )

@@ -165,7 +165,7 @@ void write_item_faults( native_flex_writer &json, const sol::table &faults )
 }
 
 void write_item_qualities( native_flex_writer &json, const sol::table &qualities,
-                           const char *field = "qualities" )
+                           const char *field )
 {
     json.member( field );
     json.start_array();
