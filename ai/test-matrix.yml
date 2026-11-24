@@ -60,6 +60,18 @@ entries:
     command: make astyle-check
     workdir: .
     cost: fast
+  - id: arch-boundaries
+    paths:
+      - src/core/
+      - src/protocol/
+      - src/sim/
+      - src/render3d.h
+      - src/render3d.cpp
+      - tools/agent/check_arch_boundaries.py
+      - tools/agent/test_arch_boundaries.py
+    command: python3 tools/agent/check_arch_boundaries.py --check && python3 -m unittest discover -s tools/agent -p 'test_arch_boundaries.py'
+    workdir: .
+    cost: fast
   - id: cpp-tests
     paths: [src/, tests/]
     command: make -j2 tests && ./tests/cata_test

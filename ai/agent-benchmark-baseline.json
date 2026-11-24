@@ -12,7 +12,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 3274,
+      "estimated_tokens": 3450,
       "id": "cpp-bug",
       "passed": true,
       "selected_routes": [
@@ -48,7 +48,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 3778,
+      "estimated_tokens": 3919,
       "id": "upstream-port",
       "passed": true,
       "selected_routes": [
@@ -57,7 +57,7 @@
     },
     {
       "errors": [],
-      "estimated_tokens": 3294,
+      "estimated_tokens": 3470,
       "id": "save-compatibility",
       "passed": true,
       "selected_routes": [
