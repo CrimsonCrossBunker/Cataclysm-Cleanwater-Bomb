@@ -57,6 +57,7 @@
 #include "creature_tracker.h"
 #include "cursesdef.h"
 #include "debug.h"
+#include "dev_bridge.h"
 #include "do_turn.h"
 #include "event.h"
 #include "event_bus.h"
@@ -177,6 +178,7 @@ namespace
     // so the json_member_reporting_guard RAII object never fires. Disable the
     // report here so leftover deferred JsonObjects don't crash in DebugLog
     // during static destruction.
+    dev_bridge::stop();
     Json::globally_report_unvisited_members( false );
     deinitDebug();
 
@@ -334,9 +336,12 @@ struct cli_opts {
     bool client_mode = false;
     std::optional<int> host_players;
     std::string client_host;
-    uint16_t client_port = 8080;
+    std::uint16_t client_port = 8080;
     std::string client_name;
     std::string server_password;
+    std::string dev_bridge_bind;
+    std::string dev_bridge_info;
+    std::string dev_bridge_token;
 };
 
 cli_opts parse_commandline( int argc, const char **argv )
@@ -442,6 +447,36 @@ cli_opts parse_commandline( int argc, const char **argv )
                 1,
                 [&result]( int, const char **params ) -> int {
                     result.world = params[0];
+                    return 1;
+                }
+            },
+            {
+                "--dev-bridge", "<host:port>",
+                "Start the loopback-only AI dev bridge RPC server on <host:port>",
+                section_default,
+                1,
+                [&result]( int, const char **params ) -> int {
+                    result.dev_bridge_bind = params[0];
+                    return 1;
+                }
+            },
+            {
+                "--dev-bridge-info", "<path>",
+                "Write the active dev bridge host, port, token, and PID as JSON to <path>",
+                section_default,
+                1,
+                [&result]( int, const char **params ) -> int {
+                    result.dev_bridge_info = params[0];
+                    return 1;
+                }
+            },
+            {
+                "--dev-bridge-token", "<token>",
+                "Use an explicit auth token for --dev-bridge instead of generating one",
+                section_default,
+                1,
+                [&result]( int, const char **params ) -> int {
+                    result.dev_bridge_token = params[0];
                     return 1;
                 }
             },
@@ -1151,6 +1186,7 @@ void run_game_loop( cli_opts &cli, replay_run_result &replay_result )
         }
 
         shared_ptr_fast<ui_adaptor> ui = g->create_or_get_main_ui_adaptor();
+        dev_bridge::scoped_in_world bridge_world_guard;
         get_event_bus().send<event_type::game_begin>( getVersionString() );
         if( input_replay::is_replaying() ) {
             run_replay_turns( replay_result );
@@ -1209,8 +1245,9 @@ int main( int argc, const char *argv[] )
 #if defined(HEADLESS)
     // This backend has no interactive input device. Reject unsupported launches
     // before opening a menu or creating an empty recording that cannot finish.
-    if( cli.replay_play.empty() && !cli.verifyexit && !cli.check_mods && cli.mod_catalog.empty() ) {
-        std::cerr << "HEADLESS requires --replay-play, --jsonverify, --check-mods or --mod-catalog\n";
+    if( cli.replay_play.empty() && !cli.verifyexit && !cli.check_mods && cli.mod_catalog.empty() &&
+        cli.dev_bridge_bind.empty() ) {
+        std::cerr << "HEADLESS requires --replay-play, --jsonverify, --check-mods, --mod-catalog or --dev-bridge\n";
         return EXIT_FAILURE;
     }
 #endif
@@ -1285,6 +1322,35 @@ int main( int argc, const char *argv[] )
     }
 
     game_ui::init_ui();
+
+    if( !cli.dev_bridge_bind.empty() ) {
+        dev_bridge::config cfg;
+        const size_t colon = cli.dev_bridge_bind.rfind( ':' );
+        if( colon != std::string::npos ) {
+            cfg.bind_host = cli.dev_bridge_bind.substr( 0, colon );
+            const std::string port_str = cli.dev_bridge_bind.substr( colon + 1 );
+            try {
+                const int parsed_port = std::stoi( port_str );
+                if( parsed_port < 0 || parsed_port > 65535 ) {
+                    std::cerr << "Invalid --dev-bridge port: " << port_str << '\n';
+                    close_game( EXIT_FAILURE );
+                }
+                cfg.bind_port = static_cast<std::uint16_t>( parsed_port );
+            } catch( const std::exception & ) {
+                std::cerr << "Invalid --dev-bridge port: " << port_str << '\n';
+                close_game( EXIT_FAILURE );
+            }
+        } else {
+            cfg.bind_host = cli.dev_bridge_bind;
+        }
+        cfg.info_path = cli.dev_bridge_info;
+        cfg.token = cli.dev_bridge_token;
+        std::string bridge_err;
+        if( !dev_bridge::start( cfg, bridge_err ) ) {
+            std::cerr << bridge_err << '\n';
+            close_game( EXIT_FAILURE );
+        }
+    }
 
     g = std::make_unique<game>();
 
