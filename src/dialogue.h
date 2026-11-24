@@ -174,7 +174,7 @@ namespace dialogue_action
 talk_effect_fun_t mission_item_reward( const std::string &id, int count,
                                        const std::string &container, bool group, bool preview );
 talk_effect_fun_t::func remove_effects( bool is_npc, std::vector<str_or_var> old_effects,
-        str_or_var target );
+                                        str_or_var target );
 talk_effect_fun_t::func replace_mutation( bool is_npc, str_or_var new_trait,
         str_or_var new_variant );
 talk_effect_fun_t::func remove_items( bool is_npc, str_or_var item_name );
@@ -309,7 +309,7 @@ struct const_dialogue {
 
         global_variables::impl_t const &get_context() const;
         const std::unordered_map<std::string, std::function<bool( const_dialogue const & )>>
-                &get_conditionals() const;
+        &get_conditionals() const;
         void amend_callstack( const std::string &value );
         std::string get_callstack() const;
 
@@ -394,6 +394,7 @@ struct dialogue:
         // remote_name from dialogue_window when set (intercom etc.),
         // falls back to NPC display name, empty if not a conversation.
         std::string speaker_name( const dialogue_window &d_win ) const;
+        std::string speaker_name_headless() const;
 
         /**
          * Possible responses from the player character, filled in @ref gen_responses.
