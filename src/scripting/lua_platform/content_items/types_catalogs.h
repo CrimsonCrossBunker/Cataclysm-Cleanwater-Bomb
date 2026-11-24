@@ -146,7 +146,8 @@ struct recipe_definition_data {
 };
 
 
-requirement_id recipe_root_requirement_id( const recipe_id &id, std::size_t step_index );
+requirement_id recipe_root_requirement_id( const recipe_id &id,
+        const recipe_definition_data &definition );
 
 struct plant_lifecycle_definition_data {
     std::string id;
@@ -555,12 +556,12 @@ struct item_migration_definition_data {
 std::vector<component_requirement> read_recipe_component_alternatives( const sol::table &choices );
 std::vector<component_requirement> read_recipe_tool_alternatives( const sol::table &choices );
 batch_savings::linear recipe_batch_setup( std::int64_t moves,
-        const sol::optional<sol::table> &options );
+        const sol::optional<std::int64_t> &max_batch );
 batch_savings::logistic recipe_batch_discount( double max_percent, std::int64_t at_batch );
 requirement_data make_recipe_requirements(
-    const std::vector<std::vector<component_requirement>> &components,
-    const std::vector<std::vector<component_requirement>> &tools,
-    const std::vector<std::vector<quality_requirement_definition>> &qualities );
+    const std::vector<std::vector<component_requirement>> &tool_groups,
+    const std::vector<std::vector<quality_requirement_definition>> &quality_groups,
+    const std::vector<std::vector<component_requirement>> &component_groups = {} );
 blueprint_tokens read_blueprint_tokens( const sol::table &options, const char *field );
 recipe_blueprint_needs_data read_blueprint_needs( const sol::table &options );
 practice_recipe_data read_practice_recipe( const sol::table &options );
@@ -574,12 +575,6 @@ struct recipe_registration {
     definition_operation operation = definition_operation::add;
     std::shared_ptr<recipe_definition_data> definition;
     bool shadowed_by_later_source = false;
-};
-
-template<typename Definition>
-struct catalog_registration {
-    definition_operation operation = definition_operation::add;
-    std::shared_ptr<Definition> definition;
 };
 
 using plant_lifecycle_registration = catalog_registration<plant_lifecycle_definition_data>;

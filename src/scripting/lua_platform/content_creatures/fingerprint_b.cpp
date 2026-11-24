@@ -292,7 +292,7 @@ void creatures_content_transaction::impl::append_fingerprint_late(
             hash_part( state, operation_name( entry.operation ) );
             const weakpoint_set_definition_data &value = *entry.definition;
             hash_part( state, value.id );
-            for( const cata::lua_platform::weakpoint_definition_data &point : value.weakpoints ) {
+            for( const weakpoint_definition_data &point : value.weakpoints ) {
                 hash_part( state, point.id );
                 hash_part( state, point.name );
                 hash_part( state, std::to_string( point.coverage ) );

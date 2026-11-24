@@ -2,10 +2,11 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-namespace cata::lua_platform::items_detail
+namespace cata::lua_platform
 {
 
-void apply_item_core_fields( const item_registration &entry, itype &native )
+void items_content_transaction::impl::apply_item_core_fields(
+    const item_registration &entry, const itype_id &id, itype &native ) const
 {
     const item_definition_data &definition = *entry.definition;
     itype *const native_ptr = &native;
@@ -181,7 +182,7 @@ void apply_item_core_fields( const item_registration &entry, itype &native )
     }
     native_ptr->was_loaded = true;
     native_ptr->src.clear();
-    native_ptr->src.emplace_back( id, mod_id( pimpl_->owner ) );
+    native_ptr->src.emplace_back( id, mod_id( owner ) );
     if( !definition.materials.empty() ) {
         native_ptr->materials.clear();
         native_ptr->mat_portion_total = 0;
@@ -416,17 +417,12 @@ void apply_item_core_fields( const item_registration &entry, itype &native )
     }
 }
 
-} // namespace cata::lua_platform::items_detail
-
-namespace cata::lua_platform
-{
-
 void items_content_transaction::impl::apply_definitions()
 {
     generic_factory<itype> &factory = item_controller->get_generic_factory();
     std::vector<std::size_t> item_order;
     std::string inheritance_error;
-    if( !detail::resolve_platform_inheritance_order( pimpl_->items,
+    if( !detail::resolve_platform_inheritance_order( items,
     []( const item_registration & entry ) {
     return entry.definition->id;
 },
@@ -439,7 +435,7 @@ void items_content_transaction::impl::apply_definitions()
         throw std::runtime_error( inheritance_error );
     }
     for( const std::size_t index : item_order ) {
-        const item_registration &entry = pimpl_->items[index];
+        const item_registration &entry = items[index];
         const item_definition_data &definition = *entry.definition;
         const itype_id id( definition.id );
         std::unique_ptr<itype> native;
@@ -457,8 +453,8 @@ void items_content_transaction::impl::apply_definitions()
             native = std::make_unique<itype>( *source );
         }
         native->id = id;
-        apply_item_core_fields( entry, *native );
-        apply_item_actions( owner, definition, *native );
+        apply_item_core_fields( entry, id, *native );
+        apply_item_actions( definition, *native );
         if( definition.is_abstract ) {
             const itype *previous = factory.find_abstract( definition.id );
             item_abstract_undo.emplace_back(

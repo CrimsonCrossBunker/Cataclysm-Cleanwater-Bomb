@@ -15,31 +15,31 @@ void character_content_transaction::impl::validate_professions_and_widgets(
     };
     const auto *pimpl_ = this;
     std::set<std::string> profession_ids;
-    const auto staged_item_group = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_item_group = [&index]( const std::string_view id ) {
         return index_defines( index.defines_item_group, id );
     };
-    const auto staged_proficiency = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_proficiency = [&index]( const std::string_view id ) {
         return index_defines( index.defines_proficiency, id );
     };
-    const auto staged_addiction = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_addiction = [&index]( const std::string_view id ) {
         return index_defines( index.defines_addiction, id );
     };
-    const auto staged_achievement = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_achievement = [&index]( const std::string_view id ) {
         return index_defines( index.defines_achievement, id );
     };
-    const auto staged_monster = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_monster = [&index]( const std::string_view id ) {
         return index_defines( index.defines_monster, id );
     };
     const auto staged_martial_art = [pimpl_]( const std::string_view id ) {
         return registration_id_exists( pimpl_->martial_arts, id );
     };
-    const auto staged_trait_group = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_trait_group = [&index]( const std::string_view id ) {
         return index_defines( index.defines_trait_group, id );
     };
-    const auto staged_body_part = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_body_part = [&index]( const std::string_view id ) {
         return index_defines( index.defines_body_part, id );
     };
-    const auto staged_body_graph = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_body_graph = [&index]( const std::string_view id ) {
         return index_defines( index.defines_body_graph, id );
     };
     const auto staged_bionic = [pimpl_]( const std::string_view id ) {

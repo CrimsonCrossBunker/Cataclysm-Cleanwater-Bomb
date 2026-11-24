@@ -9,10 +9,6 @@
 namespace cata::lua_platform::items_detail
 {
 
-void apply_item_core_fields( const item_registration &entry, itype &native );
-void apply_item_actions( const std::string &owner, const item_definition_data &definition,
-                         itype &native );
-
 inline void require_valid_id( const std::string &id, const char *kind )
 {
     if( id.empty() || id.find( '#' ) != std::string::npos ||
@@ -187,6 +183,9 @@ struct items_content_transaction::impl {
     void apply_requirements();
     void apply_recipe_groups();
     void apply_definitions();
+    void apply_item_core_fields( const item_registration &entry, const itype_id &id,
+                                 itype &native ) const;
+    void apply_item_actions( const item_definition_data &definition, itype &native ) const;
     void apply_recipes();
 
     void append_fingerprint_catalogs( items_content_fingerprint_phase phase,

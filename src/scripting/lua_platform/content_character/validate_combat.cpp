@@ -16,6 +16,30 @@ void character_content_transaction::impl::validate_combat_and_movement(
     static_cast<void>( &validate_op );
     const auto *pimpl_ = this;
 
+    const auto validate_profession_item_requirements =
+        [&]( const detail::profession_item_substitution_native_requirement & requirements,
+    const std::string & owner ) {
+        std::set<std::string> traits;
+        for( const std::string &trait : requirements.present ) {
+            require_valid_id( trait, "profession item substitution trait" );
+            if( !traits.insert( trait ).second ||
+                ( check_engine_state && !index_defines( index.defines_trait, trait ) &&
+                  !trait_id( trait ).is_valid() ) ) {
+                throw std::runtime_error( std::string( owner ).append(
+                                              " has an unknown, duplicate, or contradictory trait '" ).append( trait ).append( "'" ) );
+            }
+        }
+        for( const std::string &trait : requirements.absent ) {
+            require_valid_id( trait, "profession item substitution trait" );
+            if( !traits.insert( trait ).second ||
+                ( check_engine_state && !index_defines( index.defines_trait, trait ) &&
+                  !trait_id( trait ).is_valid() ) ) {
+                throw std::runtime_error( std::string( owner ).append(
+                                              " has an unknown, duplicate, or contradictory trait '" ).append( trait ).append( "'" ) );
+            }
+        }
+    };
+
     std::set < std::string > profession_item_substitution_ids;
     for( const profession_item_substitution_registration &entry :
          pimpl_->profession_item_substitutions ) {
@@ -374,10 +398,6 @@ void character_content_transaction::impl::validate_combat_and_movement(
         validate_op( entry.operation, move_mode_id( definition.id ).is_valid(),
                      definition.id, "movement mode" );
     }
-    error.clear();
-    return true;
-} catch( const std::exception &exception )
-{
 }
 
 } // namespace cata::lua_platform

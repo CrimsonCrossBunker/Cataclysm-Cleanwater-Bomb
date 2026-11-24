@@ -103,6 +103,16 @@ using content_detail::require_readable_handle;
 using detail::authored_text;
 using detail::enchantment_character_inputs;
 using detail::enchantment_vision_target_inputs;
+using detail::invoke_enchantment_condition_handler;
+using detail::invoke_enchantment_number_handler;
+using detail::invoke_mission_condition_handler;
+using detail::invoke_mission_deadline_handler;
+using detail::invoke_mission_phase_handler;
+using detail::invoke_mission_place_handler;
+using detail::invoke_spell_condition_handler;
+using detail::invoke_spell_effect_handler;
+using detail::invoke_spell_stat_handler;
+using detail::invoke_widget_condition_handler;
 using detail::read_singular_text;
 
 inline void hash_part( std::uint64_t &state, const std::string_view value )

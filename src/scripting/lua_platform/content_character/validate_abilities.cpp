@@ -15,28 +15,28 @@ void character_content_transaction::impl::validate_enchantments_and_bionics(
     };
     static_cast<void>( &validate_op );
     const auto *pimpl_ = this;
-    const auto staged_proficiency = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_proficiency = [&index]( const std::string_view id ) {
         return index_defines( index.defines_proficiency, id );
     };
     const auto staged_martial_art = [pimpl_]( const std::string_view id ) {
         return registration_id_exists( pimpl_->martial_arts, id );
     };
-    const auto staged_body_part = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_body_part = [&index]( const std::string_view id ) {
         return index_defines( index.defines_body_part, id );
     };
-    const auto staged_emission = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_emission = [&index]( const std::string_view id ) {
         return index_defines( index.defines_emission, id );
     };
-    const auto staged_effect = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_effect = [&index]( const std::string_view id ) {
         return index_defines( index.defines_effect_type, id );
     };
-    const auto staged_limb_score = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_limb_score = [&index]( const std::string_view id ) {
         return index_defines( index.defines_limb_score, id );
     };
-    const auto staged_material = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_material = [&index]( const std::string_view id ) {
         return index_defines( index.defines_material, id );
     };
-    const auto staged_requirement = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_requirement = [&index]( const std::string_view id ) {
         return index_defines( index.defines_requirement, id );
     };
     const auto staged_bionic = [pimpl_]( const std::string_view id ) {
@@ -425,7 +425,7 @@ void character_content_transaction::impl::validate_enchantments_and_bionics(
             require_bionic_reference( owner, value, kind, exists );
         }
     };
-    const auto item_exists = [&index_defines, &index]( const std::string & id ) {
+    const auto item_exists = [&index]( const std::string & id ) {
         return index_defines( index.defines_item, id ) || item::type_is_defined( itype_id( id ) );
     };
     const auto material_exists = [&staged_material]( const std::string & id ) {
@@ -440,13 +440,13 @@ void character_content_transaction::impl::validate_enchantments_and_bionics(
     const auto proficiency_exists = [&staged_proficiency]( const std::string & id ) {
         return staged_proficiency( id ) || proficiency_id( id ).is_valid();
     };
-    const auto trait_exists = [&index_defines, &index]( const std::string & id ) {
+    const auto trait_exists = [&index]( const std::string & id ) {
         return index_defines( index.defines_trait, id ) || trait_id( id ).is_valid();
     };
     const auto body_part_exists = [&staged_body_part]( const std::string & id ) {
         return staged_body_part( id ) || bodypart_str_id( id ).is_valid();
     };
-    const auto character_flag_exists = [&index_defines, &index]( const std::string & id ) {
+    const auto character_flag_exists = [&index]( const std::string & id ) {
         return index_defines( index.defines_json_flag, id ) ||
                json_character_flag( id ).is_valid();
     };
@@ -617,7 +617,7 @@ void character_content_transaction::impl::validate_enchantments_and_bionics(
                                       "protection body part", body_part_exists );
             require_bionic_reference(
                 definition.id, protection.damage_type, "protection damage type",
-            [&index_defines, &index]( const std::string & id ) {
+            [&index]( const std::string & id ) {
                 return index_defines( index.defines_damage_type, id ) ||
                        damage_type_id( id ).is_valid();
             } );

@@ -330,8 +330,6 @@ void items_content_transaction::impl::validate_recipes(
             }
         }
     }
-} catch( const std::exception &exception )
-{
 }
 
 bool items_content_transaction::validate_scaled_requirement_set(

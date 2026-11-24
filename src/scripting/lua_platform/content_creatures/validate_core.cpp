@@ -14,7 +14,7 @@ void creatures_content_transaction::impl::validate_core(
         validate_operation( check_engine_state, operation, exists, id, kind );
     };
     const auto *pimpl_ = this;
-    const auto validate_catalog = [&require_valid_id, &validate_operation]( const auto & entries,
+    const auto validate_catalog = [&validate_op]( const auto & entries,
     const char *kind, const auto & native_exists ) {
         using registration_type = typename std::decay_t<decltype( entries )>::value_type;
         static_cast<void>( sizeof( registration_type ) );
@@ -175,54 +175,6 @@ void creatures_content_transaction::impl::validate_core(
     const auto monster_exists = [&]( const std::string_view id ) {
         return staged( pimpl_->monsters, id, native_monster );
     };
-    validate_catalog( pimpl_->behaviors, "behavior", native_behavior );
-    validate_catalog( pimpl_->effect_types, "effect type", native_effect );
-    validate_catalog( pimpl_->monster_attacks, "monster attack", native_attack );
-    validate_catalog( pimpl_->weakpoint_sets, "weakpoint set", native_weakpoint );
-    validate_catalog( pimpl_->field_types, "field type", native_field );
-    validate_catalog( pimpl_->sub_body_parts, "sub body part", native_sub_body );
-    validate_catalog( pimpl_->wound_types, "wound", native_wound );
-    validate_catalog( pimpl_->body_parts, "body part", native_body );
-    validate_catalog( pimpl_->wound_fixes, "wound fix", native_wound_fix );
-    validate_catalog( pimpl_->anatomies, "anatomy", native_anatomy );
-    validate_catalog( pimpl_->body_graphs, "body graph", native_graph );
-    validate_catalog( pimpl_->monsters, "monster", native_monster );
-    validate_catalog( pimpl_->morale_types, "morale type", native_morale );
-    validate_catalog( pimpl_->disease_types, "disease type", native_disease );
-    validate_catalog( pimpl_->monster_flags, "monster flag", native_monster_flag );
-    validate_catalog( pimpl_->species, "species", native_species );
-    validate_catalog( pimpl_->emissions, "emission", native_emission );
-    validate_catalog( pimpl_->monster_factions, "monster faction", native_faction );
-    validate_catalog( pimpl_->mutation_types, "mutation type", native_mutation_type );
-    validate_catalog( pimpl_->connect_groups, "connect group", native_connect_group );
-    validate_catalog( pimpl_->mutation_categories, "mutation category",
-                      native_mutation_category );
-    validate_catalog( pimpl_->mutations, "mutation", native_mutation );
-
-    const auto staged = [check_engine_state]( const auto & entries,
-    const std::string_view id, const auto & native_exists ) {
-        // Bootstrap validates structure without consulting engine registries.
-        // Resolve native and dependency-Mod references during apply validation.
-        if( id.empty() ) {
-            return false;
-        }
-        if( !check_engine_state ) {
-            return true;
-        }
-        return std::any_of( entries.begin(), entries.end(), [id]( const auto & entry ) {
-            return entry.definition->id == id;
-        } ) || native_exists( std::string( id ) );
-    };
-    for( const auto &[id, handler] : pimpl_->monster_death_bindings ) {
-        require_valid_id( id, "monster" );
-        require_valid_id( handler, "monster death handler" );
-        if( !staged( pimpl_->monsters, id, native_monster ) ) {
-            throw std::runtime_error( "death binding references unknown monster '" + id + "'" );
-        }
-        if( owner_runtime.handlers.count( handler ) == 0 ) {
-            throw std::runtime_error( "monster '" + id + "' references missing death handler" );
-        }
-    }
     for( const auto &entry : pimpl_->behaviors ) {
         const auto &definition = *entry.definition;
         if( !definition.strategy.empty() && behavior::strategy_map.count( definition.strategy ) == 0 ) {
@@ -234,7 +186,7 @@ void creatures_content_transaction::impl::validate_core(
                                           "' references unknown child '" + child + "'" );
             }
         }
-        for( const cata::lua_platform::behavior_condition_definition_data &condition :
+        for( const behavior_condition_definition_data &condition :
              definition.conditions ) {
             if( condition.policy.empty() ||
                 ( !condition.native && owner_runtime.handlers.count( condition.policy ) == 0 ) ) {
@@ -366,13 +318,13 @@ void creatures_content_transaction::impl::validate_core(
     for( const auto &entry : pimpl_->weakpoint_sets ) {
         const auto &definition = *entry.definition;
         std::set<std::string> ids;
-        for( const cata::lua_platform::weakpoint_definition_data &point : definition.weakpoints ) {
+        for( const weakpoint_definition_data &point : definition.weakpoints ) {
             if( point.id.empty() || !ids.insert( point.id ).second ||
                 !std::isfinite( point.coverage ) || point.coverage < 0.0 ) {
                 throw std::runtime_error( "weakpoint set '" + definition.id +
                                           "' has invalid weakpoint metadata" );
             }
-            for( const cata::lua_platform::weakpoint_effect_definition_data &effect : point.effects ) {
+            for( const weakpoint_effect_definition_data &effect : point.effects ) {
                 if( !effect.effect.empty() && !effect_exists( effect.effect ) ) {
                     throw std::runtime_error( "weakpoint '" + point.id +
                                               "' references unknown effect '" + effect.effect + "'" );
@@ -394,9 +346,9 @@ void creatures_content_transaction::impl::validate_core(
             throw std::runtime_error( "field type '" + definition.id +
                                       "' references unknown wandering field" );
         }
-        for( const cata::lua_platform::field_intensity_definition_data &level :
+        for( const field_intensity_definition_data &level :
              definition.intensity_levels ) {
-            for( const cata::lua_platform::field_effect_definition_data &effect : level.effects ) {
+            for( const field_effect_definition_data &effect : level.effects ) {
                 if( !effect.effect.empty() && !effect_exists( effect.effect ) ) {
                     throw std::runtime_error( "field type '" + definition.id +
                                               "' references unknown effect '" + effect.effect + "'" );

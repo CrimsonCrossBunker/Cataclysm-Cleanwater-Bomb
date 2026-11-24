@@ -15,7 +15,7 @@ void creatures_content_transaction::impl::validate_entities(
     };
     static_cast<void>( &validate_op );
     const auto *pimpl_ = this;
-    const auto validate_catalog = [&require_valid_id, &validate_operation]( const auto & entries,
+    const auto validate_catalog = [&validate_op]( const auto & entries,
     const char *kind, const auto & native_exists ) {
         using registration_type = typename std::decay_t<decltype( entries )>::value_type;
         static_cast<void>( sizeof( registration_type ) );
@@ -269,7 +269,7 @@ void creatures_content_transaction::impl::validate_entities(
                                           "' references unknown damage type '" + id + "'" );
             }
         }
-        for( const cata::lua_platform::wound_progression_definition_data &progression :
+        for( const wound_progression_definition_data &progression :
              definition.progressions ) {
             if( !wound_exists( progression.id ) ) {
                 throw std::runtime_error( "wound '" + definition.id +
@@ -285,7 +285,7 @@ void creatures_content_transaction::impl::validate_entities(
                                           "' has an invalid skill" );
             }
         }
-        for( const cata::lua_platform::wound_fix_proficiency_definition_data &proficiency :
+        for( const wound_fix_proficiency_definition_data &proficiency :
              definition.proficiencies ) {
             if( !proficiency_exists( proficiency.id ) ||
                 !std::isfinite( proficiency.multiplier ) || proficiency.multiplier < 0.0 ) {
@@ -347,7 +347,7 @@ void creatures_content_transaction::impl::validate_entities(
             throw std::runtime_error( "body graph '" + definition.id +
                                       "' references unknown mirror graph" );
         }
-        for( const cata::lua_platform::body_graph_part_definition_data &part : definition.parts ) {
+        for( const body_graph_part_definition_data &part : definition.parts ) {
             if( !part.nested_graph.empty() && !graph_exists( part.nested_graph ) ) {
                 throw std::runtime_error( "body graph '" + definition.id +
                                           "' references unknown nested graph" );
@@ -408,7 +408,7 @@ void creatures_content_transaction::impl::validate_entities(
                                           "' has invalid armor for damage type '" + id + "'" );
             }
         }
-        for( const cata::lua_platform::monster_attack_reference_definition_data &attack :
+        for( const monster_attack_reference_definition_data &attack :
              definition.attacks ) {
             if( !attack_exists( attack.id ) ||
                 ( attack.cooldown && ( !std::isfinite( *attack.cooldown ) || *attack.cooldown < 0.0 ) ) ) {
@@ -560,14 +560,14 @@ void creatures_content_transaction::impl::validate_entities(
                                           "' has an invalid quality" );
             }
         }
-        for( const cata::lua_platform::mutation_armor_definition_data &armor : definition.armor ) {
+        for( const mutation_armor_definition_data &armor : definition.armor ) {
             if( !body_exists( armor.bodypart ) || !damage_exists( armor.damage_type ) ||
                 !std::isfinite( armor.amount ) ) {
                 throw std::runtime_error( "mutation '" + definition.id +
                                           "' has invalid armor" );
             }
         }
-        for( const cata::lua_platform::mutation_attack_definition_data &attack : definition.attacks ) {
+        for( const mutation_attack_definition_data &attack : definition.attacks ) {
             for( const std::string &id : attack.required_mutations ) {
                 if( !mutation_exists( id ) ) {
                     throw std::runtime_error( "mutation '" + definition.id +
@@ -580,13 +580,13 @@ void creatures_content_transaction::impl::validate_entities(
                                               "' has unknown attack blocker" );
                 }
             }
-            for( const cata::lua_platform::mutation_damage_definition_data &damage : attack.base_damage ) {
+            for( const mutation_damage_definition_data &damage : attack.base_damage ) {
                 if( !damage_exists( damage.damage_type ) ) {
                     throw std::runtime_error( "mutation '" + definition.id +
                                               "' has unknown attack damage type" );
                 }
             }
-            for( const cata::lua_platform::mutation_damage_definition_data &damage : attack.strength_damage ) {
+            for( const mutation_damage_definition_data &damage : attack.strength_damage ) {
                 if( !damage_exists( damage.damage_type ) ) {
                     throw std::runtime_error( "mutation '" + definition.id +
                                               "' has unknown strength damage type" );
@@ -594,7 +594,7 @@ void creatures_content_transaction::impl::validate_entities(
             }
         }
         for( const auto &group : definition.reflex_triggers ) {
-            for( const cata::lua_platform::mutation_reflex_definition_data &trigger : group ) {
+            for( const mutation_reflex_definition_data &trigger : group ) {
                 if( !trigger.handler.empty() && owner_runtime.handlers.count( trigger.handler ) == 0 ) {
                     throw std::runtime_error( "mutation '" + definition.id +
                                               "' references missing reflex handler" );
@@ -602,8 +602,6 @@ void creatures_content_transaction::impl::validate_entities(
             }
         }
     }
-    error.clear();
-    return true;
 }
 
 } // namespace cata::lua_platform
