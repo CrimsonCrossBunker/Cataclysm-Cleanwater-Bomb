@@ -1,0 +1,254 @@
+#include <cassert>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/arch_layer.h"
+#include "protocol/commands.h"
+#include "protocol/handles.h"
+#include "protocol/play_commands.h"
+#include "protocol/ui_model.h"
+#include "protocol/zeus_commands.h"
+#include "sim/creatures/ai_orders.h"
+#include "sim/creatures/dialogue_ops.h"
+#include "sim/vehicles/vehicle_ops.h"
+
+namespace
+{
+
+class mock_dialogue_world final : public ccb::sim::creatures::dialogue_world_iface
+{
+    public:
+        void set_next_view( std::optional<ccb::protocol::dialogue_view_model> view ) {
+            next_view_ = std::move( view );
+        }
+
+        void set_error( std::string error ) {
+            error_ = std::move( error );
+        }
+
+        std::optional<ccb::protocol::dialogue_view_model> advance_dialogue(
+            const ccb::protocol::actor_handle actor,
+            const std::uint64_t session_id,
+            const int response_index,
+            std::string &out_error ) override {
+            last_actor_ = actor;
+            last_session_id_ = session_id;
+            last_response_index_ = response_index;
+            ++calls_;
+            if( !error_.empty() ) {
+                out_error = error_;
+                return std::nullopt;
+            }
+            return next_view_;
+        }
+
+        ccb::protocol::actor_handle last_actor() const noexcept {
+            return last_actor_;
+        }
+
+        std::uint64_t last_session_id() const noexcept {
+            return last_session_id_;
+        }
+
+        int last_response_index() const noexcept {
+            return last_response_index_;
+        }
+
+        int calls() const noexcept {
+            return calls_;
+        }
+
+    private:
+        std::optional<ccb::protocol::dialogue_view_model> next_view_;
+        std::string error_;
+        ccb::protocol::actor_handle last_actor_;
+        std::uint64_t last_session_id_ = 0;
+        int last_response_index_ = -1;
+        int calls_ = 0;
+};
+
+void test_ai_order_registry()
+{
+    using ccb::protocol::ai_order_kind;
+    using ccb::protocol::entity_handle;
+    using ccb::protocol::entity_kind;
+    using ccb::protocol::world_coord;
+    using ccb::sim::creatures::ai_order_entry;
+    using ccb::sim::creatures::ai_order_registry;
+
+    ai_order_registry registry;
+    assert( registry.size() == std::size_t{ 0 } );
+    assert( registry.list_orders().empty() );
+
+    const entity_handle invalid_entity{};
+    registry.set_order( ai_order_entry{
+        invalid_entity, ai_order_kind::patrol, world_coord{ 1, 2, 0 }, 4, "bandits"
+    } );
+    assert( registry.size() == std::size_t{ 0 } );
+    assert( !registry.get_order( invalid_entity ).has_value() );
+    assert( !registry.clear_order( invalid_entity ) );
+
+    const entity_handle char_2{ entity_kind::character, 20, 1 };
+    const entity_handle mon_1_gen2{ entity_kind::monster, 10, 2 };
+    const entity_handle mon_1_gen1{ entity_kind::monster, 10, 1 };
+
+    registry.set_order( ai_order_entry{
+        char_2, ai_order_kind::guard_area, world_coord{ 5, 6, 0 }, 8, "your_followers"
+    } );
+    registry.set_order( ai_order_entry{
+        mon_1_gen2, ai_order_kind::attack_target, world_coord{ 9, 9, 0 }, 3, "zombie"
+    } );
+    registry.set_order( ai_order_entry{
+        mon_1_gen1, ai_order_kind::move_to, world_coord{ 1, 1, 0 }, 2, "zombie"
+    } );
+    assert( registry.size() == std::size_t{ 3 } );
+
+    // Deterministic ordering by (kind, id, generation):
+    // character(1) < monster(2), then gen 1 < gen 2.
+    const std::vector<ai_order_entry> ordered = registry.list_orders();
+    assert( ordered.size() == std::size_t{ 3 } );
+    assert( ordered[0].entity == char_2 );
+    assert( ordered[1].entity == mon_1_gen1 );
+    assert( ordered[2].entity == mon_1_gen2 );
+
+    // Overwrite existing entry.
+    registry.set_order( ai_order_entry{
+        mon_1_gen1, ai_order_kind::patrol, world_coord{ 7, 8, 1 }, 10, "free_merchants"
+    } );
+    assert( registry.size() == std::size_t{ 3 } );
+    const std::optional<ai_order_entry> updated = registry.get_order( mon_1_gen1 );
+    assert( updated.has_value() );
+    assert( updated->order == ai_order_kind::patrol );
+    assert( updated->destination == ( world_coord{ 7, 8, 1 } ) );
+    assert( updated->radius == 10 );
+    assert( updated->faction_id == "free_merchants" );
+
+    assert( registry.clear_order( mon_1_gen1 ) );
+    assert( !registry.clear_order( mon_1_gen1 ) );
+    assert( registry.size() == std::size_t{ 2 } );
+    assert( !registry.get_order( mon_1_gen1 ).has_value() );
+}
+
+void test_dialogue_ops()
+{
+    using ccb::core::status_code;
+    using ccb::protocol::actor_handle;
+    using ccb::protocol::command_authority;
+    using ccb::protocol::dialogue_response_view;
+    using ccb::protocol::dialogue_select_cmd;
+    using ccb::protocol::dialogue_view_model;
+    using ccb::protocol::move_rel_cmd;
+    using ccb::protocol::play_command_envelope;
+    using ccb::sim::creatures::dialogue_op_result;
+    using ccb::sim::creatures::execute_dialogue_command;
+
+    mock_dialogue_world world;
+    const actor_handle valid_actor{ 42 };
+
+    const dialogue_op_result bad_actor = execute_dialogue_command(
+            play_command_envelope{ 1, actor_handle{}, command_authority::player, dialogue_select_cmd{ 7, 0 } },
+            world );
+    assert( !bad_actor.status.ok() );
+    assert( bad_actor.status.code == status_code::invalid_argument );
+    assert( !bad_actor.view.has_value() );
+    assert( world.calls() == 0 );
+
+    const dialogue_op_result wrong_payload = execute_dialogue_command(
+            play_command_envelope{ 2, valid_actor, command_authority::player, move_rel_cmd{ 1, 0, 0 } },
+            world );
+    assert( !wrong_payload.status.ok() );
+    assert( wrong_payload.status.code == status_code::unsupported );
+    assert( world.calls() == 0 );
+
+    const dialogue_op_result zero_session = execute_dialogue_command(
+            play_command_envelope{ 3, valid_actor, command_authority::player, dialogue_select_cmd{ 0, 0 } },
+            world );
+    assert( !zero_session.status.ok() );
+    assert( zero_session.status.code == status_code::invalid_argument );
+    assert( world.calls() == 0 );
+
+    const dialogue_op_result neg_response = execute_dialogue_command(
+            play_command_envelope{ 4, valid_actor, command_authority::player, dialogue_select_cmd{ 7, -1 } },
+            world );
+    assert( !neg_response.status.ok() );
+    assert( neg_response.status.code == status_code::invalid_argument );
+    assert( world.calls() == 0 );
+
+    world.set_next_view( dialogue_view_model{
+        7,
+        "Refugee Guard",
+        "Keep moving.",
+        { dialogue_response_view{ 0, "Understood.", true } }
+    } );
+    const dialogue_op_result next_res = execute_dialogue_command(
+                                            play_command_envelope{ 5, valid_actor, command_authority::player, dialogue_select_cmd{ 7, 1 } },
+                                            world );
+    assert( next_res.status.ok() );
+    assert( next_res.view.has_value() );
+    assert( next_res.view->speaker_name == "Refugee Guard" );
+    assert( world.calls() == 1 );
+    assert( world.last_actor() == valid_actor );
+    assert( world.last_session_id() == 7 );
+    assert( world.last_response_index() == 1 );
+
+    // Cleanly ended dialogue returns success with empty view.
+    world.set_next_view( std::nullopt );
+    const dialogue_op_result end_res = execute_dialogue_command(
+                                           play_command_envelope{ 6, valid_actor, command_authority::player, dialogue_select_cmd{ 7, 0 } },
+                                           world );
+    assert( end_res.status.ok() );
+    assert( !end_res.view.has_value() );
+    assert( world.calls() == 2 );
+
+    world.set_error( "Dialogue session expired" );
+    const dialogue_op_result err_res = execute_dialogue_command(
+                                           play_command_envelope{ 7, valid_actor, command_authority::player, dialogue_select_cmd{ 7, 0 } },
+                                           world );
+    assert( !err_res.status.ok() );
+    assert( err_res.status.code == status_code::precondition_failed );
+    assert( err_res.status.message == "Dialogue session expired" );
+    assert( !err_res.view.has_value() );
+}
+
+void test_vehicle_ops()
+{
+    using ccb::core::status_code;
+    using ccb::sim::vehicles::validate_vehicle_command;
+    using ccb::sim::vehicles::vehicle_command_spec;
+
+    assert( !validate_vehicle_command( vehicle_command_spec{} ).ok() );
+    assert( validate_vehicle_command( vehicle_command_spec{} ).code ==
+            status_code::invalid_argument );
+
+    const vehicle_command_spec valid_drive{ "Armored Van", 2500, -15, true };
+    assert( validate_vehicle_command( valid_drive ).ok() );
+
+    const vehicle_command_spec valid_stop{ "Bicycle", 0, 0, false };
+    assert( validate_vehicle_command( valid_stop ).ok() );
+
+    const vehicle_command_spec bad_vel_high{ "Jet Cart", 50001, 0, false };
+    assert( validate_vehicle_command( bad_vel_high ).code == status_code::invalid_argument );
+
+    const vehicle_command_spec bad_vel_low{ "Jet Cart", -20001, 0, false };
+    assert( validate_vehicle_command( bad_vel_low ).code == status_code::invalid_argument );
+
+    const vehicle_command_spec bad_turn_high{ "Buggy", 500, 181, false };
+    assert( validate_vehicle_command( bad_turn_high ).code == status_code::invalid_argument );
+
+    const vehicle_command_spec bad_turn_low{ "Buggy", 500, -181, false };
+    assert( validate_vehicle_command( bad_turn_low ).code == status_code::invalid_argument );
+}
+
+} // namespace
+
+int main()
+{
+    test_ai_order_registry();
+    test_dialogue_ops();
+    test_vehicle_ops();
+    return 0;
+}

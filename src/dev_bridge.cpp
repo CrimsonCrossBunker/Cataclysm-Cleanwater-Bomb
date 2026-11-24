@@ -61,6 +61,10 @@
 #include "point.h"
 #include "protocol/commands.h"
 #include "protocol/handles.h"
+#include "protocol/play_commands.h"
+#include "protocol/world_view.h"
+#include "session/command_router.h"
+#include "session/live_play_adapters.h"
 #include "session/live_world_adapter.h"
 #include "type_id.h"
 #include "ui_manager.h"
@@ -1012,6 +1016,172 @@ std::string handle_controller( const JsonObject &params )
     return os.str();
 }
 
+const char *status_code_name( const ccb::core::status_code code )
+{
+    switch( code ) {
+        case ccb::core::status_code::ok:
+            return "ok";
+        case ccb::core::status_code::invalid_argument:
+            return "invalid_argument";
+        case ccb::core::status_code::precondition_failed:
+            return "precondition_failed";
+        case ccb::core::status_code::unauthorized:
+            return "unauthorized";
+        case ccb::core::status_code::not_found:
+            return "not_found";
+        case ccb::core::status_code::unsupported:
+            return "unsupported";
+    }
+    return "unknown";
+}
+
+const char *world_event_kind_name( const ccb::protocol::world_event_kind kind )
+{
+    switch( kind ) {
+        case ccb::protocol::world_event_kind::entity_moved:
+            return "entity_moved";
+        case ccb::protocol::world_event_kind::melee_strike:
+            return "melee_strike";
+        case ccb::protocol::world_event_kind::projectile_fired:
+            return "projectile_fired";
+        case ccb::protocol::world_event_kind::entity_damaged:
+            return "entity_damaged";
+        case ccb::protocol::world_event_kind::entity_died:
+            return "entity_died";
+        case ccb::protocol::world_event_kind::tile_changed:
+            return "tile_changed";
+        case ccb::protocol::world_event_kind::sound_emitted:
+            return "sound_emitted";
+        case ccb::protocol::world_event_kind::vfx_triggered:
+            return "vfx_triggered";
+        case ccb::protocol::world_event_kind::prompt_opened:
+            return "prompt_opened";
+        case ccb::protocol::world_event_kind::controller_changed:
+            return "controller_changed";
+    }
+    return "unknown";
+}
+
+ccb::protocol::world_coord resolve_play_coord( const JsonObject &params, const char *sub_key,
+        const ccb::protocol::world_coord &base )
+{
+    if( params.has_object( sub_key ) ) {
+        const JsonObject sub = params.get_object( sub_key );
+        sub.allow_omitted_members();
+        return resolve_target_coord( sub, base );
+    }
+    return resolve_target_coord( params, base );
+}
+
+void write_world_event( JsonOut &js, const ccb::protocol::world_event &ev )
+{
+    js.start_object();
+    js.member( "seq", ev.seq );
+    js.member( "kind", world_event_kind_name( ev.kind ) );
+    write_world_coord( js, "from_pos", ev.from_pos );
+    write_world_coord( js, "to_pos", ev.to_pos );
+    js.member( "magnitude", ev.magnitude );
+    js.member( "tag", ev.tag );
+    js.member( "text", ev.text );
+    js.end_object();
+}
+
+std::string handle_play_command( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "play_command requires an active in-world game session" );
+    }
+    const std::string action = params.get_string( "action", "" );
+    if( action.empty() ) {
+        throw std::runtime_error( "play_command requires non-empty 'action'" );
+    }
+
+    ccb::session::live_world_adapter world;
+    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
+    ccb::session::sync_active_controller_with_world( world );
+
+    ccb::protocol::play_command_envelope env;
+    env.sequence = ctrl.state().last_sequence() + 1;
+    env.authority = ccb::protocol::command_authority::dev_mcp;
+    if( params.has_member( "actor_id" ) ) {
+        if( !params.has_int( "actor_id" ) ) {
+            throw std::runtime_error( "play_command 'actor_id' must be an integer" );
+        }
+        env.actor = ccb::protocol::actor_handle{ params.get_int64( "actor_id" ) };
+    } else if( ctrl.state().attached_actor().is_valid() ) {
+        env.actor = ctrl.state().attached_actor();
+    } else {
+        env.actor = ctrl.primary_actor();
+    }
+
+    const ccb::protocol::world_coord base_pos =
+        world.actor_position( env.actor ).value_or( ctrl.effective_view_center( world ) );
+
+    if( action == "move_rel" ) {
+        env.payload = ccb::protocol::move_rel_cmd{
+            params.get_int( "dx", 0 ),
+            params.get_int( "dy", 0 ),
+            params.get_int( "dz", 0 )
+        };
+    } else if( action == "interact_tile" ) {
+        env.payload = ccb::protocol::interact_tile_cmd{
+            resolve_play_coord( params, "target", base_pos )
+        };
+    } else if( action == "pickup_items" ) {
+        env.payload = ccb::protocol::pickup_items_cmd{
+            resolve_play_coord( params, "source", base_pos ),
+            params.get_string( "item_id", "" ),
+            params.get_int( "count", 1 )
+        };
+    } else if( action == "drop_item" ) {
+        env.payload = ccb::protocol::drop_item_cmd{
+            params.get_string( "item_id", "" ),
+            params.get_int( "count", 1 )
+        };
+    } else if( action == "wear_item" ) {
+        env.payload = ccb::protocol::wear_item_cmd{
+            params.get_string( "item_id", "" ),
+            params.get_bool( "wear", true )
+        };
+    } else if( action == "wield_item" ) {
+        env.payload = ccb::protocol::wield_item_cmd{
+            params.get_string( "item_id", "" )
+        };
+    } else if( action == "melee_attack" ) {
+        env.payload = ccb::protocol::melee_attack_cmd{
+            resolve_play_coord( params, "target", base_pos ),
+            params.get_string( "technique_id", "" )
+        };
+    } else {
+        throw std::runtime_error( "Unknown play_command action: " + action );
+    }
+
+    const ccb::session::dispatch_result res = ccb::session::dispatch_live_play( env, ctrl.prompts() );
+    if( !res.status.ok() && res.prompt_id == 0 ) {
+        throw std::runtime_error( res.status.message.empty()
+                                  ? "play_command failed"
+                                  : res.status.message );
+    }
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", res.status.ok() );
+    js.member( "action", action );
+    js.member( "actor_id", env.actor.value );
+    js.member( "status_code", status_code_name( res.status.code ) );
+    js.member( "message", res.status.message );
+    js.member( "prompt_id", res.prompt_id );
+    js.member( "events" );
+    js.start_array();
+    for( const ccb::protocol::world_event &ev : res.events ) {
+        write_world_event( js, ev );
+    }
+    js.end_array();
+    js.end_object();
+    return os.str();
+}
+
 void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
 {
     try {
@@ -1078,6 +1248,8 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
             result_json = handle_debug_action( params );
         } else if( cmd->method == "controller" ) {
             result_json = handle_controller( params );
+        } else if( cmd->method == "play_command" ) {
+            result_json = handle_play_command( params );
         } else {
             cmd->response_promise.set_value(
                 json_rpc_error( cmd->rpc_id_json, -32601, "Unknown method: " + cmd->method ) );

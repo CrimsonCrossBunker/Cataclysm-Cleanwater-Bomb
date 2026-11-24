@@ -74,6 +74,27 @@ class MockDevBridgeServer:
                             "view_radius": params.get("view_radius", 24),
                             "pending_prompts": [],
                         }
+                    elif method == "play_command":
+                        action = params.get("action", "")
+                        res = {
+                            "ok": True,
+                            "action": action,
+                            "actor_id": params.get("actor_id", 1),
+                            "status_code": "ok",
+                            "message": "",
+                            "prompt_id": 0,
+                            "events": [
+                                {
+                                    "seq": 1,
+                                    "kind": "entity_moved",
+                                    "from_pos": {"x": 10, "y": 20, "z": 0},
+                                    "to_pos": {"x": 11, "y": 20, "z": 0},
+                                    "magnitude": 0,
+                                    "tag": action,
+                                    "text": "",
+                                }
+                            ],
+                        }
                     else:
                         res = {"ok": True, "method": method}
                     resp = {"jsonrpc": "2.0", "id": req.get("id"), "result": res}
@@ -135,7 +156,8 @@ class DevMcpServerTests(unittest.TestCase):
                 self.assertIn("ccb_eval_lua", names)
                 self.assertIn("ccb_send_keys", names)
                 self.assertIn("ccb_controller", names)
-                self.assertEqual(len(names), 12)
+                self.assertIn("ccb_play_command", names)
+                self.assertEqual(len(names), 13)
 
                 conn = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "ccb_connect", "arguments": {"info_path": str(info_path)}}})
                 self.assertFalse(conn["result"]["isError"])
@@ -152,6 +174,11 @@ class DevMcpServerTests(unittest.TestCase):
                 self.assertFalse(ctrl["result"]["isError"])
                 self.assertEqual(ctrl["result"]["structuredContent"]["mode"], "zeus_observer")
                 self.assertEqual(ctrl["result"]["structuredContent"]["view_radius"], 30)
+
+                play = rpc({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "ccb_play_command", "arguments": {"action": "move_rel", "dx": 1, "dy": 0}}})
+                self.assertFalse(play["result"]["isError"])
+                self.assertTrue(play["result"]["structuredContent"]["ok"])
+                self.assertEqual(play["result"]["structuredContent"]["events"][0]["kind"], "entity_moved")
 
                 proc.stdin.close()
                 rc = proc.wait(timeout=5.0)
