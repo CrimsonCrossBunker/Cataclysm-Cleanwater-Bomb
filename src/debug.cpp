@@ -34,6 +34,7 @@
 #include "cata_utility.h"
 #include "color.h"
 #include "cursesdef.h"
+#include "dev_bridge.h"
 #include "filesystem.h"
 #include "get_version.h"
 #include "input.h"
@@ -630,6 +631,7 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
         } else {
             rep_folder.increment_count();
         }
+        dev_bridge::record_debugmsg( filename, line, funcname, contextual_text );
     }
 
     if( test_mode ) {
@@ -649,6 +651,9 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
     }
 #endif //
     if( get_option<bool>( "NO_ERROR_POPUP" ) ) {
+        return;
+    }
+    if( dev_bridge::suppress_error_popups() ) {
         return;
     }
 
