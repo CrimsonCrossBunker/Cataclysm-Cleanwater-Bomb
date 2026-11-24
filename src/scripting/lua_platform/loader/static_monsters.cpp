@@ -433,8 +433,6 @@ void write_static_monster_stat_changes( native_flex_writer &json, const sol::tab
     write_item_damage( json, change, "melee_damage", "melee_damage" );
 }
 
-void write_inline_monster_weakpoints( native_flex_writer &json, const sol::table &options );
-
 void write_static_monster_inheritance( native_flex_writer &json, const sol::table &inheritance )
 {
     if( const auto add = inheritance.get<sol::optional<sol::table>>( "add" ) ) {

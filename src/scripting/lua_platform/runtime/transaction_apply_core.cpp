@@ -362,8 +362,7 @@ void content_transaction::impl::apply_core( std::string &error )
     apply_character_phase( character_content_apply_phase::mission_definition, error );
     if( !creatures.apply_phase(
             creatures_content_apply_phase::mutation, error ) ) {
-        rollback();
-        return false;
+        throw std::runtime_error( error );
     }
     apply_character_phase( character_content_apply_phase::profession_item, error );
 
