@@ -353,8 +353,7 @@ for( const item_group_entry_definition_data &group_entry : entries )
         visit_item_group( id );
     }
 
-    const auto defines_explosion_light = [&context, &ctx_defines,
-    check_engine_state]( const std::string & id ) {
+    const auto defines_explosion_light = [&context, check_engine_state]( const std::string & id ) {
         return !check_engine_state || id.empty() ||
                ctx_defines( context.defines_explosion_light, id ) ||
                explosion_light_str_id( id ).is_valid();

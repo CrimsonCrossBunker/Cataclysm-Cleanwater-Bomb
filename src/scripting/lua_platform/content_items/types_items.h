@@ -158,7 +158,7 @@ struct quality_level {
 
 
 quality_level read_item_quality( const std::string &id, std::int64_t level,
-                                 const sol::optional<sol::table> &options );
+                                 double speed );
 
 struct item_numeric_adjustment {
     std::optional<double> factor;

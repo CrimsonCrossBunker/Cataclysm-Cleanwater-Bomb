@@ -467,7 +467,7 @@ batch_savings::logistic recipe_batch_discount( double max_percent, std::int64_t 
 requirement_data make_recipe_requirements(
     const std::vector<std::vector<component_requirement>> &tool_groups,
     const std::vector<std::vector<quality_requirement_definition>> &quality_groups,
-    const std::vector<std::vector<component_requirement>> &component_groups = {} )
+    const std::vector<std::vector<component_requirement>> &component_groups )
 {
     requirement_data::alter_item_comp_vector components;
     for( const std::vector<component_requirement> &group : component_groups ) {

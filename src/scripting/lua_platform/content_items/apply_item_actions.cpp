@@ -2,11 +2,11 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-namespace cata::lua_platform::items_detail
+namespace cata::lua_platform
 {
 
-void apply_item_actions( const std::string &owner, const item_definition_data &definition,
-                         itype &native )
+void items_content_transaction::impl::apply_item_actions(
+    const item_definition_data &definition, itype &native ) const
 {
     itype *const native_ptr = &native;
     if( definition.clear_melee_damage ) {
@@ -251,6 +251,6 @@ void apply_item_actions( const std::string &owner, const item_definition_data &d
     }
 }
 
-} // namespace cata::lua_platform::items_detail
+} // namespace cata::lua_platform
 
 #endif // CATA_ENABLE_LUA_PLATFORM

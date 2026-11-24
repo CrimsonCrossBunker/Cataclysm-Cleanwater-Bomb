@@ -313,7 +313,7 @@ void items_content_transaction::impl::validate_foundations(
                                           "' has an invalid vitamin amount" );
             }
         }
-        const auto known_item = [&state.declared_item_ids, check_engine_state]( const std::string & id ) {
+        const auto known_item = [&state, check_engine_state]( const std::string & id ) {
             return !check_engine_state || id.empty() || state.declared_item_ids.count( id ) != 0 ||
                    item::type_is_defined( itype_id( id ) );
         };

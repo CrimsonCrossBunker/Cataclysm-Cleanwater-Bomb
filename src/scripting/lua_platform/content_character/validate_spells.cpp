@@ -15,28 +15,28 @@ void character_content_transaction::impl::validate_spells_and_missions(
     };
     static_cast<void>( &validate_op );
     const auto *pimpl_ = this;
-    const auto staged_requirement = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_requirement = [&index]( const std::string_view id ) {
         return index_defines( index.defines_requirement, id );
     };
     const auto staged_magic_type = [pimpl_]( const std::string_view id ) {
         return registration_id_exists( pimpl_->magic_types, id );
     };
-    const auto staged_explosion_light = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_explosion_light = [&index]( const std::string_view id ) {
         return index_defines( index.defines_explosion_light, id );
     };
-    const auto staged_field = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_field = [&index]( const std::string_view id ) {
         return index_defines( index.defines_field_type, id );
     };
-    const auto staged_species = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_species = [&index]( const std::string_view id ) {
         return index_defines( index.defines_species, id );
     };
-    const auto staged_monster_for_spell = [&index_defines, &index]( const std::string_view id ) {
+    const auto staged_monster_for_spell = [&index]( const std::string_view id ) {
         return index_defines( index.defines_monster, id );
     };
     const auto staged_spell_id = [pimpl_]( const std::string_view id ) {
         return registration_id_exists( pimpl_->spells, id );
     };
-    const auto staged_item_group_for_mission = [&index_defines, &index](
+    const auto staged_item_group_for_mission = [&index](
     const std::string_view id ) {
         return index_defines( index.defines_item_group, id );
     };
