@@ -9,8 +9,8 @@
     "src/input_popup.cpp"
   ],
   "totals": {
-    "legacy_calls": 271,
-    "headless_guards": 267
+    "legacy_calls": 232,
+    "headless_guards": 354
   },
   "files": {
     "src/activities/p1_aim_ranged.cpp": {
@@ -178,16 +178,16 @@
       "min_headless_guards": 5
     },
     "src/game.cpp": {
-      "max_legacy_calls": 55,
-      "min_headless_guards": 0
+      "max_legacy_calls": 16,
+      "min_headless_guards": 33
     },
     "src/handle_action.cpp": {
       "max_legacy_calls": 18,
-      "min_headless_guards": 0
+      "min_headless_guards": 29
     },
     "src/item_contents.cpp": {
       "max_legacy_calls": 28,
-      "min_headless_guards": 0
+      "min_headless_guards": 25
     },
     "src/iuse.cpp": {
       "max_legacy_calls": 57,
