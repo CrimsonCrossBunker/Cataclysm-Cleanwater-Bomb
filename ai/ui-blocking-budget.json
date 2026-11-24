@@ -10,7 +10,7 @@
   ],
   "totals": {
     "legacy_calls": 307,
-    "headless_guards": 0
+    "headless_guards": 69
   },
   "files": {
     "src/activities/p1_aim_ranged.cpp": {
@@ -27,19 +27,19 @@
     },
     "src/activities/p1_consume_sleep_unload.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/activities/p1_craft.cpp": {
       "max_legacy_calls": 2,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/activities/p1_drop_stash_farm.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 1
     },
     "src/activities/p1_ebook_atm.cpp": {
       "max_legacy_calls": 2,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/activities/p1_efile.cpp": {
       "max_legacy_calls": 0,
@@ -47,7 +47,7 @@
     },
     "src/activities/p1_fish_target.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/activities/p1_gates_tiles_safe.cpp": {
       "max_legacy_calls": 0,
@@ -59,7 +59,7 @@
     },
     "src/activities/p1_insert_item.cpp": {
       "max_legacy_calls": 2,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/activities/p1_locks_cutting.cpp": {
       "max_legacy_calls": 0,
@@ -75,7 +75,7 @@
     },
     "src/activities/p1_reload.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/activities/p1_robot_furn.cpp": {
       "max_legacy_calls": 0,
@@ -87,7 +87,7 @@
     },
     "src/activities/p1_workout.cpp": {
       "max_legacy_calls": 4,
-      "min_headless_guards": 0
+      "min_headless_guards": 8
     },
     "src/activities/p1_zone_multi.cpp": {
       "max_legacy_calls": 0,
@@ -95,7 +95,7 @@
     },
     "src/activities/p2_butcher_pulp.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 1
     },
     "src/activities/p2_construction_mine.cpp": {
       "max_legacy_calls": 0,
@@ -107,11 +107,11 @@
     },
     "src/activities/p2_equipment_mods.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/activities/p2_farming_forage.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/activities/p2_fire_heat.cpp": {
       "max_legacy_calls": 0,
@@ -163,11 +163,11 @@
     },
     "src/avatar.cpp": {
       "max_legacy_calls": 8,
-      "min_headless_guards": 0
+      "min_headless_guards": 12
     },
     "src/character.cpp": {
       "max_legacy_calls": 4,
-      "min_headless_guards": 0
+      "min_headless_guards": 7
     },
     "src/crafting.cpp": {
       "max_legacy_calls": 17,
@@ -175,7 +175,7 @@
     },
     "src/do_turn.cpp": {
       "max_legacy_calls": 4,
-      "min_headless_guards": 0
+      "min_headless_guards": 5
     },
     "src/game.cpp": {
       "max_legacy_calls": 55,
@@ -199,11 +199,11 @@
     },
     "src/map.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/melee.cpp": {
       "max_legacy_calls": 2,
-      "min_headless_guards": 0
+      "min_headless_guards": 3
     },
     "src/npctalk.cpp": {
       "max_legacy_calls": 31,
@@ -215,19 +215,19 @@
     },
     "src/pickup.cpp": {
       "max_legacy_calls": 2,
-      "min_headless_guards": 0
+      "min_headless_guards": 4
     },
     "src/player_activity.cpp": {
       "max_legacy_calls": 1,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     },
     "src/ranged.cpp": {
       "max_legacy_calls": 5,
-      "min_headless_guards": 0
+      "min_headless_guards": 6
     },
     "src/vehicle.cpp": {
       "max_legacy_calls": 2,
-      "min_headless_guards": 0
+      "min_headless_guards": 2
     }
   }
 }
