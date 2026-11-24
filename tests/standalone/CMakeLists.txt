@@ -68,3 +68,34 @@ add_executable(session_controller_test
     "${CCB_ROOT}/src/sim/control/controller_state.cpp")
 target_include_directories(session_controller_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME session_controller COMMAND session_controller_test)
+
+add_executable(sim_items_test
+    sim_items_test.cpp
+    "${CCB_ROOT}/src/sim/items/item_ops.cpp"
+    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp")
+target_include_directories(sim_items_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME sim_items COMMAND sim_items_test)
+
+add_executable(sim_combat_test
+    sim_combat_test.cpp
+    "${CCB_ROOT}/src/sim/combat/combat_ops.cpp"
+    "${CCB_ROOT}/src/sim/creatures/body/creature_body_port.cpp")
+target_include_directories(sim_combat_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME sim_combat COMMAND sim_combat_test)
+
+add_executable(sim_world_act_test
+    sim_world_act_test.cpp
+    "${CCB_ROOT}/src/sim/map/tile_ops.cpp"
+    "${CCB_ROOT}/src/sim/activities/activity_policy.cpp"
+    "${CCB_ROOT}/src/sim/crafting/craft_ops.cpp"
+    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp")
+target_include_directories(sim_world_act_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME sim_world_act COMMAND sim_world_act_test)
+
+add_executable(sim_creatures_test
+    sim_creatures_test.cpp
+    "${CCB_ROOT}/src/sim/creatures/ai_orders.cpp"
+    "${CCB_ROOT}/src/sim/creatures/dialogue_ops.cpp"
+    "${CCB_ROOT}/src/sim/vehicles/vehicle_ops.cpp")
+target_include_directories(sim_creatures_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME sim_creatures COMMAND sim_creatures_test)
