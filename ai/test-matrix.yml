@@ -65,6 +65,8 @@ entries:
       - src/core/
       - src/protocol/
       - src/sim/
+      - src/activities/
+      - src/scripting/
       - src/render3d.h
       - src/render3d.cpp
       - tools/agent/check_arch_boundaries.py
