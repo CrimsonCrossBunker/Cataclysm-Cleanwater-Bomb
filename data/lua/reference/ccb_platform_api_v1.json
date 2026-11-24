@@ -58753,7 +58753,7 @@
         "lua_name": "LocalizedText",
         "registration": {
           "installer": "platform_v1.install_mod_definition",
-          "line": 32,
+          "line": 33,
           "namespace": "ccb",
           "path": "src/lua_platform_loader.cpp"
         },
@@ -58935,7 +58935,7 @@
         "lua_name": "ModDefinition",
         "registration": {
           "installer": "platform_v1.install_mod_definition",
-          "line": 33,
+          "line": 34,
           "namespace": "ccb",
           "path": "src/lua_platform_loader.cpp"
         },
@@ -59957,7 +59957,7 @@
         "lua_name": "StaticDialogueAction",
         "registration": {
           "installer": "platform_v1.initialize_state",
-          "line": 195,
+          "line": 196,
           "namespace": "ccb",
           "path": "src/lua_platform_loader.cpp"
         },
@@ -59971,7 +59971,7 @@
         "lua_name": "StaticDialoguePredicate",
         "registration": {
           "installer": "platform_v1.initialize_state",
-          "line": 193,
+          "line": 194,
           "namespace": "ccb",
           "path": "src/lua_platform_loader.cpp"
         },
