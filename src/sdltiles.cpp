@@ -49,6 +49,7 @@
 #include "color_loader.h"
 #include "cursesport.h"
 #include "debug.h"
+#include "dev_bridge.h"
 #include "filesystem.h"
 #include "flag.h"
 #include "font_loader.h"
@@ -8150,6 +8151,30 @@ void input_manager::pump_events()
     previously_pressed_key = 0;
 }
 
+namespace dev_bridge
+{
+std::vector<std::string> capture_curses_screen_text()
+{
+    std::vector<std::string> lines;
+    const cata_cursesport::WINDOW *const w = catacurses::stdscr.get<cata_cursesport::WINDOW>();
+    if( w == nullptr ) {
+        return lines;
+    }
+    lines.reserve( w->line.size() );
+    for( const cata_cursesport::curseline &cl : w->line ) {
+        std::string row;
+        for( const cata_cursesport::cursecell &cell : cl.chars ) {
+            row += cell.ch.empty() ? " " : cell.ch;
+        }
+        while( !row.empty() && row.back() == ' ' ) {
+            row.pop_back();
+        }
+        lines.push_back( std::move( row ) );
+    }
+    return lines;
+}
+} // namespace dev_bridge
+
 // This is how we're actually going to handle input events, SDL getch
 // is simply a wrapper around this.
 #if !defined(EMSCRIPTEN)
@@ -8254,6 +8279,16 @@ input_event input_manager::get_input_event( const keyboard_mode preferred_keyboa
         previously_pressed_key = replayed.get_first_input();
         return replayed;
     }
+    if( dev_bridge::is_active() ) {
+        dev_bridge::on_wait_poll_boundary();
+        dev_bridge::pump_main_thread();
+        input_event injected;
+        if( dev_bridge::try_pop_injected_key( injected ) ) {
+            previously_pressed_key = injected.get_first_input();
+            input_replay::on_record( injected );
+            return injected;
+        }
+    }
 
 #if defined(EMSCRIPTEN)
     // emscripten must yield to the browser through Asyncify, which SDL_Delay does
@@ -8288,7 +8323,20 @@ input_event input_manager::get_input_event( const keyboard_mode preferred_keyboa
     if( inputdelay < 0 ) {
         CheckMessages();
         while( last_input.type == input_event_t::error ) {
-            WaitForEvent( input_wait_ms( std::nullopt ) );
+            if( dev_bridge::is_active() ) {
+                dev_bridge::on_wait_poll_boundary();
+                dev_bridge::pump_main_thread();
+                input_event injected;
+                if( dev_bridge::try_pop_injected_key( injected ) ) {
+                    previously_pressed_key = injected.get_first_input();
+                    input_replay::on_record( injected );
+                    return injected;
+                }
+            }
+            const std::optional<uint32_t> slice = dev_bridge::is_active()
+                                                  ? std::optional<uint32_t>( 25U )
+                                                  : std::nullopt;
+            WaitForEvent( input_wait_ms( slice ) );
             CheckMessages();
         }
     } else if( inputdelay > 0 ) {
@@ -8296,12 +8344,23 @@ input_event input_manager::get_input_event( const keyboard_mode preferred_keyboa
         const uint32_t timeout = static_cast<uint32_t>( inputdelay );
         CheckMessages();
         while( last_input.type == input_event_t::error ) {
+            if( dev_bridge::is_active() ) {
+                dev_bridge::on_wait_poll_boundary();
+                dev_bridge::pump_main_thread();
+                input_event injected;
+                if( dev_bridge::try_pop_injected_key( injected ) ) {
+                    previously_pressed_key = injected.get_first_input();
+                    input_replay::on_record( injected );
+                    return injected;
+                }
+            }
             const uint32_t left = ms_until_elapsed_reaches( starttime, GetTicks(), timeout );
             if( left == 0 ) {
                 last_input.type = input_event_t::timeout;
                 break;
             }
-            WaitForEvent( input_wait_ms( left ) );
+            const uint32_t wait_slice = dev_bridge::is_active() ? std::min<uint32_t>( left, 25U ) : left;
+            WaitForEvent( input_wait_ms( wait_slice ) );
             CheckMessages();
         }
     } else {
