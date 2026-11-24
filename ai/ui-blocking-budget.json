@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "require_global_hooks": true,
+  "global_entry_points": [
+    "src/output.cpp",
+    "src/popup.cpp",
+    "src/uilist.cpp",
+    "src/string_input_popup.cpp",
+    "src/input_popup.cpp"
+  ],
+  "totals": {
+    "legacy_calls": 307,
+    "headless_guards": 0
+  },
+  "files": {
+    "src/activities/p1_aim_ranged.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_autodrive_bash_hack.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_bionics_glide_pull.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_consume_sleep_unload.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_craft.cpp": {
+      "max_legacy_calls": 2,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_drop_stash_farm.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_ebook_atm.cpp": {
+      "max_legacy_calls": 2,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_efile.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_fish_target.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_gates_tiles_safe.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_hacksaw_bikerack.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_insert_item.cpp": {
+      "max_legacy_calls": 2,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_locks_cutting.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_move_pickup.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_read_study.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_reload.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_robot_furn.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_spells.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_workout.cpp": {
+      "max_legacy_calls": 4,
+      "min_headless_guards": 0
+    },
+    "src/activities/p1_zone_multi.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_butcher_pulp.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_construction_mine.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_disassemble_salvage.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_equipment_mods.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_farming_forage.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_fire_heat.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_medical.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_milk_shear_churn.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_mounts.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_social_leisure_wait.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_tools_breach.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_vehicle_fold_engines.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_vehicle_service.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_vehicle_work.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_zone_sort_core.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_zone_sort_transfer.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/p2_zone_unload.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/avatar.cpp": {
+      "max_legacy_calls": 8,
+      "min_headless_guards": 0
+    },
+    "src/character.cpp": {
+      "max_legacy_calls": 4,
+      "min_headless_guards": 0
+    },
+    "src/crafting.cpp": {
+      "max_legacy_calls": 17,
+      "min_headless_guards": 0
+    },
+    "src/do_turn.cpp": {
+      "max_legacy_calls": 4,
+      "min_headless_guards": 0
+    },
+    "src/game.cpp": {
+      "max_legacy_calls": 55,
+      "min_headless_guards": 0
+    },
+    "src/handle_action.cpp": {
+      "max_legacy_calls": 18,
+      "min_headless_guards": 0
+    },
+    "src/item_contents.cpp": {
+      "max_legacy_calls": 28,
+      "min_headless_guards": 0
+    },
+    "src/iuse.cpp": {
+      "max_legacy_calls": 58,
+      "min_headless_guards": 0
+    },
+    "src/iuse_actor.cpp": {
+      "max_legacy_calls": 25,
+      "min_headless_guards": 0
+    },
+    "src/map.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/melee.cpp": {
+      "max_legacy_calls": 2,
+      "min_headless_guards": 0
+    },
+    "src/npctalk.cpp": {
+      "max_legacy_calls": 31,
+      "min_headless_guards": 0
+    },
+    "src/npctalk_funcs.cpp": {
+      "max_legacy_calls": 29,
+      "min_headless_guards": 0
+    },
+    "src/pickup.cpp": {
+      "max_legacy_calls": 2,
+      "min_headless_guards": 0
+    },
+    "src/player_activity.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 0
+    },
+    "src/ranged.cpp": {
+      "max_legacy_calls": 5,
+      "min_headless_guards": 0
+    },
+    "src/vehicle.cpp": {
+      "max_legacy_calls": 2,
+      "min_headless_guards": 0
+    }
+  }
+}
