@@ -63,6 +63,28 @@ class ArchBoundariesTests(unittest.TestCase):
             report = check_repository(base)
             self.assertTrue(any("exceeds hard limit" in err for err in report.errors))
 
+    def test_activities_layer_enforces_line_limit_and_allows_legacy_includes(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_act_") as tmp:
+            base = Path(tmp)
+            write_fixture(base, "src/activities/ok.cpp", '#include "activity_actor.h"\n')
+            write_fixture(
+                base,
+                "src/legacy_frontends/big_legacy.cpp",
+                "// line\n" * (HARD_MAX_LINES + 1),
+            )
+            ok_report = check_repository(base)
+            self.assertEqual(ok_report.errors, [])
+
+            write_fixture(
+                base,
+                "src/activities/too_big.cpp",
+                "// line\n" * (HARD_MAX_LINES + 1),
+            )
+            bad_report = check_repository(base)
+            self.assertTrue(
+                any("src/activities/too_big.cpp" in err and "exceeds hard limit" in err for err in bad_report.errors)
+            )
+
     def test_frozen_render3d_caller_fails(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_3d_") as tmp:
             base = Path(tmp)

@@ -19,6 +19,7 @@ LAYER_RANKS: dict[str, int] = {
     "scripting": 3,
     "session": 3,
     "legacy_frontends": 4,
+    "activities": 4,
 }
 
 SOFT_TARGET_LINES = 800
