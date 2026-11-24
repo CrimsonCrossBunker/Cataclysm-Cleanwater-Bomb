@@ -2,6 +2,7 @@
 #include "session/live_dialogue_session.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <limits>
 #include <optional>
@@ -20,6 +21,8 @@
 #include "game.h"
 #include "item.h"
 #include "item_location.h"
+#include "itype.h"
+#include "lua_platform_runtime.h"
 #include "map.h"
 #include "map_selector.h"
 #include "mapdata.h"
@@ -426,16 +429,40 @@ class live_item_adapter final : public sim::items::item_world_iface
             if( !loc || !who->can_use( *loc ) ) {
                 return fail( err, err.empty() ? ( "Cannot use item: " + item_id ) : err );
             }
+            const bool has_lua = cata::lua_platform::has_platform_item_use_handler( loc->typeId().str() );
+            const bool has_native_use = loc->type->has_use() || loc->has_relic_activation();
+            const bool is_consumable = loc->is_medication() || loc->is_food();
+            if( !has_lua && !has_native_use && !is_consumable ) {
+                return fail( err, "Item has no non-interactive activation handler: " + item_id );
+            }
             map &here = get_map();
             tripoint_bub_ms pt = who->pos_bub( here );
+            bool has_explicit_coord = false;
             if( const auto *c = std::get_if<world_coord>( &target ) ) {
                 if( const tripoint_bub_ms tb = here.get_bub( tripoint_abs_ms( c->x, c->y, c->z ) );
                     here.inbounds( tb ) ) {
                     pt = tb;
+                    has_explicit_coord = true;
                 }
             }
-            return who->invoke_item( loc.get_item(), pt ) ||
-                   fail( err, "Item has no non-interactive activation handler: " + item_id );
+            const int moves_before = who->get_moves();
+            const std::uint64_t act_gen_before = who->activity.identity_generation();
+            const int charges_before = loc->count_by_charges() ? loc->charges : 1;
+            const auto ref = loc->get_safe_reference();
+            const auto execution_progressed = [&]( const bool destroyed ) -> bool {
+                item *ref_ptr = ref.get();
+                return destroyed || !ref_ptr || who->get_moves() != moves_before ||
+                who->activity.identity_generation() != act_gen_before ||
+                             ( ref_ptr->count_by_charges() && ref_ptr->charges != charges_before );
+            };
+            if( has_native_use || has_lua || has_explicit_coord ) {
+                const bool destroyed = who->invoke_item( loc.get_item(), pt );
+                return execution_progressed( destroyed ) ||
+                       fail( err, "Item activation did not execute or was cancelled: " + item_id );
+            }
+            who->use( loc );
+            return execution_progressed( false ) ||
+                   fail( err, "Item use did not execute or was cancelled: " + item_id );
         }
 };
 
