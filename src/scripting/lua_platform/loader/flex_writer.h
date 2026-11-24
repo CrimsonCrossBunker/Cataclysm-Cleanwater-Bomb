@@ -470,9 +470,7 @@ void write_static_tile_object( native_flex_writer &json, const sol::table &optio
 {
     if( const auto entry = options.get<sol::optional<sol::table>>( field ) ) {
         json.member( native );
-        json.start_object();
         write_fields( json, *entry );
-        json.end_object();
     }
 }
 
