@@ -1,0 +1,1258 @@
+#define ASIO_STANDALONE
+#include "dev_bridge.h"
+
+#include <asio.hpp>
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <fstream>
+#include <future>
+#include <iomanip>
+#include <list>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <random>
+#include <sstream>
+#include <string>
+#include <system_error>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#if defined(_WIN32)
+    #include <process.h>
+#else
+    #include <sys/stat.h>
+    #include <unistd.h>
+#endif
+
+#include "avatar.h"
+#include "calendar.h"
+#include "catacharset.h"
+#include "character.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "debug.h"
+#include "effect.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "get_version.h"
+#include "input.h"
+#include "item.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "lua_platform_loader.h"
+#include "map.h"
+#include "messages.h"
+#include "monster.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "overmapbuffer.h"
+#include "point.h"
+#include "type_id.h"
+#include "ui_manager.h"
+#include "units.h"
+#include "worldfactory.h"
+
+namespace
+{
+
+constexpr std::size_t max_rpc_line_bytes = 262144;
+constexpr std::size_t max_error_buffer = 512;
+
+struct buffered_debugmsg {
+    std::uint64_t seq = 0;
+    std::string file;
+    std::string line;
+    std::string func;
+    std::string text;
+};
+
+struct queued_command {
+    std::string method;
+    std::string params_json;
+    std::string rpc_id_json;
+    std::promise<std::string> response_promise;
+};
+
+struct key_settle_waiter {
+    std::atomic<bool> resolved{ false };
+    std::string rpc_id_json;
+    int keys_sent = 0;
+    std::chrono::steady_clock::time_point deadline;
+    std::promise<std::string> response_promise;
+};
+
+struct bridge_state {
+    std::atomic<bool> active{ false };
+    std::atomic<bool> suppress_popups{ true };
+    std::atomic<bool> in_world{ false };
+    std::atomic<bool> stop_requested{ false };
+
+    std::string bind_host;
+    std::uint16_t bound_port = 0;
+    std::string info_path;
+    std::string auth_token;
+
+    std::unique_ptr<asio::io_context> io_ctx;
+    std::unique_ptr<asio::ip::tcp::acceptor> acceptor;
+    std::thread io_thread;
+
+    std::mutex queue_mutex;
+    std::condition_variable queue_cv;
+    std::deque<std::shared_ptr<queued_command>> command_queue;
+    std::deque<input_event> injected_keys;
+    std::vector<std::shared_ptr<key_settle_waiter>> settle_waiters;
+
+    std::mutex error_mutex;
+    std::uint64_t next_error_seq = 1;
+    std::deque<buffered_debugmsg> errors;
+
+    std::atomic<bool> pumping_main_thread{ false };
+};
+
+bridge_state &state()
+{
+    static bridge_state s;
+    return s;
+}
+
+bool is_loopback_host( const std::string &host )
+{
+    return host == "127.0.0.1" || host == "localhost" || host == "::1";
+}
+
+std::string generate_random_token()
+{
+    std::random_device rd;
+    std::ostringstream oss;
+    oss << std::hex << std::setfill( '0' );
+    for( int i = 0; i < 4; ++i ) {
+        oss << std::setw( 8 ) << rd();
+    }
+    return oss.str();
+}
+
+long long current_pid()
+{
+#if defined(_WIN32)
+    return static_cast<long long>( ::_getpid() );
+#else
+    return static_cast<long long>( ::getpid() );
+#endif
+}
+
+std::string json_rpc_result( const std::string &id_json, const std::string &result_json )
+{
+    return "{\"jsonrpc\":\"2.0\",\"id\":" + id_json + ",\"result\":" + result_json + "}\n";
+}
+
+std::string json_rpc_error( const std::string &id_json, const int code, const std::string &message )
+{
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "code", code );
+    js.member( "message", message );
+    js.end_object();
+    return "{\"jsonrpc\":\"2.0\",\"id\":" + id_json + ",\"error\":" + os.str() + "}\n";
+}
+
+bool is_world_ready()
+{
+    return state().in_world.load( std::memory_order_acquire ) &&
+           g != nullptr &&
+           g->uquit == QUIT_NO &&
+           world_generator != nullptr &&
+           world_generator->active_world != nullptr;
+}
+
+void write_point_obj( JsonOut &js, const std::string &name, const tripoint_bub_ms &p )
+{
+    js.member( name );
+    js.start_object();
+    js.member( "x", p.x() );
+    js.member( "y", p.y() );
+    js.member( "z", p.z() );
+    js.end_object();
+}
+
+void write_point_obj( JsonOut &js, const std::string &name, const tripoint_abs_ms &p )
+{
+    js.member( name );
+    js.start_object();
+    js.member( "x", p.x() );
+    js.member( "y", p.y() );
+    js.member( "z", p.z() );
+    js.end_object();
+}
+
+void write_status_fields( JsonOut &js )
+{
+    const bool ready = is_world_ready();
+    js.member( "ok", true );
+    js.member( "pid", current_pid() );
+    js.member( "version", getVersionString() );
+    js.member( "in_world", ready );
+    js.member( "world_name",
+               ( world_generator != nullptr && world_generator->active_world != nullptr )
+               ? world_generator->active_world->world_name
+               : "" );
+    js.member( "ui_stack_depth", static_cast<int>( ui_adaptor::ui_stack_size() ) );
+    js.member( "turn", ready ? to_turn<int>( calendar::turn ) : 0 );
+    js.member( "mods", cata::lua_platform::loaded_mod_ids() );
+    js.member( "debug_error_count", static_cast<std::uint64_t>( debugmsg_count() ) );
+    {
+        std::scoped_lock<std::mutex> lock( state().error_mutex );
+        js.member( "unread_errors", static_cast<int>( state().errors.size() ) );
+    }
+    if( ready ) {
+        const avatar &you = get_avatar();
+        js.member( "player" );
+        js.start_object();
+        js.member( "name", you.name );
+        write_point_obj( js, "pos_bub", you.pos_bub() );
+        write_point_obj( js, "pos_abs", you.pos_abs() );
+        js.member( "hp_percentage", you.hp_percentage() );
+        js.member( "hp_cur", you.get_hp() );
+        js.member( "hp_max", you.get_hp_max() );
+        js.member( "stamina", you.get_stamina() );
+        js.member( "stamina_max", you.get_stamina_max() );
+        js.member( "focus", you.get_focus() );
+        js.member( "moves", you.get_moves() );
+        js.member( "in_vehicle", you.in_vehicle );
+        js.end_object();
+    }
+}
+
+void resolve_waiter( const std::shared_ptr<key_settle_waiter> &waiter,
+                     const bool settled,
+                     const bool timed_out )
+{
+    if( waiter->resolved.exchange( true, std::memory_order_acq_rel ) ) {
+        return;
+    }
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    write_status_fields( js );
+    js.member( "settled", settled );
+    js.member( "timed_out", timed_out );
+    js.member( "keys_sent", waiter->keys_sent );
+    js.end_object();
+    try {
+        waiter->response_promise.set_value( json_rpc_result( waiter->rpc_id_json, os.str() ) );
+    } catch( const std::future_error & ) {
+    }
+}
+
+bool append_key_token( const std::string &token, std::deque<input_event> &out, std::string &error )
+{
+    auto push_code = [&out]( const int code, std::string text = std::string() ) {
+        input_event ev( code, input_event_t::keyboard_char );
+        ev.text = std::move( text );
+        out.push_back( std::move( ev ) );
+    };
+
+    if( token == "ENTER" || token == "RETURN" ) {
+        push_code( '\n', "\n" );
+        return true;
+    }
+    if( token == "KEYPAD_ENTER" ) {
+        push_code( KEY_ENTER );
+        return true;
+    }
+    if( token == "ESC" || token == "ESCAPE" ) {
+        push_code( KEY_ESCAPE );
+        return true;
+    }
+    if( token == "TAB" ) {
+        push_code( '\t', "\t" );
+        return true;
+    }
+    if( token == "BACKTAB" ) {
+        push_code( KEY_BTAB );
+        return true;
+    }
+    if( token == "SPACE" ) {
+        push_code( ' ', " " );
+        return true;
+    }
+    if( token == "BACKSPACE" ) {
+        push_code( KEY_BACKSPACE );
+        return true;
+    }
+    if( token == "DELETE" || token == "DEL" ) {
+        push_code( KEY_DC );
+        return true;
+    }
+    if( token == "UP" ) {
+        push_code( KEY_UP );
+        return true;
+    }
+    if( token == "DOWN" ) {
+        push_code( KEY_DOWN );
+        return true;
+    }
+    if( token == "LEFT" ) {
+        push_code( KEY_LEFT );
+        return true;
+    }
+    if( token == "RIGHT" ) {
+        push_code( KEY_RIGHT );
+        return true;
+    }
+    if( token == "PAGEUP" || token == "PPAGE" ) {
+        push_code( KEY_PPAGE );
+        return true;
+    }
+    if( token == "PAGEDOWN" || token == "NPAGE" ) {
+        push_code( KEY_NPAGE );
+        return true;
+    }
+    if( token == "HOME" ) {
+        push_code( KEY_HOME );
+        return true;
+    }
+    if( token == "END" ) {
+        push_code( KEY_END );
+        return true;
+    }
+    if( token.size() >= 2 && token[0] == 'F' ) {
+        bool all_digits = true;
+        for( size_t i = 1; i < token.size(); ++i ) {
+            if( token[i] < '0' || token[i] > '9' ) {
+                all_digits = false;
+                break;
+            }
+        }
+        if( all_digits ) {
+            const int fn = std::stoi( token.substr( 1 ) );
+            if( fn >= F_KEY_NUM_BEG && fn <= F_KEY_NUM_END ) {
+                push_code( KEY_F( fn ) );
+                return true;
+            }
+        }
+    }
+    if( token.rfind( "CTRL+", 0 ) == 0 && token.size() == 6 ) {
+        char c = token[5];
+        if( c >= 'a' && c <= 'z' ) {
+            c = static_cast<char>( c - 'a' + 'A' );
+        }
+        if( c >= '@' && c <= '_' ) {
+            push_code( c - '@' );
+            return true;
+        }
+    }
+    auto push_utf8_text = [&out, &error]( const std::string & utf8 ) -> bool {
+        const std::u32string cps = utf8_to_utf32( utf8 );
+        if( cps.empty() )
+        {
+            error = "Empty key text";
+            return false;
+        }
+        for( const char32_t cp : cps )
+        {
+            if( cp == UNKNOWN_UNICODE ) {
+                error = "Invalid UTF-8 key sequence";
+                return false;
+            }
+            const std::string ch = utf32_to_utf8( static_cast<uint32_t>( cp ) );
+            if( ch.empty() ) {
+                continue;
+            }
+            const int first_byte = static_cast<unsigned char>( ch[0] );
+            input_event ev( first_byte, input_event_t::keyboard_char );
+            ev.text = ch;
+            out.push_back( std::move( ev ) );
+        }
+        return true;
+    };
+    if( token.rfind( "text:", 0 ) == 0 ) {
+        return push_utf8_text( token.substr( 5 ) );
+    }
+    if( utf8_to_utf32( token ).size() == 1 ) {
+        return push_utf8_text( token );
+    }
+    error = "Unsupported key token: " + token;
+    return false;
+}
+
+std::string handle_ping()
+{
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "pid", current_pid() );
+    js.member( "version", getVersionString() );
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_status()
+{
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    write_status_fields( js );
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_drain_errors()
+{
+    std::deque<buffered_debugmsg> drained;
+    {
+        std::scoped_lock<std::mutex> lock( state().error_mutex );
+        drained.swap( state().errors );
+    }
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "total_debugmsg_count", static_cast<std::uint64_t>( debugmsg_count() ) );
+    js.member( "count", static_cast<int>( drained.size() ) );
+    js.member( "errors" );
+    js.start_array();
+    for( const buffered_debugmsg &e : drained ) {
+        js.start_object();
+        js.member( "seq", e.seq );
+        js.member( "file", e.file );
+        js.member( "line", e.line );
+        js.member( "func", e.func );
+        js.member( "text", e.text );
+        js.end_object();
+    }
+    js.end_array();
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_screen_text()
+{
+    const std::vector<std::string> lines = dev_bridge::capture_curses_screen_text();
+    int max_cols = 0;
+    for( const std::string &l : lines ) {
+        max_cols = std::max( max_cols, static_cast<int>( utf8_width( l ) ) );
+    }
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "rows", static_cast<int>( lines.size() ) );
+    js.member( "cols", max_cols );
+    js.member( "lines", lines );
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_snapshot( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "snapshot requires an active in-world game session" );
+    }
+    const int radius = std::clamp( params.get_int( "radius", 8 ), 1, 30 );
+    const int msg_limit = std::clamp( params.get_int( "message_limit", 25 ), 0, 100 );
+
+    bool want_player = true;
+    bool want_monsters = true;
+    bool want_npcs = true;
+    bool want_messages = true;
+    bool want_mods = true;
+    if( params.has_array( "fields" ) ) {
+        want_player = false;
+        want_monsters = false;
+        want_npcs = false;
+        want_messages = false;
+        want_mods = false;
+        for( const std::string &f : params.get_string_array( "fields" ) ) {
+            if( f == "player" ) {
+                want_player = true;
+            } else if( f == "monsters" ) {
+                want_monsters = true;
+            } else if( f == "npcs" ) {
+                want_npcs = true;
+            } else if( f == "messages" ) {
+                want_messages = true;
+            } else if( f == "mods" ) {
+                want_mods = true;
+            }
+        }
+    }
+
+    const avatar &you = get_avatar();
+    map &here = get_map();
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "turn", to_turn<int>( calendar::turn ) );
+    js.member( "world_name", world_generator->active_world->world_name );
+    js.member( "ui_stack_depth", static_cast<int>( ui_adaptor::ui_stack_size() ) );
+
+    if( want_mods ) {
+        js.member( "mods", cata::lua_platform::loaded_mod_ids() );
+    }
+
+    if( want_player ) {
+        js.member( "player" );
+        js.start_object();
+        js.member( "name", you.name );
+        write_point_obj( js, "pos_bub", you.pos_bub() );
+        write_point_obj( js, "pos_abs", you.pos_abs() );
+        js.member( "str", you.get_str() );
+        js.member( "dex", you.get_dex() );
+        js.member( "int", you.get_int() );
+        js.member( "per", you.get_per() );
+        js.member( "hp_percentage", you.hp_percentage() );
+        js.member( "hp_cur", you.get_hp() );
+        js.member( "hp_max", you.get_hp_max() );
+        js.member( "stamina", you.get_stamina() );
+        js.member( "stamina_max", you.get_stamina_max() );
+        js.member( "focus", you.get_focus() );
+        js.member( "moves", you.get_moves() );
+        js.member( "pain", you.get_pain() );
+        js.member( "hunger", you.get_hunger() );
+        js.member( "thirst", you.get_thirst() );
+        js.member( "sleepiness", you.get_sleepiness() );
+        js.member( "in_vehicle", you.in_vehicle );
+        js.member( "wielded", you.get_wielded_item() ? you.get_wielded_item()->typeId().str() : "" );
+
+        js.member( "traits" );
+        js.start_array();
+        for( const trait_id &t : you.get_mutations() ) {
+            js.write( t.str() );
+        }
+        js.end_array();
+
+        js.member( "effects" );
+        js.start_array();
+        for( const effect &eff : you.get_effects() ) {
+            js.start_object();
+            js.member( "id", eff.get_id().str() );
+            js.member( "name", eff.disp_name() );
+            js.member( "intensity", eff.get_intensity() );
+            js.member( "duration_turns", to_turns<int>( eff.get_duration() ) );
+            js.end_object();
+        }
+        js.end_array();
+
+        js.member( "inventory" );
+        js.start_array();
+        int inv_count = 0;
+        for( const item_location &loc : const_cast<avatar &>( you ).all_items_loc() ) {
+            if( !loc ) {
+                continue;
+            }
+            if( inv_count++ >= 64 ) {
+                break;
+            }
+            js.start_object();
+            js.member( "id", loc->typeId().str() );
+            js.member( "name", loc->tname() );
+            js.member( "charges", loc->count_by_charges() ? loc->charges : 1 );
+            js.end_object();
+        }
+        js.end_array();
+        js.end_object();
+    }
+
+    if( want_monsters ) {
+        js.member( "monsters" );
+        js.start_array();
+        int mon_count = 0;
+        const tripoint_bub_ms center = you.pos_bub();
+        for( const shared_ptr_fast<monster> &mon : get_creature_tracker().get_monsters_list() ) {
+            if( !mon || mon->is_dead() ) {
+                continue;
+            }
+            const tripoint_bub_ms mp = mon->pos_bub( here );
+            if( rl_dist( center, mp ) > radius ) {
+                continue;
+            }
+            if( mon_count++ >= 64 ) {
+                break;
+            }
+            js.start_object();
+            js.member( "id", mon->type->id.str() );
+            js.member( "name", mon->disp_name() );
+            write_point_obj( js, "pos_bub", mp );
+            js.member( "dist", rl_dist( center, mp ) );
+            js.member( "hp", mon->get_hp() );
+            js.member( "hp_max", mon->get_hp_max() );
+            js.end_object();
+        }
+        js.end_array();
+    }
+
+    if( want_npcs ) {
+        js.member( "npcs" );
+        js.start_array();
+        int npc_count = 0;
+        const tripoint_bub_ms center = you.pos_bub();
+        for( const shared_ptr_fast<npc> &guy : overmap_buffer.get_npcs_near_player( radius ) ) {
+            if( !guy || guy->is_dead() ) {
+                continue;
+            }
+            if( npc_count++ >= 32 ) {
+                break;
+            }
+            const tripoint_bub_ms np = guy->pos_bub( here );
+            js.start_object();
+            js.member( "name", guy->name );
+            write_point_obj( js, "pos_bub", np );
+            js.member( "dist", rl_dist( center, np ) );
+            js.member( "hp_percentage", guy->hp_percentage() );
+            js.end_object();
+        }
+        js.end_array();
+    }
+
+    if( want_messages ) {
+        js.member( "messages" );
+        js.start_array();
+        for( const std::pair<std::string, std::string> &m :
+             Messages::recent_messages( static_cast<size_t>( msg_limit ) ) ) {
+            js.start_object();
+            js.member( "time", m.first );
+            js.member( "text", m.second );
+            js.end_object();
+        }
+        js.end_array();
+    }
+
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_eval_lua( const JsonObject &params )
+{
+    const std::string code = params.get_string( "code", "" );
+    if( code.empty() ) {
+        throw std::runtime_error( "eval_lua requires non-empty 'code'" );
+    }
+    const std::string mod_id = params.get_string( "mod_id", "ccb" );
+    std::string output;
+    std::string error;
+    const bool ok = cata::lua_platform::execute_console( mod_id, code, output, error );
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", ok );
+    js.member( "mod_id", mod_id );
+    js.member( "output", output );
+    js.member( "error", error );
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_reload_lua()
+{
+    std::string error;
+    const bool ok = cata::lua_platform::reload_active_mods( error );
+    const bool requires_full_reload = !ok && error.rfind( "requires_full_data_reload:", 0 ) == 0;
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", ok );
+    js.member( "reloaded_mods", cata::lua_platform::loaded_mod_ids() );
+    js.member( "requires_full_data_reload", requires_full_reload );
+    js.member( "error", error );
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_debug_action( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "debug_action requires an active in-world game session" );
+    }
+    const std::string action = params.get_string( "action", "" );
+    if( action.empty() ) {
+        throw std::runtime_error( "debug_action requires non-empty 'action'" );
+    }
+    avatar &you = get_avatar();
+    map &here = get_map();
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "action", action );
+
+    if( action == "give_item" ) {
+        const std::string item_id_str = params.get_string( "item_id", "" );
+        const itype_id iid( item_id_str );
+        if( item_id_str.empty() || !iid.is_valid() ) {
+            throw std::runtime_error( "Invalid item_id: " + item_id_str );
+        }
+        const int count = std::clamp( params.get_int( "count", 1 ), 1, 100 );
+        const int charges = params.get_int( "charges", -1 );
+        const bool in_container = params.get_bool( "in_container", true );
+        for( int i = 0; i < count; ++i ) {
+            item it( iid, calendar::turn );
+            if( charges >= 0 ) {
+                it.charges = charges;
+            }
+            if( it.made_of( phase_id::LIQUID ) ) {
+                if( in_container ) {
+                    it = it.in_its_container();
+                } else {
+                    here.add_item_or_charges( you.pos_bub(), std::move( it ) );
+                    continue;
+                }
+            }
+            you.i_add( std::move( it ), true, nullptr, nullptr, /*allow_drop=*/true,
+                       /*allow_wield=*/false );
+        }
+        js.member( "item_id", item_id_str );
+        js.member( "count", count );
+    } else if( action == "spawn_monster" ) {
+        const std::string mon_id_str = params.get_string( "monster_id", "" );
+        const mtype_id mid( mon_id_str );
+        if( mon_id_str.empty() || !mid.is_valid() ) {
+            throw std::runtime_error( "Invalid monster_id: " + mon_id_str );
+        }
+        const int dx = params.get_int( "dx", 2 );
+        const int dy = params.get_int( "dy", 0 );
+        const int dz = params.get_int( "dz", 0 );
+        const int radius = std::clamp( params.get_int( "radius", 3 ), 0, 10 );
+        const tripoint_bub_ms target = you.pos_bub() + tripoint( dx, dy, dz );
+        monster *placed = g->place_critter_at( mid, target );
+        if( placed == nullptr && radius > 0 ) {
+            placed = g->place_critter_around( mid, target, radius );
+        }
+        if( placed == nullptr ) {
+            throw std::runtime_error( "Failed to place monster at target coordinates" );
+        }
+        js.member( "monster_id", mon_id_str );
+        write_point_obj( js, "pos_bub", placed->pos_bub( here ) );
+    } else if( action == "clear_monsters" ) {
+        const int radius = std::clamp( params.get_int( "radius", 20 ), 1, 120 );
+        const tripoint_bub_ms center = you.pos_bub();
+        std::vector<shared_ptr_fast<monster>> to_remove;
+        for( const shared_ptr_fast<monster> &mon : get_creature_tracker().get_monsters_list() ) {
+            if( mon && !mon->is_dead() && rl_dist( center, mon->pos_bub( here ) ) <= radius ) {
+                to_remove.push_back( mon );
+            }
+        }
+        for( const shared_ptr_fast<monster> &mon : to_remove ) {
+            g->remove_zombie( *mon );
+        }
+        js.member( "removed", static_cast<int>( to_remove.size() ) );
+    } else if( action == "teleport_rel" ) {
+        const int dx = params.get_int( "dx", 0 );
+        const int dy = params.get_int( "dy", 0 );
+        const int dz = params.get_int( "dz", 0 );
+        const tripoint_bub_ms dest = you.pos_bub() + tripoint( dx, dy, dz );
+        you.setpos( here, dest );
+        write_point_obj( js, "pos_bub", you.pos_bub() );
+    } else if( action == "set_trait" ) {
+        const std::string trait_str = params.get_string( "trait_id", "" );
+        const trait_id tid( trait_str );
+        if( trait_str.empty() || !tid.is_valid() ) {
+            throw std::runtime_error( "Invalid trait_id: " + trait_str );
+        }
+        const bool enabled = params.get_bool( "enabled", true );
+        if( enabled ) {
+            you.set_mutation( tid );
+        } else {
+            you.unset_mutation( tid );
+        }
+        js.member( "trait_id", trait_str );
+        js.member( "enabled", enabled );
+    } else if( action == "heal_all" ) {
+        you.healall( 1000 );
+        you.set_stamina( you.get_stamina_max() );
+        you.set_pain( 0 );
+    } else if( action == "quicksave" ) {
+        g->quicksave();
+    } else if( action == "quit_game" ) {
+        g->uquit = QUIT_NOSAVED;
+    } else {
+        throw std::runtime_error( "Unknown debug_action: " + action );
+    }
+
+    js.end_object();
+    return os.str();
+}
+
+void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
+{
+    try {
+        const JsonValue jv = json_loader::from_string( cmd->params_json );
+        const JsonObject params = jv.get_object();
+        params.allow_omitted_members();
+
+        if( cmd->method == "send_keys" ) {
+            if( !params.has_array( "keys" ) ) {
+                throw std::runtime_error( "send_keys requires array 'keys'" );
+            }
+            const std::vector<std::string> tokens = params.get_string_array( "keys" );
+            const int wait_ms = std::clamp( params.get_int( "wait_ms", 5000 ), 0, 60000 );
+            std::deque<input_event> parsed;
+            std::string parse_err;
+            for( const std::string &tok : tokens ) {
+                if( !append_key_token( tok, parsed, parse_err ) ) {
+                    throw std::runtime_error( parse_err );
+                }
+            }
+            if( parsed.empty() ) {
+                std::ostringstream os;
+                JsonOut js( os );
+                js.start_object();
+                write_status_fields( js );
+                js.member( "settled", true );
+                js.member( "timed_out", false );
+                js.member( "keys_sent", 0 );
+                js.end_object();
+                cmd->response_promise.set_value( json_rpc_result( cmd->rpc_id_json, os.str() ) );
+                return;
+            }
+            auto waiter = std::make_shared<key_settle_waiter>();
+            waiter->rpc_id_json = cmd->rpc_id_json;
+            waiter->keys_sent = static_cast<int>( parsed.size() );
+            waiter->deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds( wait_ms );
+            waiter->response_promise = std::move( cmd->response_promise );
+            {
+                std::scoped_lock<std::mutex> lock( state().queue_mutex );
+                for( input_event &ev : parsed ) {
+                    state().injected_keys.push_back( std::move( ev ) );
+                }
+                state().settle_waiters.push_back( waiter );
+            }
+            return;
+        }
+
+        std::string result_json;
+        if( cmd->method == "ping" ) {
+            result_json = handle_ping();
+        } else if( cmd->method == "status" ) {
+            result_json = handle_status();
+        } else if( cmd->method == "snapshot" ) {
+            result_json = handle_snapshot( params );
+        } else if( cmd->method == "eval_lua" ) {
+            result_json = handle_eval_lua( params );
+        } else if( cmd->method == "reload_lua" ) {
+            result_json = handle_reload_lua();
+        } else if( cmd->method == "drain_errors" ) {
+            result_json = handle_drain_errors();
+        } else if( cmd->method == "screen_text" ) {
+            result_json = handle_screen_text();
+        } else if( cmd->method == "debug_action" ) {
+            result_json = handle_debug_action( params );
+        } else {
+            cmd->response_promise.set_value(
+                json_rpc_error( cmd->rpc_id_json, -32601, "Unknown method: " + cmd->method ) );
+            return;
+        }
+        cmd->response_promise.set_value( json_rpc_result( cmd->rpc_id_json, result_json ) );
+    } catch( const std::exception &err ) {
+        try {
+            cmd->response_promise.set_value(
+                json_rpc_error( cmd->rpc_id_json, -32000, err.what() ) );
+        } catch( const std::future_error & ) {
+        }
+    }
+}
+
+std::string serialize_json_value_or_null( const JsonObject &jo, const std::string &member_name )
+{
+    if( !jo.has_member( member_name ) ) {
+        return "null";
+    }
+    if( jo.has_int( member_name ) ) {
+        return std::to_string( jo.get_int( member_name ) );
+    }
+    if( jo.has_string( member_name ) ) {
+        std::ostringstream os;
+        JsonOut js( os );
+        js.write( jo.get_string( member_name ) );
+        return os.str();
+    }
+    return "null";
+}
+
+std::string process_rpc_line( const std::string &line )
+{
+    std::string id_json = "null";
+    try {
+        const JsonValue jv = json_loader::from_string( line );
+        const JsonObject req = jv.get_object();
+        req.allow_omitted_members();
+        id_json = serialize_json_value_or_null( req, "id" );
+
+        const std::string token = req.get_string( "token", "" );
+        if( token.empty() || token != state().auth_token ) {
+            return json_rpc_error( id_json, -32001, "Unauthorized dev_bridge token" );
+        }
+        const std::string method = req.get_string( "method", "" );
+        if( method.empty() ) {
+            return json_rpc_error( id_json, -32600, "Missing RPC method" );
+        }
+        if( method == "ping" ) {
+            return json_rpc_result( id_json, handle_ping() );
+        }
+        std::string params_json = "{}";
+        if( req.has_object( "params" ) ) {
+            const JsonObject params_obj = req.get_object( "params" );
+            params_obj.allow_omitted_members();
+            params_json = params_obj.str();
+        }
+
+        auto cmd = std::make_shared<queued_command>();
+        cmd->method = method;
+        cmd->params_json = std::move( params_json );
+        cmd->rpc_id_json = id_json;
+        std::future<std::string> fut = cmd->response_promise.get_future();
+
+        {
+            std::scoped_lock<std::mutex> lock( state().queue_mutex );
+            if( state().stop_requested.load( std::memory_order_acquire ) ) {
+                return json_rpc_error( id_json, -32002, "dev_bridge shutting down" );
+            }
+            state().command_queue.push_back( cmd );
+            state().queue_cv.notify_all();
+        }
+
+        const auto max_wait = std::chrono::seconds( 65 );
+        if( fut.wait_for( max_wait ) != std::future_status::ready ) {
+            return json_rpc_error( id_json, -32003, "Timed out waiting for main thread safe point" );
+        }
+        return fut.get();
+    } catch( const std::exception &err ) {
+        return json_rpc_error( id_json, -32700, std::string( "Invalid request: " ) + err.what() );
+    }
+}
+
+void handle_client_socket( asio::ip::tcp::socket sock )
+{
+    try {
+        asio::streambuf buf( max_rpc_line_bytes );
+        while( !state().stop_requested.load( std::memory_order_acquire ) ) {
+            asio::error_code ec;
+            const std::size_t n = asio::read_until( sock, buf, '\n', ec );
+            if( ec || n == 0 ) {
+                break;
+            }
+            std::istream is( &buf );
+            std::string line;
+            std::getline( is, line );
+            if( !line.empty() && line.back() == '\r' ) {
+                line.pop_back();
+            }
+            if( line.empty() ) {
+                continue;
+            }
+            const std::string reply = process_rpc_line( line );
+            asio::write( sock, asio::buffer( reply ), ec );
+            if( ec ) {
+                break;
+            }
+        }
+    } catch( const std::exception & ) {
+    }
+}
+
+bool write_info_file( const std::string &path, const std::string &host, const std::uint16_t port,
+                      const std::string &token, std::string &error )
+{
+    if( path.empty() ) {
+        return true;
+    }
+    try {
+        std::ofstream out( path, std::ios::binary | std::ios::trunc );
+        if( !out ) {
+            error = "Failed to open dev-bridge info file: " + path;
+            return false;
+        }
+        JsonOut js( out );
+        js.start_object();
+        js.member( "host", host );
+        js.member( "port", static_cast<int>( port ) );
+        js.member( "token", token );
+        js.member( "pid", current_pid() );
+        js.end_object();
+        out << '\n';
+        out.flush();
+        if( !out.good() ) {
+            error = "Failed writing dev-bridge info file: " + path;
+            return false;
+        }
+#if !defined(_WIN32)
+        ::chmod( path.c_str(), S_IRUSR | S_IWUSR );
+#endif
+        return true;
+    } catch( const std::exception &err ) {
+        error = err.what();
+        return false;
+    }
+}
+
+} // namespace
+
+namespace dev_bridge
+{
+
+bool start( const config &cfg, std::string &error )
+{
+    error.clear();
+    if( state().active.load( std::memory_order_acquire ) ) {
+        error = "dev_bridge is already running";
+        return false;
+    }
+    if( !is_loopback_host( cfg.bind_host ) ) {
+        error = "dev_bridge only allows loopback bind hosts (127.0.0.1, localhost, ::1)";
+        return false;
+    }
+    try {
+        const asio::ip::address addr = cfg.bind_host == "::1"
+                                       ? asio::ip::address( asio::ip::address_v6::loopback() )
+                                       : asio::ip::address( asio::ip::address_v4::loopback() );
+        const asio::ip::tcp::endpoint ep( addr, cfg.bind_port );
+
+        state().io_ctx = std::make_unique<asio::io_context>();
+        state().acceptor = std::make_unique<asio::ip::tcp::acceptor>( *state().io_ctx );
+        state().acceptor->open( ep.protocol() );
+        state().acceptor->set_option( asio::ip::tcp::acceptor::reuse_address( true ) );
+        state().acceptor->bind( ep );
+        state().acceptor->listen();
+
+        state().bind_host = addr.to_string();
+        state().bound_port = state().acceptor->local_endpoint().port();
+        state().info_path = cfg.info_path;
+        state().auth_token = cfg.token.empty() ? generate_random_token() : cfg.token;
+        state().suppress_popups.store( cfg.suppress_error_popups, std::memory_order_release );
+        state().stop_requested.store( false, std::memory_order_release );
+
+        if( !write_info_file( state().info_path, state().bind_host, state().bound_port,
+                              state().auth_token, error ) ) {
+            state().acceptor.reset();
+            state().io_ctx.reset();
+            return false;
+        }
+
+        state().active.store( true, std::memory_order_release );
+        state().io_thread = std::thread( []() {
+            while( !state().stop_requested.load( std::memory_order_acquire ) ) {
+                asio::error_code ec;
+                asio::ip::tcp::socket sock( *state().io_ctx );
+                state().acceptor->accept( sock, ec );
+                if( ec ) {
+                    if( state().stop_requested.load( std::memory_order_acquire ) ) {
+                        break;
+                    }
+                    continue;
+                }
+                std::thread( [s = std::move( sock )]() mutable {
+                    handle_client_socket( std::move( s ) );
+                } ).detach();
+            }
+        } );
+        return true;
+    } catch( const std::exception &err ) {
+        error = std::string( "Failed to start dev_bridge: " ) + err.what();
+        stop();
+        return false;
+    }
+}
+
+void stop()
+{
+    const bool was_active = state().active.exchange( false, std::memory_order_acq_rel );
+    state().stop_requested.store( true, std::memory_order_release );
+
+    if( state().acceptor ) {
+        asio::error_code ec;
+        state().acceptor->close( ec );
+    }
+    if( state().io_ctx ) {
+        state().io_ctx->stop();
+    }
+    if( state().io_thread.joinable() ) {
+        state().io_thread.join();
+    }
+    state().acceptor.reset();
+    state().io_ctx.reset();
+
+    {
+        std::scoped_lock<std::mutex> lock( state().queue_mutex );
+        while( !state().command_queue.empty() ) {
+            std::shared_ptr<queued_command> cmd = std::move( state().command_queue.front() );
+            state().command_queue.pop_front();
+            try {
+                cmd->response_promise.set_value(
+                    json_rpc_error( cmd->rpc_id_json, -32002, "dev_bridge stopped" ) );
+            } catch( const std::future_error & ) {
+            }
+        }
+        state().injected_keys.clear();
+        for( const std::shared_ptr<key_settle_waiter> &waiter : state().settle_waiters ) {
+            resolve_waiter( waiter, false, false );
+        }
+        state().settle_waiters.clear();
+        state().queue_cv.notify_all();
+    }
+    if( was_active && !state().info_path.empty() ) {
+        std::remove( state().info_path.c_str() );
+        state().info_path.clear();
+    }
+}
+
+bool is_active()
+{
+    return state().active.load( std::memory_order_acquire );
+}
+
+bool suppress_error_popups()
+{
+    return state().active.load( std::memory_order_acquire ) &&
+           state().suppress_popups.load( std::memory_order_acquire );
+}
+
+void record_debugmsg( const char *filename, const char *line, const char *funcname,
+                      const std::string &text )
+{
+    if( !is_active() ) {
+        return;
+    }
+    std::scoped_lock<std::mutex> lock( state().error_mutex );
+    if( state().errors.size() >= max_error_buffer ) {
+        state().errors.pop_front();
+    }
+    state().errors.push_back( {
+        state().next_error_seq++,
+        filename != nullptr ? filename : "",
+        line != nullptr ? line : "",
+        funcname != nullptr ? funcname : "",
+        text
+    } );
+}
+
+void pump_main_thread()
+{
+    if( !is_active() ) {
+        return;
+    }
+    if( state().pumping_main_thread.exchange( true, std::memory_order_acq_rel ) ) {
+        return;
+    }
+    struct reset_guard {
+        ~reset_guard() {
+            state().pumping_main_thread.store( false, std::memory_order_release );
+        }
+    } guard;
+
+    while( true ) {
+        std::shared_ptr<queued_command> cmd;
+        {
+            std::scoped_lock<std::mutex> lock( state().queue_mutex );
+            if( state().command_queue.empty() ) {
+                break;
+            }
+            cmd = std::move( state().command_queue.front() );
+            state().command_queue.pop_front();
+        }
+        execute_queued_command( cmd );
+    }
+
+    // Check any expired send_keys waiters while main thread is ticking.
+    const auto now = std::chrono::steady_clock::now();
+    std::vector<std::shared_ptr<key_settle_waiter>> expired;
+    {
+        std::scoped_lock<std::mutex> lock( state().queue_mutex );
+        auto it = state().settle_waiters.begin();
+        while( it != state().settle_waiters.end() ) {
+            if( ( *it )->deadline <= now ) {
+                expired.push_back( *it );
+                it = state().settle_waiters.erase( it );
+            } else {
+                ++it;
+            }
+        }
+    }
+    for( const std::shared_ptr<key_settle_waiter> &w : expired ) {
+        resolve_waiter( w, false, true );
+    }
+}
+
+bool try_pop_injected_key( input_event &out )
+{
+    std::scoped_lock<std::mutex> lock( state().queue_mutex );
+    if( state().injected_keys.empty() ) {
+        return false;
+    }
+    out = std::move( state().injected_keys.front() );
+    state().injected_keys.pop_front();
+    return true;
+}
+
+void on_wait_poll_boundary()
+{
+    if( !is_active() ) {
+        return;
+    }
+    std::vector<std::shared_ptr<key_settle_waiter>> ready;
+    {
+        std::scoped_lock<std::mutex> lock( state().queue_mutex );
+        if( state().injected_keys.empty() && !state().settle_waiters.empty() ) {
+            ready.swap( state().settle_waiters );
+        }
+    }
+    for( const std::shared_ptr<key_settle_waiter> &w : ready ) {
+        resolve_waiter( w, true, false );
+    }
+}
+
+input_event wait_for_headless_input( const int timeout_ms )
+{
+    const bool infinite = timeout_ms < 0;
+    const auto end_time = infinite
+                          ? std::chrono::steady_clock::time_point::max()
+                          : std::chrono::steady_clock::now() + std::chrono::milliseconds( timeout_ms );
+    while( is_active() ) {
+        on_wait_poll_boundary();
+        pump_main_thread();
+        input_event ev;
+        if( try_pop_injected_key( ev ) ) {
+            return ev;
+        }
+        std::unique_lock<std::mutex> lock( state().queue_mutex );
+        if( !state().command_queue.empty() || !state().injected_keys.empty() || !is_active() ) {
+            continue;
+        }
+        if( infinite ) {
+            state().queue_cv.wait_for( lock, std::chrono::milliseconds( 50 ) );
+        } else {
+            const auto now = std::chrono::steady_clock::now();
+            if( now >= end_time ) {
+                input_event rval;
+                rval.type = timeout_ms > 0 ? input_event_t::timeout : input_event_t::error;
+                return rval;
+            }
+            const auto slice = std::min( end_time - now,
+                                         std::chrono::steady_clock::duration( std::chrono::milliseconds( 25 ) ) );
+            state().queue_cv.wait_for( lock, slice );
+        }
+    }
+    input_event rval;
+    rval.type = timeout_ms > 0 ? input_event_t::timeout : input_event_t::error;
+    return rval;
+}
+
+void set_in_world( const bool active )
+{
+    state().in_world.store( active, std::memory_order_release );
+}
+
+} // namespace dev_bridge
