@@ -9,8 +9,8 @@
     "src/input_popup.cpp"
   ],
   "totals": {
-    "legacy_calls": 307,
-    "headless_guards": 69
+    "legacy_calls": 271,
+    "headless_guards": 267
   },
   "files": {
     "src/activities/p1_aim_ranged.cpp": {
@@ -171,7 +171,7 @@
     },
     "src/crafting.cpp": {
       "max_legacy_calls": 17,
-      "min_headless_guards": 0
+      "min_headless_guards": 23
     },
     "src/do_turn.cpp": {
       "max_legacy_calls": 4,
@@ -190,12 +190,12 @@
       "min_headless_guards": 0
     },
     "src/iuse.cpp": {
-      "max_legacy_calls": 58,
-      "min_headless_guards": 0
+      "max_legacy_calls": 57,
+      "min_headless_guards": 84
     },
     "src/iuse_actor.cpp": {
       "max_legacy_calls": 25,
-      "min_headless_guards": 0
+      "min_headless_guards": 39
     },
     "src/map.cpp": {
       "max_legacy_calls": 1,
@@ -206,12 +206,12 @@
       "min_headless_guards": 3
     },
     "src/npctalk.cpp": {
-      "max_legacy_calls": 31,
-      "min_headless_guards": 0
+      "max_legacy_calls": 14,
+      "min_headless_guards": 31
     },
     "src/npctalk_funcs.cpp": {
-      "max_legacy_calls": 29,
-      "min_headless_guards": 0
+      "max_legacy_calls": 11,
+      "min_headless_guards": 21
     },
     "src/pickup.cpp": {
       "max_legacy_calls": 2,
