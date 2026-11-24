@@ -306,41 +306,113 @@ def check_repository(
     return report
 
 
+def _file_audit_status(
+    item: FileScanResult,
+    budget_files: dict[str, dict[str, int]],
+) -> tuple[str, str]:
+    entry = budget_files.get(item.path)
+    if entry is None:
+        budget_str = "- / -"
+        if item.legacy_calls > 0:
+            return budget_str, "FAIL (unbudgeted)"
+        return budget_str, "OK (unbudgeted)"
+    max_legacy = int(entry.get("max_legacy_calls", 0))
+    min_guards = int(entry.get("min_headless_guards", 0))
+    budget_str = f"{max_legacy} / {min_guards}"
+    failures: list[str] = []
+    if item.legacy_calls > max_legacy:
+        failures.append("legacy")
+    if item.headless_guards < min_guards:
+        failures.append("guards")
+    if failures:
+        return budget_str, f"FAIL ({','.join(failures)})"
+    return budget_str, "OK"
+
+
 def format_summary_table(report: AuditReport) -> str:
-    lines: list[str] = ["Global modal hooks:"]
-    for hook in report.global_hooks:
-        if not hook.exists:
-            status = "MISSING_FILE"
-        elif hook.has_hook:
-            status = "OK"
-        else:
-            status = "MISSING_HOOK"
-        lines.append(f"  [{status:12s}] {hook.path}")
+    col_file = "File"
+    col_legacy = "Legacy Calls"
+    col_guards = "Headless Guards"
+    col_budget = "Budget (Max Legacy / Min Guards)"
+    col_status = "Status"
 
-    lines.append("")
-    header = (
-        f"{'File':<46} {'Legacy':>6} {'Max':>6} "
-        f"{'Guards':>6} {'Min':>6}"
+    scanned_paths = {item.path for item in report.files}
+    missing_budgeted = [
+        rel for rel in sorted(report.budget_files) if rel not in scanned_paths
+    ]
+    all_paths = [item.path for item in report.files] + missing_budgeted
+    file_width = max(
+        len(col_file),
+        42,
+        max((len(path) for path in all_paths), default=0),
     )
-    lines.append(header)
-    lines.append("-" * len(header))
 
+    rows: list[tuple[str, str, str, str, str]] = []
     for item in report.files:
-        entry = report.budget_files.get(item.path, {})
-        max_legacy = str(entry["max_legacy_calls"]) if entry else "-"
-        min_guards = str(entry["min_headless_guards"]) if entry else "-"
-        lines.append(
-            f"{item.path:<46} {item.legacy_calls:>6} {max_legacy:>6} "
-            f"{item.headless_guards:>6} {min_guards:>6}"
+        budget_str, status = _file_audit_status(item, report.budget_files)
+        rows.append(
+            (
+                item.path,
+                str(item.legacy_calls),
+                str(item.headless_guards),
+                budget_str,
+                status,
+            )
+        )
+    for rel in missing_budgeted:
+        entry = report.budget_files[rel]
+        max_legacy = int(entry.get("max_legacy_calls", 0))
+        min_guards = int(entry.get("min_headless_guards", 0))
+        rows.append(
+            (rel, "-", "-", f"{max_legacy} / {min_guards}", "MISSING")
         )
 
-    lines.append("-" * len(header))
+    status_width = max(
+        len(col_status),
+        max((len(row[4]) for row in rows), default=0),
+    )
+    header = (
+        f"{col_file:<{file_width}} | "
+        f"{col_legacy:>{len(col_legacy)}} | "
+        f"{col_guards:>{len(col_guards)}} | "
+        f"{col_budget:<{len(col_budget)}} | "
+        f"{col_status:<{status_width}}"
+    )
+    separator = (
+        f"{'-' * file_width}-+-"
+        f"{'-' * len(col_legacy)}-+-"
+        f"{'-' * len(col_guards)}-+-"
+        f"{'-' * len(col_budget)}-+-{'-' * status_width}"
+    )
+
+    lines: list[str] = [header, separator]
+    for path, legacy, guards, budget_str, status in rows:
+        lines.append(
+            f"{path:<{file_width}} | "
+            f"{legacy:>{len(col_legacy)}} | "
+            f"{guards:>{len(col_guards)}} | "
+            f"{budget_str:<{len(col_budget)}} | "
+            f"{status:<{status_width}}"
+        )
+
+    lines.append(separator)
     lines.append(
-        f"Totals: total_legacy_calls={report.total_legacy_calls}, "
-        f"total_headless_guards={report.total_headless_guards}, "
-        f"global_hooks: {report.global_hooks_present}/"
+        f"Totals: files={len(report.files)}, "
+        f"legacy_calls={report.total_legacy_calls}, "
+        f"headless_guards={report.total_headless_guards}"
+    )
+    lines.append(
+        f"Global Modal Hooks: {report.global_hooks_present}/"
         f"{len(GLOBAL_ENTRY_POINTS)}"
     )
+    for hook in report.global_hooks:
+        if not hook.exists:
+            hook_status = "MISSING_FILE"
+        elif hook.has_hook:
+            hook_status = "OK"
+        else:
+            hook_status = "MISSING_HOOK"
+        lines.append(f"  [{hook_status:12s}] {hook.path}")
     return "\n".join(lines)
 
 
@@ -414,6 +486,10 @@ def main() -> int:
     if args.write_budget:
         written = write_budget(resolved_root)
         report = scan_repository(resolved_root)
+        payload = build_budget_payload(report)
+        raw_files = payload["files"]
+        if isinstance(raw_files, dict):
+            report.budget_files = raw_files
         if args.json:
             print(report_to_json(report))
         else:

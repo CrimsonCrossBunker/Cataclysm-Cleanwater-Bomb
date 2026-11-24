@@ -240,6 +240,163 @@ class UiBlockingAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "obj-lua"):
                 check_repository(bad_root)
 
+    def test_check_cli_prints_formatted_audit_table(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_ui_tbl_") as tmp:
+            base = Path(tmp)
+            populate_all_global_hooks(base)
+            write_fixture(
+                base,
+                "src/do_turn.cpp",
+                '#include "core/ui_prompt_hook.h"\n'
+                "void step() {\n"
+                '    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n'
+                '    query_yn("ok");\n'
+                "}\n",
+            )
+            write_fixture(
+                base,
+                "src/activities/p1_craft.cpp",
+                "void act() {}\n",
+            )
+            write_budget(base)
+
+            for cli_args in (
+                ["check_ui_blocking.py", "--root", str(base), "--check"],
+                ["check_ui_blocking.py", "--root", str(base)],
+            ):
+                stdout_buf = io.StringIO()
+                stderr_buf = io.StringIO()
+                with mock.patch.object(sys, "argv", cli_args):
+                    with contextlib.redirect_stdout(stdout_buf):
+                        with contextlib.redirect_stderr(stderr_buf):
+                            rc = check_ui_blocking.main()
+                self.assertEqual(rc, 0, msg=stderr_buf.getvalue())
+                out = stdout_buf.getvalue()
+                self.assertIn("File", out)
+                self.assertIn("Legacy Calls", out)
+                self.assertIn("Headless Guards", out)
+                self.assertIn("Budget (Max Legacy / Min Guards)", out)
+                self.assertIn("Status", out)
+                self.assertIn("src/do_turn.cpp", out)
+                self.assertIn("1 / 1", out)
+                self.assertIn("src/activities/p1_craft.cpp", out)
+                self.assertIn("0 / 0", out)
+                self.assertIn(
+                    "Totals: files=2, legacy_calls=1, headless_guards=1", out
+                )
+                self.assertIn("Global Modal Hooks: 5/5", out)
+
+    def test_new_unbudgeted_activity_file_fails_cli_and_table(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_ui_act_") as tmp:
+            base = Path(tmp)
+            populate_all_global_hooks(base)
+            write_fixture(
+                base,
+                "src/activities/p1_craft.cpp",
+                "void act() {}\n",
+            )
+            write_budget(base)
+
+            # A clean new activity file with 0 legacy calls stays passing.
+            write_fixture(
+                base,
+                "src/activities/p9_clean.cpp",
+                "void act_clean() {}\n",
+            )
+            clean_out = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                ["check_ui_blocking.py", "--root", str(base), "--check"],
+            ):
+                with contextlib.redirect_stdout(clean_out):
+                    rc_clean = check_ui_blocking.main()
+            self.assertEqual(rc_clean, 0)
+            self.assertIn("OK (unbudgeted)", clean_out.getvalue())
+
+            # A new unbudgeted activity introducing a legacy UI call fails.
+            write_fixture(
+                base,
+                "src/activities/p9_modal_leak.cpp",
+                'void leak() { popup("blocked"); }\n',
+            )
+            stdout_buf = io.StringIO()
+            stderr_buf = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                ["check_ui_blocking.py", "--root", str(base), "--check"],
+            ):
+                with contextlib.redirect_stdout(stdout_buf):
+                    with contextlib.redirect_stderr(stderr_buf):
+                        rc = check_ui_blocking.main()
+            self.assertEqual(rc, 1)
+            out = stdout_buf.getvalue()
+            err = stderr_buf.getvalue()
+            self.assertIn("src/activities/p9_modal_leak.cpp", out)
+            self.assertIn("- / -", out)
+            self.assertIn("FAIL (unbudgeted)", out)
+            self.assertIn("Global Modal Hooks: 5/5", out)
+            self.assertIn("src/activities/p9_modal_leak.cpp", err)
+            self.assertIn("unbudgeted", err)
+
+    def test_table_marks_legacy_and_guard_budget_failures(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_ui_fail_") as tmp:
+            base = Path(tmp)
+            populate_all_global_hooks(base)
+            write_fixture(
+                base,
+                "src/do_turn.cpp",
+                '#include "core/ui_prompt_hook.h"\n'
+                "void step() {\n"
+                '    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n'
+                '    query_yn("ok");\n'
+                "}\n",
+            )
+            write_budget(base)
+
+            write_fixture(
+                base,
+                "src/do_turn.cpp",
+                'void step() { query_yn("a"); query_yn("b"); }\n',
+            )
+            stdout_buf = io.StringIO()
+            stderr_buf = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                ["check_ui_blocking.py", "--root", str(base)],
+            ):
+                with contextlib.redirect_stdout(stdout_buf):
+                    with contextlib.redirect_stderr(stderr_buf):
+                        rc = check_ui_blocking.main()
+            self.assertEqual(rc, 1)
+            self.assertIn("FAIL (legacy,guards)", stdout_buf.getvalue())
+
+    def test_write_budget_cli_contract(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_ui_wb_") as tmp:
+            base = Path(tmp)
+            populate_all_global_hooks(base)
+            write_fixture(base, "src/do_turn.cpp", "void step() {}\n")
+            stdout_buf = io.StringIO()
+            with mock.patch.object(
+                sys,
+                "argv",
+                [
+                    "check_ui_blocking.py",
+                    "--root",
+                    str(base),
+                    "--write-budget",
+                ],
+            ):
+                with contextlib.redirect_stdout(stdout_buf):
+                    rc = check_ui_blocking.main()
+            self.assertEqual(rc, 0)
+            self.assertTrue((base / "ai/ui-blocking-budget.json").is_file())
+            out = stdout_buf.getvalue()
+            self.assertIn("Global Modal Hooks: 5/5", out)
+            self.assertIn("Wrote UI blocking budget to", out)
+
 
 if __name__ == "__main__":
     unittest.main()
