@@ -37,6 +37,7 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "craft_reservation_search.h"
@@ -169,6 +170,24 @@ static const std::string flag_NO_RESIZE( "NO_RESIZE" );
 
 class basecamp;
 
+namespace
+{
+
+int resolve_headless_choice( const std::optional<int> &chosen,
+                             const std::vector<ccb::core::ui_prompt_option> &options )
+{
+    if( !chosen.has_value() ) {
+        return UILIST_CANCEL;
+    }
+    const bool valid = std::any_of( options.begin(), options.end(),
+    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
+        return opt.enabled && opt.retval == *chosen;
+    } );
+    return valid ? *chosen : UILIST_CANCEL;
+}
+
+} // namespace
+
 bool crafting_allowed( const Character &p, const recipe &rec )
 {
     if( p.morale_crafting_speed_multiplier( rec ) <= 0.0f ) {
@@ -259,7 +278,7 @@ float Character::morale_crafting_speed_multiplier( const recipe &rec ) const
     // Harder jobs are more frustrating, even when skilled
     // For each skill where skill=difficulty, multiply effective morale by 200%
     float morale_mult = std::max( 1.0f, 2.0f * rec.difficulty / std::max( 1.0f,
-                                  get_skill_level( rec.skill_used ) ) );
+        get_skill_level( rec.skill_used ) ) );
     for( const auto &pr : rec.required_skills ) {
         morale_mult *= std::max( 1.0f, 2.0f * pr.second / std::max( 1.0f, get_skill_level( pr.first ) ) );
     }
@@ -320,7 +339,7 @@ float Character::workbench_crafting_speed_multiplier( const item &craft,
         allowed_mass = f.workbench->allowed_mass;
         allowed_volume = f.workbench->allowed_volume;
     } else if( const std::optional<vpart_reference> vp = here.veh_at(
-                   *loc ).part_with_feature( "WORKBENCH", true ) ) {
+            *loc ).part_with_feature( "WORKBENCH", true ) ) {
         // Vehicle workbench
         const vpart_info &vp_info = vp->part().info();
         if( const std::optional<vpslot_workbench> &wb_info = vp_info.workbench_info ) {
@@ -370,7 +389,7 @@ float Character::crafting_speed_multiplier( const recipe &rec ) const
                                  limb_score_multi * pain_multi;
 
     const float result = enchantment_cache->modify_value( enchant_vals::mod::CRAFTING_SPEED_MULTIPLIER,
-                         crafting_speed );
+        crafting_speed );
 
     add_msg_debug( debugmode::DF_CHARACTER, "Limb score multiplier %.1f, crafting speed multiplier %1f",
                    get_limb_score( limb_score_manip ), result );
@@ -454,7 +473,7 @@ void Character::craft( const std::optional<tripoint_bub_ms> &loc, const recipe_i
 {
     int batch_size = 0;
     const auto [crafter, rec] = select_crafter_and_crafting_recipe( batch_size, goto_recipe, this,
-                                filterstring );
+        filterstring );
     if( rec ) {
         std::string reason;
         if( is_npc() && !rec->npc_can_craft( reason ) ) {
@@ -470,7 +489,12 @@ void Character::craft( const std::optional<tripoint_bub_ms> &loc, const recipe_i
 void Character::recraft( const std::optional<tripoint_bub_ms> &loc )
 {
     if( lastrecipe.str().empty() ) {
-        popup( _( "Craft something first" ) );
+        const std::string msg = _( "Craft something first" );
+        if( ccb::core::try_headless_notify_popup( "crafting::recraft", msg ) ) {
+            add_msg_if_player( m_info, "%s", msg );
+        } else {
+            popup( msg );
+        }
     } else if( making_would_work( lastrecipe, last_batch ) ) {
         last_craft->execute( loc );
     }
@@ -500,7 +524,11 @@ bool Character::making_would_work( const recipe_id &id_to_make, int batch_size )
             std::string buffer = _( "You can no longer make that craft!" );
             buffer += "\n";
             buffer += making.simple_requirements().list_missing();
-            popup( buffer, PF_NONE );
+            if( ccb::core::try_headless_notify_popup( "crafting::making_would_work", buffer ) ) {
+                add_msg( m_info, "%s", buffer );
+            } else {
+                popup( buffer, PF_NONE );
+            }
         } else {
             add_msg_if_npc( _( "<npcname> can no longer make that craft!" ) );
         }
@@ -575,9 +603,12 @@ bool Character::check_eligible_containers_for_crafting( const recipe &rec, int b
         }
 
         if( charges_to_store > 0 ) {
-            if( !query_yn(
-                    _( "You don't have anything in which to store %s and may have to pour it out as soon as it is prepared!  Proceed?" ),
-                    prod.tname() ) ) {
+            const std::string msg = string_format(
+                                        _( "You don't have anything in which to store %s and may have to pour it out as soon as it is prepared!  Proceed?" ),
+                                        prod.tname() );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "crafting::check_eligible_containers", msg );
+            if( ans ? !*ans : !query_yn( msg ) ) {
                 return false;
             }
         }
@@ -970,7 +1001,7 @@ static std::optional<tripoint_bub_ms> craft_placement_target(
                 target = adj;
             }
         } else if( const std::optional<vpart_reference> vp = here.veh_at(
-                       adj ).part_with_feature( "WORKBENCH", true ) ) {
+                adj ).part_with_feature( "WORKBENCH", true ) ) {
             if( const std::optional<vpslot_workbench> &wb_info = vp->part().info().workbench_info ) {
                 if( wb_info->multiplier > best_bench_multi ) {
                     best_bench_multi = wb_info->multiplier;
@@ -1064,23 +1095,59 @@ std::optional<craft_placement> query_craft_placement( Character &who, const item
                                   "No components or tool charges have been consumed." ) );
         return std::nullopt;
     }
-    uilist menu;
-    menu.text = string_format( pgettext( "in progress craft", "What to do with the %s?" ),
-                               craft.display_name() );
+    const std::string prompt_text = string_format( pgettext( "in progress craft",
+        "What to do with the %s?" ),
+        craft.display_name() );
     const auto enabled = [&]( craft_placement choice ) {
         return can_place_selected_craft( who, craft, target, on_ground, choice );
     };
-    menu.addentry( static_cast<int>( craft_placement::wield ), enabled( craft_placement::wield ),
-                   '1', _( "Wield it and start working." ) );
-    menu.addentry( static_cast<int>( craft_placement::work_on_ground ),
-                   enabled( craft_placement::work_on_ground ), '2', _( "Put it down and start working." ) );
-    menu.addentry( static_cast<int>( craft_placement::stash ), enabled( craft_placement::stash ),
-                   '3', _( "Store it in your inventory." ) );
-    menu.addentry( static_cast<int>( craft_placement::drop ), enabled( craft_placement::drop ),
-                   '4', _( "Drop it on the ground." ) );
-    menu.query();
-    return menu.ret == UILIST_CANCEL ? craft_placement::drop :
-           static_cast<craft_placement>( menu.ret );
+    int chosen_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.push_back( {
+            static_cast<int>( craft_placement::wield ),
+            "wield",
+            _( "Wield it and start working." ),
+            enabled( craft_placement::wield )
+        } );
+        options.push_back( {
+            static_cast<int>( craft_placement::work_on_ground ),
+            "work_on_ground",
+            _( "Put it down and start working." ),
+            enabled( craft_placement::work_on_ground )
+        } );
+        options.push_back( {
+            static_cast<int>( craft_placement::stash ),
+            "stash",
+            _( "Store it in your inventory." ),
+            enabled( craft_placement::stash )
+        } );
+        options.push_back( {
+            static_cast<int>( craft_placement::drop ),
+            "drop",
+            _( "Drop it on the ground." ),
+            enabled( craft_placement::drop )
+        } );
+        chosen_ret = resolve_headless_choice(
+                         ccb::core::try_headless_choose(
+                             "crafting::query_craft_placement", prompt_text, options, true ),
+                         options );
+    } else {
+        uilist menu;
+        menu.text = prompt_text;
+        menu.addentry( static_cast<int>( craft_placement::wield ), enabled( craft_placement::wield ),
+                       '1', _( "Wield it and start working." ) );
+        menu.addentry( static_cast<int>( craft_placement::work_on_ground ),
+                       enabled( craft_placement::work_on_ground ), '2', _( "Put it down and start working." ) );
+        menu.addentry( static_cast<int>( craft_placement::stash ), enabled( craft_placement::stash ),
+                       '3', _( "Store it in your inventory." ) );
+        menu.addentry( static_cast<int>( craft_placement::drop ), enabled( craft_placement::drop ),
+                       '4', _( "Drop it on the ground." ) );
+        menu.query();
+        chosen_ret = menu.ret;
+    }
+    return chosen_ret == UILIST_CANCEL ? craft_placement::drop :
+           static_cast<craft_placement>( chosen_ret );
 }
 
 static item_location place_craft_or_disassembly(
@@ -1150,20 +1217,40 @@ static item_location place_craft_or_disassembly(
                 DROP
             };
 
-            uilist amenu;
-            amenu.text = string_format( pgettext( "in progress craft", "What to do with the %s?" ),
-                                        craft.display_name() );
-
-            amenu.addentry( WIELD_CRAFT, ch.can_unwield( *ch.get_wielded_item() ).success(),
-                            '1', _( "Dispose of your wielded %s and start working." ), ch.get_wielded_item()->tname() );
-            amenu.addentry( DROP_CRAFT, true, '2', _( "Put it down and start working." ) );
+            const std::string prompt_text = string_format( pgettext( "in progress craft",
+                "What to do with the %s?" ),
+                craft.display_name() );
+            const bool can_wield_craft = ch.can_unwield( *ch.get_wielded_item() ).success();
+            const std::string wield_label = string_format(
+                                                _( "Dispose of your wielded %s and start working." ),
+                                                ch.get_wielded_item()->tname() );
             const bool can_stash = ch.can_pickVolume( craft ) &&
                                    ch.can_pickWeight( craft, false );
-            amenu.addentry( STASH, can_stash, '3', _( "Store it in your inventory." ) );
-            amenu.addentry( DROP, true, '4', _( "Drop it on the ground." ) );
 
-            amenu.query();
-            const option choice = amenu.ret == UILIST_CANCEL ? DROP : static_cast<option>( amenu.ret );
+            int chosen_ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.push_back( { WIELD_CRAFT, "wield_craft", wield_label, can_wield_craft } );
+                options.push_back( { DROP_CRAFT, "drop_craft", _( "Put it down and start working." ), true } );
+                options.push_back( { STASH, "stash", _( "Store it in your inventory." ), can_stash } );
+                options.push_back( { DROP, "drop", _( "Drop it on the ground." ), true } );
+                chosen_ret = resolve_headless_choice(
+                                 ccb::core::try_headless_choose(
+                                     "crafting::place_craft_or_disassembly", prompt_text, options, true ),
+                                 options );
+            } else {
+                uilist amenu;
+                amenu.text = prompt_text;
+
+                amenu.addentry( WIELD_CRAFT, can_wield_craft, '1', wield_label );
+                amenu.addentry( DROP_CRAFT, true, '2', _( "Put it down and start working." ) );
+                amenu.addentry( STASH, can_stash, '3', _( "Store it in your inventory." ) );
+                amenu.addentry( DROP, true, '4', _( "Drop it on the ground." ) );
+
+                amenu.query();
+                chosen_ret = amenu.ret;
+            }
+            const option choice = chosen_ret == UILIST_CANCEL ? DROP : static_cast<option>( chosen_ret );
             switch( choice ) {
                 case WIELD_CRAFT: {
                     craft_wield();
@@ -1254,12 +1341,12 @@ inflight_alarm_choices compute_inflight_alarm_choices(
 }
 
 std::optional<std::vector<attention_plan>> show_craft_planning_modal(
-        const recipe &rec, const Character &crafter, int batch, int from_step,
-        const std::vector<attention_plan> &existing, const item *current_craft )
+    const recipe &rec, const Character &crafter, int batch, int from_step,
+    const std::vector<attention_plan> &existing, const item *current_craft )
 {
-    // Headless contexts (tests) cannot open the planning uilist; behave like an
-    // NPC with implicit-wait plans instead of blocking on UI.
-    if( test_mode ) {
+    // Headless contexts (tests or active UI prompt hooks) cannot open the planning uilist;
+    // behave like an NPC with implicit-wait plans instead of blocking on UI.
+    if( test_mode || ccb::core::has_active_ui_prompt_hook() ) {
         return std::vector<attention_plan> {};
     }
     const std::vector<recipe_step> &steps = rec.steps();
@@ -3121,8 +3208,8 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     const crafting_cost_context passive_ctx{ crafter.book_bonuses_nearby(),
             compute_tool_speeds( rec, crafter ) };
     const int64_t step_moves = static_cast < int64_t >( rec.step_budget_moves(
-                                   crafter, idx, craft.get_making_batch_size(),
-                                   passive_ctx, recipe_time_flag::ignore_proficiencies ) );
+            crafter, idx, craft.get_making_batch_size(),
+            passive_ctx, recipe_time_flag::ignore_proficiencies ) );
     // Carry step_progress as a fraction of the active (prof-aware) budget
     // and back-date entry by that fraction of the passive budget; preserves
     // prior work when an active step becomes unattended via recipe edit.
@@ -3147,9 +3234,9 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
         // Scale max_time+grace by batch like ready_at, ignoring tool/prof
         // speed.  One apply() call: linear setup offset is not distributive.
         const int64_t fail_moves = static_cast < int64_t >( cur_step.batch_info.apply(
-                                       static_cast < double >( to_moves < int64_t >( raw_fail ) ), batch ) );
+                static_cast < double >( to_moves < int64_t >( raw_fail ) ), batch ) );
         const int64_t max_moves = static_cast < int64_t >( cur_step.batch_info.apply(
-                                      static_cast < double >( to_moves < int64_t >( raw_max ) ), batch ) );
+                static_cast < double >( to_moves < int64_t >( raw_max ) ), batch ) );
         time_point fail_pt = entry_time + time_duration::from_moves( fail_moves );
         // Keep ruin strictly after completion; grace window is the marginal
         // scaled difference, or a floor when there is no grace_period.
@@ -3198,7 +3285,7 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     const double base_total = std::max( 1.0,
                                         static_cast < double >( static_cast < int64_t >( base_default ) ) );
     const int start_counter = static_cast < int >( std::round(
-                                  prior_moves / base_total * 10000000.0 ) );
+            prior_moves / base_total * 10000000.0 ) );
     const int end_counter = std::min( 10000000,
                                       static_cast < int >( std::round(
                                               ( prior_moves + step_default ) / base_total * 10000000.0 ) ) );
@@ -3316,7 +3403,7 @@ void Character::start_craft( craft_command &command, const std::optional < tripo
     }
 
     item_location craft_in_world = place_craft_or_disassembly( *this, craft, loc,
-                                   command.always_start_on_ground(), command.selected_placement() );
+        command.always_start_on_ground(), command.selected_placement() );
 
     if( !craft_in_world ) {
         return;
@@ -3569,7 +3656,7 @@ Character::craft_roll_data Character::recipe_success_roll_data( const recipe &ma
         }
         if( has_all_skills ) {
             const float helper_skill_average = std::max( guy->get_recipe_weighted_skill_average( making ),
-                                               0.0f );
+                0.0f );
             helpers_weighted_average += std::pow( helper_skill_average, 2 );
             add_msg_if_player( m_info, _( "%s helps with crafting…" ), guy->get_name() );
         }
@@ -4268,7 +4355,7 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
 
         auto std_filter = [&rec]( const item & it ) {
             return rec.get_component_filter()( it ) && ( it.is_container_empty() ||
-                    !it.is_watertight_container() );
+                !it.is_watertight_container() );
         };
         const std::function < bool( const item & ) > no_rotten_filter =
             rec.get_component_filter( recipe_filter_flags::no_rotten );
@@ -4284,7 +4371,11 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
                 std::string buffer = _( "You don't have the required components to continue crafting!" );
                 buffer += "\n";
                 buffer += continue_reqs.list_missing();
-                popup( buffer, PF_NONE );
+                if( ccb::core::try_headless_notify_popup( "crafting::continue_missing_components", buffer ) ) {
+                    add_msg( m_info, "%s", buffer );
+                } else {
+                    popup( buffer, PF_NONE );
+                }
             } else {
                 add_msg_if_npc( _( "<npcname> don't have the required components to continue crafting!" ) );
             }
@@ -4294,14 +4385,19 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
         std::string buffer = _( "Consume the missing components and continue crafting?" );
         buffer += "\n";
         buffer += continue_reqs.list_all();
-        if( !query_yn( buffer ) ) {
+        const std::optional<bool> consume_ans =
+            ccb::core::try_headless_confirm_yn( "crafting::continue_consume_components", buffer );
+        if( consume_ans ? !*consume_ans : !query_yn( buffer ) ) {
             return false;
         }
 
         if( !continue_reqs.can_make_with_inventory( this, crafting_inventory(), no_rotten_filter,
                 batch_size ) ) {
-            if( !query_yn( _( "Some components required to continue are rotten.\n"
-                              "Continue crafting anyway?" ) ) ) {
+            const std::string msg = _( "Some components required to continue are rotten.\n"
+                                       "Continue crafting anyway?" );
+            const std::optional<bool> ans =
+                ccb::core::try_headless_confirm_yn( "crafting::continue_rotten_components", msg );
+            if( ans ? !*ans : !query_yn( msg ) ) {
                 return false;
             }
             use_rotten_filter = false;
@@ -4309,8 +4405,11 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
 
         if( !continue_reqs.can_make_with_inventory( this, crafting_inventory(), no_favorite_filter,
                 batch_size ) ) {
-            if( !query_yn( _( "Some components required to continue are favorite.\n"
-                              "Continue crafting anyway?" ) ) ) {
+            const std::string msg = _( "Some components required to continue are favorite.\n"
+                                       "Continue crafting anyway?" );
+            const std::optional<bool> ans =
+                ccb::core::try_headless_confirm_yn( "crafting::continue_favorite_components", msg );
+            if( ans ? !*ans : !query_yn( msg ) ) {
                 return false;
             }
             use_favorite_filter = false;
@@ -4329,8 +4428,8 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
         for( const auto &it : continue_reqs.get_components() ) {
             // NPC always picks the first candidate
             comp_selection < item_comp > is = select_item_component( it, batch_size, map_inv, true, filter,
-                                              true,
-                                              false, &rec );
+                true,
+                false, &rec );
             if( is.use_from == usage_from::cancel ) {
                 if( !prepared ) {
                     cancel_activity();
@@ -4395,7 +4494,11 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
                 std::string buffer = _( "You don't have the necessary tools to continue crafting!" );
                 buffer += "\n";
                 buffer += tool_continue_reqs.list_missing();
-                popup( buffer, PF_NONE );
+                if( ccb::core::try_headless_notify_popup( "crafting::continue_missing_tools", buffer ) ) {
+                    add_msg( m_info, "%s", buffer );
+                } else {
+                    popup( buffer, PF_NONE );
+                }
             } else {
                 add_msg_if_npc( _( "<npcname> doesn't have the necessary tools to continue crafting!" ) );
             }
@@ -4416,8 +4519,8 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
             const bool prior_full = prior.size() == rec.steps().size();
             bool cancelled = false;
             std::vector < std::vector < step_tool_alloc>> fresh =
-                        select_step_tool_allocs( *this, rec, batch_size, map_inv, cancelled,
-                                                 prior_full ? cur : -1, &selection.tools );
+                select_step_tool_allocs( *this, rec, batch_size, map_inv, cancelled,
+                                         prior_full ? cur : -1, &selection.tools );
             if( cancelled ) {
                 return false;
             }
@@ -4466,6 +4569,32 @@ const requirement_data *Character::select_requirements(
         return alternatives.front();
     }
 
+    const std::string title = _( "Use which selection of components?" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( alternatives.size() );
+        for( size_t i = 0; i < alternatives.size(); ++i ) {
+            const requirement_data *req = alternatives[i];
+            std::vector < std::string > component_lines =
+                req->get_folded_components_list( this, TERMX - 4, c_light_gray, inv, filter, batch, "",
+                                                 requirement_display_flags::no_unavailable );
+            options.push_back( {
+                static_cast<int>( i ),
+                std::to_string( i ),
+                string_join( component_lines, "\n" ),
+                true
+            } );
+        }
+        const int chosen_ret = resolve_headless_choice(
+                                   ccb::core::try_headless_choose(
+                                       "crafting::select_requirements", title, options, true ),
+                                   options );
+        if( chosen_ret < 0 || static_cast < size_t >( chosen_ret ) >= alternatives.size() ) {
+            return nullptr;
+        }
+        return alternatives[chosen_ret];
+    }
+
     uilist menu;
 
     for( const requirement_data *req : alternatives ) {
@@ -4479,7 +4608,7 @@ const requirement_data *Character::select_requirements(
 
     menu.allow_cancel = true;
     menu.desc_enabled = true;
-    menu.title = _( "Use which selection of components?" );
+    menu.title = title;
     menu.query();
 
     if( menu.ret < 0 || static_cast < size_t>( menu.ret ) >= alternatives.size() ) {
@@ -4497,7 +4626,7 @@ comp_selection < item_comp > Character::select_item_component( const std::vector
         const recipe *rec, bool automatic )
 {
     std::function < bool( const item & ) > preferred_component_filter = [this,
-    &filter]( const item & it ) {
+        &filter]( const item & it ) {
         return is_preferred_component( it, *this ) && filter( it );
     };
 
@@ -4624,7 +4753,6 @@ comp_selection < item_comp > Character::select_item_component( const std::vector
             return selected;
         }
     } else { // Let the player pick which component they want to use
-        uilist cmenu;
         bool is_food = false;
         bool remove_raw = false;
         if( rec ) {
@@ -4637,7 +4765,7 @@ comp_selection < item_comp > Character::select_item_component( const std::vector
             BOTH
         };
         auto get_ingredient_description = [&player_character, &map_inv, &filter,
-                                                              &is_food, &remove_raw]( const inventory_source & inv_source,
+                                           &is_food, &remove_raw]( const inventory_source & inv_source,
         const itype_id & ingredient_type, const int &count ) {
             std::string text;
             int available = 0;
@@ -4663,7 +4791,7 @@ comp_selection < item_comp > Character::select_item_component( const std::vector
                     text = _( "%s (%d/%d nearby & on person)" );
                     kcal_values = map_inv.kcal_range( ingredient_type, filter, player_character );
                     const std::pair < int, int > kcal_values_tmp = player_character.kcal_range( ingredient_type, filter,
-                            player_character );
+                        player_character );
                     kcal_values.first = std::min( kcal_values.first, kcal_values_tmp.first );
                     kcal_values.second = std::max( kcal_values.second, kcal_values_tmp.second );
                     available = item::count_by_charges( ingredient_type ) ?
@@ -4691,34 +4819,32 @@ comp_selection < item_comp > Character::select_item_component( const std::vector
                                   kcal_values.second * count
                                 );
         };
-        // Populate options with the names of the items
-        for( auto &map_ha : map_has ) {
-            // Index 0-(map_has.size()-1)
-            cmenu.addentry( get_ingredient_description( inventory_source::MAP, map_ha.first.type,
-                            map_ha.first.count * batch ) );
-            if( map_ha.second.has_value() ) {
-                cmenu.entries.back().text_color = map_ha.second.value();
+        struct component_choice_entry {
+            std::string id;
+            std::string label;
+            std::optional<nc_color> color;
+        };
+        std::vector<component_choice_entry> entries;
+        entries.reserve( map_has.size() + player_has.size() + mixed.size() );
+        auto append_entries = [&]( const auto & source_list, const inventory_source inv_src ) {
+            for( const auto &elem : source_list ) {
+                entries.push_back( {
+                    elem.first.type.str(),
+                    get_ingredient_description( inv_src, elem.first.type, elem.first.count * batch ),
+                    elem.second
+                } );
             }
-        }
-        for( auto &player_ha : player_has ) {
-            // Index map_has.size()-(map_has.size()+player_has.size()-1)
-            cmenu.addentry( get_ingredient_description( inventory_source::SELF, player_ha.first.type,
-                            player_ha.first.count * batch ) );
-            if( player_ha.second.has_value() ) {
-                cmenu.entries.back().text_color = player_ha.second.value();
-            }
-        }
-        for( auto &component : mixed ) {
-            // Index player_has.size()-(map_has.size()+player_has.size()+mixed.size()-1)
-            cmenu.addentry( get_ingredient_description( inventory_source::BOTH, component.first.type,
-                            component.first.count * batch ) );
-            if( component.second.has_value() ) {
-                cmenu.entries.back().text_color = component.second.value();
-            }
-        }
+        };
+        // Populate options with the names of the items:
+        // Index 0-(map_has.size()-1)
+        append_entries( map_has, inventory_source::MAP );
+        // Index map_has.size()-(map_has.size()+player_has.size()-1)
+        append_entries( player_has, inventory_source::SELF );
+        // Index map_has.size()+player_has.size()-(map_has.size()+player_has.size()+mixed.size()-1)
+        append_entries( mixed, inventory_source::BOTH );
 
         // Unlike with tools, it's a bad thing if there aren't any components available
-        if( cmenu.entries.empty() ) {
+        if( entries.empty() ) {
             if( player_inv ) {
                 if( has_trait( trait_DEBUG_HS ) ) {
                     selected.use_from = usage_from::player;
@@ -4730,19 +4856,41 @@ comp_selection < item_comp > Character::select_item_component( const std::vector
             return selected;
         }
 
-        cmenu.allow_cancel = can_cancel;
+        int chosen_ret = UILIST_CANCEL;
+        const std::string prompt_title = _( "Use which component?" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( entries.size() );
+            for( size_t i = 0; i < entries.size(); ++i ) {
+                options.push_back( { static_cast<int>( i ), entries[i].id, entries[i].label, true } );
+            }
+            chosen_ret = resolve_headless_choice(
+                             ccb::core::try_headless_choose( "crafting::select_item_component",
+                                 prompt_title, options, can_cancel ),
+                             options );
+        } else {
+            uilist cmenu;
+            for( const component_choice_entry &entry : entries ) {
+                cmenu.addentry( entry.label );
+                if( entry.color.has_value() ) {
+                    cmenu.entries.back().text_color = *entry.color;
+                }
+            }
+            cmenu.allow_cancel = can_cancel;
 
-        // Get the selection via a menu popup
-        cmenu.title = _( "Use which component?" );
-        cmenu.query();
+            // Get the selection via a menu popup
+            cmenu.title = prompt_title;
+            cmenu.query();
+            chosen_ret = cmenu.ret;
+        }
 
-        if( cmenu.ret < 0 ||
-            static_cast < size_t >( cmenu.ret ) >= map_has.size() + player_has.size() + mixed.size() ) {
+        if( chosen_ret < 0 ||
+            static_cast < size_t >( chosen_ret ) >= map_has.size() + player_has.size() + mixed.size() ) {
             selected.use_from = usage_from::cancel;
             return selected;
         }
 
-        size_t uselection = static_cast < size_t >( cmenu.ret );
+        size_t uselection = static_cast < size_t >( chosen_ret );
         if( uselection < map_has.size() ) {
             selected.use_from = usage_from::map;
             selected.comp = map_has[uselection].first;
@@ -4844,7 +4992,7 @@ std::vector < item_location > preview_source_locations( Character &crafter,
     map &here = get_map();
     if( selection.use_from & usage_from::map ) {
         const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
-                    crafter.pos_bub(), radius, 1, 100 );
+                crafter.pos_bub(), radius, 1, 100 );
         for( const tripoint_bub_ms &point : reachable ) {
             if( !here.accessible_items( point ) ) {
                 continue;
@@ -4870,7 +5018,7 @@ std::optional < item > preview_infinite_map_charge_source( Character &crafter, c
 {
     map &here = get_map();
     const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
-                crafter.pos_bub(), radius, 1, 100 );
+            crafter.pos_bub(), radius, 1, 100 );
     for( const tripoint_bub_ms &point : reachable ) {
         item source = here.liquid_from( point );
         if( source.typeId() == type && source.charges == item::INFINITE_CHARGES ) {
@@ -4891,7 +5039,7 @@ void add_vehicle_preview_source( const tripoint_bub_ms &point, const itype_id &t
         return;
     }
     const std::optional < vpart_reference > tool_part = vehicle_position->part_with_tool( here,
-            vehicle_tool_type );
+        vehicle_tool_type );
     if( !tool_part ) {
         return;
     }
@@ -4934,7 +5082,7 @@ std::optional < item_components > Character::preview_crafting_components(
                         std::abs( selection.comp.count );
         if( by_charges && ( selection.use_from & usage_from::map ) ) {
             std::optional < item > infinite_source = preview_infinite_map_charge_source( *this,
-                    selection.comp.type, radius );
+                selection.comp.type, radius );
             if( infinite_source ) {
                 infinite_source->charges = remaining;
                 sources.push_back( { item_location::nowhere, *infinite_source, remaining, true,
@@ -4976,10 +5124,10 @@ std::optional < item_components > Character::preview_crafting_components(
                 comp_selection < item_comp > map_selection = selection;
                 map_selection.use_from = usage_from::map;
                 std::vector < item_location > map_candidates = preview_source_locations(
-                            *this, map_selection, filter, preferred, radius );
+                        *this, map_selection, filter, preferred, radius );
                 map &here = get_map();
                 const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
-                            pos_bub(), radius, 1, 100 );
+                        pos_bub(), radius, 1, 100 );
                 // map::use_charges takes finite terrain liquids before stored items.
                 if( by_charges && selection.comp.type->phase == phase_id::LIQUID ) {
                     for( const tripoint_bub_ms &point : reachable ) {
@@ -5029,7 +5177,7 @@ std::optional < item_components > Character::preview_crafting_components(
                 comp_selection < item_comp > player_selection = selection;
                 player_selection.use_from = usage_from::player;
                 std::vector < item_location > player_candidates = preview_source_locations(
-                            *this, player_selection, filter, preferred, radius );
+                        *this, player_selection, filter, preferred, radius );
                 for( item_location &location : player_candidates ) {
                     add_candidate( location );
                 }
@@ -5058,7 +5206,7 @@ std::list < item > Character::consume_items( const comp_selection < item_comp > 
     }
     // populate a grid of spots that can be reached
     const std::vector < tripoint_bub_ms > &reachable_pts = m.reachable_item_points( pos_bub(),
-            pickup_range, 1, 100 );
+        pickup_range, 1, 100 );
     return consume_items( m, is, batch, filter, reachable_pts, select_ind, disable_preference );
 }
 
@@ -5074,11 +5222,11 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
         return filter( it ) && unreserved_filter( it );
     };
     std::function < bool( const item & ) > active_preferred_filter = [this,
-    &unreserved]( const item & it ) {
+        &unreserved]( const item & it ) {
         return unreserved( it ) && is_preferred_component( it, *this );
     };
     std::function < bool( const item & ) > preferred_filter = disable_preference ? unreserved :
-            active_preferred_filter;
+        active_preferred_filter;
     const std::function < bool( const item & ) > map_filter =
     [this, &unreserved]( const item & candidate ) {
         return candidate.is_owned_by( *this, true ) && unreserved( candidate );
@@ -5192,7 +5340,7 @@ std::list < item > Character::consume_items( const std::vector < item_comp > &co
     temp_crafting_inventory map_inv;
     map_inv.form_from_map( pos_bub(), pickup_range, this );
     comp_selection < item_comp > sel = select_item_component( components, batch, map_inv, can_cancel,
-                                       filter );
+        filter );
     return consume_items( sel, batch, filter, select_ind( sel.comp.type ), disable_preference );
 }
 
@@ -5275,58 +5423,83 @@ Character::select_tool_component( const std::vector < tool_comp > &tools, int ba
         }
     } else { // Variety of options, list them and pick one
         // Populate the list
-        uilist tmenu;
-        for( tool_comp &map_ha : map_has ) {
+        struct tool_choice_entry {
+            std::string id;
+            std::string label;
+        };
+        std::vector<tool_choice_entry> entries;
+        entries.reserve( map_has.size() + player_has.size() + both_has.size() );
+        for( const tool_comp &map_ha : map_has ) {
+            std::string tmpStr;
             if( item::find_type( map_ha.type )->maximum_charges() > 1 ) {
-                std::string tmpStr = string_format( _( "%s (%d/%d charges nearby)" ),
-                                                    item::nname( map_ha.type ), calc_charges( map_ha, true ),
-                                                    map_inv.charges_of( map_ha.type ) );
-                tmenu.addentry( tmpStr );
+                tmpStr = string_format( _( "%s (%d/%d charges nearby)" ),
+                                        item::nname( map_ha.type ), calc_charges( map_ha, true ),
+                                        map_inv.charges_of( map_ha.type ) );
             } else {
-                std::string tmpStr = item::nname( map_ha.type ) + _( " (nearby)" );
-                tmenu.addentry( tmpStr );
+                tmpStr = item::nname( map_ha.type ) + _( " (nearby)" );
             }
+            entries.push_back( { map_ha.type.str(), std::move( tmpStr ) } );
         }
-        for( tool_comp &player_ha : player_has ) {
+        for( const tool_comp &player_ha : player_has ) {
+            std::string tmpStr;
             if( item::find_type( player_ha.type )->maximum_charges() > 1 ) {
-                std::string tmpStr = string_format( _( "%s (%d/%d charges on person)" ),
-                                                    item::nname( player_ha.type ), calc_charges( player_ha, true ),
-                                                    charges_of( player_ha.type ) );
-                tmenu.addentry( tmpStr );
+                tmpStr = string_format( _( "%s (%d/%d charges on person)" ),
+                                        item::nname( player_ha.type ), calc_charges( player_ha, true ),
+                                        charges_of( player_ha.type ) );
             } else {
-                tmenu.addentry( item::nname( player_ha.type ) );
+                tmpStr = item::nname( player_ha.type );
             }
+            entries.push_back( { player_ha.type.str(), std::move( tmpStr ) } );
         }
-        for( tool_comp &both_ha : both_has ) {
+        for( const tool_comp &both_ha : both_has ) {
+            std::string tmpStr;
             if( item::find_type( both_ha.type )->maximum_charges() > 1 ) {
-                std::string tmpStr = string_format( _( "%s (%d/%d charges nearby or on person)" ),
-                                                    item::nname( both_ha.type ), calc_charges( both_ha, true ),
-                                                    charges_of( both_ha.type ) );
-                tmenu.addentry( tmpStr );
+                tmpStr = string_format( _( "%s (%d/%d charges nearby or on person)" ),
+                                        item::nname( both_ha.type ), calc_charges( both_ha, true ),
+                                        charges_of( both_ha.type ) );
             } else {
-                std::string tmpStr = item::nname( both_ha.type ) + _( " (at hand)" );
-                tmenu.addentry( tmpStr );
+                tmpStr = item::nname( both_ha.type ) + _( " (at hand)" );
             }
+            entries.push_back( { both_ha.type.str(), std::move( tmpStr ) } );
         }
 
-        if( tmenu.entries.empty() ) {  // This SHOULD only happen if cooking with a fire,
+        if( entries.empty() ) {  // This SHOULD only happen if cooking with a fire,
             selected.use_from = usage_from::none;
             return selected;    // and the fire goes out.
         }
 
-        tmenu.allow_cancel = can_cancel;
+        int chosen_ret = UILIST_CANCEL;
+        const std::string prompt_title = _( "Use which tool?" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( entries.size() );
+            for( size_t i = 0; i < entries.size(); ++i ) {
+                options.push_back( { static_cast<int>( i ), entries[i].id, entries[i].label, true } );
+            }
+            chosen_ret = resolve_headless_choice(
+                             ccb::core::try_headless_choose( "crafting::select_tool_component",
+                                 prompt_title, options, can_cancel ),
+                             options );
+        } else {
+            uilist tmenu;
+            for( const tool_choice_entry &entry : entries ) {
+                tmenu.addentry( entry.label );
+            }
+            tmenu.allow_cancel = can_cancel;
 
-        // Get selection via a popup menu
-        tmenu.title = _( "Use which tool?" );
-        tmenu.query();
+            // Get selection via a popup menu
+            tmenu.title = prompt_title;
+            tmenu.query();
+            chosen_ret = tmenu.ret;
+        }
 
-        if( tmenu.ret < 0 || static_cast < size_t>( tmenu.ret ) >= map_has.size()
+        if( chosen_ret < 0 || static_cast < size_t>( chosen_ret ) >= map_has.size()
             + player_has.size() + both_has.size() ) {
             selected.use_from = usage_from::cancel;
             return selected;
         }
 
-        size_t uselection = static_cast < size_t >( tmenu.ret );
+        size_t uselection = static_cast < size_t >( chosen_ret );
         if( uselection < map_has.size() ) {
             selected.use_from = usage_from::map;
             selected.comp = map_has[uselection];
@@ -5515,11 +5688,11 @@ bool Character::consume_step_tool_targets( item &craft, const std::vector < int 
         return *map_inv;
     };
     const auto shortfall = [&]( const std::map < itype_id, int > &need, int which ) -> bool {
-        for( const std::pair < const itype_id, int > &n : need )
-        {
-            // The same filter the debit applies, or a reserved tool passes the check
-            // and then supplies nothing while the bucket is recorded as paid.
-            bool ok = which == 0 ? has_charges( n.first, n.second, unreserved_filter )
+for( const std::pair < const itype_id, int > &n : need )
+    {
+        // The same filter the debit applies, or a reserved tool passes the check
+        // and then supplies nothing while the bucket is recorded as paid.
+        bool ok = which == 0 ? has_charges( n.first, n.second, unreserved_filter )
             : which == 1 ? get_map_inv().has_charges( n.first, n.second )
             : crafting_inventory().has_charges( n.first, n.second );
             if( !ok ) {
@@ -5671,7 +5844,7 @@ bool Character::craft_consume_character_resources( item &craft, int target_progr
         }
 
         const int debit = craft_resource_debit_for_progress( craft, var, base_cost, batch,
-                          target_progress );
+            target_progress );
         if( !apply ) {
             if( debit <= available ) {
                 return true;
@@ -5889,7 +6062,7 @@ ret_val < void > Character::can_disassemble( const item &obj,
     }
 
     const recipe &r = recipe_dictionary::get_uncraft( ( obj.typeId() == itype_disassembly ) ?
-                      obj.components.only_item().typeId() : obj.typeId() );
+        obj.components.only_item().typeId() : obj.typeId() );
 
     // check sufficient light
     if( lighting_craft_speed_multiplier( r ) == 0.0f ) {
@@ -5950,7 +6123,7 @@ ret_val < void > Character::can_disassemble( const item &obj,
             } else {
                 //~ %1$s: tool name, %2$d: needed charges
                 return ret_val < void >::make_failure( n_gettext( "You need a %1$s with %2$d charge.",
-                                                       "You need a %1$s with %2$d charges.", tool_required.count ),
+                        "You need a %1$s with %2$d charges.", tool_required.count ),
                                                        item::nname( tool_required.type ),
                                                        tool_required.count );
             }
@@ -6572,7 +6745,7 @@ void remove_ammo( item &dis_item, Character &p )
 {
     dis_item.remove_items_with( [&p]( const item & it ) {
         if( it.is_irremovable() || !( it.is_gunmod() || it.is_toolmod() || ( it.is_magazine() &&
-                                      !it.is_tool() ) ) ) {
+                !it.is_tool() ) ) ) {
             return false;
         }
         drop_or_handle( it, p );
@@ -6743,33 +6916,41 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
     if( craft_item_list.empty() ) {
         craft( loc, goto_recipe );
     } else {
-        uilist menu;
-        menu.text = "Craft what?";
-        menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Craft new item" ) );
-        menu.addentry( 1, true, MENU_AUTOASSIGN, _( "Work on craft" ) );
-        menu.query();
+        int menu_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "craft_new", _( "Craft new item" ), true },
+                { 1, "work_on_craft", _( "Work on craft" ), true },
+            };
+            menu_ret = resolve_headless_choice(
+                           ccb::core::try_headless_choose(
+                               "crafting::do_npc_craft_mode", "Craft what?", options, true ),
+                           options );
+        } else {
+            uilist menu;
+            menu.text = "Craft what?";
+            menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Craft new item" ) );
+            menu.addentry( 1, true, MENU_AUTOASSIGN, _( "Work on craft" ) );
+            menu.query();
+            menu_ret = menu.ret;
+        }
 
-        if( menu.ret == 0 ) {
+        if( menu_ret == 0 ) {
             craft( loc, goto_recipe );
-        } else if( menu.ret == 1 ) {
+        } else if( menu_ret == 1 ) {
             int selected = 0;
-            uilist item_selection;
-            do {
-                item_selection.init();
-                item_selection.text = "Craft what?";
-                item_selection.selected = selected;
-                item_selection.addentry( 0, true, MENU_AUTOASSIGN, "Start crafting" );
-                item_selection.addentry( 1, true, MENU_AUTOASSIGN, "Select all" );
+            auto build_entries = [&]( int prev_selected, const auto & add_entry ) {
+                add_entry( 0, "Start crafting" );
+                add_entry( 1, "Select all" );
                 int index = 2;
 
                 for( item_location &itm : craft_item_list ) {
                     // set flag to craft
-                    std::string entry;
                     bool enable = itm->get_var( "crafter", "" ) == name;
-                    if( selected == 1 ) {
+                    if( prev_selected == 1 ) {
                         itm->set_var( "crafter", name );
                         enable = true;
-                    } else if( selected == index ) {
+                    } else if( prev_selected == index ) {
                         if( enable ) {
                             itm->erase_var( "crafter" );
                             enable = false;
@@ -6778,21 +6959,46 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
                             enable = true;
                         }
                     }
-                    if( enable ) {
-                        entry = string_format( "[x] %s", itm->tname() );
-                    } else {
-                        entry = string_format( "[ ] %s", itm->tname() );
-                    }
-                    item_selection.addentry( index, true, MENU_AUTOASSIGN, entry );
+                    const std::string entry = enable ?
+                                              string_format( "[x] %s", itm->tname() ) :
+                                              string_format( "[ ] %s", itm->tname() );
+                    add_entry( index, entry );
                     index++;
                 }
-                item_selection.query();
+            };
 
-                selected = item_selection.ret;
-                if( selected == 0 ) {
-                    assign_activity( multi_craft_activity_actor() );
-                }
-            } while( selected >= 1 );
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                do {
+                    std::vector<ccb::core::ui_prompt_option> options;
+                    options.reserve( 2 + craft_item_list.size() );
+                    build_entries( selected, [&]( int retval, const std::string & label ) {
+                        options.push_back( { retval, std::to_string( retval ), label, true } );
+                    } );
+                    selected = resolve_headless_choice(
+                                   ccb::core::try_headless_choose(
+                                       "crafting::do_npc_craft_items", "Craft what?", options, true ),
+                                   options );
+                    if( selected == 0 ) {
+                        assign_activity( multi_craft_activity_actor() );
+                    }
+                } while( selected >= 1 );
+            } else {
+                uilist item_selection;
+                do {
+                    item_selection.init();
+                    item_selection.text = "Craft what?";
+                    item_selection.selected = selected;
+                    build_entries( selected, [&]( int retval, const std::string & label ) {
+                        item_selection.addentry( retval, true, MENU_AUTOASSIGN, label );
+                    } );
+                    item_selection.query();
+
+                    selected = item_selection.ret;
+                    if( selected == 0 ) {
+                        assign_activity( multi_craft_activity_actor() );
+                    }
+                } while( selected >= 1 );
+            }
         }
     }
 }
