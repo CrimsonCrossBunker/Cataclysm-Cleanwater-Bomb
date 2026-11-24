@@ -1,0 +1,598 @@
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+
+#include <cmath>
+#include <list>
+
+#include "avatar.h"
+#include "character_action_guard.h"
+#include "character_id.h"
+#include "craft_reservation.h"
+#include "crafting.h"
+#include "debug.h"
+#include "enums.h"
+#include "event_bus.h"
+#include "flag.h"
+#include "iexamine.h"
+#include "item_group.h"
+#include "json.h"
+#include "line.h"
+#include "map.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "mp_client_conn.h"
+#include "mp_gamestate.h"
+#include "mp_inventory_activity.h"
+#include "npc.h"
+#include "options.h"
+#include "player_activity.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "translations.h"
+#include "trap.h"
+#include "uilist.h"
+#include "farming.h"
+#include "submap.h"
+
+static const item_group_id
+Item_spawn_data_SUS_trash_forest_no_manmade( "SUS_trash_forest_no_manmade" );
+static const item_group_id Item_spawn_data_forage_autumn( "forage_autumn" );
+static const item_group_id Item_spawn_data_forage_spring( "forage_spring" );
+static const item_group_id Item_spawn_data_forage_summer( "forage_summer" );
+static const item_group_id Item_spawn_data_forage_winter( "forage_winter" );
+static const skill_id skill_survival( "survival" );
+
+namespace
+{
+// Delayed plant work owns its actor and absolute plot, never whichever
+// avatar currently views the map.
+bool validate_crop_target( player_activity &act, Character &who,
+                           const tripoint_abs_ms &position, character_id &owner,
+                           std::optional<tool_activity_target> &target )
+{
+    map &here = get_map();
+    if( cata_mp::is_client_mode() || who.is_dead_state() || !here.inbounds( position ) ||
+        position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ) {
+        act.set_to_null();
+        return false;
+    }
+    // Legacy saves had no owner/surface record. Bind once after checking reach.
+    if( !target ) {
+        owner = who.getID();
+        target = tool_activity_target::capture( here, position );
+    }
+    if( owner != who.getID() || target->position != position || !target->matches( here ) ) {
+        act.set_to_null();
+        return false;
+    }
+    act.set_execution( activity_execution::authoritative );
+    return true;
+}
+} // namespace
+
+fertilize_plant_activity_actor::fertilize_plant_activity_actor(
+    time_duration initial_moves, const tripoint_bub_ms &position, itype_id fertilizer ) :
+    initial_moves( initial_moves ), plant_position( get_map().get_abs( position ) ),
+    fertilizer( fertilizer )
+{
+}
+
+bool fertilize_plant_activity_actor::continue_work( player_activity &act, Character &who )
+{
+    const bool capture_seed = !target;
+    if( !validate_crop_target( act, who, plant_position, operator_id, target ) ) {
+        return false;
+    }
+    map &here = get_map();
+    const tripoint_bub_ms position = here.get_bub( plant_position );
+    if( !fertilizer.is_valid() || !fertilizer->has_flag( flag_FERTILIZER ) ) {
+        act.set_to_null();
+        return false;
+    }
+    if( here.ter( position )->terrain_growth ) {
+        return true;
+    }
+    if( capture_seed ) {
+        if( item *seed = iexamine::get_seed_at( here, position ) ) {
+            seed_source = capture_item_source( who, item_location( map_cursor( plant_position ), seed ) );
+        }
+    }
+    if( !seed_source || seed_source->position != plant_position ||
+        !resolve_planted_seed( here, *seed_source ) ) {
+        act.set_to_null();
+        return false;
+    }
+    return true;
+}
+
+void fertilize_plant_activity_actor::start( player_activity &act, Character &who )
+{
+    act.moves_total = to_moves<int>( initial_moves );
+    act.moves_left = act.moves_total;
+    continue_work( act, who );
+}
+
+void fertilize_plant_activity_actor::do_turn( player_activity &act, Character &who )
+{
+    continue_work( act, who );
+}
+
+namespace
+{
+// Fertilizer reduces the remaining distance to mature by a base percentage plus a
+// survival-skill bonus, scaled by the fertilizer's quality, with a hard cap.
+constexpr double fertilizer_base_reduction = 0.20;
+constexpr double fertilizer_survival_bonus = 0.05;
+constexpr double fertilizer_max_reduction = 0.50;
+} // namespace
+
+void fertilize_plant_activity_actor::finish( player_activity &act, Character &who )
+{
+    if( !continue_work( act, who ) ) {
+        return;
+    }
+    map &here = get_map();
+    const auto context = here.get_context_reference();
+    const character_action_guard lifetime( who );
+    const std::uint64_t generation = act.identity_generation();
+    const tool_activity_target expected = *target;
+    const std::optional<item_source> original_seed = seed_source;
+    const tripoint_bub_ms plant_position = here.get_bub( this->plant_position );
+    const itype_id fertilizer = this->fertilizer;
+    const ret_val<void> eligible = multi_farm_activity_actor::can_fertilize( who, plant_position );
+    if( !lifetime || !context || act.identity_generation() != generation ) {
+        return;
+    }
+    if( !eligible.success() || !expected.matches( here ) ||
+        ( original_seed && !resolve_planted_seed( here, *original_seed ) ) ) {
+        act.set_to_null();
+        return;
+    }
+    // Later growth and event callbacks can assign a new activity; never clear it.
+    act.set_to_null();
+    const ter_t &terrain = here.ter( plant_position ).obj();
+    if( terrain.terrain_growth ) {
+        const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+        const double survival_level = who.get_skill_level( skill_survival );
+        const double fertilizer_quality = fertilizer->fertilizer_quality;
+        const double reduction_pct = std::min(
+                                         ( fertilizer_base_reduction + fertilizer_survival_bonus * survival_level ) *
+                                         fertilizer_quality,
+                                         fertilizer_max_reduction );
+        const time_duration effective_reduction = terrain.terrain_growth->growth_time * reduction_pct;
+        const time_duration real_reduction = terrain.terrain_growth->growth_multiplier > 0.0f &&
+                                             crop_growth_speed > 0.0f ?
+                                             effective_reduction /
+                                             ( terrain.terrain_growth->growth_multiplier * crop_growth_speed ) :
+                                             0_seconds;
+
+        std::list<item> planted;
+        if( fertilizer->count_by_charges() ) {
+            planted = who.use_charges( fertilizer, 1, craft_reservation::usable_by_automation );
+        } else {
+            planted = who.use_amount( fertilizer, 1, craft_reservation::usable_by_automation );
+        }
+        if( planted.empty() || !lifetime || !context || !expected.matches( here ) ) {
+            return;
+        }
+
+        terrain_growth_state growth_state;
+        growth_state.fertilized_at = calendar::turn - real_reduction;
+        here.set_terrain_growth( plant_position, growth_state );
+        //~ %1$s: plant name, %2$s: fertilizer name
+        who.add_msg_if_player( m_info, _( "You fertilize the %1s with the %2s." ), terrain.name(),
+                               planted.front().tname() );
+        return;
+    }
+
+    // Can't use item_stack::only_item() since there might be fertilizer
+    map_stack items = here.i_at( plant_position );
+    const map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
+        return it.is_seed();
+    } );
+    if( seed == items.end() ) {
+        return;
+    }
+
+    const float growth_multiplier = here.furn( plant_position )->plant->growth_multiplier;
+
+    // Time required to reach the mature stage in effective growth units.
+    const int mature_stage_idx = iexamine::get_plant_mature_stage_idx( *seed->type->seed );
+    if( mature_stage_idx < 0 ) {
+        who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
+                               seed->get_plant_name() );
+        return;
+    }
+    const time_duration mature_threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
+        mature_stage_idx );
+
+    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+
+    // Current effective growth time in base growth units (new saves) or estimated
+    // from age (old saves).
+    const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,
+        growth_multiplier );
+
+    const time_duration distance_to_mature = mature_threshold - current_effective;
+    if( distance_to_mature <= 0_seconds ) {
+        who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
+                               seed->get_plant_name() );
+        return;
+    }
+
+    // A reservation may have claimed the fertilizer after the action began.
+    const bool available = fertilizer->count_by_charges()
+                           ? who.has_charges( fertilizer, 1, craft_reservation::usable_by_automation )
+                           : who.has_amount( fertilizer, 1, false, craft_reservation::usable_by_automation );
+    if( !available ) {
+        who.add_msg_if_player( m_info, _( "You no longer have any available %s." ),
+                               fertilizer->nname( 1 ) );
+        return;
+    }
+
+    // Now that we know the plant can actually benefit, consume the fertilizer.
+    std::list<item> planted;
+    if( fertilizer->count_by_charges() ) {
+        planted = who.use_charges( fertilizer, 1, craft_reservation::usable_by_automation );
+    } else {
+        planted = who.use_amount( fertilizer, 1, craft_reservation::usable_by_automation );
+    }
+    if( planted.empty() ) {
+        debugmsg( "Failed to consume fertilizer %s", fertilizer.c_str() );
+        return;
+    }
+
+    if( !lifetime || !context || !expected.matches( here ) || !original_seed ) {
+        return;
+    }
+    item *spent_seed = resolve_planted_seed( here, *original_seed );
+    if( !spent_seed ) {
+        return;
+    }
+
+    // Shorten the distance to mature: base reduction + survival bonus, multiplied by
+    // the fertilizer's quality, capped at a maximum.
+    const double survival_level = who.get_skill_level( skill_survival );
+    const double fertilizer_quality = fertilizer->fertilizer_quality;
+    const double reduction_pct = std::min(
+                                     ( fertilizer_base_reduction + fertilizer_survival_bonus * survival_level ) *
+                                     fertilizer_quality,
+                                     fertilizer_max_reduction );
+
+    const time_duration reduction = distance_to_mature * reduction_pct;
+    const time_duration new_effective = current_effective + reduction;
+
+    // Advance effective growth time, mark the plant as fertilized, and keep birthday in sync.
+    iexamine::set_plant_fertilized( *spent_seed, true );
+    iexamine::set_plant_effective_growth_time( *spent_seed, new_effective, growth_multiplier,
+            crop_growth_speed );
+
+    const std::string plant_name = spent_seed->get_plant_name();
+    //~ %1$s: plant name, %2$s: fertilizer name
+    who.add_msg_if_player( m_info, _( "You fertilize the %1$s with the %2$s." ),
+                           plant_name, planted.front().tname() );
+    // Growth can run scripts, so reacquire the original plant before notifying.
+    here.grow_plant( here.get_bub( expected.position ), &who );
+    if( !lifetime || !context ) {
+        return;
+    }
+    const item *fertilized_seed = resolve_planted_seed( here, *original_seed );
+    if( !fertilized_seed ) {
+        return;
+    }
+    const tripoint_bub_ms fertilized_position = here.get_bub( expected.position );
+    const furn_str_id furniture = here.furn( fertilized_position ).id();
+    const itype_id seed_id = fertilized_seed->typeId();
+    const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( here,
+        fertilized_position );
+    const std::string stage = stage_idx >= 0 ?
+                              fertilized_seed->type->seed->get_growth_stages()[stage_idx].first.str() : "";
+    get_event_bus().send<event_type::character_fertilizes_plant>(
+        who.getID(), expected.position.raw(), seed_id, furniture,
+        fertilizer, to_turns<int>( reduction ) );
+    if( !lifetime || !context ) {
+        return;
+    }
+    item *current = resolve_planted_seed( here, *original_seed );
+    const tripoint_bub_ms current_position = here.get_bub( expected.position );
+    if( current && current->typeId() == seed_id && here.furn( current_position ).id() == furniture ) {
+        iexamine::run_plant_lifecycle_event(
+            "fertilize", who, here, current_position, *current, stage, stage,
+        { { "fertilizer_id", fertilizer.str() } }, {
+            { "reduction_turns", static_cast<double>( to_turns<int>( reduction ) ) },
+            { "actor_is_npc", who.is_npc() ? 1.0 : 0.0 }
+        } );
+    }
+}
+
+void fertilize_plant_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+    jsout.member( "position_abs", plant_position );
+    jsout.member( "initial_moves", initial_moves );
+    jsout.member( "fertilizer", fertilizer );
+    jsout.member( "operator_id", operator_id );
+    jsout.member( "target", target );
+    jsout.member( "seed_source", seed_source );
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> fertilize_plant_activity_actor::deserialize( JsonValue &jsin )
+{
+    fertilize_plant_activity_actor actor;
+    JsonObject data = jsin.get_object();
+    if( data.has_member( "position_abs" ) ) {
+        data.read( "position_abs", actor.plant_position );
+    } else {
+        tripoint_bub_ms legacy;
+        data.read( "plant_position", legacy );
+        actor.plant_position = get_map().get_abs( legacy );
+    }
+    data.read( "initial_moves", actor.initial_moves );
+    data.read( "fertilizer", actor.fertilizer );
+    data.read( "operator_id", actor.operator_id );
+    data.read( "target", actor.target );
+    data.read( "seed_source", actor.seed_source );
+    return actor.clone();
+}
+
+std::optional<itype_id> multi_farm_activity_actor::query_fertilizer( Character &you )
+{
+    std::vector<item_location> f_inv = you.cache_get_items_with( flag_FERTILIZER );
+    if( f_inv.empty() ) {
+        add_msg( m_info, _( "You have no fertilizer." ) );
+        return std::nullopt;
+    }
+
+    std::vector<itype_id> f_types;
+    std::vector<std::string> f_names;
+    for( const item_location &f : f_inv ) {
+        if( std::find( f_types.begin(), f_types.end(), f->typeId() ) == f_types.end() ) {
+            f_types.push_back( f->typeId() );
+            f_names.push_back( f->tname() );
+        }
+    }
+
+    // Choose fertilizer from list
+    int f_index = 0;
+    if( f_types.size() > 1 ) {
+        f_index = uilist( _( "Use which fertilizer?" ), f_names );
+    }
+    if( f_index < 0 ) {
+        return std::nullopt;
+    }
+
+    return f_types[f_index];
+
+}
+
+ret_val<void> multi_farm_activity_actor::can_fertilize( Character &you,
+        const tripoint_bub_ms &tile )
+{
+    map &here = get_map();
+    const auto context = here.get_context_reference();
+    const character_action_guard lifetime( you );
+    if( !here.inbounds( tile ) ) {
+        return ret_val<void>::make_failure( _( "Tile is outside the loaded map" ) );
+    }
+    // Synchronize terrain growth before deciding whether an existing terrain
+    // growth state means the tile is still waiting on fertilizer.
+    here.grow_terrain_plant( tile );
+
+    const ter_t &terrain = here.ter( tile ).obj();
+    if( terrain.terrain_growth ) {
+        if( here.get_terrain_growth( tile ) != nullptr ) {
+            return ret_val<void>::make_failure( _( "The %s has already been fertilized." ),
+                                                terrain.name() );
+        }
+        if( !terrain.terrain_growth->fertilize_seasons.empty() &&
+            terrain.terrain_growth->fertilize_seasons.count( season_of_year( calendar::turn ) ) == 0 ) {
+            return ret_val<void>::make_failure(
+                       _( "The %s can only be fertilized in the correct season." ), terrain.name() );
+        }
+        return ret_val<void>::make_success();
+    }
+    if( !here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, tile ) ) {
+        return ret_val<void>::make_failure( _( "Tile isn't a plant" ) );
+    }
+
+    // Synchronize furniture flag with effective growth time before deciding
+    // whether the plant can still benefit from fertilizer.
+    here.grow_plant( tile, &you );
+    if( !lifetime || !context || !here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, tile ) ) {
+        return ret_val<void>::make_failure( _( "The plant is no longer available." ) );
+    }
+
+    // Authoritative check based on effective growth time: mature, harvestable,
+    // or overgrown plants cannot benefit from fertilizer.
+    if( iexamine::is_plant_mature( here, tile ) ||
+        iexamine::is_plant_harvestable( here, tile ) ||
+        iexamine::is_plant_overgrown( here, tile ) ) {
+        return ret_val<void>::make_failure( _( "Tile is too mature to fertilize" ) );
+    }
+
+    // A plant can only benefit from fertilizer once.
+    map_stack items = here.i_at( tile );
+    const map_stack::iterator seed = std::find_if( items.begin(), items.end(),
+    []( const item & it ) {
+        return it.is_seed();
+    } );
+    if( seed == items.end() || !here.furn( tile )->plant ) {
+        return ret_val<void>::make_failure( _( "The plant is no longer available." ) );
+    }
+    if( iexamine::is_plant_fertilized( *seed ) ) {
+        return ret_val<void>::make_failure( _( "This plant has already been fertilized." ) );
+    }
+
+    return ret_val<void>::make_success();
+}
+
+std::unique_ptr<activity_actor> multi_farm_activity_actor::deserialize( JsonValue &jsin )
+{
+    multi_farm_activity_actor actor;
+    actor.read_context( jsin.get_object() );
+    return actor.clone();
+}
+
+bool forage_activity_actor::continue_work( player_activity &act, Character &who )
+{
+    if( !target ) {
+        target = act.placement; // Old activities already saved absolute placement.
+    }
+    if( !validate_crop_target( act, who, *target, operator_id, surface ) ) {
+        return false;
+    }
+    map &here = get_map();
+    const int current_season = static_cast<int>( season_of_year( calendar::turn ) );
+    if( who.is_mounted() ||
+        !here.ter( here.get_bub( *target ) )->has_examine( iexamine::shrub_wildveggies ) ||
+        ( season >= 0 && current_season != season ) ) {
+        act.set_to_null();
+        return false;
+    }
+    season = current_season;
+    return true;
+}
+
+void forage_activity_actor::start( player_activity &act, Character &who )
+{
+    if( !continue_work( act, who ) ) {
+        return;
+    }
+    act.placement = *target;
+    // Duration is derived only on the authority from the native skill/perception formula.
+    moves = 100000 / ( 2 * who.get_skill_level( skill_survival ) + 5 );
+    moves /= rng( std::max( 4, who.get_per() ), 4 + who.get_per() * 2 );
+    act.moves_total = moves;
+    act.moves_left = moves;
+    act.auto_resume = true;
+}
+
+void forage_activity_actor::do_turn( player_activity &act, Character &who )
+{
+    continue_work( act, who );
+}
+
+void forage_activity_actor::finish( player_activity &act, Character &who )
+{
+    if( !continue_work( act, who ) ) {
+        return;
+    }
+    map &here = get_map();
+    const character_action_guard lifetime( who );
+    const auto context = here.get_context_reference();
+    const tripoint_abs_ms position = *target;
+    const tripoint_abs_ms origin = who.pos_abs();
+    const season_type foraging_season = static_cast<season_type>( season );
+    act.set_to_null();
+    const std::uint64_t generation = who.activity.identity_generation();
+    const tripoint_bub_ms bush = here.get_bub( position );
+    here.ter_set( bush, here.get_ter_transforms_into( bush ) );
+    const ter_id depleted = here.ter( bush );
+    const int veggy_chance = rng( 1, 100 );
+    item_group_id group;
+    switch( foraging_season ) {
+        case SPRING:
+            group = Item_spawn_data_forage_spring;
+            break;
+        case SUMMER:
+            group = Item_spawn_data_forage_summer;
+            break;
+        case AUTUMN:
+            group = Item_spawn_data_forage_autumn;
+            break;
+        case WINTER:
+            group = Item_spawn_data_forage_winter;
+            break;
+        default:
+            return;
+    }
+    std::vector<item> generated;
+    if( veggy_chance < round( who.get_skill_level( skill_survival ) * 3 + who.get_per() - 2 ) ) {
+        for( item &value : item_group::items_from( group, calendar::turn, spawn_flags::use_spawn_rate ) ) {
+            // Roll hidden properties once per new stack, without poisoning an
+            // older stack already on the player's tile when the yields merge.
+            const bool merged = value.count_by_charges() &&
+            std::any_of( generated.begin(), generated.end(), [&]( item & other ) {
+                return other.merge_charges( value );
+            } );
+            if( !merged ) {
+                generated.push_back( std::move( value ) );
+            }
+        }
+        for( item &value : generated ) {
+            if( value.has_flag( flag_FORAGE_POISON ) && one_in( 10 ) ) {
+                value.set_flag( flag_HIDDEN_POISON );
+                value.poison = rng( 2, 7 );
+            } else if( value.has_flag( flag_FORAGE_HALLU ) && one_in( 10 ) ) {
+                value.set_flag( flag_HIDDEN_HALLU );
+            }
+        }
+    }
+    if( one_in( 10 ) ) {
+        for( item &value : item_group::items_from( Item_spawn_data_SUS_trash_forest_no_manmade,
+                calendar::turn, spawn_flags::use_spawn_rate ) ) {
+            generated.push_back( std::move( value ) );
+        }
+    }
+    std::vector<item_location> products;
+    for( item &value : generated ) {
+        item &stored = here.add_item_unprocessed( here.get_bub( origin ), std::move( value ) );
+        if( !stored.is_null() ) {
+            products.emplace_back( map_cursor( origin ), &stored );
+        }
+    }
+    if( products.empty() ) {
+        who.add_msg_if_player( _( "You didn't find anything." ) );
+        who.add_msg_if_npc( _( "<npcname> didn't find anything." ) );
+    }
+    for( const item_location &product : products ) {
+        if( !lifetime || !context || who.pos_abs() != origin ||
+            who.activity.identity_generation() != generation ) {
+            return;
+        }
+        if( product && product.pos_abs() == origin ) {
+            const std::string name = product->display_name();
+            here.settle_item_on_ground( here.get_bub( origin ), product, &who );
+            if( !lifetime || !context ) {
+                return;
+            }
+            who.add_msg_if_player( m_good, _( "You found: %s!" ), name );
+            who.add_msg_if_npc( m_good, _( "<npcname> found: %s!" ), name );
+        }
+    }
+    if( !lifetime || !context || who.pos_abs() != origin ||
+        who.activity.identity_generation() != generation ) {
+        return;
+    }
+    iexamine::practice_survival_while_foraging( who );
+    if( lifetime && context && who.pos_abs() == origin &&
+        who.activity.identity_generation() == generation && here.ter( bush ) == depleted ) {
+        here.maybe_trigger_trap( bush, who, true );
+    }
+}
+
+void forage_activity_actor::serialize( JsonOut &out ) const
+{
+    out.start_object();
+    out.member( "moves", moves );
+    out.member( "target", target );
+    out.member( "operator_id", operator_id );
+    out.member( "surface", surface );
+    out.member( "season", season );
+    out.end_object();
+}
+
+std::unique_ptr<activity_actor> forage_activity_actor::deserialize( JsonValue &input )
+{
+    forage_activity_actor actor;
+    JsonObject data = input.get_object();
+    data.read( "moves", actor.moves );
+    data.read( "target", actor.target );
+    data.read( "operator_id", actor.operator_id );
+    data.read( "surface", actor.surface );
+    data.read( "season", actor.season );
+    return actor.clone();
+}
+

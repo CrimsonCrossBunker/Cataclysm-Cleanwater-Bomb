@@ -1,0 +1,713 @@
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+
+#include <vehicle_uid.h>
+#include <cmath>
+#include <cstdlib>
+#include <list>
+
+#include "activity_liquid_handling.h"
+#include "cata_utility.h"
+#include "character_action_guard.h"
+#include "craft_reservation.h"
+#include "crafting.h"
+#include "creature_tracker.h"
+#include "debug.h"
+#include "enums.h"
+#include "item_group.h"
+#include "json.h"
+#include "map.h"
+#include "messages.h"
+#include "npc.h"
+#include "player_activity.h"
+#include "repair_activity.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "safe_reference.h"
+#include "skill.h"
+#include "temp_crafting_inventory.h"
+#include "translations.h"
+#include "veh_shape.h"
+#include "veh_type.h"
+#include "veh_utils.h"
+#include "vpart_range.h"
+
+static const activity_id ACT_VEHICLE( "ACT_VEHICLE" );
+static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
+static const vpart_id vpart_ap_wall_wiring( "ap_wall_wiring" );
+static const vpart_location_id vpart_location_structure( "structure" );
+
+vehicle_activity_actor::vehicle_activity_actor( vehicle_action sub_activity,
+        time_duration vehicle_act_duration, vehicle *vehicle_target,
+        const tripoint_abs_ms &vp_location, const tripoint_rel_ms &vp_mount_location,
+        int vp_index, vpart_id vp_id, const item_location &refill_location ) :
+    sub_activity( sub_activity ), vehicle_act_duration( vehicle_act_duration ),
+    vp_location( vp_location ), vp_mount_location( vp_mount_location ),
+    vp_mount_location_opp( -vp_mount_location ), vp_index( vp_index ), vp_id( vp_id ),
+    refill_location( refill_location )
+{
+    if( vehicle_target ) {
+        vehicle_uid = vehicle_target->uid().get_value();
+        if( vp_index >= 0 && vp_index < vehicle_target->part_count() ) {
+            part_uid = vehicle_target->part( vp_index ).get_base().uid().get_value();
+        }
+        for( const tripoint_abs_ms &point : vehicle_target->get_points( true ) ) {
+            vehicle_points.insert( point );
+        }
+    }
+}
+
+std::optional<int> vehicle_activity_actor::target_part_index( const vehicle &target ) const
+{
+    if( vehicle_uid <= 0 || target.uid().get_value() != vehicle_uid || part_uid <= 0 ||
+        sub_activity == VEHICLE_INSTALL || sub_activity == VEHICLE_UNPLUG ) {
+        return std::nullopt;
+    }
+    std::optional<int> found;
+    for( int index = 0; index < target.part_count(); ++index ) {
+        const vehicle_part &part = target.part( index );
+        if( !part.removed && part.get_base().uid().get_value() == part_uid && part.info().id == vp_id ) {
+            if( found ) {
+                return std::nullopt;
+            }
+            found = index;
+        }
+    }
+    return found;
+}
+
+vehicle *vehicle_activity_actor::resolve_target( map &here )
+{
+    vehicle *target = nullptr;
+    if( vehicle_uid > 0 ) {
+        target = vehicle::find_vehicle_by_uid( here, vehicle_uid );
+    } else {
+        // Bind legacy save activities once. Modern activities never substitute
+        // a different vehicle occupying one of the old coordinates.
+        target = veh_pointer_or_null( here.veh_at( vp_location ) );
+        if( !target ) {
+            for( const tripoint_abs_ms &point : vehicle_points ) {
+                target = veh_pointer_or_null( here.veh_at( point ) );
+                if( target ) {
+                    break;
+                }
+            }
+        }
+        if( target ) {
+            vehicle_uid = target->uid().get_value();
+            if( vp_index >= 0 && vp_index < target->part_count() && !target->part( vp_index ).removed &&
+                target->part( vp_index ).info().id == vp_id ) {
+                part_uid = target->part( vp_index ).get_base().uid().get_value();
+            }
+        }
+    }
+    if( !target ) {
+        return nullptr;
+    }
+    if( sub_activity != VEHICLE_INSTALL && sub_activity != VEHICLE_UNPLUG ) {
+        const auto index = target_part_index( *target );
+        if( !index || target->abs_part_pos( *index ) != vp_location ) {
+            return nullptr;
+        }
+        vp_index = *index;
+    }
+    return target;
+}
+
+std::optional<time_duration> vehicle_activity_actor::validate_owned_work( Character &who,
+        map &here, vehicle &target )
+{
+    const vehicle_work_selection &selection = *owned_work;
+    const vehicle_part *part = sub_activity == VEHICLE_INSTALL ? nullptr : &target.part( vp_index );
+    if( sub_activity == VEHICLE_REPAIR &&
+        initial_repair_damage >= 0 && part->get_base().damage() != initial_repair_damage ) {
+        return std::nullopt;
+    }
+    const item_location fuel = sub_activity == VEHICLE_REFILL ?
+                               resolve_item_source( who, here, selection.refill ) : item_location();
+    const auto duration = validate_vehicle_work( who, here, target, selection, part, fuel );
+    if( duration && fuel ) {
+        refill_location = part->is_tank() ? fuel.parent_item() : fuel;
+    }
+    return duration;
+}
+
+bool vehicle_activity_actor::can_continue_owned_work( const Character &who, map &here )
+{
+    if( !owned_work || who.getID() != operator_id || who.is_dead_state() ||
+        who.pos_abs() != owned_work->origin || who.controlling_vehicle ) {
+        return false;
+    }
+    vehicle *target = resolve_target( here );
+    return target && !target->magic && std::abs( target->velocity ) <= 100 &&
+           target->get_owner() == owned_work->owner &&
+           ( sub_activity != VEHICLE_INSTALL ||
+             target->mount_to_tripoint_abs( owned_work->mount ) == vp_location );
+}
+
+bool vehicle_activity_actor::start_owned_work( Character &who, map &here,
+        vehicle_work_selection selection )
+{
+    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 || selection.vehicle_uid <= 0 ||
+        ( selection.action != VEHICLE_INSTALL && selection.part_uid <= 0 ) ) {
+        return false;
+    }
+    vehicle_activity_actor actor;
+    actor.sub_activity = selection.action;
+    actor.operator_id = who.getID();
+    actor.vehicle_uid = selection.vehicle_uid;
+    actor.part_uid = selection.part_uid;
+    actor.vp_id = selection.part_type;
+    actor.vp_location = selection.position;
+    actor.owned_work = std::move( selection );
+    vehicle *target = actor.resolve_target( here );
+    if( !target || ( target->has_owner() && !target->is_owned_by( who ) &&
+                     !actor.owned_work->allow_theft ) ) {
+        return false;
+    }
+    const auto duration = actor.validate_owned_work( who, here, *target );
+    if( !duration ) {
+        return false;
+    }
+    // Validate the wire mount before negating it for the legacy activity fields.
+    actor.vp_mount_location_opp = actor.sub_activity == VEHICLE_INSTALL ?
+                                  actor.owned_work->mount : target->part( actor.vp_index ).mount_pos3();
+    actor.vp_mount_location = -actor.vp_mount_location_opp;
+    actor.vehicle_act_duration = *duration;
+    const character_action_guard lifetime( who );
+    const auto context = here.get_context_reference();
+    const auto vehicle_ref = target->get_safe_reference();
+    if( !target->handle_potential_theft( who, false, false ) ||
+        !lifetime || !context || !vehicle_ref || who.pos_abs() != actor.owned_work->origin ||
+        who.activity ) {
+        return false;
+    }
+    target = actor.resolve_target( here );
+    if( !target || target != vehicle_ref.get() ) {
+        return false;
+    }
+    actor.owned_work->owner = target->get_owner();
+    const vehicle_part *part = actor.sub_activity == VEHICLE_INSTALL ? nullptr : &target->part(
+                                   actor.vp_index );
+    if( actor.sub_activity == VEHICLE_REPAIR ) {
+        actor.initial_repair_damage = part->get_base().damage();
+    }
+    if( actor.owned_work->allow_flight_loss ) {
+        const vpart_info &info = actor.vp_id.obj();
+        const bool loses_flight = actor.sub_activity == VEHICLE_INSTALL ?
+                                  target->would_install_prevent_flyable( info, who ) :
+                                  actor.sub_activity == VEHICLE_REPAIR ?
+                                  target->would_repair_prevent_flyable( *part, who ) :
+                                  ( actor.sub_activity == VEHICLE_REMOVE || actor.sub_activity == VEHICLE_REMOVE_APPLIANCE ) &&
+                                  target->would_removal_prevent_flyable( *part, who );
+        if( loses_flight ) {
+            target->set_flyable( false );
+        }
+    }
+    player_activity activity{ actor };
+    activity.set_execution( activity_execution::authoritative );
+    who.set_moves( 0 );
+    who.assign_activity( activity );
+    return lifetime && who.activity.execution() == activity_execution::authoritative &&
+           who.activity.id() == actor.get_type();
+}
+
+void vehicle_activity_actor::start( player_activity &act, Character &who )
+{
+    if( operator_id.is_valid() && operator_id != who.getID() ) {
+        act.set_to_null();
+        return;
+    }
+    operator_id = who.getID();
+    act.moves_left = to_moves<int>( vehicle_act_duration );
+    if( owned_work ) {
+        act.moves_total = act.moves_left;
+    }
+}
+
+void vehicle_activity_actor::finish( player_activity &act, Character &you )
+{
+    map &here = get_map();
+    const character_action_guard lifetime( you );
+    const std::uint64_t identity = act.identity_generation();
+    vehicle *target = resolve_target( here );
+    const safe_reference<vehicle> target_ref = target ? target->get_safe_reference() :
+        safe_reference<vehicle>();
+    const point_rel_ms mount_loc = vp_mount_location.xy();
+    const int deck = vp_mount_location_opp.z();
+    complete_vehicle( act, you );
+    if( !lifetime || ( act && act.identity_generation() != identity ) ) {
+        return;
+    }
+    // complete_vehicle set activity type to NULL if the vehicle
+    // was completely dismantled, otherwise the vehicle still exist and
+    // is to be examined again.
+    if( act.is_null() ) {
+        if( you.is_npc() && !you.is_player_controlled() ) {
+            npc *you_as_npc = you.as_npc();
+            you_as_npc->revert_after_activity();
+            you_as_npc->set_moves( 0 );
+        }
+        return;
+    }
+    act.set_to_null();
+    if( !you.is_npc() ) {
+        if( target_ref ) {
+            here.invalidate_map_cache( here.get_abs_sub().z() );
+            if( you.backlog.empty() || !you.backlog.front().is_multi_type() ) {
+                if( target_ref->is_appliance() ) {
+                    g->exam_appliance( *target_ref, mount_loc );
+                } else {
+                    g->exam_vehicle( *target_ref, mount_loc, deck );
+                }
+            }
+            return;
+        } else {
+            debugmsg( "process_activity ACT_VEHICLE: vehicle not found" );
+        }
+    }
+}
+
+void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &you )
+{
+    map &here = get_map();
+    vehicle *target = resolve_target( here );
+    if( !target || !vp_id.is_valid() || ( operator_id.is_valid() && operator_id != you.getID() ) ) {
+        you.add_msg_if_player( m_info, _( "The vehicle work target is no longer available." ) );
+        act.set_to_null();
+        return;
+    }
+    if( owned_work ) {
+        you.invalidate_crafting_inventory();
+        if( !validate_owned_work( you, here, *target ) ) {
+            you.add_msg_if_player( m_info, _( "The vehicle work requirements are no longer met." ) );
+            act.set_to_null();
+            return;
+        }
+    }
+    operator_id = you.getID();
+    const tripoint_abs_ms act_pos = vp_location;
+    vehicle &veh = *target;
+    const point_rel_ms d = vp_mount_location_opp.xy();
+    const tripoint_rel_ms deck_mount = vp_mount_location_opp;
+    const vpart_id part_id = vp_id;
+    const vpart_info &vpinfo = part_id.obj();
+    const int vp_ind = vp_index;
+
+    switch( sub_activity ) {
+        case VEHICLE_INSTALL: {
+            const ret_val<void> valid_mount = veh.can_mount( deck_mount, vpinfo );
+            if( !valid_mount.success() ) {
+                you.add_msg_player_or_npc( m_info,
+                                           _( "You cannot install %2$s on vehicle deck %1$d: %3$s" ),
+                                           _( "<npcname> cannot install %2$s on vehicle deck %1$d: %3$s" ),
+                                           deck_mount.z() + 1, vpinfo.name(), valid_mount.str() );
+                break;
+            }
+            const temp_crafting_inventory &inv = you.crafting_inventory();
+            const requirement_data reqs = vpinfo.install_requirements();
+            if( !reqs.can_make_with_inventory( &you, inv, is_crafting_component, 1, craft_flags::none,
+                                               false ) ) {
+                you.add_msg_player_or_npc( m_info,
+                                           _( "You don't meet the requirements to install the %s." ),
+                                           _( "<npcname> doesn't meet the requirements to install the %s." ),
+                                           vpinfo.name() );
+                break;
+            }
+
+            item base;
+            std::vector<item> installed_with;
+            if( you.has_trait( trait_DEBUG_HS ) ) {
+                base = item( vpinfo.base_item );
+            } else {
+                for( const std::vector<item_comp> &e : reqs.get_components() ) {
+                    for( item &obj : you.consume_items( e, 1, is_crafting_component,
+                    [&vpinfo]( const itype_id & itm ) {
+                    return itm == vpinfo.base_item;
+                }, false, true ) ) {
+                        if( obj.typeId() == vpinfo.base_item ) {
+                            base = obj;
+                        } else {
+                            installed_with.push_back( obj );
+                        }
+                    }
+                }
+                if( base.is_null() ) {
+                    add_msg( m_info, _( "Could not find base part in requirements for %s." ), vpinfo.name() );
+                    break;
+                }
+                for( const auto &e : reqs.get_tools() ) {
+                    you.consume_tools( e );
+                }
+            }
+
+            you.invalidate_crafting_inventory();
+            const int partnum = veh.install_part( here, deck_mount, part_id, std::move( base ),
+                                                  installed_with );
+            if( partnum < 0 ) {
+                debugmsg( "complete_vehicle install part fails dx=%d dy=%d dz=%d id=%s",
+                          d.x(), d.y(), deck_mount.z(), part_id.c_str() );
+                break;
+            }
+            ::vehicle_part &vp_new = veh.part( partnum );
+            here.add_vehicle_to_cache( &veh );
+            const point_rel_ms q = veh.coord_translate( d );
+            if( owned_work ) {
+                if( !owned_work->variant.empty() ) {
+                    vp_new.variant = owned_work->variant;
+                }
+                if( owned_work->direction ) {
+                    vp_new.direction = units::from_degrees( *owned_work->direction );
+                }
+            } else {
+                if( vp_new.info().variants.size() > 1 ) {
+                    veh_shape( here, veh ).change_part_shape( vpart_reference( veh, partnum ) );
+                }
+                if( vpinfo.has_flag( VPFLAG_CONE_LIGHT ) || vpinfo.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
+                    vpinfo.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
+                    orient_part( here, &veh, vpinfo, partnum, q );
+                }
+            }
+
+            const tripoint_bub_ms vehp = veh.bub_part_pos( here, partnum );
+            // TODO: allow boarding for non-players as well.
+            Character *const pl = get_creature_tracker().creature_at<Character>( vehp );
+            if( vpinfo.has_flag( VPFLAG_BOARDABLE ) && pl ) {
+                here.board_vehicle( vehp, pl );
+            }
+
+            you.add_msg_if_player( m_good, _( "You install a %1$s into the %2$s." ), vp_new.name(), veh.name );
+
+            for( const auto &sk : vpinfo.install_skills ) {
+                you.practice( sk.first, veh_utils::calc_xp_gain( vpinfo, sk.first, you ) );
+            }
+            here.add_vehicle_to_cache( &veh );
+            break;
+        }
+
+        case VEHICLE_REPAIR: {
+            vehicle_part &vp = veh.part( vp_ind );
+            veh_utils::repair_part( here, veh, vp, you );
+            break;
+        }
+
+        case VEHICLE_REFILL: {
+            if( !refill_location ) {
+                debugmsg( "Activity ACT_VEHICLE: missing refill source" );
+                break;
+            }
+
+            item_location &src = refill_location;
+            vehicle_part &vp = veh.part( vp_ind );
+            if( vp.is_tank() ) {
+                // The source and tank may have changed while the activity was running.
+                if( !src->is_container() || src->num_item_stacks() != 1 ) {
+                    you.add_msg_if_player( m_info, _( "You can no longer refill this tank from that container." ) );
+                    break;
+                }
+                item_location contained( src, &src->only_item() );
+                if( !vp.fill_with( *contained ) ) {
+                    you.add_msg_if_player( m_info, _( "You can no longer refill this tank from that container." ) );
+                    break;
+                }
+
+                contents_change_handler handler;
+                handler.unseal_pocket_containing( contained );
+
+                int remaining_ammo_capacity = vp.ammo_capacity( contained->ammo_type() ) - vp.ammo_remaining(
+                                              );
+
+                if( remaining_ammo_capacity ) {
+                    //~ 1$s vehicle name, 2$s tank name
+                    you.add_msg_if_player( m_good, _( "You refill the %1$s's %2$s." ), veh.name, vp.name() );
+                } else {
+                    //~ 1$s vehicle name, 2$s tank name
+                    you.add_msg_if_player( m_good, _( "You completely refill the %1$s's %2$s." ), veh.name, vp.name() );
+                }
+
+                if( contained->charges == 0 ) {
+                    contained.remove_item();
+                } else {
+                    you.add_msg_if_player( m_good, _( "There's some left over!" ) );
+                }
+
+                handler.handle_by( you );
+            } else if( vp.is_fuel_store() ) {
+                contents_change_handler handler;
+                handler.unseal_pocket_containing( src );
+
+                int qty = src->charges;
+                vp.base.reload( you, std::move( src ), qty );
+
+                //~ 1$s vehicle name, 2$s reactor name
+                you.add_msg_if_player( m_good, _( "You refuel the %1$s's %2$s." ), veh.name, vp.name() );
+
+                handler.handle_by( you );
+            } else {
+                debugmsg( "vehicle part is not reloadable" );
+                break;
+            }
+
+            veh.invalidate_mass();
+            break;
+        }
+
+        case VEHICLE_REMOVE_APPLIANCE:
+        case VEHICLE_REMOVE: {
+            vehicle_part *vp = &veh.part( vp_ind );
+            const vpart_info &vpi = vp->info();
+            const bool appliance_removal = sub_activity == VEHICLE_REMOVE_APPLIANCE;
+            const bool wall_wire_removal = appliance_removal && vpi.id == vpart_ap_wall_wiring;
+            const bool broken = vp->is_broken();
+            const bool smash_remove = vpi.has_flag( "SMASH_REMOVE" );
+            if( get_craft_reservations().vehicle_part_reserved( vp->get_base().uid().get_value() ) ) {
+                //~  1$s is the vehicle part name
+                add_msg( m_info, _( "The %1$s is in use by an unattended craft." ), vpi.name() );
+                break;
+            }
+            const temp_crafting_inventory &inv = you.crafting_inventory();
+            const requirement_data &reqs = vpi.removal_requirements();
+            if( !reqs.can_make_with_inventory( &you, inv, is_crafting_component ) ) {
+                //~  1$s is the vehicle part name
+                add_msg( m_info, _( "You don't meet the requirements to remove the %1$s." ), vpi.name() );
+                break;
+            }
+            for( const auto &e : reqs.get_components() ) {
+                you.consume_items( e, 1, is_crafting_component );
+            }
+            for( const auto &e : reqs.get_tools() ) {
+                you.consume_tools( e );
+            }
+
+            you.invalidate_crafting_inventory();
+
+            // This will be a list of all the items which arise from this removal.
+            std::list<item> resulting_items;
+
+            // First we get all the contents of the part
+            vehicle_stack contents = veh.get_items( *vp );
+            resulting_items.insert( resulting_items.end(), contents.begin(), contents.end() );
+            contents.clear();
+
+            if( broken ) {
+                you.add_msg_if_player( _( "You remove the broken %1$s from the %2$s." ), vp->name(), veh.name );
+            } else if( smash_remove ) {
+                you.add_msg_if_player( _( "You smash the %1$s to bits, removing it from the %2$s." ),
+                                       vp->name(), veh.name );
+            } else {
+                you.add_msg_if_player( _( "You remove the %1$s from the %2$s." ), vp->name(), veh.name );
+            }
+
+            if( wall_wire_removal ) {
+                veh.part_to_item( here, *vp ); // what's going on here? this line isn't doing anything...
+            } else if( vpi.has_flag( "TOW_CABLE" ) ) {
+                veh.invalidate_towing( here, true, &you );
+            } else if( broken ) {
+                item_group::ItemList pieces = vp->pieces_for_broken_part();
+                resulting_items.insert( resulting_items.end(), pieces.begin(), pieces.end() );
+            } else {
+                if( smash_remove ) {
+                    item_group::ItemList pieces = vp->pieces_for_broken_part();
+                    resulting_items.insert( resulting_items.end(), pieces.begin(), pieces.end() );
+                } else {
+                    resulting_items.push_back( veh.removed_part( here, *vp ) );
+
+                    // damage reduces chance of success (0.8^damage_level)
+                    const double component_success_chance = std::pow( 0.8, vp->damage_level() );
+                    const double charges_min = std::clamp( component_success_chance, 0.0, 1.0 );
+                    const double charges_max = std::clamp( component_success_chance + 0.1, 0.0, 1.0 );
+                    for( item &it : vp->get_salvageable() ) {
+                        if( it.count_by_charges() ) {
+                            const int charges_befor = it.charges;
+                            it.charges *= rng_float( charges_min, charges_max );
+                            const int charges_destroyed = charges_befor - it.charges;
+                            if( charges_destroyed > 0 ) {
+                                you.add_msg_player_or_npc( m_bad,
+                                                           _( "You fail to recover %1$d %2$s." ),
+                                                           _( "<npcname> fails to recover %1$d %2$s." ),
+                                                           charges_destroyed,
+                                                           it.type_name( charges_destroyed ) );
+                            }
+                            if( it.charges > 0 ) {
+                                resulting_items.push_back( it );
+                            }
+                        } else if( component_success_chance > rng_float( 0, 1 ) ) {
+                            resulting_items.push_back( it );
+                        } else {
+                            you.add_msg_player_or_npc( m_bad,
+                                                       _( "You fail to recover %1$s." ),
+                                                       _( "<npcname> fails to recover %1$s." ),
+                                                       it.type_name() );
+                        }
+                    }
+                }
+                for( const std::pair<const skill_id, int> &sk : vpi.install_skills ) {
+                    // removal is half as educational as installation
+                    you.practice( sk.first, veh_utils::calc_xp_gain( vpi, sk.first, you ) / 2 );
+                }
+            }
+
+            // Power cables must remove parts from the target vehicle, too.
+            if( vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
+                veh.remove_remote_part( here, *vp );
+            }
+
+            vehicle *removal_target = &veh;
+            if( appliance_removal && veh.part_count() > 1 ) {
+                // Split up power grids
+                veh.find_and_split_vehicles( here, { vp_ind } );
+                veh.part_removal_cleanup( here );
+                // Ensure the position, pivot, and precalc points are up-to-date
+                veh.pos -= veh.pivot_anchor[0];
+                veh.precalc_mounts( 0, veh.turn_dir, point_rel_ms::zero );
+                here.rebuild_vehicle_level_caches();
+
+                if( auto newpart = here.veh_at( act_pos ).part_with_feature( VPFLAG_APPLIANCE, false ) ) {
+                    removal_target = &newpart->vehicle();
+                    vp = &newpart->part();
+                } else {
+                    debugmsg( "No appliance part left to remove after splitting vehicle!" );
+                    vp = nullptr;
+                }
+                //always stop after removing an appliance
+                act.set_to_null();
+            }
+
+            if( vp ) {
+                // Splitting a grid can move the selected part to another vehicle.
+                const tripoint_rel_ms part_mount = vp->mount_pos3();
+                const tripoint_bub_ms part_pos = removal_target->bub_part_pos( here, *vp );
+                removal_target->unlink_cables( here, part_mount, you, false,
+                                               appliance_removal || vpi.location == vpart_location_structure,
+                                               appliance_removal || vpi.has_flag( VPFLAG_CABLE_PORTS ) ||
+                                               vpi.has_flag( VPFLAG_BATTERY ) );
+                if( removal_target->part_count_real() <= 1 ) {
+                    you.add_msg_if_player( _( "You completely dismantle the %s." ), removal_target->name );
+                    act.set_to_null();
+                    here.destroy_vehicle( removal_target );
+                } else {
+                    removal_target->remove_part( *vp );
+                    removal_target->part_removal_cleanup( here );
+                    if( removal_target->parts_at_relative( part_mount, true ).empty() ) {
+                        here.clear_vehicle_point_from_cache( removal_target, part_pos );
+                    }
+                }
+            }
+            // This will be part of an NPC "job" where they need to clean up the activity
+            // items afterwards
+            if( you.is_npc() && !you.is_player_controlled() ) {
+                for( item &it : resulting_items ) {
+                    activity_handlers::mark_activity_item( it, you );
+                }
+            }
+            // Finally, put all the results somewhere (we wanted to wait until this
+            // point because we don't want to put them back into the vehicle part
+            // that just got removed).
+            std::vector<item_location> locs = put_into_vehicle_or_drop_ret_locs( you,
+                item_drop_reason::deliberate,
+                resulting_items );
+            if( you.is_npc() && !you.is_player_controlled() ) {
+                for( const item_location &itl : locs ) {
+                    you.may_activity_occupancy_after_end_items_loc.push_back( itl );
+                }
+            }
+            break;
+        }
+        case VEHICLE_SHAPE:
+            if( owned_work ) {
+                veh.part( vp_ind ).variant = owned_work->variant;
+                here.invalidate_map_cache( act_pos.z() );
+            }
+            break;
+        case VEHICLE_UNPLUG: {
+            // Unplug action just sheds loose connections,
+            // assuming vehicle::shed_loose_parts was already called so that
+            // the removed parts have had time to be processed
+            you.add_msg_if_player( _( "You disconnect the %s's power connection." ), veh.name );
+            break;
+        }
+        default: {
+            break;
+        }
+    }
+    you.invalidate_crafting_inventory();
+    you.invalidate_weight_carried_cache();
+}
+
+void vehicle_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+    jsout.member( "sub_activity", sub_activity );
+    jsout.member( "vehicle_act_duration", vehicle_act_duration );
+    jsout.member( "vehicle_points", vehicle_points );
+    jsout.member( "vehicle_uid", vehicle_uid );
+    jsout.member( "part_uid", part_uid );
+    jsout.member( "operator_id", operator_id );
+    jsout.member( "vp_location", vp_location );
+    jsout.member( "vp_mount_location", vp_mount_location );
+    jsout.member( "vp_mount_location_opp", vp_mount_location_opp );
+    jsout.member( "vp_index", vp_index );
+    jsout.member( "vp_id", vp_id );
+    jsout.member( "refill_location", refill_location );
+    if( owned_work ) {
+        jsout.member( "owned_work", *owned_work );
+        jsout.member( "initial_repair_damage", initial_repair_damage );
+    }
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> vehicle_activity_actor::deserialize( JsonValue &jsin )
+{
+    vehicle_activity_actor actor;
+    JsonObject data = jsin.get_object();
+    data.read( "sub_activity", actor.sub_activity );
+    data.read( "vehicle_act_duration", actor.vehicle_act_duration );
+    data.read( "vehicle_points", actor.vehicle_points );
+    data.read( "vehicle_uid", actor.vehicle_uid );
+    data.read( "part_uid", actor.part_uid );
+    data.read( "operator_id", actor.operator_id );
+    data.read( "vp_location", actor.vp_location );
+    data.read( "vp_mount_location", actor.vp_mount_location );
+    data.read( "vp_mount_location_opp", actor.vp_mount_location_opp );
+    data.read( "vp_index", actor.vp_index );
+    data.read( "vp_id", actor.vp_id );
+    data.read( "refill_location", actor.refill_location );
+    if( data.has_object( "owned_work" ) ) {
+        actor.owned_work.emplace();
+        data.read( "owned_work", *actor.owned_work, true );
+        data.read( "initial_repair_damage", actor.initial_repair_damage );
+    }
+
+    return actor.clone();
+}
+
+std::optional<requirement_id> multi_vehicle_deconstruct_activity_actor::multi_activity_requirements(
+    Character &you,
+    activity_reason_info &act_info, const tripoint_bub_ms &src_loc, const zone_data * )
+{
+    return multi_activity_actor::vehicle_work_requirements( you, act_info, src_loc );
+}
+
+std::unique_ptr<activity_actor> multi_vehicle_deconstruct_activity_actor::deserialize(
+    JsonValue &jsin )
+{
+    multi_vehicle_deconstruct_activity_actor actor;
+    actor.read_context( jsin.get_object() );
+    return actor.clone();
+}
+
+std::optional<requirement_id> multi_vehicle_repair_activity_actor::multi_activity_requirements(
+    Character &you,
+    activity_reason_info &act_info, const tripoint_bub_ms &src_loc, const zone_data * )
+{
+    return multi_activity_actor::vehicle_work_requirements( you, act_info, src_loc );
+}
+
+std::unique_ptr<activity_actor> multi_vehicle_repair_activity_actor::deserialize( JsonValue &jsin )
+{
+    multi_vehicle_repair_activity_actor actor;
+    actor.read_context( jsin.get_object() );
+    return actor.clone();
+}
+
+
