@@ -97,6 +97,7 @@
 #include "construction_group.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "cuboid_rectangle.h"
 #include "current_map.h"
@@ -448,6 +449,48 @@ bool is_valid_in_w_terrain( const point_rel_ms &p )
     return p.x() >= 0 && p.x() < TERRAIN_WINDOW_WIDTH && p.y() >= 0 && p.y() < TERRAIN_WINDOW_HEIGHT;
 }
 
+namespace
+{
+
+bool notify_popup_or_headless( const char *source, const std::string &msg )
+{
+    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+        return true;
+    }
+    popup( "%s", msg );
+    return false;
+}
+
+bool confirm_yn_or_headless( const char *source, const std::string &msg )
+{
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+        return *ans;
+    }
+    return query_yn( "%s", msg );
+}
+
+bool character_confirm_yn_or_headless( const Character &who, const char *source,
+                                       const std::string &msg )
+{
+    if( who.is_avatar() ) {
+        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+            return *ans;
+        }
+    }
+    return who.query_yn( msg );
+}
+
+bool is_valid_headless_choice( const std::vector<ccb::core::ui_prompt_option> &options,
+                               const int chosen )
+{
+    return std::any_of( options.begin(), options.end(),
+    [chosen]( const ccb::core::ui_prompt_option & opt ) {
+        return opt.enabled && opt.retval == chosen;
+    } );
+}
+
+} // namespace
+
 static void achievement_attained( const achievement *a, bool achievements_enabled )
 {
     if( achievements_enabled ) {
@@ -473,7 +516,7 @@ static void achievement_attained( const achievement *a, bool achievements_enable
             message += "\n";
             message += colorize( _( "Achievement completion popups can be\nconfigured via the "
                                     "Interface options" ), c_dark_gray );
-            popup( message );
+            ( void )notify_popup_or_headless( "game::achievement_attained", message );
         }
     }
     get_event_bus().send<event_type::player_gets_achievement>( a->id, achievements_enabled );
@@ -681,7 +724,10 @@ void game::reload_tileset()
 
         tilecontext = closetilecontext;
     } catch( const std::exception &err ) {
-        popup( _( "Loading the tileset failed: %s" ), err.what() );
+        const std::string msg = string_format( _( "Loading the tileset failed: %s" ), err.what() );
+        if( notify_popup_or_headless( "game::reload_tileset", msg ) ) {
+            add_msg( m_bad, "%s", msg );
+        }
     }
     if( use_far_tiles ) {
         try {
@@ -693,7 +739,11 @@ void game::reload_tileset()
                                           /*pump_events=*/true, /*terrain=*/false );
             fartilecontext->do_tile_loading_report();
         } catch( const std::exception &err ) {
-            popup( _( "Loading the zoomed out tileset failed: %s" ), err.what() );
+            const std::string msg = string_format( _( "Loading the zoomed out tileset failed: %s" ),
+                                                   err.what() );
+            if( notify_popup_or_headless( "game::reload_tileset_far", msg ) ) {
+                add_msg( m_bad, "%s", msg );
+            }
         }
     }
     try {
@@ -703,7 +753,10 @@ void game::reload_tileset()
                                            /*pump_events=*/true, /*terrain=*/true );
         overmap_tilecontext->do_tile_loading_report();
     } catch( const std::exception &err ) {
-        popup( _( "Loading the overmap tileset failed: %s" ), err.what() );
+        const std::string msg = string_format( _( "Loading the overmap tileset failed: %s" ), err.what() );
+        if( notify_popup_or_headless( "game::reload_tileset_overmap", msg ) ) {
+            add_msg( m_bad, "%s", msg );
+        }
     }
     g->reset_zoom();
     g->mark_main_ui_adaptor_resize();
@@ -994,7 +1047,7 @@ bool game::start_game()
             associated_parameters = ret.second;
         } else {
             auto ret = start_loc.find_player_initial_location( u.world_origin.value_or( point_abs_om() ),
-                       u.start_outskirts );
+                u.start_outskirts );
             omtstart = ret.first;
             associated_parameters = ret.second;
         }
@@ -1004,7 +1057,8 @@ bool game::start_game()
             overmap_buffer.clear();
             overmap_buffer.init_region_layout();
 
-            if( !query_yn(
+            if( !confirm_yn_or_headless(
+                    "game::start_game_retry_loc",
                     _( "Try again?\n\nIt may require several attempts until the game finds a valid starting location." ) ) ) {
                 return false;
             }
@@ -1059,7 +1113,7 @@ bool game::start_game()
         const tripoint_abs_omt city_center_omt = project_to<coords::omt>( nearest_city.abs_sm_pos );
         // Very necessary little hack: We look for roads around our start, and path from the closest. Because the most common start(evac shelter) cannot be pathed through...
         const tripoint_abs_omt nearest_road = overmap_buffer.find_closest( omtstart, "road", 3, false,
-                                              ot_match_type::type, atlas_start );
+            ot_match_type::type, atlas_start );
         // Reveal route to closest city and a 3 tile radius around the route
         overmap_buffer.reveal_route( nearest_road, city_center_omt, 3, false, atlas_start );
         // Reveal destination city (scaling with city size setting)
@@ -1504,7 +1558,7 @@ void game::create_starting_npcs()
     tmp->set_fac( faction_no_faction );
     //One random starting NPC mission
     tmp->add_new_mission( mission::reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
-                          tmp->getID() ) );
+            tmp->getID() ) );
     cata::lua_platform::dispatch_native_npc_spawn( *tmp, "starting" );
 }
 
@@ -1626,10 +1680,10 @@ void game::set_driving_view_offset( const point_rel_ms &p )
     // remove the previous driving offset,
     // store the new offset and apply the new offset.
     u.view_offset.raw() -=
-        driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
+                     driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
     driving_view_offset = p;
     u.view_offset.raw() +=
-        driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
+                     driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
 }
 
 void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character *p,
@@ -1639,7 +1693,7 @@ void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character
 
     //spawn the corpse, rotten by a part of the duration
     here.add_item_or_charges( pos, item::make_corpse( fish->type->id, calendar::turn + rng( 0_turns,
-                              catch_duration ) ) );
+            catch_duration ) ) );
     if( u.sees( here, pos ) ) {
         u.add_msg_if_player( m_good, _( "You caught a %s." ), fish->type->nname() );
     }
@@ -1654,7 +1708,8 @@ static bool cancel_auto_move( Character &you, const std::string &text )
         return false;
     }
     g->invalidate_main_ui_adaptor();
-    if( query_yn( _( "%s Cancel auto move?" ), text ) )  {
+    if( confirm_yn_or_headless( "game::cancel_auto_move",
+                                string_format( _( "%s Cancel auto move?" ), text ) ) ) {
         add_msg( m_warning, _( "%s Auto move canceled." ), text );
         you.abort_automove();
         return true;
@@ -1675,25 +1730,52 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     if( !u.activity || u.activity.is_distraction_ignored( type ) ) {
         return false;
     }
-    const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
-    const auto &allow_key = force_uc ? input_context::disallow_lower_case_or_non_modified_letters
-                            : input_context::allow_all_keys;
 
-    const std::string &action = query_popup()
-                                .preferred_keyboard_mode( keyboard_mode::keycode )
-                                .context( "CANCEL_ACTIVITY_OR_IGNORE_QUERY" )
-                                .message( force_uc && !is_keycode_mode_supported() ?
-                                          pgettext( "cancel_activity_or_ignore_query",
-                                                  "<color_light_red>%s %s (Case Sensitive)</color>" ) :
-                                          pgettext( "cancel_activity_or_ignore_query",
-                                                  "<color_light_red>%s %s</color>" ),
-                                          text, u.activity.get_stop_phrase() )
-                                .option( "YES", allow_key )
-                                .option( "NO", allow_key )
-                                .option( "MANAGER", allow_key )
-                                .option( "IGNORE", allow_key )
-                                .query()
-                                .action;
+    std::string action;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::string prompt_msg = string_format(
+                                           pgettext( "cancel_activity_or_ignore_query", "%s %s" ),
+                                           text, u.activity.get_stop_phrase() );
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "YES", _( "Yes" ), true },
+            { 1, "NO", _( "No" ), true },
+            { 2, "MANAGER", _( "Manager" ), true },
+            { 3, "IGNORE", _( "Ignore" ), true }
+        };
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "game::cancel_activity_or_ignore_query", prompt_msg, options, false );
+        if( !chosen.has_value() || *chosen < 0 || *chosen == 1 ) {
+            action = "NO";
+        } else if( *chosen == 0 ) {
+            action = "YES";
+        } else if( *chosen == 2 ) {
+            action = "MANAGER";
+        } else if( *chosen == 3 ) {
+            action = "IGNORE";
+        } else {
+            action = "NO";
+        }
+    } else {
+        const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
+        const auto &allow_key = force_uc ? input_context::disallow_lower_case_or_non_modified_letters
+                                : input_context::allow_all_keys;
+
+        action = query_popup()
+                 .preferred_keyboard_mode( keyboard_mode::keycode )
+                 .context( "CANCEL_ACTIVITY_OR_IGNORE_QUERY" )
+                 .message( force_uc && !is_keycode_mode_supported() ?
+                           pgettext( "cancel_activity_or_ignore_query",
+                                     "<color_light_red>%s %s (Case Sensitive)</color>" ) :
+                           pgettext( "cancel_activity_or_ignore_query",
+                                     "<color_light_red>%s %s</color>" ),
+                           text, u.activity.get_stop_phrase() )
+                 .option( "YES", allow_key )
+                 .option( "NO", allow_key )
+                 .option( "MANAGER", allow_key )
+                 .option( "IGNORE", allow_key )
+                 .query()
+                 .action;
+    }
 
     if( action == "YES" ) {
         u.cancel_activity();
@@ -1707,7 +1789,9 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     }
     if( action == "MANAGER" ) {
         u.cancel_activity();
-        get_distraction_manager().show();
+        if( !ccb::core::has_active_ui_prompt_hook() ) {
+            get_distraction_manager().show();
+        }
         return true;
     }
 
@@ -1737,14 +1821,24 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
     };
     const nc_color color = random_entry( color_list );
 
-    query_popup()
-    .context( "YES_QUERY" )
-    .message( "%s", text )
-    .option( "YES0" )
-    .option( "YES1" )
-    .option( "YES2" )
-    .default_color( color )
-    .query();
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "YES0", _( "Yes" ), true },
+            { 1, "YES1", _( "Yes" ), true },
+            { 2, "YES2", _( "Yes" ), true }
+        };
+        ( void )ccb::core::try_headless_choose(
+            "game::portal_storm_query", text, options, false );
+    } else {
+        query_popup()
+        .context( "YES_QUERY" )
+        .message( "%s", text )
+        .option( "YES0" )
+        .option( "YES1" )
+        .option( "YES2" )
+        .default_color( color )
+        .query();
+    }
 
     // ensure it never happens again during this activity - shouldn't be an issue anyway
     u.activity.ignore_distraction( type );
@@ -1772,7 +1866,8 @@ bool game::cancel_activity_query( const std::string &text )
         return false;
     }
     g->invalidate_main_ui_adaptor();
-    if( query_yn( "%s %s", text, u.activity.get_stop_phrase() ) ) {
+    if( confirm_yn_or_headless( "game::cancel_activity_query",
+                                string_format( "%s %s", text, u.activity.get_stop_phrase() ) ) ) {
         u.cancel_activity();
         u.abort_automove();
         u.resume_backlog_activity();
@@ -2295,159 +2390,61 @@ int game::inventory_item_menu( item_location locThisItem,
         item_info_data data;
         int iScrollPos = 0;
         int iScrollHeight = 0;
-        uilist action_menu;
         std::unique_ptr<ui_adaptor> ui;
-
-        bool exit = false;
-        bool first_execution = true;
-        static int lang_version = detail::get_current_language_version();
-        catacurses::window w_info;
         shared_ptr_fast<uilist_impl> ui_impl;
-        do {
-            //lang check here is needed to redraw the menu when using "Toggle language to English" option
-            if( first_execution || lang_version != detail::get_current_language_version() ) {
 
-                const hint_rating rate_drop_item = u.get_wielded_item() &&
-                                                   u.get_wielded_item()->has_flag( flag_NO_UNWIELD ) ?
-                                                   hint_rating::cant : hint_rating::good;
-                action_menu.reset();
-                action_menu.allow_anykey = true;
-                float popup_width = 0.0;
-                const auto addentry = [&]( const char key, const std::string & text, const hint_rating hint ) {
-                    popup_width = std::max( popup_width, ImGui::CalcTextSize( text.c_str() ).x );
-                    // The char is used as retval from the uilist *and* as hotkey.
-                    action_menu.addentry( key, true, key, text );
-                    auto &entry = action_menu.entries.back();
-                    switch( hint ) {
-                        case hint_rating::cant:
-                            entry.text_color = c_light_gray;
-                            break;
-                        case hint_rating::iffy:
-                            entry.text_color = c_light_red;
-                            break;
-                        case hint_rating::good:
-                            entry.text_color = c_light_green;
-                            break;
-                    }
-                };
-                addentry( 'a', pgettext( "action", "activate" ), rate_action_use( u, oThisItem ) );
-                addentry( 'R', pgettext( "action", "read" ), rate_action_read( u, oThisItem ) );
-                addentry( 'E', pgettext( "action", "eat" ), rate_action_eat( u, oThisItem ) );
-                addentry( 'W', pgettext( "action", "wear" ), rate_action_wear( u, oThisItem ) );
-                addentry( 'w', pgettext( "action", "wield" ), rate_action_wield( u, oThisItem ) );
-                addentry( 't', pgettext( "action", "throw" ), rate_action_wield( u, oThisItem ) );
-                addentry( 'c', pgettext( "action", "change side" ), rate_action_change_side( u, oThisItem ) );
-                addentry( 'T', pgettext( "action", "take off" ), rate_action_take_off( u, oThisItem ) );
-                addentry( 'd', pgettext( "action", "drop" ), rate_drop_item );
-                addentry( 'U', pgettext( "action", "unload" ), u.rate_action_unload( oThisItem ) );
-                addentry( 'r', pgettext( "action", "reload" ), u.rate_action_reload( oThisItem ) );
-                addentry( 'p', pgettext( "action", "part reload" ), u.rate_action_reload( oThisItem ) );
-                addentry( 'm', pgettext( "action", "mend" ), rate_action_mend( u, oThisItem ) );
-                addentry( 'D', pgettext( "action", "disassemble" ), rate_action_disassemble( u, oThisItem ) );
-                if( oThisItem.is_container() && !oThisItem.is_corpse() ) {
-                    addentry( 'i', pgettext( "action", "insert" ), rate_action_insert( u, locThisItem ) );
-                    if( oThisItem.num_item_stacks() > 0 ) {
-                        addentry( 'o', pgettext( "action", "open" ), hint_rating::good );
-                    }
-                    addentry( 'v', pgettext( "action", "pocket settings" ), hint_rating::good );
+        struct inv_menu_entry {
+            char key;
+            std::string text;
+            hint_rating hint;
+        };
+        const auto build_menu_entries = [&]() {
+            std::vector<inv_menu_entry> entries;
+            const hint_rating rate_drop_item = u.get_wielded_item() &&
+                                               u.get_wielded_item()->has_flag( flag_NO_UNWIELD ) ?
+                                               hint_rating::cant : hint_rating::good;
+            const auto addentry = [&]( const char key, const std::string & text, const hint_rating hint ) {
+                entries.push_back( { key, text, hint } );
+            };
+            addentry( 'a', pgettext( "action", "activate" ), rate_action_use( u, oThisItem ) );
+            addentry( 'R', pgettext( "action", "read" ), rate_action_read( u, oThisItem ) );
+            addentry( 'E', pgettext( "action", "eat" ), rate_action_eat( u, oThisItem ) );
+            addentry( 'W', pgettext( "action", "wear" ), rate_action_wear( u, oThisItem ) );
+            addentry( 'w', pgettext( "action", "wield" ), rate_action_wield( u, oThisItem ) );
+            addentry( 't', pgettext( "action", "throw" ), rate_action_wield( u, oThisItem ) );
+            addentry( 'c', pgettext( "action", "change side" ), rate_action_change_side( u, oThisItem ) );
+            addentry( 'T', pgettext( "action", "take off" ), rate_action_take_off( u, oThisItem ) );
+            addentry( 'd', pgettext( "action", "drop" ), rate_drop_item );
+            addentry( 'U', pgettext( "action", "unload" ), u.rate_action_unload( oThisItem ) );
+            addentry( 'r', pgettext( "action", "reload" ), u.rate_action_reload( oThisItem ) );
+            addentry( 'p', pgettext( "action", "part reload" ), u.rate_action_reload( oThisItem ) );
+            addentry( 'm', pgettext( "action", "mend" ), rate_action_mend( u, oThisItem ) );
+            addentry( 'D', pgettext( "action", "disassemble" ), rate_action_disassemble( u, oThisItem ) );
+            if( oThisItem.is_container() && !oThisItem.is_corpse() ) {
+                addentry( 'i', pgettext( "action", "insert" ), rate_action_insert( u, locThisItem ) );
+                if( oThisItem.num_item_stacks() > 0 ) {
+                    addentry( 'o', pgettext( "action", "open" ), hint_rating::good );
                 }
-                addentry( 'f', oThisItem.is_favorite ? pgettext( "action", "unfavorite" ) : pgettext( "action",
-                          "favorite" ),
-                          hint_rating::good );
-                addentry( 'V', pgettext( "action", "view recipe" ), rate_action_view_recipe( u, oThisItem ) );
-                addentry( '>', pgettext( "action", "hide contents" ), rate_action_collapse( oThisItem ) );
-                addentry( '<', pgettext( "action", "show contents" ), rate_action_expand( oThisItem ) );
-                addentry( '=', pgettext( "action", "reassign" ), hint_rating::good );
-
-                if( bHPR ) {
-                    addentry( '-', _( "Auto pickup" ), hint_rating::iffy );
-                } else {
-                    addentry( '+', _( "Auto pickup" ), hint_rating::good );
-                }
-
-                oThisItem.info( true, vThisItem );
-
-                popup_width += ImGui::CalcTextSize( " [X] " ).x + 2 * ( ImGui::GetStyle().WindowPadding.x +
-                               ImGui::GetStyle().WindowBorderSize );
-                // Filtering isn't needed, the number of entries is manageable.
-                action_menu.filtering = false;
-                // Default menu border color is different, this matches the border of the item info window.
-                action_menu.border_color = BORDER_COLOR;
-
-                data = item_info_data( oThisItem.tname(), oThisItem.type_name(), vThisItem, vDummy, iScrollPos );
-                data.without_getch = true;
-
-                ui = std::make_unique<ui_adaptor>();
-                float x = 0.0;
-                ui->on_screen_resize( [&]( ui_adaptor & ui ) {
-                    w_info = catacurses::newwin( TERMY, iWidth(), point( iStartX(), 0 ) );
-                    iScrollHeight = TERMY - 2;
-                    ui.position_from_window( w_info );
-
-                    switch( position ) {
-                        default:
-                        case RIGHT_TERMINAL_EDGE:
-                            x = 0.0;
-                            break;
-                        case LEFT_OF_INFO:
-                            x = ( iStartX() * ImGui::CalcTextSize( "X" ).x ) - popup_width;
-                            break;
-                        case RIGHT_OF_INFO:
-                            x = ( iStartX() + iWidth() ) * ImGui::CalcTextSize( "X" ).x;
-                            break;
-                        case LEFT_TERMINAL_EDGE:
-                            x = ImGui::GetMainViewport()->Size.x - popup_width;
-                            break;
-                    }
-                    action_menu.desired_bounds = { x, 0.0, popup_width, -1.0 };
-                    action_menu.reposition();
-                } );
-                ui->mark_resize();
-
-                ui->on_redraw( [&]( const ui_adaptor & ) {
-                    draw_item_info( w_info, data );
-                } );
-
-                action_menu.additional_actions = {
-                    { "RIGHT", translation() },
-                    { "SCROLL_ITEM_INFO_UP", translation() },
-                    { "SCROLL_ITEM_INFO_DOWN", translation() }
-                };
-
-                lang_version = detail::get_current_language_version();
-                first_execution = false;
+                addentry( 'v', pgettext( "action", "pocket settings" ), hint_rating::good );
             }
+            addentry( 'f', oThisItem.is_favorite ? pgettext( "action", "unfavorite" ) : pgettext( "action",
+                    "favorite" ),
+                      hint_rating::good );
+            addentry( 'V', pgettext( "action", "view recipe" ), rate_action_view_recipe( u, oThisItem ) );
+            addentry( '>', pgettext( "action", "hide contents" ), rate_action_collapse( oThisItem ) );
+            addentry( '<', pgettext( "action", "show contents" ), rate_action_expand( oThisItem ) );
+            addentry( '=', pgettext( "action", "reassign" ), hint_rating::good );
 
-            const int prev_selected = action_menu.selected;
-            ui_impl = action_menu.query( false );
-            if( action_menu.ret >= 0 ) {
-                cMenu = action_menu.ret; /* Remember: hotkey == retval, see addentry above. */
-            } else if( action_menu.ret == UILIST_UNBOUND && action_menu.ret_act == "RIGHT" ) {
-                // Simulate KEY_RIGHT == '\n' (confirm currently selected entry) for compatibility with old version.
-                // TODO: ideally this should be done in the uilist, maybe via a callback.
-                cMenu = action_menu.ret = action_menu.entries[action_menu.selected].retval;
-            } else if( action_menu.ret_act == "PAGE_UP" || action_menu.ret_act == "PAGE_DOWN" ) {
-                cMenu = action_menu.ret_act == "PAGE_UP" ? KEY_PPAGE : KEY_NPAGE;
-                // Prevent the menu from scrolling with this key. TODO: Ideally the menu
-                // could be instructed to ignore these two keys instead of scrolling.
-                action_menu.selected = prev_selected;
-                action_menu.fselected = prev_selected;
-            } else if( action_menu.ret_act == "SCROLL_ITEM_INFO_UP" ||
-                       action_menu.ret_act == "SCROLL_ITEM_INFO_DOWN" ) {
-                cMenu = action_menu.ret_act == "SCROLL_ITEM_INFO_UP" ? KEY_PPAGE : KEY_NPAGE;
+            if( bHPR ) {
+                addentry( '-', _( "Auto pickup" ), hint_rating::iffy );
             } else {
-                cMenu = 0;
+                addentry( '+', _( "Auto pickup" ), hint_rating::good );
             }
+            return entries;
+        };
 
-            if( action_menu.ret != UILIST_WAIT_INPUT && action_menu.ret != UILIST_UNBOUND ) {
-                exit = true;
-                ui = nullptr;
-            }
-
-#if defined(TILES)
-            action_menu.set_hide( true );
-#endif
-            switch( cMenu ) {
+        const auto execute_menu_action = [&]( const int chosen_menu ) {
+            switch( chosen_menu ) {
                 case 'a': {
                     contents_change_handler handler;
                     handler.unseal_pocket_containing( locThisItem );
@@ -2607,25 +2604,160 @@ int game::inventory_item_menu( item_location locThisItem,
                     if( !bHPR ) {
                         get_auto_pickup().add_rule( &oThisItem, true );
                         add_msg( m_info, _( "'%s' added to character pickup rules." ), oThisItem.tname( 1,
-                                 false ) );
+                                false ) );
                     }
                     break;
                 case '-':
                     if( bHPR ) {
                         get_auto_pickup().remove_rule( &oThisItem );
                         add_msg( m_info, _( "'%s' removed from character pickup rules." ), oThisItem.tname( 1,
-                                 false ) );
+                                false ) );
                     }
                     break;
                 case '<':
                 case '>':
                     for( item_pocket *pocket : oThisItem.get_standard_pockets() ) {
-                        pocket->settings.set_collapse( cMenu == '>' );
+                        pocket->settings.set_collapse( chosen_menu == '>' );
                     }
                     break;
                 default:
                     break;
             }
+        };
+
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<inv_menu_entry> entries = build_menu_entries();
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( entries.size() );
+            for( const inv_menu_entry &entry : entries ) {
+                options.push_back( {
+                    static_cast<int>( entry.key ), std::string( 1, entry.key ), entry.text, true
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "game::inventory_item_menu", oThisItem.tname(), options, true ) ) {
+                if( is_valid_headless_choice( options, *chosen ) ) {
+                    cMenu = *chosen;
+                    execute_menu_action( cMenu );
+                    return cMenu;
+                }
+            }
+            return 0;
+        }
+
+        uilist action_menu;
+
+        bool exit = false;
+        bool first_execution = true;
+        static int lang_version = detail::get_current_language_version();
+        catacurses::window w_info;
+        do {
+            //lang check here is needed to redraw the menu when using "Toggle language to English" option
+            if( first_execution || lang_version != detail::get_current_language_version() ) {
+                action_menu.reset();
+                action_menu.allow_anykey = true;
+                float popup_width = 0.0;
+                for( const inv_menu_entry &menu_item : build_menu_entries() ) {
+                    popup_width = std::max( popup_width, ImGui::CalcTextSize( menu_item.text.c_str() ).x );
+                    // The char is used as retval from the uilist *and* as hotkey.
+                    action_menu.addentry( menu_item.key, true, menu_item.key, menu_item.text );
+                    auto &entry = action_menu.entries.back();
+                    switch( menu_item.hint ) {
+                        case hint_rating::cant:
+                            entry.text_color = c_light_gray;
+                            break;
+                        case hint_rating::iffy:
+                            entry.text_color = c_light_red;
+                            break;
+                        case hint_rating::good:
+                            entry.text_color = c_light_green;
+                            break;
+                    }
+                }
+
+                oThisItem.info( true, vThisItem );
+
+                popup_width += ImGui::CalcTextSize( " [X] " ).x + 2 * ( ImGui::GetStyle().WindowPadding.x +
+                    ImGui::GetStyle().WindowBorderSize );
+                // Filtering isn't needed, the number of entries is manageable.
+                action_menu.filtering = false;
+                // Default menu border color is different, this matches the border of the item info window.
+                action_menu.border_color = BORDER_COLOR;
+
+                data = item_info_data( oThisItem.tname(), oThisItem.type_name(), vThisItem, vDummy, iScrollPos );
+                data.without_getch = true;
+
+                ui = std::make_unique<ui_adaptor>();
+                float x = 0.0;
+                ui->on_screen_resize( [&]( ui_adaptor & ui ) {
+                    w_info = catacurses::newwin( TERMY, iWidth(), point( iStartX(), 0 ) );
+                    iScrollHeight = TERMY - 2;
+                    ui.position_from_window( w_info );
+
+                    switch( position ) {
+                        default:
+                        case RIGHT_TERMINAL_EDGE:
+                            x = 0.0;
+                            break;
+                        case LEFT_OF_INFO:
+                            x = ( iStartX() * ImGui::CalcTextSize( "X" ).x ) - popup_width;
+                            break;
+                        case RIGHT_OF_INFO:
+                            x = ( iStartX() + iWidth() ) * ImGui::CalcTextSize( "X" ).x;
+                            break;
+                        case LEFT_TERMINAL_EDGE:
+                            x = ImGui::GetMainViewport()->Size.x - popup_width;
+                            break;
+                    }
+                    action_menu.desired_bounds = { x, 0.0, popup_width, -1.0 };
+                    action_menu.reposition();
+                } );
+                ui->mark_resize();
+
+                ui->on_redraw( [&]( const ui_adaptor & ) {
+                    draw_item_info( w_info, data );
+                } );
+
+                action_menu.additional_actions = {
+                    { "RIGHT", translation() },
+                    { "SCROLL_ITEM_INFO_UP", translation() },
+                    { "SCROLL_ITEM_INFO_DOWN", translation() }
+                };
+
+                lang_version = detail::get_current_language_version();
+                first_execution = false;
+            }
+
+            const int prev_selected = action_menu.selected;
+            ui_impl = action_menu.query( false );
+            if( action_menu.ret >= 0 ) {
+                cMenu = action_menu.ret; /* Remember: hotkey == retval, see addentry above. */
+            } else if( action_menu.ret == UILIST_UNBOUND && action_menu.ret_act == "RIGHT" ) {
+                // Simulate KEY_RIGHT == '\n' (confirm currently selected entry) for compatibility with old version.
+                // TODO: ideally this should be done in the uilist, maybe via a callback.
+                cMenu = action_menu.ret = action_menu.entries[action_menu.selected].retval;
+            } else if( action_menu.ret_act == "PAGE_UP" || action_menu.ret_act == "PAGE_DOWN" ) {
+                cMenu = action_menu.ret_act == "PAGE_UP" ? KEY_PPAGE : KEY_NPAGE;
+                // Prevent the menu from scrolling with this key. TODO: Ideally the menu
+                // could be instructed to ignore these two keys instead of scrolling.
+                action_menu.selected = prev_selected;
+                action_menu.fselected = prev_selected;
+            } else if( action_menu.ret_act == "SCROLL_ITEM_INFO_UP" ||
+                       action_menu.ret_act == "SCROLL_ITEM_INFO_DOWN" ) {
+                cMenu = action_menu.ret_act == "SCROLL_ITEM_INFO_UP" ? KEY_PPAGE : KEY_NPAGE;
+            } else {
+                cMenu = 0;
+            }
+
+            if( action_menu.ret != UILIST_WAIT_INPUT && action_menu.ret != UILIST_UNBOUND ) {
+                exit = true;
+                ui = nullptr;
+            }
+
+#if defined(TILES)
+            action_menu.set_hide( true );
+#endif
+            execute_menu_action( cMenu );
 #if defined(TILES)
             action_menu.set_hide( false );
 #endif
@@ -2638,14 +2770,18 @@ int game::inventory_item_menu( item_location locThisItem,
 // Returns true if input requires breaking out into a game action.
 bool game::handle_mouseview( input_context &ctxt, std::string &action )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        action = "TIMEOUT";
+        return false;
+    }
     std::optional<tripoint_bub_ms> liveview_pos;
 
     do {
         action = ctxt.handle_input();
         if( action == "MOUSE_MOVE" ) {
             const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                    ter_view_p.raw().xy(),
-                    true );
+                ter_view_p.raw().xy(),
+                true );
             if( mouse_pos && ( !liveview_pos || *mouse_pos != *liveview_pos ) ) {
                 liveview_pos = mouse_pos;
                 liveview.show( liveview_pos->raw() );
@@ -2747,7 +2883,7 @@ std::pair<tripoint_rel_omt, tripoint_rel_omt> game::mouse_edge_scrolling( input_
 {
     // It's the same operation technically, just using different coordinate systems.
     const std::pair<tripoint_rel_ms, tripoint_rel_ms> temp = game::mouse_edge_scrolling( ctxt, speed,
-            tripoint_rel_ms( last.raw() ), iso );
+        tripoint_rel_ms( last.raw() ), iso );
 
     return {tripoint_rel_omt( temp.first.raw() ), tripoint_rel_omt( temp.second.raw() )};
 }
@@ -2755,8 +2891,8 @@ std::pair<tripoint_rel_omt, tripoint_rel_omt> game::mouse_edge_scrolling( input_
 tripoint_rel_ms game::mouse_edge_scrolling_terrain( input_context &ctxt )
 {
     std::pair<tripoint_rel_ms, tripoint_rel_ms> ret = mouse_edge_scrolling( ctxt,
-            std::max( DEFAULT_TILESET_ZOOM / uistate.tileset_zoom, 1 ),
-            last_mouse_edge_scroll_vector_terrain, g->is_tileset_isometric() );
+        std::max( DEFAULT_TILESET_ZOOM / uistate.tileset_zoom, 1 ),
+        last_mouse_edge_scroll_vector_terrain, g->is_tileset_isometric() );
     last_mouse_edge_scroll_vector_terrain = ret.second;
     last_mouse_edge_scroll_vector_overmap = tripoint_rel_omt::zero;
     return ret.first;
@@ -2777,8 +2913,8 @@ input_context get_default_mode_input_context()
         input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode );
 #if defined(__ANDROID__)
         if( android_ui_mode::is_new_ui_build() )
-        {
-            ctxt.set_hud_scene( "gameplay.map", _( "Game map" ) );
+    {
+        ctxt.set_hud_scene( "gameplay.map", _( "Game map" ) );
         }
 #endif
         // Because those keys move the character, they don't pan, as their original name says
@@ -3014,7 +3150,7 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
     }
 
     const player_activity queued_action( contextual_action_activity_actor( here.get_abs( target ),
-                                         actions ) );
+            actions ) );
     if( square_dist( target.xy(), u.pos_bub().xy() ) <= 1 ) {
         u.assign_activity( queued_action );
         return true;
@@ -3070,9 +3206,9 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
 
         tripoint_bub_ms center = mouse_target;
         look_around_result selected = look_around( /*show_window=*/true, center, mouse_target,
-                                      /*has_first_point=*/false, /*select_zone=*/false,
-                                      /*peeking=*/false, /*is_moving_zone=*/false,
-                                      tripoint_bub_ms::zero, /*change_lv=*/false );
+            /*has_first_point=*/false, /*select_zone=*/false,
+            /*peeking=*/false, /*is_moving_zone=*/false,
+            tripoint_bub_ms::zero, /*change_lv=*/false );
 
         // Restore an automatic temporary zoom, but preserve an explicit pinch made
         // while the selection cursor was open.
@@ -3127,7 +3263,8 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
                 break;
             }
             actions.push_back( selected_action );
-            if( !query_yn( _( "Queue another action for this tile?" ) ) ) {
+            if( !confirm_yn_or_headless( "game::android_queue_action",
+                                         _( "Queue another action for this tile?" ) ) ) {
                 break;
             }
         }
@@ -3235,7 +3372,8 @@ bool game::is_game_over()
         if( get_option<std::string>( "DEATHCAM" ) == "always" ) {
             uquit = QUIT_WATCH;
         } else if( get_option<std::string>( "DEATHCAM" ) == "ask" ) {
-            uquit = query_yn( _( "Watch the last moments of your life…?" ) ) ?
+            uquit = confirm_yn_or_headless( "game::deathcam",
+                                            _( "Watch the last moments of your life…?" ) ) ?
                     QUIT_WATCH : QUIT_DIED;
         } else if( get_option<std::string>( "DEATHCAM" ) == "never" ) {
             uquit = QUIT_DIED;
@@ -3251,8 +3389,14 @@ bool game::is_game_over()
 
 void game::bury_screen() const
 {
-    end_screen_data new_instance;
-    new_instance.draw_end_screen_ui();
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const bool is_suicide = g->uquit == QUIT_SUICIDE;
+        get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.name, is_suicide,
+                std::string() );
+    } else {
+        end_screen_data new_instance;
+        new_instance.draw_end_screen_ui();
+    }
 
     sfx::do_player_death_hurt( get_player_character(), true );
     sfx::fade_audio_group( sfx::group::weather, 2000 );
@@ -3264,6 +3408,9 @@ void game::bury_screen() const
 void game::death_screen()
 {
     gamemode->game_over();
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        return;
+    }
     Messages::display_messages();
     u.get_avatar_diary()->death_entry();
     show_scores_ui();
@@ -3297,8 +3444,8 @@ void game::reset_npc_dispositions()
         npc_to_add->op_of_u = npc_opinion();
         npc_to_add->set_fac( faction_no_faction );
         npc_to_add->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC,
-                                     npc_to_add->pos_abs_omt(),
-                                     npc_to_add->getID() ) );
+                npc_to_add->pos_abs_omt(),
+                npc_to_add->getID() ) );
 
     }
 
@@ -3423,6 +3570,15 @@ void game::disp_NPCs()
     std::vector<shared_ptr_fast<npc>> npcs = overmap_buffer.get_npcs_near_player( scan_range );
     std::sort( npcs.begin(), npcs.end(), npc_dist_to_player() );
 
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        ( void )ccb::core::try_headless_notify_popup(
+            "game::disp_NPCs",
+            string_format(
+                _( "Your overmap position: %s\nYour local position: %s\nTotal NPCs within %d OMTs: %d." ),
+                ppos.to_string(), lpos.to_string(), scan_range, npcs.size() ) );
+        return;
+    }
+
     catacurses::window w;
     ui_adaptor ui;
     ui.on_screen_resize( [&]( ui_adaptor & ui ) {
@@ -3537,7 +3693,7 @@ shared_ptr_fast<ui_adaptor> game::create_or_get_main_ui_adaptor()
             POSY = TERRAIN_WINDOW_HEIGHT / 2;
 
             w_terrain = w_terrain_ptr = catacurses::newwin( TERRAIN_WINDOW_HEIGHT, TERRAIN_WINDOW_WIDTH,
-                                        point( sidebar_left, 0 ) );
+                point( sidebar_left, 0 ) );
 
             // minimap is always MINIMAP_WIDTH x MINIMAP_HEIGHT in size
             w_minimap = w_minimap_ptr = catacurses::newwin( MINIMAP_HEIGHT, MINIMAP_WIDTH, point::zero );
@@ -3633,7 +3789,7 @@ void game::draw_async_anim_curses()
     // Iterate through every animation in async_anim_layer
     for( const auto &anim : async_anim_layer_curses ) {
         const tripoint_bub_ms p = anim.first - u.view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
-                                  -pos.z() );
+            -pos.z() );
         const std::string ncstr = anim.second.first;
         const nc_color nccol = anim.second.second;
 
@@ -3667,7 +3823,7 @@ void game::draw_blink_curses()
 
     for( const auto &anim : blink_layer_curses ) {
         const tripoint_bub_ms p = anim.first - u.view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
-                                  -u.posz() );
+            -u.posz() );
         const std::string ncstr = anim.second.first;
         const nc_color nccol = anim.second.second;
 
@@ -3766,10 +3922,10 @@ void game::draw_vehicle_guidance()
     // Match the movement engine's tile-step budget for one second.  Drag,
     // acceleration, terrain and collisions can change the actual endpoint.
     const int steps = std::clamp( static_cast<int>( std::ceil( std::abs( veh->velocity ) /
-                                  vehicles::vmiph_per_tile ) ), 0, 60 );
+        vehicles::vmiph_per_tile ) ), 0, 60 );
     const double skill = u.get_skill_level( skill_driving );
     const int uncertainty = std::clamp( static_cast<int>( std::ceil( steps /
-                                        ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
+        ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
     std::set<tripoint_bub_ms> guides;
     std::set<tripoint_bub_ms> estimate;
     tripoint_bub_ms predicted = origin;
@@ -3949,7 +4105,7 @@ void game::draw_panels( bool force_draw )
             if( panel.toggle && panel.render() && h > 0 ) {
                 if( panel.always_draw || draw_this_turn ) {
                     catacurses::window w = catacurses::newwin( h, panel.get_width(),
-                                           point( sidebar_right ? TERMX - panel.get_width() : 0, y ) );
+                        point( sidebar_right ? TERMX - panel.get_width() : 0, y ) );
                     int tmp_h = panel.draw( { u, w, panel.get_widget() } );
                     h += tmp_h;
                     // lines skipped for rendering -> reclaim space in the sidebar
@@ -3963,7 +4119,7 @@ void game::draw_panels( bool force_draw )
                     const std::string panel_name = panel.get_name();
                     const int panel_name_width = utf8_width( panel_name );
                     catacurses::window label = catacurses::newwin( 1, panel_name_width, point( sidebar_right ?
-                                               TERMX - panel.get_width() - panel_name_width - 1 : panel.get_width() + 1, y ) );
+                        TERMX - panel.get_width() - panel_name_width - 1 : panel.get_width() + 1, y ) );
                     werase( label );
                     mvwprintz( label, point::zero, c_light_red, panel_name );
                     wnoutrefresh( label );
@@ -4063,7 +4219,7 @@ void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bo
 
     if( draw_sounds ) {
         draw_footsteps( w_terrain, tripoint_rel_ms( -center.x(), -center.y(), center.z() ) + point( POSX,
-                        POSY ) );
+                POSY ) );
     }
 
     for( Creature &critter : all_creatures() ) {
@@ -4133,7 +4289,7 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
 void game::draw_veh_dir_indicator( bool next )
 {
     if( const std::optional<tripoint_rel_ms> indicator_offset = get_veh_dir_indicator_location(
-                next ) ) {
+            next ) ) {
         nc_color col = next ? c_white : c_dark_gray;
         mvwputch( w_terrain, indicator_offset->raw().xy() - u.view_offset.xy().raw() + point( POSX, POSY ),
                   col,
@@ -4367,7 +4523,7 @@ std::unordered_set<tripoint_abs_ms> game::get_fishable_locations_abs( int distan
         const tripoint_bub_ms &fish_pos )
 {
     const std::unordered_set<tripoint_bub_ms> temp = game::get_fishable_locations_bub( distance,
-            fish_pos );
+        fish_pos );
     std::unordered_set<tripoint_abs_ms> result;
     map &here = get_map();
     for( const tripoint_bub_ms pos : temp ) {
@@ -4551,7 +4707,7 @@ void game::mon_info_update( )
                                       u.controlling_vehicle ) == rule_state::BLACKLISTED;
             } else {
                 need_processing =  MATT_ATTACK == matt || ( MATT_FOLLOW == matt &&
-                                   critter.get_dest() == u.pos_abs() );
+                    critter.get_dest() == u.pos_abs() );
             }
             if( need_processing ) {
                 if( index < 8 && critter.sees( here, get_player_character() ) ) {
@@ -5680,9 +5836,12 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
     int difficulty = 12;
 
     if( damage != 0 ) {
-
-        popup( _( "WARNING: Patient's body is damaged.  Difficulty of the procedure is increased by %s." ),
-               dmg_lvl );
+        const std::string warn_msg = string_format(
+                                         _( "WARNING: Patient's body is damaged.  Difficulty of the procedure is increased by %s." ),
+                                         dmg_lvl );
+        if( notify_popup_or_headless( "game::save_cyborg_damage", warn_msg ) ) {
+            add_msg( m_warning, "%s", warn_msg );
+        }
 
         // Damage of the cyborg increases difficulty
         difficulty += dmg_lvl;
@@ -5691,9 +5850,11 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
     int chance_of_success = bionic_success_chance( true, -1, difficulty, installer );
     int success = chance_of_success - rng( 1, 100 );
 
-    if( !get_avatar().query_yn(
-            _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),
-            100 - static_cast<int>( chance_of_success ) ) ) {
+    if( !confirm_yn_or_headless(
+            "game::save_cyborg",
+            string_format(
+                _( "WARNING: %i percent chance of SEVERE damage to all body parts!  Continue anyway?" ),
+                100 - static_cast<int>( chance_of_success ) ) ) ) {
         return;
     }
 
@@ -5716,7 +5877,7 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
 
     } else {
         const int failure_level = static_cast<int>( std::sqrt( std::abs( success ) * 4.0 * difficulty /
-                                  installer.bionics_adjusted_skill( true, 12 ) ) );
+            installer.bionics_adjusted_skill( true, 12 ) ) );
         const int fail_type = std::min( 5, failure_level );
         switch( fail_type ) {
             case 1:
@@ -5970,60 +6131,84 @@ bool game::npc_menu( npc &who )
     };
 
     const bool obeys = debug_mode || ( who.is_friendly( u ) && !who.in_sleep_state() );
+    const std::string title = string_format( _( "What to do with %s?" ), who.disp_name() );
 
-    uilist amenu;
-    amenu.text = string_format( _( "What to do with %s?" ), who.disp_name() );
+    struct npc_menu_entry {
+        int retval;
+        bool enabled;
+        int hotkey;
+        std::string id;
+        std::string label;
+    };
+    std::vector<npc_menu_entry> entries;
 #ifdef MP_ENABLED
     if( !cata_mp::is_partner_npc( who.getID() ) ) {
 #endif
-        amenu.addentry( talk, true, 't', _( "Talk" ) );
+        entries.push_back( { talk, true, 't', "talk", _( "Talk" ) } );
 #ifdef MP_ENABLED
     }
 #endif
-    amenu.addentry( swap_pos, obeys && !who.is_mounted() &&
-                    !u.is_mounted(), 's', _( "Swap positions" ) );
-    amenu.addentry( push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) &&
-                    !who.is_mounted(), 'p', _( "Push away" ) );
+    entries.push_back( { swap_pos, obeys && !who.is_mounted() && !u.is_mounted(), 's', "swap_pos", _( "Swap positions" ) } );
+    entries.push_back( { push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), 'p', "push", _( "Push away" ) } );
 #ifdef MP_ENABLED
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
         cata_mp::is_partner_npc( who.getID() ) &&
         cata_mp::is_partner_in_wait_activity( who.getID() ) ) {
-        amenu.addentry( tap_shoulder, true, 't', _( "Tap on shoulder" ) );
+        entries.push_back( { tap_shoulder, true, 't', "tap_shoulder", _( "Tap on shoulder" ) } );
     }
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
         cata_mp::is_partner_npc( who.getID() ) &&
         cata_mp::partner_activity_accepts_help( who.getID() ) &&
         !u.activity ) {
-        amenu.addentry( help_with_task, true, 'h', _( "Help with task" ) );
+        entries.push_back( { help_with_task, true, 'h', "help_with_task", _( "Help with task" ) } );
     }
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
         cata_mp::is_partner_npc( who.getID() ) ) {
-        amenu.addentry( pass_item, true, 'g', _( "Pass item" ) );
-        amenu.addentry( high_five, true, 'f', _( "High five" ) );
+        entries.push_back( { pass_item, true, 'g', "pass_item", _( "Pass item" ) } );
+        entries.push_back( { high_five, true, 'f', "high_five", _( "High five" ) } );
     }
 #endif
-    amenu.addentry( examine_wounds, true, 'w', _( "Examine wounds" ) );
-    amenu.addentry( examine_status, true, 'e', _( "Examine status" ) );
-    amenu.addentry( use_item, true, 'i', _( "Use item on" ) );
+    entries.push_back( { examine_wounds, true, 'w', "examine_wounds", _( "Examine wounds" ) } );
+    entries.push_back( { examine_status, true, 'e', "examine_status", _( "Examine status" ) } );
+    entries.push_back( { use_item, true, 'i', "use_item", _( "Use item on" ) } );
 #ifdef MP_ENABLED
     const bool partner = cata_mp::is_partner_npc( who.getID() );
     if( !partner ) {
 #endif
-        amenu.addentry( sort_armor, true, 'r', _( "Sort armor" ) );
-        amenu.addentry( attack, true, 'a', _( "Attack" ) );
+        entries.push_back( { sort_armor, true, 'r', "sort_armor", _( "Sort armor" ) } );
+        entries.push_back( { attack, true, 'a', "attack", _( "Attack" ) } );
 #ifdef MP_ENABLED
     }
 #endif
     if( !who.is_player_ally() ) {
-        amenu.addentry( disarm, who.is_armed(), 'd', _( "Disarm" ) );
-        amenu.addentry( steal, !who.is_enemy(), 'S', _( "Steal" ) );
+        entries.push_back( { disarm, who.is_armed(), 'd', "disarm", _( "Disarm" ) } );
+        entries.push_back( { steal, !who.is_enemy(), 'S', "steal", _( "Steal" ) } );
     } else {
-        amenu.addentry( trade, true, 'b', _( "Trade" ) );
+        entries.push_back( { trade, true, 'b', "trade", _( "Trade" ) } );
     }
 
-    amenu.query();
-
-    const int choice = amenu.ret;
+    int choice = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( const npc_menu_entry &entry : entries ) {
+            options.push_back( { entry.retval, entry.id, entry.label, entry.enabled } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "game::npc_menu", title, options, true ) ) {
+            if( is_valid_headless_choice( options, *chosen ) ) {
+                choice = *chosen;
+            }
+        }
+    } else {
+        uilist amenu;
+        amenu.text = title;
+        for( const npc_menu_entry &entry : entries ) {
+            amenu.addentry( entry.retval, entry.enabled, entry.hotkey, entry.label );
+        }
+        amenu.query();
+        choice = amenu.ret;
+    }
 #ifdef MP_ENABLED
     const bool mp_partner = cata_mp::is_client_mode() &&
                             cata_mp::is_partner_npc( who.getID() );
@@ -6059,7 +6244,9 @@ bool game::npc_menu( npc &who )
         }
     } else if( choice == push ) {
         if( !obeys ) {
-            if( !query_yn( _( "%s may be upset by this.  Continue?" ), who.name ) ) {
+            if( !confirm_yn_or_headless( "game::npc_push",
+                                         string_format( _( "%s may be upset by this.  Continue?" ),
+                                                 who.name ) ) ) {
                 return true;
             }
             npc_opinion &attitude = who.op_of_u;
@@ -6185,7 +6372,8 @@ bool game::npc_menu( npc &who )
             u.mod_moves( -100 );
         }
     } else if( choice == attack ) {
-        if( who.is_enemy() || query_yn( _( "You may be attacked!  Proceed?" ) ) ) {
+        if( who.is_enemy() || confirm_yn_or_headless( "game::npc_attack",
+                _( "You may be attacked!  Proceed?" ) ) ) {
             if( cata_mp::is_client_mode() ) {
                 cata_mp::client_request_melee( who.pos_bub(), cata_mp::melee_action::strike );
             } else {
@@ -6194,10 +6382,12 @@ bool game::npc_menu( npc &who )
             }
         }
     } else if( choice == disarm ) {
-        if( who.is_enemy() || query_yn( _( "You may be attacked!  Proceed?" ) ) ) {
+        if( who.is_enemy() || confirm_yn_or_headless( "game::npc_disarm",
+                _( "You may be attacked!  Proceed?" ) ) ) {
             u.disarm( who );
         }
-    } else if( choice == steal && query_yn( _( "You may be attacked!  Proceed?" ) ) ) {
+    } else if( choice == steal && confirm_yn_or_headless( "game::npc_steal",
+            _( "You may be attacked!  Proceed?" ) ) ) {
         u.steal( who );
     } else if( choice == trade ) {
         if( who.is_hallucination() ) {
@@ -6495,7 +6685,8 @@ bool game::warn_character_maybe_anger_local_faction( Character &who, bool really
     if( !owner ) {
         return true;
     }
-    if( !( consent ? *consent : who.query_yn( local_faction_action_warning( who, public_goods ) ) ) ) {
+    if( !( consent ? *consent : character_confirm_yn_or_headless( who, "game::warn_local_faction",
+            local_faction_action_warning( who, public_goods ) ) ) ) {
         return false;
     }
     owner->likes_u -= really_bad_offense ? 20 : 5;
@@ -6517,9 +6708,9 @@ void game::pickup()
 
     // Prompt for which adjacent/current tile to pick up items from
     const std::optional<tripoint_bub_ms> where_ = choose_adjacent_highlight(
-                here, _( "Pick up items where?" ),
-                _( "There is nothing to pick up nearby." ),
-                ACTION_PICKUP, false );
+            here, _( "Pick up items where?" ),
+            _( "There is nothing to pick up nearby." ),
+            ACTION_PICKUP, false );
     if( !where_ ) {
         return;
     }
@@ -6764,7 +6955,7 @@ std::optional<tripoint_bub_ms> game::look_around()
 {
     tripoint_bub_ms center = u.pos_bub() + u.view_offset;
     look_around_result result = look_around( /*show_window=*/true, center, center, false, false,
-                                false );
+        false );
     return result.position;
 }
 
@@ -6774,6 +6965,9 @@ look_around_result game::look_around(
     bool select_zone, bool peeking, bool is_moving_zone, const tripoint_bub_ms &end_point,
     bool change_lv )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        return look_around_result{};
+    }
     map &here = get_map();
     const int view_z_range = here.observer_z_range( u );
 
@@ -6782,7 +6976,7 @@ look_around_result game::look_around(
     temp_exit_fullscreen();
 
     tripoint_bub_ms lp( is_moving_zone ? ( tripoint_bub_ms( ( start_point.raw() + end_point.raw() ) /
-                                           2 ) ) : start_point ); // cursor
+            2 ) ) : start_point ); // cursor
     int &lx = lp.x();
     int &ly = lp.y();
     int &lz = lp.z();
@@ -6895,26 +7089,26 @@ look_around_result game::look_around(
             monster *const mon = creatures.creature_at<monster>( lp, true );
             if( mon && u.sees( here, *mon ) ) {
                 std::string mon_name_text = string_format( _( "%s - %s" ),
-                                            ctxt.get_desc( "CHANGE_MONSTER_NAME" ),
-                                            ctxt.get_action_name( "CHANGE_MONSTER_NAME" ) );
+                    ctxt.get_desc( "CHANGE_MONSTER_NAME" ),
+                    ctxt.get_action_name( "CHANGE_MONSTER_NAME" ) );
                 mvwprintz( w_info, point( 1, getmaxy( w_info ) - 4 ), c_red, mon_name_text );
             }
 
             std::string extended_description_text = string_format( _( "%s - %s" ),
-                                                    ctxt.get_desc( "EXTENDED_DESCRIPTION" ),
-                                                    ctxt.get_action_name( "EXTENDED_DESCRIPTION" ) );
+                ctxt.get_desc( "EXTENDED_DESCRIPTION" ),
+                ctxt.get_action_name( "EXTENDED_DESCRIPTION" ) );
             mvwprintz( w_info, point( 1, getmaxy( w_info ) - 3 ), c_light_green, extended_description_text );
 
             std::string fast_scroll_text = string_format( _( "%s - %s" ),
-                                           ctxt.get_desc( "TOGGLE_FAST_SCROLL" ),
-                                           ctxt.get_action_name( "TOGGLE_FAST_SCROLL" ) );
+                ctxt.get_desc( "TOGGLE_FAST_SCROLL" ),
+                ctxt.get_action_name( "TOGGLE_FAST_SCROLL" ) );
             mvwprintz( w_info, point( 1, getmaxy( w_info ) - 2 ), fast_scroll ? c_light_green : c_green,
                        fast_scroll_text );
 
             if( !ctxt.keys_bound_to( "toggle_pixel_minimap" ).empty() ) {
                 std::string pixel_minimap_text = string_format( _( "%s - %s" ),
-                                                 ctxt.get_desc( "toggle_pixel_minimap" ),
-                                                 ctxt.get_action_name( "toggle_pixel_minimap" ) );
+                    ctxt.get_desc( "toggle_pixel_minimap" ),
+                    ctxt.get_action_name( "toggle_pixel_minimap" ) );
                 right_print( w_info, getmaxy( w_info ) - 2, 1, pixel_minimap_option ? c_light_green : c_green,
                              pixel_minimap_text );
             }
@@ -6936,8 +7130,8 @@ look_around_result game::look_around(
     bool zone_blink = false;
     bool zone_cursor = true;
     shared_ptr_fast<draw_callback_t> zone_cb = zone_manager_ui::create_zone_callback( zone_start,
-            zone_end, zone_blink,
-            zone_cursor, is_moving_zone );
+        zone_end, zone_blink,
+        zone_cursor, is_moving_zone );
     add_draw_callback( zone_cb );
 
     is_looking = true;
@@ -7055,9 +7249,16 @@ look_around_result game::look_around(
             monster *const mon = creatures.creature_at<monster>( lp, true );
             if( mon && u.sees( here, *mon ) ) {
                 view_action selected = select_view_action( view_action::kind::rename, u, here, lp, mon );
-                string_input_popup_imgui popup( 50, mon->nickname );
-                popup.set_label( _( "Nickname:" ) );
-                selected.name = popup.query();
+                if( ccb::core::has_active_ui_prompt_hook() ) {
+                    if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
+                            "game::rename_monster", _( "Nickname:" ), mon->nickname ) ) {
+                        selected.name = *input;
+                    }
+                } else {
+                    string_input_popup_imgui popup( 50, mon->nickname );
+                    popup.set_label( _( "Nickname:" ) );
+                    selected.name = popup.query();
+                }
                 if( peeking ) {
                     result.selection = std::move( selected );
                     break;
@@ -7078,8 +7279,8 @@ look_around_result game::look_around(
                 center += action == "MOUSE_MOVE" ? edge_scroll * 2 : edge_scroll;
             } else if( action == "MOUSE_MOVE" ) {
                 const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                        ter_view_p.raw().xy(),
-                        true );
+                    ter_view_p.raw().xy(),
+                    true );
                 if( mouse_pos ) {
                     lx = mouse_pos->x();
                     ly = mouse_pos->y();
@@ -7358,17 +7559,24 @@ bool game::take_screenshot() const
     // build file name: <map_dir>/screenshots/[<character_name>]_<date>.png
     // NOLINTNEXTLINE(cata-translate-string-literal)
     const std::string tmp_file_name = string_format( "[%s]_%s.png", get_player_character().get_name(),
-                                      timestamp_now() );
+        timestamp_now() );
 
     std::string file_name = ensure_valid_file_name( tmp_file_name );
     cata_path current_file_path = map_directory / file_name;
 
     // Take a screenshot of the viewport.
     if( take_screenshot( current_file_path.generic_u8string() ) ) {
-        popup( _( "Successfully saved your screenshot to: %s" ), map_directory );
+        const std::string msg = string_format( _( "Successfully saved your screenshot to: %s" ),
+                                               map_directory );
+        if( notify_popup_or_headless( "game::take_screenshot_ok", msg ) ) {
+            add_msg( m_info, "%s", msg );
+        }
         return true;
     } else {
-        popup( _( "An error occurred while trying to save the screenshot." ) );
+        const std::string msg = _( "An error occurred while trying to save the screenshot." );
+        if( notify_popup_or_headless( "game::take_screenshot_err", msg ) ) {
+            add_msg( m_bad, "%s", msg );
+        }
         return false;
     }
 }
@@ -7380,7 +7588,10 @@ bool game::take_screenshot( std::string_view /*path*/ ) const
 
 bool game::take_screenshot() const
 {
-    popup( _( "This binary was not compiled with tiles support." ) );
+    const std::string msg = _( "This binary was not compiled with tiles support." );
+    if( notify_popup_or_headless( "game::take_screenshot_no_tiles", msg ) ) {
+        add_msg( m_info, "%s", msg );
+    }
     return false;
 }
 #endif
@@ -7516,7 +7727,7 @@ static std::optional<input_event> get_initial_hotkey( const size_t menu_index )
 // There are options for optimization here, but the function is hit infrequently
 // enough that optimizing now is not a useful time expenditure.
 static std::vector<std::pair<map_stack::iterator, int>> generate_butcher_stack_display(
-            const std::vector<map_stack::iterator> &its )
+    const std::vector<map_stack::iterator> &its )
 {
     std::vector<std::pair<map_stack::iterator, int>> result;
     std::vector<std::string> result_strings;
@@ -7547,21 +7758,33 @@ static std::vector<std::pair<map_stack::iterator, int>> generate_butcher_stack_d
     return result;
 }
 
+namespace
+{
+struct butcher_menu_entry {
+    int retval = 0;
+    int char_hotkey = -1;
+    std::optional<input_event> opt_hotkey;
+    std::string label;
+    std::string col;
+};
+} // namespace
+
 // Corpses are always individual items
 // Just add them individually to the menu
-static void add_corpses( uilist &menu, const std::vector<map_stack::iterator> &its,
+static void add_corpses( std::vector<butcher_menu_entry> &entries,
+                         const std::vector<map_stack::iterator> &its,
                          size_t &menu_index )
 {
     std::optional<input_event> hotkey = get_initial_hotkey( menu_index );
 
     for( const map_stack::iterator &it : its ) {
-        menu.addentry( menu_index++, true, hotkey, it->get_mtype()->nname() );
+        entries.push_back( { static_cast<int>( menu_index++ ), -1, hotkey, it->get_mtype()->nname(), std::string() } );
         hotkey = std::nullopt;
     }
 }
 
 // Salvagables stack so we need to pass in a stack vector rather than an item index vector
-static void add_salvagables( uilist &menu,
+static void add_salvagables( std::vector<butcher_menu_entry> &entries,
                              const std::vector<std::pair<map_stack::iterator, int>> &stacks,
                              size_t &menu_index, const salvage_actor &salvage_iuse )
 {
@@ -7574,15 +7797,17 @@ static void add_salvagables( uilist &menu,
             //~ Name and number of items listed for cutting up
             const std::string &msg = string_format( pgettext( "butchery menu", "Cut up %s (%d)" ),
                                                     it.tname(), stack.second );
-            menu.addentry_col( menu_index++, true, hotkey, msg,
-                               to_string_clipped( time_duration::from_turns( salvage_iuse.time_to_cut_up( it ) / 100 ) ) );
+            entries.push_back( {
+                static_cast<int>( menu_index++ ), -1, hotkey, msg,
+                to_string_clipped( time_duration::from_turns( salvage_iuse.time_to_cut_up( it ) / 100 ) )
+            } );
             hotkey = std::nullopt;
         }
     }
 }
 
 // Disassemblables stack so we need to pass in a stack vector rather than an item index vector
-static void add_disassemblables( uilist &menu,
+static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
                                  const std::vector<std::pair<map_stack::iterator, int>> &stacks, size_t &menu_index )
 {
     if( !stacks.empty() ) {
@@ -7600,9 +7825,11 @@ static void add_disassemblables( uilist &menu,
             } else {
                 uncraft_recipe = recipe_dictionary::get_uncraft( it.typeId() );
             }
-            menu.addentry_col( menu_index++, true, hotkey, msg,
-                               to_string_clipped( uncraft_recipe.time_to_craft( get_player_character(),
-                                                  {}, recipe_time_flag::ignore_proficiencies ) ) );
+            entries.push_back( {
+                static_cast<int>( menu_index++ ), -1, hotkey, msg,
+                to_string_clipped( uncraft_recipe.time_to_craft( get_player_character(),
+                {}, recipe_time_flag::ignore_proficiencies ) )
+            } );
             hotkey = std::nullopt;
         }
     }
@@ -7711,8 +7938,9 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
 
     Creature *hostile_critter = is_hostile_very_close( true );
     if( hostile_critter != nullptr ) {
-        if( !query_yn( _( "You see %s nearby!  Start butchering anyway?" ),
-                       hostile_critter->disp_name() ) ) {
+        if( !confirm_yn_or_headless( "game::butcher_hostile",
+                                     string_format( _( "You see %s nearby!  Start butchering anyway?" ),
+                                             hostile_critter->disp_name() ) ) ) {
             return;
         }
     }
@@ -7740,19 +7968,19 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     // Always ask before cutting up/disassembly, but not before butchery
     size_t ret = 0;
     if( !corpses.empty() || !disassembles.empty() || !salvageables.empty() ) {
-        uilist kmenu;
-        kmenu.text = _( "Choose corpse to butcher / item to disassemble" );
+        const std::string title = _( "Choose corpse to butcher / item to disassemble" );
+        std::vector<butcher_menu_entry> entries;
 
         size_t i = 0;
         // Add corpses, disassembleables, and salvagables to the UI
-        add_corpses( kmenu, corpses, i );
-        add_disassemblables( kmenu, disassembly_stacks, i );
+        add_corpses( entries, corpses, i );
+        add_disassemblables( entries, disassembly_stacks, i );
         if( salvage_iuse && !salvageables.empty() ) {
-            add_salvagables( kmenu, salvage_stacks, i, *salvage_iuse );
+            add_salvagables( entries, salvage_stacks, i, *salvage_iuse );
         }
 
         if( corpses.size() > 1 ) {
-            kmenu.addentry( MULTIBUTCHER, true, 'b', _( "Butcher everything" ) );
+            entries.push_back( { MULTIBUTCHER, 'b', std::nullopt, _( "Butcher everything" ), std::string() } );
         }
 
         if( disassembly_stacks.size() > 1 || ( disassembly_stacks.size() == 1 &&
@@ -7781,10 +8009,14 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
 
             }
 
-            kmenu.addentry_col( MULTIDISASSEMBLE_ONE, true, 'D', _( "Disassemble everything once" ),
-                                to_string_clipped( time_duration::from_moves( time_to_disassemble_once ) ) );
-            kmenu.addentry_col( MULTIDISASSEMBLE_ALL, true, 'd', _( "Disassemble everything recursively" ),
-                                to_string_clipped( time_duration::from_moves( time_to_disassemble_recursive ) ) );
+            entries.push_back( {
+                MULTIDISASSEMBLE_ONE, 'D', std::nullopt, _( "Disassemble everything once" ),
+                to_string_clipped( time_duration::from_moves( time_to_disassemble_once ) )
+            } );
+            entries.push_back( {
+                MULTIDISASSEMBLE_ALL, 'd', std::nullopt, _( "Disassemble everything recursively" ),
+                to_string_clipped( time_duration::from_moves( time_to_disassemble_recursive ) )
+            } );
         }
         if( salvage_iuse && salvageables.size() > 1 ) {
             int time_to_salvage = 0;
@@ -7792,17 +8024,52 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                 time_to_salvage += salvage_iuse->time_to_cut_up( *stack.first ) * stack.second;
             }
 
-            kmenu.addentry_col( MULTISALVAGE, true, 'z', _( "Cut up everything" ),
-                                to_string_clipped( time_duration::from_moves( time_to_salvage ) ) );
+            entries.push_back( {
+                MULTISALVAGE, 'z', std::nullopt, _( "Cut up everything" ),
+                to_string_clipped( time_duration::from_moves( time_to_salvage ) )
+            } );
         }
 
-        kmenu.query();
+        int chosen_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( entries.size() );
+            for( const butcher_menu_entry &entry : entries ) {
+                options.push_back( {
+                    entry.retval, std::to_string( entry.retval ), entry.label, true
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "game::butcher", title, options, true ) ) {
+                if( is_valid_headless_choice( options, *chosen ) ) {
+                    chosen_ret = *chosen;
+                }
+            }
+        } else {
+            uilist kmenu;
+            kmenu.text = title;
+            for( const butcher_menu_entry &entry : entries ) {
+                if( entry.char_hotkey >= 0 ) {
+                    if( entry.col.empty() ) {
+                        kmenu.addentry( entry.retval, true, entry.char_hotkey, entry.label );
+                    } else {
+                        kmenu.addentry_col( entry.retval, true, entry.char_hotkey, entry.label, entry.col );
+                    }
+                } else if( entry.col.empty() ) {
+                    kmenu.addentry( entry.retval, true, entry.opt_hotkey, entry.label );
+                } else {
+                    kmenu.addentry_col( entry.retval, true, entry.opt_hotkey, entry.label, entry.col );
+                }
+            }
+            kmenu.query();
+            chosen_ret = kmenu.ret;
+        }
 
-        if( kmenu.ret < 0 || kmenu.ret >= NUM_BUTCHER_ACTIONS ) {
+        if( chosen_ret < 0 || chosen_ret >= NUM_BUTCHER_ACTIONS ) {
             return;
         }
 
-        ret = static_cast<size_t>( kmenu.ret );
+        ret = static_cast<size_t>( chosen_ret );
         if( ret >= static_cast<size_t>( MULTISALVAGE ) &&
             ret < static_cast<size_t>( NUM_BUTCHER_ACTIONS ) ) {
             butcher_select = BUTCHER_OTHER;
@@ -8051,7 +8318,7 @@ void game::reload_item()
 {
     const reload_selector_preset preset;
     item_location item_loc = inv_map_splice( preset,
-                             _( "Reload item" ), 1, _( "You have nothing to reload." ) );
+        _( "Reload item" ), 1, _( "You have nothing to reload." ) );
 
     if( !item_loc ) {
         add_msg( _( "Never mind." ) );
@@ -8189,10 +8456,10 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
     } else if( new_seen_mon.size() == 1 ) {
         const shared_ptr_fast<monster> &mon = new_seen_mon.back();
         const std::string dist_text = string_format( _( "%d tiles" ), rl_dist( u.pos_bub(),
-                                      mon->pos_bub() ) );
+            mon->pos_bub() ) );
         //~ %s: Cardinal/ordinal direction ("east")
         const std::string dir_text = string_format( _( "to the %s" ),
-                                     colorize( direction_name( direction_from( u.pos_bub(), mon->pos_bub() ) ), dir_color ) );
+            colorize( direction_name( direction_from( u.pos_bub(), mon->pos_bub() ) ), dir_color ) );
         //~ %1$s: Name of monster spotted ("headless zombie")
         //~ %2$s: Distance to monster ("17 tiles")
         //~ %3$s: Description of where the monster is ("to the east")
@@ -8220,8 +8487,8 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
 
         const monster *const mon = most_frequent_mon.back();
         const std::string most_frequent_mon_text = colorize( most_frequent_mon.size() > 1 ?
-                string_format( "%d %s",
-                               most_frequent_mon.size(), mon->name( most_frequent_mon.size() ) ) : mon->name(), mon_color );
+            string_format( "%d %s",
+                           most_frequent_mon.size(), mon->name( most_frequent_mon.size() ) ) : mon->name(), mon_color );
 
         const std::string dist_text = min_dist == max_dist ?
                                       //~ %d: Distance to all monsters ("7")
@@ -8258,7 +8525,7 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
             //~ %s: Description of other monster count ("4 others"), %d: How many other monsters there are
             other_mon_text = string_format( _( " and %s" ),
                                             colorize( string_format( n_gettext( _( "%d other" ),  _( "%d others" ),
-                                                    other_mon_count ), other_mon_count ), mon_color ) );
+                                                other_mon_count ), other_mon_count ), mon_color ) );
         }
 
         //~ %1$s: Description of primary monster spotted ("3 fat zombies")
@@ -8306,7 +8573,8 @@ bool game::disable_robot( const tripoint_bub_ms &p )
     const mtype_id mid = critter.type->id;
     const itype_id mon_item_id = critter.type->revert_to_itype;
     if( !mon_item_id.is_empty() &&
-        query_yn( _( "Deactivate the %s?" ), critter.name() ) ) {
+        confirm_yn_or_headless( "game::disable_robot",
+                                string_format( _( "Deactivate the %s?" ), critter.name() ) ) ) {
         const disable_activity_actor actor( p, disable_activity_actor::get_disable_turns(), false );
         u.assign_activity( actor );
         return true;
@@ -8314,15 +8582,25 @@ bool game::disable_robot( const tripoint_bub_ms &p )
     // Manhacks are special, they have their own menu here.
     if( mid == mon_manhack ) {
         int choice = UILIST_CANCEL;
-        if( critter.has_effect( effect_docile ) ) {
-            choice = uilist( _( "Reprogram the manhack?" ), { _( "Engage targets." ) } );
+        const std::string title = _( "Reprogram the manhack?" );
+        const std::string opt_label = critter.has_effect( effect_docile )
+                                      ? _( "Engage targets." )
+                                      : _( "Follow me." );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "0", opt_label, true }
+            };
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "game::reprogram_manhack", title, options, true ) ) {
+                choice = *chosen == 0 ? 0 : UILIST_CANCEL;
+            }
         } else {
-            choice = uilist( _( "Reprogram the manhack?" ), { _( "Follow me." ) } );
+            choice = uilist( title, { opt_label } );
         }
 
         if( choice == 0 ) {
             u.assign_activity( disable_activity_actor( p, disable_activity_actor::get_disable_turns(),
-                               true ) );
+                    true ) );
         }
     }
     return false;
@@ -8368,7 +8646,9 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
     }
 
     if( !harmful_stuff->empty() && !skip_confirmation &&
-        !who.query_yn( _( "Really step into %s?" ), enumerate_as_string( *harmful_stuff ) ) ) {
+        !character_confirm_yn_or_headless( who, "game::prompt_dangerous_tile",
+                                           string_format( _( "Really step into %s?" ),
+                                                   enumerate_as_string( *harmful_stuff ) ) ) ) {
         return false;
     }
     if( !harmful_stuff->empty() && who.is_mounted() && here.is_open_air( dest_loc ) ) {
@@ -8564,7 +8844,7 @@ bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const boo
 
     const int ramp_adjust = via_ramp ? pos.z() : dest_loc.z();
     const float dest_light_level = here.ambient_light_at( tripoint_bub_ms( point_bub_ms(
-                                       dest_loc.xy() ), ramp_adjust ) );
+            dest_loc.xy() ), ramp_adjust ) );
 
     // Allow players with nyctophobia to move freely through cloudy and dark tiles
     const float nyctophobia_threshold = LIGHT_AMBIENT_LIT - 3.0f;
@@ -8650,7 +8930,7 @@ bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const boo
     }
 
     std::vector<field_type_id> impassable_field_ids = here.get_impassable_field_type_ids_at(
-                dest_loc );
+            dest_loc );
 
     if( ( !here.passable_skip_fields( dest_loc ) || ( !impassable_field_ids.empty() &&
             !who.is_immune_fields( impassable_field_ids ) ) ) && !pushing && !shifting_furniture ) {
@@ -8836,8 +9116,8 @@ bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const boo
     const int64_t grabbed_part_id = vp_grab ?
                                     vp_grab->vehicle().part( vp_grab->part_index() ).get_base().uid().get_value() : 0;
     const int mcost = here.combined_movecost( pos, dest_loc, grabbed ? grabbed_vehicle : nullptr,
-                      modifier,
-                      via_ramp, false, !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
+        modifier,
+        via_ramp, false, !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
 
     if( !furniture_move && grabbed_move( who, dest_loc - pos, via_ramp, false, choices ) ) {
         return true;
@@ -8894,9 +9174,9 @@ bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const boo
     const int mcost_to = here.move_cost( dest_loc ); //calculate this _after_ calling grabbed_move
     const bool fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos ) ||
                         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS,
-                                dest_loc ); //fungal furniture has no slowing effect on Mycus characters
+                            dest_loc ); //fungal furniture has no slowing effect on Mycus characters
     const bool slowed = ( ( !who.has_proficiency( proficiency_prof_parkour ) && ( mcost_to > 2 ||
-                            mcost_from > 2 ) ) ||
+        mcost_from > 2 ) ) ||
                           mcost_to > 4 || mcost_from > 4 ) ||
                         ( !who.has_trait( trait_M_IMMUNE ) && fungus );
     if( slowed && !who.is_mounted() ) {
@@ -10240,7 +10520,7 @@ bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool v
         const activity_execution execution = who.activity.execution();
         const character_action_guard lifetime( who );
         who.assign_activity( move_furniture_activity_actor( dp, via_ramp,
-                             choices ? std::make_optional( *choices ) : std::nullopt ) );
+                choices ? std::make_optional( *choices ) : std::nullopt ) );
         if( lifetime ) {
             who.activity.set_execution( execution );
         }
@@ -10423,7 +10703,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
 
         double knockback_resist = 0.0;
         knockback_resist = you->calculate_by_enchantment( knockback_resist,
-                           enchant_vals::mod::KNOCKBACK_RESIST );
+            enchant_vals::mod::KNOCKBACK_RESIST );
         if( knockback_resist >= 1 ) {
             // you are immune
             return false;
@@ -10571,9 +10851,9 @@ std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tri
     }
 
     const tripoint_bub_ms upos = get_player_character().pos_bub();
-    uilist pmenu;
-    pmenu.title = _( "Climb where?" );
-    int num = 0;
+    const std::string title = _( "Climb where?" );
+    std::vector<std::string> labels;
+    labels.reserve( pts.size() );
     for( const tripoint_bub_ms &pt : pts ) {
         // TODO: Sort the menu so that it can be used with numpad directions
         const std::string &dir_arrow = direction_arrow( direction_from( upos.xy(), pt.xy() ) );
@@ -10581,12 +10861,37 @@ std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tri
         const std::string &up_or_down = up ? _( "Climb up %s (%s)" ) : _( "Climb down %s (%s)" );
         // TODO: Inform player what is on said tile
         // But don't just print terrain name (in many cases it will be "open air")
-        pmenu.addentry( num++, true, MENU_AUTOASSIGN, string_format( up_or_down, dir_name, dir_arrow ) );
+        labels.push_back( string_format( up_or_down, dir_name, dir_arrow ) );
     }
 
-    pmenu.query();
-    const int ret = pmenu.ret;
-    if( ret < 0 || ret >= num ) {
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( labels.size() );
+        for( size_t idx = 0; idx < labels.size(); ++idx ) {
+            options.push_back( {
+                static_cast<int>( idx ), std::to_string( idx ), labels[idx], true
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "game::point_selection_menu", title, options, true ) ) {
+            if( is_valid_headless_choice( options, *chosen ) ) {
+                ret = *chosen;
+            }
+        }
+    } else {
+        uilist pmenu;
+        pmenu.title = title;
+        int num = 0;
+        for( const std::string &label : labels ) {
+            pmenu.addentry( num++, true, MENU_AUTOASSIGN, "%s", label );
+        }
+
+        pmenu.query();
+        ret = pmenu.ret;
+    }
+
+    if( ret < 0 || static_cast<size_t>( ret ) >= pts.size() ) {
         return std::nullopt;
     }
 
@@ -10655,7 +10960,7 @@ void game::vertical_move( Character &who, int movez, bool force, bool peeking,
     tripoint_bub_ms pos = who.pos_bub( here );
     const optional_vpart_position vehicle_here = here.veh_at( pos );
     const std::optional<tripoint_bub_ms> vehicle_stairs = !force && vehicle_here ?
-            vehicle_here->vehicle().deck_transition( here, pos, movez ) : std::nullopt;
+        vehicle_here->vehicle().deck_transition( here, pos, movez ) : std::nullopt;
     const int64_t deck_vehicle_uid = vehicle_stairs ? vehicle_here->vehicle().uid().get_value() : 0;
     if( vehicle_stairs && ( who.is_mounted() ||
                             get_creature_tracker().creature_at( *vehicle_stairs ) ) ) {
@@ -10686,7 +10991,7 @@ void game::vertical_move( Character &who, int movez, bool force, bool peeking,
             tripoint_bub_ms dest_phase = pos;
             dest_phase.z() += 1;
             if( phasing_move_enchant( who, dest_phase, who.calculate_by_enchantment( 0,
-                                      enchant_vals::mod::PHASE_DISTANCE ) ) ) {
+                    enchant_vals::mod::PHASE_DISTANCE ) ) ) {
                 return;
             } else {
                 who.add_msg_if_player( m_info, _( "You can't climb here - there's a ceiling above your head." ) );
@@ -10720,9 +11025,11 @@ void game::vertical_move( Character &who, int movez, bool force, bool peeking,
                     who.get_wielded_item() ) {
                     return;
                 }
-            } else if( local_input && query_yn(
-                           _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
-                           weapon->tname() ) ) {
+            } else if( local_input && confirm_yn_or_headless(
+                           "game::vertical_move_unwield",
+                           string_format(
+                               _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
+                               weapon->tname() ) ) ) {
                 if( !who.unwield() ) {
                     return;
                 }
@@ -10752,15 +11059,17 @@ void game::vertical_move( Character &who, int movez, bool force, bool peeking,
 
             // climbing up, select which tile to climb to
             const std::optional<tripoint_bub_ms> pnt = choices ?
-                    ( choices->landing && here.inbounds( *choices->landing ) ?
-                      std::make_optional( here.get_bub( *choices->landing ) ) : std::nullopt ) :
-                    local_input ? point_selection_menu( pts ) : std::nullopt;
+                ( choices->landing && here.inbounds( *choices->landing ) ?
+                  std::make_optional( here.get_bub( *choices->landing ) ) : std::nullopt ) :
+                local_input ? point_selection_menu( pts ) : std::nullopt;
             if( !at_origin() || !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
                 return;
             }
             if( here.dangerous_field_at( *pnt ) &&
                 !( choices ? choices->allow_danger : local_input &&
-                   query_yn( _( "There appears to be a dangerous field at your destination.  Continue?" ) ) ) ) {
+                   confirm_yn_or_headless(
+                       "game::vertical_move_danger_climb",
+                       _( "There appears to be a dangerous field at your destination.  Continue?" ) ) ) ) {
                 return;
             }
             stairs = *pnt;
@@ -10781,7 +11090,7 @@ void game::vertical_move( Character &who, int movez, bool force, bool peeking,
             who.burn_energy_all( -750 );
             move_cost += 500;
         } else if( phasing_move_enchant( who, dest_phase, who.calculate_by_enchantment( 0,
-                                         enchant_vals::mod::PHASE_DISTANCE ) ) ) {
+                enchant_vals::mod::PHASE_DISTANCE ) ) ) {
             return;
         } else {
             who.add_msg_if_player( m_info, _( "You can't go down here!" ) );
@@ -10924,8 +11233,8 @@ void game::vertical_move( Character &who, int movez, bool force, bool peeking,
     // TODO: Remove the stairfinding, make the mapgen gen aligned maps
     if( !force && !climbing && !swimming && !vehicle_stairs ) {
         const std::optional<tripoint_bub_ms> pnt = find_or_make_stairs( who, here, z_after, rope_ladder,
-                peeking,
-                pos, choices );
+            peeking,
+            pos, choices );
         if( !pnt ) {
             return;
         }
@@ -10934,7 +11243,9 @@ void game::vertical_move( Character &who, int movez, bool force, bool peeking,
 
     if( !force && !climbing && here.dangerous_field_at( stairs ) &&
         !( choices ? choices->allow_danger : local_input &&
-           query_yn( _( "There appears to be a dangerous field at your destination.  Continue?" ) ) ) ) {
+           confirm_yn_or_headless(
+               "game::vertical_move_danger",
+               _( "There appears to be a dangerous field at your destination.  Continue?" ) ) ) ) {
         return;
     }
 
@@ -11398,10 +11709,10 @@ std::optional<tripoint_bub_ms> game::find_stairs( const map &mp, int z_after,
     std::optional<tripoint_bub_ms> stairs;
     const int omtilesz = SEEX * 2 - 1;
     const tripoint_abs_ms abs_omt_base( project_to<coords::ms>( project_to<coords::omt>( mp.get_abs(
-                                            pos ) ) ) );
+                pos ) ) ) );
 
     tripoint_bub_ms omtile_align_start( mp.get_bub( tripoint_abs_ms( abs_omt_base.xy(),
-                                        z_after ) ) );
+            z_after ) ) );
     tripoint_bub_ms omtile_align_end( omtile_align_start + point( omtilesz, omtilesz ) );
 
     if( !mp.is_open_air( pos ) ) {
@@ -11474,9 +11785,13 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
             }
 
             if( ( peeking && !would_move )
-                || ( !would_move && !( choices ? choices->allow_blocker : local_input && query_yn(
-                                           //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
-                                           _( "%s  Attempt to push past?  You may have to fight your way back up." ), msg ) ) ) ) {
+                || ( !would_move && !( choices ? choices->allow_blocker : local_input &&
+                                       confirm_yn_or_headless(
+                                           "game::stairs_push_past",
+                                           string_format(
+                                               //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
+                                               _( "%s  Attempt to push past?  You may have to fight your way back up." ),
+                                               msg ) ) ) ) ) {
                 who.add_msg_if_player( msg );
                 return std::nullopt;
             }
@@ -11500,12 +11815,14 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
     // Check the destination area for lava.
     if( mp.ter( *stairs ) == ter_t_lava ) {
         if( movez < 0 &&
-            !( choices ? choices->allow_one_way : local_input && query_yn(
+            !( choices ? choices->allow_one_way : local_input && confirm_yn_or_headless(
+                   "game::stairs_lava_down",
                    _( "There is a LOT of heat coming out of there, even the stairs have melted away.  Jump down?  You won't be able to get back up." ) ) ) ) {
             return std::nullopt;
         }
         if( movez > 0 &&
-            !( choices ? choices->allow_one_way : local_input && query_yn(
+            !( choices ? choices->allow_one_way : local_input && confirm_yn_or_headless(
+                   "game::stairs_lava_up",
                    _( "There is a LOT of heat coming out of there.  Push through the half-molten rocks and ascend?  You will not be able to get back down." ) ) ) ) {
             return std::nullopt;
         }
@@ -11527,7 +11844,9 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         if( !mp.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, *stairs ) ) {
             if( mp.has_floor_or_support( *stairs ) ) {
                 if( !( choices ? choices->allow_one_way : local_input &&
-                       query_yn( _( "You may be unable to return back down these stairs.  Continue up?" ) ) ) ) {
+                       confirm_yn_or_headless(
+                           "game::stairs_one_way_up",
+                           _( "You may be unable to return back down these stairs.  Continue up?" ) ) ) ) {
                     return std::nullopt;
                 }
             } else {
@@ -11546,9 +11865,9 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
                     return std::nullopt;
                 } else {
                     const std::optional<tripoint_bub_ms> pnt = choices ?
-                            ( choices->landing && mp.inbounds( *choices->landing ) ?
-                              std::make_optional( mp.get_bub( *choices->landing ) ) : std::nullopt ) :
-                            local_input ? point_selection_menu( pts ) : std::nullopt;
+                        ( choices->landing && mp.inbounds( *choices->landing ) ?
+                          std::make_optional( mp.get_bub( *choices->landing ) ) : std::nullopt ) :
+                        local_input ? point_selection_menu( pts ) : std::nullopt;
                     if( !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
                         return std::nullopt;
                     }
@@ -11572,7 +11891,9 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
 
     if( who.has_flag( json_flag_WEB_RAPPEL ) ) {
         if( choices ? choices->drop_aid == "web" : local_input &&
-            query_yn( _( "There is a sheer drop halfway down.  Web-descend?" ) ) ) {
+            confirm_yn_or_headless(
+                "game::stairs_web_descend",
+                _( "There is a sheer drop halfway down.  Web-descend?" ) ) ) {
             rope_ladder = true;
             if( rng( 4, 8 ) < who.get_skill_level( skill_dodge ) ) {
                 who.add_msg_if_player(
@@ -11586,10 +11907,14 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         }
     } else if( who.has_trait( trait_VINES2 ) || who.has_trait( trait_VINES3 ) ) {
         if( choices ? choices->drop_aid == "vines" : local_input &&
-            query_yn( _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) {
+            confirm_yn_or_headless(
+                "game::stairs_vines_descend",
+                _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) {
             if( who.has_trait( trait_VINES2 ) ) {
                 if( choices ? choices->detach_vine : local_input &&
-                    query_yn( _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
+                    confirm_yn_or_headless(
+                        "game::stairs_detach_vine",
+                        _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
                     rope_ladder = true;
                     who.add_msg_if_player( m_bad,
                                            _( "You descend on your vines, though leaving a part of you behind stings." ) );
@@ -11615,7 +11940,9 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         }
     } else if( who.has_amount( itype_grapnel, 1 ) ) {
         if( choices ? choices->drop_aid == "grapnel" : local_input &&
-            query_yn( _( "There is a sheer drop halfway down.  Climb your grappling hook down?" ) ) ) {
+            confirm_yn_or_headless(
+                "game::stairs_grapnel_descend",
+                _( "There is a sheer drop halfway down.  Climb your grappling hook down?" ) ) ) {
             rope_ladder = true;
             for( item &used_item : who.use_amount( itype_grapnel, 1 ) ) {
                 used_item.spill_contents( who );
@@ -11625,7 +11952,9 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         }
     } else if( who.has_amount( itype_rope_30, 1 ) ) {
         if( choices ? choices->drop_aid == "rope" : local_input &&
-            query_yn( _( "There is a sheer drop halfway down.  Climb your rope down?" ) ) ) {
+            confirm_yn_or_headless(
+                "game::stairs_rope_descend",
+                _( "There is a sheer drop halfway down.  Climb your rope down?" ) ) ) {
             rope_ladder = true;
             for( item &used_item : who.use_amount( itype_rope_30, 1 ) ) {
                 used_item.spill_contents( who );
@@ -11634,7 +11963,9 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
             return std::nullopt;
         }
     } else if( !( choices ? choices->drop_aid == "jump" : local_input &&
-                  query_yn( _( "There is a sheer drop halfway down.  Jump?" ) ) ) ) {
+                  confirm_yn_or_headless(
+                      "game::stairs_jump",
+                      _( "There is a sheer drop halfway down.  Jump?" ) ) ) ) {
         return std::nullopt;
     }
 
@@ -12103,7 +12434,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     new_fac_id += std::to_string( tmp->getID().get_value() );
     // create a new "lone wolf" faction for this one NPC
     faction *new_solo_fac = faction_manager_ptr->add_new_faction( tmp->name, faction_id( new_fac_id ),
-                            faction_no_faction );
+        faction_no_faction );
     tmp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     // adds the npc to the correct overmap.
     tmp->spawn_at_omt( spawn_point );
@@ -12112,7 +12443,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     tmp->mission = NPC_MISSION_NULL;
     tmp->long_term_goal_action();
     tmp->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC, tmp->pos_abs_omt(),
-                          tmp->getID() ) );
+            tmp->getID() ) );
     // This will make the new NPC active- if its nearby to the player
     load_npcs();
     cata::lua_platform::dispatch_native_npc_spawn( *tmp, "random" );
@@ -12152,7 +12483,21 @@ void game::display_scent()
 {
     if( !use_tiles ) {
         int div = 0;
-        if( !query_int( div, false, _( "Set scent map sensitivity to?" ) ) || div != 0 ) {
+        const std::string prompt_msg = _( "Set scent map sensitivity to?" );
+        bool got_val = false;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( const std::optional<double> val = ccb::core::try_headless_number_input(
+                    "game::display_scent", prompt_msg, 0.0 ) ) {
+                if( std::isfinite( *val ) && *val >= static_cast<double>( INT_MIN ) &&
+                    *val <= static_cast<double>( INT_MAX ) ) {
+                    div = static_cast<int>( *val );
+                    got_val = true;
+                }
+            }
+        } else {
+            got_val = query_int( div, false, prompt_msg );
+        }
+        if( !got_val || div != 0 ) {
             return;
         }
         shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
@@ -12161,7 +12506,9 @@ void game::display_scent()
         g->add_draw_callback( scent_cb );
 
         ui_manager::redraw();
-        inp_mngr.wait_for_any_key();
+        if( !ccb::core::has_active_ui_prompt_hook() ) {
+            inp_mngr.wait_for_any_key();
+        }
     }
 }
 
@@ -12171,27 +12518,53 @@ void game::display_visibility()
         display_toggle_overlay( ACTION_DISPLAY_VISIBILITY );
         if( display_overlay_state( ACTION_DISPLAY_VISIBILITY ) ) {
             std::vector< tripoint_bub_ms > locations;
-            uilist creature_menu;
-            int num_creatures = 0;
-            creature_menu.addentry( num_creatures++, true, MENU_AUTOASSIGN, "%s", _( "You" ) );
+            std::vector<std::string> labels;
+            labels.emplace_back( _( "You" ) );
             locations.emplace_back( get_player_character().pos_bub() ); // add player first.
             for( const Creature &critter : g->all_creatures() ) {
                 if( critter.is_avatar() ) {
                     continue;
                 }
-                creature_menu.addentry( num_creatures++, true, MENU_AUTOASSIGN, critter.disp_name() );
+                labels.emplace_back( critter.disp_name() );
                 locations.emplace_back( critter.pos_bub() );
             }
 
-            pointmenu_cb callback( locations );
-            creature_menu.callback = &callback;
-            creature_menu.query();
-            if( creature_menu.ret >= 0 && static_cast<size_t>( creature_menu.ret ) < locations.size() ) {
-                Creature *creature = get_creature_tracker().creature_at<Creature>( locations[creature_menu.ret] );
+            int chosen_ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( labels.size() );
+                for( size_t idx = 0; idx < labels.size(); ++idx ) {
+                    options.push_back( {
+                        static_cast<int>( idx ), std::to_string( idx ), labels[idx], true
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "game::display_visibility", _( "Display visibility" ), options, true ) ) {
+                    if( is_valid_headless_choice( options, *chosen ) ) {
+                        chosen_ret = *chosen;
+                    }
+                }
+            } else {
+                uilist creature_menu;
+                int num_creatures = 0;
+                for( const std::string &lbl : labels ) {
+                    creature_menu.addentry( num_creatures++, true, MENU_AUTOASSIGN, "%s", lbl );
+                }
+
+                pointmenu_cb callback( locations );
+                creature_menu.callback = &callback;
+                creature_menu.query();
+                chosen_ret = creature_menu.ret;
+            }
+            if( chosen_ret >= 0 && static_cast<size_t>( chosen_ret ) < locations.size() ) {
+                Creature *creature = get_creature_tracker().creature_at<Creature>( locations[chosen_ret] );
                 displaying_visibility_creature = creature;
             }
         } else {
-            popup( _( "No support for curses mode" ) );
+            const std::string msg = _( "No support for curses mode" );
+            if( notify_popup_or_headless( "game::display_visibility_curses", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            }
             displaying_visibility_creature = nullptr;
         }
     }
@@ -12232,23 +12605,44 @@ void game::display_lighting()
         if( !g->display_overlay_state( ACTION_DISPLAY_LIGHTING ) ) {
             return;
         }
-        uilist lighting_menu;
         std::vector<std::string> lighting_menu_strings{
             "Global lighting conditions"
         };
 
-        int count = 0;
-        for( const auto &menu_str : lighting_menu_strings ) {
-            lighting_menu.addentry( count++, true, MENU_AUTOASSIGN, "%s", menu_str );
-        }
+        int chosen_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( lighting_menu_strings.size() );
+            for( size_t idx = 0; idx < lighting_menu_strings.size(); ++idx ) {
+                options.push_back( {
+                    static_cast<int>( idx ), std::to_string( idx ), lighting_menu_strings[idx], true
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "game::display_lighting", _( "Display lighting" ), options, true ) ) {
+                if( is_valid_headless_choice( options, *chosen ) ) {
+                    chosen_ret = *chosen;
+                }
+            }
+        } else {
+            uilist lighting_menu;
+            int count = 0;
+            for( const auto &menu_str : lighting_menu_strings ) {
+                lighting_menu.addentry( count++, true, MENU_AUTOASSIGN, "%s", menu_str );
+            }
 
-        lighting_menu.query();
-        if( ( lighting_menu.ret >= 0 ) &&
-            ( static_cast<size_t>( lighting_menu.ret ) < lighting_menu_strings.size() ) ) {
-            g->displaying_lighting_condition = lighting_menu.ret;
+            lighting_menu.query();
+            chosen_ret = lighting_menu.ret;
+        }
+        if( ( chosen_ret >= 0 ) &&
+            ( static_cast<size_t>( chosen_ret ) < lighting_menu_strings.size() ) ) {
+            g->displaying_lighting_condition = chosen_ret;
         }
     } else {
-        popup( _( "No support for curses mode" ) );
+        const std::string msg = _( "No support for curses mode" );
+        if( notify_popup_or_headless( "game::display_lighting_curses", msg ) ) {
+            add_msg( m_info, "%s", msg );
+        }
     }
 }
 
@@ -12258,7 +12652,7 @@ void game::start_calendar()
     calendar::start_of_game = scen->start_of_game();
     calendar::turn = calendar::start_of_game;
     calendar::initial_season = static_cast<season_type>( ( to_days<int>( calendar::start_of_game -
-                               calendar::turn_zero ) / get_option<int>( "SEASON_LENGTH" ) ) % season_type::NUM_SEASONS );
+        calendar::turn_zero ) / get_option<int>( "SEASON_LENGTH" ) ) % season_type::NUM_SEASONS );
 }
 
 overmap &game::get_cur_om() const
@@ -12694,7 +13088,7 @@ void game::climb_down_menu_gen( Character &you, const tripoint_bub_ms &examp, ui
 
     for( const climbing_aid *aid : aids ) {
         const int effective_max_height = effective_vehicle_ladder_climb_height( *aid, conditions,
-                                         aid->down.max_height );
+            aid->down.max_height );
         // Enable climbing aid unless it would deploy furniture in occupied tiles.
         bool enable_aid = true;
         if( aid->down.deploys_furniture() &&
@@ -12787,9 +13181,9 @@ std::optional<std::string> game::climb_down_prompt( Character &you,
     const climbing_aid::fall_scan fall( examp );
     const climbing_aid::condition_list conditions = climbing_aid::detect_conditions( you, examp );
     const int effective_max_height = effective_vehicle_ladder_climb_height( aid, conditions,
-                                     aid.down.max_height );
+        aid.down.max_height );
     const int effective_easy_climb_back_up = effective_vehicle_ladder_climb_height( aid, conditions,
-            aid.down.easy_climb_back_up );
+        aid.down.easy_climb_back_up );
     int estimated_climb_cost = you.climbing_cost( tripoint_bub_ms( fall.pos_bottom() ), examp );
     const float fall_mod = you.fall_damage_mod();
     add_msg_debug( debugmode::DF_IEXAMINE, "Climb cost %d", estimated_climb_cost );
@@ -12949,7 +13343,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     const climbing_aid::fall_scan fall( examp );
     const climbing_aid::condition_list conditions = climbing_aid::detect_conditions( you, examp );
     const int effective_max_height = effective_vehicle_ladder_climb_height( aid, conditions,
-                                     aid.down.max_height );
+        aid.down.max_height );
     if( is_vehicle_ladder_aid( aid ) && effective_max_height <= 0 ) {
         you.add_msg_if_player( _( "You can't reach that vehicle climbing aid." ) );
         return;
@@ -12958,7 +13352,8 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     const float fall_mod = you.fall_damage_mod();
     if( !confirmed ) {
         const auto prompt = climb_down_prompt( you, examp, aid_id );
-        if( !prompt || ( !prompt->empty() && !you.query_yn( *prompt ) ) ) {
+        if( !prompt || ( !prompt->empty() &&
+                         !character_confirm_yn_or_headless( you, "game::climb_down", *prompt ) ) ) {
             return;
         }
     }
@@ -13220,7 +13615,7 @@ pulp_data game::calculate_pulpability( const Character &you, const mtype &corpse
     float corpse_volume = units::to_liter( corpse_mtype.volume );
     // in seconds
     int time_to_pulp = std::max( 1.0, ( std::pow( corpse_volume,
-                                        pow_factor ) * 100 ) / pd.nominal_pulp_power );
+        pow_factor ) * 100 ) / pd.nominal_pulp_power );
     // in seconds also
     // 30 seconds for human body volume of 62.5L, scale from this
     int min_time_to_pulp = std::max( 1.0, 10 * corpse_volume / 62.5 );
