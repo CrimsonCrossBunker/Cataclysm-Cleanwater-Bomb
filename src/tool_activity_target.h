@@ -8,15 +8,13 @@
 
 #include "character_id.h"
 #include "coordinates.h"
-#include "item_location.h"
+#include "core/item_fwd.h"
 #include "item_source.h"
 #include "type_id.h"
 
 class Character;
 class JsonObject;
 class JsonOut;
-class item;
-class item_location;
 class map;
 class player_activity;
 

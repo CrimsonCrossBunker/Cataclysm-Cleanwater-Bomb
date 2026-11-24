@@ -2175,7 +2175,7 @@ class item : public visitable
         }
 
         template<typename Container, typename T = std::decay_t<decltype( *std::declval<const Container &>().begin() )
-                 >>
+            >>
         bool has_any_vitamin( const Container &vitamins ) const {
             return std::any_of( vitamins.begin(), vitamins.end(), [&]( const T & vitamin ) {
                 return has_vitamin( vitamin );
@@ -3748,7 +3748,7 @@ class item : public visitable
         time_point countdown_point = calendar::turn_max;
 
         units::specific_energy specific_energy = units::from_joule_per_gram(
-                    -10 ); // Specific energy J/g. Negative value for unprocessed.
+                -10 ); // Specific energy J/g. Negative value for unprocessed.
         units::temperature temperature = units::from_kelvin( 0 );       // Temperature of the item .
         int mission_id = -1;       // Refers to a mission in game's master list
         int player_id = -1;        // Only give a mission to the right player!
@@ -3889,16 +3889,6 @@ inline bool is_crafting_component( const item &component )
 bool is_preferred_component( const item &component );
 bool is_preferred_component( const item &component, const Character &crafter );
 
-struct disp_mod_by_barrel {
-    units::length barrel_length;
-    int dispersion_modifier;
-
-    disp_mod_by_barrel();
-    disp_mod_by_barrel( units::length bl, int disp ) : barrel_length( bl ),
-        dispersion_modifier( disp ) {}
-    void deserialize( const JsonObject &jo );
-};
-
 /**
  * Given an iterable of `const item* ` (such as obtained from `all_items_top()`),
  * returns the vector of each unique item in the iterable, and the amount of times it
@@ -3906,6 +3896,6 @@ struct disp_mod_by_barrel {
  * For display purposes only.
  */
 std::vector < std::pair < const item *, int>> get_item_duplicate_counts(
-            const std::list < const item * > &items );
+    const std::list < const item * > &items );
 
 #endif // CATA_SRC_ITEM_H

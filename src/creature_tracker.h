@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "coordinates.h"
-#include "creature.h"
+#include "core/character_fwd.h"
 #include "map_scale_constants.h"
 #include "memory_fast.h"
 #include "type_id.h"
@@ -29,8 +29,6 @@ class JsonOut;
 class creature_reachability_filter;
 class game;
 class map;
-class monster;
-class npc;
 
 class creature_tracker
 {

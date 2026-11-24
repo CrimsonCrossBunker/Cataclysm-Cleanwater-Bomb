@@ -24,11 +24,11 @@
 #include "damage.h"
 #include "enums.h" // point
 #include "explosion.h"
+#include "core/item_fwd.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "global_vars.h"
-#include "item.h"
 #include "item_pocket.h"
 #include "item_transformation.h"
 #include "iuse.h" // use_function
@@ -1220,6 +1220,16 @@ struct islot_battery {
     units::energy max_capacity;
 
     bool was_loaded = false;
+    void deserialize( const JsonObject &jo );
+};
+
+struct disp_mod_by_barrel {
+    units::length barrel_length;
+    int dispersion_modifier;
+
+    disp_mod_by_barrel();
+    disp_mod_by_barrel( units::length bl, int disp ) : barrel_length( bl ),
+        dispersion_modifier( disp ) {}
     void deserialize( const JsonObject &jo );
 };
 

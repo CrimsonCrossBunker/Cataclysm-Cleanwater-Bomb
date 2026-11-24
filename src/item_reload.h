@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "item.h"
+#include "core/item_fwd.h"
 #include "item_location.h"
 
 // Preview the same contents transition used by item::reload, without consuming

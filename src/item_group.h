@@ -13,9 +13,9 @@
 #include <utility>
 #include <vector>
 
+#include "core/item_fwd.h"
 #include "enums.h"
 #include "global_vars.h"
-#include "item.h"
 #include "relic.h"
 #include "type_id.h"
 #include "value_ptr.h"
@@ -447,7 +447,8 @@ struct scoped_item_group_consistency_cache {
     scoped_item_group_consistency_cache();
     ~scoped_item_group_consistency_cache();
     scoped_item_group_consistency_cache( const scoped_item_group_consistency_cache & ) = delete;
-    scoped_item_group_consistency_cache &operator=( const scoped_item_group_consistency_cache & ) = delete;
+    scoped_item_group_consistency_cache &operator=( const scoped_item_group_consistency_cache & ) =
+        delete;
 
     std::unordered_set<std::string> checked_plain_ids;
     std::unordered_set<std::string> *previous = nullptr;

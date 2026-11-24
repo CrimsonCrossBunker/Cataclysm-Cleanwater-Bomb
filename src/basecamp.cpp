@@ -2485,6 +2485,8 @@ int base_camps::max_upgrade_by_type( const std::string &type )
 
 basecamp::basecamp() : platform_id_( allocate_platform_camp_id() ) {}
 
+basecamp_map::~basecamp_map() = default;
+
 basecamp_map::basecamp_map( const basecamp_map & ) {}
 
 // rhs is intentionally ignored; assignment resets the cached map.

@@ -11,7 +11,7 @@
 
 #include "calendar.h"
 #include "coords_fwd.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "translation.h"

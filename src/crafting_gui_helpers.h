@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "color.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "proficiency.h"
 #include "translation.h"
 
@@ -24,6 +24,7 @@ class temp_crafting_inventory;
 struct crafting_cost_context;
 struct tool_comp;
 struct item_comp;
+struct iteminfo;
 
 struct crafting_component_display {
     const item_comp *component;

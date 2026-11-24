@@ -5,7 +5,7 @@
 #include <optional>
 
 #include "activity_actor.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "item_location.h"
 #include "item_source.h"
 #include "units.h"

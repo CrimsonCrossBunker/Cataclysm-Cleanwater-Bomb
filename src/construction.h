@@ -15,9 +15,9 @@
 
 #include "coords_fwd.h"
 #include "coordinates.h"
+#include "core/item_fwd.h"
 #include "craft_command.h"
 #include "game_constants.h"
-#include "item.h"
 
 namespace cata::lua_platform
 {
