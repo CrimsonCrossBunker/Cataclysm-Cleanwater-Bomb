@@ -43,9 +43,6 @@ void parse_weighted_table_entries(
     const std::string &label,
     std::vector<std::pair<std::string, std::int64_t>> &out_entries );
 std::string operation_name( definition_operation operation );
-void validate_monster_group_entry( const std::string &id,
-                                   std::int64_t weight, std::int64_t cost,
-                                   std::int64_t pack_minimum, std::int64_t pack_maximum );
 std::optional<vfx_easing> platform_vfx_easing( std::string value );
 std::optional<ot_match_type> platform_ot_match_type( std::string value );
 std::optional<climbing_aid::category> platform_climbing_category( std::string value );

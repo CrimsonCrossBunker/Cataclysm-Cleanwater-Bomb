@@ -30,6 +30,8 @@ void write_static_proficiency_category( native_flex_writer &json, const sol::tab
     write_item_text( json, "description", options.raw_get<sol::object>( "description" ), false );
 }
 
+namespace
+{
 void write_static_proficiency_bonus( native_flex_writer &json, const sol::table &bonus )
 {
     json.start_object();
@@ -37,6 +39,7 @@ void write_static_proficiency_bonus( native_flex_writer &json, const sol::table 
     json.member( "value", bonus.get<double>( "value" ) );
     json.end_object();
 }
+} // namespace
 
 void write_static_proficiency( native_flex_writer &json, const sol::table &options )
 {
@@ -66,6 +69,8 @@ void write_static_proficiency( native_flex_writer &json, const sol::table &optio
     }
 }
 
+namespace
+{
 void write_static_start_location_target( native_flex_writer &json, const sol::object &target )
 {
     if( target.get_type() == sol::type::string ) {
@@ -88,6 +93,7 @@ void write_static_start_location_target( native_flex_writer &json, const sol::ob
     }
     json.end_object();
 }
+} // namespace
 
 void write_static_start_location( native_flex_writer &json, const sol::table &options )
 {
@@ -249,6 +255,8 @@ void write_static_addiction_type( native_flex_writer &json, const sol::table &op
     write_item_ids( json, options, { { "satisfying_effects", "satisfying_effects" } } );
 }
 
+namespace
+{
 void write_static_profession_text( native_flex_writer &json, const sol::table &options,
                                    const char *field )
 {
@@ -270,6 +278,7 @@ void write_static_profession_text( native_flex_writer &json, const sol::table &o
     }
     json.end_object();
 }
+} // namespace
 
 void write_static_spawn_entry( native_flex_writer &json, const sol::object &value )
 {
@@ -296,6 +305,8 @@ void write_static_spawn_entry( native_flex_writer &json, const sol::object &valu
     json.end_object();
 }
 
+namespace
+{
 void write_static_profession_legacy_item( native_flex_writer &json, const sol::object &value )
 {
     if( value.get_type() == sol::type::string ) {
@@ -416,6 +427,7 @@ void write_static_mission_phase( native_flex_writer &json, const sol::table &opt
     } );
     json.end_object();
 }
+} // namespace
 
 void write_static_mission( native_flex_writer &json, const sol::table &options,
                            const std::string &source )

@@ -17,6 +17,7 @@
 
 #include "lua_platform_content_text.h"
 #include "lua_platform_runtime.h"
+#include "lua_platform_runtime_internal.h"
 #include "lua_platform_sol.h"
 #include "path_info.h"
 #include "scripting/lua_platform/loader/loader_internal.h"

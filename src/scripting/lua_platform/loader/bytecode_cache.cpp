@@ -62,6 +62,8 @@ struct bytecode_cache_store {
     bool dirty = false;
 };
 
+namespace
+{
 bytecode_cache_store &lua_bytecode_cache()
 {
     static bytecode_cache_store store;
@@ -97,6 +99,7 @@ fs::path bytecode_pack_path()
     }
     return user_dir / fs::u8path( "cache" ) / fs::u8path( "lua_bytecode.pack" );
 }
+} // namespace
 
 bool stat_lua_file( const fs::path &disk_path, std::uint64_t &size_out,
                     std::int64_t &mtime_ms_out, bool &is_regular_out )
@@ -137,6 +140,8 @@ bool stat_lua_file( const fs::path &disk_path, std::uint64_t &size_out,
 #endif
 }
 
+namespace
+{
 void ensure_disk_bytecode_pack_loaded()
 {
     const fs::path pack_path = bytecode_pack_path();
@@ -205,6 +210,7 @@ void ensure_disk_bytecode_pack_loaded()
         store.entries.try_emplace( std::move( item.first ), std::move( item.second ) );
     }
 }
+} // namespace
 
 void flush_disk_bytecode_pack()
 {
@@ -279,7 +285,7 @@ void flush_disk_bytecode_pack()
 }
 
 sol::load_result load_platform_file( sol::state &lua, const fs::path &path,
-                                     bool record_in_content_fingerprint = true )
+                                     bool record_in_content_fingerprint )
 {
     const fs::path disk_path = native_file_path( path );
     const std::string path_key = path.generic_u8string();
@@ -371,11 +377,6 @@ sol::load_result load_platform_file( sol::state &lua, const fs::path &path,
     }
     return loaded;
 }
-
-struct file_execution_result {
-    int return_count = 0;
-    std::optional<sol::object> first;
-};
 
 file_execution_result execute_file( sol::state &lua, const fs::path &path,
                                     const std::string &context )

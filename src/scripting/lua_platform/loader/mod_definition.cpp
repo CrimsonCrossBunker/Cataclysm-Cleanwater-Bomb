@@ -127,6 +127,8 @@ mod_source resolve_source( const mod_source &source )
     return { source.id, root, entry, source.type };
 }
 
+namespace
+{
 template<typename T>
 void set_optional_field( const sol::table &values, const char *key, T &field, bool &was_set )
 {
@@ -137,6 +139,7 @@ void set_optional_field( const sol::table &values, const char *key, T &field, bo
     field = value.as<T>();
     was_set = true;
 }
+} // namespace
 
 std::size_t checked_dense_array_size( const sol::table &values, const std::string &label,
                                       std::size_t maximum_entries )
@@ -164,8 +167,8 @@ std::size_t checked_dense_array_size( const sol::table &values, const std::strin
 }
 
 std::vector<std::string> bounded_string_array( const sol::table &values,
-        const std::string_view field, const std::size_t maximum_entries = 256,
-        const std::string_view context = "ModDefinition" )
+        const std::string_view field, const std::size_t maximum_entries,
+        const std::string_view context )
 {
     const std::string label = std::string( context ) + " " + std::string( field );
     const std::size_t count = checked_dense_array_size( values, label, maximum_entries );
@@ -260,6 +263,8 @@ void set_mod_text( const sol::object &value, const char *key, std::string &raw,
     was_set = true;
 }
 
+namespace
+{
 std::optional<std::vector<std::string>> read_metadata_array( const sol::table &values,
         const char *key )
 {
@@ -272,6 +277,7 @@ std::optional<std::vector<std::string>> read_metadata_array( const sol::table &v
     }
     return bounded_string_array( value.as<sol::table>(), key );
 }
+} // namespace
 
 mod_definition make_mod_definition( const sol::table &values )
 {

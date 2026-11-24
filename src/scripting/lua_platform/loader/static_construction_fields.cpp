@@ -13,6 +13,8 @@
 namespace cata::lua_platform::loader_detail
 {
 
+namespace
+{
 void write_static_harvest_range( native_flex_writer &json, const sol::table &entry,
                                  const char *field,
                                  const char *native )
@@ -41,6 +43,7 @@ void write_static_harvest_drop( native_flex_writer &json, const sol::table &entr
     write_item_ids( json, entry, { { "flags", "flags" }, { "faults", "faults" } } );
     json.end_object();
 }
+} // namespace
 
 void write_static_harvest( native_flex_writer &json, const sol::table &options )
 {
@@ -87,6 +90,8 @@ void write_static_construction_quality( native_flex_writer &json, const sol::tab
     json.end_object();
 }
 
+namespace
+{
 void write_static_construction_byproduct( native_flex_writer &json, const sol::table &options )
 {
     json.start_object();
@@ -138,6 +143,7 @@ void write_static_fault_modifier( native_flex_writer &json, const sol::table &en
     write_placement_member<double>( json, entry, "multiply", "multiply" );
     json.end_object();
 }
+} // namespace
 
 void write_static_fault( native_flex_writer &json, const sol::table &options )
 {
@@ -166,6 +172,8 @@ void write_static_fault( native_flex_writer &json, const sol::table &options )
     write_static_catalog_array( json, options, "armor", "armor_mod", write_static_fault_modifier );
 }
 
+namespace
+{
 void write_static_fault_fix_requirement( native_flex_writer &json, const sol::table &entry )
 {
     if( const auto ref = entry.get<sol::optional<std::string>>( "id" ) ) {
@@ -179,6 +187,7 @@ void write_static_fault_fix_requirement( native_flex_writer &json, const sol::ta
         json.end_object();
     }
 }
+} // namespace
 
 void write_static_fault_fix( native_flex_writer &json, const sol::table &options )
 {
@@ -293,6 +302,8 @@ void write_static_tile_unit( native_flex_writer &json, const sol::table &options
     }
 }
 
+namespace
+{
 void write_static_tile_field( native_flex_writer &json, const sol::table &options,
                               const char *field,
                               const char *native )
@@ -308,6 +319,7 @@ void write_static_tile_field( native_flex_writer &json, const sol::table &option
         json.end_array();
     }
 }
+} // namespace
 
 void write_static_tile_temperatures( native_flex_writer &json, const sol::table &options,
                                      const char *field,
@@ -326,6 +338,8 @@ void write_static_tile_temperatures( native_flex_writer &json, const sol::table 
     }
 }
 
+namespace
+{
 void write_static_tile_drop( native_flex_writer &json, const sol::table &options )
 {
     json.start_object();
@@ -341,6 +355,7 @@ void write_static_tile_drop( native_flex_writer &json, const sol::table &options
     write_static_catalog_array( json, options, "collection", "collection", write_static_tile_drop );
     json.end_object();
 }
+} // namespace
 
 void write_static_tile_drops( native_flex_writer &json, const sol::table &options,
                               const char *field,
@@ -354,6 +369,8 @@ void write_static_tile_drops( native_flex_writer &json, const sol::table &option
     }
 }
 
+namespace
+{
 void write_static_bash_fields( native_flex_writer &json, const sol::table &options )
 {
     write_item_fields<std::string>( json, options, {
@@ -381,6 +398,7 @@ void write_static_bash_fields( native_flex_writer &json, const sol::table &optio
     write_static_tile_field( json, options, "destroyed_field", "destroyed_field" );
     write_static_tile_drops( json, options, "drops", "items" );
 }
+} // namespace
 
 void write_static_tile_bash( native_flex_writer &json, const sol::table &options )
 {
@@ -389,6 +407,8 @@ void write_static_tile_bash( native_flex_writer &json, const sol::table &options
     json.end_object();
 }
 
+namespace
+{
 void write_static_field_immunity( native_flex_writer &json, const sol::table &options )
 {
     json.start_object();
@@ -504,6 +524,7 @@ void write_static_field_bash( native_flex_writer &json, const sol::table &option
     write_item_text( json, "msg_success", options.raw_get<sol::object>( "success_message" ), false );
     json.end_object();
 }
+} // namespace
 
 void write_static_field_type( native_flex_writer &json, const sol::table &options )
 {

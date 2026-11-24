@@ -13,6 +13,8 @@
 namespace cata::lua_platform::loader_detail
 {
 
+namespace
+{
 void write_static_mutation_links( native_flex_writer &json, const sol::table &options )
 {
     write_item_ids( json, options, {
@@ -231,6 +233,7 @@ void write_static_mutation_comfort( native_flex_writer &json, const sol::table &
         json.end_array();
     }
 }
+} // namespace
 
 void load_static_mutation( const sol::table &options, const std::string &source )
 {

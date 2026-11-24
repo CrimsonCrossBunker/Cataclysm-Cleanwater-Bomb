@@ -66,10 +66,9 @@
 namespace cata::lua_platform
 {
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-void apply_transaction_systems( content_transaction::impl &impl, std::string &error )
+void content_transaction::impl::apply_systems( std::string &error )
 {
     auto &terrain_registry = detail::terrain_registry();
     const auto find_terrain_parent = [&terrain_registry]( const std::string & id ) -> const ter_t * {
@@ -79,7 +78,7 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
     };
     std::vector<std::size_t> terrain_order;
     std::string terrain_error;
-    if( !detail::resolve_platform_inheritance_order( impl.terrain,
+    if( !detail::resolve_platform_inheritance_order( terrain,
     []( const terrain_registration & entry ) {
     return entry.definition->id;
 }, []( const terrain_registration & entry ) {
@@ -90,9 +89,9 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         throw std::runtime_error( terrain_error );
     }
     for( const std::size_t index : terrain_order ) {
-        const terrain_definition_data &source = *impl.terrain[index].definition;
+        const terrain_definition_data &source = *terrain[index].definition;
         const ter_str_id id( source.id );
-        impl.terrain_undo.emplace_back(
+        terrain_undo.emplace_back(
             id, id.is_valid() ? std::optional<ter_t>( id.obj() ) : std::nullopt );
         ter_t native;
         if( !source.copy_from.empty() ) {
@@ -105,7 +104,7 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
             native.prying = cata::make_value<activity_data_ter>();
         }
         native.id = id;
-        mod_tracker::assign_src( native, impl.owner );
+        mod_tracker::assign_src( native, owner );
         if( !source.name.empty() ) {
             native.name_ = source.name.native();
         }
@@ -172,7 +171,7 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
             native.examine_actor.clear();
             native.examine_actor.emplace_back(
                 make_lua_examine_actor(
-                    "terrain", source.id, impl.owner,
+                    "terrain", source.id, owner,
                     source.examine_handler, source.examine_name ) );
         }
         native.was_loaded = true;
@@ -182,15 +181,15 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         terrain_registry.resolve_deferred();
     }
 
-    for( const gate_registration &entry : impl.gates ) {
+    for( const gate_registration &entry : gates ) {
         const gate_id id( entry.definition->id );
-        impl.gate_undo.emplace_back(
+        gate_undo.emplace_back(
             id, id.is_valid() ? std::optional<gate_data>( id.obj() ) :
             std::nullopt );
         const gate_definition_data &source = *entry.definition;
         gate_data native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.door = ter_str_id( source.door );
         native.floor = ter_str_id( source.floor );
         for( const std::string &wall : source.walls ) {
@@ -213,13 +212,13 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         native.was_loaded = true;
         detail::gate_registry().restore( native );
     }
-    if( !impl.gates.empty() ) {
+    if( !gates.empty() ) {
         detail::gate_registry().finalize();
     }
 
-    for( const fault_registration &entry : impl.faults ) {
+    for( const fault_registration &entry : faults ) {
         const fault_id id( entry.definition->id );
-        impl.fault_undo.emplace_back(
+        fault_undo.emplace_back(
             id, id.is_valid() ? std::optional<fault>( id.obj() ) :
             std::nullopt );
         const fault_definition_data &source = *entry.definition;
@@ -271,13 +270,13 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         native.was_loaded = true;
         detail::fault_registry().restore( native );
     }
-    if( !impl.faults.empty() ) {
+    if( !faults.empty() ) {
         detail::fault_registry().finalize();
     }
 
-    for( const fault_fix_registration &entry : impl.fault_fixes ) {
+    for( const fault_fix_registration &entry : fault_fixes ) {
         const fault_fix_id id( entry.definition->id );
-        impl.fault_fix_undo.emplace_back(
+        fault_fix_undo.emplace_back(
             id, id.is_valid() ? std::optional<fault_fix>( id.obj() ) :
             std::nullopt );
         const fault_fix_definition_data &source = *entry.definition;
@@ -303,11 +302,11 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         native.was_loaded = true;
         detail::fault_fix_registry().restore( native );
     }
-    if( !impl.fault_fixes.empty() ) {
+    if( !fault_fixes.empty() ) {
         // Finalize only the staged fixes: fault_fix::finalize accumulates
         // requirement data, so re-running it over the whole registry
         // would double every legacy fix's requirement set.
-        for( const fault_fix_registration &entry : impl.fault_fixes ) {
+        for( const fault_fix_registration &entry : fault_fixes ) {
             for( fault_fix &fix : detail::fault_fix_registry().get_all_mod() ) {
                 if( fix.id == fault_fix_id( entry.definition->id ) ) {
                     fix.finalize();
@@ -316,10 +315,10 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         }
     }
 
-    if( !impl.dreams.empty() ) {
-        impl.dream_undo = detail::dream_count();
+    if( !dreams.empty() ) {
+        dream_undo = detail::dream_count();
     }
-    for( const dream_registration &entry : impl.dreams ) {
+    for( const dream_registration &entry : dreams ) {
         const dream_definition_data &source = *entry.definition;
         dream native;
         native.category = mutation_category_id( source.category );
@@ -330,40 +329,40 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         detail::append_dream( native );
     }
 
-    for( const achievement_registration &entry : impl.achievements ) {
+    for( const achievement_registration &entry : achievements ) {
         const achievement_id id( entry.definition->id );
-        impl.achievement_undo.push_back( id );
+        achievement_undo.push_back( id );
         const achievement_definition_data &source = *entry.definition;
         detail::insert_platform_achievement( detail::platform_achievement_data{
             source.id, source.name, source.description,
             source.is_conduct, source.hidden_by
         } );
     }
-    if( !impl.achievements.empty() ) {
+    if( !achievements.empty() ) {
         detail::finalize_platform_achievements();
     }
 
-    for( const blacklist_registration &entry : impl.blacklists ) {
+    for( const blacklist_registration &entry : blacklists ) {
         const detail::platform_blacklist_data &source = *entry.definition;
         if( source.kind == "item" ) {
-            if( !impl.item_blacklist_undo ) {
-                impl.item_blacklist_undo =
+            if( !item_blacklist_undo ) {
+                item_blacklist_undo =
                     detail::platform_item_blacklist_count();
             }
             detail::insert_platform_item_blacklist( source );
         } else if( source.kind == "monster" ) {
-            if( !impl.monster_filter_undo ) {
-                impl.monster_filter_undo = detail::capture_platform_monster_filter();
+            if( !monster_filter_undo ) {
+                monster_filter_undo = detail::capture_platform_monster_filter();
             }
             detail::insert_platform_monster_blacklist( source );
         } else if( source.kind == "scenario" ) {
-            if( !impl.scenario_blacklist_undo ) {
-                impl.scenario_blacklist_undo = detail::platform_scenario_blacklist_count();
+            if( !scenario_blacklist_undo ) {
+                scenario_blacklist_undo = detail::platform_scenario_blacklist_count();
             }
-            detail::insert_platform_scenario_blacklist( source, impl.owner,
+            detail::insert_platform_scenario_blacklist( source, owner,
                     entry.operation == definition_operation::replace );
         } else {
-            impl.blacklist_undo.push_back( source );
+            blacklist_undo.push_back( source );
             if( source.kind == "trait" ) {
                 detail::insert_platform_trait_blacklist( source.entries );
             } else if( source.kind == "profession" ) {
@@ -374,15 +373,15 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         }
     }
 
-    for( const map_extra_registration &entry : impl.map_extras ) {
+    for( const map_extra_registration &entry : map_extras ) {
         const map_extra_id id( entry.definition->id );
-        impl.map_extra_undo.emplace_back(
+        map_extra_undo.emplace_back(
             id, id.is_valid() ? std::optional<map_extra>( id.obj() ) :
             std::nullopt );
         const map_extra_definition_data &source = *entry.definition;
         map_extra native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.name_ = source.name.native();
         native.description_ = source.description.native();
         native.generator_id = source.generator_id;
@@ -399,14 +398,14 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         native.was_loaded = true;
         detail::map_extra_registry().restore( native );
     }
-    if( !impl.map_extras.empty() ) {
+    if( !map_extras.empty() ) {
         detail::map_extra_registry().finalize();
     }
 
     for( const weather_generator_registration &entry :
-         impl.weather_generators ) {
+         weather_generators ) {
         const weather_generator_id id( entry.definition->id );
-        impl.weather_generator_undo.emplace_back(
+        weather_generator_undo.emplace_back(
             id, id.is_valid() ?
             std::optional<weather_generator>( id.obj() ) : std::nullopt );
         const weather_generator_definition_data &source = *entry.definition;
@@ -446,13 +445,13 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         native.was_loaded = true;
         detail::weather_generator_registry().restore( native );
     }
-    if( !impl.weather_generators.empty() ) {
+    if( !weather_generators.empty() ) {
         detail::weather_generator_registry().finalize();
     }
 
-    for( const shopkeeper_registration &entry : impl.shopkeeper_rules ) {
+    for( const shopkeeper_registration &entry : shopkeeper_rules ) {
         const shopkeeper_blacklist_definition_data &source = *entry.definition;
-        impl.shopkeeper_undo.emplace_back( source.kind, source.id );
+        shopkeeper_undo.emplace_back( source.kind, source.id );
         if( source.kind == "blacklist" ) {
             shopkeeper_blacklist native;
             native.id = shopkeeper_blacklist_id( source.id );
@@ -481,7 +480,7 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
             if( !source.message.empty() ) {
                 native.message = source.message.native();
             }
-            native.lua_mod_id = impl.owner;
+            native.lua_mod_id = owner;
             native.lua_predicate = source.predicate;
             for( const shopkeeper_entry_definition_data &entry_data :
                  source.entries ) {
@@ -530,15 +529,15 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
             detail::shopkeeper_cons_rates_registry().restore( native );
         }
     }
-    if( !impl.shopkeeper_rules.empty() ) {
+    if( !shopkeeper_rules.empty() ) {
         detail::shopkeeper_blacklist_registry().finalize();
         detail::shopkeeper_whitelist_registry().finalize();
         detail::shopkeeper_cons_rates_registry().finalize();
     }
 
-    for( const migration_registration &entry : impl.migrations ) {
+    for( const migration_registration &entry : migrations ) {
         const detail::platform_migration_data &source = *entry.definition;
-        impl.migration_undo.push_back( source );
+        migration_undo.push_back( source );
         if( source.kind == "bionic" ) {
             detail::insert_platform_bionic_migration( source );
         } else if( source.kind == "effect" ) {
@@ -555,7 +554,7 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
             overmap_special_migration native;
             native.id = overmap_special_migration_id( source.from_id );
             native.new_id = overmap_special_id( source.to_id );
-            native.src.emplace_back( native.id, mod_id( impl.owner ) );
+            native.src.emplace_back( native.id, mod_id( owner ) );
             native.was_loaded = true;
             detail::overmap_special_migration_registry().restore( native );
         } else {
@@ -563,16 +562,15 @@ void apply_transaction_systems( content_transaction::impl &impl, std::string &er
         }
     }
 
-    apply_character_phase( impl,  character_content_apply_phase::magic_type );
-    apply_character_phase( impl,  character_content_apply_phase::movement_mode );
+    apply_character_phase( character_content_apply_phase::magic_type, error );
+    apply_character_phase( character_content_apply_phase::movement_mode, error );
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::metadata, error ) ) {
         throw std::runtime_error( error );
     }
 }
 
-} // namespace runtime_detail
 
 } // namespace cata::lua_platform
 

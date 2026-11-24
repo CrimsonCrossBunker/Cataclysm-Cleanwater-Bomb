@@ -68,13 +68,11 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-bool validate_transaction_world( const content_transaction::impl &impl,
-                                 const runtime &owner_runtime,
-                                 transaction_validation_context &ctx,
-                                 std::string &error )
+bool content_transaction::impl::validate_world( const runtime &owner_runtime,
+        runtime_detail::transaction_validation_context &ctx,
+        std::string &error ) const
 {
     const auto validate_operation = [&ctx]( const definition_operation operation,
     const bool exists, const std::string & id, const char *kind ) {
@@ -84,7 +82,7 @@ bool validate_transaction_world( const content_transaction::impl &impl,
 
     std::set<std::string> harvest_drop_type_ids;
     std::map<std::string, bool> harvest_drop_type_item_groups;
-    for( const harvest_drop_type_registration &entry : impl.harvest_drop_types ) {
+    for( const harvest_drop_type_registration &entry : harvest_drop_types ) {
         const harvest_drop_type_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "harvest drop type" );
         if( !harvest_drop_type_ids.insert( definition.id ).second ) {
@@ -108,7 +106,7 @@ bool validate_transaction_world( const content_transaction::impl &impl,
     }
 
     std::set<std::string> harvest_ids;
-    for( const harvest_registration &entry : impl.harvests ) {
+    for( const harvest_registration &entry : harvests ) {
         const harvest_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "harvest" );
         if( definition.leftovers.empty() || definition.butchery_requirements.empty() ||
@@ -202,13 +200,13 @@ bool validate_transaction_world( const content_transaction::impl &impl,
                             definition.id, "harvest" );
     }
 
-    if( !impl.world.validate( owner_runtime, ctx.check_engine_state, error ) ) {
+    if( !world.validate( owner_runtime, ctx.check_engine_state, error ) ) {
         return false;
     }
 
 
     std::set<std::string> terrain_transform_ids;
-    for( const terrain_transform_registration &entry : impl.terrain_transforms ) {
+    for( const terrain_transform_registration &entry : terrain_transforms ) {
         const terrain_transform_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "terrain transform" );
         if( !terrain_transform_ids.insert( definition.id ).second ||
@@ -240,7 +238,7 @@ bool validate_transaction_world( const content_transaction::impl &impl,
                     return ctx.furniture_ids.count( id ) != 0 || furn_str_id( id ).is_valid();
                 }
                 if( rule.kind == "field" ) {
-                    return impl.creatures.defines_field_type( id ) ||
+                    return creatures.defines_field_type( id ) ||
                            field_type_str_id( id ).is_valid();
                 }
                 return ctx.trap_ids.count( id ) != 0 || trap_str_id( id ).is_valid();
@@ -287,7 +285,7 @@ bool validate_transaction_world( const content_transaction::impl &impl,
 
     std::set<std::string> post_process_generator_ids;
     for( const post_process_generator_registration &entry :
-         impl.post_process_generators ) {
+         post_process_generators ) {
         const post_process_generator_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "post-process generator" );
         if( !post_process_generator_ids.insert( definition.id ).second ||
@@ -378,13 +376,13 @@ bool validate_transaction_world( const content_transaction::impl &impl,
     worldgen_index.weather_generator_ids = ctx.weather_generator_ids;
     worldgen_index.item_group_ids = ctx.staged_items.item_groups;
     worldgen_index.overmap_connection_ids = ctx.overmap_connection_ids;
-    worldgen_index.defines_overmap_terrain_type = [&impl]( const std::string_view id ) {
-        return impl.world.defines_overmap_terrain_type( std::string( id ) );
+    worldgen_index.defines_overmap_terrain_type = [this]( const std::string_view id ) {
+        return world.defines_overmap_terrain_type( std::string( id ) );
     };
-    worldgen_index.defines_overmap_special = [&impl]( const std::string_view id ) {
-        return impl.world.defines_overmap_special( std::string( id ) );
+    worldgen_index.defines_overmap_special = [this]( const std::string_view id ) {
+        return world.defines_overmap_special( std::string( id ) );
     };
-    if( !impl.worldgen.validate(
+    if( !worldgen.validate(
             worldgen_index, ctx.check_engine_state, error ) ) {
         return false;
     }
@@ -407,7 +405,7 @@ bool validate_transaction_world( const content_transaction::impl &impl,
         for( const runtime::declarative_mapgen_definition &definition :
              owner_runtime.declarative_mapgens ) {
             for( const std::string &terrain : definition.terrain_ids ) {
-                if( !impl.world.defines_overmap_terrain_exact( terrain ) &&
+                if( !world.defines_overmap_terrain_exact( terrain ) &&
                     !oter_str_id( terrain ).is_valid() && !oter_pending( terrain ) ) {
                     error = "Lua-first Mod '" + owner_runtime.mod_id +
                             "' mapgen definition '" + definition.id +
@@ -422,19 +420,19 @@ bool validate_transaction_world( const content_transaction::impl &impl,
     return true;
 }
 
-} // namespace runtime_detail
 
 bool content_transaction::validate( const runtime &owner_runtime,
                                     bool check_engine_state,
                                     std::string &error ) const
 {
     try {
-        runtime_detail::transaction_validation_context ctx( *pimpl_, check_engine_state );
-        return runtime_detail::validate_transaction_core( *pimpl_, owner_runtime, ctx, error ) &&
-               runtime_detail::validate_transaction_effects( *pimpl_, owner_runtime, ctx, error ) &&
-               runtime_detail::validate_transaction_systems( *pimpl_, owner_runtime, ctx, error ) &&
-               runtime_detail::validate_transaction_catalogs( *pimpl_, owner_runtime, ctx, error ) &&
-               runtime_detail::validate_transaction_world( *pimpl_, owner_runtime, ctx, error );
+        runtime_detail::transaction_validation_context ctx( pimpl_->item_content.staged_ids(),
+                check_engine_state );
+        return pimpl_->validate_core( owner_runtime, ctx, error ) &&
+               pimpl_->validate_effects( owner_runtime, ctx, error ) &&
+               pimpl_->validate_systems( owner_runtime, ctx, error ) &&
+               pimpl_->validate_catalogs( owner_runtime, ctx, error ) &&
+               pimpl_->validate_world( owner_runtime, ctx, error );
     } catch( const std::exception &exception ) {
         error = "Lua-first Mod '" + pimpl_->owner + "': " + exception.what();
         return false;

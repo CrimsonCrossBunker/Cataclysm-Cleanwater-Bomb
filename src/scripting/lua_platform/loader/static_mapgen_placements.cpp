@@ -64,6 +64,8 @@ void write_mapgen_value_member( native_flex_writer &json, std::string_view field
     write_mapgen_value( json, value );
 }
 
+namespace
+{
 void write_mapgen_integer_choices( native_flex_writer &json, const sol::table &options,
                                    const char *field )
 {
@@ -84,6 +86,7 @@ void write_mapgen_integer_choices( native_flex_writer &json, const sol::table &o
     }
     json.end_array();
 }
+} // namespace
 
 void write_placement_item( native_flex_writer &json, const sol::table &options )
 {
@@ -98,6 +101,8 @@ void write_placement_item( native_flex_writer &json, const sol::table &options )
     }
 }
 
+namespace
+{
 void write_placement_item_group_entries( native_flex_writer &json, const sol::table &entries )
 {
     json.start_array();
@@ -135,6 +140,7 @@ void write_placement_item_group_entries( native_flex_writer &json, const sol::ta
     }
     json.end_array();
 }
+} // namespace
 
 void write_placement_item_group( native_flex_writer &json, const sol::table &options )
 {
@@ -155,6 +161,8 @@ void write_placement_item_group( native_flex_writer &json, const sol::table &opt
     write_placement_member<std::string>( json, options, "faction", "faction" );
 }
 
+namespace
+{
 void write_placement_loot( native_flex_writer &json, const sol::table &options )
 {
     write_placement_member<std::string>( json, options, "id", "item" );
@@ -247,6 +255,7 @@ void write_placement_vehicle( native_flex_writer &json, const sol::table &option
     write_placement_member<std::string>( json, options, "faction", "faction" );
     write_mapgen_integer_choices( json, options, "rotation" );
 }
+} // namespace
 
 void write_placement_field( native_flex_writer &json, const sol::table &options )
 {
@@ -271,6 +280,8 @@ void write_placement_npc( native_flex_writer &json, const sol::table &options )
     }
 }
 
+namespace
+{
 void write_placement_sign( native_flex_writer &json, const sol::table &options )
 {
     write_static_singular_text( json, "signage", options.raw_get<sol::object>( "text" ),
@@ -293,6 +304,7 @@ void write_placement_zone( native_flex_writer &json, const sol::table &options )
     write_placement_member<std::string>( json, options, "name", "name" );
     write_placement_member<std::string>( json, options, "filter", "filter" );
 }
+} // namespace
 
 void write_placement_toilet( native_flex_writer &json, const sol::table &options )
 {
@@ -309,6 +321,8 @@ void write_mapgen_string_array( native_flex_writer &json, const sol::table &opti
     }
 }
 
+namespace
+{
 void write_placement_computer( native_flex_writer &json, const sol::table &options )
 {
     write_static_singular_text( json, "name", options.raw_get<sol::object>( "name" ),
@@ -366,6 +380,7 @@ void write_placement_vending_machine( native_flex_writer &json, const sol::table
         write_placement_member<bool>( json, options, field, field );
     }
 }
+} // namespace
 
 void write_placement_liquid( native_flex_writer &json, const sol::table &options )
 {
@@ -374,6 +389,8 @@ void write_placement_liquid( native_flex_writer &json, const sol::table &options
     write_mapgen_range( json, "chance", options.raw_get<sol::object>( "one_in" ) );
 }
 
+namespace
+{
 void write_placement_fuel_pump( native_flex_writer &json, const sol::table &options )
 {
     write_mapgen_range( json, "amount", options.raw_get<sol::object>( "amount" ) );
@@ -422,6 +439,7 @@ void write_placement_sealed_item( native_flex_writer &json, const sol::table &op
         write_static_mapgen_placement( json, *group, write_placement_item_group, false );
     }
 }
+} // namespace
 
 void write_mapgen_glyph_placement( native_flex_writer &json, const sol::table &placements,
                                    placement_writer writer )

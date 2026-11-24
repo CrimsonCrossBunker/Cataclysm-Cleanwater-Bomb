@@ -68,14 +68,13 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-void apply_transaction_world( content_transaction::impl &impl, std::string &error )
+void content_transaction::impl::apply_world( std::string &error )
 {
-    for( const scenario_registration &entry : impl.scenarios ) {
+    for( const scenario_registration &entry : scenarios ) {
         const string_id<scenario> id( entry.definition->id );
-        impl.scenario_undo.emplace_back(
+        scenario_undo.emplace_back(
             id, id.is_valid() ? std::optional<scenario>( id.obj() ) :
             std::nullopt );
         const scenario_definition_data &source = *entry.definition;
@@ -97,7 +96,7 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         if( source.inherits != source.id ) {
             native.src.clear();
         }
-        const std::pair<string_id<scenario>, mod_id> source_entry( id, mod_id( impl.owner ) );
+        const std::pair<string_id<scenario>, mod_id> source_entry( id, mod_id( owner ) );
         if( native.src.empty() || native.src.back() != source_entry ) {
             native.src.emplace_back( source_entry );
         }
@@ -182,7 +181,7 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
                                   std::optional<achievement_id>( achievement_id( *source.requirement ) );
         }
         if( source.start_handler ) {
-            native.lua_platform_mod = source.start_handler->empty() ? std::string() : impl.owner;
+            native.lua_platform_mod = source.start_handler->empty() ? std::string() : owner;
             native.lua_platform_start_handler = *source.start_handler;
         }
         if( native._allowed_locs.empty() ||
@@ -194,16 +193,16 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         native.cached_permitted_hobbies.clear();
         detail::scenario_registry().restore( native );
     }
-    if( !impl.scenarios.empty() ) {
+    if( !scenarios.empty() ) {
         detail::scenario_registry().finalize();
     }
 
     for( const vehicle_color_palette_registration &entry :
-         impl.vehicle_color_palettes ) {
+         vehicle_color_palettes ) {
         const vpalette_id id( entry.definition->id );
         const VehiclePalette *previous =
             detail::vehicle_color_palette_registry_find( id );
-        impl.vehicle_color_palette_undo.emplace_back(
+        vehicle_color_palette_undo.emplace_back(
             id, previous == nullptr ? std::optional<VehiclePalette>() :
             std::optional<VehiclePalette>( *previous ) );
         VehiclePalette native;
@@ -223,7 +222,7 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         detail::vehicle_color_palette_registry_set( native );
     }
 
-    for( const monster_group_registration &entry : impl.monster_groups ) {
+    for( const monster_group_registration &entry : monster_groups ) {
         const monster_group_definition_data &source = *entry.definition;
         const mongroup_id id( source.id );
         MonsterGroup native;
@@ -249,17 +248,17 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
 
         const auto &groups = MonsterGroupManager::Get_all_Groups();
         const auto previous = groups.find( id );
-        impl.monster_group_undo.emplace_back(
+        monster_group_undo.emplace_back(
             id, previous == groups.end() ? std::nullopt : std::optional<MonsterGroup>( previous->second ) );
         try {
             const bool replace = source.replace_layer.value_or( entry.operation !=
                 definition_operation::extend );
-            MonsterGroupManager::AddPlatformMonsterGroup( std::move( native ), impl.owner,
+            MonsterGroupManager::AddPlatformMonsterGroup( std::move( native ), owner,
                     !replace,
                     source.default_monster.empty() ? std::nullopt :
                     std::optional<mtype_id>( mtype_id( source.default_monster ) ) );
         } catch( ... ) {
-            impl.monster_group_undo.pop_back();
+            monster_group_undo.pop_back();
             throw;
         }
     }
@@ -268,14 +267,14 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
     // monster before a later Lua Mod's whitelist is installed.
 
     for( const overmap_connection_registration &entry :
-         impl.overmap_connections ) {
+         overmap_connections ) {
         const string_id<overmap_connection> id( entry.definition->id );
-        impl.overmap_connection_undo.emplace_back(
+        overmap_connection_undo.emplace_back(
             id, id.is_valid() ?
             std::optional<overmap_connection>( id.obj() ) : std::nullopt );
         overmap_connection native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         for( const overmap_connection_subtype_definition_data &source :
              entry.definition->subtypes ) {
@@ -298,18 +297,18 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         }
         detail::overmap_connection_registry().restore( native );
     }
-    if( !impl.overmap_connections.empty() ) {
+    if( !overmap_connections.empty() ) {
         detail::overmap_connection_registry().finalize();
     }
 
-    for( const speed_description_registration &entry : impl.speed_descriptions ) {
+    for( const speed_description_registration &entry : speed_descriptions ) {
         const speed_description_id id( entry.definition->id );
-        impl.speed_description_undo.emplace_back(
+        speed_description_undo.emplace_back(
             id, id.is_valid() ? std::optional<speed_description>( id.obj() ) : std::nullopt );
         speed_description native;
         native.id = id;
         native.was_loaded = true;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         for( const speed_description_value_data &source_value : entry.definition->values ) {
             speed_description_value value;
             value.was_loaded = true;
@@ -326,20 +325,20 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         detail::speed_description_registry().restore( native );
     }
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::item_groups, error ) ) {
         throw std::runtime_error( error );
     }
 
-    for( const harvest_drop_type_registration &entry : impl.harvest_drop_types ) {
+    for( const harvest_drop_type_registration &entry : harvest_drop_types ) {
         const harvest_drop_type_id id( entry.definition->id );
-        impl.harvest_drop_type_undo.emplace_back(
+        harvest_drop_type_undo.emplace_back(
             id, id.is_valid() ? std::optional<harvest_drop_type>( id.obj() ) : std::nullopt );
         const harvest_drop_type_definition_data &source = *entry.definition;
         harvest_drop_type native;
         native.id = id;
         native.was_loaded = true;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.is_group_ = source.item_group;
         native.dissect_only_ = source.dissect_only;
         native.msg_fielddress_success = source.field_dress_success;
@@ -357,14 +356,14 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         detail::harvest_drop_type_registry().restore( native );
     }
 
-    for( const harvest_registration &entry : impl.harvests ) {
+    for( const harvest_registration &entry : harvests ) {
         const harvest_id id( entry.definition->id );
-        impl.harvest_undo.emplace_back(
+        harvest_undo.emplace_back(
             id, id.is_valid() ? std::optional<harvest_list>( id.obj() ) : std::nullopt );
         const harvest_definition_data &source = *entry.definition;
         harvest_list native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.message_ = source.message.empty() ? translation() :
                           no_translation( source.message );
@@ -399,97 +398,97 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         detail::harvest_list_registry().restore( native );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::behavior, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::effect_type, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::sub_body_part, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::wound_type, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::body_part, error ) ) {
         throw std::runtime_error( error );
     }
-    if( !impl.attack_vectors.empty() ) {
+    if( !attack_vectors.empty() ) {
         detail::refresh_attack_vector_registry();
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::anatomy, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::body_graph, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::field_type, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::monster_attack, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::weakpoint_set, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::morale_type, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::disease_type, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::requirements, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::wound_fix, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::recipe_groups, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::definitions, error ) ) {
         throw std::runtime_error( error );
     }
 
-    for( const clothing_mod_registration &entry : impl.clothing_mods ) {
+    for( const clothing_mod_registration &entry : clothing_mods ) {
         const clothing_mod_id id( entry.definition->id );
-        impl.clothing_mod_undo.emplace_back(
+        clothing_mod_undo.emplace_back(
             id, id.is_valid() ? std::optional<clothing_mod>( id.obj() ) : std::nullopt );
         const clothing_mod_definition_data &source = *entry.definition;
         clothing_mod native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.flag = flag_id( source.flag );
         native.item_string = itype_id( source.material_item );
@@ -507,36 +506,36 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         }
         detail::clothing_mod_registry().restore( native );
     }
-    if( !impl.clothing_mods.empty() ) {
+    if( !clothing_mods.empty() ) {
         detail::refresh_clothing_mod_registry_cache();
     }
 
-    if( !impl.item_content.apply_phase(
+    if( !item_content.apply_phase(
             items_content_apply_phase::recipes, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::monster, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.creatures.apply_phase(
+    if( !creatures.apply_phase(
             creatures_content_apply_phase::finalize, error ) ) {
         throw std::runtime_error( error );
     }
 
-    if( !impl.world.apply( error ) ) {
+    if( !world.apply( error ) ) {
         throw std::runtime_error( error );
     }
 
-    for( const terrain_transform_registration &entry : impl.terrain_transforms ) {
+    for( const terrain_transform_registration &entry : terrain_transforms ) {
         const ter_furn_transform_id id( entry.definition->id );
-        impl.terrain_transform_undo.emplace_back(
+        terrain_transform_undo.emplace_back(
             id, id.is_valid() ? std::optional<ter_furn_transform>( id.obj() ) : std::nullopt );
         ter_furn_transform native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( impl.owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         for( const terrain_transform_rule_definition_data &rule : entry.definition->rules ) {
             if( rule.kind == "terrain" ) {
@@ -592,14 +591,14 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         }
         detail::ter_furn_transform_registry().restore( native );
     }
-    if( !impl.terrain_transforms.empty() ) {
+    if( !terrain_transforms.empty() ) {
         detail::ter_furn_transform_registry().finalize();
     }
 
     for( const post_process_generator_registration &entry :
-         impl.post_process_generators ) {
+         post_process_generators ) {
         const pp_generator_id id( entry.definition->id );
-        impl.post_process_generator_undo.emplace_back(
+        post_process_generator_undo.emplace_back(
             id, id.is_valid() ? std::optional<pp_generator>( id.obj() ) : std::nullopt );
         pp_generator native;
         native.id = id;
@@ -641,20 +640,19 @@ void apply_transaction_world( content_transaction::impl &impl, std::string &erro
         }
         detail::post_process_generator_registry().restore( native );
     }
-    if( !impl.post_process_generators.empty() ) {
+    if( !post_process_generators.empty() ) {
         detail::post_process_generator_registry().finalize();
     }
 
-    if( !impl.worldgen.apply( error ) ) {
+    if( !worldgen.apply( error ) ) {
         throw std::runtime_error( error );
     }
 
-    impl.applied = true;
+    applied = true;
     error.clear();
     return true;
 }
 
-} // namespace runtime_detail
 
 bool content_transaction::apply( std::string &error )
 {
@@ -668,10 +666,10 @@ bool content_transaction::apply( std::string &error )
         return false;
     }
     try {
-        runtime_detail::apply_transaction_core( *pimpl_, error );
-        runtime_detail::apply_transaction_effects( *pimpl_, error );
-        runtime_detail::apply_transaction_systems( *pimpl_, error );
-        runtime_detail::apply_transaction_world( *pimpl_, error );
+        pimpl_->apply_core( error );
+        pimpl_->apply_effects( error );
+        pimpl_->apply_systems( error );
+        pimpl_->apply_world( error );
         error.clear();
         return true;
     } catch( const std::exception &exception ) {

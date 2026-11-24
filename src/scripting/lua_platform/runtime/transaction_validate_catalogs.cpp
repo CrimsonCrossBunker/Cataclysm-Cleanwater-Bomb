@@ -66,13 +66,11 @@
 namespace cata::lua_platform
 {
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-bool validate_transaction_catalogs( const content_transaction::impl &impl,
-                                    const runtime &owner_runtime,
-                                    transaction_validation_context &ctx,
-                                    std::string &error )
+bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
+        runtime_detail::transaction_validation_context &ctx,
+        std::string &error ) const
 {
     const auto validate_operation = [&ctx]( const definition_operation operation,
     const bool exists, const std::string & id, const char *kind ) {
@@ -83,7 +81,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     static_cast<void>( error );
     std::set<std::string> construction_category_ids;
     for( const construction_category_registration &entry :
-         impl.construction_categories ) {
+         construction_categories ) {
         const construction_category_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "construction category" );
         if( definition.name.empty() ||
@@ -97,7 +95,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::set<std::string> construction_group_ids;
-    for( const construction_group_registration &entry : impl.construction_groups ) {
+    for( const construction_group_registration &entry : construction_groups ) {
         const construction_group_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "construction group" );
         if( definition.name.empty() ||
@@ -112,7 +110,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
 
     std::set<std::string> vehicle_part_location_ids;
     for( const vehicle_part_location_registration &entry :
-         impl.vehicle_part_locations ) {
+         vehicle_part_locations ) {
         const vehicle_part_location_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "vehicle part location" );
         if( definition.name.empty() ||
@@ -130,7 +128,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::set<std::string> mood_face_ids;
-    for( const mood_face_registration &entry : impl.mood_faces ) {
+    for( const mood_face_registration &entry : mood_faces ) {
         const mood_face_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "mood face" );
         std::set<std::int64_t> scores;
@@ -150,7 +148,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::set<std::string> damage_info_order_ids;
-    for( const damage_info_order_registration &entry : impl.damage_info_orders ) {
+    for( const damage_info_order_registration &entry : damage_info_orders ) {
         const damage_info_order_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "damage info order" );
         if( definition.display != "none" && definition.display != "basic" &&
@@ -176,7 +174,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
 
     std::set<std::string> vehicle_part_category_ids;
     for( const vehicle_part_category_registration &entry :
-         impl.vehicle_part_categories ) {
+         vehicle_part_categories ) {
         const vehicle_part_category_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "vehicle part category" );
         if( definition.name.empty() || definition.short_name.empty() ||
@@ -193,7 +191,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::set<std::uint32_t> named_color_values;
-    for( const named_color_registration &entry : impl.named_colors ) {
+    for( const named_color_registration &entry : named_colors ) {
         const named_color_definition_data &definition = *entry.definition;
         if( definition.name.empty() || definition.red < 0 || definition.red > 255 ||
             definition.green < 0 || definition.green > 255 ||
@@ -227,7 +225,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::set<std::uint32_t> staged_rotatable_symbols;
-    for( const rotatable_symbol_registration &entry : impl.rotatable_symbols ) {
+    for( const rotatable_symbol_registration &entry : rotatable_symbols ) {
         const rotatable_symbol_definition_data &definition = *entry.definition;
         std::set<std::uint32_t> candidate( definition.symbols.begin(),
                                            definition.symbols.end() );
@@ -264,7 +262,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::set<std::string> ascii_art_ids;
-    for( const ascii_art_registration &entry : impl.ascii_arts ) {
+    for( const ascii_art_registration &entry : ascii_arts ) {
         const ascii_art_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "ASCII art" );
         if( definition.lines.empty() ||
@@ -283,7 +281,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::set<std::string> limb_score_ids;
-    for( const limb_score_registration &entry : impl.limb_scores ) {
+    for( const limb_score_registration &entry : limb_scores ) {
         const limb_score_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "limb score" );
         if( definition.name.empty() ||
@@ -295,10 +293,10 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
                             definition.id, "limb score" );
     }
 
-    if( impl.hit_ranges.size() > 1 ) {
+    if( hit_ranges.size() > 1 ) {
         throw std::runtime_error( "hit range is a singleton and may be registered once" );
     }
-    for( const hit_range_registration &entry : impl.hit_ranges ) {
+    for( const hit_range_registration &entry : hit_ranges ) {
         const hit_range_definition_data &definition = *entry.definition;
         if( definition.id != "global" || definition.even_good.empty() ) {
             throw std::runtime_error( "hit range requires the global singleton and values" );
@@ -314,14 +312,14 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
 
-    if( !impl.scenarios.empty() ) {
+    if( !scenarios.empty() ) {
         // JSON locations may still await copy-from resolution. Resolve
         // available parents without finalizing or dropping missing ones.
         detail::start_location_registry().resolve_deferred();
         detail::scenario_registry().resolve_deferred();
     }
     std::set<std::string> scenario_ids;
-    for( const scenario_registration &entry : impl.scenarios ) {
+    for( const scenario_registration &entry : scenarios ) {
         const scenario_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "scenario" );
         if( definition.start_handler && !definition.start_handler->empty() &&
@@ -365,7 +363,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
         }
         if( ctx.check_engine_state ) {
             for( const std::string &profession : definition.professions ) {
-                if( !impl.character.defines_profession( profession ) &&
+                if( !character.defines_profession( profession ) &&
                     !profession_id( profession ).is_valid() ) {
                     throw std::runtime_error( "scenario '" + definition.id +
                                               "' references unknown profession '" + profession + "'" );
@@ -373,28 +371,28 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
             }
             for( const std::string &hobby : definition.hobbies ) {
                 const profession_id hobby_id( hobby );
-                if( !impl.character.defines_hobby( hobby ) &&
+                if( !character.defines_hobby( hobby ) &&
                     ( !hobby_id.is_valid() || !hobby_id->is_hobby() ) ) {
                     throw std::runtime_error( "scenario '" + definition.id +
                                               "' references an unavailable hobby '" + hobby + "'" );
                 }
             }
             for( const std::string &trait : definition.allowed_traits ) {
-                if( !impl.creatures.defines_mutation( trait ) &&
+                if( !creatures.defines_mutation( trait ) &&
                     !trait_id( trait ).is_valid() ) {
                     throw std::runtime_error( "scenario '" + definition.id +
                                               "' references unknown trait '" + trait + "'" );
                 }
             }
             for( const std::string &trait : definition.forced_traits ) {
-                if( !impl.creatures.defines_mutation( trait ) &&
+                if( !creatures.defines_mutation( trait ) &&
                     !trait_id( trait ).is_valid() ) {
                     throw std::runtime_error( "scenario '" + definition.id +
                                               "' references unknown trait '" + trait + "'" );
                 }
             }
             for( const std::string &trait : definition.forbidden_traits ) {
-                if( !impl.creatures.defines_mutation( trait ) &&
+                if( !creatures.defines_mutation( trait ) &&
                     !trait_id( trait ).is_valid() ) {
                     throw std::runtime_error( "scenario '" + definition.id +
                                               "' references unknown trait '" + trait + "'" );
@@ -408,7 +406,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
                                           *definition.map_extra + "'" );
             }
             if( definition.requirement && !definition.requirement->empty() &&
-                !is_id_staged( impl.achievements,  *definition.requirement ) &&
+                !is_id_staged( achievements,  *definition.requirement ) &&
                 !achievement_id( *definition.requirement ).is_valid() ) {
                 throw std::runtime_error( "scenario '" + definition.id +
                                           "' references unknown achievement '" +
@@ -433,7 +431,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     };
     std::set<std::string> vehicle_color_palette_ids;
     for( const vehicle_color_palette_registration &entry :
-         impl.vehicle_color_palettes ) {
+         vehicle_color_palettes ) {
         const vehicle_color_palette_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "vehicle color palette" );
         if( definition.groups.empty() ||
@@ -464,7 +462,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::map<std::string, bool> monster_group_ids;
-    for( const monster_group_registration &entry : impl.monster_groups ) {
+    for( const monster_group_registration &entry : monster_groups ) {
         const monster_group_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "monster group" );
         const bool layered = definition.replace_layer.has_value();
@@ -477,10 +475,10 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
                                       "' needs one registration per transaction" );
         }
     }
-    const auto monster_exists = [&impl]( const std::string & id ) {
-        return id == "mon_null" || impl.creatures.defines_monster( id ) || mtype_id( id ).is_valid();
+    const auto monster_exists = [this]( const std::string & id ) {
+        return id == "mon_null" || creatures.defines_monster( id ) || mtype_id( id ).is_valid();
     };
-    for( const monster_group_registration &entry : impl.monster_groups ) {
+    for( const monster_group_registration &entry : monster_groups ) {
         if( !ctx.check_engine_state ) {
             break;
         }
@@ -520,7 +518,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     for( const overmap_connection_registration &entry :
-         impl.overmap_connections ) {
+         overmap_connections ) {
         const overmap_connection_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "overmap connection" );
         if( definition.subtypes.empty() ||
@@ -531,7 +529,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
         for( const overmap_connection_subtype_definition_data &subtype :
              definition.subtypes ) {
             if( ctx.check_engine_state &&
-                !impl.world.defines_overmap_terrain_type( subtype.terrain ) &&
+                !world.defines_overmap_terrain_type( subtype.terrain ) &&
                 !string_id<oter_type_t>( subtype.terrain ).is_valid() &&
                 !detail::overmap_terrain_type_is_pending( subtype.terrain ) ) {
                 throw std::runtime_error( "overmap connection '" + definition.id +
@@ -554,7 +552,7 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     }
 
     std::set<std::string> speed_description_ids;
-    for( const speed_description_registration &entry : impl.speed_descriptions ) {
+    for( const speed_description_registration &entry : speed_descriptions ) {
         const speed_description_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "speed description" );
         if( definition.values.empty() ||
@@ -582,7 +580,6 @@ bool validate_transaction_catalogs( const content_transaction::impl &impl,
     return true;
 }
 
-} // namespace runtime_detail
 
 } // namespace cata::lua_platform
 

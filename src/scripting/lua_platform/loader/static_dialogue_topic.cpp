@@ -35,7 +35,7 @@ talk_effect_fun_t read_static_mission_reward( const sol::table &reward )
 }
 
 std::optional<talk_effect_t> read_static_dialogue_actions( const sol::table &outcome,
-        const std::string &source, detail::mission_phase_handlers *handlers = nullptr )
+        const std::string &source, detail::mission_phase_handlers *handlers )
 {
     const auto actions = outcome.get<sol::optional<sol::table>>( "actions" );
     if( !actions ) {
@@ -71,6 +71,8 @@ std::optional<talk_effect_t> read_static_dialogue_actions( const sol::table &out
     return result;
 }
 
+namespace
+{
 npc_opinion read_static_dialogue_opinion( const sol::table &t )
 {
     npc_opinion result;
@@ -153,6 +155,7 @@ talk_response_rules read_static_dialogue_rules( const sol::table &reply, const s
     }
     return rules;
 }
+} // namespace
 
 void write_static_dialogue_native_actions( native_flex_writer &json, const sol::table &options,
         const char *context )
@@ -167,6 +170,8 @@ void write_static_dialogue_native_actions( native_flex_writer &json, const sol::
     }
 }
 
+namespace
+{
 void write_static_dialogue_outcome( native_flex_writer &json, const sol::table &outcome )
 {
     write_placement_member<std::string>( json, outcome, "next_topic", "topic" );
@@ -247,6 +252,7 @@ void write_static_dialogue_reply( native_flex_writer &json, const sol::table &re
     }
     json.end_object();
 }
+} // namespace
 
 void load_static_dialogue_topic( const sol::table &options, const std::string &source )
 {

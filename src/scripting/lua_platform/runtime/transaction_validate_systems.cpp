@@ -66,13 +66,11 @@
 namespace cata::lua_platform
 {
 
-namespace runtime_detail
-{
+using namespace runtime_detail;
 
-bool validate_transaction_systems( const content_transaction::impl &impl,
-                                   const runtime &owner_runtime,
-                                   transaction_validation_context &ctx,
-                                   std::string &error )
+bool content_transaction::impl::validate_systems( const runtime &owner_runtime,
+        runtime_detail::transaction_validation_context &ctx,
+        std::string &error ) const
 {
     const auto validate_operation = [&ctx]( const definition_operation operation,
     const bool exists, const std::string & id, const char *kind ) {
@@ -82,7 +80,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     static_cast<void>( owner_runtime );
     static_cast<void>( error );
     std::set<std::string> attack_vector_ids;
-    for( const attack_vector_registration &entry : impl.attack_vectors ) {
+    for( const attack_vector_registration &entry : attack_vectors ) {
         const attack_vector_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "attack vector" );
         if( !attack_vector_ids.insert( definition.id ).second ||
@@ -98,7 +96,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
         for( const std::string &limb : definition.limbs ) {
             if( limb.empty() || !limbs.insert( limb ).second ||
                 ( ctx.check_engine_state &&
-                  !impl.creatures.defines_body_part( limb ) &&
+                  !creatures.defines_body_part( limb ) &&
                   !bodypart_str_id( limb ).is_valid() ) ) {
                 throw std::runtime_error( "attack vector '" + definition.id +
                                           "' references an invalid or duplicate limb '" +
@@ -109,7 +107,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
         for( const std::string &contact : definition.contacts ) {
             if( contact.empty() || !contacts.insert( contact ).second ||
                 ( ctx.check_engine_state &&
-                  !impl.creatures.defines_sub_body_part( contact ) &&
+                  !creatures.defines_sub_body_part( contact ) &&
                   !sub_bodypart_str_id( contact ).is_valid() ) ) {
                 throw std::runtime_error( "attack vector '" + definition.id +
                                           "' references an invalid or duplicate contact '" +
@@ -148,7 +146,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
                             definition.id, "attack vector" );
     }
 
-    for( const trap_registration &entry : impl.traps ) {
+    for( const trap_registration &entry : traps ) {
         const trap_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "trap" );
         if( definition.color.empty() ||
@@ -194,7 +192,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     }
 
     std::set<std::string> construction_ids;
-    for( const construction_registration &entry : impl.constructions ) {
+    for( const construction_registration &entry : constructions ) {
         const construction_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "construction" );
         if( definition.group.empty() || definition.category.empty() ||
@@ -240,7 +238,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
                                 ctx.staged_items.item_groups.count( id ) != 0 ||
                                 item_group::group_is_defined( item_group_id( id ) ) );
     };
-    for( const furniture_registration &entry : impl.furniture ) {
+    for( const furniture_registration &entry : furniture ) {
         const furniture_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "furniture" );
         if( definition.name.empty() || definition.color.empty() ||
@@ -264,7 +262,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
             for( const std::string &target : {
                      definition.open, definition.close, definition.lockpick_result
                  } ) {
-                if( !target.empty() && !is_id_staged( impl.furniture,  target ) &&
+                if( !target.empty() && !is_id_staged( furniture,  target ) &&
                     !furn_str_id( target ).is_valid() ) {
                     throw std::runtime_error( "furniture '" + definition.id +
                                               "' references an invalid furniture id '" +
@@ -290,7 +288,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
         }
         if( ctx.check_engine_state && definition.bash && !definition.bash->result.empty() &&
             !furn_str_id( definition.bash->result ).is_valid() &&
-            std::none_of( impl.furniture.begin(), impl.furniture.end(),
+            std::none_of( furniture.begin(), furniture.end(),
         [&definition]( const furniture_registration & candidate ) {
         return candidate.definition->id == definition.bash->result;
     } ) ) {
@@ -312,13 +310,13 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
                             definition.id, "furniture" );
     }
 
-    const auto terrain_is_staged = [&impl]( const std::string & id ) {
-        return std::any_of( impl.terrain.begin(), impl.terrain.end(),
+    const auto terrain_is_staged = [this]( const std::string & id ) {
+        return std::any_of( terrain.begin(), terrain.end(),
         [&id]( const terrain_registration & candidate ) {
             return candidate.definition->id == id;
         } );
     };
-    for( const terrain_registration &entry : impl.terrain ) {
+    for( const terrain_registration &entry : terrain ) {
         const terrain_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "terrain" );
         const auto in_native_range = []( const std::optional<std::int64_t> &value,
@@ -374,7 +372,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     }
 
     std::set<std::string> gate_ids;
-    for( const gate_registration &entry : impl.gates ) {
+    for( const gate_registration &entry : gates ) {
         const gate_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "gate" );
         // An empty walls list is a deliberate legacy value: it matches
@@ -399,7 +397,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
                             definition.id, "gate" );
     }
 
-    for( const fault_registration &entry : impl.faults ) {
+    for( const fault_registration &entry : faults ) {
         const fault_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "fault" );
         // Legacy faults may omit fault_type (empty string default).
@@ -417,7 +415,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     }
 
     std::set<std::string> fault_fix_ids;
-    for( const fault_fix_registration &entry : impl.fault_fixes ) {
+    for( const fault_fix_registration &entry : fault_fixes ) {
         const fault_fix_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "fault fix" );
         if( definition.name.empty() ||
@@ -439,7 +437,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
                             definition.id, "fault fix" );
     }
 
-    for( const dream_registration &entry : impl.dreams ) {
+    for( const dream_registration &entry : dreams ) {
         const dream_definition_data &definition = *entry.definition;
         if( definition.category.empty() || definition.strength < 0 ||
             definition.messages.empty() ) {
@@ -451,7 +449,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     }
 
     std::set<std::string> achievement_ids;
-    for( const achievement_registration &entry : impl.achievements ) {
+    for( const achievement_registration &entry : achievements ) {
         const achievement_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "achievement" );
         if( definition.name.empty() ||
@@ -464,7 +462,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
                             definition.id, "achievement" );
     }
 
-    for( const blacklist_registration &entry : impl.blacklists ) {
+    for( const blacklist_registration &entry : blacklists ) {
         const detail::platform_blacklist_data &definition = *entry.definition;
         if( definition.kind.empty() ||
             ( definition.kind != "item" && definition.kind != "trait" &&
@@ -478,7 +476,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
         }
     }
 
-    for( const weather_generator_registration &entry : impl.weather_generators ) {
+    for( const weather_generator_registration &entry : weather_generators ) {
         const weather_generator_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "weather generator" );
         const auto finite = []( const std::optional<double> &value ) {
@@ -526,7 +524,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
         "overmap_special", "proficiency", "terrain", "trap",
         "var", "vehicle_part",
     };
-    for( const migration_registration &entry : impl.migrations ) {
+    for( const migration_registration &entry : migrations ) {
         const detail::platform_migration_data &definition = *entry.definition;
         if( migration_kinds.count( definition.kind ) == 0 ||
             definition.from_id.empty() ) {
@@ -535,7 +533,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     }
 
     for( const monster_adjustment_registration &entry :
-         impl.monster_adjustments ) {
+         monster_adjustments ) {
         const monster_adjustment_definition_data &definition =
             *entry.definition;
         if( definition.species.empty() ||
@@ -547,7 +545,7 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     }
 
     std::set<std::string> trait_group_ids;
-    for( const trait_group_registration &entry : impl.trait_groups ) {
+    for( const trait_group_registration &entry : trait_groups ) {
         const trait_group_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "trait group" );
         if( definition.entries.empty() ||
@@ -558,25 +556,25 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     }
 
     std::set<std::string> shopkeeper_ids;
-    for( const trait_group_registration &entry : impl.trait_groups ) {
+    for( const trait_group_registration &entry : trait_groups ) {
         const trait_group_definition_data &source = *entry.definition;
-        impl.trait_group_undo.push_back( source.id );
+        trait_group_undo.push_back( source.id );
         detail::insert_platform_trait_group( source.id, source.entries );
     }
 
-    if( !impl.monster_adjustments.empty() ) {
-        impl.monster_adjustment_undo =
+    if( !monster_adjustments.empty() ) {
+        monster_adjustment_undo =
             detail::platform_monster_adjustment_count();
     }
     for( const monster_adjustment_registration &entry :
-         impl.monster_adjustments ) {
+         monster_adjustments ) {
         const monster_adjustment_definition_data &source = *entry.definition;
         detail::append_platform_monster_adjustment(
             source.species, source.stat, source.stat_adjust,
             source.flag, source.flag_val, source.special );
     }
 
-    for( const shopkeeper_registration &entry : impl.shopkeeper_rules ) {
+    for( const shopkeeper_registration &entry : shopkeeper_rules ) {
         const shopkeeper_blacklist_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "shopkeeper rule" );
         if( !definition.predicate.empty() &&
@@ -608,7 +606,6 @@ bool validate_transaction_systems( const content_transaction::impl &impl,
     return true;
 }
 
-} // namespace runtime_detail
 
 } // namespace cata::lua_platform
 

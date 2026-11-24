@@ -64,6 +64,98 @@
 namespace cata::lua_platform
 {
 
+namespace runtime_detail
+{
+
+inline void require_valid_definition_id( const std::string &id, const char *kind )
+{
+    if( id.empty() || id.find( '#' ) != std::string::npos ||
+        id.find( '\0' ) != std::string::npos || id.size() > 256 ) {
+        throw std::runtime_error( std::string( "invalid " ) + kind + " id '" + id + "'" );
+    }
+}
+
+inline void validate_definition_operation( const definition_operation operation,
+        const bool exists, const std::string &id, const char *kind,
+        const bool check_engine_state )
+{
+    if( !check_engine_state ) {
+        return;
+    }
+    if( operation == definition_operation::add && exists ) {
+        throw std::runtime_error( std::string( "add would overwrite existing " ) +
+                                  kind + " '" + id + "'; use replace explicitly" );
+    }
+    if( operation == definition_operation::replace && !exists ) {
+        throw std::runtime_error( std::string( "replace requires existing " ) +
+                                  kind + " '" + id + "'" );
+    }
+}
+
+template<typename UndoVec, typename Registry, typename PostFn = std::nullptr_t>
+void rollback_registry_undo( UndoVec &undo, Registry &registry, PostFn && post = nullptr )
+{
+    for( auto it = undo.rbegin(); it != undo.rend(); ++it ) {
+        if( it->second ) {
+            registry.restore( *it->second );
+        } else {
+            registry.erase( it->first );
+        }
+    }
+    if constexpr( !std::is_same_v<std::decay_t<PostFn>, std::nullptr_t> ) {
+        if( !undo.empty() ) {
+            post();
+        }
+    }
+    undo.clear();
+}
+
+template<typename RegVec, typename Pred>
+bool check_finalized_survival( const RegVec &regs, const char *kind, std::string &error,
+                               Pred &&is_valid )
+{
+    for( const auto &entry : regs ) {
+        if( !is_valid( entry.definition->id ) ) {
+            error = std::string( "Lua-first " ) + kind + " '" + entry.definition->id +
+                    "' did not survive global finalization";
+            return false;
+        }
+    }
+    return true;
+}
+
+struct transaction_validation_context {
+    explicit transaction_validation_context( items_content_staged_ids staged,
+            bool engine_state ) :
+        staged_items( std::move( staged ) ),
+        check_engine_state( engine_state ) {}
+
+    items_content_staged_ids staged_items;
+    bool check_engine_state = false;
+    std::set<std::string> named_color_ids;
+    std::set<std::string> overmap_location_ids;
+    std::set<std::string> map_extra_ids;
+    std::set<std::string> map_extra_collection_ids;
+    std::set<std::string> start_location_ids;
+    std::set<std::string> trap_ids;
+    std::set<std::string> furniture_ids;
+    std::set<std::string> terrain_ids;
+    std::set<std::string> fault_ids;
+    std::set<std::string> weather_generator_ids;
+    std::set<std::string> overmap_connection_ids;
+};
+
+template<typename RegVec>
+bool is_id_staged( const RegVec &regs, const std::string_view id )
+{
+    return std::any_of( regs.begin(), regs.end(),
+    [id]( const auto & entry ) {
+        return entry.definition->id == id;
+    } );
+}
+
+} // namespace runtime_detail
+
 struct content_transaction::impl {
     impl( std::string owner_id, std::size_t owner_generation ) :
         owner( std::move( owner_id ) ), generation( owner_generation ),
@@ -227,138 +319,37 @@ struct content_transaction::impl {
     std::vector<std::string> trait_group_undo;
     std::size_t monster_adjustment_undo = 0;
     bool applied = false;
-};
-};
 
-namespace runtime_detail
-{
-
-inline void require_valid_definition_id( const std::string &id, const char *kind )
-{
-    if( id.empty() || id.find( '#' ) != std::string::npos ||
-        id.find( '\0' ) != std::string::npos || id.size() > 256 ) {
-        throw std::runtime_error( std::string( "invalid " ) + kind + " id '" + id + "'" );
-    }
-}
-
-inline void validate_definition_operation( const definition_operation operation,
-        const bool exists, const std::string &id, const char *kind,
-        const bool check_engine_state )
-{
-    if( !check_engine_state ) {
-        return;
-    }
-    if( operation == definition_operation::add && exists ) {
-        throw std::runtime_error( std::string( "add would overwrite existing " ) +
-                                  kind + " '" + id + "'; use replace explicitly" );
-    }
-    if( operation == definition_operation::replace && !exists ) {
-        throw std::runtime_error( std::string( "replace requires existing " ) +
-                                  kind + " '" + id + "'" );
-    }
-}
-
-template<typename UndoVec, typename Registry, typename PostFn = std::nullptr_t>
-void rollback_registry_undo( UndoVec &undo, Registry &registry, PostFn && post = nullptr )
-{
-    for( auto it = undo.rbegin(); it != undo.rend(); ++it ) {
-        if( it->second ) {
-            registry.restore( *it->second );
-        } else {
-            registry.erase( it->first );
+    void apply_character_phase( character_content_apply_phase phase, std::string &error ) {
+        if( !character.apply_phase( phase, error ) ) {
+            throw std::runtime_error( error );
         }
     }
-    if constexpr( !std::is_same_v<std::decay_t<PostFn>, std::nullptr_t> ) {
-        if( !undo.empty() ) {
-            post();
-        }
-    }
-    undo.clear();
-}
 
-template<typename RegVec, typename Pred>
-bool check_finalized_survival( const RegVec &regs, const char *kind, std::string &error,
-                               Pred &&is_valid )
-{
-    for( const auto &entry : regs ) {
-        if( !is_valid( entry.definition->id ) ) {
-            error = std::string( "Lua-first " ) + kind + " '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    return true;
-}
+    bool validate_core( const runtime &owner_runtime,
+                        runtime_detail::transaction_validation_context &ctx,
+                        std::string &error ) const;
+    bool validate_effects( const runtime &owner_runtime,
+                           runtime_detail::transaction_validation_context &ctx,
+                           std::string &error ) const;
+    bool validate_systems( const runtime &owner_runtime,
+                           runtime_detail::transaction_validation_context &ctx,
+                           std::string &error ) const;
+    bool validate_catalogs( const runtime &owner_runtime,
+                            runtime_detail::transaction_validation_context &ctx,
+                            std::string &error ) const;
+    bool validate_world( const runtime &owner_runtime,
+                         runtime_detail::transaction_validation_context &ctx,
+                         std::string &error ) const;
 
-struct transaction_validation_context {
-    explicit transaction_validation_context( const content_transaction::impl &impl,
-            bool engine_state ) :
-        staged_items( impl.item_content.staged_ids() ),
-        check_engine_state( engine_state ) {}
+    void apply_core( std::string &error );
+    void apply_effects( std::string &error );
+    void apply_systems( std::string &error );
+    void apply_world( std::string &error );
 
-    items_content_staged_ids staged_items;
-    bool check_engine_state = false;
-    std::set<std::string> named_color_ids;
-    std::set<std::string> overmap_location_ids;
-    std::set<std::string> map_extra_ids;
-    std::set<std::string> map_extra_collection_ids;
-    std::set<std::string> start_location_ids;
-    std::set<std::string> trap_ids;
-    std::set<std::string> furniture_ids;
-    std::set<std::string> terrain_ids;
-    std::set<std::string> fault_ids;
-    std::set<std::string> weather_generator_ids;
-    std::set<std::string> overmap_connection_ids;
+    void fingerprint_core( std::uint64_t &state ) const;
+    void fingerprint_world( std::uint64_t &state ) const;
 };
-
-template<typename RegVec>
-bool is_id_staged( const RegVec &regs, const std::string_view id )
-{
-    return std::any_of( regs.begin(), regs.end(),
-    [id]( const auto & entry ) {
-        return entry.definition->id == id;
-    } );
-}
-
-inline void apply_character_phase( content_transaction::impl &impl,
-                                   character_content_apply_phase phase,
-                                   std::string &error )
-{
-    if( !impl.character.apply_phase( phase, error ) ) {
-        throw std::runtime_error( error );
-    }
-}
-
-bool validate_transaction_core( const content_transaction::impl &impl,
-                                const runtime &owner_runtime,
-                                transaction_validation_context &ctx,
-                                std::string &error );
-bool validate_transaction_effects( const content_transaction::impl &impl,
-                                   const runtime &owner_runtime,
-                                   transaction_validation_context &ctx,
-                                   std::string &error );
-bool validate_transaction_systems( const content_transaction::impl &impl,
-                                   const runtime &owner_runtime,
-                                   transaction_validation_context &ctx,
-                                   std::string &error );
-bool validate_transaction_catalogs( const content_transaction::impl &impl,
-                                    const runtime &owner_runtime,
-                                    transaction_validation_context &ctx,
-                                    std::string &error );
-bool validate_transaction_world( const content_transaction::impl &impl,
-                                 const runtime &owner_runtime,
-                                 transaction_validation_context &ctx,
-                                 std::string &error );
-
-void apply_transaction_core( content_transaction::impl &impl, std::string &error );
-void apply_transaction_effects( content_transaction::impl &impl, std::string &error );
-void apply_transaction_systems( content_transaction::impl &impl, std::string &error );
-void apply_transaction_world( content_transaction::impl &impl, std::string &error );
-
-void fingerprint_transaction_core( const content_transaction::impl &impl, std::uint64_t &state );
-void fingerprint_transaction_world( const content_transaction::impl &impl, std::uint64_t &state );
-
-} // namespace runtime_detail
 
 } // namespace cata::lua_platform
 
