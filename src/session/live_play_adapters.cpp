@@ -28,6 +28,7 @@
 #include "pickup.h"
 #include "projectile.h"
 #include "recipe.h"
+#include "recipe_dictionary.h"
 #include "ret_val.h"
 #include "type_id.h"
 #include "walking.h"
@@ -44,6 +45,7 @@ using protocol::world_coord;
 using sim::body::body_part_state;
 using sim::body::body_part_tag;
 using sim::body::damage_application_result;
+using sim::combat::attack_resolution_info;
 
 world_coord to_wc( const tripoint_abs_ms &p ) noexcept
 {
@@ -558,7 +560,7 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
                 return who ? fail( err, "Invalid recipe_id: " + id ) : false;
             }
             const recipe &rec = *rid;
-            constexpr recipe_filter_flags f = recipe_filter_flags::no_rotten | recipe_filter_flags::no_favorite;
+            const recipe_filter_flags f = recipe_filter_flags::no_rotten | recipe_filter_flags::no_favorite;
             if( !who->can_make( &rec, batch ) || !who->can_start_craft( &rec, f, batch ) ||
                 !rec.character_has_required_proficiencies( *who ) ) {
                 return fail( err, "Actor cannot start craft non-interactively: " + id );
@@ -567,7 +569,6 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
             return true;
         }
 };
-
 class live_dialogue_adapter final : public sim::creatures::dialogue_world_iface
 {
     public:
