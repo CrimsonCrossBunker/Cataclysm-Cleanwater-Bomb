@@ -70,7 +70,7 @@ using namespace runtime_detail;
 
 bool content_transaction::impl::validate_systems( const runtime &owner_runtime,
         runtime_detail::transaction_validation_context &ctx,
-        std::string &error ) const
+        std::string &error )
 {
     const auto validate_operation = [&ctx]( const definition_operation operation,
     const bool exists, const std::string & id, const char *kind ) {

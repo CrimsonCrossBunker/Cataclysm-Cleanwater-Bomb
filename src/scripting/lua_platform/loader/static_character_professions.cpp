@@ -467,6 +467,8 @@ void write_static_mission( native_flex_writer &json, const sol::table &options,
     write_static_mission_phase( json, options, "failure", "fail", source );
 }
 
+namespace
+{
 void write_static_scenario_lists( native_flex_writer &json, const sol::table &options )
 {
     write_item_ids( json, options, {
@@ -475,6 +477,7 @@ void write_static_scenario_lists( native_flex_writer &json, const sol::table &op
         { "locations", "allowed_locs" }, { "flags", "flags" }, { "missions", "missions" }
     } );
 }
+} // namespace
 
 void write_static_scenario( native_flex_writer &json, const sol::table &options )
 {

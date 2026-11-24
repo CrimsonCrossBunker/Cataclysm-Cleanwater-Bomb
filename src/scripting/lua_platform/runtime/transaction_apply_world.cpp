@@ -650,7 +650,6 @@ void content_transaction::impl::apply_world( std::string &error )
 
     applied = true;
     error.clear();
-    return true;
 }
 
 

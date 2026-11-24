@@ -334,7 +334,7 @@ struct content_transaction::impl {
                            std::string &error ) const;
     bool validate_systems( const runtime &owner_runtime,
                            runtime_detail::transaction_validation_context &ctx,
-                           std::string &error ) const;
+                           std::string &error );
     bool validate_catalogs( const runtime &owner_runtime,
                             runtime_detail::transaction_validation_context &ctx,
                             std::string &error ) const;
