@@ -14,6 +14,7 @@
 #include "character.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "crafting.h"
 #include "debug.h"
@@ -206,17 +207,20 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         }
         ret = holster.parents_can_contain_recursive( &it );
         if( !ret.success() ) {
-            if( carrier != nullptr && carrier->is_avatar() && query_yn(
-                    _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
-                    holster->tname() )
-                &&
-                // wield the container
-                carrier->wield( *holster.get_item() ) ) {
-                holster = carrier->get_wielded_item();
+            if( carrier != nullptr && carrier->is_avatar() ) {
+                const std::string prompt_msg = string_format(
+                                                   _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
+                                                   holster->tname() );
+                const std::optional<bool> headless_choice =
+                    ccb::core::try_headless_confirm_yn( "p1_insert_item::wield_to_fit", prompt_msg );
+                if( ( headless_choice ? *headless_choice : query_yn( prompt_msg ) ) &&
+                    // wield the container
+                    carrier->wield( *holster.get_item() ) ) {
+                    holster = carrier->get_wielded_item();
 
-                // and recheck if parent can hold (there should be no parent)
-                ret = holster.parents_can_contain_recursive( &it );
-
+                    // and recheck if parent can hold (there should be no parent)
+                    ret = holster.parents_can_contain_recursive( &it );
+                }
             }
         }
         if( !ret.success() ) {
@@ -292,10 +296,12 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
     } else if( carrier != nullptr && carrier->is_avatar() &&
                max_parent_charges.value() < holstered_item.second ) {
         // if you cannot fit all items because parent container is too small
-        if( query_yn(
-                _( "The parent container does not have enough space to fit more than %i %s.  Would you like to first wield %s to fit more?" ),
-                max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() )
-            &&
+        const std::string prompt_msg = string_format(
+                                           _( "The parent container does not have enough space to fit more than %i %s.  Would you like to first wield %s to fit more?" ),
+                                           max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() );
+        const std::optional<bool> headless_choice =
+            ccb::core::try_headless_confirm_yn( "p1_insert_item::wield_to_fit_charges", prompt_msg );
+        if( ( headless_choice ? *headless_choice : query_yn( prompt_msg ) ) &&
             // wield the container
             carrier->wield( *holster.get_item() ) ) {
             holster = carrier->get_wielded_item();

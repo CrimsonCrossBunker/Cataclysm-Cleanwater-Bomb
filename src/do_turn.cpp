@@ -43,6 +43,7 @@
 #include "craft_reservation.h"
 #include "clzones.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "debug.h"
 #include "debug_capture.h"
@@ -140,7 +141,9 @@ bool cleanup_at_end()
     avatar &u = get_avatar();
     const std::string &client_exit_reason = g->multiplayer_session().client_turn.exit_reason;
     if( cata_mp::is_client_mode() && !client_exit_reason.empty() ) {
-        popup( client_exit_reason );
+        if( !ccb::core::try_headless_notify_popup( "turn_handler::cleanup_at_end", client_exit_reason ) ) {
+            popup( client_exit_reason );
+        }
     }
     if( g->uquit == QUIT_DIED || g->uquit == QUIT_SUICIDE ) {
         // Put (non-hallucinations) into the overmap so they are not lost.
@@ -186,7 +189,7 @@ bool cleanup_at_end()
         std::vector<std::string> characters = g->list_active_saves();
         // remove current player from the active characters list, as they are dead
         std::vector<std::string>::iterator curchar = std::find( characters.begin(),
-                characters.end(), u.get_save_id() );
+            characters.end(), u.get_save_id() );
         if( curchar != characters.end() ) {
             characters.erase( curchar );
         }
@@ -203,6 +206,23 @@ bool cleanup_at_end()
                                         "behavior.\n\n"
                                         "Are you sure you wish to keep this world?"
                                       );
+
+                if( ccb::core::has_active_ui_prompt_hook() ) {
+                    const std::vector<ccb::core::ui_prompt_option> options = {
+                        { 0, "reset", _( "Reset world" ), true },
+                        { 1, "delete", _( "Delete world" ), true },
+                        { 2, "keep", _( "Keep world" ), true },
+                    };
+                    const std::optional<int> choice = ccb::core::try_headless_choose(
+                                                          "turn_handler::cleanup_at_end",
+                                                          _( "World end" ), options, false );
+                    if( choice && *choice == 0 ) {
+                        queryReset = true;
+                    } else if( choice && *choice == 1 ) {
+                        queryDelete = true;
+                    }
+                    decided = true;
+                }
 
                 while( !decided ) {
                     uilist smenu;
@@ -240,7 +260,11 @@ bool cleanup_at_end()
                 tmpmessage += "\n  ";
                 tmpmessage += character;
             }
-            popup( _( "World retained.  Characters remaining:%s" ), tmpmessage );
+            const std::string retained_msg = string_format( _( "World retained.  Characters remaining:%s" ),
+                tmpmessage );
+            if( !ccb::core::try_headless_notify_popup( "turn_handler::cleanup_at_end", retained_msg ) ) {
+                popup( "%s", retained_msg );
+            }
         }
         if( g->gamemode ) {
             g->gamemode = std::make_unique<special_game>(); // null gamemode or something..
@@ -272,9 +296,30 @@ bool cleanup_at_end()
 
 } // namespace turn_handler
 
+namespace
+{
+bool g_in_headless_turn = false;
+bool g_suppress_prefix_avatar_activity = false;
+
+struct headless_turn_scope {
+    bool prev_headless = false;
+    bool prev_suppress = false;
+    explicit headless_turn_scope( bool suppress_prefix_activity ) noexcept
+        : prev_headless( g_in_headless_turn )
+        , prev_suppress( g_suppress_prefix_avatar_activity ) {
+        g_in_headless_turn = true;
+        g_suppress_prefix_avatar_activity = suppress_prefix_activity;
+    }
+    ~headless_turn_scope() noexcept {
+        g_in_headless_turn = prev_headless;
+        g_suppress_prefix_avatar_activity = prev_suppress;
+    }
+};
+} // namespace
+
 void handle_key_blocking_activity( int timeout )
 {
-    if( test_mode ) {
+    if( test_mode || g_in_headless_turn || ccb::core::has_active_ui_prompt_hook() ) {
         return;
     }
     avatar &u = get_avatar();
@@ -726,7 +771,7 @@ void overmap_npc_move()
             }
             if( elem->omt_path.empty() ) {
                 elem->omt_path = overmap_buffer.get_travel_path( elem->pos_abs_omt(), elem->goal,
-                                 overmap_path_params::for_npc() ).points;
+                    overmap_path_params::for_npc() ).points;
                 if( elem->omt_path.empty() ) { // goal is unreachable, or already reached goal, reset it
                     elem->goal = npc::no_goal_point;
                 }
@@ -799,11 +844,11 @@ void game::handle_progress_ui()
         const bool ff_active = cata_mp::should_fast_forward();
         const bool ff_redraw_due = [&] {
             if( !ff_active )
-            {
-                return false;
-            }
-            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-            if( first_redraw_since_waiting_started ||
+        {
+            return false;
+        }
+        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+        if( first_redraw_since_waiting_started ||
                 std::chrono::duration_cast<std::chrono::milliseconds>( now - s_last_ff_redraw ).count() >= 100 )
             {
                 s_last_ff_redraw = now;
@@ -939,6 +984,32 @@ bool game::do_turn()
     return false;
 }
 
+bool game::step_headless_turn( bool process_avatar_activities )
+{
+    CATA_PROFILE_SCOPE();
+    if( is_game_over() ) {
+        return true;
+    }
+
+    const headless_turn_scope headless_scope( !process_avatar_activities );
+    simulate_turn_prefix();
+    if( is_game_over() ) {
+        return true;
+    }
+
+    avatar &u = get_avatar();
+    if( process_avatar_activities && u.activity ) {
+        process_avatar_activity( u );
+        if( is_game_over() ) {
+            return true;
+        }
+    }
+
+    simulate_turn_suffix();
+    save_pending_dimension_checkpoint();
+    return is_game_over();
+}
+
 void game::simulate_turn_prefix()
 {
     CATA_PROFILE_SCOPE();
@@ -1058,7 +1129,9 @@ void game::simulate_turn_prefix()
     }
 
     // Clients use their host-clocked character phase in do_turn().
-    process_avatar_activity( u );
+    if( !g_suppress_prefix_avatar_activity ) {
+        process_avatar_activity( u );
+    }
 
     // Process NPC sound events before they move or they hear themselves talking
     process_npc_sounds( *this, u );

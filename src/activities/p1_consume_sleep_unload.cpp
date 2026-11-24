@@ -19,6 +19,7 @@
 #include "smoking_rack.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "effect_on_condition.h"
 #include "enums.h"
@@ -324,14 +325,28 @@ void try_sleep_activity_actor::query_keep_trying( player_activity &act, Characte
         return;
     }
 
-    uilist sleep_query;
-    sleep_query.text = _( "You have trouble sleeping, keep trying?" );
-    sleep_query.addentry( 1, true, 'S', _( "Stop trying to fall asleep and get up." ) );
-    sleep_query.addentry( 2, true, 'c', _( "Continue trying to fall asleep." ) );
-    sleep_query.addentry( 3, true, 'C',
-                          _( "Continue trying to fall asleep and don't ask again." ) );
-    sleep_query.query();
-    switch( sleep_query.ret ) {
+    int sleep_choice = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 1, "stop", _( "Stop trying to fall asleep and get up." ), true },
+            { 2, "continue", _( "Continue trying to fall asleep." ), true },
+            { 3, "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true },
+        };
+        sleep_choice = ccb::core::try_headless_choose(
+                           "p1_consume_sleep_unload::keep_trying_sleep",
+                           _( "You have trouble sleeping, keep trying?" ),
+                           options, true ).value_or( UILIST_CANCEL );
+    } else {
+        uilist sleep_query;
+        sleep_query.text = _( "You have trouble sleeping, keep trying?" );
+        sleep_query.addentry( 1, true, 'S', _( "Stop trying to fall asleep and get up." ) );
+        sleep_query.addentry( 2, true, 'c', _( "Continue trying to fall asleep." ) );
+        sleep_query.addentry( 3, true, 'C',
+                              _( "Continue trying to fall asleep and don't ask again." ) );
+        sleep_query.query();
+        sleep_choice = sleep_query.ret;
+    }
+    switch( sleep_choice ) {
         case UILIST_CANCEL:
         case 1:
             act.set_to_null();

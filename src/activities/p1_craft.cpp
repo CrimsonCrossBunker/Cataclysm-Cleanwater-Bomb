@@ -10,6 +10,7 @@
 #include "activity_actor_definitions.h"
 #include "calendar.h"
 #include "character.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "crafting.h"
 #include "debug.h"
@@ -569,9 +570,14 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
             return;
         }
         if( rec.is_practice() && !is_long && craft.get_making_batch_size() == 1 ) {
-            if( crafter.is_avatar() && query_yn( _( "Keep practicing until proficiency increases?" ) ) ) {
-                is_long = true;
-                *( crafter.last_craft ) = craft_command( &craft.get_making(), 1, is_long, &crafter, location );
+            if( crafter.is_avatar() ) {
+                const std::string prompt_msg = _( "Keep practicing until proficiency increases?" );
+                const std::optional<bool> headless_choice =
+                    ccb::core::try_headless_confirm_yn( "p1_craft::keep_practicing", prompt_msg );
+                if( headless_choice ? *headless_choice : query_yn( prompt_msg ) ) {
+                    is_long = true;
+                    *( crafter.last_craft ) = craft_command( &craft.get_making(), 1, is_long, &crafter, location );
+                }
             }
         }
         item craft_copy = craft;
@@ -591,7 +597,10 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
                 input_needed = "practice_stop";
                 return;
             } else if( crafter.is_avatar() ) {
-                if( query_yn( _( "Your proficiency has increased.  Stop practicing?" ) ) ) {
+                const std::string prompt_msg = _( "Your proficiency has increased.  Stop practicing?" );
+                const std::optional<bool> headless_choice =
+                    ccb::core::try_headless_confirm_yn( "p1_craft::stop_practicing", prompt_msg );
+                if( headless_choice ? *headless_choice : query_yn( prompt_msg ) ) {
                     crafter.cancel_activity();
                     return;
                 }

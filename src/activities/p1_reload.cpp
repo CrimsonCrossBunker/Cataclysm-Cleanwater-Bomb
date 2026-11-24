@@ -16,6 +16,7 @@
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "effect_on_condition.h"
@@ -269,28 +270,43 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
     }
 
     // Build prompt
-    uilist reload_query;
     const bool wield_check = who.can_wield( reloadable ).success();
-    reload_query.text = string_format( _( "The %s no longer fits in your inventory" ),
-                                       reloadable_name );
-    if( who.has_wield_conflicts( reloadable ) ) {
-        reload_query.addentry( 1, wield_check, 'w',
-                               _( "Dispose of %s and wield %s" ), who.get_wielded_item()->display_name(),
-                               reloadable_name );
-    } else {
-        reload_query.addentry( 1, wield_check, 'w', _( "Wield %s" ), reloadable_name );
-    }
-    reload_query.addentry( 2, true, 'd', _( "Drop %s" ), reloadable_name );
+    const std::string prompt_text = string_format( _( "The %s no longer fits in your inventory" ),
+        reloadable_name );
+    const std::string wield_label = who.has_wield_conflicts( reloadable )
+                                    ? string_format( _( "Dispose of %s and wield %s" ),
+                                        who.get_wielded_item()->display_name(), reloadable_name )
+                                    : string_format( _( "Wield %s" ), reloadable_name );
+    const std::string drop_label = string_format( _( "Drop %s" ), reloadable_name );
+
+    int reload_ret = 2;
     if( server_owned ) {
         // Capacity was checked before this turn. A gameplay callback may have
         // changed the pockets since then; retain the item safely without a
         // remote operation opening a menu on the host.
-        reload_query.ret = 2;
+        reload_ret = 2;
+    } else if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 1, "wield", wield_label, wield_check },
+            { 2, "drop", drop_label, true },
+        };
+        const std::optional<int> choice = ccb::core::try_headless_choose(
+                                              "p1_reload::overflow", prompt_text, options, true );
+        if( choice && *choice == 1 && wield_check ) {
+            reload_ret = 1;
+        } else {
+            reload_ret = 2;
+        }
     } else {
+        uilist reload_query;
+        reload_query.text = prompt_text;
+        reload_query.addentry( 1, wield_check, 'w', "%s", wield_label );
+        reload_query.addentry( 2, true, 'd', "%s", drop_label );
         reload_query.query();
+        reload_ret = reload_query.ret;
     }
 
-    switch( reload_query.ret ) {
+    switch( reload_ret ) {
         case 1:
             // This case is only reachable if wield_check is true
 
