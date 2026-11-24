@@ -50,6 +50,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -536,7 +537,11 @@ std::optional<int> iuse::mycus( Character *person, item *food, const tripoint_bu
 
 std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( !p->query_yn( _( "Are you sure you want to drink… this?" ) ) ) {
+    const std::string prompt_msg = _( "Are you sure you want to drink… this?" );
+    const std::optional<bool> ans = p->is_avatar()
+                                    ? ccb::core::try_headless_confirm_yn( "iuse::sewage", prompt_msg )
+                                    : std::nullopt;
+    if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
         return std::nullopt;
     }
 
@@ -915,10 +920,16 @@ std::optional<int> iuse::poison( Character *p, item *it, const tripoint_bub_ms &
 
     // NPCs have a magical sense of what is inedible
     // Players can abuse the crafting menu instead...
-    if( !it->has_flag( flag_HIDDEN_POISON ) &&
-        ( p->is_npc() ||
-          !p->query_yn( _( "Are you sure you want to eat this?  It looks poisonous…" ) ) ) ) {
-        return std::nullopt;
+    if( !it->has_flag( flag_HIDDEN_POISON ) ) {
+        if( p->is_npc() ) {
+            return std::nullopt;
+        }
+        const std::string prompt_msg = _( "Are you sure you want to eat this?  It looks poisonous…" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse::poison", prompt_msg );
+        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+            return std::nullopt;
+        }
     }
     /** @EFFECT_STR increases EATPOISON trait effectiveness (50-90%) */
     if( p->has_trait( trait_EATPOISON ) && ( !one_in( p->get_str() / 2 ) ) ) {
@@ -1050,7 +1061,7 @@ std::optional<int> iuse::oxygen_bottle( Character *p, item *it, const tripoint_b
 
     p->mod_moves( -to_moves<int>( 10_seconds ) );
     p->add_msg_player_or_npc( m_neutral, string_format( _( "You breathe deeply from the %s." ),
-                              it->tname() ),
+            it->tname() ),
                               string_format( _( "<npcname> breathes from the %s." ),
                                       it->tname() ) );
     if( p->has_effect( effect_smoke_lungs ) ) {
@@ -1071,11 +1082,19 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
 {
     // TODO: Add more effects?
     if( it->made_of( phase_id::LIQUID ) ) {
-        if( !p->query_yn( _( "This looks unhealthy, sure you want to drink it?" ) ) ) {
+        const std::string prompt_msg = _( "This looks unhealthy, sure you want to drink it?" );
+        const std::optional<bool> ans = p->is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse::blech_drink", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
             return std::nullopt;
         }
     } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
-        if( !p->query_yn( _( "This looks unhealthy, sure you want to eat it?" ) ) ) {
+        const std::string prompt_msg = _( "This looks unhealthy, sure you want to eat it?" );
+        const std::optional<bool> ans = p->is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse::blech_eat", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
             return std::nullopt;
         }
     }
@@ -1114,11 +1133,19 @@ std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tr
             return 1;
         }
         if( it->made_of( phase_id::LIQUID ) ) {
-            if( !p->query_yn( _( "This looks unclean; are you sure you want to drink it?" ) ) ) {
+            const std::string prompt_msg = _( "This looks unclean; are you sure you want to drink it?" );
+            const std::optional<bool> ans = p->is_avatar()
+                                            ? ccb::core::try_headless_confirm_yn( "iuse::blech_unclean_drink", prompt_msg )
+                                            : std::nullopt;
+            if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
                 return std::nullopt;
             }
         } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
-            if( !p->query_yn( _( "This looks unclean; are you sure you want to eat it?" ) ) ) {
+            const std::string prompt_msg = _( "This looks unclean; are you sure you want to eat it?" );
+            const std::optional<bool> ans = p->is_avatar()
+                                            ? ccb::core::try_headless_confirm_yn( "iuse::blech_unclean_eat", prompt_msg )
+                                            : std::nullopt;
+            if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
                 return std::nullopt;
             }
         }
@@ -1200,10 +1227,24 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
         return std::nullopt;
     }
 
-    int mutation_index = uilist( _( "Choose a mutation to purify: " ), valid_names );
+    int mutation_index = UILIST_CANCEL;
+    const std::string title = _( "Choose a mutation to purify: " );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( valid_names.size() );
+        for( size_t i = 0; i < valid_names.size(); ++i ) {
+            options.push_back( { static_cast<int>( i ), valid[i].str(), valid_names[i], true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::purify_smart", title, options, true ) ) {
+            mutation_index = *chosen;
+        }
+    } else {
+        mutation_index = uilist( title, valid_names );
+    }
     // Because valid_names doesn't start with a space,
     // include one here to prettify the output
-    if( mutation_index < 0 ) {
+    if( mutation_index < 0 || static_cast<size_t>( mutation_index ) >= valid.size() ) {
         return std::nullopt;
     }
 
@@ -1241,8 +1282,8 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
     }
 
     const std::optional<tripoint_bub_ms> pnt = choose_adjacent( string_format(
-                _( "Tame which animal with %s?" ),
-                it->tname() ) );
+            _( "Tame which animal with %s?" ),
+            it->tname() ) );
     if( !pnt ) {
         return std::nullopt;
     }
@@ -1337,9 +1378,24 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
     }
     item &modded = *loc;
 
-    int choice = uilist( _( "Which signal should activate the item?" ), {
+    int choice = UILIST_CANCEL;
+    const std::string title = _( "Which signal should activate the item?" );
+    const std::vector<std::string> signal_labels = {
         _( "\"Red\"" ), _( "\"Blue\"" ), _( "\"Green\"" )
-    } );
+    };
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "red", signal_labels[0], true },
+            { 1, "blue", signal_labels[1], true },
+            { 2, "green", signal_labels[2], true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::radio_mod", title, options, true ) ) {
+            choice = *chosen;
+        }
+    } else {
+        choice = uilist( title, signal_labels );
+    }
 
     flag_id newtag;
     std::string colorname;
@@ -1371,9 +1427,9 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
         _( "You modify your %1$s to listen for the %2$s activation signal on the radio." ),
         modded.tname(), colorname );
     modded.set_flag( flag_RADIO_ACTIVATION )
-    .set_flag( flag_RADIOCARITEM )
-    .set_flag( flag_RADIO_MOD )
-    .set_flag( newtag );
+          .set_flag( flag_RADIOCARITEM )
+          .set_flag( flag_RADIO_MOD )
+          .set_flag( newtag );
     return 1;
 }
 
@@ -1416,7 +1472,7 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
 static bool good_fishing_spot( const tripoint_bub_ms &pos, Character *p )
 {
     std::unordered_set<tripoint_bub_ms> fishable_locations = g->get_fishable_locations_bub(
-                MAX_VIEW_DISTANCE, pos );
+            MAX_VIEW_DISTANCE, pos );
     std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
     map &here = get_map();
     // isolated little body of water with no definite fish population
@@ -1466,7 +1522,7 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
 
     p->add_msg_if_player( _( "You cast your line and wait to hook something…" ) );
     p->assign_activity( fish_activity_actor( item_location( *p, it ),
-                        g->get_fishable_locations_abs( MAX_VIEW_DISTANCE, *found ), 5_hours ) );
+            g->get_fishable_locations_abs( MAX_VIEW_DISTANCE, *found ), 5_hours ) );
     return 0;
 }
 
@@ -1575,7 +1631,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
 
         //get the fishables around the trap's spot
         std::unordered_set<tripoint_bub_ms> fishable_locations = g->get_fishable_locations_bub(
-                    MAX_VIEW_DISTANCE, pos );
+                MAX_VIEW_DISTANCE, pos );
         std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
         for( int i = 0; i < fishes; i++ ) {
             player.practice( skill_survival, rng( 3, 10 ) );
@@ -1587,8 +1643,8 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
                     g->catch_a_monster( chosen_fish, pos, p, 300_hours ); //catch the fish!
                 } else {
                     here.add_item_or_charges( pos, item::make_corpse( chosen_fish->type->id,
-                                              calendar::turn + rng( 0_turns,
-                                                      3_hours ) ) );
+                            calendar::turn + rng( 0_turns,
+                                                  3_hours ) ) );
                 }
             } else {
                 //there will always be a chance that the player will get lucky and catch a fish
@@ -1596,7 +1652,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
                 //lets say it is a 5% chance per fish to catch
                 if( one_in( 20 ) ) {
                     const std::vector<mtype_id> fish_group = MonsterGroupManager::GetMonstersFromGroup(
-                                GROUP_FISH, true );
+                            GROUP_FISH, true );
                     const mtype_id &fish_mon = random_entry_ref( fish_group );
                     //Yes, we can put fishes in the trap like knives in the boot,
                     //and then get fishes via activation of the item,
@@ -1604,7 +1660,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
                     //Also: corpses and comestibles do not rot in containers like this, but on the ground they will rot.
                     //we don't know when it was caught so use a random turn
                     here.add_item_or_charges( pos, item::make_corpse( fish_mon, it->birthday() + rng( 0_turns,
-                                              3_hours ) ) );
+                            3_hours ) ) );
                     break; //this can happen only once
                 }
             }
@@ -1756,7 +1812,7 @@ class exosuit_interact
             pkt_map.clear();
             // info box
             pkt_map.emplace( -1, inclusive_rectangle<point>( point( 2 + width_menu, 1 ),
-                             point( 2 + width_menu + width_info, height - 2 ) ) );
+                    point( 2 + width_menu + width_info, height - 2 ) ) );
             werase( w_menu );
             int row = 0;
             for( const item_pocket *pkt : suit->get_container_pockets() ) {
@@ -1880,7 +1936,13 @@ class exosuit_interact
             const pocket_data::FlagsSetType &flags = pkt->get_pocket_data()->get_flag_restrictions();
             if( flags.empty() ) {
                 //~ Modular exoskeletons require pocket restrictions to insert modules. %s = pocket name.
-                popup( _( "%s doesn't define any restrictions for modules!" ), get_pocket_name( pkt ) );
+                const std::string msg = string_format( _( "%s doesn't define any restrictions for modules!" ),
+                                                       get_pocket_name( pkt ) );
+                if( !ccb::core::try_headless_notify_popup( "iuse::exosuit_no_restrictions", msg ) ) {
+                    popup( msg );
+                } else {
+                    add_msg( m_info, msg );
+                }
                 return 0;
             }
 
@@ -1889,21 +1951,46 @@ class exosuit_interact
             if( not_empty ) {
                 item *mod_it = pkt->all_items_top().front();
                 std::string mod_name = mod_it->tname();
-                uilist amenu;
                 //~ Prompt the player to handle the module inside the modular exoskeleton
-                amenu.text = _( "What to do with the existing module?" );
-                amenu.addentry( -1, true, MENU_AUTOASSIGN, _( "Unload everything from this %s" ),
-                                get_pocket_name( pkt ) );
-                amenu.addentry( -1, true, MENU_AUTOASSIGN, _( "Replace the %s" ), mod_name );
-                amenu.addentry( -1, ( mod_it->has_relic_activation() && mod_it->can_use_relic( c ) ) ||
-                                mod_it->type->has_use(), MENU_AUTOASSIGN,
-                                mod_it->active ? _( "Deactivate the %s" ) : _( "Activate the %s" ), mod_name );
-                amenu.addentry( -1, mod_it->is_reloadable() && c.can_reload( *mod_it ), MENU_AUTOASSIGN,
-                                _( "Reload the %s" ), mod_name );
-                amenu.addentry( -1, !mod_it->is_container_empty(), MENU_AUTOASSIGN, _( "Unload the %s" ),
-                                mod_name );
-                amenu.query();
-                int ret = amenu.ret;
+                const std::string menu_title = _( "What to do with the existing module?" );
+                const bool can_activate = ( mod_it->has_relic_activation() && mod_it->can_use_relic( c ) ) ||
+                                          mod_it->type->has_use();
+                const bool can_reload_mod = mod_it->is_reloadable() && c.can_reload( *mod_it );
+                const bool can_unload_mod = !mod_it->is_container_empty();
+                const std::string opt0 = string_format( _( "Unload everything from this %s" ),
+                                                        get_pocket_name( pkt ) );
+                const std::string opt1 = string_format( _( "Replace the %s" ), mod_name );
+                const std::string opt2 = string_format(
+                                             mod_it->active ? _( "Deactivate the %s" ) : _( "Activate the %s" ), mod_name );
+                const std::string opt3 = string_format( _( "Reload the %s" ), mod_name );
+                const std::string opt4 = string_format( _( "Unload the %s" ), mod_name );
+                int ret = UILIST_CANCEL;
+                if( ccb::core::has_active_ui_prompt_hook() ) {
+                    const std::vector<ccb::core::ui_prompt_option> options = {
+                        { 0, "unload_all", opt0, true },
+                        { 1, "replace", opt1, true },
+                        { 2, "toggle_activate", opt2, can_activate },
+                        { 3, "reload", opt3, can_reload_mod },
+                        { 4, "unload_mod", opt4, can_unload_mod },
+                    };
+                    if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                            "iuse::exosuit_existing_mod", menu_title, options, true ) ) {
+                        if( *chosen >= 0 && *chosen < static_cast<int>( options.size() ) &&
+                            options[*chosen].enabled ) {
+                            ret = *chosen;
+                        }
+                    }
+                } else {
+                    uilist amenu;
+                    amenu.text = menu_title;
+                    amenu.addentry( -1, true, MENU_AUTOASSIGN, opt0 );
+                    amenu.addentry( -1, true, MENU_AUTOASSIGN, opt1 );
+                    amenu.addentry( -1, can_activate, MENU_AUTOASSIGN, opt2 );
+                    amenu.addentry( -1, can_reload_mod, MENU_AUTOASSIGN, opt3 );
+                    amenu.addentry( -1, can_unload_mod, MENU_AUTOASSIGN, opt4 );
+                    amenu.query();
+                    ret = amenu.ret;
+                }
                 item_location loc_it;
                 item_location held = c.get_wielded_item();
                 if( !!held && held->has_item( *mod_it ) ) {
@@ -1962,17 +2049,37 @@ class exosuit_interact
             }
             if( candidates.empty() ) {
                 //~ The player has nothing that fits in the modular exoskeleton's pocket
-                popup( _( "You don't have anything compatible with this module!" ) );
+                const std::string msg = _( "You don't have anything compatible with this module!" );
+                if( !ccb::core::try_headless_notify_popup( "iuse::exosuit_no_compatible_modules", msg ) ) {
+                    popup( msg );
+                } else {
+                    add_msg( m_info, msg );
+                }
                 return 0;
             }
 
             //~ Prompt the player to select an item to attach to the modular exoskeleton's pocket (%s)
-            uilist imenu( string_format( _( "Which module to attach to the %s?" ), get_pocket_name( pkt ) ), {} );
-            for( const item_location &i : candidates ) {
-                imenu.addentry( -1, true, MENU_AUTOASSIGN, i->tname() );
+            const std::string attach_title = string_format( _( "Which module to attach to the %s?" ),
+                get_pocket_name( pkt ) );
+            int ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( candidates.size() );
+                for( size_t i = 0; i < candidates.size(); ++i ) {
+                    options.push_back( { static_cast<int>( i ), std::to_string( i ), candidates[i]->tname(), true } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iuse::exosuit_attach_module", attach_title, options, true ) ) {
+                    ret = *chosen;
+                }
+            } else {
+                uilist imenu( attach_title, {} );
+                for( const item_location &i : candidates ) {
+                    imenu.addentry( -1, true, MENU_AUTOASSIGN, i->tname() );
+                }
+                imenu.query();
+                ret = imenu.ret;
             }
-            imenu.query();
-            int ret = imenu.ret;
             if( ret < 0 || static_cast<size_t>( ret ) >= candidates.size() ) {
                 // Cancelled
                 return 0;
@@ -2072,7 +2179,12 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
         return std::nullopt;
     }
     if( !bionic.get_item()->faults.empty() ) {
-        if( p->query_yn( _( "This CBM is faulty.  You should mend it first.  Do you want to try?" ) ) ) {
+        const std::string prompt_msg =
+            _( "This CBM is faulty.  You should mend it first.  Do you want to try?" );
+        const std::optional<bool> ans = p->is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse::pack_cbm_mend", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? *ans : p->query_yn( prompt_msg ) ) {
             p->mend_item( std::move( bionic ) );
         }
         return 0;
@@ -2299,9 +2411,9 @@ std::optional<int> iuse::radio_tick( Character *, item *it, const tripoint_bub_m
         add_msg_debug( debugmode::DF_RADIO, "Message: '%s' at %d%% noise", message, static_chance );
         message = obscure_message( message, [&static_chance]() -> obscure_message_action {
             if( x_in_y( static_chance, 100 ) )
-            {
-                // Gradually replace random characters with noise as distance increases
-                if( one_in( 3 ) && static_chance - rng( 0, 25 ) < 50 ) {
+        {
+            // Gradually replace random characters with noise as distance increases
+            if( one_in( 3 ) && static_chance - rng( 0, 25 ) < 50 ) {
                     // Replace with random character
                     return replace_character_randomly{};
                 }
@@ -2360,11 +2472,18 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
 
     std::vector<radio_tower_reference> options = overmap_buffer.find_all_radio_stations();
     if( options.empty() ) {
-        popup( SNIPPET.random_from_category( "radio_scan_no_stations" )->translated() );
+        const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations" )->translated();
+        if( !ccb::core::try_headless_notify_popup( "iuse::radio_scan_no_stations", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
     }
-    uilist scanlist;
-    scanlist.title = _( "Select a station" );
-    scanlist.desc_enabled = true;
+    const std::string scan_title = _( "Select a station" );
+    std::vector<std::string> station_names;
+    station_names.reserve( options.size() );
+    std::vector<std::string> station_descs;
+    station_descs.reserve( options.size() );
     add_msg_debug( debugmode::DF_RADIO, "Radio scan:" );
     for( size_t i = 0; i < options.size(); ++i ) {
         std::string selected_text;
@@ -2376,13 +2495,33 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
         //~ %s is ' (selected)' if this is the radio station playing, else nothing
         const std::string station_name = string_format( _( "Station %d%s" ), i + 1, selected_text );
         const int noise_chance = radio_static_chance( tref );
-        scanlist.addentry_desc( i, true, MENU_AUTOASSIGN, station_name, tower_desc( noise_chance ) );
+        station_names.push_back( station_name );
+        station_descs.push_back( tower_desc( noise_chance ) );
         const point_abs_omt dbgpos = project_to<coords::omt>( tref.abs_sm_pos );
         add_msg_debug( debugmode::DF_RADIO, "  %d: %d at (%d %d) str [%d/%d]", i + 1, tref.tower->frequency,
                        dbgpos.x(), dbgpos.y(), tref.signal_strength, tref.tower->strength );
     }
-    scanlist.query();
-    const int sel = scanlist.ret;
+    int sel = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> prompt_opts;
+        prompt_opts.reserve( station_names.size() );
+        for( size_t i = 0; i < station_names.size(); ++i ) {
+            prompt_opts.push_back( { static_cast<int>( i ), std::to_string( i ), station_names[i], true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::radio_scan", scan_title, prompt_opts, true ) ) {
+            sel = *chosen;
+        }
+    } else {
+        uilist scanlist;
+        scanlist.title = scan_title;
+        scanlist.desc_enabled = true;
+        for( size_t i = 0; i < station_names.size(); ++i ) {
+            scanlist.addentry_desc( i, true, MENU_AUTOASSIGN, station_names[i], station_descs[i] );
+        }
+        scanlist.query();
+        sel = scanlist.ret;
+    }
     if( sel >= 0 && static_cast<size_t>( sel ) < options.size() ) {
         it->frequency = options[sel].tower->frequency;
     }
@@ -2507,8 +2646,8 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
     };
 
     const std::optional<tripoint_bub_ms> pnt_ = ( pos != p->pos_bub( here ) ) ?
-            pos : choose_adjacent_highlight(
-                here, _( "Pry where?" ), _( "There is nothing to pry nearby." ), f, false );
+        pos : choose_adjacent_highlight(
+            here, _( "Pry where?" ), _( "There is nothing to pry nearby." ), f, false );
     if( !pnt_ ) {
         return std::nullopt;
     }
@@ -2843,7 +2982,7 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
     p->assign_activity( lockpick_activity_actor::use_item( item_location( *p, it ),
-                        here.get_abs( *target ), *p ) );
+            here.get_abs( *target ), *p ) );
     return 1;
 }
 
@@ -2863,9 +3002,24 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
 
     map &here = get_map();
 
-    int ch = uilist( _( "Geiger counter:" ), {
+    int ch = UILIST_CANCEL;
+    const std::string title = _( "Geiger counter:" );
+    const std::vector<std::string> geiger_opts = {
         _( "Scan yourself or other person" ), _( "Scan the ground" ), _( "Turn continuous scan on" )
-    } );
+    };
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "scan_person", geiger_opts[0], true },
+            { 1, "scan_ground", geiger_opts[1], true },
+            { 2, "continuous", geiger_opts[2], true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::geiger", title, options, true ) ) {
+            ch = *chosen;
+        }
+    } else {
+        ch = uilist( title, geiger_opts );
+    }
     creature_tracker &creatures = get_creature_tracker();
     switch( ch ) {
         case 0: {
@@ -2874,7 +3028,7 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
             };
 
             const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight( here,  _( "Scan whom?" ),
-                    _( "There is no one to scan nearby." ), f, false );
+                _( "There is no one to scan nearby." ), f, false );
             if( !pnt_ ) {
                 return std::nullopt;
             }
@@ -3077,24 +3231,24 @@ std::optional<int> iuse::granade_act( Character *, item *it, const tripoint_bub_
                     /** @EFFECT_STR_MAX increases possible granade str buff */
                     modified_stat = player_character.get_str_base() + rng( 0, player_character.get_str_base() / 2 );
                     player_character.set_str_base( std::max( player_character.get_str_base(),
-                                                   std::min( 15, modified_stat ) ) );
+                            std::min( 15, modified_stat ) ) );
                     /** @EFFECT_DEX_MAX increases possible granade dex buff */
                     modified_stat = player_character.get_dex_base() + rng( 0, player_character.get_dex_base() / 2 );
                     player_character.set_dex_base( std::max( player_character.get_dex_base(),
-                                                   std::min( 15, modified_stat ) ) );
+                            std::min( 15, modified_stat ) ) );
                     /** @EFFECT_INT_MAX increases possible granade int buff */
                     modified_stat = player_character.get_int_base() + rng( 0, player_character.get_int_base() / 2 );
                     player_character.set_int_base( std::max( player_character.get_int_base(),
-                                                   std::min( 15, modified_stat ) ) );
+                            std::min( 15, modified_stat ) ) );
                     /** @EFFECT_PER_MAX increases possible granade per buff */
                     modified_stat = player_character.get_per_base() + rng( 0, player_character.get_per_base() / 2 );
                     player_character.set_per_base( std::max( player_character.get_per_base(),
-                                                   std::min( 15, modified_stat ) ) );
+                            std::min( 15, modified_stat ) ) );
                     player_character.recalc_hp();
                     for( const bodypart_id &bp : player_character.get_all_body_parts(
                              get_body_part_flags::only_main ) ) {
                         player_character.set_part_hp_cur( bp, player_character.get_part_hp_cur( bp ) * rng_float( 1,
-                                                          1.2 ) );
+                                1.2 ) );
                         const int hp_max = player_character.get_part_hp_max( bp );
                         if( player_character.get_part_hp_cur( bp ) > hp_max ) {
                             player_character.set_part_hp_cur( bp, hp_max );
@@ -3244,7 +3398,18 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
     }
 
     int time = 0;
-    bool got_value = query_int( time, false, _( "Set the timer to how many seconds (0 to cancel)?" ) );
+    const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
+    bool got_value = false;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<double> val = ccb::core::try_headless_number_input(
+                                              "iuse::mininuke_timer", prompt_msg, 0.0 );
+        if( val && std::isfinite( *val ) && *val >= 0.0 && *val <= static_cast<double>( INT_MAX ) ) {
+            time = static_cast<int>( *val );
+            got_value = true;
+        }
+    } else {
+        got_value = query_int( time, false, prompt_msg );
+    }
     if( !got_value || time <= 0 ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
@@ -3307,10 +3472,15 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
     }
 
     npc *foe = dynamic_cast<npc *>( target );
-    if( foe != nullptr &&
-        !foe->is_enemy() &&
-        !p->query_yn( _( "Do you really want to shock %s?" ), target->disp_name() ) ) {
-        return std::nullopt;
+    if( foe != nullptr && !foe->is_enemy() ) {
+        const std::string prompt_msg = string_format( _( "Do you really want to shock %s?" ),
+            target->disp_name() );
+        const std::optional<bool> ans = p->is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse::tazer_friendly", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+            return std::nullopt;
+        }
     }
 
     const float hit_roll = p->hit_roll();
@@ -3318,7 +3488,7 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
 
     const bool tazer_was_dodged = target->dodge_check( p->hit_roll() );
     const bool tazer_was_armored = hit_roll < target->get_armor_type( damage_bash,
-                                   bodypart_id( "torso" ) );
+        bodypart_id( "torso" ) );
     if( tazer_was_dodged ) {
         p->add_msg_player_or_npc( _( "You attempt to shock %s, but miss." ),
                                   _( "<npcname> attempts to shock %s, but misses." ),
@@ -3607,7 +3777,7 @@ std::optional<int> iuse::solarpack_off( Character *p, item *it, const tripoint_b
 
     // 3 = "_on"
     it->convert( itype_id( it->typeId().str().substr( 0,
-                           it->typeId().str().size() - 3 ) ), p ).active = false;
+            it->typeId().str().size() - 3 ) ), p ).active = false;
     p->process_items( &here ); // Process carried items to disconnect any connected cables
     return 0;
 }
@@ -3821,23 +3991,46 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
             } );
         } );
 
-        uilist as_m;
-        as_m.text = _( "What do you want to play?" );
-        as_m.entries.emplace_back( 1, true, '1', _( "robotfindskitten" ) );
-        as_m.entries.emplace_back( 2, true, '2', _( "S N A K E" ) );
-        as_m.entries.emplace_back( 3, true, '3', _( "Sokoban" ) );
-        as_m.entries.emplace_back( 4, true, '4', _( "Minesweeper" ) );
-        as_m.entries.emplace_back( 5, true, '5', _( "Lights on!" ) );
-        if( friends_w_game.empty() ) {
-            as_m.entries.emplace_back( 6, true, '6', _( "Play anything for a while" ) );
+        int game_choice = UILIST_CANCEL;
+        const std::string menu_title = _( "What do you want to play?" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options = {
+                { 1, "robotfindskitten", _( "robotfindskitten" ), true },
+                { 2, "snake", _( "S N A K E" ), true },
+                { 3, "sokoban", _( "Sokoban" ), true },
+                { 4, "minesweeper", _( "Minesweeper" ), true },
+                { 5, "lightson", _( "Lights on!" ), true },
+            };
+            if( friends_w_game.empty() ) {
+                options.push_back( { 6, "play_anything", _( "Play anything for a while" ), true } );
+            } else {
+                options.push_back( { 6, "play_friends", _( "Play something with friends" ), true } );
+                options.push_back( { 7, "play_alone", _( "Play something alone" ), true } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iuse::portable_game", menu_title, options, true ) ) {
+                game_choice = *chosen;
+            }
         } else {
-            as_m.entries.emplace_back( 6, true, '6', _( "Play something with friends" ) );
-            as_m.entries.emplace_back( 7, true, '7', _( "Play something alone" ) );
+            uilist as_m;
+            as_m.text = menu_title;
+            as_m.entries.emplace_back( 1, true, '1', _( "robotfindskitten" ) );
+            as_m.entries.emplace_back( 2, true, '2', _( "S N A K E" ) );
+            as_m.entries.emplace_back( 3, true, '3', _( "Sokoban" ) );
+            as_m.entries.emplace_back( 4, true, '4', _( "Minesweeper" ) );
+            as_m.entries.emplace_back( 5, true, '5', _( "Lights on!" ) );
+            if( friends_w_game.empty() ) {
+                as_m.entries.emplace_back( 6, true, '6', _( "Play anything for a while" ) );
+            } else {
+                as_m.entries.emplace_back( 6, true, '6', _( "Play something with friends" ) );
+                as_m.entries.emplace_back( 7, true, '7', _( "Play something alone" ) );
+            }
+            as_m.query();
+            game_choice = as_m.ret;
         }
-        as_m.query();
 
         bool w_friends = false;
-        switch( as_m.ret ) {
+        switch( game_choice ) {
             case 1:
                 loaded_software = "robot_finds_kitten";
                 break;
@@ -3947,7 +4140,7 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
         std::string msg;
         msg.append( "***  " );
         msg.append( string_format( _( "You check your health metrics on your %s." ), it->tname( 1,
-                                   false ) ) );
+                false ) ) );
         msg.append( "  ***\n\n" );
         const int bpm = p->heartrate_bpm();
         msg.append( "-> " );
@@ -3983,7 +4176,9 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
                                    p->as_avatar()->get_daily_spent_kcal( true ) ) );
         //TODO add whatever else makes sense (steps, sleep quality, health level approximation?)
         p->add_msg_if_player( m_neutral, msg );
-        popup( msg );
+        if( !ccb::core::try_headless_notify_popup( "iuse::fitness_check", msg ) ) {
+            popup( msg );
+        }
     }
     return 1;
 }
@@ -4198,7 +4393,10 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
     bool acid_blood = false;
     bool vampire = false;
     units::temperature blood_temp = units::from_kelvin( -1.0f ); //kelvins
-    if( query_yn( _( "Draw your own blood?" ) ) ) {
+    const std::string draw_prompt = _( "Draw your own blood?" );
+    const std::optional<bool> draw_ans = ccb::core::try_headless_confirm_yn(
+            "iuse::vacutainer_draw_blood", draw_prompt );
+    if( draw_ans ? *draw_ans : query_yn( draw_prompt ) ) {
         p->add_msg_if_player( m_info, _( "You drew your own blood…" ) );
         drew_blood = true;
         blood_temp = units::from_celsius( 37 );
@@ -4365,7 +4563,7 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
     };
 
     const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
-                here, _( "Mop where?" ), _( "There is nothing to mop nearby." ), f, false );
+            here, _( "Mop where?" ), _( "There is nothing to mop nearby." ), f, false );
     if( !pnt_ ) {
         return std::nullopt;
     }
@@ -4423,12 +4621,25 @@ std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_m
 std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const std::string &prefix,
         map *here, const tripoint_bub_ms &where )
 {
-    string_input_popup_imgui popup( 50,
-                                    here->has_graffiti_at( where ) ? here->graffiti_at( where ) : std::string() );
-    popup.set_description( prefix + " " + _( "(To delete, clear the text and confirm)" ) );
-    popup.set_identifier( "graffiti" );
-    std::string message = popup.query();
-    if( popup.cancelled() ) {
+    const std::string default_text = here->has_graffiti_at( where ) ? here->graffiti_at(
+                                         where ) : std::string();
+    std::string message;
+    bool cancelled = false;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
+                "iuse::graffiti", prefix, default_text ) ) {
+            message = *input;
+        } else {
+            cancelled = true;
+        }
+    } else {
+        string_input_popup_imgui popup( 50, default_text );
+        popup.set_description( prefix + " " + _( "(To delete, clear the text and confirm)" ) );
+        popup.set_identifier( "graffiti" );
+        message = popup.query();
+        cancelled = popup.cancelled();
+    }
+    if( cancelled ) {
         return std::nullopt;
     }
 
@@ -4468,11 +4679,20 @@ std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_m
     if( get_map().has_nearby_fire( p->pos_bub() ) ) {
         heat_solid_items( p, it, p->pos_bub() );
         return 0;
-    } else if( p->has_active_bionic( bio_tools ) && p->get_power_level() > 10_kJ &&
-               query_yn( _( "There is no fire around; use your integrated toolset instead?" ) ) ) {
-        if( heat_solid_items( p, it, p->pos_bub() ) ) {
-            p->mod_power_level( -10_kJ );
-            return 0;
+    } else if( p->has_active_bionic( bio_tools ) && p->get_power_level() > 10_kJ ) {
+        const std::string prompt_msg =
+            _( "There is no fire around; use your integrated toolset instead?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse::heat_food_bionic", prompt_msg );
+        if( ans ? *ans : query_yn( prompt_msg ) ) {
+            if( heat_solid_items( p, it, p->pos_bub() ) ) {
+                p->mod_power_level( -10_kJ );
+                return 0;
+            }
+        } else {
+            p->add_msg_if_player( m_info,
+                                  _( "You need to be next to a fire to heat something up with the %s." ),
+                                  it->tname() );
         }
     } else {
         p->add_msg_if_player( m_info,
@@ -4507,7 +4727,8 @@ std::optional<int> iuse::hotplate_atomic( Character *p, item *it, const tripoint
     if( p->cant_do_mounted() ) {
         return std::nullopt;
     }
-    if( it->typeId() == itype_atomic_coffeepot || it->typeId() == itype_afs_atompot || it->typeId() == itype_fcl_atomic_coffeemaker || it->typeId() == itype_fcl_atompot ) {
+    if( it->typeId() == itype_atomic_coffeepot || it->typeId() == itype_afs_atompot ||
+        it->typeId() == itype_fcl_atomic_coffeemaker || it->typeId() == itype_fcl_atompot ) {
         heat_solid_items( p, it, p->pos_bub() );
     }
 
@@ -4904,9 +5125,14 @@ std::optional<int> iuse::bell( Character *p, item *it, const tripoint_bub_ms & )
 
 std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ||
-        query_yn( _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
-                  colorize( it->tname(), it->color_in_inventory() ) ) ) {
+    if( p->is_npc() ) {
+        return 1; //This eats the seed object.
+    }
+    const std::string prompt_msg = string_format(
+                                       _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
+                                       colorize( it->tname(), it->color_in_inventory() ) );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( "iuse::seed_eat", prompt_msg );
+    if( ans ? *ans : query_yn( prompt_msg ) ) {
         return 1; //This eats the seed object.
     }
     return std::nullopt;
@@ -4927,6 +5153,11 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
     bool isComputer = !it->has_flag( flag_MAGICAL );
     int choice = 0;
 
+    const std::vector<std::string> rc_opts = {
+        _( "Prepare IFF protocol override" ),
+        _( "Set friendly robots to passive mode" ),
+        _( "Set friendly robots to combat mode" )
+    };
     if( isComputer ) {
         if( !it->ammo_sufficient( p ) ) {
             p->add_msg_if_player( _( "The %s's batteries are dead." ), it->tname() );
@@ -4957,35 +5188,45 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             return std::nullopt;
         }
 
-        choice = uilist( _( "Welcome to hackPRO!" ), {
-            _( "Prepare IFF protocol override" ),
-            _( "Set friendly robots to passive mode" ),
-            _( "Set friendly robots to combat mode" )
-        } );
+        const std::string title = _( "Welcome to hackPRO!" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "iff_override", rc_opts[0], true },
+                { 1, "passive", rc_opts[1], true },
+                { 2, "combat", rc_opts[2], true },
+            };
+            choice = ccb::core::try_headless_choose(
+                         "iuse::robotcontrol_computer", title, options, true ).value_or( UILIST_CANCEL );
+        } else {
+            choice = uilist( title, rc_opts );
+        }
     } else {
         if( !it->ammo_sufficient( p ) ) {
             p->add_msg_if_player( _( "The %s lacks charge to function." ), it->tname() );
             return std::nullopt;
         }
-        choice = uilist( _( "You prepare to manipulate nearby robots!" ), {
-            _( "Prepare IFF protocol override" ),
-            _( "Set friendly robots to passive mode" ),
-            _( "Set friendly robots to combat mode" )
-        } );
+        const std::string title = _( "You prepare to manipulate nearby robots!" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "iff_override", rc_opts[0], true },
+                { 1, "passive", rc_opts[1], true },
+                { 2, "combat", rc_opts[2], true },
+            };
+            choice = ccb::core::try_headless_choose(
+                         "iuse::robotcontrol_magic", title, options, true ).value_or( UILIST_CANCEL );
+        } else {
+            choice = uilist( title, rc_opts );
+        }
     }
     switch( choice ) {
         case 0: { // attempt to make a robot friendly
-            uilist pick_robot;
-            pick_robot.text = _( "Choose an endpoint to hack." );
             // Build a list of all unfriendly robots in range.
             // TODO: change into vector<Creature*>
             std::vector< shared_ptr_fast< monster> > mons;
             std::vector< tripoint_bub_ms > locations;
-            int entry_num = 0;
             for( const monster &candidate : g->all_monsters() ) {
                 if( robotcontrol_can_target( *p, candidate ) ) {
                     mons.push_back( g->shared_from( candidate ) );
-                    pick_robot.addentry( entry_num++, true, MENU_AUTOASSIGN, candidate.name() );
                     tripoint_bub_ms seen_loc;
                     // Show locations of seen robots, center on player if robot is not seen
                     if( p->sees( here, candidate ) ) {
@@ -5000,21 +5241,41 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
                 p->add_msg_if_player( m_info, _( "No enemy robots in range." ) );
                 return 1;
             }
-            pointmenu_cb callback( locations );
-            pick_robot.callback = &callback;
-            pick_robot.query();
-            if( pick_robot.ret < 0 || static_cast<size_t>( pick_robot.ret ) >= mons.size() ) {
+            int picked_idx = UILIST_CANCEL;
+            const std::string pick_title = _( "Choose an endpoint to hack." );
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( mons.size() );
+                for( size_t i = 0; i < mons.size(); ++i ) {
+                    options.push_back( { static_cast<int>( i ), std::to_string( i ), mons[i]->name(), true } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iuse::robotcontrol_pick_robot", pick_title, options, true ) ) {
+                    picked_idx = *chosen;
+                }
+            } else {
+                uilist pick_robot;
+                pick_robot.text = pick_title;
+                for( size_t i = 0; i < mons.size(); ++i ) {
+                    pick_robot.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, mons[i]->name() );
+                }
+                pointmenu_cb callback( locations );
+                pick_robot.callback = &callback;
+                pick_robot.query();
+                picked_idx = pick_robot.ret;
+            }
+            if( picked_idx < 0 || static_cast<size_t>( picked_idx ) >= mons.size() ) {
                 p->add_msg_if_player( m_info, _( "Never mind" ) );
                 return 1;
             }
-            const size_t mondex = pick_robot.ret;
+            const size_t mondex = picked_idx;
             shared_ptr_fast< monster > z = mons[mondex];
             p->add_msg_if_player( _( "You start reprogramming the %s into an ally." ), z->name() );
 
             /** @EFFECT_INT speeds up hacking preparation */
             /** @EFFECT_COMPUTER speeds up hacking preparation */
             const time_duration move_cost = time_duration::from_moves<int>( std::max( 100,
-                                            1000 - static_cast<int>( p->get_int() * 10 - p->get_skill_level( skill_computer ) * 10 ) ) );
+                1000 - static_cast<int>( p->get_int() * 10 - p->get_skill_level( skill_computer ) * 10 ) ) );
             const int monster_temp_id = get_creature_tracker().temporary_id( *z );
             p->assign_activity( robot_control_activity_actor( move_cost, monster_temp_id ) );
 
@@ -5132,19 +5393,24 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         if( a ) {
             if( edevice_selection ) {
                 drop_locations edevices = game_menus::inv::edevice_select( *p, used_edevice, true, false, true,
-                                          efile_action::EF_READ );
+                    efile_action::EF_READ );
                 if( edevices.empty() ) {
                     return;
                 }
                 edevice = edevices.front().first;
             }
             const drop_locations &efiles = game_menus::inv::efile_select( *p, edevice, {},
-                                           efile_action::EF_READ, false );
+                efile_action::EF_READ, false );
             if( !efiles.empty() ) {
                 item_location current_efile = efiles.back().first;
                 a->use( current_efile );
             } else {
-                popup( _( "This device has no files!" ) );
+                const std::string msg = _( "This device has no files!" );
+                if( !ccb::core::try_headless_notify_popup( "iuse::manage_efiles_empty", msg ) ) {
+                    popup( msg );
+                } else {
+                    add_msg( m_info, msg );
+                }
             }
         } else {
             debugmsg( "NPC attempted to read e-file; not yet supported" );
@@ -5165,36 +5431,67 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         }
     };
 
-    uilist amenu;
-
     enum {
         efd_invalid, efd_browse, efd_read_this, efd_read_external, efd_move_off_this, efd_move_onto_this, efd_combo_bm, efd_copy_onto_this, efd_copy_from_this, efd_wipe, efd_read_all_map_caches
     };
 
-    amenu.text = _( "Select operation:" );
-    amenu.addentry( efd_combo_bm, true, 'a', _( "Browse + move files from all devices" ) );
-    amenu.addentry( efd_browse, true, 'b', _( "Browse devices" ) );
+    struct efile_menu_opt {
+        int retval;
+        bool enabled;
+        int hotkey;
+        std::string label;
+    };
+    std::vector<efile_menu_opt> menu_opts = {
+        { efd_combo_bm, true, 'a', _( "Browse + move files from all devices" ) },
+        { efd_browse, true, 'b', _( "Browse devices" ) },
+    };
     if( used_edevice->is_browsed() ) {
         const std::vector<item *> device_efiles = used_edevice->efiles();
         const bool has_files = !device_efiles.empty();
-        amenu.addentry( efd_read_this, has_files, 'r', _( "Read files on this device" ) );
-        amenu.addentry( efd_read_external, true, 'e', _( "Read files on external devices" ) );
-        amenu.addentry( efd_move_onto_this, true, 'm', _( "Move files onto this device" ) );
-        amenu.addentry( efd_copy_onto_this, true, 'c', _( "Copy files onto this device" ) );
-        amenu.addentry( efd_move_off_this, has_files, 'o', _( "Move files off of this device" ) );
-        amenu.addentry( efd_copy_from_this, has_files, 'f', _( "Copy files off of this device" ) );
+        menu_opts.push_back( { efd_read_this, has_files, 'r', _( "Read files on this device" ) } );
+        menu_opts.push_back( { efd_read_external, true, 'e', _( "Read files on external devices" ) } );
+        menu_opts.push_back( { efd_move_onto_this, true, 'm', _( "Move files onto this device" ) } );
+        menu_opts.push_back( { efd_copy_onto_this, true, 'c', _( "Copy files onto this device" ) } );
+        menu_opts.push_back( { efd_move_off_this, has_files, 'o', _( "Move files off of this device" ) } );
+        menu_opts.push_back( { efd_copy_from_this, has_files, 'f', _( "Copy files off of this device" ) } );
         const int unread_map_caches = std::count_if( device_efiles.begin(),
-                                      device_efiles.end(),
+            device_efiles.end(),
         []( const item * efile ) {
             return efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read";
         } );
-        amenu.addentry( efd_read_all_map_caches, unread_map_caches > 0, 'p',
-                        string_format( _( "Process all map caches on this device (%d)" ), unread_map_caches ) );
-        amenu.addentry( efd_wipe, true, 'W', _( "Wipe files from devices" ) );
+        menu_opts.push_back( {
+            efd_read_all_map_caches, unread_map_caches > 0, 'p',
+            string_format( _( "Process all map caches on this device (%d)" ), unread_map_caches )
+        } );
+        menu_opts.push_back( { efd_wipe, true, 'W', _( "Wipe files from devices" ) } );
     }
 
-    amenu.query();
-    const int choice = amenu.ret;
+    int choice = UILIST_CANCEL;
+    const std::string menu_title = _( "Select operation:" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( menu_opts.size() );
+        for( const efile_menu_opt &opt : menu_opts ) {
+            options.push_back( { opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::manage_efiles", menu_title, options, true ) ) {
+            for( const efile_menu_opt &opt : menu_opts ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    choice = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist amenu;
+        amenu.text = menu_title;
+        for( const efile_menu_opt &opt : menu_opts ) {
+            amenu.addentry( opt.retval, opt.enabled, opt.hotkey, opt.label );
+        }
+        amenu.query();
+        choice = amenu.ret;
+    }
 
     efile_action new_action = efile_action::EF_INVALID;
     efile_combo new_combo = efile_combo::COMBO_NONE;
@@ -5243,7 +5540,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
 
     //gets nearby storage devices
     const drop_locations &processed_devices = game_menus::inv::edevice_select( *p, used_edevice,
-            not_browsing, auto_include_used_device, false, new_action );
+        not_browsing, auto_include_used_device, false, new_action );
     if( processed_devices.empty() ) {
         return std::nullopt;
     }
@@ -5260,7 +5557,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     item_location external_transfer_edevice;
     if( not_browsing ) {
         drop_locations efiles = game_menus::inv::efile_select( *p, used_edevice, processed_edevices_locs,
-                                new_action, efile_activity_actor::efile_action_is_from( new_action ) );
+            new_action, efile_activity_actor::efile_action_is_from( new_action ) );
         if( efiles.empty() ) {
             return std::nullopt;
         }
@@ -5419,7 +5716,7 @@ static std::string format_object_pair( const std::pair<std::string, int> &pair,
 static std::string format_object_pair_article( const std::pair<std::string, int> &pair )
 {
     return format_object_pair( pair, pgettext( "Article 'a', replace it with empty "
-                               "string if it is not used in language", "a " ) );
+                                               "string if it is not used in language", "a " ) );
 }
 static std::string format_object_pair_no_article( const std::pair<std::string, int> &pair )
 {
@@ -5497,13 +5794,13 @@ static std::string effects_description_for_creature( Creature *const creature, s
         float pain = creature->get_pain() / 10.f;
         if( pain > 3 ) {
             figure_effects += pronoun_gender + pgettext( "Someone",
-                              " is writhing in <color_red>pain</color>.  " );
+                " is writhing in <color_red>pain</color>.  " );
         }
         if( creature->has_effect( effect_riding ) ) {
             pose = _( "rides" );
             monster *const mon = get_creature_tracker().creature_at<monster>( creature->pos_bub(), false );
             figure_effects += pronoun_gender + string_format( _( " is riding %s.  " ),
-                              colorize( mon->name(), c_light_blue ) );
+                colorize( mon->name(), c_light_blue ) );
         }
         if( creature->has_effect( effect_glowy_led ) ) {
             figure_effects += _( "A bionic LED is <color_yellow>glowing</color> softly.  " );
@@ -5558,14 +5855,14 @@ static object_names_collection enumerate_objects_around_point( const tripoint_bu
                                          min_visible_volume;
 
         std::string furn_desc = colorized_feature_description_at( point_around_figure, item_found,
-                                volume_to_search );
+            volume_to_search );
 
         const item item = get_top_item_at_point( point_around_figure, volume_to_search );
 
         const optional_vpart_position veh_part_pos = here.veh_at( point_around_figure );
         std::string unusual_ter_desc = colorized_ter_name_flags_at( point_around_figure,
-                                       camera_ter_whitelist_flags,
-                                       camera_ter_whitelist_types );
+            camera_ter_whitelist_flags,
+            camera_ter_whitelist_types );
         std::string ter_desc = colorized_ter_name_flags_at( point_around_figure );
 
         const std::string trap_name = colorized_trap_name_at( point_around_figure );
@@ -5595,7 +5892,7 @@ static object_names_collection enumerate_objects_around_point( const tripoint_bu
                 // point is center
                 //~ %1$s: vehicle part name, %2$s: vehicle name
                 description_part_on_figure = string_format( pgettext( "vehicle part", "%1$s from %2$s" ),
-                                             veh_part_pos.part_displayed()->part().name(), veh_name );
+                    veh_part_pos.part_displayed()->part().name(), veh_name );
                 if( ret_obj.vehicles.find( veh_name ) != ret_obj.vehicles.end() &&
                     local_vehicles_recorded.find( veh_hash ) != local_vehicles_recorded.end() ) {
                     // remove vehicle name only if we previously added THIS vehicle name (in case of same name)
@@ -5613,7 +5910,7 @@ static object_names_collection enumerate_objects_around_point( const tripoint_bu
             if( point == point_around_figure && create_figure_desc ) {
                 //~ %1$s: terrain description, %2$s: item name
                 description_terrain_on_figure = string_format( pgettext( "terrain and item", "%1$s with a %2$s" ),
-                                                ter_desc, item_name );
+                    ter_desc, item_name );
             } else {
                 ret_obj.items[ item_name ] ++;
             }
@@ -5669,7 +5966,7 @@ static object_names_collection enumerate_objects_around_point( const tripoint_bu
             // store objects to description_figures_status
             std::string objects_text = enumerate_as_string( objects_combined_desc );
             ret_obj.obj_nearby_text = string_format( n_gettext( "Nearby is %s.", "Nearby are %s.",
-                                      objects_combined_num ), objects_text );
+                objects_combined_num ), objects_text );
         }
     }
     return ret_obj;
@@ -5766,8 +6063,8 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
             description_figures_appearance[ figure_name ] = figure_appearance;
 
             object_names_collection obj_collection = enumerate_objects_around_point( current, 1, aim_point, 2,
-                    camera_pos, min_visible_volume, true,
-                    ignored_points, vehicles_recorded );
+                camera_pos, min_visible_volume, true,
+                ignored_points, vehicles_recorded );
             std::string figure_text = pose + obj_collection.figure_text;
 
             if( !figure_effects.empty() ) {
@@ -5787,14 +6084,14 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
 
     // scan for everything NOT near critters
     object_names_collection obj_coll = enumerate_objects_around_point( aim_point, 2, aim_point, 2,
-                                       camera_pos, min_visible_volume, false,
-                                       ignored_points, vehicles_recorded );
+        camera_pos, min_visible_volume, false,
+        ignored_points, vehicles_recorded );
 
     std::string photo_text = _( "This is a photo of " );
 
     bool found_item_aim_point;
     std::string furn_desc = colorized_feature_description_at( aim_point, found_item_aim_point,
-                            0_ml );
+        0_ml );
     const item item = get_top_item_at_point( aim_point, 0_ml );
     const std::string trap_name = colorized_trap_name_at( aim_point );
     std::string ter_name = colorized_ter_name_flags_at( aim_point, {}, {} );
@@ -5812,7 +6109,7 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
 
     if( !description_figures_status.empty() ) {
         std::string names = enumerate_as_string( description_figures_status.begin(),
-                            description_figures_status.end(),
+            description_figures_status.end(),
         []( const std::pair<std::string, std::string> &it ) {
             return colorize( it.first, c_light_blue );
         } );
@@ -5841,7 +6138,7 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
             item_name = trap_name + item_name + field_desc;
             photo.name = item_name;
             photo_text += item_name + ". " + string_format( _( "It lies on the %s." ),
-                          ter_name );
+                ter_name );
             map_deincrement_or_erase( obj_coll.items, item_name );
         }
         if( found_furniture_aim_point && !furn_aim->description.empty() ) {
@@ -5873,30 +6170,30 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
 
     if( !obj_coll.items.empty() ) {
         std::string obj_list = enumerate_as_string( obj_coll.items.begin(), obj_coll.items.end(),
-                               format_object_pair_article );
+            format_object_pair_article );
         photo_text += "\n\n" + string_format( n_gettext( "There is something lying on the ground: %s.",
-                                              "There are some things lying on the ground: %s.", num_of( obj_coll.items ) ),
+            "There are some things lying on the ground: %s.", num_of( obj_coll.items ) ),
                                               obj_list );
     }
     if( !obj_coll.furniture.empty() ) {
         std::string obj_list = enumerate_as_string( obj_coll.furniture.begin(), obj_coll.furniture.end(),
-                               format_object_pair_article );
+            format_object_pair_article );
         photo_text += "\n\n" + string_format( n_gettext( "Something is visible in the background: %s.",
-                                              "Some objects are visible in the background: %s.", num_of( obj_coll.furniture ) ),
+            "Some objects are visible in the background: %s.", num_of( obj_coll.furniture ) ),
                                               obj_list );
     }
     if( !obj_coll.vehicles.empty() ) {
         std::string obj_list = enumerate_as_string( obj_coll.vehicles.begin(), obj_coll.vehicles.end(),
-                               format_object_pair_no_article );
+            format_object_pair_no_article );
         photo_text += "\n\n" + string_format( n_gettext( "There is %s parked in the background.",
-                                              "There are %s parked in the background.", num_of( obj_coll.vehicles ) ),
+            "There are %s parked in the background.", num_of( obj_coll.vehicles ) ),
                                               obj_list );
     }
     if( !obj_coll.terrain.empty() ) {
         std::string obj_list = enumerate_as_string( obj_coll.terrain.begin(), obj_coll.terrain.end(),
-                               format_object_pair_article );
+            format_object_pair_article );
         photo_text += "\n\n" + string_format( n_gettext( "There is %s in the background.",
-                                              "There are %s in the background.", num_of( obj_coll.terrain ) ),
+            "There are %s in the background.", num_of( obj_coll.terrain ) ),
                                               obj_list );
     }
 
@@ -5904,7 +6201,7 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
     const oter_id &cur_ter = overmap_buffer.ter( omp );
     om_vision_level vision = overmap_buffer.seen( omp );
     std::string overmap_desc = string_format( _( "In the background you can see a %s." ),
-                               colorize( cur_ter->get_name( vision ), cur_ter->get_color( vision ) ) );
+        colorize( cur_ter->get_name( vision ), cur_ter->get_color( vision ) ) );
     if( outside_tiles_num == total_tiles_num ) {
         photo_text += _( "\n\nThis photo was taken <color_dark_gray>outside</color>." );
     } else if( outside_tiles_num == 0 ) {
@@ -5932,7 +6229,7 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
             photo_text += _( "It is day. " );
         }
         photo_text += string_format( _( "The weather is %s." ), colorize( get_weather().weather_id->name,
-                                     get_weather().weather_id->color ) );
+            get_weather().weather_id->color ) );
     }
 
     for( const auto &figure : description_figures_appearance ) {
@@ -6035,9 +6332,7 @@ static bool show_photo_selection( Character &p, item &it, const std::string &var
         return false;
     }
 
-    uilist pmenu;
-    pmenu.text = _( "Photos saved on camera:" );
-
+    std::vector<std::string> menu_labels;
     std::vector<std::string> descriptions;
     std::vector<item::extended_photo_def> extended_photos;
 
@@ -6055,7 +6350,6 @@ static bool show_photo_selection( Character &p, item &it, const std::string &var
         debugmsg( "Error migrating old photo format: %s", e.c_str() );
     }
 
-    int k = 0;
     for( const item::extended_photo_def &extended_photo : extended_photos ) {
         std::string menu_str = extended_photo.name;
 
@@ -6066,8 +6360,31 @@ static bool show_photo_selection( Character &p, item &it, const std::string &var
 
         descriptions.push_back( extended_photo.description );
         menu_str += " [" + photo_quality_name( extended_photo.quality ) + "]";
+        menu_labels.push_back( std::move( menu_str ) );
+    }
 
-        pmenu.addentry( k++, true, -1, menu_str.c_str() );
+    const std::string menu_title = _( "Photos saved on camera:" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( menu_labels.size() );
+        for( size_t i = 0; i < menu_labels.size(); ++i ) {
+            options.push_back( { static_cast<int>( i ), std::to_string( i ), menu_labels[i], true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::show_photo_selection", menu_title, options, true ) ) {
+            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < descriptions.size() ) {
+                const std::string &desc = descriptions[*chosen];
+                ccb::core::try_headless_notify_popup( "iuse::show_photo_selection_desc", desc );
+                add_msg( m_info, "%s", desc );
+            }
+        }
+        return true;
+    }
+
+    uilist pmenu;
+    pmenu.text = menu_title;
+    for( size_t i = 0; i < menu_labels.size(); ++i ) {
+        pmenu.addentry( static_cast<int>( i ), true, -1, menu_labels[i].c_str() );
     }
 
     int choice;
@@ -6101,17 +6418,30 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
     //find photo gallery file, add if doesn't exist
     item *edevice_photos = it->get_photo_gallery();
 
-    uilist amenu;
-    amenu.text = _( "What to do with camera?" );
-    amenu.addentry( c_shot, true, 't', _( "Take a photo" ) );
-    if( edevice_photos == nullptr ) {
-        amenu.addentry( c_view, false, 'v', _( "No photos in memory" ) );
+    int choice = UILIST_CANCEL;
+    const std::string cam_title = _( "What to do with camera?" );
+    const bool has_photos = edevice_photos != nullptr;
+    const std::string view_label = has_photos ? _( "View photos" ) : _( "No photos in memory" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { c_shot, "take_photo", _( "Take a photo" ), true },
+            { c_view, "view_photos", view_label, has_photos },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::camera", cam_title, options, true ) ) {
+            if( *chosen == c_shot || ( *chosen == c_view && has_photos ) ) {
+                choice = *chosen;
+            }
+        }
     } else {
-        amenu.addentry( c_view, true, 'v', _( "View photos" ) );
-    }
+        uilist amenu;
+        amenu.text = cam_title;
+        amenu.addentry( c_shot, true, 't', _( "Take a photo" ) );
+        amenu.addentry( c_view, has_photos, 'v', view_label );
 
-    amenu.query();
-    const int choice = amenu.ret;
+        amenu.query();
+        choice = amenu.ret;
+    }
 
     if( choice < 0 ) {
         return std::nullopt;
@@ -6225,7 +6555,7 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
                 std::vector<monster *> monster_vec;
                 std::vector<Character *> character_vec;
                 item::extended_photo_def photo = photo_def_for_camera_point( trajectory_point, p->pos_bub(),
-                                                 monster_vec, character_vec );
+                    monster_vec, character_vec );
                 photo.quality = photo_quality;
 
                 try {
@@ -6288,12 +6618,25 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
 {
     enum { c_photos, c_monsters };
 
-    uilist amenu;
-    amenu.text = _( "View which photos?" );
-    amenu.addentry( c_photos, true, 'g', _( "General" ) );
-    amenu.addentry( c_monsters, true, 'm', _( "Monsters" ) );
-    amenu.query();
-    const int choice = amenu.ret;
+    int choice = UILIST_CANCEL;
+    const std::string view_title = _( "View which photos?" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { c_photos, "general", _( "General" ), true },
+            { c_monsters, "monsters", _( "Monsters" ), true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::view_photos", view_title, options, true ) ) {
+            choice = *chosen;
+        }
+    } else {
+        uilist amenu;
+        amenu.text = view_title;
+        amenu.addentry( c_photos, true, 'g', _( "General" ) );
+        amenu.addentry( c_monsters, true, 'm', _( "Monsters" ) );
+        amenu.query();
+        choice = amenu.ret;
+    }
 
     if( c_photos == choice ) {
         show_photo_selection( *p, *it, "CAMERA_EXTENDED_PHOTOS" );
@@ -6303,16 +6646,13 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
             p->add_msg_if_player( _( "You can't see the camera screen, you're blind." ) );
             return 0;
         }
-        uilist pmenu;
-
-        pmenu.text = _( "Your collection of monsters:" );
 
         std::vector<mtype_id> monster_photos;
+        std::vector<std::string> menu_labels;
         std::vector<std::string> descriptions;
 
         std::istringstream f_mon( it->get_var( "CAMERA_MONSTER_PHOTOS" ) );
         std::string s;
-        int k = 0;
         while( getline( f_mon, s, ',' ) ) {
 
             if( s.empty() ) {
@@ -6331,20 +6671,43 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
             const int quality = get_quality_from_string( s );
 
             menu_str += " [" + photo_quality_name( quality ) + "]";
-
-            pmenu.addentry( k++, true, -1, menu_str.c_str() );
+            menu_labels.push_back( std::move( menu_str ) );
         }
 
-        int choice;
+        const std::string mon_title = _( "Your collection of monsters:" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( menu_labels.size() );
+            for( size_t i = 0; i < menu_labels.size(); ++i ) {
+                options.push_back( { static_cast<int>( i ), std::to_string( i ), menu_labels[i], true } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iuse::view_monster_photos", mon_title, options, true ) ) {
+                if( *chosen >= 0 && static_cast<size_t>( *chosen ) < descriptions.size() ) {
+                    const std::string &desc = descriptions[*chosen];
+                    ccb::core::try_headless_notify_popup( "iuse::view_monster_photo_desc", desc );
+                    add_msg( m_info, "%s", desc );
+                }
+            }
+            return std::nullopt;
+        }
+
+        uilist pmenu;
+        pmenu.text = mon_title;
+        for( size_t i = 0; i < menu_labels.size(); ++i ) {
+            pmenu.addentry( static_cast<int>( i ), true, -1, menu_labels[i].c_str() );
+        }
+
+        int mon_choice;
         do {
             pmenu.query();
-            choice = pmenu.ret;
+            mon_choice = pmenu.ret;
 
-            if( choice < 0 ) {
+            if( mon_choice < 0 ) {
                 break;
             }
 
-            popup( "%s", descriptions[choice].c_str() );
+            popup( "%s", descriptions[mon_choice].c_str() );
 
         } while( true );
         return std::nullopt;
@@ -6356,12 +6719,25 @@ std::optional<int> iuse::view_recipes( Character *p, item *it, const tripoint_bu
 {
     p->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
 
+    const std::string rec_title = _( "Recipe list:" );
+    const std::set<recipe_id> &saved = it->get_saved_recipes();
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( saved.size() );
+        int idx = 0;
+        for( const recipe_id &rid : saved ) {
+            options.push_back( { idx++, rid.str(), rid->result_name( /* decorated = */ true ), true } );
+        }
+        ccb::core::try_headless_choose( "iuse::view_recipes", rec_title, options, true );
+        return std::nullopt;
+    }
+
     uilist rmenu;
-    for( const recipe_id &rid : it->get_saved_recipes() ) {
+    for( const recipe_id &rid : saved ) {
         rmenu.addentry( 0, true, 0, rid->result_name( /* decorated = */ true ) );
     }
 
-    rmenu.text = _( "Recipe list:" );
+    rmenu.text = rec_title;
     rmenu.query();
     return std::nullopt;
 }
@@ -6505,7 +6881,7 @@ std::optional<int> iuse::foodperson( Character *p, item *it, const tripoint_bub_
     }
 
     time_duration shift = time_duration::from_turns( it->magazine_current()->ammo_remaining( ) *
-                          it->type->tool->turns_per_charge );
+        it->type->tool->turns_per_charge );
 
     if( !it->activation_success() ) {
         p->add_msg_if_player( m_info, _( "Your HUD of your %s remains dark." ),
@@ -6524,14 +6900,19 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
     item *bomb_it = it->get_item_with( []( const item & c ) {
         return c.has_flag( flag_RADIOCARITEM );
     } );
-    if( bomb_it == nullptr ) {
-        choice = uilist( _( "Using RC car:" ), {
-            _( "Turn on" ), _( "Put a bomb to car" )
-        } );
+    const std::string title = _( "Using RC car:" );
+    const std::string second_opt = bomb_it == nullptr ? _( "Put a bomb to car" ) : bomb_it->tname();
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "turn_on", _( "Turn on" ), true },
+            { 1, bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::radiocar", title, options, true ) ) {
+            choice = *chosen;
+        }
     } else {
-        choice = uilist( _( "Using RC car:" ), {
-            _( "Turn on" ), bomb_it->tname()
-        } );
+        choice = uilist( title, { _( "Turn on" ), second_opt } );
     }
     if( choice < 0 ) {
         return std::nullopt;
@@ -6693,10 +7074,22 @@ int iuse::query_radiocontrol( const item &controller )
         car_action = _( "Stop controlling RC car" );
     }
 
-    return uilist( _( "What to do with the radio control?" ), {
+    const std::string title = _( "What to do with the radio control?" );
+    const std::vector<std::string> rc_opts = {
         car_action,
         _( "Press red button" ), _( "Press blue button" ), _( "Press green button" )
-    } );
+    };
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, controller.active ? "stop_car" : "control_car", rc_opts[0], true },
+            { 1, "red_button", rc_opts[1], true },
+            { 2, "blue_button", rc_opts[2], true },
+            { 3, "green_button", rc_opts[3], true },
+        };
+        return ccb::core::try_headless_choose(
+                   "iuse::radiocontrol", title, options, true ).value_or( UILIST_CANCEL );
+    }
+    return uilist( title, rc_opts );
 
 }
 
@@ -6907,8 +7300,13 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
         return std::nullopt;
     }
 
-    uilist menu;
-    menu.text = _( "Welcome to the RobotChef3000.  Choose option:" );
+    struct cooker_opt {
+        int retval;
+        bool enabled;
+        int hotkey;
+        std::string label;
+    };
+    std::vector<cooker_opt> cooker_opts;
 
     item *dish_it = it->get_item_with(
     []( const item & it ) {
@@ -6916,14 +7314,14 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
     } );
 
     if( it->active ) {
-        menu.addentry( mc_stop, true, 's', _( "Stop cooking" ) );
+        cooker_opts.push_back( { mc_stop, true, 's', _( "Stop cooking" ) } );
     } else {
         if( dish_it == nullptr ) {
             if( it->ammo_remaining_linked( here, p ) < charges_to_start ) {
                 p->add_msg_if_player( _( "Batteries are low." ) );
                 return 0;
             }
-            menu.addentry( mc_start, true, 's', _( "Start cooking" ) );
+            cooker_opts.push_back( { mc_start, true, 's', _( "Start cooking" ) } );
 
             /** @EFFECT_ELECTRONICS >3 allows multicooker upgrade */
 
@@ -6931,35 +7329,64 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
             if( p->get_skill_level( skill_electronics ) >= 4 && p->get_skill_level( skill_fabrication ) >= 4 ) {
                 const std::string upgr = it->get_var( "MULTI_COOK_UPGRADE" );
                 if( upgr.empty() ) {
-                    menu.addentry( mc_upgrade, true, 'u', _( "Upgrade multi-cooker" ) );
+                    cooker_opts.push_back( { mc_upgrade, true, 'u', _( "Upgrade multi-cooker" ) } );
                 } else {
                     if( upgr == "UPGRADE" ) {
-                        menu.addentry( mc_upgrade, false, 'u', _( "Multi-cooker already upgraded" ) );
+                        cooker_opts.push_back( { mc_upgrade, false, 'u', _( "Multi-cooker already upgraded" ) } );
                     } else {
-                        menu.addentry( mc_upgrade, false, 'u', _( "Multi-cooker unable to upgrade" ) );
+                        cooker_opts.push_back( { mc_upgrade, false, 'u', _( "Multi-cooker unable to upgrade" ) } );
                     }
                 }
             }
         } else {
             // Something other than a recipe item might be stored in the pocket.
             if( dish_it->typeId().str() == it->get_var( "DISH" ) ) {
-                menu.addentry( mc_take, true, 't', _( "Take out dish" ) );
+                cooker_opts.push_back( { mc_take, true, 't', _( "Take out dish" ) } );
             } else {
-                menu.addentry( mc_empty, true, 't',
-                               _( "Obstruction detected.  Please remove any items lodged in the multi-cooker." ) );
+                cooker_opts.push_back( {
+                    mc_empty, true, 't',
+                    _( "Obstruction detected.  Please remove any items lodged in the multi-cooker." )
+                } );
             }
         }
     }
 
-    menu.query();
-    int choice = menu.ret;
+    int choice = UILIST_CANCEL;
+    const std::string menu_title = _( "Welcome to the RobotChef3000.  Choose option:" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( cooker_opts.size() );
+        for( const cooker_opt &opt : cooker_opts ) {
+            options.push_back( { opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::multi_cooker", menu_title, options, true ) ) {
+            for( const cooker_opt &opt : cooker_opts ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    choice = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist menu;
+        menu.text = menu_title;
+        for( const cooker_opt &opt : cooker_opts ) {
+            menu.addentry( opt.retval, opt.enabled, opt.hotkey, opt.label );
+        }
+        menu.query();
+        choice = menu.ret;
+    }
 
     if( choice < 0 ) {
         return std::nullopt;
     }
 
     if( mc_stop == choice ) {
-        if( query_yn( _( "Really stop cooking?" ) ) ) {
+        const std::string stop_prompt = _( "Really stop cooking?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse::multi_cooker_stop", stop_prompt );
+        if( ans ? *ans : query_yn( stop_prompt ) ) {
             it->active = false;
             it->erase_var( "DISH" );
             it->erase_var( "COOKTIME" );
@@ -7008,9 +7435,12 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
     }
 
     if( mc_start == choice ) {
-        uilist dmenu;
-        dmenu.text = _( "Choose desired meal:" );
-
+        struct meal_opt {
+            int retval;
+            bool enabled;
+            std::string label;
+        };
+        std::vector<meal_opt> meal_opts;
         std::vector<const recipe *> dishes;
 
         temp_crafting_inventory crafting_inv = p->crafting_inventory();
@@ -7044,19 +7474,42 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
                     dishes.push_back( rec );
                     const bool can_make = rec->deduped_requirements().can_make_with_inventory(
                                               p, crafting_inv, rec->get_component_filter() );
-                    dmenu.addentry( counter++, can_make, -1, rec->result_name( /*decorated=*/true ) );
+                    meal_opts.push_back( { counter++, can_make, rec->result_name( /*decorated=*/true ) } );
                 }
             }
         }
 
-        dmenu.query();
+        int meal_choice = UILIST_CANCEL;
+        const std::string meal_title = _( "Choose desired meal:" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( meal_opts.size() );
+            for( size_t i = 0; i < meal_opts.size(); ++i ) {
+                options.push_back( {
+                    meal_opts[i].retval, dishes[i]->ident().str(), meal_opts[i].label, meal_opts[i].enabled
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iuse::multi_cooker_meal", meal_title, options, true ) ) {
+                if( *chosen >= 0 && static_cast<size_t>( *chosen ) < dishes.size() &&
+                    meal_opts[*chosen].enabled ) {
+                    meal_choice = *chosen;
+                }
+            }
+        } else {
+            uilist dmenu;
+            dmenu.text = meal_title;
+            for( const meal_opt &opt : meal_opts ) {
+                dmenu.addentry( opt.retval, opt.enabled, -1, opt.label );
+            }
+            dmenu.query();
+            meal_choice = dmenu.ret;
+        }
 
-        int choice = dmenu.ret;
-
-        if( choice < 0 ) {
+        if( meal_choice < 0 || static_cast<size_t>( meal_choice ) >= dishes.size() ) {
             return std::nullopt;
         } else {
-            const recipe *meal = dishes[choice];
+            const recipe *meal = dishes[meal_choice];
             int mealtime;
             if( it->get_var( "MULTI_COOK_UPGRADE" ) == "UPGRADE" ) {
                 mealtime = meal->time_to_craft_moves( *p, {}, recipe_time_flag::ignore_proficiencies );
@@ -7309,7 +7762,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         }
         const oter_id &cur_om_ter = overmap_buffer.ter( p->pos_abs_omt() );
         const int windpower = get_local_windpower( weather.windspeed + vehwindspeed, cur_om_ter,
-                              p->pos_abs(), weather.winddirection, g->is_sheltered( p->pos_bub() ) );
+            p->pos_abs(), weather.winddirection, g->is_sheltered( p->pos_bub() ) );
 
         p->add_msg_if_player( m_neutral, _( "Wind Speed: %.1f %s." ),
                               convert_velocity( windpower * 100, VU_WIND ),
@@ -7317,7 +7770,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         p->add_msg_if_player(
             m_neutral, _( "Feels Like: %s." ),
             print_temperature( player_local_temp + get_local_windchill( weatherPoint.temperature,
-                               weatherPoint.humidity, windpower ) ) );
+                    weatherPoint.humidity, windpower ) ) );
         std::string dirstring = get_dirstring( weather.winddirection );
         p->add_msg_if_player( m_neutral, _( "Wind Direction: From the %s." ), dirstring );
     }
@@ -7367,12 +7820,12 @@ std::optional<int> iuse::dbg_lux_meter( Character *p, item *, const tripoint_bub
 {
     map &here = get_map();
     const float incident_light = incident_sunlight( current_weather( here.get_abs( pos ) ),
-                                 calendar::turn );
+        calendar::turn );
     const float nat_light = g->natural_light_level( pos.z() );
     const float sunlight = sun_light_at( calendar::turn );
     const float sun_irrad = sun_irradiance( calendar::turn );
     const float incident_irrad = incident_sun_irradiance( current_weather( here.get_abs( pos ) ),
-                                 calendar::turn );
+        calendar::turn );
     p->add_msg_if_player( m_neutral,
                           _( "Incident light: %.1f\nNatural light: %.1f\nSunlight: %.1f\nSun irradiance: %.1f\nIncident irradiance %.1f" ),
                           incident_light, nat_light, sunlight, sun_irrad, incident_irrad );
@@ -7401,7 +7854,9 @@ std::optional<int> iuse::calories_intake_tracker( Character *p, item *it, const 
                                    p->as_avatar()->get_daily_ingested_kcal( false ),
                                    p->as_avatar()->get_daily_ingested_kcal( true ) ) );
         p->add_msg_if_player( m_neutral, msg );
-        popup( msg );
+        if( !ccb::core::try_headless_notify_popup( "iuse::calorie_check", msg ) ) {
+            popup( msg );
+        }
     }
     return 1;
 }
@@ -7414,7 +7869,7 @@ std::optional<int> iuse::directional_hologram( Character *p, item *it, const tri
         return std::nullopt;
     }
     const std::optional<tripoint_bub_ms> posp = choose_adjacent(
-                _( "Choose hologram direction." ) );
+            _( "Choose hologram direction." ) );
     if( !posp ) {
         return std::nullopt;
     }
@@ -7542,9 +7997,9 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             return mon_ptr != nullptr;
         };
         const std::string query = string_format( _( "Grab which creature to place in the %s?" ),
-                                  it->tname() );
+            it->tname() );
         const std::optional<tripoint_bub_ms> target_ = choose_adjacent_highlight( here, query,
-                _( "There is no creature nearby you can capture." ), adjacent_capturable, false );
+            _( "There is no creature nearby you can capture." ), adjacent_capturable, false );
         if( !target_ ) {
             p->add_msg_if_player( m_info, _( "You can't use a %s there." ), it->tname() );
             return std::nullopt;
@@ -7594,7 +8049,7 @@ heating_requirements heating_requirements_for_weight( const units::mass &frozen,
     units::volume volume = used_volume;
     // Retain one decimal place when dividing
     int ammo = divide_round_up( int ( 3 * divide_round_up( frozen, 12_gram ) + divide_round_up( nfrozen,
-                                      12_gram ) ), 10 );
+        12_gram ) ), 10 );
     int time = to_moves<int>( 25_seconds * ammo );
     return {volume, ammo, time};
 }
@@ -7614,8 +8069,8 @@ static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_sele
 {
     map &here = get_map();
     const std::optional<tripoint_bub_ms> pt = choose_adjacent_highlight( here,
-            _( "Select an appliance." ),
-            _( "There is no appliance nearby." ), ACTION_EXAMINE, false );
+        _( "Select an appliance." ),
+        _( "There is no appliance nearby." ), ACTION_EXAMINE, false );
     if( !pt ) {
         p->add_msg_if_player( m_info, _( "You haven't selected any appliance." ) );
         return std::nullopt;
@@ -7641,23 +8096,41 @@ static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_sele
                 p->add_msg_if_player( m_info, _( "The appliance doesn't have a proper heater." ) );
                 return std::nullopt;
             } else {
-                uilist app_menu;
-                app_menu.title = _( "Select a built-in heater." );
-                for( const auto &[n, i] : pseudo_tools ) {
-                    app_menu.addentry( n, available[n], MENU_AUTOASSIGN, i->nname( 1 ) );
-                }
                 const auto first_available = std::find( available.begin(), available.end(), true );
                 if( first_available == available.end() ) {
                     p->add_msg_if_player( m_info, _( "The appliance doesn't have enough power." ) );
                     return std::nullopt;
                 }
-                app_menu.selected = std::distance( available.begin(), first_available );
-                app_menu.query();
-                if( app_menu.ret < 0 || static_cast<size_t>( app_menu.ret ) >= pseudo_tools.size() ) {
+                int ret = UILIST_CANCEL;
+                const std::string title = _( "Select a built-in heater." );
+                if( ccb::core::has_active_ui_prompt_hook() ) {
+                    std::vector<ccb::core::ui_prompt_option> options;
+                    options.reserve( pseudo_tools.size() );
+                    for( const auto &[n, i] : pseudo_tools ) {
+                        options.push_back( { n, std::to_string( n ), i->nname( 1 ), available[n] } );
+                    }
+                    if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                            "iuse::mounted_heating", title, options, true ) ) {
+                        if( *chosen >= 0 && static_cast<size_t>( *chosen ) < pseudo_tools.size() &&
+                            available[*chosen] ) {
+                            ret = *chosen;
+                        }
+                    }
+                } else {
+                    uilist app_menu;
+                    app_menu.title = title;
+                    for( const auto &[n, i] : pseudo_tools ) {
+                        app_menu.addentry( n, available[n], MENU_AUTOASSIGN, i->nname( 1 ) );
+                    }
+                    app_menu.selected = std::distance( available.begin(), first_available );
+                    app_menu.query();
+                    ret = app_menu.ret;
+                }
+                if( ret < 0 || static_cast<size_t>( ret ) >= pseudo_tools.size() ) {
                     p->add_msg_if_player( m_info, _( "You haven't selected any heater." ) );
                     return std::nullopt;
                 } else {
-                    return std::make_pair( pt.value(), pseudo_tools[app_menu.ret] );
+                    return std::make_pair( pt.value(), pseudo_tools[ret] );
                 }
 
             }
@@ -7829,7 +8302,7 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
                 }
             }
             heating_requirements required = heating_requirements_for_weight( frozen_weight, not_frozen_weight,
-                                            used_volume );
+                used_volume );
             const std::string time = colorize( to_string( time_duration::from_moves( required.time ), true ),
                                                c_light_gray );
             auto to_string = []( int val ) -> std::string {
@@ -7840,11 +8313,11 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
                 return string_format( "%3d", val );
             };
             const std::string volume = string_join( display_stat( "", used_volume.value(),
-                                                    available_volume.value(),
-                                                    to_string ), "" );
+                available_volume.value(),
+                to_string ), "" );
             const std::string ammo = string_join( display_stat( "", required.ammo * heater_data.heating_effect,
-                                                  heater_data.available_heater,
-                                                  to_string ), "" );
+                heater_data.available_heater,
+                to_string ), "" );
             using stats = inventory_selector::stats;
             return inventory_selector::convert_stats_to_header_stats( stats{{
                     {{ _( "Container" ), volume }},
@@ -7859,7 +8332,12 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
         inv_s.set_title( _( "Heat menu" ) );
         inv_s.set_hint( _( "To heat x items, type a number before selecting." ) );
         if( inv_s.empty() ) {
-            popup( std::string( _( "You have nothing to heat." ) ), PF_GET_KEY );
+            const std::string msg = _( "You have nothing to heat." );
+            if( !ccb::core::try_headless_notify_popup( "iuse::heat_nothing", msg ) ) {
+                popup( msg, PF_GET_KEY );
+            } else {
+                p->add_msg_if_player( m_info, msg );
+            }
             return {};
         }
         to_heat = inv_s.execute();
@@ -7888,7 +8366,7 @@ static bool heat_items( Character *p, item *it, bool liquid_items, bool solid_it
     const bool multiple = it->has_pocket_type( pocket_type::CONTAINER );
     const units::volume available_volume = it->max_containable_volume();
     const drop_locations to_heat = query_heating_targets( *p, *it, heater_data, liquid_items,
-                                   solid_items );
+        solid_items );
     if( to_heat.empty() ) {
         return false;
     }
@@ -7913,7 +8391,7 @@ static bool heat_items( Character *p, item *it, bool liquid_items, bool solid_it
         }
     }
     heating_requirements required = heating_requirements_for_weight( frozen_weight, not_frozen_weight,
-                                    used_volume );
+        used_volume );
     if( multiple ? used_volume > available_volume : false ) {
         p->add_msg_if_player( _( "You need more space to contain these items." ) );
         return false;
@@ -8121,9 +8599,9 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             return string_format( "%3d", val );
         };
         const std::string water = string_join( display_stat( "", required.water, available_water,
-                                               to_string ), "" );
+            to_string ), "" );
         const std::string cleanser = string_join( display_stat( "", required.cleanser, available_cleanser,
-                                     to_string ), "" );
+            to_string ), "" );
         using stats = inventory_selector::stats;
         return inventory_selector::convert_stats_to_header_stats( stats{{
                 {{ _( "Water" ), water }},
@@ -8138,7 +8616,12 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
     inv_s.set_title( _( "Multiclean" ) );
     inv_s.set_hint( _( "To clean x items, type a number before selecting." ) );
     if( inv_s.empty() ) {
-        popup( std::string( _( "You have nothing to clean." ) ), PF_GET_KEY );
+        const std::string msg = _( "You have nothing to clean." );
+        if( !ccb::core::try_headless_notify_popup( "iuse::clean_nothing", msg ) ) {
+            popup( msg, PF_GET_KEY );
+        } else {
+            p->add_msg_if_player( m_info, msg );
+        }
         return std::nullopt;
     }
     const drop_locations to_clean = inv_s.execute();
@@ -8238,7 +8721,14 @@ std::optional<int> iuse::strong_antibiotic( Character *p, item *it, const tripoi
 static item *wield_before_use( Character *const p, item *const it, const std::string &msg )
 {
     if( !p->is_wielding( *it ) ) {
-        if( !p->is_armed() || query_yn( msg.c_str(), it->tname() ) ) {
+        bool proceed = !p->is_armed();
+        if( !proceed ) {
+            const std::string prompt_msg = string_format( msg.c_str(), it->tname() );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "iuse::wield_before_use", prompt_msg );
+            proceed = ans ? *ans : query_yn( prompt_msg );
+        }
+        if( proceed ) {
             if( !p->wield( *it ) ) {
                 // Will likely happen if it is too heavy, or the player is
                 // wielding something that can't be unwielded
@@ -8352,7 +8842,7 @@ std::optional<int> iuse::post_up( Character *p, item *it, const tripoint_bub_ms 
     };
 
     const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
-                here, _( "Post to which wall?" ), _( "There is no applicable wall nearby." ), f, false );
+            here, _( "Post to which wall?" ), _( "There is no applicable wall nearby." ), f, false );
     if( !pnt_ ) {
         return std::nullopt;
     }
@@ -8392,20 +8882,39 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     int winner_index = -1;
 
     auto assign_game_activity = [&play_time, &entertain_item, &entertain_players,
-                &winner_index]( Character * p ) {
+    &winner_index]( Character * p ) {
         tabletop_game_activity_actor tabletop_game_act( play_time, entertain_item, entertain_players,
-                winner_index );
+            winner_index );
         p->assign_activity( tabletop_game_act );
     };
 
     if( w_friends ) {
         const char *qstr = fcount > 1 ? _( "Play the %s with your friends?" ) :
                            _( "Play the %s with your friend?" );
-        std::string res = query_popup()
-                          .context( "FRIENDS_ME_CANCEL" )
-                          .message( qstr, it->tname() )
-                          .option( "FRIENDS" ).option( "ME" ).option( "CANCEL" )
-                          .query().action;
+        std::string res;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::string prompt_msg = string_format( qstr, it->tname() );
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "FRIENDS", _( "Friends" ), true },
+                { 1, "ME", _( "Me" ), true },
+                { 2, "CANCEL", _( "Cancel" ), true },
+            };
+            const int chosen = ccb::core::try_headless_choose(
+                                   "iuse::entertain_friends", prompt_msg, options, true ).value_or( 2 );
+            if( chosen == 0 ) {
+                res = "FRIENDS";
+            } else if( chosen == 1 ) {
+                res = "ME";
+            } else {
+                res = "CANCEL";
+            }
+        } else {
+            res = query_popup()
+                  .context( "FRIENDS_ME_CANCEL" )
+                  .message( qstr, it->tname() )
+                  .option( "FRIENDS" ).option( "ME" ).option( "CANCEL" )
+                  .query().action;
+        }
         if( res == "FRIENDS" ) {
             if( fcount > 1 ) {
                 add_msg( n_gettext( "You and your %d friend start playing.",
@@ -8430,7 +8939,10 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
         return 0;
     } // else, fall through to playing alone
 
-    if( query_yn( _( "Play a game with the %s?" ), it->tname() ) ) {
+    const std::string play_prompt = string_format( _( "Play a game with the %s?" ), it->tname() );
+    const std::optional<bool> play_ans = ccb::core::try_headless_confirm_yn(
+            "iuse::entertain_alone", play_prompt );
+    if( play_ans ? *play_ans : query_yn( play_prompt ) ) {
         p->add_msg_if_player( _( "You start playing." ) );
         assign_game_activity( p );
     } else {
@@ -8463,7 +8975,12 @@ std::optional<int> iuse::magic_8_ball( Character *p, item *it, const tripoint_bu
 std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( !it->ammo_sufficient( p ) ) {
-        popup( _( "The device doesn't have enough power to function!" ) );
+        const std::string msg = _( "The device doesn't have enough power to function!" );
+        if( !ccb::core::try_headless_notify_popup( "iuse::measure_resonance_no_power", msg ) ) {
+            popup( msg );
+        } else {
+            p->add_msg_if_player( m_info, msg );
+        }
         return std::nullopt;
     }
 
@@ -8498,21 +9015,50 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     }
 
     if( artifacts.empty() ) {
-        popup( _( "The device indicates none of the items on your person resonate with registered nether phenomena." ) );
+        const std::string msg =
+            _( "The device indicates none of the items on your person resonate with registered nether phenomena." );
+        if( !ccb::core::try_headless_notify_popup( "iuse::measure_resonance_none", msg ) ) {
+            popup( msg );
+        } else {
+            p->add_msg_if_player( m_info, msg );
+        }
         // Explicitly no cost for passive detection
         return std::nullopt;
     }
-    int choice = 0;
-    choice = uilist( _( "The device found these items have resonant properties.\nChoose one to scan." ),
-                     uile );
+    int choice = UILIST_CANCEL;
+    const std::string scan_title =
+        _( "The device found these items have resonant properties.\nChoose one to scan." );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( uile.size() );
+        for( size_t idx = 0; idx < uile.size(); ++idx ) {
+            options.push_back( { uile[idx].retval, std::to_string( idx ), uile[idx].txt, uile[idx].enabled } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::measure_resonance_select", scan_title, options, true ) ) {
+            choice = *chosen;
+        }
+    } else {
+        choice = uilist( scan_title, uile );
+    }
 
     if( choice < 0 || static_cast<size_t>( choice ) >= artifacts.size() ) {
         // Player exited menu. No cost, return early.
         return std::nullopt;
     }
 
-    popup( _( "Calculating." ) );
-    popup( _( "Calculating…" ) );
+    {
+        const std::string msg = _( "Calculating." );
+        if( !ccb::core::try_headless_notify_popup( "iuse::measure_resonance_calc_1", msg ) ) {
+            popup( msg );
+        }
+    }
+    {
+        const std::string msg = _( "Calculating…" );
+        if( !ccb::core::try_headless_notify_popup( "iuse::measure_resonance_calc_2", msg ) ) {
+            popup( msg );
+        }
+    }
     int actual_resonance = 0;
     // Add up the resonance of all the enchantments on the selected item to get the item's total resonance
     for( enchant_cache &this_ench : artifacts.at( choice ).get_item()->get_proc_enchantments() ) {
@@ -8523,7 +9069,15 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     int resonance_offset_high = 1.15 * actual_resonance;
     int detected_resonance = rng( resonance_offset_low, resonance_offset_high );
     // Different messages for different resonance levels? Dangerous resonance levels are in suffer::from_artifact_resonance
-    popup( _( "Detected resonance approximately equal to %i units." ), detected_resonance );
+    {
+        const std::string msg = string_format(
+                                    _( "Detected resonance approximately equal to %i units." ), detected_resonance );
+        if( !ccb::core::try_headless_notify_popup( "iuse::measure_resonance_result", msg ) ) {
+            popup( msg );
+        } else {
+            p->add_msg_if_player( m_info, msg );
+        }
+    }
 
     it->consume_tool_uses( 1, get_map(), p->pos_bub(), p );
     p->mod_moves( -to_moves<int>( 2_minutes ) );
@@ -8644,10 +9198,14 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
         return false;
     };
 
-    uilist menu;
-    menu.text = _( "Choose recipe to copy" );
-    menu.hilight_disabled = true;
-    menu.desc_enabled = true;
+    struct binder_opt {
+        bool enabled;
+        std::string label;
+        std::string pages_str;
+        std::string desc;
+    };
+    std::vector<binder_opt> binder_opts;
+    binder_opts.reserve( recipes.size() );
     for( const recipe *r : recipes ) {
         std::string desc;
         const int pages = bookbinder_copy_activity_actor::pages_for_recipe( *r );
@@ -8662,18 +9220,48 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
         } else if( !enough_writing_tool_charges( pages ) ) {
             desc = _( "Your writing tools do not have enough charges." );
         }
-        menu.addentry_col( -1, desc.empty(), std::nullopt, r->result_name(), pages_str, desc );
+        binder_opts.push_back( { desc.empty(), r->result_name(), pages_str, std::move( desc ) } );
     }
-    if( menu.entries.empty() ) {
+    if( binder_opts.empty() ) {
         p->add_msg_if_player( m_info, _( "You do not have any recipes you can copy." ) );
         return std::nullopt;
     }
-    menu.query();
-    if( menu.ret < 0 ) {
+    int selected_idx = UILIST_CANCEL;
+    const std::string copy_title = _( "Choose recipe to copy" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( binder_opts.size() );
+        for( size_t i = 0; i < binder_opts.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                recipes[i]->ident().str(),
+                binder_opts[i].label,
+                binder_opts[i].enabled
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::binder_add_recipe", copy_title, options, true ) ) {
+            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < recipes.size() &&
+                binder_opts[*chosen].enabled ) {
+                selected_idx = *chosen;
+            }
+        }
+    } else {
+        uilist menu;
+        menu.text = copy_title;
+        menu.hilight_disabled = true;
+        menu.desc_enabled = true;
+        for( const binder_opt &opt : binder_opts ) {
+            menu.addentry_col( -1, opt.enabled, std::nullopt, opt.label, opt.pages_str, opt.desc );
+        }
+        menu.query();
+        selected_idx = menu.ret;
+    }
+    if( selected_idx < 0 || static_cast<size_t>( selected_idx ) >= recipes.size() ) {
         return std::nullopt;
     }
 
-    bookbinder_copy_activity_actor act( item_location( *p, binder ), recipes[menu.ret]->ident() );
+    bookbinder_copy_activity_actor act( item_location( *p, binder ), recipes[selected_idx]->ident() );
     p->assign_activity( act );
 
     return std::nullopt;
@@ -8695,8 +9283,10 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
         return std::nullopt;
     }
 
-    uilist rmenu;
-    rmenu.text = _( "Manage recipes" );
+    std::vector<std::string> recipe_labels;
+    std::vector<std::string> recipe_pages;
+    recipe_labels.reserve( recipes.size() );
+    recipe_pages.reserve( recipes.size() );
 
     for( const recipe_id &new_recipe : recipes ) {
         std::string recipe_name = new_recipe->result_name();
@@ -8705,16 +9295,43 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
         }
 
         const int pages = bookbinder_copy_activity_actor::pages_for_recipe( *new_recipe );
-        rmenu.addentry_col( -1, true, ' ', recipe_name,
-                            string_format( n_gettext( "%1$d page", "%1$d pages", pages ), pages ) );
+        recipe_labels.push_back( std::move( recipe_name ) );
+        recipe_pages.push_back( string_format( n_gettext( "%1$d page", "%1$d pages", pages ), pages ) );
     }
 
-    rmenu.query();
-    if( rmenu.ret < 0 ) {
+    int selected_idx = UILIST_CANCEL;
+    const std::string manage_title = _( "Manage recipes" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( recipes.size() );
+        for( size_t i = 0; i < recipes.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ), recipes[i].str(), recipe_labels[i], true
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::binder_manage_recipe", manage_title, options, true ) ) {
+            selected_idx = *chosen;
+        }
+    } else {
+        uilist rmenu;
+        rmenu.text = manage_title;
+        for( size_t i = 0; i < recipes.size(); ++i ) {
+            rmenu.addentry_col( -1, true, ' ', recipe_labels[i], recipe_pages[i] );
+        }
+        rmenu.query();
+        selected_idx = rmenu.ret;
+    }
+
+    if( selected_idx < 0 || static_cast<size_t>( selected_idx ) >= recipes.size() ) {
         return std::nullopt;
     }
-    const recipe_id &rec = recipes[rmenu.ret];
-    if( !query_yn( _( "Remove the recipe for %1$s?" ), rec->result_name() ) ) {
+    const recipe_id &rec = recipes[selected_idx];
+    const std::string remove_prompt = string_format( _( "Remove the recipe for %1$s?" ),
+        rec->result_name() );
+    const std::optional<bool> remove_ans = ccb::core::try_headless_confirm_yn(
+            "iuse::binder_remove_recipe", remove_prompt );
+    if( remove_ans ? !*remove_ans : !query_yn( remove_prompt ) ) {
         return std::nullopt;
     }
     binder_recipes.erase( rec );
