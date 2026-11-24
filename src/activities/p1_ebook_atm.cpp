@@ -7,6 +7,7 @@
 #include "calendar.h"
 #include "character.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "event.h"
@@ -240,7 +241,12 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         const std::vector<item_location> cash_cards = who.cache_get_items_with( "is_cash_card",
             &item::is_cash_card );
         if( cash_cards.empty() ) {
-            popup( _( "You do not have a cash card." ) );
+            const std::string msg = _( "You do not have a cash card." );
+            if( !ccb::core::try_headless_notify_popup( "p1_ebook_atm::no_cash_card", msg ) ) {
+                popup( msg );
+            } else {
+                who.add_msg_if_player( m_info, msg );
+            }
             act.set_to_null();
             return;
         }
@@ -268,7 +274,12 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         value *= 0.99;  // subtract fee
         if( value > destination_cash_card->ammo_capacity( ammo_money ) -
             destination_cash_card->ammo_remaining() ) {
-            popup( _( "Destination card is full." ) );
+            const std::string msg = _( "Destination card is full." );
+            if( !ccb::core::try_headless_notify_popup( "p1_ebook_atm::card_full", msg ) ) {
+                popup( msg );
+            } else {
+                who.add_msg_if_player( m_info, msg );
+            }
             act.set_to_null();
             return;
         }

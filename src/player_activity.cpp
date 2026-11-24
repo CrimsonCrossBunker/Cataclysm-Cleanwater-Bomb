@@ -24,6 +24,7 @@
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
@@ -434,13 +435,27 @@ void player_activity::do_turn( Character &you )
 
         auto_resume = true;
         if( you.is_avatar() && !ignoreQuery ) {
-            uilist tired_query;
-            tired_query.text = _( "You struggle to continue.  Keep trying?" );
-            tired_query.addentry( 1, true, 'c', _( "Continue after a break." ) );
-            tired_query.addentry( 2, true, 'm', _( "Maybe later." ) );
-            tired_query.addentry( 3, true, 'f', _( "Finish it." ) );
-            tired_query.query();
-            switch( tired_query.ret ) {
+            int tired_choice = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                const std::vector<ccb::core::ui_prompt_option> options = {
+                    { 1, "continue", _( "Continue after a break." ), true },
+                    { 2, "maybe_later", _( "Maybe later." ), true },
+                    { 3, "finish_it", _( "Finish it." ), true },
+                };
+                tired_choice = ccb::core::try_headless_choose(
+                                   "player_activity::stamina_check",
+                                   _( "You struggle to continue.  Keep trying?" ),
+                                   options, true ).value_or( UILIST_CANCEL );
+            } else {
+                uilist tired_query;
+                tired_query.text = _( "You struggle to continue.  Keep trying?" );
+                tired_query.addentry( 1, true, 'c', _( "Continue after a break." ) );
+                tired_query.addentry( 2, true, 'm', _( "Maybe later." ) );
+                tired_query.addentry( 3, true, 'f', _( "Finish it." ) );
+                tired_query.query();
+                tired_choice = tired_query.ret;
+            }
+            switch( tired_choice ) {
                 case UILIST_CANCEL:
                 case 2:
                     auto_resume = false;

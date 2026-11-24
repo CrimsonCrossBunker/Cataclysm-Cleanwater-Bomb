@@ -43,6 +43,7 @@
 #include <iterator>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -67,6 +68,7 @@
 #include "color.h"
 #include "combat_training.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "creature_tracker.h"
 #include "current_map.h"
@@ -980,7 +982,7 @@ static double modified_sight_speed( double aim_speed_modifier, double effective_
         return 0;
     }
     double attenuation_factor = 1 - logarithmic_range( effective_sight_dispersion,
-                                3 * effective_sight_dispersion + 1, recoil );
+        3 * effective_sight_dispersion + 1, recoil );
 
     return ( 10.0 + aim_speed_modifier ) * attenuation_factor;
 }
@@ -1021,7 +1023,7 @@ double Character::fastest_aiming_method_speed( const item &gun, double recoil,
     }
 
     double aim_speed_modifier = modified_sight_speed( point_shooting_speed_modifier,
-                                point_shooting_limit( gun ), recoil );
+        point_shooting_limit( gun ), recoil );
     // aim with iron sight
     if( !gun.has_flag( flag_DISABLE_SIGHTS ) ) {
         const int iron_sight_FOV = 480;
@@ -1061,7 +1063,7 @@ double Character::fastest_aiming_method_speed( const item &gun, double recoil,
                                               target_attributes.size_in_moa ? std::min( 0.0, mod.aim_speed_modifier ) : mod.aim_speed_modifier;
         if( e_effective_dispersion < recoil && recoil <= mod.field_of_view ) {
             double e_speed = recoil < mod.field_of_view ? modified_sight_speed( effective_aim_speed_modifier,
-                             e_effective_dispersion, recoil ) : 0;
+                e_effective_dispersion, recoil ) : 0;
             if( e_speed > aim_speed_modifier ) {
                 aim_speed_modifier = e_speed;
             }
@@ -1149,7 +1151,7 @@ double Character::aim_per_move( const item &gun, double recoil,
         return 0.0;
     }
     const double sight_speed_modifier = fastest_aiming_method_speed( gun, recoil, target_attributes,
-                                        aim_cache.parallaxes );
+        aim_cache.parallaxes );
     const int limit = aim_cache.limit;
     if( sight_speed_modifier == INT_MIN ) {
         // No suitable sights (already at maximum aim).
@@ -1317,7 +1319,7 @@ int Character::sight_range( float light_level ) const
      */
 
     int range = static_cast<int>( -std::log( get_vision_threshold( get_map().ambient_light_at(
-                                      pos_bub() ) ) / light_level ) / LIGHT_TRANSPARENCY_OPEN_AIR );
+            pos_bub() ) ) / light_level ) / LIGHT_TRANSPARENCY_OPEN_AIR );
 
     // Clamp to [1, sight_max].
     return clamp( range, 1, sight_max );
@@ -1693,7 +1695,7 @@ bool Character::try_mount_creature( monster &z )
     const bool saddled = z.has_effect( effect_monster_saddled );
     const double difficulty = std::max( 0.0,
                                         static_cast<double>( saddled ? config.saddled_mount_difficulty :
-                                                config.unsaddled_mount_difficulty ) +
+                                            config.unsaddled_mount_difficulty ) +
                                         z.pet_equipment_mount_threshold_delta() );
     const double ability = get_skill_level( skill_swimming ) * config.mount_skill_weight +
                            get_dex() * config.mount_dexterity_weight;
@@ -2029,7 +2031,7 @@ float Character::stability_roll() const
 
     /** @EFFECT_MELEE improves player stability roll */
     return ( get_melee() + get_str() ) * ( ( get_limb_score( limb_score_balance ) * 3 + get_limb_score(
-            limb_score_reaction ) ) / 4.0f );
+                limb_score_reaction ) ) / 4.0f );
 }
 
 void Character::on_try_dodge()
@@ -2069,7 +2071,7 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
     // dodging throws of our aim unless we are either skilled at dodging or using a small weapon
     if( is_armed() && weapon.is_gun() ) {
         recoil += std::max( weapon.volume() / 250_ml - get_skill_level( skill_dodge ), 0.0f ) * rng( 0,
-                  100 );
+            100 );
         recoil = std::min( MAX_RECOIL, recoil );
     }
 
@@ -2125,7 +2127,7 @@ bool Character::uncanny_dodge()
     const bool can_dodge_bio = get_power_level() >= trigger_cost &&
                                has_active_bionic( bio_uncanny_dodge );
     const bool can_dodge_stam = get_stamina() >= 300 && ( has_trait_flag( json_flag_UNCANNY_DODGE ) ||
-                                has_effect_with_flag( json_flag_UNCANNY_DODGE ) );
+        has_effect_with_flag( json_flag_UNCANNY_DODGE ) );
     const bool can_dodge_both = get_power_level() >= ( trigger_cost / 2 ) &&
                                 has_active_bionic( bio_uncanny_dodge ) &&
                                 get_stamina() >= 150 && has_trait_flag( json_flag_UNCANNY_DODGE );
@@ -2691,7 +2693,7 @@ void Character::recalc_sight_limits()
     } else if( has_trait( trait_PER_SLIME ) ) {
         sight_max = 8;
     } else if( ( ( has_flag( json_flag_MYOPIC ) || ( in_light &&
-                   has_flag( json_flag_MYOPIC_IN_LIGHT ) ) ) &&
+            has_flag( json_flag_MYOPIC_IN_LIGHT ) ) ) &&
                  !worn_with_flag( flag_FIX_NEARSIGHT ) && !has_effect( effect_contacts ) &&
                  !has_effect( effect_transition_contacts ) ) ||
                ( in_light && has_flag( json_flag_MYOPIC_IN_LIGHT_SUPERNATURAL ) ) ||
@@ -2749,7 +2751,7 @@ float Character::get_vision_threshold( float light_level ) const
     // As light_level goes from LIGHT_AMBIENT_MINIMAL to LIGHT_AMBIENT_LIT,
     // dimming goes from 1.0 to 2.0.
     const float dimming_from_light = 1.0f + ( ( light_level - LIGHT_AMBIENT_MINIMAL ) /
-                                     ( LIGHT_AMBIENT_LIT - LIGHT_AMBIENT_MINIMAL ) );
+        ( LIGHT_AMBIENT_LIT - LIGHT_AMBIENT_MINIMAL ) );
 
     float range = get_per() / 3.0f;
     if( vision_mode_cache[NIGHTVISION_3] ) {
@@ -2801,7 +2803,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
     // the two apply to each other.
     float catchup_modifier = 1.0f + ( 2.0f * get_int() + get_per() ) / 24.0f; // 2 for an average person
     catchup_modifier = calculate_by_enchantment( catchup_modifier,
-                       enchant_vals::mod::THEORETICAL_SKILL_CATCHUP_BONUS );
+        enchant_vals::mod::THEORETICAL_SKILL_CATCHUP_BONUS );
     float knowledge_modifier = 1.0f + get_int() /
                                40.0f; // 1.2 for an average person, always a bit higher than base amount
 
@@ -2826,7 +2828,7 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
     }
 
     catchup_modifier = enchantment_cache->modify_value( enchant_vals::mod::COMBAT_CATCHUP,
-                       catchup_modifier );
+        catchup_modifier );
 
     if( isSavant && id != savantSkill ) {
         amount *= 0.5f;
@@ -2951,7 +2953,7 @@ units::energy Character::get_power_level() const
 units::energy Character::get_max_power_level() const
 {
     units::energy val = enchantment_cache->modify_value( enchant_vals::mod::BIONIC_POWER,
-                        max_power_level_cached + max_power_level_modifier );
+        max_power_level_cached + max_power_level_modifier );
     return clamp( val, 0_kJ, units::energy::max() );
 }
 
@@ -3228,7 +3230,7 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() co
 }
 
 std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids_when_override_look()
-        const
+const
 {
     std::vector<std::pair<std::string, std::string>> rval;
     if( !show_creature_overlay_icons ) {
@@ -3512,7 +3514,7 @@ void Character::calc_bmi_encumb( std::map<bodypart_id, encumbrance_data> &vals )
 {
     for( const std::pair<const bodypart_str_id, bodypart> &elem : get_body() ) {
         int penalty = std::floor( elem.second.get_bmi_encumbrance_scalar() * std::max( 0.0f,
-                                  get_bmi_fat() - static_cast<float>( elem.second.get_bmi_encumbrance_threshold() ) ) );
+            get_bmi_fat() - static_cast<float>( elem.second.get_bmi_encumbrance_threshold() ) ) );
         if( !needs_food() ) {
             penalty = 0;
         }
@@ -4074,7 +4076,7 @@ int Character::throw_range( const item &it ) const
         int ench_range = enchantment_cache->get_value_add( enchant_vals::mod::RANGE );
         double ench_range_mult = 1.0 + enchantment_cache->get_value_multiply( enchant_vals::mod::RANGE );
         const int railgun_range_cap_max = round( ( attr_int * 3 + get_skill_level(
-                                              skill_throw ) + ench_range ) * ench_range_mult + 10 );
+                skill_throw ) + ench_range ) * ench_range_mult + 10 );
         if( effective_weight >= 150_gram ) {
             ret = ( static_cast<double>( attr_int * 20 ) /
                     static_cast<double>( effective_weight / 113_gram ) + ench_range ) * ench_range_mult + 5;
@@ -4096,7 +4098,7 @@ int Character::throw_range( const item &it ) const
     if( do_railgun ) {
         const item_location wielded = get_wielded_item();
         const bool has_railgun_throw_multiplier = fcl_mod_is_active() &&
-                flag_RAILGUN_THROW_MULTIPLIER.is_valid();
+            flag_RAILGUN_THROW_MULTIPLIER.is_valid();
         if( has_railgun_throw_multiplier && wielded &&
             wielded->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) &&
             wielded->type->throw_correction ) {
@@ -4133,7 +4135,7 @@ static float throw_bonus_with_mods( const Character &thrower, const item &thrown
     const item_location wielded = thrower.get_wielded_item();
     const float skill = thrower.get_skill_level( skill_throw );
     const bool has_railgun_throw_multiplier = fcl_mod_is_active() &&
-            flag_RAILGUN_THROW_MULTIPLIER.is_valid();
+        flag_RAILGUN_THROW_MULTIPLIER.is_valid();
     float base = 1.0f;
     if( wielded &&
         !( has_railgun_throw_multiplier &&
@@ -4359,7 +4361,7 @@ bool Character::pour_into( item_location &container, item &liquid, bool ignore_s
 
     // Capacity and refill permission were checked for this container, not its contents.
     const int transferred = container->fill_with( liquid, amount, false, false, ignore_settings,
-                            /*into_bottom=*/false, /*allow_nested=*/false );
+        /*into_bottom=*/false, /*allow_nested=*/false );
     if( transferred <= 0 ) {
         return false;
     }
@@ -4425,7 +4427,7 @@ std::vector<std::string> Character::extended_description() const
         const nc_color state_col = display::limb_color( *this, bp, true, true, true );
         nc_color name_color = state_col;
         std::pair<std::string, nc_color> hp_bar = get_hp_bar( get_part_hp_cur( bp ), get_part_hp_max( bp ),
-                false );
+            false );
         std::pair<std::string, nc_color> hp_numbers =
         { " " + std::to_string( get_part_hp_cur( bp ) ) + "/" + std::to_string( get_part_hp_max( bp ) ), c_white };
 
@@ -4645,35 +4647,53 @@ void Character::mend_item( item_location &&obj, bool interactive )
     const bool remote = is_avatar() && cata_mp::is_client_mode();
 #endif
     if( has_trait( trait_DEBUG_HS ) ) {
-        uilist menu;
-        menu.text = _( "Toggle which fault?" );
         std::vector < std::pair < fault_id, bool>> opts;
+        std::vector<std::string> labels;
         for( const auto &f : obj->faults_potential() ) {
             opts.emplace_back( f, obj->has_fault( f ) );
-            menu.addentry( -1, true, -1, string_format(
-                               opts.back().second ? pgettext( "fault", "Mend: %s" ) : pgettext( "fault", "Set: %s" ),
-                               f.obj().name() ) );
+            labels.push_back( string_format(
+                                  opts.back().second ? pgettext( "fault", "Mend: %s" ) : pgettext( "fault", "Set: %s" ),
+                                  f.obj().name() ) );
         }
         if( opts.empty() ) {
             add_msg( m_info, _( "The %s doesn't have any faults to toggle." ), obj->tname() );
             return;
         }
-        menu.query();
-        if( menu.ret >= 0 && obj ) {
+        int chosen = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> prompt_opts;
+            prompt_opts.reserve( opts.size() );
+            for( size_t i = 0; i < opts.size(); ++i ) {
+                prompt_opts.push_back( { static_cast<int>( i ), opts[i].first.str(), labels[i], true } );
+            }
+            if( const std::optional<int> ans = ccb::core::try_headless_choose(
+                                                   "character::mend_item_debug", _( "Toggle which fault?" ), prompt_opts, true ) ) {
+                chosen = *ans;
+            }
+        } else {
+            uilist menu;
+            menu.text = _( "Toggle which fault?" );
+            for( const std::string &lbl : labels ) {
+                menu.addentry( -1, true, -1, lbl );
+            }
+            menu.query();
+            chosen = menu.ret;
+        }
+        if( chosen >= 0 && static_cast<size_t>( chosen ) < opts.size() && obj ) {
 #ifdef MP_ENABLED
             if( remote ) {
                 item_repair::mending_selection selection{ item_repair::capture_target( *this, obj ),
-                        opts[menu.ret].first, fault_fix_id() };
+                        opts[chosen].first, fault_fix_id() };
                 selection.debug_toggle = true;
-                selection.expected_fault = opts[menu.ret].second;
+                selection.expected_fault = opts[chosen].second;
                 cata_mp::client_start_mending( obj, std::move( selection ) );
                 return;
             }
 #endif
-            if( opts[menu.ret].second ) {
-                obj->remove_fault( opts[menu.ret].first );
+            if( opts[chosen].second ) {
+                obj->remove_fault( opts[chosen].first );
             } else {
-                obj->set_fault( opts[menu.ret].first, true, nullptr, true );
+                obj->set_fault( opts[chosen].first, true, nullptr, true );
             }
         }
         return;
@@ -4697,7 +4717,7 @@ void Character::mend_item( item_location &&obj, bool interactive )
     }
 
     const std::vector < item_repair::tool_option > repair_options = item_repair::tools_for( *this,
-            obj );
+        obj );
     if( mending_options.empty() && repair_options.empty() ) {
         if( interactive ) {
             add_msg( m_info, _( "No repair method is currently available for the %s." ), obj->tname() );
@@ -4722,99 +4742,127 @@ void Character::mend_item( item_location &&obj, bool interactive )
 
     int sel = 0;
     if( interactive ) {
-        uilist menu;
-        menu.title = string_format( _( "Repair: %s" ), obj->tname() );
-        menu.desc_enabled = true;
-
-        constexpr int fold_width = 80;
-
-        for( mending_option &opt : mending_options ) {
-            const fault_fix &fix = opt.fix;
-            const nc_color col = opt.doable ? c_white : c_light_gray;
-
-            const requirement_data &reqs = fix.get_requirements();
-            auto tools = reqs.get_folded_tools_list( this, fold_width, col, inv );
-            auto comps = reqs.get_folded_components_list( this, fold_width, col, inv,
-                         is_crafting_component );
-
-            std::string descr = word_rewrap( obj.get_item()->get_fault_description( opt.fault ), 80 ) + "\n\n";
-            for( const fault_id &fid : fix.faults_removed ) {
-                if( obj->has_fault( fid ) ) {
-                    descr += string_format( _( "Removes fault: <color_green>%s</color>\n" ), fid->name() );
-                } else {
-                    descr += string_format( _( "Removes fault: <color_light_gray>%s</color>\n" ), fid->name() );
-                }
+        const std::string title = string_format( _( "Repair: %s" ), obj->tname() );
+        const size_t total_opts = mending_options.size() + repair_options.size();
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> prompt_opts;
+            prompt_opts.reserve( total_opts );
+            int idx = 0;
+            for( mending_option &opt : mending_options ) {
+                const fault_fix &fix = opt.fix;
+                opt.time_to_fix = item_repair::fault_repair_time( *this, *obj, fix );
+                prompt_opts.push_back( { idx++, fix.id.str(), fix.name.translated(), true } );
             }
-            for( const fault_id &fid : fix.faults_added ) {
-                descr += string_format( _( "Adds fault: <color_yellow>%s</color>\n" ), fid->name() );
+            for( const item_repair::tool_option &opt : repair_options ) {
+                prompt_opts.push_back( {
+                    idx++,
+                    opt.tool ? opt.tool->typeId().str() : std::string( "repair" ),
+                    string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
+                    true
+                } );
             }
-            if( fix.mod_damage < 0 ) {
-                descr += string_format( _( "<color_green>Repairs</color> %d damage.\n" ),
-                                        -fix.mod_damage / itype::damage_scale );
-            } else if( fix.mod_damage > 0 ) {
-                descr += string_format( _( "<color_red>Applies</color> %d damage.\n" ),
-                                        fix.mod_damage / itype::damage_scale );
+            const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                                  "character::mend_item", title, prompt_opts, true );
+            if( !chosen.has_value() || *chosen < 0 || static_cast<size_t>( *chosen ) >= total_opts ) {
+                add_msg( _( "Never mind." ) );
+                return;
             }
+            sel = *chosen;
+        } else {
+            uilist menu;
+            menu.title = title;
+            menu.desc_enabled = true;
 
-            opt.time_to_fix = item_repair::fault_repair_time( *this, *obj, fix );
-            descr += string_format( _( "Time required: <color_cyan>%s</color>\n" ),
-                                    to_string_approx( opt.time_to_fix ) );
-            if( fix.skills.empty() ) {
-                descr += string_format( _( "Skills: <color_cyan>none</color>\n" ) );
-            } else {
-                descr += string_format( _( "Skills: %s\n" ), enumerate_as_string(
-                fix.skills.begin(), fix.skills.end(), [this]( const std::pair < skill_id, int > &sk ) {
-                    if( get_greater_skill_or_knowledge_level( sk.first ) >= sk.second ) {
-                        return string_format( pgettext( "skill requirement",
-                                                        //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
-                                                        "<color_cyan>%1$s</color> <color_green>(%2$d/%3$d)</color>" ),
-                                              sk.first->name(), static_cast < int >( get_greater_skill_or_knowledge_level( sk.first ) ),
-                                              sk.second );
+            constexpr int fold_width = 80;
+
+            for( mending_option &opt : mending_options ) {
+                const fault_fix &fix = opt.fix;
+                const nc_color col = opt.doable ? c_white : c_light_gray;
+
+                const requirement_data &reqs = fix.get_requirements();
+                auto tools = reqs.get_folded_tools_list( this, fold_width, col, inv );
+                auto comps = reqs.get_folded_components_list( this, fold_width, col, inv,
+                    is_crafting_component );
+
+                std::string descr = word_rewrap( obj.get_item()->get_fault_description( opt.fault ), 80 ) + "\n\n";
+                for( const fault_id &fid : fix.faults_removed ) {
+                    if( obj->has_fault( fid ) ) {
+                        descr += string_format( _( "Removes fault: <color_green>%s</color>\n" ), fid->name() );
                     } else {
-                        return string_format( pgettext( "skill requirement",
-                                                        //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
-                                                        "<color_cyan>%1$s</color> <color_red>(%2$d/%3$d)</color>" ),
-                                              sk.first->name(), static_cast < int >( get_greater_skill_or_knowledge_level( sk.first ) ),
-                                              sk.second );
+                        descr += string_format( _( "Removes fault: <color_light_gray>%s</color>\n" ), fid->name() );
                     }
-                } ) );
-            }
+                }
+                for( const fault_id &fid : fix.faults_added ) {
+                    descr += string_format( _( "Adds fault: <color_yellow>%s</color>\n" ), fid->name() );
+                }
+                if( fix.mod_damage < 0 ) {
+                    descr += string_format( _( "<color_green>Repairs</color> %d damage.\n" ),
+                                            -fix.mod_damage / itype::damage_scale );
+                } else if( fix.mod_damage > 0 ) {
+                    descr += string_format( _( "<color_red>Applies</color> %d damage.\n" ),
+                                            fix.mod_damage / itype::damage_scale );
+                }
 
-            for( const std::string &line : tools ) {
-                descr += line + "\n";
-            }
-            for( const std::string &line : comps ) {
-                descr += line + "\n";
-            }
+                opt.time_to_fix = item_repair::fault_repair_time( *this, *obj, fix );
+                descr += string_format( _( "Time required: <color_cyan>%s</color>\n" ),
+                                        to_string_approx( opt.time_to_fix ) );
+                if( fix.skills.empty() ) {
+                    descr += string_format( _( "Skills: <color_cyan>none</color>\n" ) );
+                } else {
+                    descr += string_format( _( "Skills: %s\n" ), enumerate_as_string(
+                    fix.skills.begin(), fix.skills.end(), [this]( const std::pair < skill_id, int > &sk ) {
+                        if( get_greater_skill_or_knowledge_level( sk.first ) >= sk.second ) {
+                            return string_format( pgettext( "skill requirement",
+                                                            //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
+                                                            "<color_cyan>%1$s</color> <color_green>(%2$d/%3$d)</color>" ),
+                                                  sk.first->name(), static_cast < int >( get_greater_skill_or_knowledge_level( sk.first ) ),
+                                                  sk.second );
+                        } else {
+                            return string_format( pgettext( "skill requirement",
+                                                            //~ %1$s: skill name, %2$s: current skill level, %3$s: required skill level
+                                                            "<color_cyan>%1$s</color> <color_red>(%2$d/%3$d)</color>" ),
+                                                  sk.first->name(), static_cast < int >( get_greater_skill_or_knowledge_level( sk.first ) ),
+                                                  sk.second );
+                        }
+                    } ) );
+                }
 
-            menu.addentry_desc( -1, true, -1, fix.name.translated(), colorize( descr, col ) );
-        }
-        for( const item_repair::tool_option &opt : repair_options ) {
-            const auto [success, damage] = opt.actor->repair_chance( *this, *obj,
-                                           repair_item_actor::RT_REPAIR );
-            std::string descr = string_format( _( "Repair ordinary damage; no fault is required.\n"
-                                                  "Skill: %s\nTime per attempt: %s\n"
-                                                  "Success chance: %.1f%%\nDamage chance: %.1f%%\n" ),
-                                               opt.actor->used_skill->name(),
-                                               to_string_approx( time_duration::from_moves( opt.actor->move_cost ) ),
-                                               success * 100, damage * 100 );
-            descr += string_format( _( "Repair materials: %s\n" ), enumerate_as_string(
-            opt.actor->get_valid_repair_materials( *obj ), []( const itype_id & id ) {
-                return item::nname( id );
-            }, enumeration_conjunction::or_ ) );
-            if( !opt.available ) {
-                descr += _( "The tool or required materials are currently unavailable.\n" );
+                for( const std::string &line : tools ) {
+                    descr += line + "\n";
+                }
+                for( const std::string &line : comps ) {
+                    descr += line + "\n";
+                }
+
+                menu.addentry_desc( -1, true, -1, fix.name.translated(), colorize( descr, col ) );
             }
-            menu.addentry_desc( -1, true, -1,
-                                string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
-                                colorize( descr, opt.available ? c_white : c_light_gray ) );
+            for( const item_repair::tool_option &opt : repair_options ) {
+                const auto [success, damage] = opt.actor->repair_chance( *this, *obj,
+                    repair_item_actor::RT_REPAIR );
+                std::string descr = string_format( _( "Repair ordinary damage; no fault is required.\n"
+                                                      "Skill: %s\nTime per attempt: %s\n"
+                                                      "Success chance: %.1f%%\nDamage chance: %.1f%%\n" ),
+                                                   opt.actor->used_skill->name(),
+                                                   to_string_approx( time_duration::from_moves( opt.actor->move_cost ) ),
+                                                   success * 100, damage * 100 );
+                descr += string_format( _( "Repair materials: %s\n" ), enumerate_as_string(
+                opt.actor->get_valid_repair_materials( *obj ), []( const itype_id & id ) {
+                    return item::nname( id );
+                }, enumeration_conjunction::or_ ) );
+                if( !opt.available ) {
+                    descr += _( "The tool or required materials are currently unavailable.\n" );
+                }
+                menu.addentry_desc( -1, true, -1,
+                                    string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
+                                    colorize( descr, opt.available ? c_white : c_light_gray ) );
+            }
+            menu.query();
+            if( menu.ret < 0 ) {
+                add_msg( _( "Never mind." ) );
+                return;
+            }
+            sel = menu.ret;
         }
-        menu.query();
-        if( menu.ret < 0 ) {
-            add_msg( _( "Never mind." ) );
-            return;
-        }
-        sel = menu.ret;
     } else if( mending_options.empty() ) {
         const auto available = std::find_if( repair_options.begin(), repair_options.end(),
         []( const item_repair::tool_option & opt ) {
@@ -5070,7 +5118,7 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     const auto context = get_map().get_context_reference();
     const std::uint64_t activity_generation = activity.identity_generation();
     std::optional < int > charges_used = actually_used->type->invoke( this, *actually_used,
-                                         &get_map(), pt, method, choices );
+        &get_map(), pt, method, choices );
     if( !lifetime || !context ) {
         return false;
     }
@@ -5172,9 +5220,9 @@ int Character::get_shout_volume() const
 
     base = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE, base );
     shout_multiplier = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
-                       shout_multiplier );
+        shout_multiplier );
     shout_multiplier_latter = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
-                              shout_multiplier_latter );
+        shout_multiplier_latter );
 
     // You can't shout without your face
     if( has_trait( trait_PROF_FOODP ) && !( is_wearing( itype_foodperson_mask ) ||
@@ -6214,7 +6262,7 @@ units::temperature_delta Character::floor_warmth( const tripoint_bub_ms &pos ) c
 
     // If the PC has fur, etc, that will apply too
     const units::temperature_delta floor_mut_warmth = enchantment_cache->modify_value(
-                enchant_vals::mod::BODYTEMP_SLEEP, units::from_kelvin_delta( 0.0f ) );
+            enchant_vals::mod::BODYTEMP_SLEEP, units::from_kelvin_delta( 0.0f ) );
     // DOWN does not provide floor insulation, though.
     // Better-than-light fur or being in one's shell does.
     if( ( !has_trait( trait_DOWN ) ) && ( floor_mut_warmth >= 2_C_delta ) ) {
@@ -6246,20 +6294,40 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
             return filter( itm ) && itm.typeId() == it;
         } );
         while( quantity != static_cast < int >( tmp.size() ) && quantity > 0 && !tmp.empty() ) {
-            uilist imenu;
             //~ Select components from inventory to consume. %d = number of components left to consume.
-            imenu.title = string_format( _( "Select which component to use (%d left)" ), quantity );
-            for( const item *itm : tmp ) {
-                imenu.addentry( itm->display_name() );
+            const std::string title = string_format( _( "Select which component to use (%d left)" ), quantity );
+            int choice = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( tmp.size() );
+                for( size_t i = 0; i < tmp.size(); ++i ) {
+                    options.push_back( {
+                        static_cast<int>( i ),
+                        std::to_string( i ),
+                        tmp[i]->display_name(),
+                        true
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "character::use_amount", title, options, true ) ) {
+                    choice = *chosen;
+                }
+            } else {
+                uilist imenu;
+                imenu.title = title;
+                for( const item *itm : tmp ) {
+                    imenu.addentry( itm->display_name() );
+                }
+                imenu.query();
+                choice = imenu.ret;
             }
-            imenu.query();
-            if( imenu.ret < 0 || static_cast < size_t>( imenu.ret ) >= tmp.size() ) {
+            if( choice < 0 || static_cast < size_t>( choice ) >= tmp.size() ) {
                 break;
             }
-            if( tmp[imenu.ret]->use_amount( it, quantity, ret, filter ) ) {
-                remove_item( *tmp[imenu.ret] );
+            if( tmp[choice]->use_amount( it, quantity, ret, filter ) ) {
+                remove_item( *tmp[choice] );
             }
-            tmp.erase( tmp.begin() + imenu.ret );
+            tmp.erase( tmp.begin() + choice );
         }
     }
     if( quantity > 0 && !craft_reservation::contains_reserved( weapon ) &&
@@ -6291,7 +6359,7 @@ const
     std::pair < float, item > best_weapon = std::make_pair( 0.0f, item() );
 
     cache_visit_items_with( "best_damage_" + dmg_type.str(), &item::is_melee, [&best_weapon, this,
-                  dmg_type]( const item_location & it ) {
+    dmg_type]( const item_location & it ) {
         damage_instance di;
         roll_damage( dmg_type, false, di, true, *it, attack_vector_id::NULL_ID(),
                      sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
@@ -6312,7 +6380,7 @@ units::energy Character::available_ups() const
     if( is_mounted() && mounted_creature.get()->has_flag( mon_flag_RIDEABLE_MECH ) ) {
         auto *mons = mounted_creature.get();
         available_charges += units::from_kilojoule( static_cast < std::int64_t >
-                             ( mons->battery_item->ammo_remaining( ) ) );
+            ( mons->battery_item->ammo_remaining( ) ) );
     }
 
     bool has_bio_powered_ups = false;
@@ -6331,7 +6399,7 @@ units::energy Character::available_ups() const
             return;
         }
         available_charges += units::from_kilojoule( static_cast < std::int64_t >
-                             ( it->ammo_remaining( ) ) );
+            ( it->ammo_remaining( ) ) );
     } );
 
     return available_charges;
@@ -6667,10 +6735,18 @@ bool query_crush_frozen_liquid( Character &who, item_location loc )
                                    _( "You need %s to crush up frozen liquids in rigid container!" ), need ) );
         return false;
     }
-    return tool.value() != CRUSH_HAMMER || query_yn(
-               _( "Do you want to crush up %1$s with your %2$s?\n"
-                  "<color_red>Be wary of fragile items nearby!</color>" ),
-               loc->display_name(), who.best_item_with_quality( qual_HAMMER ).tname() );
+    if( tool.value() != CRUSH_HAMMER ) {
+        return true;
+    }
+    const std::string msg = string_format(
+                                _( "Do you want to crush up %1$s with your %2$s?\n"
+                                   "<color_red>Be wary of fragile items nearby!</color>" ),
+                                loc->display_name(), who.best_item_with_quality( qual_HAMMER ).tname() );
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "character::crush_frozen_liquid", msg ) ) {
+        return *ans;
+    }
+    return query_yn( msg );
 }
 
 bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_hammer )
@@ -6814,7 +6890,7 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
 
     if( movecost > 105 ) {
         float obstacle_mult = enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_OBSTACLE_MOD,
-                              1 );
+            1 );
         run_cost_effect_mul( obstacle_mult, _( "Obstacle Muts." ) );
 
         if( has_proficiency( proficiency_prof_parkour ) && !is_prone() ) {
@@ -6845,7 +6921,7 @@ std::vector < run_cost_effect > Character::run_cost_effects( float &movecost,
 
     if( flatground ) {
         float flatground_mult = enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_FLATGROUND_MOD,
-                                1 );
+            1 );
         run_cost_effect_mul( flatground_mult, _( "Flat Ground Mut." ) );
     }
 
@@ -7039,7 +7115,7 @@ std::vector < Creature * > Character::get_visible_creatures( const int range ) c
 
     return g->get_creatures_if( [this, range, &here, origin]( const Creature & critter ) -> bool {
         return this != &critter && origin != critter.pos_abs() &&
-        rl_dist( origin, critter.pos_abs() ) <= range && sees( here, critter );
+                rl_dist( origin, critter.pos_abs() ) <= range && sees( here, critter );
     } );
 }
 
@@ -7058,14 +7134,14 @@ std::vector < Creature * > Character::get_targetable_creatures( const int range,
     map &here = get_map();
     const tripoint_abs_ms origin = here.get_abs( here.observer_position( *this ) );
     return g->get_creatures_if( [this, range, melee, &here,
-          origin]( const Creature & critter ) -> bool {
+    origin]( const Creature & critter ) -> bool {
         //the call to map.sees is to make sure that even if we can see it through walls
         //via a mutation or cbm we only attack targets with a line of sight
         bool can_see = ( ( sees( here, critter ) || sees_with_specials( critter ) ) && !here.find_clear_path( here.get_bub( origin ), critter.pos_bub( here ), true ).empty( ) );
         if( can_see && melee )  //handles the case where we can see something with glass in the way for melee attacks
         {
             std::vector < tripoint_bub_ms > path = here.find_clear_path( here.get_bub( origin ),
-                    critter.pos_bub( here ) );
+                critter.pos_bub( here ) );
             for( const tripoint_bub_ms &point : path ) {
                 if( here.impassable( point ) &&
                     !( weapon.has_flag( flag_SPEAR ) && // Fences etc. Spears can stab through those
@@ -7118,8 +7194,8 @@ std::vector < Creature * > Character::get_hostile_creatures( int range ) const
         // Fixes circular distance range for ranged attacks
         float dist_to_creature = std::round( rl_dist_exact( pos_abs(), critter.pos_abs() ) );
         return this != &critter && pos_abs() != critter.pos_abs() &&
-        dist_to_creature <= range && critter.attitude_to( *this ) == Creature::Attitude::HOSTILE
-        && sees( here, critter );
+                dist_to_creature <= range && critter.attitude_to( *this ) == Creature::Attitude::HOSTILE
+                && sees( here, critter );
     } );
 }
 
@@ -7272,7 +7348,7 @@ std::vector < std::string > Character::short_description_parts() const
     }
     const std::list < item_location > visible_worn_items = get_visible_worn_items();
     const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
-                                 visible_worn_items.end(),
+        visible_worn_items.end(),
     []( const item_location & it ) {
         return it.get_item()->tname();
     } );
@@ -7417,10 +7493,10 @@ void Character::process_one_effect( effect &it, bool is_new )
         if( is_new || it.activated( calendar::turn, "PERSPIRATION", val, reduced, mod ) ) {
             // multiplier to balance values around drench capacity of different body parts
             int mult = enchantment_cache->modify_value( enchant_vals::mod::SWEAT_MULTIPLIER,
-                       1 ) * get_part_drench_capacity( bp ) / 100;
+                1 ) * get_part_drench_capacity( bp ) / 100;
             mod_part_wetness( bp, bound_mod_to_vals( get_part_wetness( bp ), val * mult,
-                              it.get_max_val( "PERSPIRATION", reduced ) * mult,
-                              it.get_min_val( "PERSPIRATION", reduced ) * mult ) );
+                    it.get_max_val( "PERSPIRATION", reduced ) * mult,
+                    it.get_min_val( "PERSPIRATION", reduced ) * mult ) );
         }
     }
 
@@ -7542,7 +7618,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     if( val != 0 ) {
         if( is_new || it.activated( calendar::turn, "BLOOD_PRESSURE", val, reduced, mod ) ) {
             modify_bp_effect_mod( bound_mod_to_vals( get_bp_effect_mod(), val, it.get_max_val( "BLOOD_PRESSURE",
-                                  reduced ), 0 ) );
+                    reduced ), 0 ) );
         }
     }
 
@@ -7551,7 +7627,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     if( val != 0 ) {
         if( is_new || it.activated( calendar::turn, "HEART_RATE", val, reduced, mod ) ) {
             modify_heartrate_effect_mod( bound_mod_to_vals( get_heartrate_effect_mod(), val,
-                                         it.get_max_val( "HEART_RATE", reduced ), 0 ) );
+                    it.get_max_val( "HEART_RATE", reduced ), 0 ) );
         }
     }
     // handle perspiration rate
@@ -7559,7 +7635,7 @@ void Character::process_one_effect( effect &it, bool is_new )
     if( val != 0 ) {
         if( is_new || it.activated( calendar::turn, "RESPIRATION_RATE", val, reduced, mod ) ) {
             modify_respiration_effect_mod( bound_mod_to_vals( get_respiration_effect_mod(), val,
-                                           it.get_max_val( "RESPIRATION_RATE", reduced ), 0 ) );
+                    it.get_max_val( "RESPIRATION_RATE", reduced ), 0 ) );
         }
     }
 
@@ -7702,7 +7778,7 @@ void Character::process_effects()
                     _effect_it.second.get_id().str(),
                     body_part == bodypart_str_id::NULL_ID() ?
                     std::string() : body_part.id().str(),
-                    _effect_it.second.get_intensity()
+                                             _effect_it.second.get_intensity()
                 } );
             }
         }
@@ -8410,7 +8486,7 @@ void Character::record_mental_metric_cannibalism()
 int Character::insensitivity_score() const
 {
     const int days_survived = std::max( to_days < int > ( calendar::turn -
-                                        calendar::start_of_cataclysm ),
+        calendar::start_of_cataclysm ),
                                         0 );
     return mental_metric_guilt_kills * 5 +
            std::max( std::min( mental_metric_human_dissections, 100 ) * 10,
@@ -8427,7 +8503,7 @@ void Character::maybe_gain_insensitivity()
     }
 
     const int days_survived = std::max( to_days < int > ( calendar::turn -
-                                        calendar::start_of_cataclysm ),
+        calendar::start_of_cataclysm ),
                                         0 );
     if( days_survived < 30 || get_kill_statistics().monster_kill_count() < 100 ||
         mental_metric_guilt_kills < 50 ||
@@ -8461,7 +8537,7 @@ time_duration Character::estimate_effect_dur( const skill_id &relevant_skill,
 
     time_duration estimate = std::max( zero_duration, target.get_effect_dur( effect ) +
                                        rng_float( -1, 1 ) * ( minimum_error + ( error_magnitude - minimum_error ) *
-                                               std::max( 0.0, static_cast < double >( threshold - skill_lvl ) / threshold ) ) );
+                                           std::max( 0.0, static_cast < double >( threshold - skill_lvl ) / threshold ) ) );
     return estimate;
 }
 
@@ -8472,7 +8548,7 @@ bool Character::avoid_trap( const tripoint_bub_ms &pos, const trap &tr ) const
     /** @EFFECT_DODGE increases chance to avoid traps */
     // Sensitivity slightly shifts trap avoidance, ±10% across 0..400.
     const double sens_mult = clamp( 1.0 + 0.1 * std::log( std::clamp( get_sensitive(), 1,
-                                    400 ) / 100.0 ) / std::log( 4.0 ), 0.9, 1.1 );
+        400 ) / 100.0 ) / std::log( 4.0 ), 0.9, 1.1 );
     int myroll = dice( 3, round( ( get_dex() + get_skill_level( skill_dodge ) * 1.5 ) *
                                  sens_mult ) );
     int traproll;
@@ -8900,7 +8976,7 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
     // First, see if we hit a monster
     if( monster *const critter = creatures.creature_at < monster > ( to ) ) {
         deal_damage( critter, bodypart_id( "torso" ), damage_instance( damage_bash,
-                     static_cast < float >( critter->type->size ) ) );
+            static_cast < float >( critter->type->size ) ) );
         add_effect( effect_stunned, 1_turns );
         /** @EFFECT_STR_MAX allows knocked back player to knock back, damage, stun some monsters */
         int strength_base = get_str_base();
@@ -9024,7 +9100,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
         invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
 
     } else if( !used.is_craft() && ( used.is_medication() || ( !used.type->has_use() &&
-                                     used.is_food() ) ) ) {
+            used.is_food() ) ) ) {
 
         if( used.is_medication() && !can_use_heal_item( used ) ) {
             add_msg_if_player( m_bad, _( "Your biology is not compatible with that healing item." ) );

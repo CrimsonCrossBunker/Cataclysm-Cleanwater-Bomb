@@ -37,6 +37,7 @@
 #include "character_martial_arts.h"
 #include "color.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "damage.h"
@@ -256,7 +257,7 @@ bool Character::handle_melee_wear( item_location shield, float wear_multiplier )
 
     // Percentage chance that item takes damage divided by 100.
     double enchant_multiplier = calculate_by_enchantment( 1,
-                                enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE );
+        enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE );
     if( enchant_multiplier <= 0.0f ) {
         return false;
     }
@@ -491,7 +492,7 @@ static void practice_mounted_melee( Character &character, const item &weapon )
             continue;
         }
         const int seconds = std::max( 1, static_cast<int>( std::round(
-                                          config.proficiency_practice_seconds * amount / total ) ) );
+                config.proficiency_practice_seconds * amount / total ) ) );
         character.practice_proficiency( proficiency, time_duration::from_seconds( seconds ) );
     }
 }
@@ -713,7 +714,7 @@ damage_instance Creature::modify_damage_dealt_with_enchantments( const damage_in
         if( dmg_mod != 0 ) {
             modified.add_damage( dt.id, dmg_mod );
             modified.add_damage( dt.id, enchantment_cache->modify_value( enchant_vals::mod::MELEE_DAMAGE,
-                                 0.0f ) );
+                    0.0f ) );
         }
     }
 
@@ -847,16 +848,36 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
     }
 
     if( is_avatar() && move_cost > 300 && calendar::turn > melee_warning_turn ) {
-        const std::string &action = query_popup()
-                                    .context( "CANCEL_ACTIVITY_OR_IGNORE_QUERY" )
-                                    .message( _( "<color_light_red>Attacking with your %1$s will take a long time.  "
-                                              "Are you sure you want to continue?</color>" ),
-                                              cur_weap.display_name() )
-                                    .option( "YES" )
-                                    .option( "NO" )
-                                    .option( "IGNORE" )
-                                    .query()
-                                    .action;
+        std::string action;
+        const std::string prompt = string_format(
+                                       _( "<color_light_red>Attacking with your %1$s will take a long time.  "
+                                          "Are you sure you want to continue?</color>" ),
+                                       cur_weap.display_name() );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "YES", _( "Yes" ), true },
+                { 1, "NO", _( "No" ), true },
+                { 2, "IGNORE", _( "Ignore" ), true }
+            };
+            const std::optional<int> choice = ccb::core::try_headless_choose(
+                                                  "melee::slow_weapon_warning", prompt, options, true );
+            if( !choice.has_value() || *choice < 0 || *choice == 1 ) {
+                action = "NO";
+            } else if( *choice == 2 ) {
+                action = "IGNORE";
+            } else {
+                action = "YES";
+            }
+        } else {
+            action = query_popup()
+                     .context( "CANCEL_ACTIVITY_OR_IGNORE_QUERY" )
+                     .message( "%s", prompt )
+                     .option( "YES" )
+                     .option( "NO" )
+                     .option( "IGNORE" )
+                     .query()
+                     .action;
+        }
 
         if( action == "NO" ) {
             return false;
@@ -872,11 +893,11 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
 
     if( monster *m = t.as_monster() ) {
         cata::event e = cata::event::make<event_type::character_melee_attacks_monster>( getID(),
-                        cur_weap.typeId(), hits, m->type->id );
+            cur_weap.typeId(), hits, m->type->id );
         get_event_bus().send_with_talker( this, m, e );
     } else if( Character *c = t.as_character() ) {
         cata::event e = cata::event::make<event_type::character_melee_attacks_character>( getID(),
-                        cur_weap.typeId(), hits, c->getID(), c->get_name() );
+            cur_weap.typeId(), hits, c->getID(), c->get_name() );
         get_event_bus().send_with_talker( this, c, e );
     }
 
@@ -956,7 +977,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
         }
         // select target body part
         const bodypart_id &target_bp = t.select_body_part( -1, -1, can_attack_high(),
-                                       hit_spread );
+            hit_spread );
 
         const bool has_force_technique = !force_technique.str().empty();
 
@@ -1170,7 +1191,7 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
     add_msg_debug( debugmode::DF_MELEE, "Stamina burn base/total (capped at -50): %d/%d", base_stam,
                    total_stam + deft_bonus );
     reduce_moves_from_attack( forced_movecost, validated_technique ? std::max( 1,
-                              move_cost ) : move_cost );
+            move_cost ) : move_cost );
     // trigger martial arts on-attack effects
     martial_arts_data->ma_onattack_effects( *this );
     // some things (shattering weapons) can harm the attacking creature.
@@ -1202,7 +1223,7 @@ int Character::get_total_melee_stamina_cost( const item *weap ) const
     // Quadrupeds don't mind crouching, squids and slimes hardly care about even being prone
     const int stance_malus = ( is_on_ground() &&
                                !has_flag( json_flag_PSEUDOPOD_GRASP ) ) ? 50 : ( !has_flag( json_flag_PSEUDOPOD_GRASP ) &&
-                                       ( !has_effect( effect_natural_stance ) && ( !unarmed_attack() ) ) && is_crouching() ? 20 : 0 );
+                                   ( !has_effect( effect_natural_stance ) && ( !unarmed_attack() ) ) && is_crouching() ? 20 : 0 );
 
     float proficiency_multiplier = 1.f;
     for( const weapon_category_id &cat : wielded_weapon_categories( *this ) ) {
@@ -1390,12 +1411,12 @@ Character::smash_result Character::smash( map &here, tripoint_bub_ms &smashp,
                     sounds::sound( pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
                                    "glass" );
                     deal_damage( nullptr, bodypart_id( "hand_r" ), damage_instance( damage_cut,
-                                 rng( 0,
-                                      vol ) ) );
+                            rng( 0,
+                                 vol ) ) );
                     if( vol > 20 ) {
                         // Hurt left arm too, if it was big
                         deal_damage( nullptr, bodypart_id( "hand_l" ), damage_instance( damage_cut,
-                                     rng( 0, static_cast<int>( vol * .5 ) ) ) );
+                                rng( 0, static_cast<int>( vol * .5 ) ) ) );
                     }
                     remove_weapon();
                     check_dead_state( &here );
@@ -1517,8 +1538,19 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
             // Even if we miss here, low roll means weapon is pushed away or something like that
             if( inter->has_effect( effect_pet ) || ( inter->is_npc() &&
                     inter->as_npc()->is_friendly( *this ) ) ) {
-                if( allow_collateral ? *allow_collateral :
-                    query_yn( _( "Your attack may cause accidental injury, continue?" ) ) ) {
+                bool proceed = false;
+                if( allow_collateral ) {
+                    proceed = *allow_collateral;
+                } else {
+                    const std::string msg = _( "Your attack may cause accidental injury, continue?" );
+                    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                            "melee::reach_collateral", msg ) ) {
+                        proceed = *ans;
+                    } else {
+                        proceed = query_yn( msg );
+                    }
+                }
+                if( proceed ) {
                     critter = inter;
                     break;
                 } else {
@@ -1934,7 +1966,7 @@ std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> Character::pick_tech
     }
 
     return random_entry( possible, std::make_tuple( tec_none, attack_vector_id::NULL_ID(),
-                         sub_bodypart_str_id::NULL_ID() ) );
+            sub_bodypart_str_id::NULL_ID() ) );
 }
 
 time_duration Character::technique_cooldown_remaining( const matec_id &technique ) const
@@ -2115,7 +2147,7 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
         plan = *scripted;
     } else {
         const float capacity = std::max( 1.0f, ( attacker.get_str() * 10.0f +
-                                         attacker.get_skill_level( skill_unarmed ) * 5.0f ) *
+            attacker.get_skill_level( skill_unarmed ) * 5.0f ) *
                                          technique.grapple_power / 100.0f );
         const float load = units::to_kilogram( victim->get_weight() ) / capacity;
         plan.allowed = size_difference <= 1 && load <= 1.0f;
@@ -2217,7 +2249,7 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
         victim->add_effect( effect_source( &attacker ), effect_downed,
                             time_duration::from_turns( plan.duration_turns ) );
         victim->deal_damage( &attacker, bodypart_id( "torso" ), damage_instance( damage_bash,
-                             plan.damage ) );
+                plan.damage ) );
         victim->check_dead_state( &here );
         here.creature_on_trap( *victim );
         attacker.add_msg_player_or_npc( _( "You throw %s to the ground!" ),
@@ -2332,7 +2364,7 @@ bool Character::use_active_technique( Creature &target, const matec_id &techniqu
     restore_on_out_of_scope restore_reach( reach_attacking );
     reach_attacking = technique->reach_tec || distance > 1;
     const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> selected =
-                evaluate_technique( technique, target, weapon, false, false, false, true );
+        evaluate_technique( technique, target, weapon, false, false, false, true );
     if( !selected || ( distance > 1 && !std::get<1>( *selected )->weapon ) ) {
         return false;
     }
@@ -2347,9 +2379,9 @@ bool Character::use_active_technique( Creature &target, const matec_id &techniqu
 }
 
 std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>>
-        Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const item_location &weap,
-                                       bool crit, bool dodge_counter, bool block_counter,
-                                       bool manual_activation ) const
+Character::evaluate_technique( const matec_id &tec_id, Creature const &t, const item_location &weap,
+                               bool crit, bool dodge_counter, bool block_counter,
+                               bool manual_activation ) const
 {
     // this could be more robust but for now it should work fine
     bool is_loaded = weap && weap->is_magazine_full();
@@ -3046,7 +3078,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
             if( source != nullptr && !source->is_hallucination() ) {
                 for( damage_unit &du : dam.damage_units ) {
                     shield->damage_armor_durability( du, du, bp_hit, calculate_by_enchantment( 1,
-                                                     enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ),
+                            enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ),
                                                      this );
                 }
             }

@@ -9,6 +9,7 @@
 #include "avatar.h"
 #include "avatar_action.h"
 #include "character_action_guard.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "enums.h"
@@ -170,15 +171,27 @@ void haircut_activity_actor::finish( player_activity &act, Character &who )
     who.add_msg_if_player( _( "You give your hair a trim." ) );
     who.add_morale( morale_haircut, 3, 3, 480_minutes, 3_minutes );
     if( who.is_avatar() ) {
-        uilist amenu;
-        amenu.title = _( "Change what?" );
-        amenu.addentry( 0, true, MENU_AUTOASSIGN, _( "Change hairstyle" ) );
-        amenu.addentry( 1, true, MENU_AUTOASSIGN, _( "Change facial hairstyle" ) );
+        int choice = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "hair", _( "Change hairstyle" ), true },
+                { 1, "facial_hair", _( "Change facial hairstyle" ), true },
+            };
+            choice = ccb::core::try_headless_choose(
+                         "p2_equipment_mods::haircut_finish",
+                         _( "Change what?" ), options, true ).value_or( UILIST_CANCEL );
+        } else {
+            uilist amenu;
+            amenu.title = _( "Change what?" );
+            amenu.addentry( 0, true, MENU_AUTOASSIGN, _( "Change hairstyle" ) );
+            amenu.addentry( 1, true, MENU_AUTOASSIGN, _( "Change facial hairstyle" ) );
 
-        amenu.query();
-        if( amenu.ret == 0 ) {
+            amenu.query();
+            choice = amenu.ret;
+        }
+        if( choice == 0 ) {
             who.customize_appearance( customize_appearance_choice::HAIR );
-        } else if( amenu.ret == 1 ) {
+        } else if( choice == 1 ) {
             who.customize_appearance( customize_appearance_choice::HAIR_F );
         }
     }

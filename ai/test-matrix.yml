@@ -75,6 +75,38 @@ entries:
     command: python3 tools/agent/check_arch_boundaries.py --check && python3 -m unittest discover -s tools/agent -p 'test_arch_boundaries.py'
     workdir: .
     cost: fast
+  - id: ui-blocking-audit
+    paths:
+      - src/core/
+      - src/output.cpp
+      - src/popup.cpp
+      - src/uilist.cpp
+      - src/string_input_popup.cpp
+      - src/input_popup.cpp
+      - src/do_turn.cpp
+      - src/melee.cpp
+      - src/ranged.cpp
+      - src/crafting.cpp
+      - src/npctalk.cpp
+      - src/npctalk_funcs.cpp
+      - src/player_activity.cpp
+      - src/activities/
+      - src/iuse.cpp
+      - src/iuse_actor.cpp
+      - src/character.cpp
+      - src/avatar.cpp
+      - src/pickup.cpp
+      - src/map.cpp
+      - src/vehicle.cpp
+      - src/game.cpp
+      - src/handle_action.cpp
+      - src/item_contents.cpp
+      - ai/ui-blocking-budget.json
+      - tools/agent/check_ui_blocking.py
+      - tools/agent/test_ui_blocking.py
+    command: python3 tools/agent/check_ui_blocking.py --check && python3 -m unittest discover -s tools/agent -p 'test_ui_blocking.py'
+    workdir: .
+    cost: fast
   - id: cpp-tests
     paths: [src/, tests/]
     command: make -j2 tests && ./tests/cata_test
