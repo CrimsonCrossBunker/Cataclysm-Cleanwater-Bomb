@@ -21,6 +21,7 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -761,12 +762,41 @@ std::string handle_debug_action( const JsonObject &params )
         if( !found ) {
             throw std::runtime_error( "Failed to find valid NPC spawn position" );
         }
+        std::unordered_set<int> existing_ids;
+        for( const npc &existing : g->all_npcs() ) {
+            if( existing.getID().is_valid() ) {
+                existing_ids.insert( existing.getID().get_value() );
+            }
+        }
+        for( const shared_ptr_fast<npc> &existing : overmap_buffer.get_npcs_near_player( 6 ) ) {
+            if( existing && existing->getID().is_valid() ) {
+                existing_ids.insert( existing->getID().get_value() );
+            }
+        }
         std::string unique_id;
         std::vector<trait_id> traits;
         if( !g->spawn_npc( spawn_point, tid, unique_id, traits, std::nullopt ) ) {
             throw std::runtime_error( "Failed to spawn NPC: " + npc_id_str );
         }
         npc *placed = get_creature_tracker().creature_at<npc>( spawn_point, true );
+        if( placed == nullptr ) {
+            for( npc &cand : g->all_npcs() ) {
+                if( cand.getID().is_valid() && !cand.is_dead() &&
+                    existing_ids.count( cand.getID().get_value() ) == 0 ) {
+                    placed = &cand;
+                    break;
+                }
+            }
+        }
+        if( placed == nullptr ) {
+            for( const shared_ptr_fast<npc> &cand : overmap_buffer.get_npcs_near_player( 6 ) ) {
+                if( cand && cand->getID().is_valid() && !cand->is_dead() &&
+                    existing_ids.count( cand->getID().get_value() ) == 0 ) {
+                    placed = cand.get();
+                    break;
+                }
+            }
+        }
         if( placed == nullptr || !placed->getID().is_valid() ) {
             throw std::runtime_error( "Spawned NPC unavailable in creature tracker" );
         }
