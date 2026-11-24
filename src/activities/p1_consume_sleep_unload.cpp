@@ -1,0 +1,544 @@
+#include "activity_actor.h"
+#include <item_source.h>
+#include <item_unload.h>
+#include <mp_firearm.h>
+#include <spell_casting_choice.h>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+#include "activity_actor_definitions.h"
+#include "activity_item_handling.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "charcoal_kiln.h"
+#include "smoking_rack.h"
+#include "contents_change_handler.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "effect_on_condition.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_inventory.h"
+#include "item_consumption.h"
+#include "item_location.h"
+#include "itype.h"
+#include "iuse.h"
+#include "json.h"
+#include "line.h"
+#include "map.h"
+#include "mapdata.h"
+#include "mp_client_conn.h"
+#include "mp_actor_binding.h"
+#include "mp_gamestate.h"
+#include "mp_inventory_activity.h"
+#include "npc.h"
+#include "omdata.h"
+#include "overmap.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "ranged.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "uistate.h"
+#include "veh_interact.h"
+#include "veh_utils.h"
+#include "vehicle_control.h"
+#include "vehicle_water.h"
+#include "vpart_range.h"
+
+static const activity_id ACT_CONSUME( "ACT_CONSUME" );
+static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
+static const ammotype ammo_plutonium( "plutonium" );
+static const efftype_id effect_sleep( "sleep" );
+static const move_mode_id move_mode_prone( "prone" );
+static const move_mode_id move_mode_walk( "walk" );
+
+consume_activity_actor consume_activity_actor::client_view( bool reprompt )
+{
+    consume_activity_actor actor( item_location::nowhere, reprompt );
+    actor.view_only = true;
+    return actor;
+}
+
+bool consume_activity_actor::consumes_vehicle_water() const
+{
+    return is_vehicle_liquid_source( owned_source );
+}
+
+std::optional<tripoint_abs_ms> consume_activity_actor::ground_source() const
+{
+    return server_owned && owned_source.kind == "map" ?
+           std::make_optional( owned_source.position ) : std::nullopt;
+}
+
+bool consume_activity_actor::prepare_owned_turn( Character &who )
+{
+    map &here = get_map();
+    consume_location = consumes_vehicle_water() ?
+                       resolve_vehicle_water_source( who, here, owned_source, vehicle_owner ) :
+                       resolve_item_source( who, here, owned_source );
+    return owned_consumption_allowed( who, consume_location, allow_consequences, allow_theft );
+}
+
+void consume_activity_actor::do_turn( player_activity &, Character & )
+{
+    if( view_only ) {
+        cata_mp::client_step_inventory_activity();
+    }
+}
+
+void consume_activity_actor::start( player_activity &act, Character &who )
+{
+    if( view_only ) {
+        act.moves_left = act.moves_total = 1;
+        return;
+    }
+    if( server_owned ) {
+        if( owned_source.kind.empty() ) {
+            owned_source = capture_item_source( who, consume_location );
+        }
+        if( !prepare_owned_turn( who ) ) {
+            act.set_to_null();
+            return;
+        }
+    }
+    const item *target = consume_location ? &*consume_location :
+                         !consume_item.is_null() ? &consume_item : nullptr;
+    const bool allowed = target && ( server_owned ||
+                                     ( ground_continuation && allow_consequences ? who.can_eat( *target ) :
+                                       who.will_eat( *target, who.is_avatar() && !ground_continuation ) ).success() );
+    if( !allowed ) {
+        was_canceled = true;
+        if( !target ) {
+            reprompt_consume_menu = false;
+        }
+        if( who.is_avatar() ) {
+            uistate.consume_uistate.clear();
+        }
+    }
+    act.moves_total = was_canceled ? 0 : to_moves<int>( who.get_consume_time( *target ) );
+    act.moves_left = act.moves_total;
+}
+
+void consume_activity_actor::finish( player_activity &act, Character &who )
+{
+    if( view_only ) {
+        return;
+    }
+    if( server_owned && !prepare_owned_turn( who ) ) {
+        who.cancel_activity();
+        return;
+    }
+    act.interruptable = false;
+    const std::uint64_t identity = act.identity_generation();
+    const safe_reference<Creature> lifetime = who.get_safe_reference();
+    // Consumption callbacks can replace this activity. Keep all subsequent
+    // inputs outside the actor before invoking the native operation.
+    item_location location = consume_location;
+    item temporary = consume_item;
+    const bool owned = server_owned;
+    const bool reprompt = reprompt_consume_menu;
+    const auto ground = ground_continuation;
+    map &here = get_map();
+    const auto context = ground ? here.get_context_reference() : safe_reference<map>();
+    bool consumed_ground_food = false;
+    if( !was_canceled ) {
+        if( location && consumes_vehicle_water() ) {
+            drink_vehicle_liquid( who, here, location );
+        } else if( location ) {
+            who.consume( location, /*force=*/true, owned );
+        } else if( !temporary.is_null() ) {
+            consumed_ground_food = who.consume( temporary, /*force=*/true ) != trinary::NONE;
+        }
+    }
+    if( !lifetime ) {
+        return;
+    }
+    if( act.id() == ACT_CONSUME && act.identity_generation() == identity ) {
+        act.set_to_null();
+        if( ground && consumed_ground_food && context && !who.is_dead_state() ) {
+            start_ground_food( who, here, &*ground );
+        }
+    }
+    if( ground ) {
+        return;
+    }
+    avatar *local = who.as_avatar();
+    if( !local || owned ) {
+        return;
+    }
+    if( act.id() == ACT_FIRSTAID && location ) {
+        uistate.consume_uistate.consume_menu_selected_items = { location };
+    }
+    if( !avatar_action::eat_here( *local ) && reprompt ) {
+        uistate.open_menu = []() {
+            avatar_action::eat_or_use( get_avatar(),
+                                       game_menus::inv::consume( uistate.consume_uistate.consume_menu_comestype ) );
+        };
+    }
+}
+
+void consume_activity_actor::canceled( player_activity &, Character &who )
+{
+    if( view_only ) {
+        cata_mp::client_cancel_inventory_activity();
+    }
+    if( who.is_avatar() ) {
+        uistate.consume_uistate.clear();
+    }
+}
+
+void consume_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+
+    jsout.member( "server_owned", server_owned );
+    jsout.member( "view_only", view_only );
+    jsout.member( "allow_consequences", allow_consequences );
+    jsout.member( "allow_theft", allow_theft );
+    if( server_owned ) {
+        jsout.member( "owned_source", owned_source );
+        if( vehicle_owner ) {
+            jsout.member( "vehicle_owner", *vehicle_owner );
+        }
+    } else if( !view_only ) {
+        jsout.member( "consume_location", consume_location );
+        jsout.member( "consume_item", consume_item );
+        if( ground_continuation ) {
+            jsout.member( "ground_continuation", *ground_continuation );
+        }
+    }
+    jsout.member( "canceled", was_canceled );
+    jsout.member( "reprompt_consume_menu", reprompt_consume_menu );
+
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> consume_activity_actor::deserialize( JsonValue &jsin )
+{
+    item_location null;
+    consume_activity_actor actor( null );
+
+    JsonObject data = jsin.get_object();
+
+    data.read( "server_owned", actor.server_owned );
+    data.read( "view_only", actor.view_only );
+    data.read( "allow_consequences", actor.allow_consequences );
+    data.read( "allow_theft", actor.allow_theft );
+    data.read( "owned_source", actor.owned_source );
+    data.read( "vehicle_owner", actor.vehicle_owner );
+    data.read( "consume_location", actor.consume_location );
+    data.read( "consume_item", actor.consume_item );
+    if( data.has_object( "ground_continuation" ) ) {
+        actor.ground_continuation.emplace();
+        data.read( "ground_continuation", *actor.ground_continuation, true );
+    }
+    data.read( "canceled", actor.was_canceled );
+    if( data.has_member( "reprompt_consume_menu" ) ) {
+        data.read( "reprompt_consume_menu", actor.reprompt_consume_menu );
+    }
+    //Remove obsolete reads after 0.J
+    std::vector<int> obsolete_consume_menu_selections;
+    std::vector < item_location > obsolete_cconsume_menu_selected_items;
+    std::string obsolete_cconsume_menu_filter;
+    activity_id obsolete_type;
+    data.read( "consume_menu_selections", obsolete_consume_menu_selections );
+    data.read( "consume_menu_selected_items", obsolete_cconsume_menu_selected_items );
+    data.read( "consume_menu_filter", obsolete_cconsume_menu_filter );
+    data.read( "type", obsolete_type );
+
+    return actor.clone();
+}
+
+void try_sleep_activity_actor::start( player_activity &act, Character &who )
+{
+    act.moves_total = to_moves<int>( duration );
+    act.moves_left = act.moves_total;
+    const character_action_guard lifetime( who );
+    const auto identity = act.identity_generation();
+    get_event_bus().send<event_type::character_attempt_to_fall_asleep>( who.getID() );
+    if( !lifetime || act.identity_generation() != identity ) {
+        return;
+    }
+    who.set_movement_mode( move_mode_prone );
+    if( lifetime ) {
+        who.add_msg_if_player( _( "You lie down preparing to fall asleep." ) );
+    }
+}
+
+void try_sleep_activity_actor::do_turn( player_activity &act, Character &who )
+{
+    if( who.has_effect( effect_sleep ) ) {
+        return;
+    }
+    if( who.can_sleep() ) {
+        const character_action_guard lifetime( who );
+        who.fall_asleep(); // calls act.set_to_null()
+        if( lifetime && !who.has_effect( effect_sleep ) ) {
+            // Character can potentially have immunity for 'effect_sleep'
+            who.add_msg_if_player(
+                _( "You feel you should've fallen asleep by now, but somehow you're still awake." ) );
+        }
+        return;
+    }
+    if( one_in( 1000 ) ) {
+        who.add_msg_if_player( _( "You toss and turn…" ) );
+    }
+    if( calendar::once_every( 30_minutes ) ) {
+        query_keep_trying( act, who );
+    }
+}
+
+void try_sleep_activity_actor::finish( player_activity &act, Character &who )
+{
+    act.set_to_null();
+    if( !who.has_effect( effect_sleep ) ) {
+        who.add_msg_if_player( _( "You try to sleep, but can't." ) );
+    }
+    who.set_movement_mode( move_mode_walk );
+}
+
+void try_sleep_activity_actor::canceled( player_activity &, Character &who )
+{
+    if( who.movement_mode_is( move_mode_prone ) ) {
+        who.set_movement_mode( move_mode_walk );
+    }
+}
+
+void try_sleep_activity_actor::query_keep_trying( player_activity &act, Character &who )
+{
+    if( disable_query || !who.is_avatar() ) {
+        return;
+    }
+
+    uilist sleep_query;
+    sleep_query.text = _( "You have trouble sleeping, keep trying?" );
+    sleep_query.addentry( 1, true, 'S', _( "Stop trying to fall asleep and get up." ) );
+    sleep_query.addentry( 2, true, 'c', _( "Continue trying to fall asleep." ) );
+    sleep_query.addentry( 3, true, 'C',
+                          _( "Continue trying to fall asleep and don't ask again." ) );
+    sleep_query.query();
+    switch( sleep_query.ret ) {
+        case UILIST_CANCEL:
+        case 1:
+            act.set_to_null();
+            who.set_movement_mode( move_mode_walk );
+            break;
+        case 3:
+            disable_query = true;
+            break;
+        case 2:
+        default:
+            break;
+    }
+}
+
+void try_sleep_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+
+    jsout.member( "disable_query", disable_query );
+    jsout.member( "duration", duration );
+
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> try_sleep_activity_actor::deserialize( JsonValue &jsin )
+{
+    try_sleep_activity_actor actor = try_sleep_activity_actor( 0_seconds );
+
+    JsonObject data = jsin.get_object();
+
+    data.read( "disable_query", actor.disable_query );
+    data.read( "duration", actor.duration );
+
+    return actor.clone();
+}
+
+unload_activity_actor unload_activity_actor::client_view()
+{
+    unload_activity_actor actor( 1, item_location::nowhere );
+    actor.view_only = true;
+    return actor;
+}
+
+void unload_activity_actor::do_turn( player_activity &, Character & )
+{
+    if( view_only ) {
+        cata_mp::client_step_inventory_activity();
+    }
+}
+
+void unload_activity_actor::canceled( player_activity &, Character & )
+{
+    if( view_only ) {
+        cata_mp::client_cancel_inventory_activity();
+    }
+}
+
+item_location unload_activity_actor::unload_target( Character &who ) const
+{
+    return is_server_owned() ? resolve_item_source( who, get_map(), owned_source ) : target;
+}
+
+void unload_activity_actor::start( player_activity &act, Character &who )
+{
+    act.moves_left = moves_total;
+    act.moves_total = moves_total;
+    if( is_server_owned() ) {
+        owned_source = capture_item_source( who, target );
+    }
+}
+
+void unload_activity_actor::finish( player_activity &act, Character &who )
+{
+    // Need to copy `target` here because `::unload` is static and `this` might be invalidated
+    // after `act.set_to_null()` has been called (so `this.target` might also be invalidated)
+    item_location target_copy = unload_target( who );
+    const unload_liquid_choices choices_copy = liquid_choices;
+    act.set_to_null();
+    if( target_copy ) {
+        unload( who, target_copy, choices_copy );
+    }
+}
+
+void unload_activity_actor::unload( Character &who, item_location &target,
+                                    const unload_liquid_choices &choices )
+{
+    if( !target ) {
+        return;
+    }
+    int qty = 0;
+    item &it = *target.get_item();
+    bool actually_unloaded = false;
+    const bool can_hold_legacy_plutonium = ( it.is_tool() || it.is_gun() || it.is_magazine() ) &&
+                                           it.ammo_capacity( ammo_plutonium ) > 0;
+
+    if( it.is_container() ) {
+        contents_change_handler handler;
+        bool changed = false;
+
+        for( pocket_type ptype : {
+                 pocket_type::CONTAINER,
+                 pocket_type::MAGAZINE_WELL,
+                 pocket_type::MAGAZINE
+             } ) {
+
+            for( item *contained : it.all_items_top( ptype, true ) ) {
+                int old_charges = contained->charges;
+                contained->normalize_plutonium_fuel( can_hold_legacy_plutonium );
+                const bool consumed = receive_unloaded_item( who, *contained, it, contained, choices );
+                if( consumed || contained->charges != old_charges ) {
+                    changed = true;
+                    handler.unseal_pocket_containing( item_location( target, contained ) );
+                }
+                if( consumed ) {
+                    it.remove_item( *contained );
+                }
+            }
+
+            if( changed ) {
+                it.on_contents_changed();
+                who.invalidate_weight_carried_cache();
+                handler.handle_by( who );
+                // Warning: the above call to `contents_change_handler::handle_by` will
+                // call `Character::handle_contents_changed`, which might invalidate items
+                // and item_locations. See description for `::handle_contents_changed`
+                // in character.h .
+                // Therefore, it is important that we don't use `target` or `it` after here.
+                break;
+            }
+        }
+
+        return;
+    }
+
+    std::vector<item *> remove_contained;
+    for( item *contained : it.all_items_top() ) {
+        contained->normalize_plutonium_fuel( can_hold_legacy_plutonium );
+        const int before = contained->charges;
+        const bool consumed = receive_unloaded_item( who, *contained, it, contained, choices );
+        if( consumed || contained->charges != before ) {
+            qty += consumed ? before : before - contained->charges;
+            actually_unloaded = true;
+        }
+        if( consumed ) {
+            remove_contained.push_back( contained );
+        }
+    }
+    // remove the ammo leads in the belt
+    for( item *remove : remove_contained ) {
+        it.remove_item( *remove );
+        actually_unloaded = true;
+    }
+    if( actually_unloaded ) {
+        it.on_contents_changed();
+        who.invalidate_weight_carried_cache();
+    }
+
+    // remove the belt linkage
+    if( it.is_ammo_belt() ) {
+        if( it.type->magazine->linkage ) {
+            item link( *it.type->magazine->linkage, calendar::turn, qty );
+            if( who.add_or_drop_with_msg( link, true ) ) {
+                actually_unloaded = true;
+            }
+        }
+        if( actually_unloaded ) {
+            who.add_msg_if_player( _( "You disassemble your %s." ), it.tname() );
+        }
+    } else if( actually_unloaded ) {
+        who.add_msg_if_player( _( "You unload your %s." ), it.tname() );
+    }
+
+    if( it.has_flag( flag_MAG_DESTROY ) && it.ammo_remaining( ) == 0 ) {
+        target.remove_item();
+    }
+
+    who.recoil = MAX_RECOIL;
+}
+
+void unload_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+
+    jsout.member( "moves_total", moves_total );
+    if( is_server_owned() ) {
+        jsout.member( "owned_source", owned_source );
+    } else {
+        jsout.member( "target", target );
+    }
+    jsout.member( "liquid_choices", liquid_choices );
+    jsout.member( "view_only", view_only );
+
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> unload_activity_actor::deserialize( JsonValue &jsin )
+{
+    unload_activity_actor actor = unload_activity_actor( 0, item_location::nowhere );
+
+    JsonObject data = jsin.get_object();
+
+    data.read( "moves_total", actor.moves_total );
+    data.read( "target", actor.target );
+    data.read( "liquid_choices", actor.liquid_choices );
+    data.read( "owned_source", actor.owned_source );
+    data.read( "view_only", actor.view_only );
+
+    return actor.clone();
+}
+

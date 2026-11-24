@@ -1,0 +1,455 @@
+#include "activity_actor.h"
+#include <mp_firearm.h>
+#include <spell_casting_choice.h>
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+#include "activity_actor_definitions.h"
+#include "activity_item_handling.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character.h"
+#include "charcoal_kiln.h"
+#include "smoking_rack.h"
+#include "coordinates.h"
+#include "craft_command.h"
+#include "debug.h"
+#include "effect_on_condition.h"
+#include "event.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_inventory.h"
+#include "gates.h"
+#include "harvest.h"
+#include "iexamine.h"
+#include "item_category.h"
+#include "item_factory.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_reload.h"
+#include "itype.h"
+#include "iuse_actor.h"
+#include "json.h"
+#include "line.h"
+#include "magic.h"
+#include "map.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "messages.h"
+#include "mp_client_conn.h"
+#include "mp_actor_binding.h"
+#include "mp_gamestate.h"
+#include "mp_inventory_activity.h"
+#include "mtype.h"
+#include "npc.h"
+#include "omdata.h"
+#include "output.h"
+#include "overmap.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "requirements.h"
+#include "rng.h"
+#include "shearing.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "uilist.h"
+#include "units.h"
+#include "veh_interact.h"
+#include "veh_type.h"
+#include "veh_utils.h"
+#include "vehicle_control.h"
+#include "vpart_range.h"
+#include "weather_type.h"
+
+reload_activity_actor::reload_activity_actor( item::reload_option &&opt, int extra_moves,
+        bool owned ) : server_owned( owned )
+{
+    moves_total = opt.moves() + extra_moves;
+    quantity = opt.qty();
+    pocket_index = opt.pocket_index;
+    target_loc = std::move( opt.target );
+    ammo_loc = std::move( opt.ammo );
+    seconds_per_round = opt.qty() ? std::min( 1, moves_total / quantity ) : 0;
+    ammo_id = ammo_loc->type->id;
+}
+
+reload_activity_actor reload_activity_actor::client_view()
+{
+    reload_activity_actor result;
+    result.view_only = true;
+    return result;
+}
+
+std::optional<item> reload_activity_actor::preview_remaining() const
+{
+    return target_loc && ammo_loc && quantity > already_loaded ?
+           preview_reload( *target_loc, ammo_loc, quantity - already_loaded, pocket_index ) :
+           std::nullopt;
+}
+
+bool reload_activity_actor::prepare_owned_turn( Character &who )
+{
+    if( quantity == already_loaded ) {
+        return true;
+    }
+    if( !target_loc || !ammo_loc ) {
+        return false;
+    }
+    if( reload_would_fit( target_loc, ammo_loc, quantity - already_loaded, pocket_index ) ) {
+        return true;
+    }
+    const auto loaded = preview_remaining();
+    if( !loaded ) {
+        return false;
+    }
+    // Move the original item only after finding a pocket that fits its loaded
+    // form. Ammunition remains untouched until the native activity advances.
+    auto destination = who.best_pocket( *loaded, target_loc.get_item(), false );
+    if( !destination.second ) {
+        return false;
+    }
+    const auto inserted = destination.second->insert_item( *target_loc );
+    if( !inserted.success() ) {
+        return false;
+    }
+    item_location relocated( destination.first, inserted.value() );
+    const auto ammo_path = reload_item_path( *target_loc, *ammo_loc );
+    target_loc.remove_item();
+    target_loc = relocated;
+    if( ammo_path ) {
+        ammo_loc = reload_item_at( target_loc, *ammo_path );
+    }
+    destination.first.on_contents_changed();
+    destination.second->on_contents_changed();
+    who.invalidate_inventory_validity_cache();
+    return true;
+}
+
+bool reload_activity_actor::place_target( Character &who, bool wield )
+{
+    if( !target_loc || !preview_remaining() ) {
+        return false;
+    }
+    const auto ammo_path = reload_item_path( *target_loc, *ammo_loc );
+    if( wield ) {
+        const auto loaded = preview_remaining();
+        if( !who.can_wield( *loaded ).success() || who.has_wield_conflicts( *loaded ) ) {
+            return false;
+        }
+        if( !who.Character::wield( target_loc ) ) {
+            return false;
+        }
+        target_loc = who.get_wielded_item();
+    } else {
+        item_location old = target_loc;
+        target_loc = get_map().add_item_or_charges_ret_loc( old.pos_bub( get_map() ), *old );
+        old.remove_item();
+    }
+    if( target_loc && ammo_path ) {
+        ammo_loc = reload_item_at( target_loc, *ammo_path );
+    }
+    return static_cast<bool>( target_loc );
+}
+
+bool reload_activity_actor::can_reload() const
+{
+    if( quantity <= 0 ) {
+        debugmsg( "invalid arguments to ACT_RELOAD" );
+        return false;
+    }
+
+    if( !target_loc ) {
+        return false;
+    }
+
+    if( !ammo_loc ) {
+        return false;
+    }
+
+    return true;
+}
+
+void reload_activity_actor::start( player_activity &act, Character &/*who*/ )
+{
+    act.moves_total = moves_total;
+    act.moves_left = moves_total;
+}
+
+void reload_activity_actor::reload_msg( Character &who, bool finished )
+{
+    // Item may have been dropped from inventory between turns (e.g. pocket
+    // overflow after the reload increased its size); the location is then
+    // stale and dereferencing it would crash.
+    if( !target_loc ) {
+        return;
+    }
+    item &reloadable = *target_loc;
+    const std::string reloadable_name = reloadable.tname();
+
+    const int qty = finished ? quantity : already_loaded;
+    const std::string ammo_name = ammo_id->nname( qty );
+
+    const bool ammo_uses_speedloader = ammo_id->has_flag( flag_SPEEDLOADER );
+    const bool ammo_uses_speedloader_clip = ammo_id->has_flag( flag_SPEEDLOADER_CLIP );
+
+    if( reloadable.is_gun() ) {
+        if( reloadable.has_flag( flag_RELOAD_ONE ) && !ammo_uses_speedloader &&
+            !ammo_uses_speedloader_clip ) {
+
+            add_msg( m_neutral, _( "You insert %dx %s into the %s." ), qty, ammo_name, reloadable_name );
+        }
+        make_reload_sound( who, reloadable );
+    } else if( reloadable.is_watertight_container() ) {
+        add_msg( m_neutral, _( "You refill the %s." ), reloadable_name );
+    } else {
+        add_msg( m_neutral, _( "You reload the %1$s with %2$s." ), reloadable_name, ammo_name );
+    }
+}
+
+void reload_activity_actor::reload( player_activity &act, Character &who, int load_qty )
+{
+    if( load_qty == 0 ) {
+        return;
+    }
+
+    if( !can_reload() ) {
+        act.set_to_null();
+        return;
+    }
+
+    map &here = get_map();
+
+    item &reloadable = *target_loc;
+    item &ammo = *ammo_loc;
+
+    int qty = load_qty ? load_qty : quantity;
+
+    const std::string reloadable_name = reloadable.tname();
+    const bool ammo_is_filthy = ammo.is_filthy();
+
+    if( !reloadable.reload( who, ammo_loc, qty, pocket_index ) ) {
+        return;
+    }
+
+    if( ammo_is_filthy ) {
+        reloadable.set_flag( flag_FILTHY );
+    }
+
+    if( reloadable.get_var( "dirt", 0 ) > 7800 ) {
+        add_msg( m_neutral, _( "You manage to loosen some debris and make your %s somewhat operational." ),
+                 reloadable_name );
+        reloadable.set_var( "dirt", ( reloadable.get_var( "dirt", 0 ) - rng( 790, 2750 ) ) );
+    }
+
+    who.recoil = MAX_RECOIL;
+
+    item_location loc = target_loc;
+    // Reload may have caused the item to increase in size more than the pocket/location can contain.
+    // We want to avoid this because items will be deleted on a save/load.
+    if( loc.check_parent_capacity_recursive() ) {
+        return;
+    }
+
+    // Attempt to put item in another pocket before prompting
+    item_location new_loc = who.try_add( reloadable, nullptr, nullptr, false );
+    if( new_loc != item_location::nowhere ) {
+        // try_add copied the old item, so remove it now.
+        loc.remove_item();
+        target_loc = new_loc;
+        return;
+    }
+
+    // Build prompt
+    uilist reload_query;
+    const bool wield_check = who.can_wield( reloadable ).success();
+    reload_query.text = string_format( _( "The %s no longer fits in your inventory" ),
+                                       reloadable_name );
+    if( who.has_wield_conflicts( reloadable ) ) {
+        reload_query.addentry( 1, wield_check, 'w',
+                               _( "Dispose of %s and wield %s" ), who.get_wielded_item()->display_name(),
+                               reloadable_name );
+    } else {
+        reload_query.addentry( 1, wield_check, 'w', _( "Wield %s" ), reloadable_name );
+    }
+    reload_query.addentry( 2, true, 'd', _( "Drop %s" ), reloadable_name );
+    if( server_owned ) {
+        // Capacity was checked before this turn. A gameplay callback may have
+        // changed the pockets since then; retain the item safely without a
+        // remote operation opening a menu on the host.
+        reload_query.ret = 2;
+    } else {
+        reload_query.query();
+    }
+
+    switch( reload_query.ret ) {
+        case 1:
+            // This case is only reachable if wield_check is true
+
+            who.wield( target_loc );
+            add_msg( m_neutral, _( "The %s no longer fits in your inventory so you wield it instead." ),
+                     reloadable_name );
+            target_loc = who.used_weapon();
+            break;
+        case 2:
+        default:
+            // In player inventory and player is wielding something.
+            if( loc.carrier() ) {
+                loc.carrier()->add_msg_if_player( m_neutral,
+                                                  _( "The %s no longer fits in your inventory so you drop it instead." ),
+                                                  reloadable_name );
+            }
+            target_loc = here.add_item_or_charges_ret_loc( loc.pos_bub( here ), reloadable );
+            loc.remove_item();
+            break;
+    }
+
+}
+
+void reload_activity_actor::do_turn( player_activity &act, Character &who )
+{
+    if( view_only ) {
+        cata_mp::client_step_inventory_activity();
+        return;
+    }
+    if( seconds_per_round != 0
+        && already_loaded < quantity
+        && ( act.moves_left / 100 ) % seconds_per_round == 0 ) {
+        reload( act, who );
+        already_loaded++;
+    }
+}
+
+void reload_activity_actor::make_reload_sound( Character &who, item &reloadable )
+{
+    if( reloadable.type->gun->reload_noise_volume > 0 ) {
+        sfx::play_variant_sound( "reload", reloadable.typeId().str(),
+                                 sfx::get_heard_volume( who.pos_bub() ) );
+        sounds::ambient_sound( who.pos_bub(), reloadable.type->gun->reload_noise_volume,
+                               sounds::sound_t::activity, reloadable.type->gun->reload_noise.translated() );
+    }
+}
+
+void reload_activity_actor::finish( player_activity &act, Character &who )
+{
+    if( view_only ) {
+        return;
+    }
+    reload( act, who, quantity - already_loaded );
+    already_loaded += quantity - already_loaded;
+    reload_msg( who, true );
+    act.set_to_null();
+
+    // Auto-chain sibling wells so the player is not prompted once per well.
+    // Inventory only - map items were not part of the player's original pick
+    // and walking them can surface debugmsgs on unrelated nearby items.
+    if( !target_loc || !target_loc->uses_firing_requirements() ) {
+        return;
+    }
+    const std::vector<item_location> candidates =
+        who.find_ammo( *target_loc, /*empty=*/false, /*radius=*/ -1 );
+    if( candidates.empty() ) {
+        return;
+    }
+    int chain_pocket = -1;
+    item_location chain_ammo;
+    int idx = 0;
+    for( const item_pocket *p : target_loc->get_pockets( []( const item_pocket & ) {
+    return true;
+} ) ) {
+        if( p->is_type( pocket_type::MAGAZINE_WELL ) && p->magazine_current() == nullptr ) {
+            item_location match;
+            for( const item_location &cand : candidates ) {
+                if( p->can_reload_with( *cand, true ) ) {
+                    if( match ) {
+                        match = item_location();
+                        break;
+                    }
+                    match = cand;
+                }
+            }
+            if( match ) {
+                chain_pocket = idx;
+                chain_ammo = match;
+                break;
+            }
+        }
+        ++idx;
+    }
+    if( !chain_ammo || chain_pocket < 0 ) {
+        return;
+    }
+    const int extra_moves = target_loc->get_var( "dirt", 0 ) > 7800 ? 2500 : 0;
+    item::reload_option chain_opt( &who, target_loc, chain_ammo, chain_pocket );
+    who.assign_activity( reload_activity_actor( std::move( chain_opt ), extra_moves, server_owned ) );
+}
+
+void reload_activity_actor::canceled( player_activity &act, Character &who )
+{
+    if( view_only ) {
+        cata_mp::client_cancel_inventory_activity();
+        return;
+    }
+    who.recoil = MAX_RECOIL;
+    act.moves_total = 0;
+    act.moves_left = 0;
+    reload_msg( who );
+}
+
+void reload_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+
+    jsout.member( "server_owned", server_owned );
+    jsout.member( "view_only", view_only );
+    jsout.member( "moves_total", moves_total );
+    jsout.member( "qty", quantity );
+    jsout.member( "pocket_index", pocket_index );
+    jsout.member( "target_loc", target_loc );
+    jsout.member( "ammo_loc", ammo_loc );
+    jsout.member( "ammo_id", ammo_id );
+    jsout.member( "seconds_per_round", seconds_per_round );
+    jsout.member( "already_loaded", already_loaded );
+
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> reload_activity_actor::deserialize( JsonValue &jsin )
+{
+    reload_activity_actor actor;
+
+    JsonObject data = jsin.get_object();
+
+    data.read( "server_owned", actor.server_owned );
+    data.read( "view_only", actor.view_only );
+    data.read( "moves_total", actor.moves_total );
+    data.read( "qty", actor.quantity );
+    // Saves missing the key route through the first-compatible-well path.
+    // TODO(multimag): backwards-compat default; remove after a stable release.
+    actor.pocket_index = -1;
+    data.read( "pocket_index", actor.pocket_index );
+    data.read( "target_loc", actor.target_loc );
+    data.read( "ammo_loc", actor.ammo_loc );
+    data.read( "seconds_per_round", actor.seconds_per_round );
+    data.read( "already_loaded", actor.already_loaded );
+    if( !data.read( "ammo_id", actor.ammo_id ) ) {
+        if( actor.ammo_loc ) {
+            actor.ammo_id = actor.ammo_loc->type->id;
+        } else if( actor.target_loc ) {
+            // Older saves may have consumed the source before their activity
+            // time elapsed. Recover the loaded ammo name where possible.
+            actor.ammo_id = actor.target_loc->ammo_current();
+        }
+    }
+
+    return actor.clone();
+}
+

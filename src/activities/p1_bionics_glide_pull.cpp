@@ -1,0 +1,701 @@
+#include "activity_actor.h"
+#include <cata_scope_helpers.h>
+#include <mounted_charge.h>
+#include <tool_activity_target.h>
+#include <array>
+#include <cstdint>
+#include <list>
+#include <optional>
+#include <vector>
+#include "activity_actor_definitions.h"
+#include "avatar.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "butchery_requirements.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "charcoal_kiln.h"
+#include "smoking_rack.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "effect_on_condition.h"
+#include "enums.h"
+#include "event.h"
+#include "fault.h"
+#include "field_type.h"
+#include "flexbuffer_json.h"
+#include "gates.h"
+#include "iexamine.h"
+#include "item_factory.h"
+#include "item_location.h"
+#include "itype.h"
+#include "iuse_actor.h"
+#include "json.h"
+#include "line.h"
+#include "magic.h"
+#include "map.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "messages.h"
+#include "mtype.h"
+#include "npc.h"
+#include "omdata.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "player_activity.h"
+#include "point.h"
+#include "proficiency.h"
+#include "ranged.h"
+#include "requirements.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "trap.h"
+#include "type_id.h"
+#include "veh_type.h"
+#include "veh_utils.h"
+#include "vehicle.h"
+#include "vpart_range.h"
+#include "weather_type.h"
+
+static const activity_id ACT_GLIDE( "ACT_GLIDE" );
+static const bionic_id bio_painkiller( "bio_painkiller" );
+static const efftype_id effect_bleed( "bleed" );
+static const efftype_id effect_blind( "blind" );
+static const efftype_id effect_bouldering( "bouldering" );
+static const efftype_id effect_downed( "downed" );
+static const efftype_id effect_gliding( "gliding" );
+static const efftype_id effect_narcosis( "narcosis" );
+static const efftype_id effect_sleep( "sleep" );
+static const efftype_id effect_under_operation( "under_operation" );
+static const json_character_flag json_flag_PAIN_IMMUNE( "PAIN_IMMUNE" );
+static const species_id species_ZOMBIE( "ZOMBIE" );
+
+void bionic_operation_activity_actor::start( player_activity &act, Character & )
+{
+    act.moves_total = to_moves<int>( operation_difficulty * 20_minutes );
+    act.moves_left = act.moves_total;
+}
+
+void bionic_operation_activity_actor::do_turn( player_activity &act, Character &who )
+{
+    const safe_reference<Creature> character_reference = who.get_safe_reference();
+    std::uint64_t expected_activity_identity = act.identity_generation();
+    bool expected_activity_active = static_cast<bool>( act );
+    const auto activity_is_expected = [&]() {
+        return character_reference &&
+               act.identity_generation() == expected_activity_identity &&
+               static_cast<bool>( act ) == expected_activity_active;
+    };
+    const auto clear_activity = [&]() {
+        act.set_to_null();
+        expected_activity_identity = act.identity_generation();
+        expected_activity_active = static_cast<bool>( act );
+    };
+
+    const map &here = get_map();
+    const bionic_id bid = installed_bionic;
+    const bool autodoc = operation_autodoc;
+    const bool is_installing = installing;
+    const int result = operation_success;
+    const int skill = operation_skill;
+    const int difficulty = operation_difficulty;
+    const bionic_uid removal_uid = uninstalled_bionic;
+    Character &player_character = get_player_character();
+    const tripoint_bub_ms actor_pos = who.pos_bub( here );
+    const bool u_see = player_character.sees( here, actor_pos ) &&
+                       ( !player_character.has_effect( effect_narcosis ) ||
+                         player_character.has_bionic( bio_painkiller ) ||
+                         player_character.has_flag( json_flag_PAIN_IMMUNE ) );
+
+    const std::vector<bodypart_id> bps = get_occupied_bodyparts( bid );
+
+    const time_duration half_op_duration = difficulty * 10_minutes;
+    const time_duration message_freq = difficulty * 2_minutes;
+    time_duration time_left = time_duration::from_moves( act.moves_left );
+
+    if( autodoc && here.inbounds( who.pos_bub( here ) ) ) {
+        const std::list<tripoint_bub_ms> autodocs = here.find_furnitures_with_flag_in_radius(
+                actor_pos, 1,
+                ter_furn_flag::TFLAG_AUTODOC );
+
+        if( !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, actor_pos ) ||
+            autodocs.empty() ) {
+            who.remove_effect( effect_under_operation );
+            if( !activity_is_expected() ) {
+                return;
+            }
+            clear_activity();
+            if( !activity_is_expected() ) {
+                return;
+            }
+
+            if( u_see ) {
+                add_msg( m_bad, _( "The Autodoc suffers a catastrophic failure." ) );
+
+                who.add_msg_player_or_npc( m_bad,
+                                           _( "The Autodoc's failure damages you greatly." ),
+                                           _( "The Autodoc's failure damages <npcname> greatly." ) );
+            }
+            if( !bps.empty() ) {
+                for( const bodypart_id &bp : bps ) {
+                    who.add_effect( effect_bleed, 1_minutes * difficulty, bp, true, 1 );
+                    if( !activity_is_expected() ) {
+                        return;
+                    }
+                    who.apply_damage( nullptr, bp, 20 * difficulty );
+                    if( !activity_is_expected() ) {
+                        return;
+                    }
+
+                    if( u_see ) {
+                        who.add_msg_player_or_npc( m_bad, _( "Your %s is ripped open." ),
+                                                   _( "<npcname>'s %s is ripped open." ), body_part_name_accusative( bp ) );
+                    }
+
+                    if( bp == bodypart_id( "eyes" ) ) {
+                        who.add_effect( effect_blind, 1_hours );
+                        if( !activity_is_expected() ) {
+                            return;
+                        }
+                    }
+                }
+            } else {
+                who.add_effect( effect_bleed, 1_minutes * difficulty, bodypart_str_id::NULL_ID(), true, 1 );
+                if( !activity_is_expected() ) {
+                    return;
+                }
+                who.apply_damage( nullptr, bodypart_id( "torso" ), 20 * difficulty );
+                if( !activity_is_expected() ) {
+                    return;
+                }
+            }
+        }
+    }
+
+    if( time_left > half_op_duration ) {
+        if( !bps.empty() ) {
+            for( const bodypart_id &bp : bps ) {
+                if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+                    who.add_msg_player_or_npc( m_info,
+                                               _( "The Autodoc is meticulously cutting your %s open." ),
+                                               _( "The Autodoc is meticulously cutting <npcname>'s %s open." ),
+                                               body_part_name_accusative( bp ) );
+                }
+            }
+        } else {
+            if( calendar::once_every( message_freq ) && u_see ) {
+                who.add_msg_player_or_npc( m_info,
+                                           _( "The Autodoc is meticulously cutting you open." ),
+                                           _( "The Autodoc is meticulously cutting <npcname> open." ) );
+            }
+        }
+    } else if( time_left == half_op_duration ) {
+        if( !is_installing ) {
+            if( u_see && autodoc ) {
+                add_msg( m_info, _( "The Autodoc attempts to carefully extract the bionic." ) );
+            }
+
+            if( std::optional<bionic *> bio = who.find_bionic_by_uid( removal_uid ) ) {
+                who.perform_uninstall( **bio, difficulty, result, skill );
+                if( !activity_is_expected() ) {
+                    return;
+                }
+            } else {
+                debugmsg( _( "Tried to uninstall bionic with UID %u, but you don't have this bionic installed." ),
+                          removal_uid );
+                who.remove_effect( effect_under_operation );
+                if( !activity_is_expected() ) {
+                    return;
+                }
+                clear_activity();
+                if( !activity_is_expected() ) {
+                    return;
+                }
+            }
+        } else {
+            if( u_see && autodoc ) {
+                add_msg( m_info, _( "The Autodoc attempts to carefully insert the bionic." ) );
+            }
+
+            if( bid.is_valid() ) {
+                const bionic_id upbid = bid->upgraded_bionic;
+                // TODO: Let the user pick bionic to upgrade if multiple candidates exist
+                bionic_uid upbio_uid = 0;
+                if( std::optional<bionic *> bio = who.find_bionic_by_type( upbid ) ) {
+                    upbio_uid = ( *bio )->get_uid();
+                }
+
+                who.perform_install( bid, upbio_uid, difficulty, result, skill,
+                                     installer_name, bid->canceled_mutations, actor_pos, source_item );
+                if( !activity_is_expected() ) {
+                    return;
+                }
+            } else {
+                debugmsg( _( "%s is not a valid bionic_id" ), bid.c_str() );
+                who.remove_effect( effect_under_operation );
+                if( !activity_is_expected() ) {
+                    return;
+                }
+                clear_activity();
+                if( !activity_is_expected() ) {
+                    return;
+                }
+            }
+        }
+    } else if( result > 0 ) {
+        if( !bps.empty() ) {
+            for( const bodypart_id &bp : bps ) {
+                if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+                    who.add_msg_player_or_npc( m_info,
+                                               _( "The Autodoc is stitching your %s back up." ),
+                                               _( "The Autodoc is stitching <npcname>'s %s back up." ),
+                                               body_part_name_accusative( bp ) );
+                }
+            }
+        } else {
+            if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+                who.add_msg_player_or_npc( m_info,
+                                           _( "The Autodoc is stitching you back up." ),
+                                           _( "The Autodoc is stitching <npcname> back up." ) );
+            }
+        }
+    } else {
+        if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+            who.add_msg_player_or_npc( m_bad,
+                                       _( "The Autodoc is moving erratically through the rest of its program, not actually stitching your wounds." ),
+                                       _( "The Autodoc is moving erratically through the rest of its program, not actually stitching <npcname>'s wounds." ) );
+        }
+    }
+
+    if( !activity_is_expected() ) {
+        return;
+    }
+    // Makes sure NPC is still under anesthesia
+    if( who.has_effect( effect_narcosis ) ) {
+        const time_duration remaining_time = who.get_effect_dur( effect_narcosis );
+        if( remaining_time < time_left ) {
+            const time_duration top_off_time = time_left - remaining_time;
+            who.add_effect( effect_narcosis, top_off_time );
+            if( !activity_is_expected() ) {
+                return;
+            }
+            who.add_effect( effect_sleep, top_off_time );
+            if( !activity_is_expected() ) {
+                return;
+            }
+        }
+    } else {
+        who.add_effect( effect_narcosis, time_left );
+        if( !activity_is_expected() ) {
+            return;
+        }
+        who.add_effect( effect_sleep, time_left );
+        if( !activity_is_expected() ) {
+            return;
+        }
+    }
+}
+
+void bionic_operation_activity_actor::finish( player_activity &act, Character &who )
+{
+    const safe_reference<Creature> character_reference = who.get_safe_reference();
+    const std::uint64_t activity_identity = act.identity_generation();
+    const auto activity_is_original = [&]() {
+        return character_reference && act &&
+               act.identity_generation() == activity_identity;
+    };
+    const bool autodoc = operation_autodoc;
+    const int result = operation_success;
+    map &here = get_map();
+    const tripoint_bub_ms actor_pos = who.pos_bub( here );
+    if( autodoc ) {
+        if( result > 0 ) {
+            add_msg( m_good,
+                     _( "The Autodoc returns to its resting position after successfully performing the operation." ) );
+            const std::list<tripoint_bub_ms> autodocs = here.find_furnitures_with_flag_in_radius(
+                    actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
+            sounds::sound( autodocs.front(), 10, sounds::sound_t::music,
+                           _( "a short upbeat jingle: \"Operation successful\"" ), true,
+                           "Autodoc",
+                           "success" );
+        } else {
+            add_msg( m_bad,
+                     _( "The Autodoc jerks back to its resting position after failing the operation." ) );
+            const std::list<tripoint_bub_ms> autodocs = here.find_furnitures_with_flag_in_radius(
+                    actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
+            sounds::sound( autodocs.front(), 10, sounds::sound_t::music,
+                           _( "a sad beeping noise: \"Operation failed\"" ), true,
+                           "Autodoc",
+                           "failure" );
+        }
+    } else {
+        if( result > 0 ) {
+            add_msg( m_good,
+                     _( "The operation is a success." ) );
+        } else {
+            add_msg( m_bad,
+                     _( "The operation is a failure." ) );
+        }
+    }
+    who.remove_effect( effect_under_operation );
+    if( !activity_is_original() ) {
+        return;
+    }
+    act.set_to_null();
+}
+
+void bionic_operation_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+
+    jsout.member( "operation_success", operation_success );
+    jsout.member( "operation_autodoc", operation_autodoc );
+    jsout.member( "operation_skill", operation_skill );
+    jsout.member( "operation_difficulty", operation_difficulty );
+    jsout.member( "installing", installing );
+    jsout.member( "installed_bionic", installed_bionic );
+    jsout.member( "installer_name", installer_name );
+    jsout.member( "uninstalled_bionic", uninstalled_bionic );
+    if( source_item ) {
+        jsout.member( "source_item", *source_item );
+    }
+
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> bionic_operation_activity_actor::deserialize( JsonValue &jsin )
+{
+    bionic_operation_activity_actor actor;
+    JsonObject data = jsin.get_object();
+    data.read( "operation_success", actor.operation_success );
+    data.read( "operation_autodoc", actor.operation_autodoc );
+    data.read( "operation_skill", actor.operation_skill );
+    data.read( "operation_difficulty", actor.operation_difficulty );
+    data.read( "installing", actor.installing );
+    data.read( "installed_bionic", actor.installed_bionic );
+    data.read( "installer_name", actor.installer_name );
+    data.read( "uninstalled_bionic", actor.uninstalled_bionic );
+    if( data.has_member( "source_item" ) ) {
+        actor.source_item = item();
+        data.read( "source_item", *actor.source_item );
+    }
+    return actor.clone();
+}
+
+static void end_glide_effect( Character &who )
+{
+    const character_action_guard lifetime( who );
+    if( !lifetime ) {
+        return;
+    }
+    who.remove_effect( effect_gliding );
+    if( lifetime && !who.has_effect( effect_gliding ) ) {
+        who.gravity_check();
+    }
+}
+
+static void finish_gliding( player_activity &act, Character &who )
+{
+    // Clearing first preserves activities installed by effect/landing callbacks.
+    act.set_to_null();
+    end_glide_effect( who );
+}
+
+bool glide_activity_actor::bind_operator( Character &who )
+{
+    if( !operator_id.is_valid() ) {
+        // Old saves did not carry an owner or position. Bind once to their reader.
+        operator_id = who.getID();
+        expected_position = who.pos_abs();
+    }
+    return operator_id == who.getID();
+}
+
+glide_activity_actor::glide_activity_actor( const Character &who, const tripoint_abs_ms &ledge,
+        int direction, int distance )
+    : operator_id( who.getID() ), expected_position( who.pos_abs() ), entry_position( ledge ),
+      jump_direction( direction ), glide_distance( distance )
+{
+}
+
+void glide_activity_actor::start( player_activity &act, Character &who )
+{
+    const character_action_guard lifetime( who );
+    if( !lifetime || !bind_operator( who ) ) {
+        act.set_to_null();
+        return;
+    }
+    map &here = get_map();
+    if( !entry_position || !expected_position || who.pos_abs() != *expected_position ||
+        jump_direction < 0 || jump_direction > 7 || glide_distance <= 0 ||
+        !here.inbounds( *entry_position ) || !who.can_glide() ) {
+        act.set_to_null();
+        return;
+    }
+    const tripoint_abs_ms origin = who.pos_abs();
+    const auto entry = *entry_position;
+    const tripoint_bub_ms current = who.pos_bub( here );
+    const tripoint_bub_ms target = here.get_bub( entry );
+    if( target.z() != current.z() || square_dist( target.xy(), current.xy() ) != 1 ||
+        !here.is_open_air( target ) || !here.valid_move( current, target, false, true ) ||
+        get_creature_tracker().creature_at( target ) ) {
+        act.set_to_null();
+        return;
+    }
+    const std::uint64_t generation = act.identity_generation();
+    const auto still_current = [&]() {
+        return lifetime && who.activity.identity_generation() == generation &&
+               who.activity.actor.get() == this;
+    };
+    const on_out_of_scope clear_replaced_glide( [&]() {
+        if( lifetime && !still_current() && who.activity.id() != ACT_GLIDE &&
+            who.has_effect( effect_gliding ) ) {
+            end_glide_effect( who );
+        }
+    } );
+    entry_position.reset();
+    expected_position = entry;
+    act.moves_total = moves_total;
+    act.moves_left = moves_total;
+    who.grab( object_type::NONE );
+    who.remove_effect( effect_bouldering );
+    if( !still_current() ) {
+        return;
+    }
+    if( who.pos_abs() != origin ) {
+        finish_gliding( act, who );
+        return;
+    }
+    who.add_effect( effect_gliding, 1_turns, true );
+    if( !still_current() ) {
+        return;
+    }
+    if( who.pos_abs() != origin || !here.inbounds( entry ) ||
+        !here.is_open_air( here.get_bub( entry ) ) ||
+        !here.valid_move( who.pos_bub( here ), here.get_bub( entry ), false, true ) ||
+        get_creature_tracker().creature_at( entry ) ) {
+        finish_gliding( act, who );
+        return;
+    }
+    who.setpos( here, here.get_bub( entry ) );
+}
+
+void glide_activity_actor::do_turn( player_activity &act, Character &who )
+{
+    const character_action_guard lifetime( who );
+    if( !lifetime || !bind_operator( who ) ) {
+        act.set_to_null();
+        return;
+    }
+    if( !expected_position || who.pos_abs() != *expected_position ||
+        jump_direction < 0 || jump_direction > 7 || glide_distance <= 0 ||
+        moved_tiles < 0 || moved_tiles >= glide_distance ) {
+        finish_gliding( act, who );
+        return;
+    }
+    const std::uint64_t generation = act.identity_generation();
+    const auto still_current = [&]() {
+        return lifetime && who.activity.identity_generation() == generation &&
+               who.activity.actor.get() == this;
+    };
+    const on_out_of_scope clear_replaced_glide( [&]() {
+        if( lifetime && !still_current() && who.activity.id() != ACT_GLIDE &&
+            who.has_effect( effect_gliding ) ) {
+            end_glide_effect( who );
+        }
+    } );
+    static const std::array<tripoint_rel_ms, 8> headings = {{
+            tripoint_rel_ms::south, tripoint_rel_ms::south_west, tripoint_rel_ms::west,
+            tripoint_rel_ms::north_west, tripoint_rel_ms::north, tripoint_rel_ms::north_east,
+            tripoint_rel_ms::east, tripoint_rel_ms::south_east
+        }
+    };
+    const tripoint_abs_ms origin = who.pos_abs();
+    const tripoint_abs_ms newpos = origin + headings[jump_direction];
+    map &here = get_map();
+    tripoint_bub_ms checknewpos = here.get_bub( newpos );
+    if( !here.is_open_air( who.pos_bub( here ) ) ) {
+        who.add_msg_player_or_npc( m_good, _( "You come to a gentle landing." ),
+                                   _( "<npcname> comes to a gentle landing." ) );
+        finish_gliding( act, who );
+        return;
+    }
+    const bool can_continue = who.can_fly();
+    if( !still_current() || who.pos_abs() != origin ) {
+        return;
+    }
+    checknewpos = here.get_bub( newpos );
+    if( !here.inbounds( newpos ) || here.impassable( checknewpos ) || !can_continue ) {
+        if( here.inbounds( newpos ) && here.impassable( checknewpos ) ) {
+            who.add_msg_player_or_npc( m_bad,
+                                       _( "You collide with %s, bringing an abrupt halt to your glide." ),
+                                       _( "<npcname> collides with %s, bringing an abrupt halt to their glide." ),
+                                       here.tername( checknewpos ) );
+        }
+        finish_gliding( act, who );
+        return;
+    }
+    creature_tracker &creatures = get_creature_tracker();
+    Creature *ahead = creatures.creature_at( newpos );
+    if( ahead && ahead->get_size() >= creature_size::medium &&
+        who.get_size() >= creature_size::medium ) {
+        const safe_reference<Creature> target = ahead->get_safe_reference();
+        const auto retained_monster = creatures.find( newpos );
+        std::optional<character_action_guard> retained_person;
+        if( Character *person = ahead->as_character() ) {
+            retained_person.emplace( *person );
+        }
+        const auto target_present = [&]() {
+            return target && ( !retained_person || static_cast<bool>( *retained_person ) ) &&
+                   creatures.creature_at( newpos ) == ahead;
+        };
+        bool evaded = who.dodge_check( 15, true );
+        if( !still_current() || who.pos_abs() != origin || !target_present() ) {
+            return;
+        }
+        if( evaded && !ahead->in_species( species_ZOMBIE ) ) {
+            evaded = ahead->dodge_check( 15, true );
+            if( !still_current() || who.pos_abs() != origin || !target_present() ) {
+                return;
+            }
+        }
+        if( !evaded ) {
+            who.add_msg_player_or_npc( m_bad,
+                                       _( "You collide with %s, bringing an abrupt halt to your glide." ),
+                                       _( "<npcname> collides with %s, bringing an abrupt halt to their glide." ), ahead->disp_name() );
+            if( ahead->get_size() < creature_size::huge ) {
+                ahead->add_effect( effect_downed, 2_turns, false );
+            }
+            if( still_current() ) {
+                finish_gliding( act, who );
+            }
+            return;
+        }
+        who.add_msg_player_or_npc( m_good, _( "You deftly maneuver around %s." ),
+                                   _( "<npcname> deftly maneuvers around %s." ), ahead->disp_name() );
+    }
+    const bool descend = ++moved_tiles >= glide_distance;
+    if( descend ) {
+        moved_tiles = 0;
+    }
+    expected_position = newpos;
+    who.move_to( newpos );
+    if( !still_current() || who.pos_abs() != newpos ) {
+        return;
+    }
+    if( descend ) {
+        // Airborne descent is one vertical step, never a search for nearby stairs.
+        const tripoint_bub_ms below = who.pos_bub( here ) + tripoint::below;
+        if( here.is_open_air( who.pos_bub( here ) ) && here.inbounds( below ) &&
+            here.valid_move( who.pos_bub( here ), below, false, true ) ) {
+            const tripoint_abs_ms below_position = here.get_abs( below );
+            g->vertical_move( who, -1, true, false );
+            if( !still_current() ) {
+                return;
+            }
+            if( who.pos_abs() != below_position && who.pos_abs() != newpos ) {
+                // A trap or callback relocated us; do not carry the old flight
+                // into another location on the next tick.
+                finish_gliding( act, who );
+                return;
+            }
+            expected_position = who.pos_abs();
+        }
+    }
+    who.mod_moves( -who.get_speed() * 0.5 );
+    here.set_seen_cache_dirty( who.posz() );
+    if( who.is_avatar() ) {
+        g->update_map( who );
+    }
+}
+
+void glide_activity_actor::serialize( JsonOut &out ) const
+{
+    out.start_object();
+    out.member( "operator", operator_id );
+    out.member( "expected_position", expected_position );
+    out.member( "entry_position", entry_position );
+    out.member( "moved_tiles", moved_tiles );
+    out.member( "moves_total", moves_total );
+    out.member( "jump_direction", jump_direction );
+    out.member( "glide_distance", glide_distance );
+    out.end_object();
+}
+
+std::unique_ptr<activity_actor> glide_activity_actor::deserialize( JsonValue &input )
+{
+    glide_activity_actor actor;
+    const JsonObject data = input.get_object();
+    data.read( "operator", actor.operator_id );
+    data.read( "expected_position", actor.expected_position );
+    data.read( "entry_position", actor.entry_position );
+    data.read( "moved_tiles", actor.moved_tiles );
+    data.read( "moves_total", actor.moves_total );
+    data.read( "jump_direction", actor.jump_direction );
+    data.read( "glide_distance", actor.glide_distance );
+    return actor.clone();
+}
+
+void glide_activity_actor::finish( player_activity &act, Character &who )
+{
+    const character_action_guard lifetime( who );
+    if( !lifetime || !bind_operator( who ) ) {
+        act.set_to_null();
+        return;
+    }
+    who.add_msg_player_or_npc( m_good, _( "You come to a gentle landing." ),
+                               _( "<npcname> comes to a gentle landing." ) );
+    finish_gliding( act, who );
+    if( lifetime && who.is_avatar() ) {
+        g->update_map( who );
+    }
+}
+
+void glide_activity_actor::canceled( player_activity &act, Character &who )
+{
+    if( bind_operator( who ) ) {
+        finish_gliding( act, who );
+    } else {
+        act.set_to_null();
+    }
+}
+
+void pull_creature_activity_actor::start( player_activity &act, Character & )
+{
+    act.moves_total = to_moves<int>( initial_moves );
+    act.moves_left = act.moves_total;
+}
+
+void pull_creature_activity_actor::finish( player_activity &act, Character &who )
+{
+    if( who.is_avatar() ) {
+        who.as_avatar()->longpull( who.mutation_name( mutation_pulling ) );
+    } else {
+        const std::optional<tripoint_abs_ms> &last_target = who.last_target_pos;
+        if( !!last_target ) {
+            who.longpull( who.mutation_name( mutation_pulling ), get_map().get_bub( *last_target ) );
+        }
+    }
+    act.set_to_null();
+}
+
+void pull_creature_activity_actor::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+    jsout.member( "mutation_pulling", mutation_pulling );
+    jsout.end_object();
+}
+
+std::unique_ptr<activity_actor> pull_creature_activity_actor::deserialize( JsonValue &jsin )
+{
+    pull_creature_activity_actor actor;
+    JsonObject data = jsin.get_object();
+    data.read( "mutation_pulling", actor.mutation_pulling );
+    return actor.clone();
+}
+
