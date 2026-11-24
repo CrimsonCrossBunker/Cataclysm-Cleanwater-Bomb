@@ -1,0 +1,597 @@
+#include "scripting/lua_platform/runtime/transaction_impl.h"
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <initializer_list>
+#include <limits>
+#include <locale>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <tuple>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "cached_options.h"
+#include "calendar.h"
+#include "catacharset.h"
+#include "color.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "enum_conversions.h"
+#include "enums.h"
+#include "event.h"
+#include "event_field_transformations.h"
+#include "field_type.h"
+#include "generic_factory.h"
+#include "hsv_color.h"
+#include "iexamine_actors.h"
+#include "init.h"
+#include "item.h"
+#include "item_group.h"
+#include "json.h"
+#include "lua_platform_bindings_values.h"
+#include "lua_platform_handle.h"
+#include "lua_platform_state.h"
+#include "magic_enchantment.h"
+#include "map_accessories.h"
+#include "map_scale_constants.h"
+#include "martialarts.h"
+#include "mod_tileset.h"
+#include "mod_tracker.h"
+#include "mutation.h"
+#include "output.h"
+#include "overmap_ui.h"
+#include "profession.h"
+#include "regional_settings.h"
+#include "shop_cons_rate.h"
+#include "translation.h"
+#include "units.h"
+
+namespace cata::lua_platform
+{
+
+namespace runtime_detail
+{
+
+bool validate_transaction_core( const content_transaction::impl &impl,
+                                const runtime &owner_runtime,
+                                transaction_validation_context &ctx,
+                                std::string &error )
+{
+    const auto validate_operation = [&ctx]( const definition_operation operation,
+    const bool exists, const std::string & id, const char *kind ) {
+        validate_definition_operation( operation, exists, id, kind, ctx.check_engine_state );
+    };
+
+    items_content_validation_context items_context;
+    const auto furniture_is_staged = [&impl]( const std::string_view id ) {
+        return is_id_staged( impl.furniture, id );
+    };
+    items_context.defines_furniture = furniture_is_staged;
+    items_context.defines_explosion_light = [&impl]( const std::string_view id ) {
+        return std::any_of(
+                   impl.explosion_lights.begin(), impl.explosion_lights.end(),
+        [id]( const explosion_light_registration & entry ) {
+            return entry.definition->id == id;
+        } );
+    };
+    items_context.defines_species = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_species( id );
+    };
+    items_context.defines_effect_type = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_effect_type( id );
+    };
+    items_context.defines_field_type = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_field_type( id );
+    };
+    items_context.defines_spell = [&impl]( const std::string_view id ) {
+        return impl.character.defines_spell( id );
+    };
+    items_context.defines_body_part = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_body_part( id );
+    };
+    items_context.defines_sub_body_part = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_sub_body_part( id );
+    };
+    items_context.defines_relic_procgen = [&impl]( const std::string_view id ) {
+        return std::any_of(
+                   impl.relic_procgens.begin(), impl.relic_procgens.end(),
+        [id]( const relic_procgen_registration & entry ) {
+            return entry.definition->id == id;
+        } );
+    };
+    if( !impl.item_content.validate(
+            owner_runtime, ctx.check_engine_state, items_context, error ) ) {
+        return false;
+    }
+    creatures_content_validation_index creatures_index;
+    creatures_index.defines_item = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_item( id );
+    };
+    creatures_index.defines_material = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_material( id );
+    };
+    creatures_index.defines_damage_type = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_damage_type( id );
+    };
+    creatures_index.defines_skill = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_skill( id );
+    };
+    creatures_index.defines_proficiency = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_proficiency( id );
+    };
+    creatures_index.defines_vitamin = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_vitamin( id );
+    };
+    creatures_index.defines_limb_score = [&impl]( const std::string_view id ) {
+        return std::any_of( impl.limb_scores.begin(), impl.limb_scores.end(),
+        [id]( const limb_score_registration & entry ) {
+            return entry.definition->id == id;
+        } );
+    };
+    creatures_index.defines_trait = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_mutation( id ) ||
+               trait_id( std::string( id ) ).is_valid();
+    };
+    creatures_index.validate_scaled_requirements = [&impl](
+            const std::vector<std::pair<std::string, std::int64_t>> &requirements,
+    std::string & requirement_error ) {
+        return impl.item_content.validate_scaled_requirement_set(
+                   requirements, requirement_error );
+    };
+    if( !impl.creatures.validate(
+            owner_runtime, ctx.check_engine_state, creatures_index, error ) ) {
+        return false;
+    }
+    character_content_validation_index character_index;
+    character_index.defines_item = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_item( id );
+    };
+    character_index.defines_item_group = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_item_group( id );
+    };
+    character_index.defines_skill = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_skill( id );
+    };
+    character_index.defines_proficiency = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_proficiency( id );
+    };
+    character_index.defines_recipe = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_recipe( id );
+    };
+    character_index.defines_requirement = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_requirement( id );
+    };
+    character_index.defines_material = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_material( id );
+    };
+    character_index.defines_json_flag = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_json_flag( id );
+    };
+    character_index.defines_damage_type = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_damage_type( id );
+    };
+    character_index.defines_vitamin = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_vitamin( id );
+    };
+    character_index.defines_weapon_category = [&ctx]( const std::string_view id ) {
+        return ctx.staged_items.weapon_categories.count( std::string( id ) ) != 0;
+    };
+    character_index.defines_monster = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_monster( id );
+    };
+    character_index.defines_species = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_species( id );
+    };
+    character_index.defines_body_part = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_body_part( id );
+    };
+    character_index.defines_body_graph = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_body_graph( id );
+    };
+    character_index.defines_effect_type = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_effect_type( id );
+    };
+    character_index.defines_emission = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_emission( id );
+    };
+    character_index.defines_field_type = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_field_type( id );
+    };
+    character_index.defines_trait = [&impl]( const std::string_view id ) {
+        return impl.creatures.defines_mutation( id );
+    };
+    character_index.defines_addiction = [&impl]( const std::string_view id ) {
+        return std::any_of( impl.addiction_types.begin(), impl.addiction_types.end(),
+        [id]( const addiction_type_registration & entry ) {
+            return entry.definition->id == id;
+        } );
+    };
+    character_index.defines_achievement = [&impl]( const std::string_view id ) {
+        return std::any_of( impl.achievements.begin(), impl.achievements.end(),
+        [id]( const achievement_registration & entry ) {
+            return entry.definition->id == id;
+        } );
+    };
+    character_index.defines_trait_group = [&impl]( const std::string_view id ) {
+        return std::any_of( impl.trait_groups.begin(), impl.trait_groups.end(),
+        [id]( const trait_group_registration & entry ) {
+            return entry.definition->id == id;
+        } );
+    };
+    character_index.defines_attack_vector = [&impl]( const std::string_view id ) {
+        return std::any_of( impl.attack_vectors.begin(), impl.attack_vectors.end(),
+        [id]( const attack_vector_registration & entry ) {
+            return entry.definition->id == id;
+        } );
+    };
+    character_index.defines_explosion_light = [&impl]( const std::string_view id ) {
+        return std::any_of( impl.explosion_lights.begin(), impl.explosion_lights.end(),
+        [id]( const explosion_light_registration & entry ) {
+            return entry.definition->id == id;
+        } );
+    };
+    character_index.defines_limb_score = creatures_index.defines_limb_score;
+    character_index.defines_math_function = [&impl]( const std::string_view id ) {
+        return impl.item_content.defines_math_function( id );
+    };
+    character_index.defines_vehicle = [&impl]( const std::string_view id ) {
+        return impl.world.defines_vehicle( std::string( id ) );
+    };
+    character_index.defines_npc_class = [&impl]( const std::string_view id ) {
+        return impl.world.defines_npc_class( std::string( id ) );
+    };
+    character_index.defines_overmap_terrain_type = [&impl]( const std::string_view id ) {
+        return impl.world.defines_overmap_terrain_type( std::string( id ) );
+    };
+    if( !impl.character.validate(
+            owner_runtime, ctx.check_engine_state, character_index, error ) ) {
+        return false;
+    }
+
+    std::set<std::string> bash_damage_profile_ids;
+    for( const bash_damage_profile_registration &entry :
+         impl.bash_damage_profiles ) {
+        const bash_damage_profile_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "bash damage profile" );
+        if( !bash_damage_profile_ids.insert( definition.id ).second ) {
+            throw std::runtime_error( "bash damage profile '" + definition.id +
+                                      "' is registered more than once per transaction" );
+        }
+        for( const auto &[damage_id, multiplier] : definition.factors ) {
+            if( damage_id.empty() || !std::isfinite( multiplier ) || multiplier < 0.0 ) {
+                throw std::runtime_error( "bash damage profile '" + definition.id +
+                                          "' has an invalid factor" );
+            }
+            if( ctx.check_engine_state && ctx.staged_items.damage_types.count( damage_id ) == 0 &&
+                !damage_type_id( damage_id ).is_valid() ) {
+                throw std::runtime_error( "bash damage profile '" + definition.id +
+                                          "' references unknown damage type '" +
+                                          damage_id + "'" );
+            }
+        }
+        validate_operation( entry.operation,
+                            bash_damage_profile_id( definition.id ).is_valid(),
+                            definition.id, "bash damage profile" );
+    }
+
+
+    std::set<std::string> clothing_mod_ids;
+    for( const clothing_mod_registration &entry : impl.clothing_mods ) {
+        const clothing_mod_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "clothing modification" );
+        if( definition.flag.empty() || definition.material_item.empty() ||
+            definition.apply_prompt.empty() || definition.remove_prompt.empty() ||
+            definition.modifiers.empty() ||
+            !clothing_mod_ids.insert( definition.id ).second ) {
+            throw std::runtime_error( "clothing modification '" + definition.id +
+                                      "' requires flag, material item, prompts, modifiers, and one registration" );
+        }
+        if( ctx.check_engine_state && ctx.staged_items.json_flags.count( definition.flag ) == 0 &&
+            !flag_id( definition.flag ).is_valid() ) {
+            throw std::runtime_error( "clothing modification '" + definition.id +
+                                      "' references unknown flag '" + definition.flag + "'" );
+        }
+        if( ctx.check_engine_state && ctx.staged_items.items.count( definition.material_item ) == 0 &&
+            !item::type_is_defined( itype_id( definition.material_item ) ) ) {
+            throw std::runtime_error( "clothing modification '" + definition.id +
+                                      "' references unknown material item '" +
+                                      definition.material_item + "'" );
+        }
+        static const std::set<std::string> valid_stats = {
+            "acid", "fire", "bash", "cut", "bullet", "encumbrance", "warmth"
+        };
+        for( const clothing_modifier_definition_data &modifier : definition.modifiers ) {
+            if( valid_stats.count( modifier.stat ) == 0 ||
+                !std::isfinite( modifier.amount ) ) {
+                throw std::runtime_error( "clothing modification '" + definition.id +
+                                          "' has an invalid modifier" );
+            }
+        }
+        validate_operation( entry.operation, clothing_mod_id( definition.id ).is_valid(),
+                            definition.id, "clothing modification" );
+    }
+
+    std::set<std::string> land_use_code_ids;
+    for( const overmap_land_use_code_registration &entry :
+         impl.overmap_land_use_codes ) {
+        const overmap_land_use_code_definition_data &definition = *entry.definition;
+        // The legacy registry holds a real null entry (empty id, code 0)
+        // meaning "no land use"; it is migrated verbatim and must stay
+        // valid rather than being rejected as an invalid id.
+        const bool legacy_null_entry =
+            definition.id.empty() && definition.code == 0;
+        if( !legacy_null_entry ) {
+            require_valid_definition_id( definition.id, "overmap land-use code" );
+        }
+        if( definition.code < std::numeric_limits<int>::min() ||
+            definition.code > std::numeric_limits<int>::max() ||
+            ( !legacy_null_entry && definition.name.empty() ) ||
+            definition.symbol == 0 ||
+            definition.color.empty() ||
+            color_from_string( definition.color, report_color_error::no ) == c_unset ||
+            !land_use_code_ids.insert( definition.id ).second ) {
+            throw std::runtime_error( "overmap land-use code '" + definition.id +
+                                      "' has invalid values or a duplicate registration" );
+        }
+        validate_operation( entry.operation,
+                            overmap_land_use_code_id( definition.id ).is_valid(),
+                            definition.id, "overmap land-use code" );
+    }
+
+    std::set<std::string> overmap_vision_ids;
+    for( const overmap_vision_registration &entry : impl.overmap_visions ) {
+        const overmap_vision_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "overmap vision" );
+        if( definition.id.find( '$' ) != std::string::npos ||
+            !overmap_vision_ids.insert( definition.id ).second ||
+            definition.levels.size() > 3 ) {
+            throw std::runtime_error( "overmap vision '" + definition.id +
+                                      "' has an invalid id, too many levels, or a duplicate registration" );
+        }
+        for( const overmap_vision_level_definition_data &level : definition.levels ) {
+            if( level.blends_adjacent ) {
+                continue;
+            }
+            if( level.name.empty() || level.symbol == 0 || level.color.empty() ||
+                color_from_string( level.color,
+                                   report_color_error::no ) == c_unset ) {
+                throw std::runtime_error( "overmap vision '" + definition.id +
+                                          "' has an invalid appearance level" );
+            }
+        }
+        validate_operation( entry.operation,
+                            oter_vision_id( definition.id ).is_valid(),
+                            definition.id, "overmap vision" );
+    }
+
+    for( const overmap_location_registration &entry : impl.overmap_locations ) {
+        const overmap_location_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "overmap location" );
+        if( !ctx.overmap_location_ids.insert( definition.id ).second ||
+            ( definition.terrains.empty() && definition.terrain_flags.empty() ) ) {
+            throw std::runtime_error( "overmap location '" + definition.id +
+                                      "' needs a unique id and at least one terrain selector" );
+        }
+        std::set<std::string> selectors;
+        for( const std::string &terrain : definition.terrains ) {
+            if( !selectors.insert( "terrain:" + terrain ).second ||
+                ( ctx.check_engine_state && !impl.world.defines_overmap_terrain_type( terrain ) &&
+                  !oter_type_str_id( terrain ).is_valid() &&
+                  !detail::overmap_terrain_type_is_pending( terrain ) ) ) {
+                throw std::runtime_error( "overmap location '" + definition.id +
+                                          "' has an unknown or duplicate terrain '" + terrain + "'" );
+            }
+        }
+        const std::unordered_map<std::string, oter_flags> &oter_flags_map =
+            io::get_enum_lookup_map<oter_flags>();
+        for( const std::string &flag : definition.terrain_flags ) {
+            if( !selectors.insert( "flag:" + flag ).second ||
+                oter_flags_map.count( flag ) == 0 ) {
+                throw std::runtime_error( "overmap location '" + definition.id +
+                                          "' has an unknown or duplicate terrain flag '" + flag + "'" );
+            }
+        }
+        validate_operation( entry.operation,
+                            overmap_location_id( definition.id ).is_valid(),
+                            definition.id, "overmap location" );
+    }
+
+    for( const map_extra_registration &entry : impl.map_extras ) {
+        const map_extra_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "map extra" );
+        if( definition.name.empty() ||
+            !ctx.map_extra_ids.insert( definition.id ).second ) {
+            throw std::runtime_error( "map extra '" + definition.id +
+                                      "' requires a name and one registration per transaction" );
+        }
+        validate_operation( entry.operation,
+                            map_extra_id( definition.id ).is_valid(),
+                            definition.id, "map extra" );
+    }
+
+    for( const map_extra_collection_registration &entry : impl.map_extra_collections ) {
+        const map_extra_collection_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "map-extra collection" );
+        if( !ctx.map_extra_collection_ids.insert( definition.id ).second ||
+            definition.chance < 0 ||
+            static_cast<std::uint64_t>( definition.chance ) >
+            std::numeric_limits<unsigned int>::max() || definition.entries.empty() ) {
+            throw std::runtime_error( "map-extra collection '" + definition.id +
+                                      "' has an invalid chance, no entries, or a duplicate id" );
+        }
+        std::set<std::string> extras;
+        for( const auto &[extra, weight] : definition.entries ) {
+            if( !extras.insert( extra ).second || weight <= 0 ||
+                weight > std::numeric_limits<int>::max() ||
+                ( ctx.check_engine_state && ctx.map_extra_ids.count( extra ) == 0 &&
+                  !map_extra_id( extra ).is_valid() ) ) {
+                throw std::runtime_error( "map-extra collection '" + definition.id +
+                                          "' has an unknown, duplicate, or invalidly weighted entry '" +
+                                          extra + "'" );
+            }
+        }
+        validate_operation( entry.operation,
+                            map_extra_collection_id( definition.id ).is_valid(),
+                            definition.id, "map-extra collection" );
+    }
+
+    std::set<std::string> vehicle_group_ids;
+    for( const vehicle_group_registration &entry : impl.vehicle_groups ) {
+        const vehicle_group_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "vehicle group" );
+        if( !vehicle_group_ids.insert( definition.id ).second || definition.entries.empty() ) {
+            throw std::runtime_error( "vehicle group '" + definition.id +
+                                      "' needs a unique id and at least one vehicle" );
+        }
+        // Duplicate entries are legal legacy weighted-list semantics:
+        // each entry contributes its own weight to the accumulated total.
+        for( const auto &[vehicle, weight] : definition.entries ) {
+            if( weight <= 0 ||
+                weight > std::numeric_limits<int>::max() ||
+                ( ctx.check_engine_state && !impl.world.defines_vehicle( vehicle ) &&
+                  !vproto_id( vehicle ).is_valid() ) ) {
+                throw std::runtime_error( "vehicle group '" + definition.id +
+                                          "' has an unknown or invalidly weighted vehicle '" +
+                                          vehicle + "'" );
+            }
+        }
+        validate_operation( entry.operation,
+                            detail::vehicle_group_registry_find( definition.id ) != nullptr,
+                            definition.id, "vehicle group" );
+    }
+
+    std::set<std::string> vehicle_placement_ids;
+    for( const vehicle_placement_registration &entry : impl.vehicle_placements ) {
+        const vehicle_placement_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "vehicle placement" );
+        if( !vehicle_placement_ids.insert( definition.id ).second ||
+            definition.locations.empty() ) {
+            throw std::runtime_error( "vehicle placement '" + definition.id +
+                                      "' needs a unique id and at least one location" );
+        }
+        for( const vehicle_placement_location_definition_data &location :
+             definition.locations ) {
+            const auto valid_coordinate = []( const std::int64_t value ) {
+                return value >= std::numeric_limits<std::int16_t>::min() &&
+                       value <= std::numeric_limits<std::int16_t>::max();
+            };
+            if( !valid_coordinate( location.x_min ) ||
+                !valid_coordinate( location.x_max ) ||
+                !valid_coordinate( location.y_min ) ||
+                !valid_coordinate( location.y_max ) ||
+                location.x_min > location.x_max || location.y_min > location.y_max ||
+                location.facings.empty() || location.facings.size() > 64 ||
+                std::any_of( location.facings.begin(), location.facings.end(),
+            []( const std::int64_t facing ) {
+            return facing < std::numeric_limits<int>::min() ||
+                       facing > std::numeric_limits<int>::max();
+            } ) ) {
+                throw std::runtime_error( "vehicle placement '" + definition.id +
+                                          "' has an invalid location" );
+            }
+        }
+        validate_operation(
+            entry.operation,
+            detail::vehicle_placement_registry_find( definition.id ) != nullptr,
+            definition.id, "vehicle placement" );
+    }
+
+    std::set<std::string> vehicle_spawn_ids;
+    for( const vehicle_spawn_registration &entry : impl.vehicle_spawns ) {
+        const vehicle_spawn_definition_data &definition = *entry.definition;
+        require_valid_definition_id( definition.id, "vehicle spawn" );
+        if( !vehicle_spawn_ids.insert( definition.id ).second ||
+            definition.entries.empty() || definition.entries.size() > 1024 ) {
+            throw std::runtime_error( "vehicle spawn '" + definition.id +
+                                      "' needs a unique id and bounded entries" );
+        }
+        for( const vehicle_spawn_entry_definition_data &spawn : definition.entries ) {
+            if( !std::isfinite( spawn.weight ) || spawn.weight <= 0.0 ) {
+                throw std::runtime_error( "vehicle spawn '" + definition.id +
+                                          "' has an invalid weight" );
+            }
+            if( spawn.builtin ) {
+                if( spawn.builtin_id.empty() ||
+                    !VehicleSpawn::has_builtin( spawn.builtin_id ) ) {
+                    throw std::runtime_error( "vehicle spawn '" + definition.id +
+                                              "' references an unknown builtin" );
+                }
+                continue;
+            }
+            if( spawn.vehicle_group.empty() ||
+                ( ctx.check_engine_state &&
+                  vehicle_group_ids.count( spawn.vehicle_group ) == 0 &&
+                  detail::vehicle_group_registry_find( spawn.vehicle_group ) == nullptr ) ||
+                spawn.number_min < 0 || spawn.number_max < spawn.number_min ||
+                spawn.number_max > std::numeric_limits<std::int16_t>::max() ||
+                spawn.fuel < std::numeric_limits<int>::min() ||
+                spawn.fuel > std::numeric_limits<int>::max() ||
+                spawn.status < std::numeric_limits<int>::min() ||
+                spawn.status > std::numeric_limits<int>::max() ||
+                ( spawn.placement.empty() == !spawn.location.has_value() ) ) {
+                throw std::runtime_error( "vehicle spawn '" + definition.id +
+                                          "' has an invalid vehicle entry" );
+            }
+            if( !spawn.placement.empty() &&
+                spawn.placement.find( "%t" ) == std::string::npos &&
+                ctx.check_engine_state &&
+                vehicle_placement_ids.count( spawn.placement ) == 0 &&
+                detail::vehicle_placement_registry_find( spawn.placement ) == nullptr ) {
+                throw std::runtime_error( "vehicle spawn '" + definition.id +
+                                          "' references unknown placement '" +
+                                          spawn.placement + "'" );
+            }
+            if( spawn.location ) {
+                const vehicle_placement_location_definition_data &location = *spawn.location;
+                const auto valid_coordinate = []( const std::int64_t value ) {
+                    return value >= std::numeric_limits<std::int16_t>::min() &&
+                           value <= std::numeric_limits<std::int16_t>::max();
+                };
+                if( !valid_coordinate( location.x_min ) ||
+                    !valid_coordinate( location.x_max ) ||
+                    !valid_coordinate( location.y_min ) ||
+                    !valid_coordinate( location.y_max ) ||
+                    location.x_min > location.x_max ||
+                    location.y_min > location.y_max ||
+                    location.facings.empty() || location.facings.size() > 64 ||
+                    std::any_of( location.facings.begin(), location.facings.end(),
+                []( const std::int64_t facing ) {
+                return facing < std::numeric_limits<int>::min() ||
+                           facing > std::numeric_limits<int>::max();
+                } ) ) {
+                    throw std::runtime_error( "vehicle spawn '" + definition.id +
+                                              "' has an invalid explicit location" );
+                }
+            }
+        }
+        validate_operation(
+            entry.operation,
+            detail::vehicle_spawn_registry_find( definition.id ) != nullptr,
+            definition.id, "vehicle spawn" );
+    }
+
+    return true;
+}
+
+} // namespace runtime_detail
+
+} // namespace cata::lua_platform
+
+#endif // CATA_ENABLE_LUA_PLATFORM
