@@ -7980,7 +7980,7 @@ talk_effect_fun_t::func f_run_eoc_selector( const JsonObject &jo, std::string_vi
         struct eoc_menu_item {
             int retval;
             bool enabled;
-            std::optional<input_event> hotkey;
+            std::optional<int> hotkey;
             std::string name;
             std::string description;
         };
@@ -8023,7 +8023,7 @@ talk_effect_fun_t::func f_run_eoc_selector( const JsonObject &jo, std::string_vi
 
             eoc_entries.push_back( {
                 static_cast<int>( i ), display,
-                eoc_keys.empty() ? std::nullopt : std::optional<input_event>( eoc_keys[i] ),
+                eoc_keys.empty() ? std::nullopt : std::optional<int>( eoc_keys[i] ),
                 name, description
             } );
         }
@@ -8052,8 +8052,13 @@ talk_effect_fun_t::func f_run_eoc_selector( const JsonObject &jo, std::string_vi
             eoc_list.desc_enabled = !eoc_descriptions.empty();
             eoc_list.hilight_disabled = hilight_disabled;
             for( const eoc_menu_item &item : eoc_entries ) {
-                eoc_list.entries.emplace_back( item.retval, item.enabled, item.hotkey, item.name,
-                                               item.description );
+                if( item.hotkey.has_value() ) {
+                    eoc_list.entries.emplace_back( item.retval, item.enabled, *item.hotkey, item.name,
+                                                   item.description );
+                } else {
+                    eoc_list.entries.emplace_back( item.retval, item.enabled, std::nullopt, item.name,
+                                                   item.description );
+                }
             }
             eoc_list.query();
             chosen_ret = eoc_list.ret;
