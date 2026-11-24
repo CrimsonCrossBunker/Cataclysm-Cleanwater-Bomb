@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "tools" / "agent"))
 
 from check_arch_boundaries import (  # noqa: E402
     HARD_MAX_LINES,
+    SOFT_TARGET_LINES,
     check_repository,
 )
 
@@ -84,6 +85,57 @@ class ArchBoundariesTests(unittest.TestCase):
             self.assertTrue(
                 any("src/activities/too_big.cpp" in err and "exceeds hard limit" in err for err in bad_report.errors)
             )
+
+    def test_domains_layer_enforces_line_limits_and_forbids_ui_render_headers(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_dom_") as tmp:
+            base = Path(tmp)
+            # Modal fallback headers are allowed in domains/ (guarded by check_ui_blocking.py).
+            write_fixture(
+                base,
+                "src/domains/crafting/ok_domain.cpp",
+                '#include "uilist.h"\n#include "popup.h"\n#include "output.h"\n',
+            )
+            ok_report = check_repository(base, strict_target=True)
+            self.assertEqual(ok_report.errors, [])
+
+            # Soft limit warns normally, errors under --strict-target.
+            write_fixture(
+                base,
+                "src/domains/crafting/soft_limit.cpp",
+                "// line\n" * (SOFT_TARGET_LINES + 1),
+            )
+            soft_warn_report = check_repository(base, strict_target=False)
+            self.assertEqual(soft_warn_report.errors, [])
+            self.assertTrue(
+                any("src/domains/crafting/soft_limit.cpp" in w and "exceeds soft target" in w for w in soft_warn_report.warnings)
+            )
+            soft_err_report = check_repository(base, strict_target=True)
+            self.assertTrue(
+                any("src/domains/crafting/soft_limit.cpp" in err and "exceeds soft target" in err for err in soft_err_report.errors)
+            )
+
+            # Hard limit and forbidden UI/render headers fail.
+            write_fixture(
+                base,
+                "src/domains/crafting/too_big.cpp",
+                "// line\n" * (HARD_MAX_LINES + 1),
+            )
+            write_fixture(
+                base,
+                "src/domains/render/bad_ui.cpp",
+                '#include "sdltiles.h"\n'
+                '#include "cata_tiles.h"\n'
+                '#include "cata_imgui.h"\n'
+                '#include <SDL3/SDL.h>\n',
+            )
+            bad_report = check_repository(base)
+            joined = "\n".join(bad_report.errors)
+            self.assertIn("src/domains/crafting/too_big.cpp", joined)
+            self.assertIn("exceeds hard limit", joined)
+            self.assertIn("sdltiles.h", joined)
+            self.assertIn("cata_tiles.h", joined)
+            self.assertIn("cata_imgui.h", joined)
+            self.assertIn("SDL3/SDL.h", joined)
 
     def test_frozen_render3d_caller_fails(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_3d_") as tmp:

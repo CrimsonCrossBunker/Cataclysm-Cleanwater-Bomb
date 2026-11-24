@@ -16,7 +16,9 @@ sys.path.insert(0, str(ROOT / "tools" / "agent"))
 import check_ui_blocking  # noqa: E402
 from check_ui_blocking import (  # noqa: E402
     GLOBAL_ENTRY_POINTS,
+    ROOT_CORE_FILES,
     check_repository,
+    list_core_files,
     scan_core_file,
     write_budget,
 )
@@ -396,6 +398,136 @@ class UiBlockingAuditTests(unittest.TestCase):
             out = stdout_buf.getvalue()
             self.assertIn("Global Modal Hooks: 5/5", out)
             self.assertIn("Wrote UI blocking budget to", out)
+
+    def test_expanded_core_files_and_missing_optional_files(self) -> None:
+        expected_new = (
+            "src/iexamine.cpp",
+            "src/faction_camp.cpp",
+            "src/basecamp.cpp",
+            "src/mission_companion.cpp",
+            "src/construction.cpp",
+            "src/clzones.cpp",
+            "src/magic.cpp",
+            "src/bionics.cpp",
+            "src/monexamine.cpp",
+            "src/avatar_action.cpp",
+            "src/auto_pickup.cpp",
+            "src/computer_session.cpp",
+            "src/mp_gamestate.cpp",
+            "src/mp_inventory_activity.cpp",
+            "src/lua_platform_interaction.cpp",
+            "src/lua_platform_runtime_dialogue.cpp",
+        )
+        for rel in expected_new:
+            self.assertIn(rel, ROOT_CORE_FILES)
+
+        with tempfile.TemporaryDirectory(prefix="ccb_ui_exp_") as tmp:
+            base = Path(tmp)
+            populate_all_global_hooks(base)
+            # Only populate two expanded files; missing optional files are ignored.
+            write_fixture(
+                base,
+                "src/iexamine.cpp",
+                '#include "core/ui_prompt_hook.h"\n'
+                "void ex() {\n"
+                '    if (ccb::core::try_headless_confirm_yn("e", "q")) { return; }\n'
+                '    query_yn("q");\n'
+                "}\n",
+            )
+            write_fixture(base, "src/magic.cpp", "void cast() {}\n")
+            listed = list_core_files(base)
+            self.assertEqual(listed, ["src/iexamine.cpp", "src/magic.cpp"])
+
+            write_budget(base)
+            report = check_repository(base)
+            self.assertTrue(report.passed, msg=report.errors)
+
+            # Regressing one of the expanded files fails.
+            write_fixture(
+                base,
+                "src/magic.cpp",
+                'void cast() { popup("boom"); }\n',
+            )
+            bad_report = check_repository(base)
+            self.assertFalse(bad_report.passed)
+            self.assertTrue(
+                any("src/magic.cpp" in err for err in bad_report.errors)
+            )
+
+    def test_domains_rglob_and_unbudgeted_migration_rules(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_ui_dom_") as tmp:
+            base = Path(tmp)
+            populate_all_global_hooks(base)
+            write_fixture(base, "src/do_turn.cpp", "void turn() {}\n")
+            write_budget(base)
+
+            # Unbudgeted nested domain file with guarded legacy calls passes.
+            write_fixture(
+                base,
+                "src/domains/crafting/craft_ui.cpp",
+                '#include "core/ui_prompt_hook.h"\n'
+                "void craft_prompt() {\n"
+                '    if (ccb::core::try_headless_confirm_yn("c", "q")) { return; }\n'
+                '    query_yn("q");\n'
+                "}\n",
+            )
+            write_fixture(
+                base,
+                "src/domains/top_level.cpp",
+                "void top() {}\n",
+            )
+            write_fixture(
+                base,
+                "src/activities/p9_guarded.cpp",
+                '#include "core/ui_prompt_hook.h"\n'
+                "void act() {\n"
+                '    if (ccb::core::has_active_ui_prompt_hook()) { return; }\n'
+                '    popup("fallback");\n'
+                "}\n",
+            )
+            listed = list_core_files(base)
+            self.assertIn("src/domains/crafting/craft_ui.cpp", listed)
+            self.assertIn("src/domains/top_level.cpp", listed)
+            self.assertIn("src/activities/p9_guarded.cpp", listed)
+
+            ok_report = check_repository(base)
+            self.assertTrue(ok_report.passed, msg=ok_report.errors)
+
+            # Unbudgeted domain file with legacy_calls > headless_guards fails.
+            write_fixture(
+                base,
+                "src/domains/camp/unguarded.cpp",
+                'void camp() { query_yn("a"); }\n',
+            )
+            bad_report = check_repository(base)
+            self.assertFalse(bad_report.passed)
+            self.assertTrue(
+                any(
+                    "src/domains/camp/unguarded.cpp" in err
+                    and "legacy_calls" in err
+                    for err in bad_report.errors
+                )
+            )
+
+            # Once budgeted, max_legacy_calls / min_headless_guards are enforced.
+            write_budget(base)
+            budgeted_ok = check_repository(base)
+            self.assertTrue(budgeted_ok.passed, msg=budgeted_ok.errors)
+
+            write_fixture(
+                base,
+                "src/domains/camp/unguarded.cpp",
+                'void camp() { query_yn("a"); query_yn("b"); }\n',
+            )
+            budgeted_fail = check_repository(base)
+            self.assertFalse(budgeted_fail.passed)
+            self.assertTrue(
+                any(
+                    "src/domains/camp/unguarded.cpp" in err
+                    and "exceeds budget" in err
+                    for err in budgeted_fail.errors
+                )
+            )
 
 
 if __name__ == "__main__":

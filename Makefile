@@ -1057,7 +1057,7 @@ else
 endif
 
 # Enumerations of all the source files and headers.
-MODULAR_SUBDIRS := core protocol sim scripting session legacy_frontends activities
+MODULAR_SUBDIRS := core protocol sim scripting session domains legacy_frontends activities
 MODULAR_CPP_SOURCES := $(foreach dir,$(MODULAR_SUBDIRS),$(wildcard $(SRC_DIR)/$(dir)/*.cpp $(SRC_DIR)/$(dir)/*/*.cpp $(SRC_DIR)/$(dir)/*/*/*.cpp))
 MODULAR_HEADERS := $(foreach dir,$(MODULAR_SUBDIRS),$(wildcard $(SRC_DIR)/$(dir)/*.h $(SRC_DIR)/$(dir)/*/*.h $(SRC_DIR)/$(dir)/*/*/*.h))
 ifeq ($(HEADERPOPULARITY), 1)

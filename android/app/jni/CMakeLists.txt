@@ -51,6 +51,7 @@ file(GLOB_RECURSE CATA_MODULAR_SOURCES CONFIGURE_DEPENDS
      ${CATA_REPO_ROOT}/src/sim/*.cpp
      ${CATA_REPO_ROOT}/src/scripting/*.cpp
      ${CATA_REPO_ROOT}/src/session/*.cpp
+     ${CATA_REPO_ROOT}/src/domains/*.cpp
      ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp
      ${CATA_REPO_ROOT}/src/activities/*.cpp)
 list(APPEND CATA_SOURCES ${CATA_MODULAR_SOURCES})

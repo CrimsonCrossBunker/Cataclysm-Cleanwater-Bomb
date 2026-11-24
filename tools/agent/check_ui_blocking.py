@@ -51,6 +51,22 @@ ROOT_CORE_FILES: tuple[str, ...] = (
     "src/game.cpp",
     "src/handle_action.cpp",
     "src/item_contents.cpp",
+    "src/iexamine.cpp",
+    "src/faction_camp.cpp",
+    "src/basecamp.cpp",
+    "src/mission_companion.cpp",
+    "src/construction.cpp",
+    "src/clzones.cpp",
+    "src/magic.cpp",
+    "src/bionics.cpp",
+    "src/monexamine.cpp",
+    "src/avatar_action.cpp",
+    "src/auto_pickup.cpp",
+    "src/computer_session.cpp",
+    "src/mp_gamestate.cpp",
+    "src/mp_inventory_activity.cpp",
+    "src/lua_platform_interaction.cpp",
+    "src/lua_platform_runtime_dialogue.cpp",
 )
 
 INCLUDE_LINE_RE = re.compile(r"^\s*#\s*include\b")
@@ -177,6 +193,12 @@ def list_core_files(root: Path) -> list[str]:
     rel_paths: list[str] = [
         rel for rel in ROOT_CORE_FILES if (root / rel).is_file()
     ]
+    domains_dir = root / "src" / "domains"
+    if domains_dir.is_dir():
+        for path in sorted(domains_dir.rglob("*.cpp")):
+            ensure_no_obj_lua(path)
+            if path.is_file():
+                rel_paths.append(path.relative_to(root).as_posix())
     activities_dir = root / "src" / "activities"
     if activities_dir.is_dir():
         for path in sorted(activities_dir.glob("*.cpp")):
@@ -278,7 +300,14 @@ def check_repository(
     for item in report.files:
         entry = raw_files.get(item.path)
         if entry is None:
-            if item.legacy_calls > 0:
+            if item.path.startswith(("src/domains/", "src/activities/")):
+                if item.legacy_calls > item.headless_guards:
+                    report.errors.append(
+                        f"{item.path}: unbudgeted file has "
+                        f"{item.legacy_calls} legacy_calls > "
+                        f"{item.headless_guards} headless_guards"
+                    )
+            elif item.legacy_calls > 0:
                 report.errors.append(
                     f"{item.path}: unbudgeted file has "
                     f"{item.legacy_calls} legacy_calls (budget 0)"
@@ -313,6 +342,10 @@ def _file_audit_status(
     entry = budget_files.get(item.path)
     if entry is None:
         budget_str = "- / -"
+        if item.path.startswith(("src/domains/", "src/activities/")):
+            if item.legacy_calls > item.headless_guards:
+                return budget_str, "FAIL (unbudgeted)"
+            return budget_str, "OK (unbudgeted)"
         if item.legacy_calls > 0:
             return budget_str, "FAIL (unbudgeted)"
         return budget_str, "OK (unbudgeted)"

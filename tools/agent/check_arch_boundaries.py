@@ -18,6 +18,7 @@ LAYER_RANKS: dict[str, int] = {
     "sim": 2,
     "scripting": 3,
     "session": 3,
+    "domains": 4,
     "legacy_frontends": 4,
     "activities": 4,
 }
@@ -64,6 +65,15 @@ FORBIDDEN_SIM_LEGACY_HEADERS = frozenset({
     "input.h",
     "render3d.h",
     "mp_gamestate.h",
+})
+
+FORBIDDEN_DOMAINS_UI_HEADERS = frozenset({
+    "sdltiles.h",
+    "cata_tiles.h",
+    "render3d.h",
+    "cata_imgui.h",
+    "cursesdef.h",
+    "cursesport.h",
 })
 
 FORBIDDEN_SIM_SYMBOL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -205,9 +215,18 @@ def _check_modular_file(
         quote = match.group("quote")
         inc = match.group("path")
 
-        if current_rank <= LAYER_RANKS["sim"] and _is_forbidden_system_header(inc):
+        if (current_rank <= LAYER_RANKS["sim"] or layer == "domains") and _is_forbidden_system_header(inc):
             report.errors.append(
                 f"{rel_posix}:{lineno}: forbidden UI/render system header <{inc}> in layer '{layer}'"
+            )
+            continue
+
+        if layer == "domains" and (
+            inc in FORBIDDEN_DOMAINS_UI_HEADERS
+            or Path(inc).name in FORBIDDEN_DOMAINS_UI_HEADERS
+        ):
+            report.errors.append(
+                f"{rel_posix}:{lineno}: layer 'domains' must not include UI/render header \"{inc}\""
             )
             continue
 
