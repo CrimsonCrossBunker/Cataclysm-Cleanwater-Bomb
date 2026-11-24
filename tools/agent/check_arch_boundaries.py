@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Validate layered src/ architecture boundaries, globals, and file sizes."""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass, field
+from pathlib import Path
+import re
+import sys
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+LAYER_RANKS: dict[str, int] = {
+    "core": 0,
+    "protocol": 1,
+    "sim": 2,
+    "scripting": 3,
+    "session": 3,
+    "legacy_frontends": 4,
+}
+
+SOFT_TARGET_LINES = 800
+HARD_MAX_LINES = 1000
+RENDER3D_MAX_LINES = 5580
+
+RENDER3D_ALLOWED_CALLERS = frozenset({
+    "src/action.cpp",
+    "src/cata_tiles.cpp",
+    "src/input_context.cpp",
+    "src/render3d.cpp",
+    "src/sdltiles.cpp",
+    "src/surroundings_menu.cpp",
+})
+
+SIM_ALLOWED_LEGACY_HEADERS: frozenset[str] = frozenset()
+
+FORBIDDEN_SYSTEM_HEADERS = (
+    "SDL",
+    "SDL3/",
+    "curses.h",
+    "ncurses",
+    "imgui/",
+    "imtui/",
+    "X11/",
+    "vulkan/",
+    "d3d",
+)
+
+FORBIDDEN_SIM_LEGACY_HEADERS = frozenset({
+    "game.h",
+    "avatar.h",
+    "cata_imgui.h",
+    "sdltiles.h",
+    "cata_tiles.h",
+    "cursesdef.h",
+    "cursesport.h",
+    "output.h",
+    "popup.h",
+    "uilist.h",
+    "ui_manager.h",
+    "input.h",
+    "render3d.h",
+    "mp_gamestate.h",
+})
+
+FORBIDDEN_SIM_SYMBOL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("g->", re.compile(r"(?<![A-Za-z0-9_])g\s*->")),
+    ("get_map()", re.compile(r"\bget_map\s*\(")),
+    ("get_avatar()", re.compile(r"\bget_avatar\s*\(")),
+    ("get_player_character()", re.compile(r"\bget_player_character\s*\(")),
+    ("query_yn()", re.compile(r"\bquery_yn\s*\(")),
+    ("uilist", re.compile(r"\builist\b")),
+    ("popup()", re.compile(r"\bpopup\s*\(")),
+    ("get_input_event()", re.compile(r"\bget_input_event\s*\(")),
+)
+
+INCLUDE_RE = re.compile(r'^\s*#\s*include\s*(?P<quote>["<])(?P<path>[^">]+)[">]')
+SOURCE_SUFFIXES = frozenset({".h", ".hpp", ".c", ".cc", ".cpp"})
+
+
+@dataclass
+class BoundaryReport:
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def ensure_no_obj_lua(path: Path) -> None:
+    if "obj-lua" in path.parts:
+        raise ValueError(f"obj-lua is forbidden in architecture boundary checks: {path}")
+
+
+def strip_comments_and_strings(source: str) -> str:
+    """Replace C/C++ comments and string/char literals with spaces, preserving newlines."""
+    out: list[str] = []
+    i = 0
+    n = len(source)
+    state = "code"
+    while i < n:
+        ch = source[i]
+        nxt = source[i + 1] if i + 1 < n else ""
+        if state == "code":
+            if ch == "/" and nxt == "/":
+                state = "line_comment"
+                out.append("  ")
+                i += 2
+                continue
+            if ch == "/" and nxt == "*":
+                state = "block_comment"
+                out.append("  ")
+                i += 2
+                continue
+            if ch == '"':
+                state = "string"
+                out.append(" ")
+                i += 1
+                continue
+            if ch == "'":
+                state = "char"
+                out.append(" ")
+                i += 1
+                continue
+            out.append(ch)
+            i += 1
+        elif state == "line_comment":
+            if ch == "\n":
+                state = "code"
+                out.append("\n")
+            else:
+                out.append(" ")
+            i += 1
+        elif state == "block_comment":
+            if ch == "*" and nxt == "/":
+                state = "code"
+                out.append("  ")
+                i += 2
+            else:
+                out.append("\n" if ch == "\n" else " ")
+                i += 1
+        elif state == "string":
+            if ch == "\\" and i + 1 < n:
+                out.append(" ")
+                out.append("\n" if nxt == "\n" else " ")
+                i += 2
+            elif ch == '"':
+                state = "code"
+                out.append(" ")
+                i += 1
+            else:
+                out.append("\n" if ch == "\n" else " ")
+                i += 1
+        elif state == "char":
+            if ch == "\\" and i + 1 < n:
+                out.append("  ")
+                i += 2
+            elif ch == "'":
+                state = "code"
+                out.append(" ")
+                i += 1
+            else:
+                out.append("\n" if ch == "\n" else " ")
+                i += 1
+    return "".join(out)
+
+
+def _is_forbidden_system_header(inc_path: str) -> bool:
+    for prefix in FORBIDDEN_SYSTEM_HEADERS:
+        if prefix.endswith("/") or prefix.endswith(".h"):
+            if inc_path.startswith(prefix) or inc_path == prefix:
+                return True
+        elif inc_path.startswith(prefix):
+            return True
+    return False
+
+
+def _check_modular_file(
+    rel_posix: str,
+    layer: str,
+    text: str,
+    report: BoundaryReport,
+    strict_target: bool,
+) -> None:
+    lines = text.splitlines()
+    line_count = len(lines)
+    current_rank = LAYER_RANKS[layer]
+
+    if layer != "legacy_frontends":
+        if line_count > HARD_MAX_LINES:
+            report.errors.append(
+                f"{rel_posix}: {line_count} lines exceeds hard limit {HARD_MAX_LINES}"
+            )
+        elif line_count > SOFT_TARGET_LINES:
+            msg = f"{rel_posix}: {line_count} lines exceeds soft target {SOFT_TARGET_LINES}"
+            if strict_target:
+                report.errors.append(msg)
+            else:
+                report.warnings.append(msg)
+
+    for lineno, raw_line in enumerate(lines, start=1):
+        match = INCLUDE_RE.match(raw_line)
+        if not match:
+            continue
+        quote = match.group("quote")
+        inc = match.group("path")
+
+        if current_rank <= LAYER_RANKS["sim"] and _is_forbidden_system_header(inc):
+            report.errors.append(
+                f"{rel_posix}:{lineno}: forbidden UI/render system header <{inc}> in layer '{layer}'"
+            )
+            continue
+
+        if quote == "<":
+            continue
+
+        top_seg = inc.split("/", 1)[0]
+        if top_seg in LAYER_RANKS:
+            target_rank = LAYER_RANKS[top_seg]
+            if target_rank > current_rank:
+                report.errors.append(
+                    f"{rel_posix}:{lineno}: upward layer include '{inc}' "
+                    f"({layer} rank {current_rank} -> {top_seg} rank {target_rank})"
+                )
+            continue
+
+        if layer in ("core", "protocol"):
+            report.errors.append(
+                f"{rel_posix}:{lineno}: layer '{layer}' must not include legacy header \"{inc}\""
+            )
+        elif layer == "sim":
+            if inc in FORBIDDEN_SIM_LEGACY_HEADERS or inc not in SIM_ALLOWED_LEGACY_HEADERS:
+                report.errors.append(
+                    f"{rel_posix}:{lineno}: layer 'sim' must not include legacy header \"{inc}\""
+                )
+
+    if current_rank <= LAYER_RANKS["sim"]:
+        stripped = strip_comments_and_strings(text)
+        for lineno, code_line in enumerate(stripped.splitlines(), start=1):
+            for label, pat in FORBIDDEN_SIM_SYMBOL_PATTERNS:
+                if pat.search(code_line):
+                    report.errors.append(
+                        f"{rel_posix}:{lineno}: forbidden global/UI symbol '{label}' in layer '{layer}'"
+                    )
+
+
+def _iter_src_files(base: Path) -> list[Path]:
+    if not base.is_dir():
+        return []
+    files: list[Path] = []
+    for path in sorted(base.rglob("*")):
+        ensure_no_obj_lua(path)
+        if path.is_file() and path.suffix in SOURCE_SUFFIXES:
+            files.append(path)
+    return files
+
+
+def check_repository(root: Path, strict_target: bool = False) -> BoundaryReport:
+    ensure_no_obj_lua(root)
+    report = BoundaryReport()
+    src_dir = root / "src"
+    if not src_dir.is_dir():
+        report.errors.append(f"Missing src/ directory under {root}")
+        return report
+
+    for layer in LAYER_RANKS:
+        layer_dir = src_dir / layer
+        for path in _iter_src_files(layer_dir):
+            rel = path.relative_to(root).as_posix()
+            text = path.read_text(encoding="utf-8", errors="replace")
+            _check_modular_file(rel, layer, text, report, strict_target)
+
+    render3d_cpp = src_dir / "render3d.cpp"
+    if render3d_cpp.is_file():
+        count = len(render3d_cpp.read_text(encoding="utf-8", errors="replace").splitlines())
+        if count > RENDER3D_MAX_LINES:
+            report.errors.append(
+                f"src/render3d.cpp: {count} lines exceeds freeze limit {RENDER3D_MAX_LINES}"
+            )
+
+    skip_dirs = {"third-party", "lua", "sol", "chkjson", "obj-lua"}
+    for path in sorted(src_dir.rglob("*")):
+        ensure_no_obj_lua(path)
+        if not path.is_file() or path.suffix not in SOURCE_SUFFIXES:
+            continue
+        rel_parts = path.relative_to(src_dir).parts
+        if rel_parts and rel_parts[0] in skip_dirs:
+            continue
+        rel_posix = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for lineno, raw_line in enumerate(text.splitlines(), start=1):
+            m = INCLUDE_RE.match(raw_line)
+            if m and m.group("path") == "render3d.h" and rel_posix not in RENDER3D_ALLOWED_CALLERS:
+                report.errors.append(
+                    f"{rel_posix}:{lineno}: frozen header \"render3d.h\" included by non-legacy caller"
+                )
+
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Validate CCB layered architecture boundaries.")
+    parser.add_argument("--root", type=Path, default=REPO_ROOT)
+    parser.add_argument("--check", action="store_true", help="Run non-mutating check (default).")
+    parser.add_argument("--strict-target", action="store_true", help="Treat >800 line soft warnings as errors.")
+    args = parser.parse_args()
+
+    report = check_repository(args.root.resolve(), strict_target=args.strict_target)
+    for warn in report.warnings:
+        print(f"WARNING: {warn}", file=sys.stderr)
+    for err in report.errors:
+        print(f"ERROR: {err}", file=sys.stderr)
+    if report.errors:
+        print(f"Architecture boundary check FAILED ({len(report.errors)} errors)", file=sys.stderr)
+        return 1
+    print(f"Architecture boundary check passed (0 errors, {len(report.warnings)} warnings)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
