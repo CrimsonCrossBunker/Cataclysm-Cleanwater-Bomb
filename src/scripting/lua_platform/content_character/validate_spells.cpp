@@ -548,30 +548,6 @@ void character_content_transaction::impl::validate_spells_and_missions(
                      mission_type_id( definition.id ).is_valid(),
                      definition.id, "mission definition" );
     }
-
-    const auto validate_profession_item_requirements =
-        [&]( const detail::profession_item_substitution_native_requirement & requirements,
-    const std::string & owner ) {
-        std::set < std::string > traits;
-        for( const std::string &trait : requirements.present ) {
-            require_valid_id( trait, "profession item substitution trait" );
-            if( !traits.insert( trait ).second ||
-                ( check_engine_state && !index_defines( index.defines_trait, trait ) &&
-                  !trait_id( trait ).is_valid() ) ) {
-                throw std::runtime_error( std::string( owner ).append(
-                                              " has an unknown, duplicate, or contradictory trait '" ).append( trait ).append( "'" ) );
-            }
-        }
-        for( const std::string &trait : requirements.absent ) {
-            require_valid_id( trait, "profession item substitution trait" );
-            if( !traits.insert( trait ).second ||
-                ( check_engine_state && !index_defines( index.defines_trait, trait ) &&
-                  !trait_id( trait ).is_valid() ) ) {
-                throw std::runtime_error( std::string( owner ).append(
-                                              " has an unknown, duplicate, or contradictory trait '" ).append( trait ).append( "'" ) );
-            }
-        }
-    };
 }
 
 } // namespace cata::lua_platform
