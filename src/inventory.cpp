@@ -121,6 +121,11 @@ invlet_favorites::get_invlets_by_id() const
 }
 
 inventory::inventory() = default;
+inventory::~inventory() = default;
+inventory::inventory( inventory && ) noexcept = default;
+inventory::inventory( const inventory & ) = default;
+inventory &inventory::operator=( inventory && ) = default;
+inventory &inventory::operator=( const inventory & ) = default;
 
 invslice inventory::slice()
 {

@@ -13,9 +13,9 @@
 #include "cata_imgui.h"
 #include "color.h"
 #include "coordinates.h"
+#include "core/item_fwd.h"
 #include "enums.h"
 #include "input_context.h"
-#include "item.h"
 #include "map_entity_stack.h"
 #include "translations.h"
 #include "view_action.h"
@@ -24,6 +24,7 @@ class avatar;
 class Character;
 class Creature;
 class map;
+struct iteminfo;
 struct map_data_common_t;
 
 class tab_data

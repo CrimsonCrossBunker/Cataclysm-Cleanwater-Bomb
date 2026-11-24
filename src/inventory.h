@@ -19,7 +19,7 @@
 
 #include "cata_utility.h"
 #include "coords_fwd.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "proficiency.h"
 #include "type_id.h"
 #include "units_fwd.h"
@@ -135,10 +135,11 @@ class inventory : public visitable
         std::map<char, itype_id> assigned_invlet;
 
         inventory();
-        inventory( inventory && ) noexcept = default;
-        inventory( const inventory & ) = default;
-        inventory &operator=( inventory && ) = default;
-        inventory &operator=( const inventory & ) = default;
+        ~inventory();
+        inventory( inventory && ) noexcept;
+        inventory( const inventory & );
+        inventory &operator=( inventory && );
+        inventory &operator=( const inventory & );
 
         inventory &operator+= ( const inventory &rhs );
         inventory &operator+= ( const item &rhs );

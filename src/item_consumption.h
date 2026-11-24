@@ -3,11 +3,10 @@
 #define CATA_SRC_ITEM_CONSUMPTION_H
 
 #include "coordinates.h"
-#include "item_location.h"
+#include "core/item_fwd.h"
 #include "type_id.h"
 
 class Character;
-class item;
 class JsonObject;
 class JsonOut;
 class map;

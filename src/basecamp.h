@@ -19,11 +19,11 @@
 #include "calendar.h"
 #include "character_id.h"
 #include "coordinates.h"
+#include "core/map_fwd.h"
 #include "craft_command.h"
 #include "game_constants.h"
 #include "item_components.h"
 #include "item_location.h"
-#include "map.h"
 #include "mapgendata.h"
 #include "memory_fast.h"
 #include "mission_companion.h"
@@ -433,6 +433,7 @@ class basecamp_map
         std::unique_ptr<map> map_;
     public:
         basecamp_map() = default;
+        ~basecamp_map();
         basecamp_map( const basecamp_map & );
         basecamp_map &operator=( const basecamp_map & );
 };

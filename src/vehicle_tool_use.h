@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "coordinates.h"
-#include "item.h"
+#include "core/item_fwd.h"
 #include "type_id.h"
 
 class Character;
