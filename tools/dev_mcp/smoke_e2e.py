@@ -244,14 +244,14 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
 
         snap_before_play = client.call_tool("ccb_snapshot", {"radius": 8})
         pos_before_play = snap_before_play["player"]["pos_bub"]
-        move_res = client.call_tool("ccb_play_command", {"action": "move_rel", "dx": 1, "dy": 0, "dz": 0})
+        move_res = client.call_tool("ccb_play_command", {"action": "move_rel", "dx": -1, "dy": 0, "dz": 0})
         if not move_res.get("ok") or not move_res.get("events"):
             raise AssertionError(f"Unexpected move_rel result: {move_res}")
         if move_res["events"][0].get("kind") != "entity_moved":
             raise AssertionError(f"Expected entity_moved event: {move_res}")
         snap_after_move = client.call_tool("ccb_snapshot", {"radius": 8})
         pos_after_move = snap_after_move["player"]["pos_bub"]
-        if pos_after_move["x"] != pos_before_play["x"] + 1 or pos_after_move["y"] != pos_before_play["y"]:
+        if pos_after_move["x"] != pos_before_play["x"] - 1 or pos_after_move["y"] != pos_before_play["y"]:
             raise AssertionError(f"move_rel did not advance position: before={pos_before_play}, after={pos_after_move}")
 
         drop_res = client.call_tool("ccb_play_command", {"action": "drop_item", "item_id": "crowbar", "count": 1})
