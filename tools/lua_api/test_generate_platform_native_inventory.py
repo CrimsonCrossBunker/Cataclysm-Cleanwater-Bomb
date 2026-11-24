@@ -165,7 +165,10 @@ class PlatformNativeInventoryGeneratorTest(unittest.TestCase):
                 "CampTaskToken",
             ],
             "shared.install_map_api": ["MapTileToken"],
-            "shared.install_mapgen_service_api": ["MapgenUpdateToken"],
+            "shared.install_mapgen_service_api": [
+                "MapgenPatch",
+                "MapgenUpdateToken",
+            ],
             "shared.install_overmap_api": ["OvermapTileToken"],
             "shared.install_trade_api": ["TradeQuoteToken"],
         }
