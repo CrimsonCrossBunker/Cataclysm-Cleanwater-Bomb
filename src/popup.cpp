@@ -8,6 +8,7 @@
 #include "cata_imgui.h"
 #include "catacharset.h"
 #include "color.h"
+#include "core/ui_prompt_hook.h"
 #include "imgui/imgui.h"
 #include "input_context.h"
 #include "output.h"
@@ -23,10 +24,10 @@ class query_popup_impl : public cataimgui::window
         short last_keyboard_selected_option;
 
         std::vector<std::vector<std::string>> fold_query(
-                                               const std::string &category,
-                                               keyboard_mode pref_kbd_mode,
-                                               const std::vector<query_popup::query_option> &options,
-                                               int max_width, int horz_padding );
+            const std::string &category,
+            keyboard_mode pref_kbd_mode,
+            const std::vector<query_popup::query_option> &options,
+            int max_width, int horz_padding );
     public:
         short keyboard_selected_option;
 
@@ -226,10 +227,10 @@ query_popup &query_popup::preferred_keyboard_mode( const keyboard_mode mode )
 }
 
 std::vector<std::vector<std::string>> query_popup_impl::fold_query(
-                                       const std::string &category,
-                                       const keyboard_mode pref_kbd_mode,
-                                       const std::vector<query_popup::query_option> &options,
-                                       const int max_width, const int horz_padding )
+    const std::string &category,
+    const keyboard_mode pref_kbd_mode,
+    const std::vector<query_popup::query_option> &options,
+    const int max_width, const int horz_padding )
 {
     input_context ctxt( category, pref_kbd_mode );
 
@@ -278,8 +279,94 @@ void query_popup::invalidate_ui() const
     }
 }
 
+static query_popup::result dispatch_headless_query_popup(
+    const std::string &category,
+    const std::string &text,
+    const std::vector<ccb::core::ui_prompt_option> &prompt_options,
+    const bool anykey,
+    const bool cancel,
+    const size_t cur )
+{
+    if( !anykey && !cancel && prompt_options.empty() ) {
+        return { false, "ERROR", {} };
+    }
+
+    ccb::core::ui_prompt_call call;
+    call.source = category.empty() ? "popup::query_popup" : "popup::" + category;
+    call.title = category;
+    call.message = text;
+    call.allow_cancel = cancel;
+    call.options = prompt_options;
+
+    if( prompt_options.empty() ) {
+        call.kind = ccb::core::ui_prompt_kind::popup_info;
+    } else if( prompt_options.size() == 2 &&
+               prompt_options[0].id == "YES" && prompt_options[1].id == "NO" ) {
+        call.kind = ccb::core::ui_prompt_kind::confirm_yn;
+    } else if( prompt_options.size() == 3 &&
+               prompt_options[0].id == "YES" && prompt_options[1].id == "NO" &&
+               prompt_options[2].id == "QUIT" ) {
+        call.kind = ccb::core::ui_prompt_kind::confirm_ynq;
+    } else {
+        call.kind = ccb::core::ui_prompt_kind::choose_option;
+    }
+
+    const ccb::core::ui_prompt_decision dec = ccb::core::dispatch_ui_prompt( call );
+
+    if( prompt_options.empty() ) {
+        if( anykey && !dec.cancelled ) {
+            return { false, "ANY_INPUT", {} };
+        }
+        return { false, "QUIT", {} };
+    }
+
+    if( dec.cancelled ) {
+        if( cancel ) {
+            return { false, "QUIT", {} };
+        }
+        if( call.kind == ccb::core::ui_prompt_kind::confirm_yn ) {
+            return { false, "NO", {} };
+        }
+        return { false, "ERROR", {} };
+    }
+
+    if( !dec.selected_id.empty() ) {
+        for( const ccb::core::ui_prompt_option &opt : prompt_options ) {
+            if( opt.id == dec.selected_id ) {
+                return { false, opt.id, {} };
+            }
+        }
+    }
+
+    if( dec.selected_retval >= 0 &&
+        static_cast<size_t>( dec.selected_retval ) < prompt_options.size() ) {
+        return { false, prompt_options[static_cast<size_t>( dec.selected_retval )].id, {} };
+    }
+
+    if( dec.accepted ) {
+        if( call.kind == ccb::core::ui_prompt_kind::confirm_yn ||
+            call.kind == ccb::core::ui_prompt_kind::confirm_ynq ) {
+            return { false, "YES", {} };
+        }
+        const size_t idx = cur < prompt_options.size() ? cur : 0;
+        return { false, prompt_options[idx].id, {} };
+    }
+
+    return { false, cancel ? "QUIT" : "ERROR", {} };
+}
+
 query_popup::result query_popup::query_once()
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> prompt_options;
+        prompt_options.reserve( options.size() );
+        for( size_t idx = 0; idx < options.size(); ++idx ) {
+            prompt_options.push_back( {
+                static_cast<int>( idx ), options[idx].action, options[idx].action, true
+            } );
+        }
+        return dispatch_headless_query_popup( category, text, prompt_options, anykey, cancel, cur );
+    }
 
     if( !anykey && !cancel && options.empty() ) {
         return { false, "ERROR", {} };
@@ -398,6 +485,17 @@ std::shared_ptr<query_popup_impl> query_popup::create_or_get_impl()
 }
 query_popup::result query_popup::query()
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> prompt_options;
+        prompt_options.reserve( options.size() );
+        for( size_t idx = 0; idx < options.size(); ++idx ) {
+            prompt_options.push_back( {
+                static_cast<int>( idx ), options[idx].action, options[idx].action, true
+            } );
+        }
+        return dispatch_headless_query_popup( category, text, prompt_options, anykey, cancel, cur );
+    }
+
     std::shared_ptr<query_popup_impl> ui = create_or_get_impl();
 
     result res;

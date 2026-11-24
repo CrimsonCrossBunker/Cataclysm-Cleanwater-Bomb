@@ -13,6 +13,7 @@
 #include "cata_assert.h"
 #include "cata_utility.h"
 #include "catacharset.h"
+#include "core/ui_prompt_hook.h"
 #include "game.h"
 #include "input.h"
 #include "memory_fast.h"
@@ -77,7 +78,7 @@ void uilist_impl::draw_controls()
     ImVec2 menu_size = parent.calculated_menu_size;
     if( parent.force_desired_bounds && parent.desired_bounds.has_value() ) {
         menu_size = uilist_menu_size_for_available_region( ImGui::GetContentRegionAvail(),
-                    parent.extra_space_left, parent.extra_space_right );
+            parent.extra_space_left, parent.extra_space_right );
     }
 
     // An invisible table with three columns. Used to create a sidebar effect.
@@ -448,7 +449,8 @@ uilist::operator int() const
  */
 void uilist::init()
 {
-    cata_assert( !test_mode ); // uilist should not be used in tests where there's no place for it
+    cata_assert( !test_mode ||
+                 ccb::core::has_active_ui_prompt_hook() ); // uilist should not be used in tests where there's no place for it
     desired_bounds = std::nullopt;
     calculated_bounds = { -1.f, -1.f, -1.f, -1.f };
     calculated_menu_size = { 0.0, 0.0 };
@@ -905,6 +907,53 @@ shared_ptr_fast<uilist_impl> uilist::create_or_get_ui()
 
 shared_ptr_fast<uilist_impl> uilist::query( bool loop, int timeout, bool allow_unfiltered_hotkeys )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        ccb::core::ui_prompt_call call;
+        call.kind = ccb::core::ui_prompt_kind::choose_option;
+        call.source = "uilist";
+        call.title = title;
+        call.message = text;
+        call.allow_cancel = allow_cancel;
+        call.options.reserve( entries.size() );
+        for( size_t i = 0; i < entries.size(); ++i ) {
+            const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 )
+                                         ? static_cast<int>( i )
+                                         : entries[i].retval;
+            call.options.push_back( {
+                effective_retval, entries[i].txt, entries[i].txt, entries[i].enabled
+            } );
+        }
+        const ccb::core::ui_prompt_decision dec = ccb::core::dispatch_ui_prompt( call );
+        if( dec.cancelled ) {
+            ret = UILIST_CANCEL;
+        } else {
+            bool matched = false;
+            int matched_retval = UILIST_ERROR;
+            size_t matched_idx = 0;
+            for( size_t i = 0; i < call.options.size(); ++i ) {
+                const ccb::core::ui_prompt_option &opt = call.options[i];
+                if( !opt.enabled && !allow_disabled ) {
+                    continue;
+                }
+                const bool id_match = !dec.selected_id.empty() && opt.id == dec.selected_id;
+                const bool retval_match = dec.selected_retval != -1 && opt.retval == dec.selected_retval;
+                if( id_match || retval_match ) {
+                    matched = true;
+                    matched_retval = opt.retval;
+                    matched_idx = i;
+                    break;
+                }
+            }
+            if( matched ) {
+                selected = static_cast<int>( matched_idx );
+                ret = matched_retval;
+            } else {
+                ret = allow_cancel ? UILIST_CANCEL : UILIST_ERROR;
+            }
+        }
+        return nullptr;
+    }
+
     input_context ctxt = create_main_input_context();
 
 #if defined(__ANDROID__)
@@ -942,14 +991,14 @@ bool uilist::query_setup()
         jobject activity = ( jobject )GetAndroidActivity();
         jclass clazz( env->GetObjectClass( activity ) );
         jmethodID get_nativeui_method_id = env->GetMethodID( clazz, "getNativeUI",
-                                           "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
+            "()Lcom/crimsoncrossbunker/cataclysmcb/NativeUI;" );
         jobject native_ui_obj = env->CallObjectMethod( activity, get_nativeui_method_id );
         jclass native_ui_cls( env->GetObjectClass( native_ui_obj ) );
         jmethodID list_menu_method_id = env->GetMethodID( native_ui_cls, "singleChoiceList",
-                                        "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
+            "(Ljava/lang/String;[Ljava/lang/String;[Z)I" );
         jstring jstr_message = env->NewStringUTF( text.c_str() );
         jobjectArray j_options = env->NewObjectArray( entries.size(), env->FindClass( "java/lang/String" ),
-                                 env->NewStringUTF( "" ) );
+            env->NewStringUTF( "" ) );
         jbooleanArray j_enabled = env->NewBooleanArray( entries.size() );
         jboolean *n_enabled = new jboolean[entries.size()];
         for( std::size_t i = 0; i < entries.size(); i++ ) {

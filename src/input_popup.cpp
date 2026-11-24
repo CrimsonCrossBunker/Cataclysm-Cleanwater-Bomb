@@ -3,6 +3,7 @@
 #include <cstddef>
 
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_stdlib.h"
 #include "input_enums.h"
@@ -22,7 +23,7 @@
 input_popup::input_popup( int width, const std::string &title, const point &pos,
                           ImGuiWindowFlags flags ) :
     cataimgui::window( title, ImGuiWindowFlags_NoNavInputs | flags | ( title.empty() ?
-                       ImGuiWindowFlags_NoTitleBar : 0 ) | ImGuiWindowFlags_AlwaysAutoResize ),
+            ImGuiWindowFlags_NoTitleBar : 0 ) | ImGuiWindowFlags_AlwaysAutoResize ),
     pos( pos ),
     width( width )
 {
@@ -350,6 +351,22 @@ std::string string_input_popup_imgui::query()
 {
     is_cancelled = false;
 
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        ccb::core::ui_prompt_call call;
+        call.kind = ccb::core::ui_prompt_kind::text_input;
+        call.source = "string_input_popup_imgui";
+        call.title = label;
+        call.allow_cancel = true;
+        call.default_text = text;
+        const ccb::core::ui_prompt_decision dec = ccb::core::dispatch_ui_prompt( call );
+        if( dec.cancelled || !dec.accepted ) {
+            is_cancelled = true;
+            return old_input;
+        }
+        text = dec.text_value;
+        return text;
+    }
+
     while( true ) {
         ui_manager::redraw_invalidated();
 
@@ -432,6 +449,23 @@ void number_input_popup<float>::draw_input_control()
 template<typename T>
 T number_input_popup<T>::query()
 {
+    is_cancelled = false;
+
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        ccb::core::ui_prompt_call call;
+        call.kind = ccb::core::ui_prompt_kind::number_input;
+        call.source = "number_input_popup";
+        call.title = label;
+        call.allow_cancel = true;
+        call.default_number = static_cast<double>( value );
+        const ccb::core::ui_prompt_decision dec = ccb::core::dispatch_ui_prompt( call );
+        if( dec.cancelled || !dec.accepted ) {
+            is_cancelled = true;
+            return old_value;
+        }
+        value = static_cast<T>( dec.number_value );
+        return value;
+    }
 
     while( true ) {
         ui_manager::redraw_invalidated();

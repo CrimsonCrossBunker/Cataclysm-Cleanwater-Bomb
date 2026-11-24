@@ -5,6 +5,7 @@
 
 #include "cata_scope_helpers.h"
 #include "catacharset.h"
+#include "core/ui_prompt_hook.h"
 #include "generic_factory.h"
 #include "input.h"
 #include "input_context.h"
@@ -97,7 +98,7 @@ void string_input_popup::create_window()
     w_full = catacurses::newwin( w_height, w_width, point( w_x, w_y ) );
     if( !_description.empty() ) {
         w_description = catacurses::newwin( description_height, w_width - 1, point( w_x,
-                                            w_y + 1 ) );
+            w_y + 1 ) );
         desc_view_ptr = std::make_unique<scrolling_text_view>( w_description );
         desc_view_ptr->set_text( _description );
     }
@@ -255,7 +256,7 @@ void string_input_popup::draw( ui_adaptor *const ui, const utf8_wrapper &ret,
     int start_x_edit = _startx;
     // Clear the line
     mvwprintw( w_title_and_entry, point( _startx, _starty ), std::string( std::max( 0, scrmax ),
-               ' ' ) );
+            ' ' ) );
     // Print the whole input string in default color
     mvwprintz( w_title_and_entry, point( _startx, _starty ), _string_color, "%s", ds.c_str() );
     size_t sx = ds.display_width();
@@ -301,7 +302,7 @@ void string_input_popup::draw( ui_adaptor *const ui, const utf8_wrapper &ret,
         }
         if( l > 0 ) {
             mvwprintz( w_title_and_entry, point( _startx + sx, _starty ), _underscore_color, std::string( l,
-                       '_' ) );
+                    '_' ) );
         }
     }
     if( !edit.empty() ) {
@@ -382,6 +383,26 @@ std::optional<int64_t> string_input_popup::query_int64_t( const bool loop, const
 
 const std::string &string_input_popup::query_string( const bool loop, const bool draw_only )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        ccb::core::ui_prompt_call call;
+        call.kind = ccb::core::ui_prompt_kind::text_input;
+        call.source = "string_input_popup";
+        call.title = _title;
+        call.message = _description;
+        call.allow_cancel = true;
+        call.default_text = _text;
+        const ccb::core::ui_prompt_decision dec = ccb::core::dispatch_ui_prompt( call );
+        _canceled = dec.cancelled || !dec.accepted;
+        _confirmed = !_canceled;
+        _handled = true;
+        if( _canceled ) {
+            _text.clear();
+        } else {
+            _text = dec.text_value;
+        }
+        return _text;
+    }
+
     if( !custom_window && !w_full ) {
         create_window();
         _position = -1;
