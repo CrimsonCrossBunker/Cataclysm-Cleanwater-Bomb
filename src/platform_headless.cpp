@@ -36,6 +36,7 @@
 #include "cata_imgui.h"
 #include "color.h"
 #include "cursesdef.h"
+#include "dev_bridge.h"
 #include "game_ui.h"
 #include "input.h"
 #include "input_replay.h"
@@ -251,6 +252,16 @@ input_event input_manager::get_input_event( const keyboard_mode /*preferred_keyb
         // input should be skipped in caller's code
         throw std::runtime_error( "input_manager::get_input_event called in test mode" );
     }
+    if( dev_bridge::is_active() ) {
+        const input_event ev = dev_bridge::wait_for_headless_input( input_timeout );
+        if( ev.type == input_event_t::keyboard_char ) {
+            previously_pressed_key = ev.get_first_input();
+        } else {
+            previously_pressed_key = 0;
+        }
+        input_replay::on_record( ev );
+        return ev;
+    }
     previously_pressed_key = 0;
     input_event rval;
     rval.type = input_timeout > 0 ? input_event_t::timeout : input_event_t::error;
@@ -347,6 +358,14 @@ void ImTui_ImplNcurses_Init( float /*fps_active*/, float /*fps_idle*/ )
 }
 
 void ImTui_ImplNcurses_Shutdown() { }
+
+namespace dev_bridge
+{
+std::vector<std::string> capture_curses_screen_text()
+{
+    return {};
+}
+} // namespace dev_bridge
 
 bool ImTui_ImplNcurses_NewFrame( std::vector<std::pair<int, ImTui::mouse_event>> /*key_events*/ )
 {

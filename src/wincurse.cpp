@@ -25,6 +25,7 @@
 #include "path_info.h"
 #include "filesystem.h"
 #include "debug.h"
+#include "dev_bridge.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "string_formatter.h"
@@ -716,6 +717,16 @@ input_event input_manager::get_input_event( const keyboard_mode /*preferred_keyb
         // input should be skipped in caller's code
         throw std::runtime_error( "input_manager::get_input_event called in test mode" );
     }
+    if( dev_bridge::is_active() ) {
+        dev_bridge::on_wait_poll_boundary();
+        dev_bridge::pump_main_thread();
+        input_event injected;
+        if( dev_bridge::try_pop_injected_key( injected ) ) {
+            previously_pressed_key = injected.get_first_input();
+            input_replay::on_record( injected );
+            return injected;
+        }
+    }
 
     // standards note: getch is sometimes required to call refresh
     // see, e.g., http://linux.die.net/man/3/getch
@@ -728,6 +739,16 @@ input_event input_manager::get_input_event( const keyboard_mode /*preferred_keyb
     if( inputdelay < 0 ) {
         for( ; lastchar == ERR; Sleep( 1 ) ) {
             CheckMessages();
+            if( lastchar == ERR && dev_bridge::is_active() ) {
+                dev_bridge::on_wait_poll_boundary();
+                dev_bridge::pump_main_thread();
+                input_event injected;
+                if( dev_bridge::try_pop_injected_key( injected ) ) {
+                    previously_pressed_key = injected.get_first_input();
+                    input_replay::on_record( injected );
+                    return injected;
+                }
+            }
         }
     } else if( inputdelay > 0 ) {
         for( uint64_t t0 = GetPerfCount(), t1 = 0; t1 < ( t0 + inputdelay * Frequency / 1000 );
@@ -848,5 +869,29 @@ void set_title( const std::string &title )
         SetWindowTextW( WindowHandle, widen( title ).c_str() );
     }
 }
+
+namespace dev_bridge
+{
+std::vector<std::string> capture_curses_screen_text()
+{
+    std::vector<std::string> lines;
+    const cata_cursesport::WINDOW *const w = catacurses::stdscr.get<cata_cursesport::WINDOW>();
+    if( w == nullptr ) {
+        return lines;
+    }
+    lines.reserve( w->line.size() );
+    for( const cata_cursesport::curseline &cl : w->line ) {
+        std::string row;
+        for( const cata_cursesport::cursecell &cell : cl.chars ) {
+            row += cell.ch.empty() ? " " : cell.ch;
+        }
+        while( !row.empty() && row.back() == ' ' ) {
+            row.pop_back();
+        }
+        lines.push_back( std::move( row ) );
+    }
+    return lines;
+}
+} // namespace dev_bridge
 #endif // TUI
 #endif
