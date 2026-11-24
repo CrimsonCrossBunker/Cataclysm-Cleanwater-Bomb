@@ -55,3 +55,16 @@ add_executable(arch_foundation_test
     "${CCB_ROOT}/src/sim/control/controller_state.cpp")
 target_include_directories(arch_foundation_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME arch_foundation COMMAND arch_foundation_test)
+
+add_executable(protocol_contracts_test
+    protocol_contracts_test.cpp)
+target_include_directories(protocol_contracts_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME protocol_contracts COMMAND protocol_contracts_test)
+
+add_executable(session_controller_test
+    session_controller_test.cpp
+    "${CCB_ROOT}/src/sim/control/session_controller.cpp"
+    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp"
+    "${CCB_ROOT}/src/sim/control/controller_state.cpp")
+target_include_directories(session_controller_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME session_controller COMMAND session_controller_test)
