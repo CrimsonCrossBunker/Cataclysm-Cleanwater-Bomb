@@ -78,6 +78,10 @@ entries:
   - id: ui-blocking-audit
     paths:
       - src/core/
+      - src/core/ui_prompt_hook.h
+      - src/core/ui_prompt_hook.cpp
+      - src/session/live_dialogue_session.h
+      - src/session/live_dialogue_session.cpp
       - src/output.cpp
       - src/popup.cpp
       - src/uilist.cpp

@@ -2,6 +2,7 @@
 
 #include <visitable.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <initializer_list>
@@ -20,6 +21,7 @@
 #include "character.h"
 #include "color.h"
 #include "coords_fwd.h"
+#include "core/ui_prompt_hook.h"
 #include "debug.h"
 #include "enum_conversions.h"
 #include "enums.h"
@@ -38,6 +40,7 @@
 #include "itype.h"
 #include "localized_comparator.h"
 #include "map.h"
+#include "messages.h"
 #include "output.h"
 #include "pocket_type.h"
 #include "ret_val.h"
@@ -55,6 +58,50 @@ static const flag_id json_flag_MAG_EJECT( "MAG_EJECT" );
 
 namespace
 {
+
+int resolve_headless_choice( const std::optional<int> &chosen,
+                             const std::vector<ccb::core::ui_prompt_option> &options )
+{
+    if( !chosen.has_value() ) {
+        return UILIST_CANCEL;
+    }
+    const bool valid = std::any_of( options.begin(), options.end(),
+    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
+        return opt.enabled && opt.retval == *chosen;
+    } );
+    return valid ? *chosen : UILIST_CANCEL;
+}
+
+void collect_pocket_prompt_options( item_location il, const std::string &depth,
+                                    std::vector<ccb::core::ui_prompt_option> &options,
+                                    int &next_idx )
+{
+    item &i = *il;
+    if( i.get_container_pockets().empty() ) {
+        return;
+    }
+    options.push_back( { -1, "", string_format( "%s%s", depth, i.display_name() ), false } );
+    int pocket_num = 1;
+    for( item_pocket *it_pocket : i.get_container_pockets() ) {
+        const std::string temp = string_format( "%d -", pocket_num );
+        options.push_back( {
+            next_idx,
+            string_format( "pocket_%d", next_idx ),
+            string_format( "%s%s %s/%s",
+            depth,
+            temp,
+            vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
+            vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ),
+            true
+        } );
+        ++next_idx;
+        ++pocket_num;
+        for( item *it : it_pocket->all_items_top() ) {
+            collect_pocket_prompt_options( item_location( il, it ), depth + "  ", options, next_idx );
+        }
+    }
+}
+
 class pocket_favorite_callback : public uilist_callback
 {
     private:
@@ -170,10 +217,10 @@ void pocket_favorite_callback::add_pockets( item_location il,
         std::string temp = string_format( "%d -", pocket_num );
 
         pocket_selector.addentry( 0, true, '\0', string_format( "%s%s %s/%s",
-                                  depth,
-                                  temp,
-                                  vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
-                                  vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ) );
+                depth,
+                temp,
+                vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
+                vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ) );
         // pocket number is displayed from 1 stored from 0
         saved_pockets.emplace_back( it_pocket, pocket_num - 1, item_entry, il );
         pocket_num++;
@@ -219,10 +266,8 @@ static bool is_pocket_in_item( const item *haystack, const item_pocket *needle )
 
 void pocket_favorite_callback::move_item( uilist *menu, item_pocket *selected_pocket )
 {
-    uilist selector_menu;
-
     if( item_to_move.second == nullptr ) {
-        selector_menu.title = _( "Select an item from the pocket" );
+        const std::string prompt_title = _( "Select an item from the pocket" );
         std::vector<item *> item_list;
         for( item *it_in : selected_pocket->all_items_top() ) {
             item_list.emplace_back( it_in );
@@ -230,26 +275,54 @@ void pocket_favorite_callback::move_item( uilist *menu, item_pocket *selected_po
 
         std::sort( item_list.begin(), item_list.end() );
 
-        for( const item *it : item_list ) {
-            selector_menu.addentry( it->display_name() );
-        }
-
-        if( selector_menu.entries.empty() ) {
-            popup( std::string( _( "No items in the pocket." ) ), PF_GET_KEY );
+        int selected_ret = UILIST_CANCEL;
+        if( item_list.empty() ) {
+            const std::string msg = _( "No items in the pocket." );
+            if( ccb::core::try_headless_notify_popup( "item_contents::move_item", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            } else {
+                popup( msg, PF_GET_KEY );
+            }
+        } else if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( item_list.size() );
+            for( size_t idx = 0; idx < item_list.size(); ++idx ) {
+                options.push_back( {
+                    static_cast<int>( idx ),
+                    std::to_string( idx ),
+                    item_list[idx]->display_name(),
+                    true
+                } );
+            }
+            selected_ret = resolve_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "item_contents::move_item", prompt_title, options, true ),
+                               options );
         } else {
+            uilist selector_menu;
+            selector_menu.title = prompt_title;
+            for( const item *it : item_list ) {
+                selector_menu.addentry( it->display_name() );
+            }
             selector_menu.query();
+            selected_ret = selector_menu.ret;
         }
 
         if( selected_pocket->get_pocket_data()->_no_unload ) {
-            popup( std::string( _( "Can't unload that." ) ), PF_GET_KEY );
+            const std::string msg = _( "Can't unload that." );
+            if( ccb::core::try_headless_notify_popup( "item_contents::move_item", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            } else {
+                popup( msg, PF_GET_KEY );
+            }
             // These make sure we exit back to the top level of the menu regardless of how the function was called.
-            selector_menu.ret = -1;
+            selected_ret = -1;
             item_to_move = { nullptr, nullptr };
             refresh_columns( menu );
         }
 
-        if( selector_menu.ret >= 0 ) {
-            item_to_move = { item_list[selector_menu.ret], selected_pocket };
+        if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < item_list.size() ) {
+            item_to_move = { item_list[selected_ret], selected_pocket };
         }
 
         if( item_to_move.first != nullptr ) {
@@ -295,7 +368,12 @@ void pocket_favorite_callback::move_item( uilist *menu, item_pocket *selected_po
             get_avatar().as_character()->store( selected_pocket, *item_to_move.first );
         } else {
             const std::string base_string = _( "Cannot put item in pocket because %s" );
-            popup( string_format( base_string, cant_reload ? reload_fail : contain.str() ) );
+            const std::string msg = string_format( base_string, cant_reload ? reload_fail : contain.str() );
+            if( ccb::core::try_headless_notify_popup( "item_contents::move_item", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            } else {
+                popup( msg );
+            }
         }
         // reset the moved item
         item_to_move = { nullptr, nullptr };
@@ -341,11 +419,21 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         whitelist = false;
         return true;
     } else if( action == "FAV_PRIORITY" ) {
-        number_input_popup<int> popup( 34, selected_pocket->settings.priority(), _( "Enter Priority" ) );
-        const int ret = popup.query();
-        if( !popup.cancelled() ) {
-            selected_pocket->settings.set_priority( ret );
-            selected_pocket->settings.set_was_edited();
+        const std::string prompt_title = _( "Enter Priority" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( const std::optional<double> val = ccb::core::try_headless_number_input(
+                    "item_contents::fav_priority", prompt_title,
+                    static_cast<double>( selected_pocket->settings.priority() ) ) ) {
+                selected_pocket->settings.set_priority( static_cast<int>( *val ) );
+                selected_pocket->settings.set_was_edited();
+            }
+        } else {
+            number_input_popup<int> popup( 34, selected_pocket->settings.priority(), prompt_title );
+            const int ret = popup.query();
+            if( !popup.cancelled() ) {
+                selected_pocket->settings.set_priority( ret );
+                selected_pocket->settings.set_was_edited();
+            }
         }
         return true;
     } else if( action == "FAV_AUTO_PICKUP" ) {
@@ -362,11 +450,10 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         return true;
     } else if( action == "FAV_ITEM" ) {
         const cata::flat_set<itype_id> &listed_itypes = whitelist
-                ? selected_pocket->settings.get_item_whitelist()
-                : selected_pocket->settings.get_item_blacklist();
+            ? selected_pocket->settings.get_item_whitelist()
+            : selected_pocket->settings.get_item_blacklist();
         cata::flat_set<itype_id> nearby_itypes;
-        uilist selector_menu;
-        selector_menu.title = _( "Select an item from nearby" );
+        const std::string prompt_title = _( "Select an item from nearby" );
         get_player_character().crafting_inventory().visit_items(
         [&]( item * node, item * ) {
             nearby_itypes.insert( node->typeId() );
@@ -393,19 +480,41 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         std::sort( listed_names.begin(), listed_names.end(), compare_names );
         std::sort( nearby_names.begin(), nearby_names.end(), compare_names );
 
-        for( const std::pair<itype_id, std::string> &it : listed_names ) {
-            selector_menu.addentry( remove_prefix + it.second );
-        }
-        for( const std::pair<itype_id, std::string> &it : nearby_names ) {
-            selector_menu.addentry( add_prefix + it.second );
-        }
-        if( selector_menu.entries.empty() ) {
-            popup( std::string( _( "No nearby items would fit here." ) ), PF_GET_KEY );
+        int selected = UILIST_CANCEL;
+        if( listed_names.empty() && nearby_names.empty() ) {
+            const std::string msg = _( "No nearby items would fit here." );
+            if( ccb::core::try_headless_notify_popup( "item_contents::fav_item", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            } else {
+                popup( msg, PF_GET_KEY );
+            }
+        } else if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( listed_names.size() + nearby_names.size() );
+            int idx = 0;
+            for( const std::pair<itype_id, std::string> &it : listed_names ) {
+                options.push_back( { idx++, it.first.str(), remove_prefix + it.second, true } );
+            }
+            for( const std::pair<itype_id, std::string> &it : nearby_names ) {
+                options.push_back( { idx++, it.first.str(), add_prefix + it.second, true } );
+            }
+            selected = resolve_headless_choice(
+                           ccb::core::try_headless_choose(
+                               "item_contents::fav_item", prompt_title, options, true ),
+                           options );
         } else {
+            uilist selector_menu;
+            selector_menu.title = prompt_title;
+            for( const std::pair<itype_id, std::string> &it : listed_names ) {
+                selector_menu.addentry( remove_prefix + it.second );
+            }
+            for( const std::pair<itype_id, std::string> &it : nearby_names ) {
+                selector_menu.addentry( add_prefix + it.second );
+            }
             selector_menu.query();
+            selected = selector_menu.ret;
         }
 
-        const int selected = selector_menu.ret;
         itype_id selected_id = itype_id::NULL_ID();
         if( selected >= 0 ) {
             size_t idx = selected;
@@ -437,8 +546,8 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         // Get all categories and sort by name
         std::vector<item_category> all_cat = item_category::get_all();
         const cata::flat_set<item_category_id> &listed_cat = whitelist
-                ? selected_pocket->settings.get_category_whitelist()
-                : selected_pocket->settings.get_category_blacklist();
+            ? selected_pocket->settings.get_category_whitelist()
+            : selected_pocket->settings.get_category_blacklist();
         std::sort( all_cat.begin(), all_cat.end(), [&]( const item_category & lhs,
         const item_category & rhs ) {
             const bool lhs_in_list = listed_cat.count( lhs.get_id() );
@@ -451,16 +560,38 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
             return localized_compare( lhs.name_header(), rhs.name_header() );
         } );
 
-        uilist selector_menu;
-        for( const item_category &cat : all_cat ) {
-            const bool in_list = listed_cat.count( cat.get_id() );
-            const std::string &prefix = in_list ? remove_prefix : add_prefix;
-            selector_menu.addentry( prefix + cat.name_header() );
+        int selected_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( all_cat.size() );
+            for( size_t idx = 0; idx < all_cat.size(); ++idx ) {
+                const item_category &cat = all_cat[idx];
+                const bool in_list = listed_cat.count( cat.get_id() );
+                const std::string &prefix = in_list ? remove_prefix : add_prefix;
+                options.push_back( {
+                    static_cast<int>( idx ),
+                    cat.get_id().str(),
+                    prefix + cat.name_header(),
+                    true
+                } );
+            }
+            selected_ret = resolve_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "item_contents::fav_category", std::string(), options, true ),
+                               options );
+        } else {
+            uilist selector_menu;
+            for( const item_category &cat : all_cat ) {
+                const bool in_list = listed_cat.count( cat.get_id() );
+                const std::string &prefix = in_list ? remove_prefix : add_prefix;
+                selector_menu.addentry( prefix + cat.name_header() );
+            }
+            selector_menu.query();
+            selected_ret = selector_menu.ret;
         }
-        selector_menu.query();
 
-        if( selector_menu.ret >= 0 ) {
-            const item_category_id id( all_cat.at( selector_menu.ret ).get_id() );
+        if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < all_cat.size() ) {
+            const item_category_id id( all_cat.at( selected_ret ).get_id() );
             if( whitelist ) {
                 selected_pocket->settings.whitelist_category( id );
             } else {
@@ -470,14 +601,28 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         }
         return true;
     } else if( action == "FAV_SAVE_PRESET" ) {
-        string_input_popup_imgui popup( 34, selected_pocket->settings.get_preset_name().value_or( "" ),
-                                        _( "Enter a preset name:" ) );
-        const std::string &rval = popup.query();
-        if( !popup.cancelled() ) {
+        const std::string prompt_title = _( "Enter a preset name:" );
+        const std::string default_name = selected_pocket->settings.get_preset_name().value_or( "" );
+        std::optional<std::string> entered_name;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            entered_name = ccb::core::try_headless_text_input(
+                               "item_contents::fav_save_preset", prompt_title, default_name );
+        } else {
+            string_input_popup_imgui popup( 34, default_name, prompt_title );
+            const std::string &rval = popup.query();
+            if( !popup.cancelled() ) {
+                entered_name = rval;
+            }
+        }
+        if( entered_name.has_value() ) {
+            const std::string &rval = *entered_name;
             // Check if already exists
             item_pocket::load_presets();
             if( item_pocket::has_preset( rval ) ) {
-                if( query_yn( _( "Preset already exists, overwrite?" ) ) ) {
+                const std::string overwrite_msg = _( "Preset already exists, overwrite?" );
+                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "item_contents::fav_save_preset_overwrite", overwrite_msg );
+                if( ans ? *ans : query_yn( overwrite_msg ) ) {
                     item_pocket::delete_preset( item_pocket::find_preset( rval ) );
                     selected_pocket->settings.set_preset_name( rval );
                     item_pocket::add_preset( selected_pocket->settings );
@@ -490,29 +635,66 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         return true;
     } else if( action == "FAV_APPLY_PRESET" ) {
         item_pocket::load_presets();
-        uilist selector_menu;
-        selector_menu.title = _( "Select a preset" );
-        for( const item_pocket::favorite_settings &preset : item_pocket::pocket_presets ) {
-            selector_menu.addentry( preset.get_preset_name().value() );
+        const std::string prompt_title = _( "Select a preset" );
+        int selected_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( item_pocket::pocket_presets.size() );
+            for( size_t idx = 0; idx < item_pocket::pocket_presets.size(); ++idx ) {
+                const std::string &name = item_pocket::pocket_presets[idx].get_preset_name().value();
+                options.push_back( { static_cast<int>( idx ), name, name, true } );
+            }
+            selected_ret = resolve_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "item_contents::fav_apply_preset", prompt_title, options, true ),
+                               options );
+        } else {
+            uilist selector_menu;
+            selector_menu.title = prompt_title;
+            for( const item_pocket::favorite_settings &preset : item_pocket::pocket_presets ) {
+                selector_menu.addentry( preset.get_preset_name().value() );
+            }
+            selector_menu.query();
+            selected_ret = selector_menu.ret;
         }
-        selector_menu.query();
 
-        if( selector_menu.ret >= 0 ) {
-            selected_pocket->settings = item_pocket::pocket_presets[selector_menu.ret];
+        if( selected_ret >= 0 &&
+            static_cast<size_t>( selected_ret ) < item_pocket::pocket_presets.size() ) {
+            selected_pocket->settings = item_pocket::pocket_presets[selected_ret];
         }
         return true;
     } else if( action == "FAV_DEL_PRESET" ) {
         item_pocket::load_presets();
-        uilist selector_menu;
-        for( const item_pocket::favorite_settings &preset : item_pocket::pocket_presets ) {
-            selector_menu.addentry( preset.get_preset_name().value() );
+        int selected_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( item_pocket::pocket_presets.size() );
+            for( size_t idx = 0; idx < item_pocket::pocket_presets.size(); ++idx ) {
+                const std::string &name = item_pocket::pocket_presets[idx].get_preset_name().value();
+                options.push_back( { static_cast<int>( idx ), name, name, true } );
+            }
+            selected_ret = resolve_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "item_contents::fav_del_preset", std::string(), options, true ),
+                               options );
+        } else {
+            uilist selector_menu;
+            for( const item_pocket::favorite_settings &preset : item_pocket::pocket_presets ) {
+                selector_menu.addentry( preset.get_preset_name().value() );
+            }
+            selector_menu.query();
+            selected_ret = selector_menu.ret;
         }
-        selector_menu.query();
 
-        if( selector_menu.ret >= 0 ) {
-            if( query_yn( _( "Are you sure you wish to delete preset %s?" ),
-                          item_pocket::pocket_presets[selector_menu.ret].get_preset_name().value() ) ) {
-                item_pocket::delete_preset( item_pocket::pocket_presets.begin() + selector_menu.ret );
+        if( selected_ret >= 0 &&
+            static_cast<size_t>( selected_ret ) < item_pocket::pocket_presets.size() ) {
+            const std::string msg = string_format(
+                                        _( "Are you sure you wish to delete preset %s?" ),
+                                        item_pocket::pocket_presets[selected_ret].get_preset_name().value() );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "item_contents::fav_del_preset_confirm", msg );
+            if( ans ? *ans : query_yn( msg ) ) {
+                item_pocket::delete_preset( item_pocket::pocket_presets.begin() + selected_ret );
             }
         }
         return true;
@@ -530,89 +712,65 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         }
         return true;
     } else if( action == "FAV_CLEAR" ) {
-        if( query_yn( _( "Are you sure you want to clear settings for pocket %d?" ), pocket_num ) ) {
+        const std::string msg = string_format(
+                                    _( "Are you sure you want to clear settings for pocket %d?" ), pocket_num );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "item_contents::fav_clear", msg );
+        if( ans ? *ans : query_yn( msg ) ) {
             selected_pocket->settings.clear();
             selected_pocket->settings.set_was_edited();
         }
         return true;
     } else if( action == "FAV_CONTEXT_MENU" ) {
-        uilist cmenu( _( "Action to take on this pocket" ), {} );
-        cmenu.addentry( 0, true, inp_mngr.get_first_char_for_action( "FAV_MOVE_ITEM", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_MOVE_ITEM" ) );
-        cmenu.addentry( 1, true, inp_mngr.get_first_char_for_action( "FAV_ITEM", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_ITEM" ) );
-        cmenu.addentry( 2, true, inp_mngr.get_first_char_for_action( "FAV_CATEGORY", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_CATEGORY" ) );
-        cmenu.addentry( 3, true, inp_mngr.get_first_char_for_action( "FAV_WHITELIST", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_WHITELIST" ) );
-        cmenu.addentry( 4, true, inp_mngr.get_first_char_for_action( "FAV_BLACKLIST", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_BLACKLIST" ) );
-        cmenu.addentry( 5, true, inp_mngr.get_first_char_for_action( "FAV_PRIORITY", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_PRIORITY" ) );
-        cmenu.addentry( 6, true, inp_mngr.get_first_char_for_action( "FAV_AUTO_PICKUP", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_AUTO_PICKUP" ) );
-        cmenu.addentry( 7, true, inp_mngr.get_first_char_for_action( "FAV_AUTO_UNLOAD", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_AUTO_UNLOAD" ) );
-        cmenu.addentry( 8, true, inp_mngr.get_first_char_for_action( "FAV_SAVE_PRESET", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_SAVE_PRESET" ) );
-        cmenu.addentry( 9, true, inp_mngr.get_first_char_for_action( "FAV_APPLY_PRESET", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_APPLY_PRESET" ) );
-        cmenu.addentry( 10, true, inp_mngr.get_first_char_for_action( "FAV_DEL_PRESET", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_DEL_PRESET" ) );
-        cmenu.addentry( 11, true, inp_mngr.get_first_char_for_action( "FAV_WHITELIST_CONTENTS",
-                        "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_WHITELIST_CONTENTS" ) );
-        cmenu.addentry( 12, true, inp_mngr.get_first_char_for_action( "FAV_CLEAR", "INVENTORY" ),
-                        ctxt.get_action_name( "FAV_CLEAR" ) );
-        cmenu.query();
+        static const std::array<std::string, 13> fav_actions = {
+            "FAV_MOVE_ITEM",
+            "FAV_ITEM",
+            "FAV_CATEGORY",
+            "FAV_WHITELIST",
+            "FAV_BLACKLIST",
+            "FAV_PRIORITY",
+            "FAV_AUTO_PICKUP",
+            "FAV_AUTO_UNLOAD",
+            "FAV_SAVE_PRESET",
+            "FAV_APPLY_PRESET",
+            "FAV_DEL_PRESET",
+            "FAV_WHITELIST_CONTENTS",
+            "FAV_CLEAR"
+        };
+        const std::string prompt_title = _( "Action to take on this pocket" );
+        int cmenu_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( fav_actions.size() );
+            for( size_t idx = 0; idx < fav_actions.size(); ++idx ) {
+                options.push_back( {
+                    static_cast<int>( idx ),
+                    fav_actions[idx],
+                    ctxt.get_action_name( fav_actions[idx] ),
+                    true
+                } );
+            }
+            cmenu_ret = resolve_headless_choice(
+                            ccb::core::try_headless_choose(
+                                "item_contents::fav_context_menu", prompt_title, options, true ),
+                            options );
+        } else {
+            uilist cmenu( prompt_title, {} );
+            for( size_t idx = 0; idx < fav_actions.size(); ++idx ) {
+                cmenu.addentry( static_cast<int>( idx ), true,
+                                inp_mngr.get_first_char_for_action( fav_actions[idx], "INVENTORY" ),
+                                ctxt.get_action_name( fav_actions[idx] ) );
+            }
+            cmenu.query();
+            cmenu_ret = cmenu.ret;
+        }
 
         std::string ev;
-        switch( cmenu.ret ) {
-            case 0:
-                ev = "FAV_MOVE_ITEM";
-                break;
-            case 1:
-                ev = "FAV_ITEM";
-                break;
-            case 2:
-                ev = "FAV_CATEGORY";
-                break;
-            case 3:
-                ev = "FAV_WHITELIST";
-                break;
-            case 4:
-                ev = "FAV_BLACKLIST";
-                break;
-            case 5:
-                ev = "FAV_PRIORITY";
-                break;
-            case 6:
-                ev = "FAV_AUTO_PICKUP";
-                break;
-            case 7:
-                ev = "FAV_AUTO_UNLOAD";
-                break;
-            case 8:
-                ev = "FAV_SAVE_PRESET";
-                break;
-            case 9:
-                ev = "FAV_APPLY_PRESET";
-                break;
-            case 10:
-                ev = "FAV_DEL_PRESET";
-                break;
-            case 11:
-                ev = "FAV_WHITELIST_CONTENTS";
-                break;
-            case 12:
-                ev = "FAV_CLEAR";
-                break;
-            default:
-                break;
-
+        if( cmenu_ret >= 0 && static_cast<size_t>( cmenu_ret ) < fav_actions.size() ) {
+            ev = fav_actions[cmenu_ret];
         }
         const std::vector<input_event> evlist = inp_mngr.get_input_for_action( ev, "INVENTORY" );
-        if( cmenu.ret >= 0 && cmenu.ret <= 12 && !evlist.empty() ) {
+        if( cmenu_ret >= 0 && static_cast<size_t>( cmenu_ret ) < fav_actions.size() && !evlist.empty() ) {
             return key( ctxt, evlist.front(), -1, menu );
         }
         return true;
@@ -801,7 +959,7 @@ void item_contents::combine( item_contents &&read_input, const bool convert,
             std::list<item> &items = pocket.edit_contents();
             for( auto it = items.begin(); it != items.end(); ) {
                 const ret_val<item *> inserted = current_pocket_iter->insert_item( std::move( *it ),
-                                                 into_bottom, restack_charges, ignore_contents );
+                    into_bottom, restack_charges, ignore_contents );
                 if( inserted.success() ) {
                     it = items.erase( it );
                 } else {
@@ -847,7 +1005,7 @@ void item_contents::combine( item_contents &&read_input, const bool convert,
             magazine.ammo_unset();
             // Check the loaded magazine fits before moving any saved contents.
             const ret_val<item *> staged = magazine.get_contents().insert_item( ammo,
-                                           pocket_type::MAGAZINE );
+                pocket_type::MAGAZINE );
             if( !staged.success() || !well.can_contain( magazine ).success() ) {
                 continue;
             }
@@ -883,14 +1041,14 @@ void item_contents::combine( item_contents &&read_input, const bool convert,
         }
         for( item &it : pocket->edit_contents() ) {
             const ret_val<item *> inserted = insert_item( std::move( it ), mismatched_type,
-                                             ignore_contents, false, restack_charges );
+                ignore_contents, false, restack_charges );
             if( !inserted.success() ) {
                 // Failed pocket lookup or containment leaves the item available for migration.
                 // NOLINTNEXTLINE(bugprone-use-after-move)
                 uninserted_items.push_back( std::move( it ) );
                 DebugLog( D_WARNING, D_GAME ) << "Preserving item " <<
                                               uninserted_items.back().typeId().str() <<
-                                              " in a migration pocket: " << inserted.str();
+                " in a migration pocket: " << inserted.str();
             }
         }
         pocket->clear_items();
@@ -1028,7 +1186,7 @@ ret_val<item *> item_contents::insert_item( item &&it,
     }
 
     ret_val<item *> inserted = pocket.value()->insert_item( std::move( it ), false, restack_charges,
-                               ignore_contents );
+        ignore_contents );
     if( inserted.success() ) {
         if( unseal_pockets ) {
             pocket.value()->unseal();
@@ -1256,7 +1414,7 @@ ret_val<void> item_contents::can_contain_rigid( const item &it, int &copies_rema
             continue;
         }
         const ret_val<item_pocket::contain_code> pocket_contain_code = pocket.can_contain( it,
-                copies_remaining, false );
+            copies_remaining, false );
         if( copies_remaining <= 0 || pocket_contain_code.success() ) {
             return ret_val<void>::make_success();
         }
@@ -1303,7 +1461,7 @@ ret_val<void> item_contents::can_contain( const item &it, int &copies_remaining,
             continue;
         }
         const ret_val<item_pocket::contain_code> pocket_contain_code = pocket.can_contain( it,
-                copies_remaining );
+            copies_remaining );
         if( copies_remaining <= 0 ) {
             return ret_val<void>::make_success();
         }
@@ -1464,7 +1622,7 @@ int item_contents::ammo_consume( int qty, map *here, const tripoint_bub_ms &pos,
                 // if using fuel instead of battery, everything is in kJ
                 // charges is going to be the energy needed over the energy in 1 unit of fuel * the efficiency of the generator
                 int charges_used = ceil( static_cast<float>( units::from_kilojoule( static_cast<std::int64_t>
-                                         ( qty ) ).value() ) / (
+                    ( qty ) ).value() ) / (
                                              static_cast<float>( pocket.front().fuel_energy().value() ) * fuel_efficiency ) );
 
                 const int res = pocket.ammo_consume( charges_used );
@@ -2775,11 +2933,11 @@ units::volume item_contents::volume_capacity_recursive( const
             units::volume nested_expansion = 0_ml;
             for( const auto *it : pocket->all_items_top() ) {
                 nested_capacity += it->get_volume_capacity_recursive( include_pocket, check_pocket_tree,
-                                   nested_expansion );
+                    nested_expansion );
             }
             units::volume rigid_child_capacity = nested_capacity - nested_expansion;
             units::volume pocket_adds_capacity = std::min( pocket_capacity,
-                                                 nested_expansion ); //the pocket can't be used directly, but it's children can expand into it
+                nested_expansion ); //the pocket can't be used directly, but it's children can expand into it
 
             ret += pocket_adds_capacity + rigid_child_capacity;
         }
@@ -2825,7 +2983,7 @@ units::volume item_contents::remaining_volume_recursive( const
         units::volume nested_expansion = 0_ml;
         for( const auto *it : pocket->all_items_top() ) {
             nested_remaining_space += it->get_remaining_volume_recursive( include_pocket, check_pocket_tree,
-                                      nested_expansion );
+                nested_expansion );
         }
         units::volume nested_void_space = nested_remaining_space -
                                           nested_expansion; // free space 'trapped' in rigid pockets
@@ -3064,7 +3222,7 @@ void item_contents::info( std::vector<iteminfo> &info, const iteminfo_query *par
             info.emplace_back( "CONTAINER", _( "<bold>This item incorporates</bold>:" ) );
             for( const item &it : additional_pockets ) {
                 info.emplace_back( "CONTAINER", string_format( _( "%s." ),
-                                   it.display_name() ) );
+                        it.display_name() ) );
             }
             info.back().bNewLine = true;
         }
@@ -3098,7 +3256,7 @@ void item_contents::info( std::vector<iteminfo> &info, const iteminfo_query *par
                     return std::to_string( n );
                 } );
                 info.emplace_back( "DESCRIPTION", string_format( _( "<bold>Pockets %s</bold>" ),
-                                   pocket_numbers_enumeration ) );
+                        pocket_numbers_enumeration ) );
             } else {
                 // If this is the only pocket the item has, label it "Total capacity"
                 // Otherwise, give it a generic "Pocket" heading (is one of several pockets)
@@ -3129,6 +3287,19 @@ void item_contents::favorite_settings_menu( item_location il )
 void pocket_management_menu( const std::string &title,
                              const std::vector<item_location> &to_organize )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        int next_idx = 0;
+        for( const item_location &il : to_organize ) {
+            collect_pocket_prompt_options( il, "", options, next_idx );
+        }
+        resolve_headless_choice(
+            ccb::core::try_headless_choose(
+                "item_contents::pocket_management_menu", title, options, true ),
+            options );
+        return;
+    }
+
     static const std::string input_category = "INVENTORY";
     input_context ctxt( input_category );
     const std::string uilist_text = string_format(

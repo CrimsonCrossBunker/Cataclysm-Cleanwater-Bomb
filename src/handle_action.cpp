@@ -42,6 +42,7 @@
 #include "clzones.h"
 #include "color.h"
 #include "construction.h"
+#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "cursesdef.h"
 #include "debug.h"
@@ -197,6 +198,20 @@ static bool has_vehicle_control( avatar &player_character );
 
 namespace
 {
+
+int resolve_headless_choice( const std::optional<int> &chosen,
+                             const std::vector<ccb::core::ui_prompt_option> &options )
+{
+    if( !chosen.has_value() ) {
+        return UILIST_CANCEL;
+    }
+    const bool valid = std::any_of( options.begin(), options.end(),
+    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
+        return opt.enabled && opt.retval == *chosen;
+    } );
+    return valid ? *chosen : UILIST_CANCEL;
+}
+
 class user_turn
 {
 
@@ -317,7 +332,7 @@ input_context game::get_player_input( std::string &action )
         //x% of the Viewport, only shown on visible areas
         const weather_animation_t weather_info = weather.weather_id->weather_animation;
         point offset( u.view_offset.xy().raw() + point( -getmaxx( w_terrain ) / 2 + pos.x(),
-                      -getmaxy( w_terrain ) / 2 + pos.y() ) );
+                -getmaxy( w_terrain ) / 2 + pos.y() ) );
 
 #if defined(TILES)
         if( g->is_tileset_isometric() ) {
@@ -691,13 +706,11 @@ static void haul()
 {
     Character &player_character = get_player_character();
 
-    uilist menu;
-
     bool hauling = player_character.is_hauling();
     bool autohaul = player_character.is_autohauling();
     std::vector<item_location> &haul_list = player_character.haul_list;
     std::vector<item_location> haulable_items = get_map().get_haulable_items(
-                player_character.pos_bub() );
+            player_character.pos_bub() );
     int haul_qty = haul_list.size();
     std::string &haul_filter = player_character.hauling_filter;
 
@@ -738,26 +751,45 @@ static void haul()
     status_header += haul_filter.empty() ? _( "\nAutohaul filter not set." ) : string_format(
                          _( "\nAutohaul filter: %s" ), haul_filter );
 
-    menu.text = help_header + "\n\n" + status_header;
+    const std::string menu_text = help_header + "\n\n" + status_header;
+    const std::string autohaul_label = autohaul ? _( "Disable autohaul" ) : _( "Enable autohaul" );
 
-    input_context ctxt = get_default_mode_input_context();
-    std::vector<input_event> haul_keys = ctxt.keys_bound_to( "haul" );
-    int haul_key = haul_keys.empty() ? '\\' : haul_keys.front().sequence.front();
+    int menu_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "stop", _( "Stop hauling" ), hauling },
+            { 1, "all", _( "Haul everything here" ), !haulable_items.empty() },
+            { 2, "select", _( "Choose items to haul" ), !haulable_items.empty() },
+            { 3, "autohaul", autohaul_label, true },
+            { 4, "filter", _( "Edit autohaul filter" ), true },
+            { 9, "cancel", _( "Cancel" ), true },
+        };
+        menu_ret = resolve_headless_choice(
+                       ccb::core::try_headless_choose( "handle_action", menu_text, options, true ),
+                       options );
+    } else {
+        uilist menu;
+        menu.text = menu_text;
 
-    menu.entries.emplace_back( 0, hauling, hauling ? haul_key : 'h', _( "Stop hauling" ) );
-    menu.entries.emplace_back( 1, !haulable_items.empty(), !hauling ? haul_key : 'h',
-                               _( "Haul everything here" ) );
-    menu.entries.emplace_back( 2, !haulable_items.empty(), 'p', _( "Choose items to haul" ) );
-    menu.entries.emplace_back( 3, true, 'a',
-                               autohaul ? _( "Disable autohaul" ) : _( "Enable autohaul" ) );
-    menu.entries.emplace_back( 4, true, 'f', _( "Edit autohaul filter" ) );
-    menu.entries.emplace_back( 9, true, 'c', _( "Cancel" ) );
+        input_context ctxt = get_default_mode_input_context();
+        std::vector<input_event> haul_keys = ctxt.keys_bound_to( "haul" );
+        int haul_key = haul_keys.empty() ? '\\' : haul_keys.front().sequence.front();
 
-    menu.query();
+        menu.entries.emplace_back( 0, hauling, hauling ? haul_key : 'h', _( "Stop hauling" ) );
+        menu.entries.emplace_back( 1, !haulable_items.empty(), !hauling ? haul_key : 'h',
+                                   _( "Haul everything here" ) );
+        menu.entries.emplace_back( 2, !haulable_items.empty(), 'p', _( "Choose items to haul" ) );
+        menu.entries.emplace_back( 3, true, 'a', autohaul_label );
+        menu.entries.emplace_back( 4, true, 'f', _( "Edit autohaul filter" ) );
+        menu.entries.emplace_back( 9, true, 'c', _( "Cancel" ) );
+
+        menu.query();
+        menu_ret = menu.ret;
+    }
 
     hauling_selection choice;
     choice.position = player_character.pos_abs();
-    switch( menu.ret ) {
+    switch( menu_ret ) {
         case 0:
             choice.action = "stop";
             break;
@@ -782,12 +814,19 @@ static void haul()
             choice.enable_autohaul = !autohaul;
             break;
         case 4: {
-            string_input_popup_imgui filter_popup( 50, player_character.hauling_filter );
-            filter_popup.set_label( _( "Filter:" ) );
-            filter_popup.set_description( item_filter_rule_string( item_filter_type::FILTER ), c_white, true );
-            filter_popup.set_identifier( "item_filter" );
             choice.action = "filter";
-            choice.filter = filter_popup.query();
+            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                    "handle_action", _( "Filter:" ), player_character.hauling_filter ) ) {
+                choice.filter = *res;
+            } else if( ccb::core::has_active_ui_prompt_hook() ) {
+                choice.filter = player_character.hauling_filter;
+            } else {
+                string_input_popup_imgui filter_popup( 50, player_character.hauling_filter );
+                filter_popup.set_label( _( "Filter:" ) );
+                filter_popup.set_description( item_filter_rule_string( item_filter_type::FILTER ), c_white, true );
+                filter_popup.set_identifier( "item_filter" );
+                choice.filter = filter_popup.query();
+            }
             break;
         }
         default:
@@ -841,9 +880,13 @@ static void smash( const std::optional<tripoint_bub_ms> &p = std::nullopt )
 
     avatar &player_character = get_avatar();
     Character::smash_result res = player_character.smash( here, smashp );
-    if( res.did_smash && !res.success && res.can_smash &&
-        query_yn( _( "Keep smashing until destroyed?" ) ) ) {
-        player_character.assign_activity( bash_activity_actor( smashp ) );
+    if( res.did_smash && !res.success && res.can_smash ) {
+        const std::string prompt_msg = _( "Keep smashing until destroyed?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "handle_action", prompt_msg );
+        if( ans ? *ans : query_yn( prompt_msg ) ) {
+            player_character.assign_activity( bash_activity_actor( smashp ) );
+        }
     }
 }
 
@@ -906,19 +949,32 @@ void game::execute_contextual_action( const action_id action, const tripoint_bub
 
 static int try_set_alarm()
 {
-    uilist as_m;
     const bool already_set = get_player_character().has_effect( effect_alarm_clock );
 
-    as_m.text = already_set ?
-                _( "You already have an alarm set.  What do you want to do?" ) :
-                _( "You have an alarm clock.  What do you want to do?" );
+    const std::string prompt_text = already_set ?
+                                    _( "You already have an alarm set.  What do you want to do?" ) :
+                                    _( "You have an alarm clock.  What do you want to do?" );
+    const std::string keep_label = already_set ?
+                                   _( "Keep the alarm and wait a while" ) :
+                                   _( "Wait a while" );
+    const std::string set_label = already_set ?
+                                  _( "Change your alarm" ) :
+                                  _( "Set an alarm for later" );
 
-    as_m.entries.emplace_back( 0, true, 'w', already_set ?
-                               _( "Keep the alarm and wait a while" ) :
-                               _( "Wait a while" ) );
-    as_m.entries.emplace_back( 1, true, 'a', already_set ?
-                               _( "Change your alarm" ) :
-                               _( "Set an alarm for later" ) );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "wait", keep_label, true },
+            { 1, "alarm", set_label, true },
+        };
+        return resolve_headless_choice(
+                   ccb::core::try_headless_choose( "handle_action", prompt_text, options, true ),
+                   options );
+    }
+
+    uilist as_m;
+    as_m.text = prompt_text;
+    as_m.entries.emplace_back( 0, true, 'w', keep_label );
+    as_m.entries.emplace_back( 1, true, 'a', set_label );
     as_m.query();
 
     return as_m.ret;
@@ -927,7 +983,6 @@ static int try_set_alarm()
 static void wait()
 {
     std::map<int, wait_selection> choices;
-    uilist as_m;
     Character &player_character = get_player_character();
     const character_action_guard lifetime( player_character );
     bool setting_alarm = false;
@@ -936,7 +991,12 @@ static void wait()
     const tripoint_abs_ms origin = player_character.pos_abs();
 
     if( !can_wait_here( player_character, here ) ) {
-        popup( _( "You can't pass time while controlling a moving vehicle." ) );
+        const std::string msg = _( "You can't pass time while controlling a moving vehicle." );
+        if( ccb::core::try_headless_notify_popup( "handle_action", msg ) ) {
+            add_msg( m_info, "%s", msg );
+        } else {
+            popup( msg );
+        }
         return;
     }
 
@@ -950,6 +1010,14 @@ static void wait()
 
     const bool has_watch = player_character.has_watch() || setting_alarm;
 
+    struct wait_menu_entry {
+        int retval;
+        int hotkey;
+        std::string id;
+        std::string text;
+    };
+    std::vector<wait_menu_entry> menu_entries;
+
     const auto add_menu_item = [&]( int retval, int hotkey, const std::string &caption = "",
                                     time_duration duration = 0_turns,
     const std::string &target = "duration" ) {
@@ -958,9 +1026,12 @@ static void wait()
             const std::string dur_str( to_string( duration ) );
             text += ( text.empty() ? dur_str : string_format( " (%s)", dur_str ) );
         }
-        as_m.addentry( retval, true, hotkey, text );
+        const std::string opt_id = target == "duration"
+                                   ? string_format( "%s_%d", setting_alarm ? "alarm" : "wait", retval )
+                                   : target;
+        menu_entries.push_back( { retval, hotkey, opt_id, text } );
         choices.emplace( retval, wait_selection{ origin, target,
-                         target == "duration" ? duration : 0_turns, setting_alarm } );
+                target == "duration" ? duration : 0_turns, setting_alarm } );
     };
 
     if( setting_alarm ) {
@@ -1014,12 +1085,31 @@ static void wait()
     }
 
     // NOLINTNEXTLINE(cata-text-style): spaces required for concatenation
-    as_m.text = has_watch ? string_format( _( "It's %s now.  " ),
-                                           to_string_time_of_day( calendar::turn ) ) : "";
-    as_m.text += setting_alarm ? _( "Set alarm for when?" ) : _( "Wait for how long?" );
-    as_m.query(); /* calculate key and window variables, generate window, and loop until we get a valid answer */
+    std::string prompt_text = has_watch ? string_format( _( "It's %s now.  " ),
+        to_string_time_of_day( calendar::turn ) ) : "";
+    prompt_text += setting_alarm ? _( "Set alarm for when?" ) : _( "Wait for how long?" );
 
-    const auto selected = choices.find( as_m.ret );
+    int selected_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( menu_entries.size() );
+        for( const wait_menu_entry &entry : menu_entries ) {
+            options.push_back( { entry.retval, entry.id, entry.text, true } );
+        }
+        selected_ret = resolve_headless_choice(
+                           ccb::core::try_headless_choose( "handle_action", prompt_text, options, true ),
+                           options );
+    } else {
+        uilist as_m;
+        as_m.text = prompt_text;
+        for( const wait_menu_entry &entry : menu_entries ) {
+            as_m.addentry( entry.retval, true, entry.hotkey, entry.text );
+        }
+        as_m.query(); /* calculate key and window variables, generate window, and loop until we get a valid answer */
+        selected_ret = as_m.ret;
+    }
+
+    const auto selected = choices.find( selected_ret );
     if( !lifetime || !context || selected == choices.end() ) {
         return;
     }
@@ -1047,18 +1137,7 @@ static void sleep()
     sleep_selection choice;
     choice.origin = player_character.pos_abs();
 
-    uilist as_m;
-    as_m.title = _( "Are you sure you want to sleep?" );
-    // (Y)es/(S)ave before sleeping/(N)o
-    as_m.entries.emplace_back( 0, true,
-                               get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'Y' : 'y',
-                               _( "Yes." ) );
-    as_m.entries.emplace_back( 1, client || g->get_moves_since_last_save(),
-                               get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'S' : 's',
-                               _( "Yes, and save game before sleeping." ) );
-    as_m.entries.emplace_back( 2, true,
-                               get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'N' : 'n',
-                               _( "No." ) );
+    const bool can_save_before_sleep = client || g->get_moves_since_last_save();
 
     // List all active items, bionics or mutations so player can deactivate them
     std::vector<std::string> active;
@@ -1095,26 +1174,61 @@ static void sleep()
     // ask for deactivation
     std::stringstream data;
     if( !active.empty() ) {
-        as_m.selected = 2;
         data << _( "You may want to extinguish or turn off:" ) << std::endl;
         for( auto &a : active ) {
             data << "<color_red>" << a << "</color>" << std::endl;
         }
-        as_m.text = data.str();
     }
 
-    /* Calculate key and window variables, generate window,
-       and loop until we get a valid answer. */
-    as_m.query();
+    std::optional<uilist> as_m;
+    int sleep_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::string prompt_title = data.str().empty()
+                                         ? _( "Are you sure you want to sleep?" )
+                                         : string_format( "%s\n%s", _( "Are you sure you want to sleep?" ), data.str() );
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "yes", _( "Yes." ), true },
+            { 1, "yes_and_save", _( "Yes, and save game before sleeping." ), can_save_before_sleep },
+            { 2, "no", _( "No." ), true },
+        };
+        sleep_ret = resolve_headless_choice(
+                        ccb::core::try_headless_choose( "handle_action", prompt_title, options, true ),
+                        options );
+    } else {
+        as_m.emplace();
+        as_m->title = _( "Are you sure you want to sleep?" );
+        // (Y)es/(S)ave before sleeping/(N)o
+        as_m->entries.emplace_back( 0, true,
+                                    get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'Y' : 'y',
+                                    _( "Yes." ) );
+        as_m->entries.emplace_back( 1, can_save_before_sleep,
+                                    get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'S' : 's',
+                                    _( "Yes, and save game before sleeping." ) );
+        as_m->entries.emplace_back( 2, true,
+                                    get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'N' : 'n',
+                                    _( "No." ) );
 
-    if( !lifetime || !context || as_m.ret == 2 || as_m.ret < 0 ) {
+        if( !active.empty() ) {
+            as_m->selected = 2;
+            as_m->text = data.str();
+        }
+
+        /* Calculate key and window variables, generate window,
+           and loop until we get a valid answer. */
+        as_m->query();
+        sleep_ret = as_m->ret;
+    }
+
+    if( !lifetime || !context || sleep_ret == 2 || sleep_ret < 0 ) {
         return;
     }
-    choice.save_before_sleep = as_m.ret == 1;
+    choice.save_before_sleep = sleep_ret == 1;
     if( sleep_uses_private_property( player_character, here ) ) {
         const std::string warning = g->local_faction_action_warning( player_character, true );
         if( !warning.empty() ) {
-            if( !player_character.query_yn( warning ) || !lifetime || !context ) {
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "handle_action", warning );
+            if( ( ans ? !*ans : !player_character.query_yn( warning ) ) || !lifetime || !context ) {
                 return;
             }
             choice.allow_faction_offense = true;
@@ -1126,31 +1240,56 @@ static void sleep()
         deaf_text = _( "<color_c_red> (DEAF!)</color>" );
     }
     if( player_character.has_alarm_clock() ) {
-        /* Reuse menu to ask player whether they want to set an alarm. */
+        /* Ask player whether they want to set an alarm. */
         bool can_hibernate = player_character.get_hunger() < -60 &&
                              player_character.has_active_mutation( trait_HIBERNATE );
 
-        as_m.reset();
-        as_m.text = can_hibernate ?
-                    _( "You're engorged to hibernate.  The alarm would only attract attention.  "
-                       "Set an alarm anyway?" ) :
-                    _( "You have an alarm clock.  Set an alarm?" );
-        as_m.text += deaf_text;
+        std::string alarm_text = can_hibernate ?
+                                 _( "You're engorged to hibernate.  The alarm would only attract attention.  "
+           "Set an alarm anyway?" ) :
+                                 _( "You have an alarm clock.  Set an alarm?" );
+        alarm_text += deaf_text;
 
-        as_m.entries.emplace_back( 0, true,
-                                   get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'N' : 'n',
-                                   _( "No, don't set an alarm." ) );
+        int alarm_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( 8 );
+            options.push_back( { 0, "no_alarm", _( "No, don't set an alarm." ), true } );
+            for( int i = 3; i <= 9; ++i ) {
+                options.push_back( {
+                    i,
+                    string_format( "alarm_%d", i ),
+                    string_format( _( "Set alarm to wake up in %i hours." ), i ) + deaf_text,
+                    true
+                } );
+            }
+            alarm_ret = resolve_headless_choice(
+                            ccb::core::try_headless_choose( "handle_action", alarm_text, options, true ),
+                            options );
+        } else {
+            if( !as_m ) {
+                as_m.emplace();
+            } else {
+                as_m->reset();
+            }
+            as_m->text = alarm_text;
 
-        for( int i = 3; i <= 9; ++i ) {
-            as_m.entries.emplace_back( i, true, '0' + i,
-                                       string_format( _( "Set alarm to wake up in %i hours." ), i ) + deaf_text );
+            as_m->entries.emplace_back( 0, true,
+                                        get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'N' : 'n',
+                                        _( "No, don't set an alarm." ) );
+
+            for( int i = 3; i <= 9; ++i ) {
+                as_m->entries.emplace_back( i, true, '0' + i,
+                                            string_format( _( "Set alarm to wake up in %i hours." ), i ) + deaf_text );
+            }
+
+            as_m->query();
+            alarm_ret = as_m->ret;
         }
-
-        as_m.query();
-        if( !lifetime || !context || as_m.ret < 0 ) {
+        if( !lifetime || !context || alarm_ret < 0 ) {
             return;
         }
-        choice.alarm_hours = as_m.ret;
+        choice.alarm_hours = alarm_ret;
     }
 
     if( client ) {
@@ -1270,7 +1409,7 @@ static void fire( bool sweeping = false )
     }
     const bool reach = weapon ? !weapon->is_gun() && weapon->current_reach_range( you ).first > 1 :
                        static_cast<int>( you.calculate_by_enchantment( 1,
-                                         enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) > 1;
+                           enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) > 1;
     const bool remote_attack = ( cata_mp::is_client_mode() &&
                                  ( reach || ( weapon && is_sling_launcher( *weapon ) ) ) ) ||
                                ( weapon && cata_mp::client_uses_firearm_intents( *weapon ) );
@@ -1340,8 +1479,26 @@ static void fire( bool sweeping = false )
     std::vector<std::function<void()>> actions;
     you.worn.fire_options( you, options, actions );
     if( !options.empty() ) {
-        int sel = uilist( _( "Draw what?" ), options );
-        if( sel >= 0 ) {
+        int sel = UILIST_CANCEL;
+        const std::string prompt_title = _( "Draw what?" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> prompt_options;
+            prompt_options.reserve( options.size() );
+            for( size_t i = 0; i < options.size(); ++i ) {
+                prompt_options.push_back( {
+                    static_cast<int>( i ),
+                    std::to_string( i ),
+                    options[i],
+                    true
+                } );
+            }
+            sel = resolve_headless_choice(
+                      ccb::core::try_headless_choose( "handle_action", prompt_title, prompt_options, true ),
+                      prompt_options );
+        } else {
+            sel = uilist( prompt_title, options );
+        }
+        if( sel >= 0 && static_cast<size_t>( sel ) < actions.size() ) {
             actions[sel]();
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action();
@@ -1356,38 +1513,67 @@ static void open_movement_mode_menu()
     avatar &player_character = get_avatar();
     const std::vector<move_mode_id> &modes = move_modes_by_speed();
     const int cycle = 1027;
-    uilist as_m;
+    const std::string prompt_text = _( "Change to which movement mode?" );
 
-    as_m.text = _( "Change to which movement mode?" );
-
-    for( size_t i = 0; i < modes.size(); ++i ) {
-        const move_mode_id &curr = modes[i];
-        std::string label = curr->name();
-        const float required_moves = player_character.move_mode_switch_cost(
-                                         player_character.current_movement_mode(), curr );
-        const float required_seconds = required_moves / player_character.get_speed();
-
-        if( required_seconds > 0 ) {
-            label += string_format( _( " (%.2f s)" ), required_seconds );
+    int selected_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> prompt_options;
+        prompt_options.reserve( modes.size() + 1 );
+        for( size_t i = 0; i < modes.size(); ++i ) {
+            const move_mode_id &curr = modes[i];
+            std::string label = curr->name();
+            const float required_moves = player_character.move_mode_switch_cost(
+                                             player_character.current_movement_mode(), curr );
+            const float required_seconds = required_moves / player_character.get_speed();
+            if( required_seconds > 0 ) {
+                label += string_format( _( " (%.2f s)" ), required_seconds );
+            }
+            prompt_options.push_back( {
+                static_cast<int>( i ),
+                curr.str(),
+                label,
+                player_character.can_switch_to( curr )
+            } );
         }
+        prompt_options.push_back( { cycle, "cycle", _( "Cycle move mode" ), true } );
+        selected_ret = resolve_headless_choice(
+                           ccb::core::try_headless_choose( "handle_action", prompt_text, prompt_options, true ),
+                           prompt_options );
+    } else {
+        uilist as_m;
 
-        as_m.entries.emplace_back( static_cast<int>( i ), player_character.can_switch_to( curr ),
-                                   curr->letter(),
-                                   label );
+        as_m.text = prompt_text;
+
+        for( size_t i = 0; i < modes.size(); ++i ) {
+            const move_mode_id &curr = modes[i];
+            std::string label = curr->name();
+            const float required_moves = player_character.move_mode_switch_cost(
+                                             player_character.current_movement_mode(), curr );
+            const float required_seconds = required_moves / player_character.get_speed();
+
+            if( required_seconds > 0 ) {
+                label += string_format( _( " (%.2f s)" ), required_seconds );
+            }
+
+            as_m.entries.emplace_back( static_cast<int>( i ), player_character.can_switch_to( curr ),
+                                       curr->letter(),
+                                       label );
+        }
+        as_m.entries.emplace_back( cycle,
+                                   true, // cycling movement is controlled in relevant functions, always allow
+                                   hotkey_for_action( ACTION_OPEN_MOVEMENT, /*maximum_modifier_count=*/1 ),
+                                   _( "Cycle move mode" ) );
+        // This should select the middle move mode
+        as_m.selected = std::floor( modes.size() / 2 );
+        as_m.query();
+        selected_ret = as_m.ret;
     }
-    as_m.entries.emplace_back( cycle,
-                               true, // cycling movement is controlled in relevant functions, always allow
-                               hotkey_for_action( ACTION_OPEN_MOVEMENT, /*maximum_modifier_count=*/1 ),
-                               _( "Cycle move mode" ) );
-    // This should select the middle move mode
-    as_m.selected = std::floor( modes.size() / 2 );
-    as_m.query();
 
-    if( as_m.ret != UILIST_CANCEL ) {
-        if( as_m.ret == cycle ) {
+    if( selected_ret != UILIST_CANCEL ) {
+        if( selected_ret == cycle ) {
             player_character.cycle_desired_move_mode();
-        } else {
-            player_character.set_desired_movement_mode( modes[as_m.ret] );
+        } else if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < modes.size() ) {
+            player_character.set_desired_movement_mode( modes[selected_ret] );
         }
     }
 }
@@ -1425,7 +1611,12 @@ static void cast_spell( bool recast_spell = false )
     }
 
     if( recast_spell && player_character.magic->last_spell.is_null() ) {
-        popup( _( "Cast a spell first" ) );
+        const std::string msg = _( "Cast a spell first" );
+        if( ccb::core::try_headless_notify_popup( "handle_action", msg ) ) {
+            add_msg( m_info, "%s", msg );
+        } else {
+            popup( msg );
+        }
         return;
     }
 
@@ -1446,7 +1637,7 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
 {
     if( is_avatar() && !fake_spell ) {
         const auto handled = cata_mp::client_cast_spell( sp.id(),
-                             target ? std::make_optional( get_map().get_abs( *target ) ) : std::nullopt );
+            target ? std::make_optional( get_map().get_abs( *target ) ) : std::nullopt );
         if( handled ) {
             return *handled;
         }
@@ -1529,16 +1720,29 @@ bool bionic::activate_spell( Character &caster ) const
 
 void game::open_consume_item_menu()
 {
-    uilist as_m;
+    const std::string prompt_text = _( "What do you want to consume?" );
+    int query_returned_index = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "FOOD", _( "Food" ), true },
+            { 1, "DRINK", _( "Drink" ), true },
+            { 2, "MED", _( "Medication" ), true },
+        };
+        query_returned_index = resolve_headless_choice(
+                                   ccb::core::try_headless_choose( "handle_action", prompt_text, options, true ),
+                                   options );
+    } else {
+        uilist as_m;
 
-    as_m.text = _( "What do you want to consume?" );
+        as_m.text = prompt_text;
 
-    as_m.entries.emplace_back( 0, true, 'f', _( "Food" ) );
-    as_m.entries.emplace_back( 1, true, 'd', _( "Drink" ) );
-    as_m.entries.emplace_back( 2, true, 'm', _( "Medication" ) );
-    as_m.query();
+        as_m.entries.emplace_back( 0, true, 'f', _( "Food" ) );
+        as_m.entries.emplace_back( 1, true, 'd', _( "Drink" ) );
+        as_m.entries.emplace_back( 2, true, 'm', _( "Medication" ) );
+        as_m.query();
 
-    const int query_returned_index = as_m.ret;
+        query_returned_index = as_m.ret;
+    }
     if( query_returned_index >= 0 && query_returned_index < 3 ) {
         const std::array<std::string, 3> comestype_strings = { "FOOD", "DRINK", "MED" };
         const std::string &selected_comestype = comestype_strings[query_returned_index];
@@ -1550,6 +1754,65 @@ void game::open_consume_item_menu()
 
 static void handle_debug_mode()
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        bool toggle_value = true;
+        for( int i = 0; i < debugmode::DF_LAST; ++i ) {
+            if( debugmode::enabled_filters.count( static_cast<debugmode::debug_filter>( i ) ) == 1 ) {
+                toggle_value = false;
+                break;
+            }
+        }
+
+        int ret = UILIST_CANCEL;
+        int headless_iters = 0;
+        do {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( 2 + debugmode::DF_LAST );
+            options.push_back( {
+                0,
+                "debug_mode",
+                string_format( _( "Debug Mode (%1$s)" ), debug_mode ? _( "ON" ) : _( "OFF" ) ),
+                true
+            } );
+            options.push_back( { 1, "toggle_all", _( "Toggle all filters" ), true } );
+            for( int i = 0; i < debugmode::DF_LAST; ++i ) {
+                const auto filter = static_cast<debugmode::debug_filter>( i );
+                const bool active = debugmode::enabled_filters.count( filter ) == 1;
+                options.push_back( {
+                    i + 2,
+                    string_format( "filter_%d", i ),
+                    string_format( "%s (%s)", debugmode::filter_name( filter ), active ? _( "ON" ) : _( "OFF" ) ),
+                    true
+                } );
+            }
+
+            ret = resolve_headless_choice(
+                      ccb::core::try_headless_choose(
+                          "handle_action", _( "Debug Mode Filters" ), options, true ),
+                      options );
+            if( ret == 0 ) {
+                debug_mode = !debug_mode;
+            } else if( ret == 1 ) {
+                debugmode::enabled_filters.clear();
+                if( toggle_value ) {
+                    for( int i = 0; i < debugmode::DF_LAST; ++i ) {
+                        debugmode::enabled_filters.emplace( static_cast<debugmode::debug_filter>( i ) );
+                    }
+                }
+                toggle_value = !toggle_value;
+            } else if( ret > 1 && ret < 2 + debugmode::DF_LAST ) {
+                const auto filter = static_cast<debugmode::debug_filter>( ret - 2 );
+                const auto filter_iter = debugmode::enabled_filters.find( filter );
+                if( filter_iter != debugmode::enabled_filters.end() ) {
+                    debugmode::enabled_filters.erase( filter_iter );
+                } else {
+                    debugmode::enabled_filters.emplace( filter );
+                }
+            }
+        } while( ret != UILIST_CANCEL && ++headless_iters < 32 );
+        return;
+    }
+
     auto debug_mode_setup = []( uilist_entry & entry ) -> void {
         entry.txt = string_format( _( "Debug Mode (%1$s)" ), debug_mode ? _( "ON" ) : _( "OFF" ) );
         entry.text_color = debug_mode ? c_green : c_light_gray;
@@ -1558,8 +1821,8 @@ static void handle_debug_mode()
     // returns if entry became active
     auto debugmode_entry_setup = []( uilist_entry & entry, bool active ) -> void {
         if( active )
-        {
-            entry.extratxt.txt = entry.hotkey->short_description() + " " + _( "A" );
+    {
+        entry.extratxt.txt = entry.hotkey->short_description() + " " + _( "A" );
             entry.extratxt.color = c_white_green;
             entry.text_color = c_green;
         } else
@@ -1604,7 +1867,7 @@ static void handle_debug_mode()
         entry.extratxt.left = 1;
 
         const bool active = debugmode::enabled_filters.count( static_cast<debugmode::debug_filter>
-                            ( i ) ) == 1;
+            ( i ) ) == 1;
 
         if( toggle_value && active ) {
             toggle_value = false;
@@ -1647,7 +1910,7 @@ static void handle_debug_mode()
             uilist_entry &entry = dbmenu.entries[dbmenu.ret];
 
             const auto filter_iter = debugmode::enabled_filters.find( static_cast<debugmode::debug_filter>
-                                     ( dbmenu.ret - 2 ) );
+                ( dbmenu.ret - 2 ) );
 
             const bool active = filter_iter != debugmode::enabled_filters.end();
 
@@ -2231,14 +2494,14 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 
     const std::vector<action_id> actions_move_mode = get_actions_move_mode();
     const bool is_actions_move_mode = std::find( actions_move_mode.begin(),
-                                      actions_move_mode.end(), act ) != actions_move_mode.end();
+        actions_move_mode.end(), act ) != actions_move_mode.end();
     // Are we performing an action that is not a move mode action?
     int desired_move_mode_cost = 0;
     if( player_character.is_waiting_to_change_mode_mode() && !is_actions_move_mode ) {
         move_mode_id desired_move = player_character.get_desired_move_mode();
         if( player_character.can_switch_to( desired_move ) ) {
             desired_move_mode_cost = player_character.move_mode_switch_cost( player_character.move_mode,
-                                     desired_move );
+                desired_move );
             player_character.set_movement_mode( desired_move );
             if( player_character.move_mode == desired_move ) {
                 player_character.mod_moves( -desired_move_mode_cost );
@@ -2356,7 +2619,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                     dest_delta = dest_next;
                 }
                 const auto pending_move = capture_automove_step( player_character, here,
-                                          player_character.pos_abs() + tripoint_rel_ms( dest_delta, 0 ) );
+                    player_character.pos_abs() + tripoint_rel_ms( dest_delta, 0 ) );
                 const character_action_guard mover( player_character );
                 const auto move_context = here.get_context_reference();
                 const bool moved = avatar_action::move( player_character, here,
@@ -2452,7 +2715,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                 pldrive( tripoint_rel_ms( 0, 0, direction ) );
             } else {
                 const auto pending_move = capture_automove_step( player_character, here,
-                                          player_character.pos_abs() + tripoint_rel_ms( 0, 0, direction ) );
+                    player_character.pos_abs() + tripoint_rel_ms( 0, 0, direction ) );
                 const character_action_guard mover( player_character );
                 const auto move_context = here.get_context_reference();
                 const auto choice = query_vertical_move( player_character, here, direction );
@@ -3016,20 +3279,30 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             player_character.assign_activity( workout_activity_actor( player_character.pos_bub() ) );
             break;
 
-        case ACTION_SUICIDE:
-            if( query_yn( _( "Abandon this character?" ) ) ) {
-                if( query_yn( _( "This will kill your character.  Continue?" ) ) ) {
+        case ACTION_SUICIDE: {
+            const std::string abandon_msg = _( "Abandon this character?" );
+            const std::optional<bool> abandon_ans = ccb::core::try_headless_confirm_yn(
+                    "handle_action", abandon_msg );
+            if( abandon_ans ? *abandon_ans : query_yn( abandon_msg ) ) {
+                const std::string kill_msg = _( "This will kill your character.  Continue?" );
+                const std::optional<bool> kill_ans = ccb::core::try_headless_confirm_yn(
+                        "handle_action", kill_msg );
+                if( kill_ans ? *kill_ans : query_yn( kill_msg ) ) {
                     player_character.set_moves( 0 );
                     player_character.place_corpse( &here );
                     uquit = QUIT_SUICIDE;
                 }
             }
             break;
+        }
 
         case ACTION_SAVE:
 #ifdef MP_ENABLED
             if( cata_mp::is_client_mode() ) {
-                if( query_yn( _( "Disconnect from the co-op host?" ) ) ) {
+                const std::string disconnect_msg = _( "Disconnect from the co-op host?" );
+                const std::optional<bool> disconnect_ans = ccb::core::try_headless_confirm_yn(
+                        "handle_action", disconnect_msg );
+                if( disconnect_ans ? *disconnect_ans : query_yn( disconnect_msg ) ) {
                     if( save() ) {
                         player_character.use_local_map_memory();
                         player_character.set_moves( 0 );
@@ -3039,21 +3312,31 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                         add_msg( m_bad, _( "Could not save your exploration memory.  Retry before disconnecting." ) );
                     }
                 }
-            } else if( query_yn( _( "Save and quit?" ) ) ) {
-                if( save() ) {
-                    discard_dimension_rollback_snapshot();
-                    cata_mp::mp_notify_session_ending();
-                    player_character.set_moves( 0 );
-                    uquit = QUIT_SAVED;
-                    cata_mp::mp_log( "[mp-quit] HOST save&quit: saved + notified, uquit=QUIT_SAVED set" );
+            } else {
+                const std::string save_msg = _( "Save and quit?" );
+                const std::optional<bool> save_ans = ccb::core::try_headless_confirm_yn(
+                        "handle_action", save_msg );
+                if( save_ans ? *save_ans : query_yn( save_msg ) ) {
+                    if( save() ) {
+                        discard_dimension_rollback_snapshot();
+                        cata_mp::mp_notify_session_ending();
+                        player_character.set_moves( 0 );
+                        uquit = QUIT_SAVED;
+                        cata_mp::mp_log( "[mp-quit] HOST save&quit: saved + notified, uquit=QUIT_SAVED set" );
+                    }
                 }
             }
 #else
-            if( query_yn( _( "Save and quit?" ) ) ) {
-                if( save() ) {
-                    discard_dimension_rollback_snapshot();
-                    player_character.set_moves( 0 );
-                    uquit = QUIT_SAVED;
+            {
+                const std::string save_msg = _( "Save and quit?" );
+                const std::optional<bool> save_ans = ccb::core::try_headless_confirm_yn(
+                        "handle_action", save_msg );
+                if( save_ans ? *save_ans : query_yn( save_msg ) ) {
+                    if( save() ) {
+                        discard_dimension_rollback_snapshot();
+                        player_character.set_moves( 0 );
+                        uquit = QUIT_SAVED;
+                    }
                 }
             }
 #endif
@@ -3480,8 +3763,8 @@ bool game::handle_action()
             }
 
             const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                    ter_view_p.raw().xy(),
-                    true );
+                ter_view_p.raw().xy(),
+                true );
             if( !mouse_pos ) {
                 return false;
             }
@@ -3566,7 +3849,7 @@ bool game::handle_action()
     gamemode->post_action( act );
 
     player_character.movecounter = ( !player_character.is_dead_state() ? ( before_action_moves -
-                                     player_character.get_moves() ) : 0 );
+        player_character.get_moves() ) : 0 );
     dbg( D_INFO ) << string_format( "%s: [%d] %d - %d = %d", action_ident( act ),
                                     to_turn<int>( calendar::turn ), before_action_moves, player_character.movecounter,
                                     player_character.get_moves() );
