@@ -1,4 +1,5 @@
 #include "session/live_play_adapters.h"
+#include "session/live_dialogue_session.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -13,6 +14,7 @@
 #include "character.h"
 #include "character_id.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "game.h"
@@ -559,13 +561,23 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
             if( !who || !rid.is_valid() ) {
                 return who ? fail( err, "Invalid recipe_id: " + id ) : false;
             }
+            who->invalidate_crafting_inventory();
             const recipe &rec = *rid;
             const recipe_filter_flags f = recipe_filter_flags::no_rotten | recipe_filter_flags::no_favorite;
             if( !who->can_make( &rec, batch ) || !who->can_start_craft( &rec, f, batch ) ||
                 !rec.character_has_required_proficiencies( *who ) ) {
                 return fail( err, "Actor cannot start craft non-interactively: " + id );
             }
+            std::optional<ccb::core::scripted_ui_prompt_handler> fallback_handler;
+            std::optional<ccb::core::scoped_ui_prompt_hook> fallback_hook;
+            if( !ccb::core::has_active_ui_prompt_hook() ) {
+                fallback_handler.emplace( ccb::core::ui_prompt_fallback_policy::first_enabled );
+                fallback_hook.emplace( &*fallback_handler );
+            }
             who->make_craft( rid, batch );
+            if( !who->activity ) {
+                return fail( err, "Craft failed to start activity: " + id );
+            }
             return true;
         }
 };
@@ -573,11 +585,16 @@ class live_dialogue_adapter final : public sim::creatures::dialogue_world_iface
 {
     public:
         std::optional<protocol::dialogue_view_model> advance_dialogue(
-            actor_handle actor, std::uint64_t, int, std::string &err ) override {
-            if( resolve_actor( actor, err ) ) {
-                err = "No active headless dialogue session";
+            actor_handle actor, std::uint64_t session_id, int response_index, std::string &err ) override {
+            Character *who = resolve_actor( actor, err );
+            if( !who ) {
+                return std::nullopt;
             }
-            return std::nullopt;
+            if( session_id == 0 ) {
+                return shared_live_dialogue_sessions().start_dialogue_nearest(
+                           *who, response_index > 0 ? static_cast<std::int64_t>( response_index ) : 0, err );
+            }
+            return shared_live_dialogue_sessions().advance_dialogue( session_id, response_index, err );
         }
 };
 

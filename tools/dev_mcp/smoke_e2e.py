@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live 13-tool MCP stdio end-to-end smoke test against ./cataclysm."""
+"""Live 15-tool MCP stdio end-to-end smoke test against ./cataclysm."""
 
 from __future__ import annotations
 
@@ -113,11 +113,17 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
 
         tools_list = client.rpc("tools/list")
         tool_names = [t["name"] for t in tools_list["tools"]]
-        if len(tool_names) != 13 or "ccb_controller" not in tool_names or "ccb_play_command" not in tool_names:
+        if (
+            len(tool_names) != 15
+            or "ccb_controller" not in tool_names
+            or "ccb_play_command" not in tool_names
+            or "ccb_step_turn" not in tool_names
+            or "ccb_prompt_control" not in tool_names
+        ):
             raise AssertionError(
-                f"Expected 13 MCP tools including ccb_controller and ccb_play_command, got {tool_names}"
+                f"Expected 15 MCP tools including ccb_controller, ccb_play_command, ccb_step_turn, and ccb_prompt_control, got {tool_names}"
             )
-        print(f"[1/13] tools/list ok: {len(tool_names)} tools")
+        print(f"[1/17] tools/list ok: {len(tool_names)} tools")
 
         t0 = time.time()
         launch = client.call_tool(
@@ -131,16 +137,16 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             },
         )
         info_path = launch["info_path"]
-        print(f"[2/13] ccb_launch ok in {time.time() - t0:.2f}s ({launch['host']}:{launch['port']})")
+        print(f"[2/17] ccb_launch ok in {time.time() - t0:.2f}s ({launch['host']}:{launch['port']})")
 
         conn = client.call_tool("ccb_connect", {"info_path": info_path})
         if not conn.get("ok"):
             raise AssertionError(f"ccb_connect failed: {conn}")
-        print("[3/13] ccb_connect ok")
+        print("[3/17] ccb_connect ok")
 
         screen = client.call_tool("ccb_screen_text", {})
         non_empty = [line for line in screen["lines"] if line.strip()]
-        print(f"[4/13] initial ccb_screen_text ok ({len(non_empty)} lines)")
+        print(f"[4/17] initial ccb_screen_text ok ({len(non_empty)} lines)")
 
         joined = "\n".join(non_empty)
         if "Lua" in joined or "Enter" in joined or "Space" in joined or "MOTD" not in joined:
@@ -151,15 +157,15 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         st = client.call_tool("ccb_status", {})
         if not st.get("in_world"):
             raise AssertionError(f"Failed to enter world: status={st}, nav={nav}")
-        print(f"[5/13] entered world (settled={nav['settled']}, turn={st.get('turn')})")
+        print(f"[5/17] entered world (settled={nav['settled']}, turn={st.get('turn')})")
 
         snap1 = client.call_tool("ccb_snapshot", {"radius": 8})
-        print(f"[6/13] ccb_snapshot ok (pos={snap1['player']['pos_bub']})")
+        print(f"[6/17] ccb_snapshot ok (pos={snap1['player']['pos_bub']})")
 
         step = client.call_tool("ccb_send_keys", {"keys": ["."], "wait_ms": 5000})
         if not step.get("settled"):
             raise AssertionError(f"Turn advance did not settle: {step}")
-        print("[7/13] advance turn ok")
+        print("[7/17] advance turn ok")
 
         assert client.call_tool("ccb_debug_action", {"action": "give_item", "item_id": "crowbar", "count": 1})["ok"]
         assert client.call_tool(
@@ -181,17 +187,17 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         assert client.call_tool("ccb_debug_action", {"action": "set_trait", "trait_id": "FASTHEALER", "enabled": True})["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "heal_all"})["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "quicksave"})["ok"]
-        print("[8/13] all debug_action subcommands ok")
+        print("[8/17] all debug_action subcommands ok")
 
         lua_res = client.call_tool("ccb_eval_lua", {"code": "return 6 * 7"})
         if not lua_res.get("ok") or "42" not in lua_res.get("output", ""):
             raise AssertionError(f"Unexpected ccb_eval_lua result: {lua_res}")
-        print("[9/13] ccb_eval_lua ok")
+        print("[9/17] ccb_eval_lua ok")
 
         rel_res = client.call_tool("ccb_reload_lua", {})
         if not rel_res.get("ok"):
             raise AssertionError(f"Unexpected ccb_reload_lua result: {rel_res}")
-        print("[10/13] ccb_reload_lua ok")
+        print("[10/17] ccb_reload_lua ok")
 
         ctrl0 = client.call_tool("ccb_controller", {"action": "status"})
         if not ctrl0.get("ok") or ctrl0.get("mode") != "attached_actor" or ctrl0.get("primary_actor", -1) <= 0:
@@ -240,7 +246,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         restored = client.call_tool("ccb_controller", {"action": "restore_primary"})
         if restored.get("mode") != "attached_actor" or restored.get("attached_actor") != primary_id:
             raise AssertionError(f"Unexpected restore_primary result: {restored}")
-        print("[11/13] ccb_controller roundtrip ok")
+        print("[11/17] ccb_controller roundtrip ok")
 
         snap_before_play = client.call_tool("ccb_snapshot", {"radius": 8})
         pos_before_play = snap_before_play["player"]["pos_bub"]
@@ -289,12 +295,109 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             raise AssertionError(f"Unexpected melee_attack result: {melee_res}")
         if not any(ev.get("kind") == "melee_strike" for ev in melee_res["events"]):
             raise AssertionError(f"Expected melee_strike event: {melee_res}")
-        print("[12/13] ccb_play_command roundtrip ok")
+        print("[12/17] ccb_play_command roundtrip ok")
+
+        step_res = client.call_tool("ccb_step_turn", {"turns": 3, "process_activities": True})
+        if (
+            not step_res.get("ok")
+            or step_res.get("turns_stepped") != 3
+            or step_res.get("turn_after", 0) < step_res.get("turn_before", 0) + 3
+            or step_res.get("game_over") is not False
+        ):
+            raise AssertionError(f"Unexpected ccb_step_turn result: {step_res}")
+        print(f"[13/17] ccb_step_turn ok ({step_res['turn_before']} -> {step_res['turn_after']})")
+
+        chef_spawn = client.call_tool(
+            "ccb_debug_action",
+            {"action": "spawn_npc", "npc_id": "survivor_chef", "dx": 1, "dy": 0, "radius": 4},
+        )
+        chef_id = chef_spawn.get("actor_id", -1)
+        if not chef_spawn.get("ok") or chef_id <= 0:
+            raise AssertionError(f"Unexpected survivor_chef spawn_npc result: {chef_spawn}")
+
+        dlg0 = client.call_tool(
+            "ccb_play_command",
+            {"action": "dialogue_reply", "session_id": 0, "npc_id": chef_id},
+        )
+        dview0 = dlg0.get("dialogue", {})
+        if (
+            not dlg0.get("ok")
+            or dview0.get("session_id", 0) <= 0
+            or not dview0.get("speaker_name")
+            or not dview0.get("body_text")
+            or not dview0.get("responses")
+        ):
+            raise AssertionError(f"Unexpected dialogue start result: {dlg0}")
+        first_enabled = next((r["index"] for r in dview0["responses"] if r.get("enabled")), None)
+        if first_enabled is None:
+            raise AssertionError(f"Expected at least one enabled dialogue response: {dview0}")
+
+        dlg1 = client.call_tool(
+            "ccb_play_command",
+            {
+                "action": "dialogue_reply",
+                "session_id": dview0["session_id"],
+                "response_index": first_enabled,
+            },
+        )
+        dview1 = dlg1.get("dialogue", {})
+        if not dlg1.get("ok") or not dview1.get("body_text"):
+            raise AssertionError(f"Unexpected dialogue advance result: {dlg1}")
+        if dview1.get("session_id", 0) > 0 and dview1.get("responses"):
+            close_idx = dview1["responses"][-1]["index"]
+            dlg_done = client.call_tool(
+                "ccb_play_command",
+                {
+                    "action": "dialogue_reply",
+                    "session_id": dview1["session_id"],
+                    "response_index": close_idx,
+                },
+            )
+            if not dlg_done.get("ok") or dlg_done.get("dialogue", {}).get("session_id") != 0:
+                raise AssertionError(f"Unexpected dialogue close result: {dlg_done}")
+        print(f"[14/17] live headless NPC dialogue ok (speaker={dview0['speaker_name']})")
+
+        assert client.call_tool(
+            "ccb_debug_action",
+            {"action": "give_item", "item_id": "sheet_cotton", "count": 1},
+        )["ok"]
+        craft_res = client.call_tool(
+            "ccb_play_command",
+            {"action": "craft_recipe", "recipe_id": "bandages_makeshift", "batch": 1},
+        )
+        if not craft_res.get("ok"):
+            raise AssertionError(f"Unexpected craft_recipe result: {craft_res}")
+        craft_step = client.call_tool("ccb_step_turn", {"turns": 2, "process_activities": True})
+        if not craft_step.get("ok") or craft_step.get("turns_stepped") != 2:
+            raise AssertionError(f"Unexpected post-craft step_turn result: {craft_step}")
+        print("[15/17] headless craft_recipe + step_turn ok")
+
+        assert client.call_tool("ccb_prompt_control", {"action": "clear_audit"})["ok"]
+        policy_res = client.call_tool(
+            "ccb_prompt_control",
+            {"action": "set_policy", "policy": "first_enabled"},
+        )
+        if not policy_res.get("ok") or policy_res.get("policy") != "first_enabled":
+            raise AssertionError(f"Unexpected prompt_control set_policy result: {policy_res}")
+        assert client.call_tool(
+            "ccb_debug_action",
+            {"action": "give_item", "item_id": "aspirin", "count": 1},
+        )["ok"]
+        use_res = client.call_tool(
+            "ccb_play_command",
+            {"action": "use_item", "item_id": "aspirin"},
+        )
+        if not use_res.get("ok"):
+            raise AssertionError(f"Unexpected use_item result: {use_res}")
+        audit = client.call_tool("ccb_prompt_control", {"action": "get_audit"})
+        if not audit.get("ok") or not isinstance(audit.get("entries"), list) or not isinstance(audit.get("count"), int):
+            raise AssertionError(f"Unexpected prompt_control get_audit result: {audit}")
+        print(f"[16/17] use_item + prompt_control audit ok (entries={audit['count']})")
 
         errs = client.call_tool("ccb_drain_errors", {})
         if errs.get("total_debugmsg_count", -1) != 0 or errs.get("count", -1) != 0:
             raise AssertionError(f"Unexpected debugmsg errors: {errs}")
-        print("[13/13] ccb_drain_errors ok (0 errors)")
+        print("[17/17] ccb_drain_errors ok (0 errors)")
 
         stopped = client.call_tool("ccb_stop", {})
         if not stopped.get("ok"):
