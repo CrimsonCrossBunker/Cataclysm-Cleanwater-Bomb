@@ -151,25 +151,50 @@ TOOLS_SPEC: list[dict[str, Any]] = [
     },
     {
         "name": "ccb_debug_action",
-        "description": "Run a safe in-world test setup helper: give_item, spawn_monster, clear_monsters, teleport_rel, set_trait, heal_all, quicksave, quit_game.",
+        "description": "Run a safe in-world test setup helper: give_item, spawn_monster, spawn_npc, clear_monsters, teleport_rel, set_trait, heal_all, quicksave, quit_game.",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["give_item", "spawn_monster", "clear_monsters", "teleport_rel", "set_trait", "heal_all", "quicksave", "quit_game"],
+                    "enum": ["give_item", "spawn_monster", "spawn_npc", "clear_monsters", "teleport_rel", "set_trait", "heal_all", "quicksave", "quit_game"],
                 },
                 "item_id": {"type": "string"},
                 "count": {"type": "integer"},
                 "charges": {"type": "integer"},
                 "in_container": {"type": "boolean"},
                 "monster_id": {"type": "string"},
+                "npc_id": {"type": "string"},
                 "dx": {"type": "integer"},
                 "dy": {"type": "integer"},
                 "dz": {"type": "integer"},
                 "radius": {"type": "integer"},
                 "trait_id": {"type": "string"},
                 "enabled": {"type": "boolean"},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ccb_controller",
+        "description": "Inspect or control the session controller: status, list_actors, release_zeus, move_observer, possess_actor, restore_primary.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["status", "list_actors", "release_zeus", "move_observer", "possess_actor", "restore_primary"],
+                },
+                "actor_id": {"type": "integer"},
+                "dx": {"type": "integer"},
+                "dy": {"type": "integer"},
+                "dz": {"type": "integer"},
+                "x": {"type": "integer"},
+                "y": {"type": "integer"},
+                "z": {"type": "integer"},
+                "radius": {"type": "integer", "minimum": 1, "maximum": 120},
+                "view_radius": {"type": "integer", "minimum": 1, "maximum": 120},
             },
             "required": ["action"],
             "additionalProperties": False,
@@ -482,6 +507,8 @@ class DevBridgeManager:
             return self._rpc("screen_text")
         if name == "ccb_debug_action":
             return self._rpc("debug_action", arguments)
+        if name == "ccb_controller":
+            return self._rpc("controller", arguments)
         raise KeyError(f"Unknown tool: {name}")
 
 

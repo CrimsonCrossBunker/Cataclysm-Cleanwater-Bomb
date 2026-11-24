@@ -61,6 +61,19 @@ class MockDevBridgeServer:
                         res = {"ok": True, "settled": True, "timed_out": False, "keys_sent": len(params.get("keys", []))}
                     elif method == "drain_errors":
                         res = {"ok": True, "total_debugmsg_count": 0, "count": 0, "errors": []}
+                    elif method == "controller":
+                        action = params.get("action", "status")
+                        res = {
+                            "ok": True,
+                            "action": action,
+                            "mode": "zeus_observer" if action in ("release_zeus", "move_observer") else "attached_actor",
+                            "attached_actor": -1 if action in ("release_zeus", "move_observer") else 1,
+                            "primary_actor": 1,
+                            "observer_pos": {"x": 10, "y": 20, "z": 0},
+                            "view_center": {"x": 10, "y": 20, "z": 0},
+                            "view_radius": params.get("view_radius", 24),
+                            "pending_prompts": [],
+                        }
                     else:
                         res = {"ok": True, "method": method}
                     resp = {"jsonrpc": "2.0", "id": req.get("id"), "result": res}
@@ -121,7 +134,8 @@ class DevMcpServerTests(unittest.TestCase):
                 names = {t["name"] for t in listed["result"]["tools"]}
                 self.assertIn("ccb_eval_lua", names)
                 self.assertIn("ccb_send_keys", names)
-                self.assertEqual(len(names), 11)
+                self.assertIn("ccb_controller", names)
+                self.assertEqual(len(names), 12)
 
                 conn = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "ccb_connect", "arguments": {"info_path": str(info_path)}}})
                 self.assertFalse(conn["result"]["isError"])
@@ -133,6 +147,11 @@ class DevMcpServerTests(unittest.TestCase):
                 sk = rpc({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "ccb_send_keys", "arguments": {"keys": ["a", "ENTER"]}}})
                 self.assertTrue(sk["result"]["structuredContent"]["settled"])
                 self.assertEqual(sk["result"]["structuredContent"]["keys_sent"], 2)
+
+                ctrl = rpc({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "ccb_controller", "arguments": {"action": "release_zeus", "dx": 2, "view_radius": 30}}})
+                self.assertFalse(ctrl["result"]["isError"])
+                self.assertEqual(ctrl["result"]["structuredContent"]["mode"], "zeus_observer")
+                self.assertEqual(ctrl["result"]["structuredContent"]["view_radius"], 30)
 
                 proc.stdin.close()
                 rc = proc.wait(timeout=5.0)
