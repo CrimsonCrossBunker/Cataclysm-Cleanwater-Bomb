@@ -24,6 +24,7 @@
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
+#include "field.h"
 #include "fungal_effects.h"
 #include "game.h"
 #include "lua_platform_values.h"
