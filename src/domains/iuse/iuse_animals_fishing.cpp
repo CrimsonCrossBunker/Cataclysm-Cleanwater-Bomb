@@ -1,0 +1,536 @@
+#include "radio_car_control.h"
+#include "talker.h"
+#include "dialogue.h"
+#include "iuse.h"
+#include "vehicle_heating.h"
+
+#include "item_activation.h"
+#include "remote_vehicle_activity.h"
+#include "tool_activity_target.h"
+
+#include <clone_ptr.h>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstdlib>
+#include <exception>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <list>
+#include <map>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character.h"
+#include "chopping_activity.h"
+#include "character_action_guard.h"
+#include "character_id.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "color.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "crafting_enums.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "cuboid_rectangle.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect.h" // for weed_msg
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "explosion.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flat_set.h" // IWYU pragma: keep
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "hacksaw_activity.h"
+#include "vehicle_tool_use.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "handle_liquid.h"
+#include "iexamine.h"
+#include "input_context.h"
+#include "input_enums.h"
+#include "inventory.h"
+#include "inventory_ui.h"
+#include "item.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "iteminfo_query.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "line.h"
+#include "lua_platform_runtime.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "mongroup.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h" // For play_game
+#include "proficiency.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "speech.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "teleport.h"
+#include "temp_crafting_inventory.h"
+#include "text_snippets.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "try_parse_integer.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_interact.h"
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "weather.h"
+#include "weather_gen.h"
+#include "weather_type.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+static const damage_type_id damage_cut( "cut" );
+static const efftype_id effect_docile( "docile" );
+static const mongroup_id GROUP_FISH( "GROUP_FISH" );
+static const mtype_id mon_dog_thing( "mon_dog_thing" );
+static const skill_id skill_survival( "survival" );
+static const trait_id trait_THRESH_LUPINE( "THRESH_LUPINE" );
+
+
+std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms & )
+{
+    map &here = get_map();
+
+    if( !it->is_comestible() ) {
+        p->add_msg_if_player( _( "You doubt someone would want to eat %1$s." ), it->tname() );
+        return std::nullopt;
+    }
+
+    const std::optional<tripoint_bub_ms> pnt = choose_adjacent( string_format(
+            _( "Tame which animal with %s?" ),
+            it->tname() ) );
+    if( !pnt ) {
+        return std::nullopt;
+    }
+
+    creature_tracker &creatures = get_creature_tracker();
+    monster *const mon = creatures.creature_at<monster>( *pnt, true );
+
+    if( mon != nullptr && !mon->type->petfood.food.empty() ) {
+        p->mod_moves( -to_moves<int>( 1_seconds ) );
+
+        bool can_feed = false;
+        const pet_food_data &petfood = mon->type->petfood;
+        const std::set<std::string> &itemfood = it->get_comestible()->petfood;
+        for( const std::string &food : petfood.food ) {
+            if( itemfood.find( food ) != itemfood.end() ) {
+                can_feed = true;
+                break;
+            }
+        }
+
+        if( !can_feed ) {
+            p->add_msg_if_player( _( "The %s doesn't want that kind of food." ), mon->get_name() );
+            return std::nullopt;
+        }
+
+        bool halluc = mon->is_hallucination();
+
+        if( mon->type->id == mon_dog_thing ) {
+            if( !halluc ) {
+                p->deal_damage( mon, bodypart_id( "hand_r" ), damage_instance( damage_cut, rng( 1, 10 ) ) );
+            }
+            p->add_msg_if_player( m_bad, _( "You want to feed it the dog food, but it bites your fingers!" ) );
+            if( one_in( 5 ) ) {
+                p->add_msg_if_player(
+                    _( "Apparently, it's more interested in your flesh than the dog food in your hand!" ) );
+                if( halluc ) {
+                    item drop_me = p->reduce_charges( it, 1 );
+                    p->i_drop_at( drop_me );
+                } else {
+                    p->consume_charges( *it, 1 );
+                }
+            }
+            return std::nullopt;
+        }
+
+        if( halluc && one_in( 4 ) ) {
+            p->add_msg_if_player( _( "You try to feed the %1$s some %2$s, but it vanishes!" ),
+                                  mon->type->nname(), it->tname() );
+            mon->die( &here, nullptr );
+            return std::nullopt;
+        }
+
+        p->add_msg_if_player( _( "You feed your %1$s to the %2$s." ), it->tname(), mon->get_name() );
+
+        if( petfood.feed.empty() ) {
+            p->add_msg_if_player( m_good, _( "The %1$s is your pet now!" ), mon->get_name() );
+        } else {
+            p->add_msg_if_player( m_good, petfood.feed, mon->get_name() );
+        }
+
+        mon->make_pet( *p );
+        if( halluc ) {
+            item drop_me = p->reduce_charges( it, 1 );
+            p->i_drop_at( drop_me );
+        } else {
+            p->consume_charges( *it, 1 );
+        }
+        return std::nullopt;
+    }
+    p->add_msg_if_player( _( "There is nothing to be fed here." ) );
+    return std::nullopt;
+}
+
+static bool good_fishing_spot( const tripoint_bub_ms &pos, Character *p )
+{
+    std::unordered_set<tripoint_bub_ms> fishable_locations = g->get_fishable_locations_bub(
+            MAX_VIEW_DISTANCE, pos );
+    std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
+    map &here = get_map();
+    // isolated little body of water with no definite fish population
+    const oter_id &cur_omt =
+        overmap_buffer.ter( coords::project_to<coords::omt>( here.get_abs( pos ) ) );
+    if( fishables.empty() && !here.has_flag( ter_furn_flag::TFLAG_CURRENT, pos ) &&
+        // this is a ridiculous way to find a good fishing spot, but I'm just trying
+        // to do oceans right now.  Maybe is_water_body() would be better?
+        // if you find this comment still here and it's later than 2025, LOL.
+        is_ot_match( "river_", cur_omt, ot_match_type::contains ) &&
+        !cur_omt->is_lake() && !cur_omt->is_ocean() &&
+        !cur_omt->is_lake_shore() && !cur_omt->is_ocean_shore() ) {
+        p->add_msg_if_player( m_info, _( "You doubt you will have much luck catching fish here." ) );
+        return false;
+    }
+    return true;
+}
+
+std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( p->is_npc() ) {
+        // Long actions - NPCs don't like those yet.
+        return std::nullopt;
+    }
+    if( p->cant_do_mounted() ) {
+        return std::nullopt;
+    }
+    map &here = get_map();
+    std::optional<tripoint_bub_ms> found;
+    for( const tripoint_bub_ms &pnt : here.points_in_radius( p->pos_bub(), 1 ) ) {
+        if( here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pnt ) && good_fishing_spot( pnt, p ) ) {
+            found = pnt;
+            break;
+        }
+    }
+    if( !found ) {
+        p->add_msg_if_player( m_info, _( "You can't fish there!" ) );
+        return std::nullopt;
+    }
+
+    if( !it->activation_success() ) {
+        p->add_msg_if_player( m_bad,
+                              _( "You try to cast your line, but something with your %s prevents it from reeling out." ),
+                              it->tname() );
+        return std::nullopt;
+    }
+
+    p->add_msg_if_player( _( "You cast your line and wait to hook something…" ) );
+    p->assign_activity( fish_activity_actor( item_location( *p, it ),
+            g->get_fishable_locations_abs( MAX_VIEW_DISTANCE, *found ), 5_hours ) );
+    return 0;
+}
+
+std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_ms & )
+{
+    map &here = get_map();
+    // Handle deploying fish trap.
+    if( it->active ) {
+        it->active = false;
+        return 0;
+    }
+
+    if( p->cant_do_mounted() ) {
+        return std::nullopt;
+    }
+    if( p->cant_do_underwater() ) {
+        return std::nullopt;
+    }
+
+    if( it->ammo_remaining( ) == 0 ) {
+        p->add_msg_if_player( _( "Fish aren't foolish enough to go in here without bait." ) );
+        return std::nullopt;
+    }
+
+    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( _( "Put fish trap where?" ) );
+    if( !pnt_ ) {
+        return std::nullopt;
+    }
+    const tripoint_bub_ms pnt = *pnt_;
+
+    if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pnt ) ) {
+        p->add_msg_if_player( m_info, _( "You can't fish there!" ) );
+        return std::nullopt;
+    }
+    if( !good_fishing_spot( pnt, p ) ) {
+        return std::nullopt;
+    }
+
+    if( !it->activation_success() ) {
+        p->add_msg_if_player( m_bad,
+                              _( "You fail to place your %s such that the holes in it are blocked!" ),
+                              it->tname() );
+        return std::nullopt;
+    }
+
+    it->active = true;
+    it->set_age( 0_turns );
+    here.add_item_or_charges( pnt, *it );
+    p->i_rem( it );
+    p->add_msg_if_player( m_info,
+                          _( "You place the fish trap; in three hours or so, you may catch some fish." ) );
+
+    return 0;
+
+}
+
+std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_bub_ms &pos )
+{
+    map &here = get_map();
+    // Handle processing fish trap over time.
+    if( it->ammo_remaining( ) == 0 ) {
+        it->active = false;
+        return 0;
+    }
+    if( it->age() > 3_hours ) {
+        it->active = false;
+
+        if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pos ) ) {
+            return 0;
+        }
+
+        avatar &player = get_avatar();
+
+        int success = -50;
+        const float surv = player.get_skill_level( skill_survival );
+        const int attempts = rng( it->ammo_remaining( ),
+                                  it->ammo_remaining( ) * it->ammo_remaining( ) );
+        for( int i = 0; i < attempts; i++ ) {
+            /** @EFFECT_SURVIVAL randomly increases number of fish caught in fishing trap */
+            success += rng( round( surv ), round( surv * surv ) );
+        }
+
+        int bait_consumed = rng( 0, it->ammo_remaining( ) + 1 );
+        if( bait_consumed > it->ammo_remaining( ) ) {
+            bait_consumed = it->ammo_remaining( );
+        }
+
+        int fishes = 0;
+
+        if( success < 0 ) {
+            fishes = 0;
+        } else if( success < 300 ) {
+            fishes = 1;
+        } else if( success < 1500 ) {
+            fishes = 2;
+        } else {
+            fishes = rng( 3, 5 );
+        }
+
+        if( fishes == 0 ) {
+            it->ammo_consume( it->ammo_remaining( ), pos, nullptr );
+            player.practice( skill_survival, rng( 5, 15 ) );
+
+            return 0;
+        }
+
+        //get the fishables around the trap's spot
+        std::unordered_set<tripoint_bub_ms> fishable_locations = g->get_fishable_locations_bub(
+                MAX_VIEW_DISTANCE, pos );
+        std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
+        for( int i = 0; i < fishes; i++ ) {
+            player.practice( skill_survival, rng( 3, 10 ) );
+            if( !fishables.empty() ) {
+                monster *chosen_fish = random_entry( fishables );
+                // reduce the abstract fish_population marker of that fish
+                chosen_fish->fish_population -= 1;
+                if( chosen_fish->fish_population <= 0 ) {
+                    g->catch_a_monster( chosen_fish, pos, p, 300_hours ); //catch the fish!
+                } else {
+                    here.add_item_or_charges( pos, item::make_corpse( chosen_fish->type->id,
+                            calendar::turn + rng( 0_turns,
+                                                  3_hours ) ) );
+                }
+            } else {
+                //there will always be a chance that the player will get lucky and catch a fish
+                //not existing in the fishables vector. (maybe it was in range, but wandered off)
+                //lets say it is a 5% chance per fish to catch
+                if( one_in( 20 ) ) {
+                    const std::vector<mtype_id> fish_group = MonsterGroupManager::GetMonstersFromGroup(
+                            GROUP_FISH, true );
+                    const mtype_id &fish_mon = random_entry_ref( fish_group );
+                    //Yes, we can put fishes in the trap like knives in the boot,
+                    //and then get fishes via activation of the item,
+                    //but it's not as comfortable as if you just put fishes in the same tile with the trap.
+                    //Also: corpses and comestibles do not rot in containers like this, but on the ground they will rot.
+                    //we don't know when it was caught so use a random turn
+                    here.add_item_or_charges( pos, item::make_corpse( fish_mon, it->birthday() + rng( 0_turns,
+                            3_hours ) ) );
+                    break; //this can happen only once
+                }
+            }
+        }
+        it->ammo_consume( bait_consumed, pos, nullptr );
+    }
+    return 0;
+}
+
+std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub_ms & )
+{
+    const map &here = get_map();
+
+    if( !p->is_avatar() ) {
+        return std::nullopt;
+    }
+    if( p->cant_do_underwater() ) {
+        return std::nullopt;
+    }
+    p->add_msg_if_player( _( "You blow your dog whistle." ) );
+
+    bool success = it->activation_success();
+
+    // Can the Character hear the dog whistle?
+    auto hearing_check = [p, &here]( const Character & who ) -> bool {
+        return !who.is_deaf() && p->sees( here, who ) &&
+        who.has_trait( trait_THRESH_LUPINE );
+    };
+
+    if( !success ) {
+        if( hearing_check( *p ) ) {
+            p->add_msg_if_player( m_bad, _( "You fail to hear anything from your %s." ), it->tname() );
+        }
+        return std::nullopt;
+    }
+
+    for( const npc &subject : g->all_npcs() ) {
+        if( !( one_in( 3 ) && hearing_check( subject ) ) ) {
+            continue;
+        }
+
+        std::optional<translation> npc_message;
+
+        if( p->attitude_to( subject ) == Creature::Attitude::HOSTILE ) {
+            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_hostile" );
+        } else {
+            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_not_hostile" );
+        }
+
+        if( npc_message ) {
+            subject.say( npc_message.value().translated() );
+        }
+    }
+
+    if( hearing_check( *p ) && one_in( 3 ) ) {
+        std::optional<translation> your_message = SNIPPET.random_from_category( "dogwhistle_message_you" );
+        if( your_message ) {
+            p->add_msg_if_player( m_info, your_message.value().translated() );
+        }
+    }
+
+    for( monster &critter : g->all_monsters() ) {
+        if( critter.friendly != 0 && critter.has_flag( mon_flag_DOGFOOD ) ) {
+            bool u_see = get_player_view().sees( here, critter );
+            if( critter.has_effect( effect_docile ) ) {
+                if( u_see ) {
+                    p->add_msg_if_player( _( "Your %s looks ready to attack." ), critter.name() );
+                }
+                critter.remove_effect( effect_docile );
+            } else {
+                if( u_see ) {
+                    p->add_msg_if_player( _( "Your %s goes docile." ), critter.name() );
+                }
+                critter.add_effect( effect_docile, 1_turns, true );
+            }
+        }
+    }
+    return 1;
+}
+
+std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( p->is_npc() ) {
+        return 1; //This eats the seed object.
+    }
+    const std::string prompt_msg = string_format(
+                                       _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
+                                       colorize( it->tname(), it->color_in_inventory() ) );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( "iuse::seed_eat", prompt_msg );
+    if( ans ? *ans : query_yn( prompt_msg ) ) {
+        return 1; //This eats the seed object.
+    }
+    return std::nullopt;
+}
+

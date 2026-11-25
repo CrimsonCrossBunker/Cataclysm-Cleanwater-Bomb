@@ -1,0 +1,563 @@
+#include "radio_car_control.h"
+#include "talker.h"
+#include "dialogue.h"
+#include "iuse.h"
+#include "vehicle_heating.h"
+
+#include "item_activation.h"
+#include "remote_vehicle_activity.h"
+#include "tool_activity_target.h"
+
+#include <clone_ptr.h>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstdlib>
+#include <exception>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <list>
+#include <map>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character.h"
+#include "chopping_activity.h"
+#include "character_action_guard.h"
+#include "character_id.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "color.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "crafting_enums.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "cuboid_rectangle.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect.h" // for weed_msg
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "explosion.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flat_set.h" // IWYU pragma: keep
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "hacksaw_activity.h"
+#include "vehicle_tool_use.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "handle_liquid.h"
+#include "iexamine.h"
+#include "input_context.h"
+#include "input_enums.h"
+#include "inventory.h"
+#include "inventory_ui.h"
+#include "item.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "iteminfo_query.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "line.h"
+#include "lua_platform_runtime.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "mongroup.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h" // For play_game
+#include "proficiency.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "speech.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "teleport.h"
+#include "temp_crafting_inventory.h"
+#include "text_snippets.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "try_parse_integer.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_interact.h"
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "weather.h"
+#include "weather_gen.h"
+#include "weather_type.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+static const itype_id itype_radio_mod( "radio_mod" );
+static const itype_id itype_radio_on( "radio_on" );
+static const weather_type_id weather_portal_storm( "portal_storm" );
+static constexpr int RADIO_PER_TURN = 25;
+
+
+void remove_radio_mod( item &it, Character &p )
+{
+    if( !it.has_flag( flag_RADIO_MOD ) ) {
+        return;
+    }
+    p.add_msg_if_player( _( "You remove the radio modification from your %s." ), it.tname() );
+    item mod( itype_radio_mod );
+    p.i_add_or_drop( mod, 1 );
+    it.unset_flag( flag_RADIO_ACTIVATION );
+    it.unset_flag( flag_RADIO_MOD );
+    it.unset_flag( flag_RADIOSIGNAL_1 );
+    it.unset_flag( flag_RADIOSIGNAL_2 );
+    it.unset_flag( flag_RADIOSIGNAL_3 );
+    it.unset_flag( flag_RADIOCARITEM );
+}
+
+std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms & )
+{
+    if( p->is_npc() ) {
+        // Now THAT would be kinda cruel
+        return std::nullopt;
+    }
+
+    auto filter = []( const item & itm ) {
+        return itm.has_flag( flag_RADIO_MODABLE );
+    };
+
+    // note: if !p->is_npc() then p is avatar
+    item_location loc = game_menus::inv::titled_filter_menu(
+                            filter, *p->as_avatar(), _( "Modify what?" ) );
+
+    if( !loc ) {
+        p->add_msg_if_player( _( "You don't have that item!" ) );
+        return std::nullopt;
+    }
+    item &modded = *loc;
+
+    int choice = UILIST_CANCEL;
+    const std::string title = _( "Which signal should activate the item?" );
+    const std::vector<std::string> signal_labels = {
+        _( "\"Red\"" ), _( "\"Blue\"" ), _( "\"Green\"" )
+    };
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "red", signal_labels[0], true },
+            { 1, "blue", signal_labels[1], true },
+            { 2, "green", signal_labels[2], true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::radio_mod", title, options, true ) ) {
+            choice = *chosen;
+        }
+    } else {
+        choice = uilist( title, signal_labels );
+    }
+
+    flag_id newtag;
+    std::string colorname;
+    switch( choice ) {
+        case 0:
+            newtag = flag_RADIOSIGNAL_1;
+            colorname = _( "\"Red\"" );
+            break;
+        case 1:
+            newtag = flag_RADIOSIGNAL_2;
+            colorname = _( "\"Blue\"" );
+            break;
+        case 2:
+            newtag = flag_RADIOSIGNAL_3;
+            colorname = _( "\"Green\"" );
+            break;
+        default:
+            return std::nullopt;
+    }
+
+    if( modded.has_flag( flag_RADIO_MOD ) && modded.has_flag( newtag ) ) {
+        p->add_msg_if_player( _( "This item has been modified this way already." ) );
+        return std::nullopt;
+    }
+
+    remove_radio_mod( modded, *p );
+
+    p->add_msg_if_player(
+        _( "You modify your %1$s to listen for the %2$s activation signal on the radio." ),
+        modded.tname(), colorname );
+    modded.set_flag( flag_RADIO_ACTIVATION )
+          .set_flag( flag_RADIOCARITEM )
+          .set_flag( flag_RADIO_MOD )
+          .set_flag( newtag );
+    return 1;
+}
+
+std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_bub_ms & )
+{
+    if( !p ) {
+        return std::nullopt;
+    }
+
+    item_location loc = g->inv_map_splice( []( const item & e ) {
+        for( const item *it : e.toolmods() ) {
+            if( !it->is_irremovable() ) {
+                return true;
+            }
+        }
+        return false;
+    },
+    _( "Remove mods from tool?" ), 1,
+    _( "You don't have any modified tools." ) );
+
+    if( !loc ) {
+        add_msg( m_info, _( "Never mind." ) );
+        return std::nullopt;
+    }
+
+    if( !loc->ammo_remaining( ) || p->unload( loc ) ) {
+        item *mod = loc->get_item_with(
+        []( const item & e ) {
+            return e.is_toolmod() && !e.is_irremovable();
+        } );
+        add_msg( m_info, _( "You remove the %s from the tool." ), mod->tname() );
+        p->i_add_or_drop( *mod );
+        loc->remove_item( *mod );
+        remove_radio_mod( *loc, *p );
+        loc->on_contents_changed();
+    }
+    return 0;
+}
+
+std::optional<int> iuse::directional_antenna( Character *p, item *it, const tripoint_bub_ms & )
+{
+    // Find out if we have an active radio
+    auto radios = p->cache_get_items_with( itype_radio_on );
+    // If we don't wield the radio, also check on the ground
+    if( radios.empty() ) {
+        map_stack items = get_map().i_at( p->pos_bub() );
+        for( item &an_item : items ) {
+            if( an_item.typeId() == itype_radio_on ) {
+                radios.emplace_back( map_cursor( p->pos_bub() ), &an_item );
+            }
+        }
+    }
+    if( radios.empty() ) {
+        add_msg( m_info, _( "You must have an active radio to check for signal direction." ) );
+        return std::nullopt;
+    }
+    const item radio = *radios.front();
+    // Find the radio station it's tuned to (if any)
+    const radio_tower_reference tref = overmap_buffer.find_radio_station( radio.frequency );
+    if( !tref ) {
+        p->add_msg_if_player( m_info, _( "You can't find the direction if your radio isn't tuned." ) );
+        return std::nullopt;
+    }
+    // Report direction.
+    if( it->activation_success() ) {
+        const tripoint_abs_sm player_pos = p->pos_abs_sm();
+        direction angle = direction_from( player_pos.xy(), tref.abs_sm_pos );
+        add_msg( _( "The signal seems strongest to the %s." ), direction_name( angle ) );
+        return 1;
+    } else {
+        add_msg( m_bad, _( "Your %s doesn't seem to pick up any signal at all." ), it->tname() );
+        return std::nullopt;
+    }
+}
+
+// 0-100 percent chance of a character in a radio signal being obscured by static
+static int radio_static_chance( const radio_tower_reference &tref )
+{
+    constexpr int HALF_RADIO_MIN = RADIO_MIN_STRENGTH / 2;
+    const int signal_strength = tref.signal_strength;
+    const int max_strength = tref.tower->strength;
+    int dist = max_strength - signal_strength;
+    // For towers whose strength is quite close to the min, make them act as though they are farther away
+    if( RADIO_MIN_STRENGTH * 1.25 > max_strength ) {
+        dist += 25;
+    }
+    // When we're close enough, there's no noise
+    if( dist < HALF_RADIO_MIN ) {
+        return 0;
+    }
+    // There's minimal, but increasing noise when quite close to the signal
+    if( dist < RADIO_MIN_STRENGTH ) {
+        return lerp( 1, 20, static_cast<float>( dist - HALF_RADIO_MIN ) / HALF_RADIO_MIN );
+    }
+    // Otherwise, just a rapid increase until the signal stops
+    return lerp( 20, 100, static_cast<float>( dist - RADIO_MIN_STRENGTH ) /
+                 ( max_strength - RADIO_MIN_STRENGTH ) );
+}
+
+std::optional<int> iuse::radio_tick( Character *, item *it, const tripoint_bub_ms &pos )
+{
+    std::string message = _( "Radio: Kssssssssssssh." );
+    const radio_tower_reference tref = overmap_buffer.find_radio_station( it->frequency );
+    add_msg_debug( debugmode::DF_RADIO, "Set freq: %d", it->frequency );
+    if( tref ) {
+        point_abs_omt dbgpos = project_to<coords::omt>( tref.abs_sm_pos );
+        add_msg_debug( debugmode::DF_RADIO, "found broadcast (str %d) at (%d %d)",
+                       tref.signal_strength, dbgpos.x(), dbgpos.y() );
+        const radio_tower *selected_tower = tref.tower;
+        if( selected_tower->type == radio_type::MESSAGE_BROADCAST ) {
+            message = selected_tower->message;
+        } else if( selected_tower->type == radio_type::WEATHER_RADIO ) {
+            message = weather_forecast( tref.abs_sm_pos );
+        }
+
+        const city *c = overmap_buffer.closest_city( tripoint_abs_sm( tref.abs_sm_pos, 0 ) ).city;
+        //~ radio noise
+        const std::string cityname = c == nullptr ? _( "ksssh" ) : c->name;
+
+        replace_city_tag( message, cityname );
+        int static_chance = radio_static_chance( tref );
+        add_msg_debug( debugmode::DF_RADIO, "Message: '%s' at %d%% noise", message, static_chance );
+        message = obscure_message( message, [&static_chance]() -> obscure_message_action {
+            if( x_in_y( static_chance, 100 ) )
+        {
+            // Gradually replace random characters with noise as distance increases
+            if( one_in( 3 ) && static_chance - rng( 0, 25 ) < 50 ) {
+                    // Replace with random character
+                    return replace_character_randomly{};
+                }
+                // Replace with '#'
+                return replace_character_with{'#'};
+            }
+            // Leave unchanged
+            return do_not_replace_character{};
+        } );
+
+        std::vector<std::string> segments = foldstring( message, RADIO_PER_TURN );
+        int index = to_turn<int>( calendar::turn ) % segments.size();
+        message = string_format( _( "radio: %s" ), segments[index] );
+    }
+
+    if( !it->activation_success() ) {
+        add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
+        return std::nullopt;
+    }
+
+    sounds::ambient_sound( pos, 6, sounds::sound_t::electronic_speech, message );
+    if( !sfx::is_channel_playing( sfx::channel::radio ) ) {
+        if( one_in( 10 ) ) {
+            sfx::play_ambient_variant_sound( "radio", "static", 100, sfx::channel::radio, 300, -1, 0 );
+        } else if( one_in( 10 ) ) {
+            sfx::play_ambient_variant_sound( "radio", "inaudible_chatter", 100, sfx::channel::radio, 300, -1,
+                                             0 );
+        }
+    }
+    return 0;
+}
+
+std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms & )
+{
+
+    if( !it->activation_success() ) {
+        add_msg( m_bad, _( "Your %s doesn't seem to do anything when you try to scan frequencies." ),
+                 it->tname() );
+        return std::nullopt;
+    }
+
+    const auto tower_desc = []( const int noise ) {
+        if( noise == 0 ) {
+            return SNIPPET.random_from_category( "radio_station_desc_noise_0" )->translated();
+        } else if( noise <= 20 ) {
+            return SNIPPET.random_from_category( "radio_station_desc_noise_20" )->translated();
+        } else if( noise <= 40 ) {
+            return SNIPPET.random_from_category( "radio_station_desc_noise_40" )->translated();
+        } else if( noise <= 60 ) {
+            return SNIPPET.random_from_category( "radio_station_desc_noise_60" )->translated();
+        } else if( noise <= 80 ) {
+            return SNIPPET.random_from_category( "radio_station_desc_noise_80" )->translated();
+        }
+        return SNIPPET.random_from_category( "radio_station_desc_noise_max" )->translated();
+    };
+
+    std::vector<radio_tower_reference> options = overmap_buffer.find_all_radio_stations();
+    if( options.empty() ) {
+        const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations" )->translated();
+        if( !ccb::core::try_headless_notify_popup( "iuse::radio_scan_no_stations", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
+    }
+    const std::string scan_title = _( "Select a station" );
+    std::vector<std::string> station_names;
+    station_names.reserve( options.size() );
+    std::vector<std::string> station_descs;
+    station_descs.reserve( options.size() );
+    add_msg_debug( debugmode::DF_RADIO, "Radio scan:" );
+    for( size_t i = 0; i < options.size(); ++i ) {
+        std::string selected_text;
+        const radio_tower_reference &tref = options[i];
+        if( it->frequency == tref.tower->frequency ) {
+            selected_text = pgettext( "radio station", " (selected)" );
+        }
+        //~ Selected radio station, %d is a number in sequence (1,2,3...),
+        //~ %s is ' (selected)' if this is the radio station playing, else nothing
+        const std::string station_name = string_format( _( "Station %d%s" ), i + 1, selected_text );
+        const int noise_chance = radio_static_chance( tref );
+        station_names.push_back( station_name );
+        station_descs.push_back( tower_desc( noise_chance ) );
+        const point_abs_omt dbgpos = project_to<coords::omt>( tref.abs_sm_pos );
+        add_msg_debug( debugmode::DF_RADIO, "  %d: %d at (%d %d) str [%d/%d]", i + 1, tref.tower->frequency,
+                       dbgpos.x(), dbgpos.y(), tref.signal_strength, tref.tower->strength );
+    }
+    int sel = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> prompt_opts;
+        prompt_opts.reserve( station_names.size() );
+        for( size_t i = 0; i < station_names.size(); ++i ) {
+            prompt_opts.push_back( { static_cast<int>( i ), std::to_string( i ), station_names[i], true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::radio_scan", scan_title, prompt_opts, true ) ) {
+            sel = *chosen;
+        }
+    } else {
+        uilist scanlist;
+        scanlist.title = scan_title;
+        scanlist.desc_enabled = true;
+        for( size_t i = 0; i < station_names.size(); ++i ) {
+            scanlist.addentry_desc( i, true, MENU_AUTOASSIGN, station_names[i], station_descs[i] );
+        }
+        scanlist.query();
+        sel = scanlist.ret;
+    }
+    if( sel >= 0 && static_cast<size_t>( sel ) < options.size() ) {
+        it->frequency = options[sel].tower->frequency;
+    }
+    return 1;
+}
+
+std::optional<int> iuse::noise_emitter_on( Character *, item *it, const tripoint_bub_ms &pos )
+{
+    if( !it->activation_success() ) {
+        add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
+        return std::nullopt;
+    }
+
+    sounds::sound( pos, 30, sounds::sound_t::alarm, _( "KXSHHHHRRCRKLKKK!" ), true, "tool",
+                   "noise_emitter" );
+    return 0;
+}
+
+std::optional<int> iuse::emf_passive_on( Character *, item *it, const tripoint_bub_ms &pos )
+{
+    if( !it->activation_success() ) {
+        add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
+        return std::nullopt;
+    }
+
+    // need to calculate distance to closest electrical thing
+
+    // set distance as farther than the radius
+    const int max = 10;
+    int distance = max + 1;
+
+    creature_tracker &creatures = get_creature_tracker();
+    map &here = get_map();
+    // can't get a reading during a portal storm
+    if( get_weather().weather_id == weather_portal_storm ) {
+        sounds::sound( pos, 6, sounds::sound_t::alarm, _( "BEEEEE-CHHHHHHH-eeEEEEEEE-CHHHHHHHHHHHH" ), true,
+                       "tool", "emf_detector" );
+        // skip continuing to check for locations
+        return 0;
+    }
+
+    for( const tripoint_bub_ms &loc : closest_points_first( pos, max ) ) {
+        const Creature *critter = creatures.creature_at( loc );
+
+        // if the creature exists and is either a robot or electric
+        bool found = critter != nullptr && critter->is_electrical();
+
+        // check for an electrical field
+        if( !found ) {
+            for( const auto &fd : here.field_at( loc ) ) {
+                if( fd.first->has_elec ) {
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        // if an electrical field or creature is nearby
+        if( found ) {
+            distance = rl_dist( pos, loc );
+            if( distance <= 3 ) {
+                sounds::sound( pos, 4, sounds::sound_t::alarm, _( "BEEEEEEP BEEEEEEP" ), true, "tool",
+                               "emf_detector" );
+            } else if( distance <= 7 ) {
+                sounds::sound( pos, 3, sounds::sound_t::alarm, _( "BEEP BEEP" ), true, "tool",
+                               "emf_detector" );
+            } else if( distance <= 10 ) {
+                sounds::sound( pos, 2, sounds::sound_t::alarm, _( "beep… beep" ), true, "tool",
+                               "emf_detector" );
+            }
+            // skip continuing to check for locations
+            return 0;
+        }
+    }
+    return 0;
+}
+

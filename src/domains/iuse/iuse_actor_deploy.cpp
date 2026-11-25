@@ -1,0 +1,583 @@
+#include "iuse_actor.h"
+
+#include <cstdint>
+
+#include "item_activation.h"
+#include "item_source.h"
+#include "inventory_ui.h"
+
+#include <color.h>
+#include <iuse.h>
+#include <ret_val.h>
+#include <translation.h>
+#include <units.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "avatar.h" // IWYU pragma: keep
+#include "bionics.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "charcoal_kiln.h"
+#include "smoking_rack.h"
+#include "repair_activity.h"
+#include "character_id.h"
+#include "clothing_mod.h"
+#include "clzones.h"
+#include "condition.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "dialogue_helpers.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enum_conversions.h"
+#include "enums.h"
+#include "explosion.h"
+#include "explosion_light.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_inventory.h"
+#include "generic_factory.h"
+#include "hsv_color.h"
+#include "iexamine.h"
+#include "item.h"
+#include "item_healing.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "itype.h"
+#include "localized_comparator.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "north_america.h"
+#include "mp_gamestate.h"
+#include "mp_client_conn.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "material.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h"
+#include "projectile.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "translations.h"
+#include "trap.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_appliance.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "vfx_emit.h"
+#include "visitable.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+static const efftype_id effect_pet( "pet" );
+static const itype_id itype_char_smoker( "char_smoker" );
+static const quality_id qual_MOP( "MOP" );
+
+using namespace ccb::internal::iuse_split;
+
+std::unique_ptr<iuse_actor> place_monster_iuse::clone() const
+{
+    return std::make_unique<place_monster_iuse>( *this );
+}
+
+void place_monster_iuse::load( const JsonObject &obj, const std::string & )
+{
+    mandatory( obj, false, "monster_id", mtypeid );
+    optional( obj, false, "friendly_msg", friendly_msg );
+    optional( obj, false, "hostile_msg", hostile_msg );
+    optional( obj, false, "difficulty", difficulty, 0 );
+    optional( obj, false, "moves", moves, 100 );
+    optional( obj, false, "place_randomly", place_randomly, false );
+    optional( obj, false, "is_pet", is_pet, false );
+    optional( obj, false, "need_charges", need_charges, numeric_bound_reader{ 0 }, 0 );
+
+    optional( obj, false, "skills", skills );
+}
+
+std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
+        const tripoint_bub_ms & ) const
+{
+    if( here != &reality_bubble() ) { // Because of the g usage below
+        debugmsg( "Not supported for maps other than the reality bubble" );
+        return std::nullopt;
+    }
+
+    if( it.ammo_remaining( ) < need_charges ) {
+        p->add_msg_if_player( m_info, _( "This requires %d charges to activate." ), need_charges );
+        return std::nullopt;
+    }
+
+    shared_ptr_fast<monster> newmon_ptr = make_shared_fast<monster>( mtypeid );
+    monster &newmon = *newmon_ptr;
+    newmon.init_from_item( it );
+    if( place_randomly ) {
+        // place_critter_around returns the same pointer as its parameter (or null)
+        if( !g->place_critter_around( newmon_ptr, p->pos_bub( *here ), 1 ) ) {
+            p->add_msg_if_player( m_info, _( "There is no adjacent square to release the %s in!" ),
+                                  newmon.name() );
+            return std::nullopt;
+        }
+    } else {
+        const std::string query = string_format( _( "Place the %s where?" ), newmon.name() );
+        const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( query );
+        if( !pnt_ ) {
+            return std::nullopt;
+        }
+        // place_critter_at returns the same pointer as its parameter (or null)
+        if( !g->place_critter_at( newmon_ptr, *pnt_ ) ) {
+            p->add_msg_if_player( m_info, _( "You can't place a %s there." ), newmon.name() );
+            return std::nullopt;
+        }
+    }
+    // Uses the moves specified by iuse_actor's definition
+    p->mod_moves( -moves );
+
+    newmon.ammo = newmon.type->starting_ammo;
+    if( !newmon.has_flag( mon_flag_INTERIOR_AMMO ) ) {
+        for( std::pair<const itype_id, int> &amdef : newmon.ammo ) {
+            item ammo_item( amdef.first, calendar::turn_zero );
+            const int available = p->charges_of( amdef.first );
+            if( available == 0 ) {
+                amdef.second = 0;
+                p->add_msg_if_player( m_info,
+                                      _( "If you had standard factory-built %1$s bullets, you could load the %2$s." ),
+                                      ammo_item.type_name( 2 ), newmon.name() );
+                continue;
+            }
+            // Don't load more than the default from the monster definition.
+            ammo_item.charges = std::min( available, amdef.second );
+            p->use_charges( amdef.first, ammo_item.charges );
+            //~ First %s is the ammo item (with plural form and count included), second is the monster name
+            p->add_msg_if_player( n_gettext( "You load %1$d x %2$s round into the %3$s.",
+                                             "You load %1$d x %2$s rounds into the %3$s.", ammo_item.charges ),
+                                  ammo_item.charges, ammo_item.type_name( ammo_item.charges ),
+                                  newmon.name() );
+            amdef.second = ammo_item.charges;
+        }
+    }
+
+    float skill_offset = 0;
+    for( const skill_id &sk : skills ) {
+        skill_offset += p->get_skill_level( sk ) / 2.0f;
+    }
+    /** @EFFECT_INT increases chance of a placed turret being friendly */
+    if( difficulty < 0 || rng( 0, p->get_int() / 2 ) + skill_offset < rng( 0, difficulty ) ) {
+        if( hostile_msg.empty() ) {
+            p->add_msg_if_player( m_bad, _( "You deploy the %s wrong.  It is hostile!" ), newmon.name() );
+        } else {
+            p->add_msg_if_player( m_bad, "%s", hostile_msg );
+        }
+    } else {
+        if( friendly_msg.empty() ) {
+            p->add_msg_if_player( m_warning, _( "You deploy the %s." ), newmon.name() );
+        } else {
+            p->add_msg_if_player( m_warning, "%s", friendly_msg );
+        }
+        newmon.friendly = -1;
+        if( is_pet ) {
+            newmon.add_effect( effect_pet, 1_turns, true );
+        }
+    }
+    return 1;
+}
+
+std::unique_ptr<iuse_actor> place_npc_iuse::clone() const
+{
+    return std::make_unique<place_npc_iuse>( *this );
+}
+
+void place_npc_iuse::load( const JsonObject &obj, const std::string & )
+{
+    mandatory( obj, false, "npc_class_id", npc_class_id );
+    optional( obj, false, "summon_msg", summon_msg );
+    optional( obj, false, "moves", moves, 100 );
+    optional( obj, false, "place_randomly", place_randomly, false );
+}
+
+std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
+                                        const tripoint_bub_ms & ) const
+{
+    const tripoint_range<tripoint_bub_ms> target_range = place_randomly ?
+        points_in_radius( p->pos_bub( *here ), radius ) :
+        points_in_radius( choose_adjacent( _( "Place NPC where?" ) ).value_or( p->pos_bub( *here ) ), 0 );
+
+    const std::optional<tripoint_bub_ms> target_pos =
+    random_point( target_range, [here]( const tripoint_bub_ms & t ) {
+        return here->passable_through( t ) &&
+               !get_creature_tracker().creature_at( t );
+    } );
+
+    if( !target_pos.has_value() ) {
+        p->add_msg_if_player( m_info, _( "There is no square to spawn NPC in!" ) );
+        return std::nullopt;
+    }
+
+    here->place_npc( target_pos.value().xy(), npc_class_id );
+    p->mod_moves( -moves );
+    p->add_msg_if_player( m_info, "%s", summon_msg );
+    return 1;
+}
+
+std::unique_ptr<iuse_actor> deploy_furn_actor::clone() const
+{
+    return std::make_unique<deploy_furn_actor>( *this );
+}
+
+void deploy_furn_actor::info( const item &, std::vector<iteminfo> &dump ) const
+{
+    std::vector<std::string> can_function_as;
+    const furn_t &the_furn = furn_type.obj();
+    const std::string furn_name = the_furn.name();
+
+    if( the_furn.workbench ) {
+        can_function_as.emplace_back( _( "a <info>crafting station</info>" ) );
+    }
+    if( the_furn.has_flag( ter_furn_flag::TFLAG_BUTCHER_EQ ) ) {
+        can_function_as.emplace_back(
+            _( "a place to hang <info>corpses for butchering</info>" ) );
+    }
+    if( the_furn.has_flag( ter_furn_flag::TFLAG_FLAT_SURF ) ) {
+        can_function_as.emplace_back(
+            _( "a flat surface to <info>butcher</info> onto or <info>eat meals</info> from" ) );
+    }
+    if( the_furn.has_flag( ter_furn_flag::TFLAG_CAN_SIT ) ) {
+        can_function_as.emplace_back( _( "a place to <info>sit</info>" ) );
+    }
+    if( the_furn.has_flag( ter_furn_flag::TFLAG_HIDE_PLACE ) ) {
+        can_function_as.emplace_back( _( "a place to <info>hide</info>" ) );
+    }
+    if( the_furn.has_flag( ter_furn_flag::TFLAG_FIRE_CONTAINER ) ) {
+        can_function_as.emplace_back( _( "a safe place to <info>contain a fire</info>" ) );
+    }
+    if( the_furn.crafting_pseudo_item == itype_char_smoker ) {
+        can_function_as.emplace_back( _( "a place to <info>smoke or dry food</info> for preservation" ) );
+    }
+
+    if( can_function_as.empty() ) {
+        dump.emplace_back( "DESCRIPTION",
+                           string_format( _( "Can be <info>activated</info> to deploy as furniture (<stat>%s</stat>)." ),
+                                          furn_name ) );
+    } else {
+        std::string furn_usages = enumerate_as_string( can_function_as, enumeration_conjunction::or_ );
+        dump.emplace_back( "DESCRIPTION",
+                           string_format(
+                               _( "Can be <info>activated</info> to deploy as furniture (<stat>%s</stat>), which can then be used as %s." ),
+                               furn_name, furn_usages ) );
+    }
+}
+
+void deploy_furn_actor::load( const JsonObject &obj, const std::string & )
+{
+    mandatory( obj, false, "furn_type", furn_type );
+}
+
+static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
+        map *here, const tripoint_bub_ms &pos )
+{
+    if( p->cant_do_mounted() ) {
+        return ret_val<tripoint_bub_ms>::make_failure( pos );
+    }
+    tripoint_bub_ms pnt( pos );
+    if( pos == p->pos_bub( *here ) ) {
+        // TODO: Use map aware 'choose_adjacent' when available, or reject operation if not reality bubble map
+        if( const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( _( "Deploy where?" ) ) ) {
+            pnt = *pnt_;
+        } else {
+            return ret_val<tripoint_bub_ms>::make_failure( pos );
+        }
+    }
+
+    if( pnt == p->pos_bub( *here ) ) {
+        return ret_val<tripoint_bub_ms>::make_failure( pos,
+                _( "You attempt to become one with the %s.  It doesn't work." ), it.tname() );
+    }
+
+    tripoint_bub_ms where = pnt;
+    tripoint_bub_ms below = pnt + tripoint::below;
+    while( here->valid_move( where, below, false, true ) ) {
+        where += tripoint::below;
+        below += tripoint::below;
+    }
+
+    const int height = pnt.z() - where.z();
+    if( height > 1 && here->has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_FLOOR, pnt ) ) {
+        const std::string prompt_msg = string_format(
+                                           _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
+                                           it.tname(), height );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse_actor::deploy_furn_height", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            return ret_val<tripoint_bub_ms>::make_failure( pos );
+        }
+    }
+
+    optional_vpart_position veh_there = here->veh_at( pnt );
+    if( veh_there.has_value() ) {
+        // TODO: check for protrusion+short furniture, wheels+tiny furniture, NOCOLLIDE flag, etc.
+        // and/or integrate furniture deployment with construction (which already seems to perform these checks sometimes?)
+        return ret_val<tripoint_bub_ms>::make_failure( pos,
+                _( "The space under %s is too cramped to deploy a %s in." ),
+                veh_there.value().vehicle().disp_name(), it.tname() );
+    }
+
+    // For example: dirt = 2, long grass = 3
+    if( here->move_cost( pnt ) != 2 && here->move_cost( pnt ) != 3 ) {
+        return ret_val<tripoint_bub_ms>::make_failure( pos, _( "You can't deploy a %s there." ),
+                it.tname() );
+    }
+
+    if( here->has_furn( pnt ) ) {
+        return ret_val<tripoint_bub_ms>::make_failure( pos,
+                _( "The %s at that location is blocking the %s." ),
+                here->furnname( pnt ), it.tname() );
+    }
+
+    if( here->has_items( pnt ) ) {
+        // Check that there are no other people's belongings in the place where the furniture is placed.
+        // Avoid easy theft of NPC items (e.g. carton theft).
+        for( item &i : here->i_at( pnt ) ) {
+            if( !i.is_owned_by( *p, true ) ) {
+                return ret_val<tripoint_bub_ms>::make_failure( pos,
+                        _( "You can't deploy the %s on other people's belongings!" ), it.tname() );
+            }
+        }
+
+        // Check that there is no liquid on the floor.
+        // If there is, it needs to be mopped dry with a mop.
+        if( here->terrain_moppable( pnt ) ) {
+            if( get_avatar().crafting_inventory().has_quality( qual_MOP ) ) {
+                here->mop_spills( pnt );
+                p->add_msg_if_player( m_info, _( "You mopped up the spill with a nearby mop when deploying a %s." ),
+                                      it.tname() );
+                p->mod_moves( -to_moves<int>( 15_seconds ) );
+            } else {
+                return ret_val<tripoint_bub_ms>::make_failure( pos,
+                        _( "You need a mop to clean up liquids before deploying the %s." ), it.tname() );
+            }
+        }
+    }
+
+    return ret_val<tripoint_bub_ms>::make_success( pnt );
+}
+
+std::optional<int> deploy_furn_actor::use( Character *p, item &it,
+        map *here, const tripoint_bub_ms &pos ) const
+{
+    ret_val<tripoint_bub_ms> suitable = check_deploy_square( p, it, here, pos );
+    if( !suitable.success() ) {
+        p->add_msg_if_player( m_info, suitable.str() );
+        return std::nullopt;
+    }
+
+    here->furn_set( suitable.value(), furn_type, false, false, true );
+    it.spill_contents( suitable.value() );
+    if( it.count_by_charges() && it.count() > 1 ) {
+        it.split( 1 );
+    } else {
+        form_loc( *p, here, pos, it ).remove_item();
+    }
+    p->mod_moves( -to_moves<int>( 2_seconds ) );
+    return 0;
+}
+
+std::unique_ptr<iuse_actor> deploy_appliance_actor::clone() const
+{
+    return std::make_unique<deploy_appliance_actor>( *this );
+}
+
+void deploy_appliance_actor::info( const item &, std::vector<iteminfo> &dump ) const
+{
+    dump.emplace_back( "DESCRIPTION",
+                       string_format( _( "Can be <info>activated</info> to deploy as an appliance (<stat>%s</stat>)." ),
+                                      vpart_appliance_from_item( appliance_base )->name() ) );
+}
+
+void deploy_appliance_actor::load( const JsonObject &obj, const std::string & )
+{
+    mandatory( obj, false, "base", appliance_base );
+}
+
+std::optional<int> deploy_appliance_actor::use( Character *p, item &it,
+        map *here, const tripoint_bub_ms &pos ) const
+{
+    ret_val<tripoint_bub_ms> suitable = check_deploy_square( p, it, here, pos );
+    if( !suitable.success() ) {
+        p->add_msg_if_player( m_info, suitable.str() );
+        return std::nullopt;
+    }
+
+    // TODO: Use map aware operation when available
+    it.spill_contents( suitable.value() );
+    // TODO: Use map aware operation when available
+    if( place_appliance( *here, suitable.value(),
+                         vpart_appliance_from_item( appliance_base ), *p, it ) ) {
+        form_loc( *p, here, pos, it ).remove_item();
+        p->mod_moves( -to_moves<int>( 2_seconds ) );
+    }
+    return 0;
+}
+
+std::unique_ptr<iuse_actor> reveal_map_actor::clone() const
+{
+    return std::make_unique<reveal_map_actor>( *this );
+}
+
+namespace
+{
+class omt_reveal_type_reader : public generic_typed_reader<omt_reveal_type_reader>
+{
+    public:
+        std::pair<std::string, ot_match_type> get_next( const JsonValue &jv ) const {
+            if( jv.test_string() ) {
+                return std::make_pair( jv.get_string(), ot_match_type::contains );
+            }
+            if( !jv.test_object() ) {
+                jv.throw_error( "Invalid format" );
+            }
+            JsonObject jo = jv.get_object();
+            return std::make_pair( jo.get_string( "om_terrain" ),
+                                   jo.get_enum_value<ot_match_type>( "om_terrain_match_type", ot_match_type::contains ) );
+        }
+};
+} // namespace
+
+void reveal_map_actor::load( const JsonObject &obj, const std::string & )
+{
+    mandatory( obj, false, "radius", radius );
+    optional( obj, false, "message", message );
+    optional( obj, false, "terrain", omt_types, omt_reveal_type_reader{} );
+    optional( obj, false, "atlas_jurisdiction", atlas_jurisdiction );
+}
+
+void reveal_map_actor::reveal_targets( const tripoint_abs_omt &center,
+                                       const std::pair<std::string, ot_match_type> &target,
+                                       int reveal_distance ) const
+{
+    const auto places = overmap_buffer.find_all( center, target.first, radius, false,
+        target.second );
+    for( const tripoint_abs_omt &place : places ) {
+        if( overmap_buffer.seen( place ) != om_vision_level::full ) {
+            // Should be replaced with the character using the item passed as an argument if NPCs ever learn to use maps
+            get_avatar().map_revealed_omts.emplace( place );
+        }
+        overmap_buffer.reveal( place, reveal_distance );
+    }
+}
+
+std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
+        const tripoint_bub_ms & ) const
+{
+    if( it.already_used_by_player( *p ) ) {
+        p->add_msg_if_player( _( "There isn't anything new on the %s." ), it.tname() );
+        return std::nullopt;
+    } else if( p->fine_detail_vision_mod() > 4 && !it.has_flag( flag_CAN_USE_IN_DARK ) ) {
+        p->add_msg_if_player( _( "It's too dark to read." ) );
+        return std::nullopt;
+    }
+
+    if( !atlas_jurisdiction.empty() ) {
+        if( !north_america::active() ) {
+            return std::nullopt;
+        }
+        const std::string key = north_america::chart_discovery_key( atlas_jurisdiction );
+        if( p->maybe_get_value( key ) ) {
+            p->add_msg_if_player( _( "You already have this chart in your atlas." ) );
+        } else {
+            p->set_value( key, 1 );
+            p->add_msg_if_player( m_good, _( "You add the chart to your North America atlas." ) );
+        }
+        it.mark_as_used_by_player( *p );
+        return 0;
+    }
+
+    const tripoint_abs_ms map_pos_ms = it.get_var( "spawn_location", tripoint_abs_ms::invalid );
+    city_reference closest_city = city_reference::invalid;
+    if( !map_pos_ms.is_invalid() ) {
+        const tripoint_abs_omt map_pos_omt = project_to<coords::omt>( map_pos_ms );
+        const tripoint_abs_sm map_pos = project_to<coords::sm>( map_pos_omt );
+        closest_city = overmap_buffer.closest_city( map_pos );
+    }
+    if( closest_city.city == nullptr ) {
+        p->add_msg_if_player( _( "The %s is unreadable." ), it.tname() );
+        return std::nullopt;
+    }
+
+    const tripoint_abs_omt center( project_to<coords::omt>( closest_city.abs_sm_pos ) );
+
+    // Clear highlight on previously revealed OMTs before revealing new ones
+    p->map_revealed_omts.clear();
+    for( const auto &omt : omt_types ) {
+        for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+            reveal_targets( tripoint_abs_omt( center.xy(), z ), omt, 0 );
+        }
+    }
+
+    if( p->map_revealed_omts.empty() ) {
+        p->add_msg_if_player( _( "You didn't learn anything new from the %s." ), it.tname() );
+    } else if( !message.empty() ) {
+        p->add_msg_if_player( m_good, "%s", message );
+    }
+    it.mark_as_used_by_player( *p );
+
+    return 0;
+}
+

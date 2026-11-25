@@ -1,0 +1,537 @@
+#include "iuse_actor.h"
+
+#include <cstdint>
+
+#include "item_activation.h"
+#include "item_source.h"
+#include "inventory_ui.h"
+
+#include <color.h>
+#include <iuse.h>
+#include <ret_val.h>
+#include <translation.h>
+#include <units.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "avatar.h" // IWYU pragma: keep
+#include "bionics.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "charcoal_kiln.h"
+#include "smoking_rack.h"
+#include "repair_activity.h"
+#include "character_id.h"
+#include "clothing_mod.h"
+#include "clzones.h"
+#include "condition.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "dialogue_helpers.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enum_conversions.h"
+#include "enums.h"
+#include "explosion.h"
+#include "explosion_light.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_inventory.h"
+#include "generic_factory.h"
+#include "hsv_color.h"
+#include "iexamine.h"
+#include "item.h"
+#include "item_healing.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "itype.h"
+#include "localized_comparator.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "north_america.h"
+#include "mp_gamestate.h"
+#include "mp_client_conn.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "material.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h"
+#include "projectile.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "translations.h"
+#include "trap.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_appliance.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "vfx_emit.h"
+#include "visitable.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+static const itype_id itype_power_cord( "power_cord" );
+
+using namespace ccb::internal::iuse_split;
+
+std::optional<int> link_up_actor::link_to_veh_app( Character *p, item &it,
+        const bool to_ports ) const
+{
+    map &here = get_map();
+    // Selection: Attach electrical cable to vehicle ports / appliances, OR vehicle batteries.
+
+    const auto can_link = [&here, &to_ports]( const tripoint_bub_ms & point ) {
+        const optional_vpart_position ovp = here.veh_at( point );
+        return ovp && ovp->vehicle().avail_linkable_part( ovp->mount_pos3(), to_ports ) != -1;
+    };
+    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
+            here, _( "Attach the cable where?" ),
+            "", can_link, false, false );
+    if( !pnt_ ) {
+        p->add_msg_if_player( _( "Never mind." ) );
+        return std::nullopt;
+    }
+    const tripoint_bub_ms &selection = *pnt_;
+    const optional_vpart_position sel_vp = here.veh_at( selection );
+    if( !sel_vp ) {
+        p->add_msg_if_player( _( "There's no vehicle there." ) );
+        return std::nullopt;
+    }
+
+    // You used to be able to plug cables in anywhere on a vehicle, so there's extra effort here
+    // to inform players that they can only plug them into dashboards or electrical controls now.
+    if( !can_link( selection ) ) {
+        if( to_ports && sel_vp && sel_vp->vehicle().has_part( "CABLE_PORTS" ) ) {
+            p->add_msg_if_player( m_info,
+                                  _( "You can't attach it there - try the dashboard or electronics controls." ) );
+        } else if( !to_ports && sel_vp && !sel_vp->vehicle().batteries.empty() ) {
+            p->add_msg_if_player( m_info,
+                                  _( "You can't attach it there - try the battery." ) );
+        } else {
+            p->add_msg_if_player( m_info, _( "You can't attach it there." ) );
+        }
+        return std::nullopt;
+    }
+
+    return attach_to_vehicle( *p, it, here, *sel_vp, to_ports ).value_or( 0 );
+}
+
+std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, map &here,
+        const vpart_position &endpoint, const bool to_ports ) const
+{
+    const bool joining_vehicles = it.link_has_state( link_state::vehicle_port ) ||
+                                  it.link_has_state( link_state::vehicle_battery );
+    const bool power_cord = it.typeId() == itype_power_cord;
+    vehicle &destination = endpoint.vehicle();
+    if( joining_vehicles ) {
+        vehicle *previous = it.link().t_veh.get();
+        if( !previous ) {
+            previous = vehicle::find_vehicle( here, it.link().t_abs_pos );
+        }
+        if( !previous ) {
+            who.add_msg_if_player( m_bad, _( "The first end of the cable is no longer connected." ) );
+            return std::nullopt;
+        }
+        const item::link_data &first = it.link();
+        const int port = previous->avail_linkable_part( first.t_mount,
+            first.target == link_state::vehicle_port );
+        if( port < 0 || ( first.t_part_uid > 0 &&
+                          previous->part( port ).get_base().uid().get_value() != first.t_part_uid ) ) {
+            who.add_msg_if_player( m_bad, _( "The first end of the cable is no longer connected." ) );
+            return std::nullopt;
+        }
+        if( power_cord && previous->is_powergrid() && destination.is_powergrid() ) {
+            const tripoint_abs_ms from = previous->mount_to_tripoint_abs( it.link().t_mount );
+            const tripoint_abs_ms to = destination.mount_to_tripoint_abs( endpoint.mount_pos3() );
+            if( from.z() == to.z() && from.xy().raw().distance( to.xy().raw() ) <= 1.5f &&
+                previous->merge_appliance_into_grid( &here, destination ) ) {
+                previous->part_removal_cleanup( here );
+                who.add_msg_if_player( _( "You merge the two power grids." ) );
+                return 1;
+            }
+            // Fall back to a physical cord if the grids cannot merge.
+        }
+    }
+
+    const bool had_bio_link = it.link_has_state( link_state::bio_cable );
+    const ret_val<void> result = it.link_to( destination, endpoint.mount_pos3(),
+        to_ports ? link_state::vehicle_port : link_state::vehicle_battery );
+    if( !result.success() ) {
+        who.add_msg_if_player( m_bad, result.str() );
+        return std::nullopt;
+    }
+
+    if( joining_vehicles ) {
+        if( power_cord || who.has_item( it ) ) {
+            who.add_msg_if_player( m_good, result.str() );
+        }
+        if( power_cord ) {
+            // The installed cable parts now maintain the connection.
+            it.reset_link( true, &who );
+        }
+    } else {
+        const int part_index = destination.avail_linkable_part( endpoint.mount_pos3(), to_ports );
+        const std::string name = part_index == -1 ? destination.name :
+                                 destination.part( part_index ).name( false );
+        if( had_bio_link ) {
+            who.add_msg_if_player( m_good, _( "You are now plugged into the %s." ), name );
+            it.link().source = link_state::bio_cable;
+        } else {
+            who.add_msg_if_player( _( "You connect the %1$s to the %2$s." ), it.type_name(), name );
+        }
+        it.process( here, &who, who.pos_bub( here ) );
+    }
+    who.mod_moves( -move_cost );
+    return joining_vehicles ? 1 : 0; // The caller consumes a completed cable.
+}
+
+std::optional<int> link_up_actor::link_tow_cable( Character *p, item &it,
+        const bool to_towing ) const
+{
+    map &here = get_map();
+
+    const auto can_link = [&here]( const tripoint_bub_ms & point ) {
+        const optional_vpart_position ovp = here.veh_at( point );
+        return ovp && ovp->vehicle().is_external_part( &here,  point );
+    };
+
+    const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent_highlight(
+            here, to_towing ? _( "Attach cable to the vehicle that will do the towing." ) :
+            _( "Attach cable to the vehicle that will be towed." ), "", can_link, false, false );
+    if( !pnt_ ) {
+        p->add_msg_if_player( _( "Never mind." ) );
+        return std::nullopt;
+    }
+    const tripoint_bub_ms &selection = *pnt_;
+    const optional_vpart_position sel_vp = here.veh_at( selection );
+    if( !sel_vp ) {
+        p->add_msg_if_player( _( "There's no vehicle there." ) );
+        return std::nullopt;
+    }
+
+    return attach_tow_cable( *p, it, here, *sel_vp, to_towing ).value_or( 0 );
+}
+
+std::optional<int> link_up_actor::attach_tow_cable( Character &who, item &it, map &here,
+        const vpart_position &endpoint, const bool to_towing ) const
+{
+    const bool starting = it.has_no_links();
+    if( !starting && !it.link_has_states( to_towing ? link_state::no_link : link_state::vehicle_tow,
+                                          to_towing ? link_state::vehicle_tow : link_state::no_link ) ) {
+        return std::nullopt;
+    }
+    vehicle &destination = endpoint.vehicle();
+    const ret_val<void> result = it.link_to( destination, endpoint.mount_pos3(),
+        link_state::vehicle_tow );
+    if( !result.success() ) {
+        who.add_msg_if_player( m_bad, result.str() );
+        return std::nullopt;
+    }
+
+    if( starting ) {
+        it.link().source = to_towing ? link_state::vehicle_tow : link_state::no_link;
+        it.link().target = to_towing ? link_state::no_link : link_state::vehicle_tow;
+        who.add_msg_if_player( _( "You connect the %1$s to the %2$s." ), it.type_name(),
+                               destination.name );
+        it.process( here, &who, who.pos_bub( here ) );
+    } else if( who.has_item( it ) ) {
+        who.add_msg_if_player( m_good, result.str() );
+    }
+
+    who.mod_moves( -move_cost );
+    return starting ? 0 : 1;
+}
+
+bool link_up_actor::compatible_extension( const item &cable, const item &selected ) const
+{
+    const bool spool = cable.has_flag( flag_CABLE_SPOOL );
+    const bool loose = spool ? cable.link_has_state( link_state::no_link ) : cable.has_no_links();
+    if( &cable == &selected || !loose || !selected.can_link_up() || cable.link_length() == -1 ||
+        selected.link_length() == -1 || cable.link_has_state( link_state::vehicle_tow ) ||
+        selected.link_has_state( link_state::vehicle_tow ) || cable.has_item( selected ) ||
+        selected.has_item( cable ) || ( !cable.has_no_links() && !selected.has_no_links() ) ) {
+        return false;
+    }
+    if( spool ) {
+        const bool device = !selected.has_flag( flag_CABLE_SPOOL );
+        return ( !device || can_extend.count( "ELECTRICAL_DEVICES" ) ) &&
+               can_extend.count( selected.typeId().str() );
+    }
+    const use_function *use = selected.type->get_use( "link_up" );
+    const auto *actor = use ? dynamic_cast<const link_up_actor *>( use->get_actor_ptr() ) : nullptr;
+    return selected.has_flag( flag_CABLE_SPOOL ) && actor &&
+           actor->can_extend.count( "ELECTRICAL_DEVICES" );
+}
+
+item_location link_up_actor::query_cable_extension( Character &who,
+        const item_location &cable ) const
+{
+    avatar *you = who.as_avatar();
+    if( !you || !cable ) {
+        return {};
+    }
+    const bool spool = cable->has_flag( flag_CABLE_SPOOL );
+    return game_menus::inv::titled_filter_menu( [&]( const item & candidate ) {
+        return cable && compatible_extension( *cable, candidate );
+    }, *you, spool ? _( "Extend which cable?" ) : _( "Extend with which cable?" ), -1,
+    _( "You don't have a compatible cable." ) );
+}
+
+namespace
+{
+struct prepared_cable_extension {
+    item_location extension;
+    item_location receiver;
+    item combined;
+    std::vector<item> additions;
+    bool relocate = false;
+    bool needs_spill = false;
+};
+
+std::optional<prepared_cable_extension> prepare_cable_extension( Character &who,
+        const link_up_actor &actor, item_location cable, item_location selected )
+{
+    if( !cable || !selected || !selected.held_by( who ) || !selected->is_owned_by( who, true ) ||
+        !actor.compatible_extension( *cable, *selected ) ||
+        !can_remove_from_item_pockets( who, cable ) || !can_remove_from_item_pockets( who, selected ) ) {
+        return std::nullopt;
+    }
+    prepared_cable_extension work;
+    const bool spool = cable->has_flag( flag_CABLE_SPOOL );
+    work.extension = spool ? cable : selected;
+    work.receiver = spool ? selected : cable;
+    work.combined = *work.receiver;
+    std::vector<const item *> cables = work.extension->cables();
+    cables.push_back( work.extension.get_item() );
+    for( const item *part : cables ) {
+        if( part->count_by_charges() ) {
+            return std::nullopt;
+        }
+        item copy( *part );
+        copy.get_contents().clear_items();
+        copy.reset_link( false, nullptr, -2 );
+        if( !work.combined.put_in( copy, pocket_type::CABLE, false, nullptr, true ).success() ) {
+            return std::nullopt;
+        }
+        work.additions.push_back( std::move( copy ) );
+    }
+
+    if( !work.extension->has_no_links() ) {
+        work.combined.link() = work.extension->link();
+    }
+    work.combined.update_link_traits();
+    if( work.receiver.has_parent() && work.receiver.parent_pocket() != work.extension.parent_pocket() &&
+        ( work.receiver.volume_capacity() < work.combined.volume() - work.receiver->volume() ||
+          work.receiver.weight_capacity() < work.combined.weight() - work.receiver->weight() ) ) {
+        const item_location parent = work.receiver.parent_item();
+        work.relocate = parent && parent->can_contain( work.combined, false, false, false, false,
+            item_location(), 10000000_ml, false ).success();
+        work.needs_spill = !work.relocate;
+    }
+    return work;
+}
+} // namespace
+
+bool link_up_actor::confirm_cable_extension( Character &who, item_location cable,
+        item_location selected, bool &allow_spill ) const
+{
+    const auto work = prepare_cable_extension( who, *this, cable, selected );
+    if( !work ) {
+        return false;
+    }
+    if( work->needs_spill ) {
+        const std::string prompt_msg = string_format(
+                                           _( "The %1$s can't contain the %2$s with the %3$s attached.  Continue?" ),
+                                           work->receiver.parent_item()->type_name(), work->receiver->type_name(),
+                                           work->extension->type_name() );
+        const std::optional<bool> ans = who.is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse_actor::cable_extension_spill", prompt_msg )
+                                        : std::nullopt;
+        allow_spill = ans ? *ans : who.query_yn( prompt_msg );
+    } else {
+        allow_spill = false;
+    }
+    return !work->needs_spill || allow_spill;
+}
+
+std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_location cable,
+        item_location selected, bool allow_spill ) const
+{
+    const auto work = prepare_cable_extension( who, *this, cable, selected );
+    if( !work || ( work->needs_spill && !allow_spill ) ) {
+        return std::nullopt;
+    }
+    item_location receiver = work->receiver;
+    item_location extension = work->extension;
+    const std::string extension_name = extension->type_name();
+    const character_action_guard lifetime( who );
+    const auto context = here.get_context_reference();
+
+    if( work->relocate ) {
+        item_location parent = receiver.parent_item();
+        const auto inserted = parent->get_contents().insert_item( work->combined, pocket_type::CONTAINER );
+        if( !inserted.success() ) {
+            return std::nullopt;
+        }
+        receiver.remove_item();
+        receiver = item_location( parent, inserted.value() );
+    } else {
+        std::vector<item *> inserted;
+        for( const item &part : work->additions ) {
+            const auto placed = receiver->get_contents().insert_item( part, pocket_type::CABLE );
+            if( !placed.success() ) {
+                for( item *entry : inserted ) {
+                    if( item_pocket *pocket = receiver->contained_where( *entry ) ) {
+                        pocket->remove_item( *entry );
+                    }
+                }
+                receiver.on_contents_changed();
+                return std::nullopt;
+            }
+            inserted.push_back( placed.value() );
+        }
+        if( !extension->has_no_links() ) {
+            receiver->link() = extension->link();
+        }
+        receiver->update_link_traits();
+    }
+
+    extension.remove_item();
+    if( !lifetime || !context || !receiver ) {
+        return 0;
+    }
+    receiver.on_contents_changed();
+    receiver.make_active();
+    who.add_msg_if_player( _( "You extend the %1$s with the %2$s." ), receiver->link_name(),
+                           extension_name );
+    receiver->process( here, &who, who.pos_bub( here ) );
+    if( lifetime && context ) {
+        who.invalidate_inventory_validity_cache();
+        who.drop_invalid_inventory();
+        if( lifetime ) {
+            who.mod_moves( -move_cost );
+        }
+    }
+    return 0;
+}
+
+std::optional<int> link_up_actor::link_extend_cable( Character *p, item &it, map *here,
+        const tripoint_bub_ms &pnt ) const
+{
+    const character_action_guard lifetime( *p );
+    const auto context = here->get_context_reference();
+    const item_location cable = form_loc( *p, here, pnt, it );
+    const item_location selected = query_cable_extension( *p, cable );
+    bool allow_spill = false;
+    if( !lifetime || !context || !confirm_cable_extension( *p, cable, selected, allow_spill ) ||
+        !lifetime || !context ) {
+        return std::nullopt;
+    }
+    return extend_cable( *p, *here, cable, selected, allow_spill );
+}
+
+std::optional<int> link_up_actor::remove_extensions( Character *p, item &it ) const
+{
+    std::list<item *> all_cables = it.all_items_ptr( pocket_type::CABLE );
+    all_cables.remove_if( []( const item * cable ) {
+        return !cable->has_flag( flag_CABLE_SPOOL ) || !cable->can_link_up();
+    } );
+
+    if( all_cables.empty() ) {
+        // Delete any non-cables that somehow got into the pocket.
+        it.get_contents().clear_pockets_if( []( item_pocket const & pocket ) {
+            return pocket.is_type( pocket_type::CABLE );
+        } );
+        return 0;
+    }
+
+    item cable_main_copy( *all_cables.back() );
+    all_cables.pop_back();
+    if( !all_cables.empty() ) {
+        for( item *cable : all_cables ) {
+            item cable_copy( *cable );
+            cable_copy.get_contents().clear_items();
+            cable_copy.reset_link( false, nullptr, -2 );
+            if( !cable_main_copy.put_in( cable_copy, pocket_type::CABLE, false, nullptr, true ).success() ) {
+                return std::nullopt;
+            }
+        }
+    }
+    p->add_msg_if_player( _( "You disconnect the %1$s from the %2$s." ),
+                          cable_main_copy.type_name(), it.type_name() );
+
+    it.get_contents().clear_pockets_if( []( item_pocket const & pocket ) {
+        return pocket.is_type( pocket_type::CABLE );
+    } );
+
+    if( it.has_link_data() ) {
+        // If the item was linked, keep the extension cables linked.
+        cable_main_copy.link() = it.link();
+        it.reset_link( true, p );
+        cable_main_copy.update_link_traits();
+        cable_main_copy.process( get_map(), p, p->pos_bub() );
+    }
+
+    p->i_add_or_drop( cable_main_copy );
+    p->mod_moves( -move_cost );
+    return 0;
+}
+

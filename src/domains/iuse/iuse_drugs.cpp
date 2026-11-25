@@ -1,0 +1,653 @@
+#include "radio_car_control.h"
+#include "talker.h"
+#include "dialogue.h"
+#include "iuse.h"
+#include "vehicle_heating.h"
+
+#include "item_activation.h"
+#include "remote_vehicle_activity.h"
+#include "tool_activity_target.h"
+
+#include <clone_ptr.h>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstdlib>
+#include <exception>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <list>
+#include <map>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character.h"
+#include "chopping_activity.h"
+#include "character_action_guard.h"
+#include "character_id.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "color.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "crafting_enums.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "cuboid_rectangle.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect.h" // for weed_msg
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "explosion.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flat_set.h" // IWYU pragma: keep
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "hacksaw_activity.h"
+#include "vehicle_tool_use.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "handle_liquid.h"
+#include "iexamine.h"
+#include "input_context.h"
+#include "input_enums.h"
+#include "inventory.h"
+#include "inventory_ui.h"
+#include "item.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "iteminfo_query.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "line.h"
+#include "lua_platform_runtime.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "mongroup.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h" // For play_game
+#include "proficiency.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "speech.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "teleport.h"
+#include "temp_crafting_inventory.h"
+#include "text_snippets.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "try_parse_integer.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_interact.h"
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "weather.h"
+#include "weather_gen.h"
+#include "weather_type.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+static const efftype_id effect_datura( "datura" );
+static const efftype_id effect_dermatik( "dermatik" );
+static const efftype_id effect_formication( "formication" );
+static const efftype_id effect_hallu( "hallu" );
+static const efftype_id effect_high( "high" );
+static const efftype_id effect_meth( "meth" );
+static const efftype_id effect_nausea( "nausea" );
+static const efftype_id effect_poison( "poison" );
+static const efftype_id effect_took_prozac( "took_prozac" );
+static const efftype_id effect_took_prozac_bad( "took_prozac_bad" );
+static const efftype_id effect_took_prozac_visible( "took_prozac_visible" );
+static const efftype_id effect_took_thorazine( "took_thorazine" );
+static const efftype_id effect_took_thorazine_bad( "took_thorazine_bad" );
+static const efftype_id effect_took_thorazine_visible( "took_thorazine_visible" );
+static const efftype_id effect_took_xanax( "took_xanax" );
+static const efftype_id effect_took_xanax_visible( "took_xanax_visible" );
+static const efftype_id effect_visuals( "visuals" );
+static const efftype_id effect_weed_high( "weed_high" );
+static const itype_id itype_advanced_ecig( "advanced_ecig" );
+static const itype_id itype_apparatus( "apparatus" );
+static const itype_id itype_cig( "cig" );
+static const itype_id itype_cig_lit( "cig_lit" );
+static const itype_id itype_cigar( "cigar" );
+static const itype_id itype_cigar_lit( "cigar_lit" );
+static const itype_id itype_ecig( "ecig" );
+static const itype_id itype_fire( "fire" );
+static const itype_id itype_handrolled_cig( "handrolled_cig" );
+static const itype_id itype_joint( "joint" );
+static const itype_id itype_joint_lit( "joint_lit" );
+static const itype_id itype_nicotine_liquid( "nicotine_liquid" );
+static const itype_id itype_syringe( "syringe" );
+static const itype_id itype_wax( "wax" );
+static const morale_type morale_food_bad( "morale_food_bad" );
+static const morale_type morale_food_good( "morale_food_good" );
+static const trait_id trait_ACIDBLOOD( "ACIDBLOOD" );
+static const trait_id trait_ACIDPROOF( "ACIDPROOF" );
+static const trait_id trait_CHLOROMORPH( "CHLOROMORPH" );
+static const trait_id trait_LIGHTWEIGHT( "LIGHTWEIGHT" );
+static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
+static const trait_id trait_THRESH_PLANT( "THRESH_PLANT" );
+static const trait_id trait_TOLERANCE( "TOLERANCE" );
+static const vitamin_id vitamin_cannabis( "cannabis" );
+static const vitamin_id vitamin_nicotine( "nicotine" );
+
+
+// Checks that the player can smoke
+std::optional<std::string> iuse::can_smoke( const Character &you )
+{
+    auto cigs = you.cache_get_items_with( flag_LITCIG, []( const item_location & it ) {
+        return it->active;
+    } );
+
+    if( !cigs.empty() ) {
+        return string_format( _( "You're already smoking a %s!" ), cigs[0]->tname() );
+    }
+
+    if( !you.has_charges( itype_fire, 1 ) ) {
+        return _( "You don't have anything to light it with!" );
+    }
+    return std::nullopt;
+}
+
+static std::optional<int> activate_legacy_marloss( Character *person, item *food,
+        const std::string_view handler )
+{
+    if( person == nullptr || food == nullptr ) {
+        return std::nullopt;
+    }
+    const int charges = food->type->charges_to_use();
+    cata::lua_platform::invoke_item_consumption_handler( food->typeId().str(), "ccb",
+            handler, *person, *food );
+    return charges;
+}
+
+std::optional<int> iuse::marloss( Character *person, item *food, const tripoint_bub_ms & )
+{
+    const std::string_view handler = food != nullptr && food->typeId() == itype_id( "wine_marloss" ) ?
+                                     "use_wine_marloss" : "use_marloss_berry";
+    return activate_legacy_marloss( person, food, handler );
+}
+
+std::optional<int> iuse::marloss_seed( Character *person, item *food, const tripoint_bub_ms & )
+{
+    return activate_legacy_marloss( person, food, "use_marloss_seed" );
+}
+
+std::optional<int> iuse::marloss_gel( Character *person, item *food, const tripoint_bub_ms & )
+{
+    return activate_legacy_marloss( person, food, "use_marloss_gel" );
+}
+
+std::optional<int> iuse::mycus( Character *person, item *food, const tripoint_bub_ms & )
+{
+    return activate_legacy_marloss( person, food, "eat_mycus" );
+}
+
+std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
+{
+    const std::string prompt_msg = _( "Are you sure you want to drink… this?" );
+    const std::optional<bool> ans = p->is_avatar()
+                                    ? ccb::core::try_headless_confirm_yn( "iuse::sewage", prompt_msg )
+                                    : std::nullopt;
+    if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+        return std::nullopt;
+    }
+
+    get_event_bus().send<event_type::eats_sewage>();
+    p->vomit();
+    return 1;
+}
+
+std::optional<int> iuse::honeycomb( Character *p, item *, const tripoint_bub_ms & )
+{
+    get_map().spawn_item( p->pos_bub(), itype_wax, 2 );
+    return 1;
+}
+
+std::optional<int> iuse::xanax( Character *p, item *it, const tripoint_bub_ms & )
+{
+    p->add_msg_if_player( _( "You take some %s." ), it->tname() );
+    p->add_effect( effect_took_xanax, 90_minutes );
+    p->add_effect( effect_took_xanax_visible, rng( 70_minutes, 110_minutes ) );
+    return 1;
+}
+
+/**
+ * Entry point for intentional bodily intake of smoke via paper wrapped one
+ * time use items: cigars, cigarettes, etc.
+ *
+ * @param p Player doing the smoking
+ * @param it the item to be smoked.
+ * @return Charges used in item smoked
+ */
+std::optional<int> iuse::smoking( Character *p, item *it, const tripoint_bub_ms & )
+{
+    std::optional<std::string> litcig = can_smoke( *p );
+    if( litcig.has_value() ) {
+        p->add_msg_if_player( m_info, _( litcig.value_or( "" ) ) );
+        return std::nullopt;
+    }
+
+    item cig;
+    if( it->typeId() == itype_cig || it->typeId() == itype_handrolled_cig ) {
+        cig = item( itype_cig_lit, calendar::turn );
+        cig.item_counter = to_turns<int>( 4_minutes );
+    } else if( it->typeId() == itype_cigar ) {
+        cig = item( itype_cigar_lit, calendar::turn );
+        cig.item_counter = to_turns<int>( 12_minutes );
+    } else if( it->typeId() == itype_joint ) {
+        cig = item( itype_joint_lit, calendar::turn );
+        cig.item_counter = to_turns<int>( 4_minutes );
+        p->add_effect( effect_weed_high, 5_minutes );
+        p->vitamin_mod( vitamin_cannabis, 2 );
+    } else {
+        p->add_msg_if_player( m_bad,
+                              _( "Please let the devs know you should be able to smoke a %s, but the smoking code does not know how." ),
+                              it->tname() );
+        return std::nullopt;
+    }
+    // If we're here, we better have a cig to light.
+    p->use_charges_if_avail( itype_fire, 1 );
+    cig.active = true;
+    p->wear_item( cig, false );
+    p->add_msg_if_player( m_neutral, _( "You light a %s." ), it->tname() );
+
+    // Parting messages
+    if( it->typeId() == itype_joint ) {
+        // Would group with the joint, but awkward to mutter before lighting up.
+        if( one_in( 5 ) ) {
+            weed_msg( *p );
+        }
+    }
+    return 1;
+}
+
+std::optional<int> iuse::ecig( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( !it->activation_success() ) {
+        p->add_msg_if_player( m_bad, _( "You try to inhale from your %s, but something blocks the flow." ),
+                              it->tname() );
+        return std::nullopt;
+    }
+
+    if( it->typeId() == itype_ecig ) {
+        p->add_msg_if_player( m_neutral, _( "You take a puff from your electronic cigarette." ) );
+    } else if( it->typeId() == itype_advanced_ecig ) {
+        if( p->has_charges( itype_nicotine_liquid, 1 ) ) {
+            p->add_msg_if_player( m_neutral,
+                                  _( "You inhale some vapor from your advanced electronic cigarette." ) );
+            p->use_charges( itype_nicotine_liquid, 1 );
+            item dummy_ecig = item( itype_ecig, calendar::turn );
+            p->consume_effects( dummy_ecig );
+        } else {
+            p->add_msg_if_player( m_info, _( "You don't have any nicotine liquid!" ) );
+            return std::nullopt;
+        }
+    }
+
+    p->vitamin_mod( vitamin_nicotine, 2 );
+    return 1;
+}
+
+std::optional<int> iuse::coke( Character *p, item *, const tripoint_bub_ms & )
+{
+    p->add_msg_if_player( _( "You snort a bump of coke." ) );
+    /** @EFFECT_STR reduces duration of coke */
+    time_duration duration = 20_minutes - 1_seconds * p->get_str() + rng( 0_minutes, 1_minutes );
+    if( p->has_trait( trait_TOLERANCE ) ) {
+        duration -= 1_minutes; // Symmetry would cause problems :-/
+    }
+    if( p->has_trait( trait_LIGHTWEIGHT ) ) {
+        duration += 2_minutes;
+    }
+    p->mod_hunger( -8 );
+    p->add_effect( effect_high, duration );
+    return 1;
+}
+
+std::optional<int> iuse::meth( Character *p, item *, const tripoint_bub_ms & )
+{
+    /** @EFFECT_STR reduces duration of meth */
+    time_duration duration = 1_minutes * ( 60 - p->get_str() );
+    if( p->has_amount( itype_apparatus, 1 ) && p->use_charges_if_avail( itype_fire, 1 ) ) {
+        p->add_msg_if_player( m_neutral, _( "You smoke your meth." ) );
+        p->add_msg_if_player( m_good, _( "The world seems to sharpen." ) );
+        p->mod_sleepiness( -375 );
+        if( p->has_trait( trait_TOLERANCE ) ) {
+            duration *= 1.2;
+        } else {
+            duration *= ( p->has_trait( trait_LIGHTWEIGHT ) ? 1.8 : 1.5 );
+        }
+        map &here = get_map();
+        // breathe out some smoke
+        for( int i = 0; i < 3; i++ ) {
+            point_rel_ms offset( rng( -2, 2 ), rng( -2, 2 ) );
+            here.add_field( p->pos_bub() + offset, field_type_id( "fd_methsmoke" ), 2 );
+        }
+    } else {
+        p->add_msg_if_player( _( "You snort some crystal meth." ) );
+        p->mod_sleepiness( -300 );
+    }
+    if( !p->has_effect( effect_meth ) ) {
+        duration += 1_hours;
+    }
+    if( duration > 0_turns ) {
+        // meth actually inhibits hunger, weaker characters benefit more
+        /** @EFFECT_STR_MAX >4 experiences less hunger benefit from meth */
+        int hungerpen = p->get_str_base() < 5 ? 35 : 40 - ( 2 * p->get_str_base() );
+        if( hungerpen > 0 ) {
+            p->mod_hunger( -hungerpen );
+        }
+        p->add_effect( effect_meth, duration );
+    }
+    return 1;
+}
+
+std::optional<int> iuse::meditate( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( !p ) {
+        debugmsg( "%s called action meditate that requires character but no character is present",
+                  it->typeId().str() );
+        return std::nullopt;
+    }
+    if( p->cant_do_mounted() ) {
+        return std::nullopt;
+    }
+    if( p->has_trait( trait_SPIRITUAL ) ) {
+        p->assign_activity( meditate_activity_actor() );
+    } else {
+        p->add_msg_if_player( _( "This %s probably meant a lot to someone at one time." ),
+                              it->tname() );
+    }
+    return 1;
+}
+
+std::optional<int> iuse::thorazine( Character *p, item *, const tripoint_bub_ms & )
+{
+    if( p->has_effect( effect_took_thorazine ) ) {
+        p->remove_effect( effect_took_thorazine );
+        p->mod_sleepiness( 15 );
+    }
+    p->add_effect( effect_took_thorazine, 12_hours );
+    p->mod_sleepiness( 5 );
+    p->remove_effect( effect_hallu );
+    p->remove_effect( effect_visuals );
+    p->remove_effect( effect_high );
+    if( !p->has_effect( effect_dermatik ) ) {
+        p->remove_effect( effect_formication );
+    }
+    if( one_in( 50 ) ) { // adverse reaction
+        p->add_msg_if_player( m_bad, _( "You feel completely exhausted." ) );
+        p->mod_sleepiness( 15 );
+        p->add_effect( effect_took_thorazine_bad, p->get_effect_dur( effect_took_thorazine ) );
+    } else {
+        p->add_msg_if_player( m_warning, _( "You feel a bit wobbly." ) );
+    }
+    p->add_effect( effect_took_thorazine_visible, rng( 9_hours, 15_hours ) );
+    return 1;
+}
+
+std::optional<int> iuse::prozac( Character *p, item *, const tripoint_bub_ms & )
+{
+    if( !p->has_effect( effect_took_prozac ) ) {
+        p->add_effect( effect_took_prozac, 12_hours );
+    } else {
+        p->mod_stim( 3 );
+    }
+    if( one_in( 50 ) ) { // adverse reaction, same duration as prozac effect.
+        p->add_msg_if_player( m_warning, _( "You suddenly feel hollow inside." ) );
+        p->add_effect( effect_took_prozac_bad, p->get_effect_dur( effect_took_prozac ) );
+    }
+    p->add_effect( effect_took_prozac_visible, rng( 9_hours, 15_hours ) );
+    return 1;
+}
+
+std::optional<int> iuse::datura( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( p->is_npc() ) {
+        return std::nullopt;
+    }
+
+    p->add_effect( effect_datura, rng( 3_hours, 13_hours ) );
+    p->add_msg_if_player( _( "You eat the datura seed." ) );
+    if( p->has_trait( trait_SPIRITUAL ) ) {
+        p->add_morale( morale_food_good, 36, 72, 2_hours, 1_hours, false, it->type );
+    }
+    return 1;
+}
+
+std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & )
+{
+    // TODO: Add more effects?
+    if( it->made_of( phase_id::LIQUID ) ) {
+        const std::string prompt_msg = _( "This looks unhealthy, sure you want to drink it?" );
+        const std::optional<bool> ans = p->is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse::blech_drink", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+            return std::nullopt;
+        }
+    } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
+        const std::string prompt_msg = _( "This looks unhealthy, sure you want to eat it?" );
+        const std::optional<bool> ans = p->is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse::blech_eat", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+            return std::nullopt;
+        }
+    }
+
+    if( it->has_flag( flag_ACID ) && ( p->has_trait( trait_ACIDPROOF ) ||
+                                       p->has_trait( trait_ACIDBLOOD ) ) ) {
+        p->add_msg_if_player( m_bad, _( "Blech, that tastes gross!" ) );
+        //reverse the harmful values of drinking this acid.
+        double multiplier = -1;
+        p->stomach.mod_nutr( -p->nutrition_for( *it ) * multiplier );
+        p->mod_thirst( -it->get_comestible()->quench * multiplier );
+        p->stomach.mod_quench( 20 ); //acidproof people can drink acids like diluted water.
+        p->mod_daily_health( it->get_comestible()->healthy * multiplier,
+                             it->get_comestible()->healthy * multiplier );
+        p->add_morale( morale_food_bad, it->get_comestible_fun() * multiplier, 60, 1_hours, 30_minutes,
+                       false, it->type );
+    } else if( it->has_flag( flag_ACID ) || it->has_flag( flag_CORROSIVE ) ) {
+        p->add_msg_if_player( m_bad, _( "Blech, that burns your throat!" ) );
+        p->mod_pain( rng( 32, 64 ) );
+        p->add_effect( effect_poison, 1_hours );
+        p->apply_damage( nullptr, bodypart_id( "torso" ), rng( 4, 12 ) );
+        p->vomit();
+    } else {
+        p->add_msg_if_player( m_bad, _( "Blech, you don't feel you can stomach much of that." ) );
+        p->add_effect( effect_nausea, 3_minutes );
+    }
+    return 1;
+}
+
+std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( !p->is_npc() ) {
+        if( test_mode ) {
+            p->add_msg_if_player( m_info,
+                                  _( "Automatically eating the gross food because a test told us to." ) );
+            return 1;
+        }
+        if( it->made_of( phase_id::LIQUID ) ) {
+            const std::string prompt_msg = _( "This looks unclean; are you sure you want to drink it?" );
+            const std::optional<bool> ans = p->is_avatar()
+                                            ? ccb::core::try_headless_confirm_yn( "iuse::blech_unclean_drink", prompt_msg )
+                                            : std::nullopt;
+            if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+                return std::nullopt;
+            }
+        } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
+            const std::string prompt_msg = _( "This looks unclean; are you sure you want to eat it?" );
+            const std::optional<bool> ans = p->is_avatar()
+                                            ? ccb::core::try_headless_confirm_yn( "iuse::blech_unclean_eat", prompt_msg )
+                                            : std::nullopt;
+            if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+                return std::nullopt;
+            }
+        }
+    }
+    return 1;
+}
+
+std::optional<int> iuse::plantblech( Character *p, item *it, const tripoint_bub_ms &pos )
+{
+    if( p->has_trait( trait_THRESH_PLANT ) ) {
+        double multiplier = -1;
+        if( p->has_trait( trait_CHLOROMORPH ) ) {
+            multiplier = -3;
+            p->add_msg_if_player( m_good, _( "The meal is revitalizing." ) );
+        } else {
+            p->add_msg_if_player( m_good, _( "Oddly enough, this doesn't taste so bad." ) );
+        }
+
+        //reverses the harmful values of drinking fertilizer
+        p->stomach.mod_nutr( p->nutrition_for( *it ) * multiplier );
+        p->mod_thirst( -it->get_comestible()->quench * multiplier );
+        p->mod_daily_health( it->get_comestible()->healthy * multiplier,
+                             it->get_comestible()->healthy * multiplier );
+        p->add_morale( morale_food_good, -10 * multiplier, 60, 1_hours, 30_minutes, false, it->type );
+        return 1;
+    } else {
+        return blech( p, it, pos );
+    }
+}
+
+std::optional<int> iuse::chew( Character *p, item *it, const tripoint_bub_ms & )
+{
+    // TODO: Add more effects?
+    p->add_msg_if_player( _( "You chew your %s." ), it->tname() );
+    return 1;
+}
+
+std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bub_ms & )
+{
+    std::vector<trait_id> valid; // Which flags the player has
+    std::vector<std::string> valid_names; // Which flags the player has
+    for( const mutation_branch &traits_iter : mutation_branch::get_all() ) {
+        if( p->has_trait( traits_iter.id ) &&
+            !p->has_base_trait( traits_iter.id ) &&
+            p->purifiable( traits_iter.id ) ) {
+            //Looks for active mutation
+            valid.push_back( traits_iter.id );
+            valid_names.push_back( p->mutation_name( traits_iter.id ) );
+        }
+    }
+    if( valid.empty() ) {
+        p->add_msg_if_player( _( "You don't have any mutations to purify." ) );
+        return std::nullopt;
+    }
+
+    int mutation_index = UILIST_CANCEL;
+    const std::string title = _( "Choose a mutation to purify: " );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( valid_names.size() );
+        for( size_t i = 0; i < valid_names.size(); ++i ) {
+            options.push_back( { static_cast<int>( i ), valid[i].str(), valid_names[i], true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::purify_smart", title, options, true ) ) {
+            mutation_index = *chosen;
+        }
+    } else {
+        mutation_index = uilist( title, valid_names );
+    }
+    // Because valid_names doesn't start with a space,
+    // include one here to prettify the output
+    if( mutation_index < 0 || static_cast<size_t>( mutation_index ) >= valid.size() ) {
+        return std::nullopt;
+    }
+
+    p->add_msg_if_player(
+        _( "You inject the purifier.  The liquid thrashes inside the tube and goes down reluctantly." ) );
+
+    p->remove_mutation( valid[mutation_index] );
+    valid.erase( valid.begin() + mutation_index );
+
+    // and one or two more untargeted purifications.
+    if( !valid.empty() ) {
+        p->remove_mutation( random_entry_removed( valid ) );
+    }
+    if( !valid.empty() && one_in( 2 ) ) {
+        p->remove_mutation( random_entry_removed( valid ) );
+    }
+
+    p->mod_pain( 3 );
+
+    item syringe( itype_syringe, it->birthday() );
+    p->i_add( syringe );
+    p->vitamins_mod( default_character_compute_effective_nutrients( *it ).vitamins() );
+    get_event_bus().send<event_type::administers_mutagen>( p->getID(),
+            mutagen_technique::injected_smart_purifier );
+    return 1;
+}
+

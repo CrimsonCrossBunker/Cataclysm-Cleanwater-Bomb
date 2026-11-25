@@ -1,0 +1,480 @@
+#include "radio_car_control.h"
+#include "talker.h"
+#include "dialogue.h"
+#include "iuse.h"
+#include "vehicle_heating.h"
+
+#include "item_activation.h"
+#include "remote_vehicle_activity.h"
+#include "tool_activity_target.h"
+
+#include <clone_ptr.h>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstdlib>
+#include <exception>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <list>
+#include <map>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character.h"
+#include "chopping_activity.h"
+#include "character_action_guard.h"
+#include "character_id.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "color.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "crafting_enums.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "cuboid_rectangle.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect.h" // for weed_msg
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "explosion.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flat_set.h" // IWYU pragma: keep
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "hacksaw_activity.h"
+#include "vehicle_tool_use.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "handle_liquid.h"
+#include "iexamine.h"
+#include "input_context.h"
+#include "input_enums.h"
+#include "inventory.h"
+#include "inventory_ui.h"
+#include "item.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "iteminfo_query.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "line.h"
+#include "lua_platform_runtime.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "mongroup.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h" // For play_game
+#include "proficiency.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "speech.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "teleport.h"
+#include "temp_crafting_inventory.h"
+#include "text_snippets.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "try_parse_integer.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_interact.h"
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "weather.h"
+#include "weather_gen.h"
+#include "weather_type.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+static const itype_id itype_battery( "battery" );
+static const itype_id itype_radio_car_on( "radio_car_on" );
+
+
+std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms & )
+{
+    int choice = -1;
+    item *bomb_it = it->get_item_with( []( const item & c ) {
+        return c.has_flag( flag_RADIOCARITEM );
+    } );
+    const std::string title = _( "Using RC car:" );
+    const std::string second_opt = bomb_it == nullptr ? _( "Put a bomb to car" ) : bomb_it->tname();
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "turn_on", _( "Turn on" ), true },
+            { 1, bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iuse::radiocar", title, options, true ) ) {
+            choice = *chosen;
+        }
+    } else {
+        choice = uilist( title, { _( "Turn on" ), second_opt } );
+    }
+    if( choice < 0 ) {
+        return std::nullopt;
+    }
+
+    if( choice == 0 ) { //Turn car ON
+        if( !it->ammo_sufficient( p ) ) {
+            p->add_msg_if_player( _( "The RC car's batteries seem to be dead." ) );
+            return std::nullopt;
+        }
+
+        if( !it->activation_success() ) {
+            p->add_msg_if_player( m_bad, _( "Your %s fails to react when you try to turn it on." ),
+                                  it->tname() );
+            return std::nullopt;
+        }
+
+        it->convert( itype_radio_car_on, p ).active = true;
+
+        p->add_msg_if_player(
+            _( "You turned on your RC car; now place it on the ground, and use your radio control to play." ) );
+
+        return 0;
+    }
+
+    if( choice == 1 ) {
+
+        if( bomb_it == nullptr ) { //arming car with bomb
+
+            avatar *you = p->as_avatar();
+            item_location loc;
+            if( you != nullptr ) {
+                loc = game_menus::inv::titled_filter_menu( []( const item & it ) {
+                    return it.has_flag( flag_RADIOCARITEM );
+                }, *you, _( "Arm what?" ) );
+            }
+            if( !loc ) {
+                p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
+                return 0;
+            }
+            item &put = *loc;
+
+            if( put.has_flag( flag_RADIOCARITEM ) && ( put.volume() <= 1250_ml ||
+                    ( put.weight() <= 2_kilogram ) ) ) {
+                p->mod_moves( -to_moves<int>( 3_seconds ) );
+                p->add_msg_if_player( _( "You armed your RC car with %s." ),
+                                      put.tname() );
+                it->put_in( p->i_rem( &put ), pocket_type::CONTAINER );
+            } else if( !put.has_flag( flag_RADIOCARITEM ) ) {
+                p->add_msg_if_player( _( "You want to arm your RC car with %s?  But how?" ),
+                                      put.tname() );
+            } else {
+                p->add_msg_if_player( _( "Your %s is too heavy or bulky for this RC car." ),
+                                      put.tname() );
+            }
+        } else { // Disarm the car
+            p->mod_moves( -to_moves<int>( 2_seconds ) );
+
+            p->inv->assign_empty_invlet( *bomb_it, *p, true ); // force getting an invlet.
+            p->i_add( *bomb_it );
+            it->remove_item( *bomb_it );
+
+            p->add_msg_if_player( _( "You disarmed your RC car." ) );
+        }
+    }
+
+    return 1;
+}
+
+static void sendRadioSignal( Character &p, const flag_id &signal )
+{
+    map &here = get_map();
+    const character_action_guard lifetime( p );
+    std::vector<item_location> receivers;
+    for( const tripoint_bub_ms &point : here.points_in_radius( p.pos_bub(), MAX_VIEW_DISTANCE ) ) {
+        for( item &it : here.i_at( point ) ) {
+            if( ( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) ||
+            ( !it.empty_container() && it.get_item_with( [&signal]( const item & inside ) {
+            return inside.has_flag( signal );
+            } ) ) ) {
+                receivers.emplace_back( map_cursor( point ), &it );
+            }
+        }
+    }
+    // A receiver can transform, explode, or remove another receiver. Resolve
+    // the initial signal recipients individually rather than retaining map
+    // stack iterators across their native/Lua callbacks.
+    for( item_location &location : receivers ) {
+        if( !lifetime ) {
+            return;
+        }
+        if( !location ) {
+            continue;
+        }
+        const tripoint_bub_ms point = location.pos_bub( here );
+        item &it = *location;
+        if( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) {
+            sounds::sound( p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true, "misc", "beep" );
+            if( it.has_flag( flag_RADIO_INVOKE_PROC ) ) {
+                const auto methods = it.type->use_methods;
+                const auto transform = methods.find( "transform" );
+                if( transform != methods.end() ) {
+                    transform->second.call( &p, it, point );
+                } else if( !methods.empty() ) {
+                    methods.begin()->second.call( &p, it, point );
+                }
+                if( !lifetime ) {
+                    return;
+                }
+                if( location ) {
+                    here.update_lum( location, true );
+                }
+            }
+        } else if( !it.empty_container() ) {
+            item *inside = it.get_item_with( [&signal]( const item & candidate ) {
+                return candidate.has_flag( signal );
+            } );
+            if( inside ) {
+                item_location child( location, inside );
+                sounds::sound( p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true, "misc", "beep" );
+                if( inside->has_flag( flag_RADIO_INVOKE_PROC ) ) {
+                    inside->type->invoke( &p, *inside, point );
+                    if( !lifetime ) {
+                        return;
+                    }
+                    if( child ) {
+                        here.update_lum( child, true );
+                    }
+                }
+            }
+        }
+    }
+}
+
+std::optional<int> iuse::radiocontrol_tick( Character *p, item *it, const tripoint_bub_ms & )
+{
+    // A dropped controller has no operator; it must never alter the host avatar.
+    if( !p ) {
+        it->active = false;
+        return 0;
+    }
+    const bool connected = radio_car_uses_controller( *p, get_map(), *it );
+    if( !connected || !has_radio_car_control( *p, get_map() ) ) {
+        it->active = false;
+        if( connected ) {
+            disconnect_radio_car( *p );
+        }
+    }
+    return 0;
+}
+
+int iuse::query_radiocontrol( const item &controller )
+{
+    const char *car_action = nullptr;
+
+    if( !controller.active ) {
+        car_action = _( "Take control of RC car" );
+    } else {
+        car_action = _( "Stop controlling RC car" );
+    }
+
+    const std::string title = _( "What to do with the radio control?" );
+    const std::vector<std::string> rc_opts = {
+        car_action,
+        _( "Press red button" ), _( "Press blue button" ), _( "Press green button" )
+    };
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, controller.active ? "stop_car" : "control_car", rc_opts[0], true },
+            { 1, "red_button", rc_opts[1], true },
+            { 2, "blue_button", rc_opts[2], true },
+            { 3, "green_button", rc_opts[3], true },
+        };
+        return ccb::core::try_headless_choose(
+                   "iuse::radiocontrol", title, options, true ).value_or( UILIST_CANCEL );
+    }
+    return uilist( title, rc_opts );
+
+}
+
+std::optional<int> iuse::radiocontrol( Character *p, item *it, const tripoint_bub_ms & )
+{
+    return radiocontrol_action( p, it, query_radiocontrol( *it ) );
+}
+
+std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice )
+{
+    if( !p || !it || choice < -1 || choice > 3 ) {
+        return std::nullopt;
+    }
+    const character_action_guard lifetime( *p );
+    if( !lifetime || !it->activation_success() ) {
+        add_msg( m_bad, _( "Your action on the %s seems to have no effect." ), it->tname() );
+        return std::nullopt;
+    }
+
+    const bool carried = p->has_item( *it );
+    const item_location source = carried ? item_location( *p, it ) : item_location();
+    map &here = get_map();
+    if( choice < 0 ) {
+        return 0;
+    } else if( choice == 0 ) {
+        if( it->active ) {
+            it->active = false;
+            if( radio_car_uses_controller( *p, here, *it ) ) {
+                disconnect_radio_car( *p );
+            }
+        } else if( connect_radio_car( *p, here, *it ) ) {
+            p->add_msg_if_player( m_good, _( "You take control of the RC car." ) );
+            it->active = true;
+        } else {
+            p->add_msg_if_player( _( "No active RC cars on ground and in range." ) );
+            return 1;
+        }
+    } else {
+        const flag_id signal( "RADIOSIGNAL_" + std::to_string( choice ) );
+
+        if( p->cache_has_item_with( flag_BOMB, [&p, &signal]( const item & it ) {
+        if( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) {
+                p->add_msg_if_player( m_warning,
+                                      _( "The %s in your inventory would explode on this signal.  Place it down before sending the signal." ),
+                                      it.display_name() );
+                return true;
+            }
+            return false;
+        } ) ) {
+            return std::nullopt;
+        }
+
+        if( p->cache_has_item_with( flag_RADIO_CONTAINER, [&p, &signal]( const item & it ) {
+        const item *rad_cont = it.get_item_with( [&signal]( const item & c ) {
+            return c.has_flag( flag_BOMB ) && c.has_flag( signal );
+            } );
+            if( rad_cont != nullptr ) {
+                p->add_msg_if_player( m_warning,
+                                      _( "The %1$s in your %2$s would explode on this signal.  Place it down before sending the signal." ),
+                                      rad_cont->display_name(), it.display_name() );
+                return true;
+            }
+            return false;
+        } ) ) {
+            return std::nullopt;
+        }
+
+        p->add_msg_if_player( _( "Click." ) );
+        sendRadioSignal( *p, signal );
+        if( !lifetime ) {
+            return std::nullopt;
+        }
+        p->mod_moves( -to_moves<int>( 2_seconds ) );
+        if( carried && !source ) {
+            return 0; // The signal destroyed its controller; do not bill a stale pointer.
+        }
+    }
+
+    return 1;
+}
+
+std::optional<int> iuse::remoteveh_tick( Character *p, item *it, const tripoint_bub_ms & )
+{
+    map &here = get_map();
+
+    vehicle *remote = p ? get_remote_vehicle( *p, here ) : nullptr;
+    bool stop = false;
+    if( !it->ammo_sufficient( p ) ) {
+        if( p != nullptr ) {
+            p->add_msg_if_player( m_bad, _( "The remote control's battery goes dead." ) );
+        }
+        stop = true;
+
+    } else if( remote == nullptr ) {
+        if( p != nullptr ) {
+            p->add_msg_if_player( _( "Lost contact with the vehicle." ) );
+        }
+        stop = true;
+
+    } else if( remote->fuel_left( here, itype_battery ) == 0 ) {
+        if( p != nullptr ) {
+            p->add_msg_if_player( m_bad, _( "The vehicle's battery died." ) );
+        }
+        stop = true;
+    }
+    if( stop ) {
+        it->active = false;
+        if( p ) {
+            set_remote_vehicle( *p, here, nullptr );
+        }
+    }
+
+    return 0;
+}
+
+std::optional<int> iuse::remoteveh( Character *p, item *it, const tripoint_bub_ms & )
+{
+    item_activation_choices choices;
+    if( !p || !query_remote_vehicle_choices( *p, *it, choices ) ) {
+        return std::nullopt;
+    }
+    return begin_remote_vehicle_access( *p, *it, choices );
+}
+

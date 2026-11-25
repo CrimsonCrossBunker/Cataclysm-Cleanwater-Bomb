@@ -1,0 +1,660 @@
+#include "iuse_actor.h"
+
+#include <cstdint>
+
+#include "item_activation.h"
+#include "item_source.h"
+#include "inventory_ui.h"
+
+#include <color.h>
+#include <iuse.h>
+#include <ret_val.h>
+#include <translation.h>
+#include <units.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "avatar.h" // IWYU pragma: keep
+#include "bionics.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "charcoal_kiln.h"
+#include "smoking_rack.h"
+#include "repair_activity.h"
+#include "character_id.h"
+#include "clothing_mod.h"
+#include "clzones.h"
+#include "condition.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "dialogue_helpers.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enum_conversions.h"
+#include "enums.h"
+#include "explosion.h"
+#include "explosion_light.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_inventory.h"
+#include "generic_factory.h"
+#include "hsv_color.h"
+#include "iexamine.h"
+#include "item.h"
+#include "item_healing.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "itype.h"
+#include "localized_comparator.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "north_america.h"
+#include "mp_gamestate.h"
+#include "mp_client_conn.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "material.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h"
+#include "projectile.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "translations.h"
+#include "trap.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_appliance.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "vfx_emit.h"
+#include "visitable.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+static const skill_id skill_fabrication( "fabrication" );
+
+
+void salvage_actor::load( const JsonObject &obj, const std::string & )
+{
+    optional( obj, false, "cost", cost );
+    optional( obj, false, "moves_per_part", moves_per_part, 25 );
+}
+
+std::unique_ptr<iuse_actor> salvage_actor::clone() const
+{
+    return std::make_unique<salvage_actor>( *this );
+}
+
+bool salvage_actor::valid_activation_choices( const item_activation_choices &choices ) const
+{
+    return !choices.lumber && ( choices.salvage.has_value() != !choices.salvage_batch.empty() ) &&
+           !choices.timer_seconds && !choices.radio &&
+           choices.remote_vehicle_action.empty() && !choices.remote_vehicle_uid &&
+           !choices.fire_target && !choices.fire_tinder;
+}
+
+bool salvage_actor::query_salvage_choices( Character &who, const item &tool,
+        item_activation_choices &choices ) const
+{
+    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    choices = {};
+    const character_action_guard lifetime( who );
+    map &here = get_map();
+    const auto context = here.get_context_reference();
+    item_location selected = game_menus::inv::salvage( who, this );
+    if( !lifetime || !context || !selected || selected.get_item() == &tool ) {
+        return false;
+    }
+    return confirm_salvage_choices( who, tool, { selected }, false, choices );
+}
+
+bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
+        const std::vector<item_location> &targets, bool bulk, item_activation_choices &choices ) const
+{
+    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    choices = {};
+    if( targets.empty() || ( !bulk && targets.size() != 1 ) ) {
+        return false;
+    }
+    const character_action_guard lifetime( who );
+    map &here = get_map();
+    const auto context = here.get_context_reference();
+    std::vector<salvage_selection> selected;
+    bool theft = false;
+    for( const item_location &target : targets ) {
+        if( !target || target.get_item() == &tool ||
+            !valid_to_cut_up( &who, *target ) || !lifetime || !context || !target ) {
+            return false;
+        }
+        salvage_selection entry;
+        entry.target = capture_item_source( who, target );
+        entry.type = target->typeId();
+        entry.allow_equipped = who.is_worn( *target ) || who.is_wielding( *target );
+        entry.allow_theft = !target->is_owned_by( who, true );
+        theft = theft || entry.allow_theft;
+        selected.push_back( entry );
+    }
+    if( theft ) {
+        const std::string prompt_msg =
+            _( "Cutting these items may anger the people who own them, continue?" );
+        const std::optional<bool> ans = who.is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iuse_actor::salvage_theft", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !who.query_yn( prompt_msg ) ) {
+            return false;
+        }
+    }
+    if( !lifetime || !context ) {
+        return false;
+    }
+    for( size_t i = 0; i < targets.size(); ++i ) {
+        if( !targets[i] || targets[i]->typeId() != selected[i].type ||
+            resolve_item_source( who, here, selected[i].target ) != targets[i] ) {
+            return false;
+        }
+    }
+    if( bulk ) {
+        choices.salvage_batch = std::move( selected );
+    } else {
+        choices.salvage = selected.front();
+    }
+    return true;
+}
+
+std::optional<int> salvage_actor::use( Character *p, item &cutter, map *here,
+                                       const tripoint_bub_ms &position ) const
+{
+    if( !p || !p->is_avatar() || !here ) {
+        return std::nullopt;
+    }
+    const auto source = cutter.get_safe_reference();
+    item_activation_choices choices;
+    if( !query_salvage_choices( *p, cutter, choices ) || !source ) {
+        return std::nullopt;
+    }
+    return use_with_choices( p, cutter, here, position, choices );
+}
+
+std::optional<int> salvage_actor::use_with_choices( Character *p, item &cutter, map *here,
+        const tripoint_bub_ms &, const item_activation_choices &choices ) const
+{
+    if( !p || !here || !valid_activation_choices( choices ) ) {
+        return std::nullopt;
+    }
+    if( !choices.salvage_batch.empty() ) {
+        if( p->activity || !p->has_morale_to_craft() ||
+            choices.salvage_batch.size() > here->i_at( p->pos_bub() ).size() ) {
+            return std::nullopt;
+        }
+        const item_location source = locate_cutting_tool( *p, cutter );
+        if( !source || !source.held_by( *p ) ) {
+            return std::nullopt;
+        }
+        std::set<int64_t> selected_ids;
+        for( const salvage_selection &entry : choices.salvage_batch ) {
+            // The native batch menu selects only top-level items on the work tile.
+            if( entry.target.kind != "map" || entry.target.path.size() != 1 ||
+                entry.target.position != p->pos_abs() ||
+                !selected_ids.insert( entry.target.path.front() ).second ) {
+                return std::nullopt;
+            }
+            const item_location target = resolve_item_source( *p, *here, entry.target, 0 );
+            if( !target || target->typeId() != entry.type || !valid_to_cut_up( nullptr, *target ) ||
+                ( !entry.allow_theft && !target->is_owned_by( *p, true ) ) ) {
+                return std::nullopt;
+            }
+        }
+        p->assign_activity( longsalvage_activity_actor( *p, source, choices.salvage_batch ) );
+        // Starting a queue does not use the cutter. Each committed cut pays once.
+        return 0;
+    }
+    const salvage_selection &selection = *choices.salvage;
+    item_location selected = resolve_item_source( *p, *here, selection.target );
+    if( !selected || selected->typeId() != selection.type || selected.get_item() == &cutter ||
+        !valid_to_cut_up( nullptr, *selected ) ||
+        ( !selection.allow_equipped && ( p->is_worn( *selected ) || p->is_wielding( *selected ) ) ) ||
+        ( !selection.allow_theft && !selected->is_owned_by( *p, true ) ) ) {
+        return std::nullopt;
+    }
+    const character_action_guard lifetime( *p );
+    const auto context = here->get_context_reference();
+    const auto tool = cutter.get_safe_reference();
+    if( !selected->is_owned_by( *p, true ) && selected->get_owner() ) {
+        g->on_witness_theft( *selected, *p );
+    }
+    if( !lifetime || !context || !tool || !selected ||
+        resolve_item_source( *p, *here, selection.target ) != selected ||
+        selected->typeId() != selection.type ) {
+        return std::nullopt;
+    }
+    return try_to_cut_up( *p, cutter, selected, true );
+}
+
+std::optional<int> salvage_actor::try_to_cut_up( Character &p, item &cutter,
+        item_location &cut, bool confirmed ) const
+{
+    const character_action_guard lifetime( p );
+    const auto source = cutter.get_safe_reference();
+    if( !cut || !valid_to_cut_up( confirmed ? nullptr : &p, *cut ) || !lifetime || !source || !cut ) {
+        return std::nullopt;
+    }
+    if( &cutter == cut.get_item() ) {
+        p.add_msg_if_player( m_info, _( "You can not cut the %s with itself." ), cutter.tname() );
+        return std::nullopt;
+    }
+    const int charges = cost >= 0 ? cost : 1;
+    return cut_up( p, cutter, cut ) ? std::make_optional( charges ) : std::nullopt;
+}
+
+// Helper to visit instances of all the sub-materials of an item.
+static void visit_salvage_products( const item &it,
+                                    const std::function<void( const item & )> &func )
+{
+    for( const auto &material : it.made_of() ) {
+        if( const std::optional<itype_id> id = material.first->salvaged_into() ) {
+            item exemplar( *id );
+            func( exemplar );
+        }
+    }
+}
+
+static units::mass proportional_weight( const item &it, int material_portions )
+{
+    int total_portions = std::max( 1, it.type->mat_portion_total );
+    return it.weight() * material_portions / total_portions;
+}
+
+// Helper to determine if there's enough of any material to even produce a result when cut up.
+static bool can_produce_results( const item &it )
+{
+    for( const std::pair<const material_id, int> &mat : it.made_of() ) {
+        if( const std::optional<itype_id> mat_id = mat.first->salvaged_into() ) {
+            item material( *mat_id );
+            if( material.count_by_charges() ) {
+                material.charges = 1;
+            }
+            if( material.weight() <= proportional_weight( it, mat.second ) ) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+int salvage_actor::time_to_cut_up( const item &it ) const
+{
+    units::mass total_material_weight;
+    int num_materials = 0;
+    visit_salvage_products( it, [&total_material_weight, &num_materials]( const item & exemplar ) {
+        total_material_weight += exemplar.weight();
+        num_materials += 1;
+    } );
+    if( num_materials == 0 ) {
+        return 0;
+    }
+    units::mass average_material_weight = total_material_weight / num_materials;
+    int count = it.weight() / average_material_weight;
+    return moves_per_part * count;
+}
+
+// If p is a nullptr, it does not print messages or query for confirmation
+// it here is the item that is a candidate for being cut up.
+bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) const
+{
+    // There must be some historical significance to these items.
+    if( !it.is_salvageable() ) {
+        if( p ) {
+            add_msg( m_info, _( "Can't salvage anything from %s." ), it.tname() );
+        }
+        if( it.is_disassemblable() ) {
+            if( p ) {
+                add_msg( m_info, _( "Try disassembling the %s instead." ), it.tname() );
+            }
+        }
+        return false;
+    }
+
+    if( !it.empty() ) {
+        if( p ) {
+            add_msg( m_info, _( "Please empty the %s before cutting it up." ), it.tname() );
+        }
+        return false;
+    }
+    if( !can_produce_results( it ) ) {
+        if( p ) {
+            add_msg( m_info, _( "The %s is too small to salvage material from." ), it.tname() );
+        }
+        return false;
+    }
+    if( p ) {
+        // Softer warnings at the end so we don't ask permission and then tell them no.
+        if( &it == p->get_wielded_item().get_item() ) {
+            const std::string prompt_msg = _( "You are wielding that, are you sure?" );
+            if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iuse_actor::salvage_wielded", prompt_msg ) ) {
+                return *ans;
+            }
+            return query_yn( prompt_msg );
+        } else if( p->is_worn( it ) ) {
+            const std::string prompt_msg = _( "You're wearing that, are you sure?" );
+            if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iuse_actor::salvage_worn", prompt_msg ) ) {
+                return *ans;
+            }
+            return query_yn( prompt_msg );
+        }
+    }
+
+    return true;
+}
+
+// Find a recipe that can be used to craft item x. Searches craft and uncraft recipes
+// Used only by salvage_actor::cut_up
+static std::optional<recipe> find_uncraft_recipe( const item &x )
+{
+    auto is_valid_uncraft = [&x]( const recipe & curr ) -> bool {
+        return !( curr.obsolete || curr.result() != x.typeId()
+                  || curr.makes_amount() > 1 || curr.is_null() );
+    };
+
+    // Check uncraft first, then crafting recipes if none was found
+    recipe uncraft = recipe_dictionary::get_uncraft( x.typeId() );
+    if( is_valid_uncraft( uncraft ) ) {
+        return uncraft;
+    }
+
+    auto iter = std::find_if( recipe_dict.begin(), recipe_dict.end(),
+    [&]( const std::pair<const recipe_id, recipe> &curr ) {
+        return is_valid_uncraft( curr.second );
+    } );
+    if( iter != recipe_dict.end() ) {
+        return iter->second;
+    }
+    return std::nullopt;
+}
+
+std::map<itype_id, int> salvage_actor::salvage_results( item_location cut, double efficiency )
+{
+    if( efficiency > 1.0 ) {
+        debugmsg( "Salvaging for more materials than exists in item.  Salvage eff %f%% item %s",
+                  efficiency * 100.0, cut.get_item()->tname() );
+    }
+
+    std::map<itype_id, int> salvage;
+    std::map<material_id, units::mass> mat_to_weight;
+    std::set<material_id> mat_set;
+    for( const std::pair<const material_id, int> &mat : cut.get_item()->made_of() ) {
+        mat_set.insert( mat.first );
+    }
+
+
+    auto distribute_uniformly = [&mat_to_weight]( const item & x, float num_adjusted ) -> void {
+for( const auto &type : x.made_of() )
+    {
+        mat_to_weight[type.first] += proportional_weight( x, type.second ) * num_adjusted;
+        }
+    };
+
+    // efficiency is decreased every time the ingredients of a recipe have more mass than the output
+    // num_adjusted represents the number of items and efficiency in one value
+    std::function<void( item, float )> cut_up_component =
+        [&salvage, &mat_set, &distribute_uniformly, &cut_up_component]
+    ( const item & curr, float num_adjusted ) -> void {
+
+        // If it is one of the basic components, add it into the list
+        if( curr.type->is_basic_component() )
+    {
+        int num_actual = static_cast<int>( num_adjusted );
+            salvage[curr.typeId()] += num_actual;
+            return;
+        }
+
+        // Discard invalid component
+        // Non-salvageable items are discarded even if made of appropriate material
+        if( !curr.made_of_any( mat_set ) || !curr.is_salvageable() )
+    {
+        return;
+    }
+
+    // Items count by charges are not always smaller than base materials
+    // Necessary for e.g. bones -> bone splinters
+    if( curr.count_by_charges() )
+    {
+        distribute_uniformly( curr, num_adjusted );
+            return;
+        }
+
+        // All intact components are also cut up and destroyed
+        if( !curr.components.empty() )
+    {
+        for( const item_components::type_vector_pair &tvp : curr.components ) {
+                for( const item &iter : tvp.second ) {
+                    cut_up_component( iter, num_adjusted );
+                }
+            }
+            return;
+        }
+
+        // Try to find an available recipe and "restore" its components
+        std::optional<recipe> uncraft = find_uncraft_recipe( curr );
+        if( uncraft )
+    {
+        const requirement_data requirements = uncraft->simple_requirements();
+
+            units::mass ingredient_weight = 0_gram;
+            for( const auto &altercomps : requirements.get_components() ) {
+                if( !altercomps.empty() && altercomps.front().type ) {
+                    ingredient_weight += altercomps.front().type->weight * altercomps.front().count;
+                }
+            }
+            // We decrease efficiency so on avg no more mass is salvaged than the original item weighed
+            num_adjusted *= std::min( 1.0f, static_cast<float>( curr.weight().value() )
+                                      / static_cast<float>( ingredient_weight.value() ) );
+
+            // Find default components set from recipe
+            for( const auto &altercomps : requirements.get_components() ) {
+                const item_comp &comp = altercomps.front();
+                item next = item( comp.type, calendar::turn );
+                if( next.count_by_charges() ) {
+                    next.charges = 1;
+                }
+                cut_up_component( next, num_adjusted * comp.count );
+            }
+        } else
+        {
+            // No recipe was found so we guess and distribute the weight uniformly.
+            // This is imprecise but it can't be exploited as no recipe exists for the item
+            distribute_uniformly( curr, num_adjusted );
+        }
+    };
+
+    // Decompose the item into irreducible parts
+    cut_up_component( *cut.get_item(), efficiency );
+
+    // Add the uniformly distributed mass to the relevant salvage items
+    for( const auto &iter : mat_to_weight ) {
+        if( const std::optional<itype_id> id = iter.first->salvaged_into() ) {
+            salvage[*id] += iter.second / id->obj().weight;
+        }
+    }
+
+    return salvage;
+}
+
+bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) const
+{
+    map &here = get_map();
+    const character_action_guard lifetime( p );
+    const auto context = here.get_context_reference();
+    const auto tool = cutter.get_safe_reference();
+    const itype_id cutter_type = cutter.typeId();
+    const auto origin = p.pos_abs();
+    const uint64_t generation = p.activity.identity_generation();
+    const item_source source = capture_item_source( p, cut );
+    if( resolve_item_source( p, here, source ) != cut ) {
+        return false;
+    }
+    item original( *cut );
+    const auto unchanged = [&]() {
+        return lifetime && context && tool && cutter.typeId() == cutter_type && !cutter.is_broken() &&
+               cutter.ammo_sufficient( &p, "salvage" ) && p.pos_abs() == origin &&
+               p.activity.identity_generation() == generation && cut &&
+               resolve_item_source( p, here, source ) == cut && cut->count() == original.count() &&
+               cut->stacks_with( original, true, false, false, 0, 999, true );
+    };
+
+    // Retain native loss rolls and practice order. A practice hook may replace
+    // the source or operator; it must not redirect the subsequent destruction.
+    float efficiency = 1.0;
+    const int entropy_threshold = std::max( 0,
+                                            5 - static_cast<int>( round( p.get_skill_level( skill_fabrication ) ) ) );
+    if( rng( 1, 10 ) <= entropy_threshold ) {
+        efficiency *= 0.9;
+    }
+    if( dice( 3, 4 ) > p.get_dex() ) {
+        efficiency *= 0.95;
+    }
+    efficiency *= std::pow( 0.8, original.damage_level() );
+    p.practice( skill_fabrication, rng( 0, 5 ), 1 );
+    if( !unchanged() ) {
+        return false;
+    }
+    const std::map<itype_id, int> salvage = salvage_results( cut, efficiency );
+    const item_location::type cut_type = cut.where();
+    const tripoint_bub_ms position = cut.pos_bub( here );
+    const bool filthy = original.is_filthy();
+    const int part_cost = moves_per_part;
+    p.add_msg_if_player( m_info, _( "You try to salvage materials from the %s." ), original.tname() );
+
+    // Commit the complete yield before acquisition/drop callbacks. Each staged
+    // item is a real world item, so interruption leaves the unhandled remainder
+    // beside the source rather than destroying it or generating it twice.
+    std::vector<item_location> products;
+    for( const auto &[type, count] : salvage ) {
+        item result( type, calendar::turn );
+        int amount = count;
+        if( amount <= 0 ) {
+            p.add_msg_if_player( m_bad, _( "Could not salvage a %s." ), result.display_name() );
+            continue;
+        }
+        p.mod_moves( -part_cost );
+        if( result.count_by_charges() ) {
+            result.charges = amount;
+            amount = 1;
+        }
+        p.add_msg_if_player( m_good, n_gettext( "Salvaged %1$i %2$s.", "Salvaged %1$i %2$s.", amount ),
+                             amount, result.display_name( amount ) );
+        if( filthy ) {
+            result.set_flag( flag_FILTHY );
+        }
+        for( int i = 0; i < amount; ++i ) {
+            item &placed = here.add_item_unprocessed( position, result );
+            if( !placed.is_null() ) {
+                products.emplace_back( map_cursor( position ), &placed );
+            }
+        }
+    }
+    // Wielded-item removal emits an event after clearing the original slot.
+    // The committed products must already survive such an interruption.
+    cut.remove_item();
+    if( !lifetime || !context ) {
+        return true;
+    }
+    remove_ammo( original, p );
+    if( !lifetime || !context ) {
+        return true;
+    }
+    p.calc_encumbrance();
+    for( item_location &product : products ) {
+        if( !lifetime || !context || p.pos_abs() != origin ||
+            p.activity.identity_generation() != generation ) {
+            break;
+        }
+        if( !product || product.where() != item_location::type::map ||
+            product.pos_bub( here ) != position ) {
+            continue;
+        }
+        if( cut_type == item_location::type::character &&
+            !product->made_of( phase_id::LIQUID ) && p.can_pickWeight( *product, false ) &&
+            p.can_pickVolume( *product ) && ( product->is_gun() || !product->is_irremovable() ) ) {
+            p.transfer_item_to_inventory( product, item( *product ) );
+            if( !lifetime || !context || p.pos_abs() != origin ||
+                p.activity.identity_generation() != generation ) {
+                break;
+            }
+            if( !product ) {
+                continue;
+            }
+        }
+        if( cut_type != item_location::type::character ) {
+            if( const auto cargo = here.veh_at( position ).cargo(); cargo && !product->is_bucket_nonempty() ) {
+                if( cargo->vehicle().add_item( here, cargo->part(), *product ) ) {
+                    product.remove_item();
+                    continue;
+                }
+            }
+        }
+        // This also invokes native drop actions, settling only the actual
+        // quantity handled. A full tile keeps the staged remainder intact.
+        here.transfer_item_or_charges( position, product, item( *product ), p );
+    }
+    return true;
+}
+

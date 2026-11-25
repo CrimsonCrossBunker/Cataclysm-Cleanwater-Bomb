@@ -1,0 +1,624 @@
+#include "iuse_actor.h"
+
+#include <cstdint>
+
+#include "item_activation.h"
+#include "item_source.h"
+#include "inventory_ui.h"
+
+#include <color.h>
+#include <iuse.h>
+#include <ret_val.h>
+#include <translation.h>
+#include <units.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "avatar.h" // IWYU pragma: keep
+#include "bionics.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "charcoal_kiln.h"
+#include "smoking_rack.h"
+#include "repair_activity.h"
+#include "character_id.h"
+#include "clothing_mod.h"
+#include "clzones.h"
+#include "condition.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "dialogue_helpers.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enum_conversions.h"
+#include "enums.h"
+#include "explosion.h"
+#include "explosion_light.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_inventory.h"
+#include "generic_factory.h"
+#include "hsv_color.h"
+#include "iexamine.h"
+#include "item.h"
+#include "item_healing.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "itype.h"
+#include "localized_comparator.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "north_america.h"
+#include "mp_gamestate.h"
+#include "mp_client_conn.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "material.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h"
+#include "projectile.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "translations.h"
+#include "trap.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_appliance.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "vfx_emit.h"
+#include "visitable.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+static const itype_id itype_brazier( "brazier" );
+static const skill_id skill_survival( "survival" );
+static const trap_str_id tr_firewood_source( "tr_firewood_source" );
+static const zone_type_id zone_type_SOURCE_FIREWOOD( "SOURCE_FIREWOOD" );
+
+
+void firestarter_actor::load( const JsonObject &obj, const std::string & )
+{
+    optional( obj, false, "moves", moves_cost_fast, 100 );
+    optional( obj, false, "moves_slow", moves_cost_slow, 1000 );
+    optional( obj, false, "need_sunlight", need_sunlight, false );
+    optional( obj, false, "qualities_needed", qualities_needed );
+}
+
+std::unique_ptr<iuse_actor> firestarter_actor::clone() const
+{
+    return std::make_unique<firestarter_actor>( *this );
+}
+
+firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character &p,
+        map *here, tripoint_bub_ms &pos, bool preview, bool confirmed )
+{
+    if( here != &reality_bubble() ) { // Unless 'choose_adjacent' gets map aware.
+        debugmsg( "Usage outside reality bubble is not supported" );
+        return start_type::NONE;
+    }
+
+    if( confirmed && pos == p.pos_bub( *here ) ) {
+        return start_type::NONE;
+    }
+    // checks for fuel are handled by use and the activity, not here
+    if( pos == p.pos_bub( *here ) ) {
+        if( const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent( _( "Light where?" ) ) ) {
+            pos = *pnt_;
+        } else {
+            return start_type::NONE;
+        }
+    }
+    if( pos == p.pos_bub( *here ) ) {
+        p.add_msg_if_player( m_info, _( "You would set yourself on fire." ) );
+        p.add_msg_if_player( _( "But you're already smokin' hot." ) );
+        return start_type::NONE;
+    }
+
+    if( !here->inbounds( pos ) || pos.z() != p.posz() || rl_dist( p.pos_bub( *here ), pos ) != 1 ) {
+        return start_type::NONE;
+    }
+    const furn_id &f_id = here->furn( pos );
+    const bool is_smoking_rack = smoking_rack::is_idle( f_id );
+    const bool is_kiln = charcoal_kiln::is_idle( f_id );
+
+    if( is_smoking_rack ) {
+        return preview || smoking_rack::prepare( p, *here, pos, true ) == smoking_rack::preparation::ready ?
+               start_type::SMOKER : start_type::NONE;
+    } else if( is_kiln ) {
+        return preview || charcoal_kiln::prepare( p, *here, pos ) ? start_type::KILN : start_type::NONE;
+    }
+
+    if( here->get_field( pos, fd_fire ) ) {
+        // check if there's already a fire
+        p.add_msg_if_player( m_info, _( "There is already a fire." ) );
+        return start_type::NONE;
+    }
+    // check if there's a fire fuel source spot
+    bool target_is_firewood = false;
+    if( here->tr_at( pos ).id == tr_firewood_source ) {
+        target_is_firewood = true;
+    } else {
+        zone_manager &mgr = zone_manager::get_manager();
+        auto zones = mgr.get_zones( zone_type_SOURCE_FIREWOOD, here->get_abs( pos ) );
+        if( !zones.empty() ) {
+            target_is_firewood = true;
+        }
+    }
+    if( target_is_firewood && !confirmed ) {
+        const std::string prompt_msg = _( "Do you really want to burn your firewood source?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse_actor::firestarter_firewood", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            return start_type::NONE;
+        }
+    }
+    // Don't check if we're setting a fire on top of a fireplace
+    if( !confirmed && !here->has_flag_furn( "FIRE_CONTAINER", pos ) ) {
+        // Check for an adjacent fire container
+        for( const tripoint_bub_ms &query : here->points_in_radius( pos, 1 ) ) {
+            // Skip the position we're trying to light on fire
+            if( query == pos ) {
+                continue;
+            }
+            // Skip positions we've never seen
+            if( p.is_avatar() && !p.as_avatar()->has_memory_at( here->get_abs( query ) ) ) {
+                continue;
+            }
+            if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
+                const std::string prompt_msg =
+                    _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." );
+                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iuse_actor::firestarter_adjacent_container", prompt_msg );
+                if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+                    return start_type::NONE;
+                } else {
+                    // Don't ask multiple times if they say no and there are multiple fireplaces
+                    break;
+                }
+            }
+        }
+    }
+    // Check for a brazier.
+    bool has_unactivated_brazier = false;
+    for( const item &i : here->i_at( pos ) ) {
+        if( i.typeId() == itype_brazier ) {
+            has_unactivated_brazier = true;
+        }
+    }
+    if( !confirmed && has_unactivated_brazier ) {
+        const std::string prompt_msg =
+            _( "There's a brazier there but you haven't set it up to contain the fire.  Continue?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iuse_actor::firestarter_unactivated_brazier", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            return start_type::NONE;
+        }
+    }
+
+    return start_type::FIRE;
+}
+
+bool firestarter_actor::resolve_firestarter_use( Character *p, map *here,
+        const tripoint_bub_ms &pos, start_type st )
+{
+    if( !p || !here ) {
+        return false;
+    }
+    const character_action_guard lifetime( *p );
+    const auto context = here->get_context_reference();
+    const bool started = firestarter_actor::resolve_start( p, here, pos, st );
+    if( started && lifetime && context ) {
+        if( !p->has_unfulfilled_pyromania() ) {
+            p->add_msg_if_player( _( "You successfully light a fire." ) );
+        } else {
+            if( one_in( 4 ) ) {
+                p->add_msg_if_player( m_mixed,
+                                      _( "You light a fire, but it isn't enough.  You need to light more." ) );
+            } else {
+                p->fulfill_pyromania_msg( _( "You happily light a fire." ), 5, 10, 6_hours, 4_hours );
+            }
+        }
+    }
+    return started;
+}
+
+bool firestarter_actor::resolve_start( Character *p, map *here,
+                                       const tripoint_bub_ms &pos, start_type type )
+{
+    switch( type ) {
+        case start_type::FIRE:
+            return here->add_field( pos, fd_fire, 1, 10_minutes, true, effect_source( p ) );
+        case start_type::SMOKER:
+            return smoking_rack::ignite( *p, *here, pos );
+        case start_type::KILN:
+            return charcoal_kiln::fire( *p, *here, pos );
+        case start_type::NONE:
+        default:
+            return false;
+    }
+}
+
+ret_val<void> firestarter_actor::can_use( const Character &p, const item &it,
+        map *here, const tripoint_bub_ms & ) const
+{
+    if( p.is_underwater() ) {
+        return ret_val<void>::make_failure( _( "You can't do that while underwater." ) );
+    }
+
+    if( !it.ammo_sufficient( &p ) ) {
+        return ret_val<void>::make_failure( _( "This tool doesn't have enough charges." ) );
+    }
+
+    if( need_sunlight && light_mod( here, p.pos_bub( *here ) ) <= 0.0f ) {
+        return ret_val<void>::make_failure( _( "You need direct sunlight to light a fire with this." ) );
+    }
+
+    if( qualities_needed.empty() ) {
+        return ret_val<void>::make_success();
+    }
+
+    std::map<quality_id, int> unmet_reqs;
+    temp_crafting_inventory inv;
+    inv.form_from_map( p.pos_bub( *here ), 1, &p, true );
+    for( const auto &quality : qualities_needed ) {
+        if( !p.has_quality( quality.first, quality.second ) &&
+            !inv.has_quality( quality.first, quality.second ) ) {
+            unmet_reqs.insert( quality );
+        }
+    }
+    if( unmet_reqs.empty() ) {
+        return ret_val<void>::make_success();
+    }
+    std::string unmet_reqs_string = enumerate_as_string( unmet_reqs.begin(), unmet_reqs.end(),
+    [&]( const std::pair<quality_id, int> &unmet_req ) {
+        return string_format( "%s %d", unmet_req.first.obj().name, unmet_req.second );
+    } );
+    return ret_val<void>::make_failure( n_gettext( "You need a tool with %s.",
+            "You need tools with %s.",
+            unmet_reqs.size() ), unmet_reqs_string );
+
+    return ret_val<void>::make_success();
+}
+
+float firestarter_actor::light_mod( map *here, const tripoint_bub_ms &pos ) const
+{
+    if( here != &reality_bubble() ) {
+        debugmsg( "not supported outside the reality bubble" );
+        return 0.0f;
+    }
+    if( !need_sunlight ) {
+        return 1.0f;
+    }
+    if( g->is_sheltered( pos ) ) {
+        return 0.0f;
+    }
+
+    if( incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::moderate ) {
+        return std::pow( g->natural_light_level( pos.z() ) / 80.0f, 8 );
+    }
+
+    return 0.0f;
+}
+
+int firestarter_actor::moves_cost_by_fuel( const tripoint_bub_ms &pos ) const
+{
+    map &here = get_map();
+    if( here.flammable_items_at( pos, 100 ) ) {
+        return moves_cost_fast;
+    }
+
+    if( here.flammable_items_at( pos, 10 ) ) {
+        return ( moves_cost_slow + moves_cost_fast ) / 2;
+    }
+
+    return moves_cost_slow;
+}
+
+bool firestarter_actor::valid_activation_choices( const item_activation_choices &choices ) const
+{
+    return choices.fire_target && !choices.lumber && choices.salvage_batch.empty() &&
+           !choices.salvage &&
+           !choices.timer_seconds && !choices.radio &&
+           choices.remote_vehicle_action.empty() && !choices.remote_vehicle_uid;
+}
+
+bool firestarter_actor::query_fire_choices( Character &who, const item &tool, map &here,
+        tripoint_bub_ms &position, item_activation_choices &choices ) const
+{
+    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    choices = {};
+    const character_action_guard lifetime( who );
+    const auto context = here.get_context_reference();
+    const auto origin = who.pos_abs();
+    const bool needs_tinder = tool.has_flag( flag_REQUIRES_TINDER );
+    if( !can_use( who, tool, &here, position ).success() ||
+        prep_firestarter_use( who, &here, position, true ) == start_type::NONE ||
+        !lifetime || !context || who.pos_abs() != origin ) {
+        return false;
+    }
+    choices.fire_target = tool_activity_target::capture( here, here.get_abs( position ) );
+    if( needs_tinder ) {
+        inventory_filter_preset preset( []( const item_location & loc ) {
+            return loc->has_flag( flag_TINDER );
+        } );
+        inventory_pick_selector selector( who, preset );
+        selector.add_nearby_items( pickup_range );
+        selector.add_character_items( who );
+        selector.set_title( _( "Select tinder to use for lighting a fire" ) );
+        const item_location tinder = selector.empty() ? item_location() : selector.execute();
+        if( !lifetime || !context || who.pos_abs() != origin || !tinder ||
+            !choices.fire_target->matches( here ) ) {
+            return false;
+        }
+        choices.fire_tinder = capture_item_source( who, tinder );
+    }
+    return true;
+}
+
+std::optional<int> firestarter_actor::use( Character *p, item &it, map *here,
+        const tripoint_bub_ms &spos ) const
+{
+    if( !p || !p->is_avatar() || !here ) {
+        return std::nullopt;
+    }
+    const auto source = it.get_safe_reference();
+    tripoint_bub_ms position = spos;
+    item_activation_choices choices;
+    if( !query_fire_choices( *p, it, *here, position, choices ) || !source ) {
+        return std::nullopt;
+    }
+    return use_with_choices( p, it, here, position, choices );
+}
+
+std::optional<int> firestarter_actor::use_with_choices( Character *p, item &it, map *here,
+        const tripoint_bub_ms &pos, const item_activation_choices &choices ) const
+{
+    return use_firestarter( p, it, here, pos, choices, item_location() );
+}
+
+std::optional<int> firestarter_actor::use_with_tool( Character &who, const item_location &tool,
+        map &here, const tripoint_bub_ms &pos, const item_activation_choices &choices ) const
+{
+    item_location source = tool;
+    return source ? use_firestarter( &who, *source, &here, pos, choices, source ) : std::nullopt;
+}
+
+std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, map *here,
+        const tripoint_bub_ms &pos, const item_activation_choices &choices,
+        const item_location &exact_tool ) const
+{
+    if( !p || !here || !valid_activation_choices( choices ) ||
+        choices.fire_target->position != here->get_abs( pos ) ||
+        !choices.fire_target->matches( *here ) ||
+        !can_use( *p, it, here, pos ).success() ) {
+        return std::nullopt;
+    }
+    item_location tinder;
+    if( it.has_flag( flag_REQUIRES_TINDER ) ) {
+        tinder = choices.fire_tinder ? resolve_item_source( *p, *here, *choices.fire_tinder,
+            pickup_range ) : item_location();
+        if( !tinder || !tinder->has_flag( flag_TINDER ) || tinder->count() <= 0 ||
+            tinder.get_item() == &it ||
+            !tinder->is_owned_by( *p, true ) ) {
+            return std::nullopt;
+        }
+    } else if( choices.fire_tinder ) {
+        return std::nullopt;
+    }
+    const character_action_guard lifetime( *p );
+    const auto context = here->get_context_reference();
+    const auto source = it.get_safe_reference();
+    tripoint_bub_ms checked_pos = pos;
+    const start_type st = prep_firestarter_use( *p, here, checked_pos, false, true );
+    if( st == start_type::NONE || !lifetime || !context || !source ) {
+        return std::nullopt;
+    }
+    const float light = light_mod( here, p->pos_bub( *here ) );
+    if( light <= 0.0f ) {
+        return std::nullopt;
+    }
+    double skill_level = p->get_skill_level( skill_survival );
+    /** @EFFECT_SURVIVAL speeds up fire starting */
+    float moves_modifier = std::pow( 0.8, std::min( 5.0, skill_level ) );
+    const int moves_base = moves_cost_by_fuel( pos );
+    const double moves_per_turn = to_moves<double>( 1_turns );
+    const int min_moves = std::min<int>(
+                              moves_base, std::sqrt( 1 + moves_base / moves_per_turn ) * moves_per_turn );
+    const int moves = std::max<int>( min_moves, moves_base * moves_modifier ) / light;
+    if( moves > to_moves<int>( 1_minutes ) ) {
+        // If more than 1 minute, inform the player
+        const int minutes = moves / to_moves<int>( 1_minutes );
+        p->add_msg_if_player( m_info, need_sunlight ?
+                              n_gettext( "If the current weather holds, it will take around %d minute to light a fire.",
+                                         "If the current weather holds, it will take around %d minutes to light a fire.", minutes ) :
+                              n_gettext( "At your skill level, it will take around %d minute to light a fire.",
+                                         "At your skill level, it will take around %d minutes to light a fire.", minutes ),
+                              minutes );
+    } else if( moves < to_moves<int>( 2_turns ) &&
+               ( st == start_type::KILN || st == start_type::SMOKER || here->is_flammable( pos ) ) ) {
+        // If less than 2 turns, don't start a long action
+        if( tinder ) {
+            if( tinder->count_by_charges() && tinder->charges > 1 ) {
+                --tinder->charges;
+            } else {
+                tinder.remove_item();
+            }
+        }
+        p->mod_moves( -moves );
+        const bool started = resolve_firestarter_use( p, here, pos, st );
+        if( !started && ( st == start_type::KILN || st == start_type::SMOKER ) ) {
+            return std::nullopt;
+        }
+        return 1;
+    }
+
+    // skill gains are handled by the activity, but stored here in the index field
+    const int potential_skill_gain = moves_modifier * ( std::min( 10.0, moves_cost_fast / 100.0 ) + 2 );
+    const item_location tool = exact_tool ? exact_tool : locate_cutting_tool( *p, it );
+    if( !tool ) {
+        return std::nullopt;
+    }
+    p->assign_activity( fire_start_activity_actor( here->get_abs( pos ), tool,
+            potential_skill_gain, moves, false, tinder ) );
+    // charges to use are handled by the activity
+    return 0;
+}
+
+bool firestarter_actor::npc_start_fire( npc &who, item &tool,
+                                        const tripoint_bub_ms &fire_pos ) const
+{
+    map &here = get_map();
+    const character_action_guard lifetime( who );
+    const auto context = here.get_context_reference();
+    const auto source = tool.get_safe_reference();
+    if( !here.inbounds( fire_pos ) || fire_pos.z() != who.posz() ||
+        rl_dist( fire_pos, who.pos_bub() ) != 1 ) {
+        return false;
+    }
+
+    // Real validation from can_use() -- no UI.
+    if( !can_use( who, tool, &here, fire_pos ).success() ) {
+        return false;
+    }
+
+    // Subset of prep_firestarter_use validation (no UI prompts).
+    if( fire_pos == who.pos_bub() ) {
+        return false;
+    }
+    if( here.get_field( fire_pos, fd_fire ) ) {
+        return false;
+    }
+
+    // Tinder handling -- bypass the inventory_pick_selector UI.
+    bool tinder_consumed = false;
+    if( tool.has_flag( flag_REQUIRES_TINDER ) ) {
+        // Search inventory and adjacent tiles (same scope as the
+        // tinder picker in fire_start_activity_actor::do_turn).
+        item_location tinder;
+        who.visit_items( [&tinder, &who, &tool]( item * it, item * ) -> VisitResponse {
+            if( it != &tool && it->has_flag( flag_TINDER ) )
+            {
+                tinder = item_location( who, it );
+                return VisitResponse::ABORT;
+            }
+            return VisitResponse::NEXT;
+        } );
+        if( !tinder ) {
+            // Check adjacent ground tiles.
+            for( const tripoint_bub_ms &adj : here.points_in_radius( who.pos_bub(), 1 ) ) {
+                for( item &ground_item : here.i_at( adj ) ) {
+                    if( ground_item.has_flag( flag_TINDER ) ) {
+                        tinder = item_location( map_cursor( adj ), &ground_item );
+                        break;
+                    }
+                }
+                if( tinder ) {
+                    break;
+                }
+            }
+        }
+        if( !tinder ) {
+            return false;
+        }
+        if( tinder->count_by_charges() ) {
+            tinder->charges--;
+            if( tinder->charges <= 0 ) {
+                tinder.remove_item();
+            }
+        } else {
+            tinder.remove_item();
+        }
+        tinder_consumed = true;
+    }
+
+    if( !lifetime || !context || !source ) {
+        return false;
+    }
+    // Same moves/skill formulas as firestarter_actor::use().
+    const float light = light_mod( &here, who.pos_bub() );
+    const double skill_level = who.get_skill_level( skill_survival );
+    const float moves_modifier = std::pow( 0.8, std::min( 5.0, skill_level ) );
+    const int moves_base = moves_cost_by_fuel( fire_pos );
+    const double moves_per_turn = to_moves<double>( 1_turns );
+    const int min_moves = std::min<int>(
+                              moves_base, std::sqrt( 1 + moves_base / moves_per_turn ) * moves_per_turn );
+    const int moves = std::max<int>( min_moves, moves_base * moves_modifier ) / light;
+    const int potential_skill_gain =
+        moves_modifier * ( std::min( 10.0, static_cast<double>( moves_cost_fast ) / 100.0 ) + 2 );
+
+    // Quick resolution: fast tool on flammable terrain skips the activity.
+    if( moves < to_moves<int>( 2_turns ) && here.is_flammable( fire_pos ) ) {
+        who.mod_moves( -moves );
+        tool.activation_consume( 1, who.pos_bub(), &who );
+        if( lifetime && context ) {
+            resolve_firestarter_use( &who, &here, fire_pos, start_type::FIRE );
+        }
+        return true;
+    }
+
+    // Multi-turn activity.
+    item_location tool_loc( who, &tool );
+    who.assign_activity( fire_start_activity_actor(
+                             here.get_abs( fire_pos ), tool_loc,
+                             potential_skill_gain, moves, tinder_consumed ) );
+    return true;
+}
+

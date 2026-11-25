@@ -1,0 +1,589 @@
+#include "iuse_actor.h"
+
+#include <cstdint>
+
+#include "item_activation.h"
+#include "item_source.h"
+#include "inventory_ui.h"
+
+#include <color.h>
+#include <iuse.h>
+#include <ret_val.h>
+#include <translation.h>
+#include <units.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <functional>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <memory>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "avatar.h" // IWYU pragma: keep
+#include "bionics.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "charcoal_kiln.h"
+#include "smoking_rack.h"
+#include "repair_activity.h"
+#include "character_id.h"
+#include "clothing_mod.h"
+#include "clzones.h"
+#include "condition.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "crafting.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "dialogue_helpers.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enum_conversions.h"
+#include "enums.h"
+#include "explosion.h"
+#include "explosion_light.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_inventory.h"
+#include "generic_factory.h"
+#include "hsv_color.h"
+#include "iexamine.h"
+#include "item.h"
+#include "item_healing.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_transformation.h"
+#include "itype.h"
+#include "localized_comparator.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "north_america.h"
+#include "mp_gamestate.h"
+#include "mp_client_conn.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "material.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "monster.h"
+#include "mtype.h"
+#include "music.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h"
+#include "projectile.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "translations.h"
+#include "trap.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_appliance.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "vfx_emit.h"
+#include "visitable.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+
+#include "domains/iuse/iuse_internal.h"
+
+
+using namespace ccb::internal::iuse_split;
+
+void link_up_actor::load( const JsonObject &jo, const std::string & )
+{
+    optional( jo, false, "cable_length", cable_length, -1 );
+    optional( jo, false, "charge_rate", charge_rate, 0_W );
+    optional( jo, false, "efficiency", efficiency, 0.85f );
+    optional( jo, false, "move_cost", move_cost, 5 );
+    optional( jo, false, "menu_text", menu_text );
+    optional( jo, false, "targets", targets, { link_state::no_link, link_state::vehicle_port } );
+    optional( jo, false, "can_extend", can_extend );
+}
+
+std::unique_ptr<iuse_actor> link_up_actor::clone() const
+{
+    return std::make_unique<link_up_actor>( *this );
+}
+
+std::string link_up_actor::get_name() const
+{
+    if( !menu_text.empty() ) {
+        return menu_text.translated();
+    }
+    return iuse_actor::get_name();
+}
+
+void link_up_actor::info( const item &it, std::vector<iteminfo> &dump ) const
+{
+    std::vector<std::string> targets_strings;
+    bool appliance = false;
+    if( targets.count( link_state::vehicle_port ) > 0 ) {
+        targets_strings.emplace_back( _( "vehicle controls" ) );
+        appliance = true;
+    }
+    if( targets.count( link_state::vehicle_battery ) > 0 ) {
+        targets_strings.emplace_back( _( "vehicle battery" ) );
+        appliance = true;
+    }
+    if( appliance ) {
+        targets_strings.emplace_back( _( "appliance" ) );
+    }
+    if( targets.count( link_state::bio_cable ) > 0 ) {
+        targets_strings.emplace_back( _( "bionic" ) );
+    }
+    if( targets.count( link_state::ups ) > 0 ) {
+        targets_strings.emplace_back( _( "UPS" ) );
+    }
+    if( targets.count( link_state::solarpack ) > 0 ) {
+        targets_strings.emplace_back( _( "solar pack" ) );
+    }
+    if( targets.count( link_state::vehicle_tow ) > 0 ) {
+        dump.emplace_back( "TOOL", _( "<bold>Can tow a vehicle</bold>." ) );
+    }
+    if( !targets_strings.empty() ) {
+        std::string targets_string = enumerate_as_string( targets_strings, enumeration_conjunction::or_ );
+        dump.emplace_back( "TOOL",
+                           string_format( _( "<bold>Can be plugged into</bold>: %s." ), targets_string ) );
+    }
+
+    const bool no_extensions = it.cables().empty();
+    item dummy( it );
+    dummy.update_link_traits();
+
+    std::string length_all_info = string_format( _( "<bold>Cable length</bold>: %d" ),
+        dummy.max_link_length() );
+    std::string length_solo_info = no_extensions ? "" : string_format( _( " (%d without extensions)" ),
+        cable_length != -1 ? cable_length : dummy.type->maximum_charges() );
+    dump.emplace_back( "TOOL", length_all_info, length_solo_info );
+
+    if( charge_rate != 0_W ) {
+        //~ Power in Watts. %+4.1f is a 4 digit number with 1 decimal point (ex: 4737.3 W)
+        dump.emplace_back( "TOOL", _( "<bold>Wattage</bold>: " ), string_format( _( "%+4.1f W" ),
+                units::to_milliwatt( charge_rate ) / 1000.f ) );
+    }
+
+    if( !can_extend.empty() ) {
+        std::vector<std::string> cable_types;
+        cable_types.reserve( can_extend.size() );
+        for( const std::string &cable_type : can_extend ) {
+            cable_types.emplace_back( cable_type == "ELECTRICAL_DEVICES" ? _( "electrical device cables" ) :
+                                      itype_id( cable_type )->nname( 1 ) );
+        }
+        std::string cable_type_list = enumerate_as_string( cable_types, enumeration_conjunction::or_ );
+        dump.emplace_back( "TOOL", string_format( _( "<bold>Can extend</bold>: %s" ), cable_type_list ) );
+    }
+}
+
+int link_up_actor::query_link_action( Character &who, const item &it ) const
+{
+    const bool is_cable_item = it.has_flag( flag_CABLE_SPOOL );
+    const bool unspooled = it.link_length() == -1;
+    const bool has_loose_end = !unspooled && is_cable_item ?
+                               it.link_has_state( link_state::no_link ) : it.has_no_links();
+
+    const bool past_respool_threshold = it.link_length() > item::LINK_RESPOOL_THRESHOLD;
+    vehicle *t_veh = it.has_link_data() ? it.link().t_veh.get() : nullptr;
+
+    std::string prompt_text;
+    std::vector<ccb::core::ui_prompt_option> prompt_options;
+    const auto add_link_option = [&prompt_options]( int retval, bool enabled,
+    const std::string & label ) {
+        prompt_options.push_back( { retval, std::to_string( retval ), label, enabled } );
+    };
+
+    if( !is_cable_item || it.has_no_links() ) {
+        // This is either a device or a cable item without any connections.
+        prompt_text = string_format( _( "What to do with the %s?%s" ), it.link_name(), t_veh ?
+                                     string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
+        if( targets.count( link_state::vehicle_port ) > 0 ) {
+            add_link_option( 0, has_loose_end,
+                             _( "Attach to dashboard, electronics control unit or appliance" ) );
+        }
+        if( targets.count( link_state::vehicle_battery ) > 0 ) {
+            add_link_option( 1, has_loose_end, _( "Attach to vehicle battery or appliance" ) );
+        }
+        if( targets.count( link_state::vehicle_tow ) > 0 ) {
+            add_link_option( 10, has_loose_end, _( "Attach tow cable to towing vehicle" ) );
+            add_link_option( 11, has_loose_end, _( "Attach tow cable to towed vehicle" ) );
+        }
+        if( targets.count( link_state::bio_cable ) > 0 ) {
+            if( !who.get_remote_fueled_bionic().is_empty() ) {
+                add_link_option( 20, has_loose_end, _( "Attach to Cable Charger System CBM" ) );
+            }
+        }
+        if( targets.count( link_state::ups ) > 0 && who.cache_has_item_with( flag_IS_UPS ) ) {
+            add_link_option( 21, has_loose_end, _( "Attach to UPS" ) );
+        }
+        if( targets.count( link_state::solarpack ) > 0 ) {
+            const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
+            if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
+                add_link_option( 22, has_loose_end && has_solar_pack_on, _( "Attach to solar pack" ) );
+            }
+        }
+        if( !is_cable_item || !can_extend.empty() ) {
+            const bool has_extensions = !unspooled &&
+                                        !it.all_items_top( pocket_type::CABLE ).empty();
+            add_link_option( 30, has_loose_end,
+                             is_cable_item ? _( "Extend another cable" ) : _( "Extend with another cable" ) );
+            add_link_option( 31, has_extensions, _( "Remove cable extensions" ) );
+        }
+        if( targets.count( link_state::no_link ) > 0 ) {
+            if( unspooled ) {
+                add_link_option( 998, true, _( "Re-spool" ) );
+            } else {
+                add_link_option( 999, !it.has_no_links(),
+                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
+            }
+        }
+
+    } else if( it.link_has_state( link_state::vehicle_tow ) ) {
+        // Cables that started a tow can finish one or detach; nothing else.
+        prompt_text = string_format( _( "What to do with the %s?%s" ), it.link_name(), t_veh ?
+                                     string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
+
+        add_link_option( 10, has_loose_end && it.link().target == link_state::vehicle_tow,
+                         _( "Attach loose end to towing vehicle" ) );
+        add_link_option( 11, has_loose_end && it.link().source == link_state::vehicle_tow,
+                         _( "Attach loose end to towed vehicle" ) );
+        if( targets.count( link_state::no_link ) > 0 ) {
+            if( unspooled ) {
+                add_link_option( 998, true, _( "Re-spool" ) );
+            } else {
+                add_link_option( 999, true,
+                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
+            }
+        }
+
+    } else {
+        // This is a cable item with at least one connection already:
+        std::string state_desc_lhs;
+        std::string state_desc_rhs;
+        if( it.link_has_state( link_state::no_link ) ) {
+            state_desc_lhs = _( "\nAttached to " );
+            if( t_veh ) {
+                state_desc_rhs = it.link().t_veh->name;
+            } else if( it.link_has_state( link_state::bio_cable ) ) {
+                state_desc_rhs = _( "Cable Charger System" );
+            } else if( it.link_has_state( link_state::ups ) ) {
+                state_desc_rhs = _( "Unified Power Supply" );
+            } else if( it.link_has_state( link_state::solarpack ) ) {
+                state_desc_rhs = _( "solar backpack" );
+            }
+        } else {
+            if( it.link().source ==  link_state::bio_cable ) {
+                state_desc_lhs = _( "\nConnecting Cable Charger System to " );
+            } else if( it.link().source == link_state::ups ) {
+                state_desc_lhs = _( "\nConnecting UPS to " );
+            } else if( it.link().source == link_state::solarpack ) {
+                state_desc_lhs = _( "\nConnecting solar backpack to " );
+            }
+            if( it.link().t_veh && it.link().source != link_state::needs_reeling ) {
+                state_desc_rhs = it.link().t_veh->name;
+            } else if( it.link().target == link_state::bio_cable ) {
+                state_desc_rhs = _( "Cable Charger System" );
+            }
+        }
+        prompt_text = string_format( _( "What to do with the %s?%s%s" ), it.link_name(),
+                                     state_desc_lhs, state_desc_rhs );
+
+        // TODO: Allow plugging UPSes and Solar Packs into more than just bionics.
+        // There is already code to support setting up a link, but none for actual functionality.
+        if( targets.count( link_state::vehicle_port ) > 0 ) {
+            add_link_option( 0, has_loose_end && !it.link_has_state( link_state::ups ) &&
+                             !it.link_has_state( link_state::solarpack ),
+                             _( "Attach loose end to vehicle controls or appliance" ) );
+        }
+        if( targets.count( link_state::vehicle_battery ) > 0 ) {
+            add_link_option( 1, has_loose_end && !it.link_has_state( link_state::ups ) &&
+                             !it.link_has_state( link_state::solarpack ),
+                             _( "Attach loose end to vehicle battery or appliance" ) );
+        }
+        if( targets.count( link_state::bio_cable ) > 0 && !who.get_remote_fueled_bionic().is_empty() ) {
+            add_link_option( 20, has_loose_end && !it.link_has_state( link_state::bio_cable ),
+                             _( "Attach loose end to Cable Charger System CBM" ) );
+        }
+        if( targets.count( link_state::ups ) > 0 && who.cache_has_item_with( flag_IS_UPS ) ) {
+            add_link_option( 21, has_loose_end && it.link_has_state( link_state::bio_cable ),
+                             _( "Attach loose end to UPS" ) );
+        }
+        if( targets.count( link_state::solarpack ) > 0 ) {
+            const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
+            if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
+                add_link_option( 22, has_loose_end && has_solar_pack_on &&
+                                 it.link_has_state( link_state::bio_cable ),
+                                 _( "Attach loose end to solar pack" ) );
+            }
+        }
+        if( !can_extend.empty() ) {
+            const bool has_extensions = !unspooled &&
+                                        !it.all_items_top( pocket_type::CABLE ).empty();
+            add_link_option( 30, has_loose_end, _( "Extend another cable" ) );
+            add_link_option( 31, has_extensions, _( "Remove cable extensions" ) );
+        }
+        if( targets.count( link_state::no_link ) > 0 ) {
+            if( unspooled ) {
+                add_link_option( 998, true, _( "Re-spool" ) );
+            } else {
+                add_link_option( 999, true,
+                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
+            }
+        }
+    }
+
+    if( prompt_options.empty() ) {
+        return -1;
+    }
+    if( targets.size() == 1 ) {
+        return prompt_options.front().retval;
+    }
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "iuse_actor::link_up_action", prompt_text, prompt_options, true );
+        if( !chosen || *chosen < 0 ) {
+            return -1;
+        }
+        for( const ccb::core::ui_prompt_option &opt : prompt_options ) {
+            if( opt.enabled && opt.retval == *chosen ) {
+                return *chosen;
+            }
+        }
+        return -1;
+    }
+    uilist link_menu;
+    link_menu.text = prompt_text;
+    for( const ccb::core::ui_prompt_option &opt : prompt_options ) {
+        link_menu.addentry( opt.retval, opt.enabled, -1, opt.label );
+    }
+    link_menu.query();
+    return link_menu.ret;
+}
+
+std::optional<int> link_up_actor::use( Character *p, item &it, map *here,
+                                       const tripoint_bub_ms &pos ) const
+{
+    if( !p ) {
+        debugmsg( "%s called action link_up that requires character but no character is present",
+                  it.typeId().str() );
+        return std::nullopt;
+    }
+
+    if( targets.empty() ) {
+        debugmsg( "Link up action for %s doesn't have any targets!", it.tname() );
+        return std::nullopt;
+    }
+
+    const int choice = query_link_action( *p, it );
+    if( choice < 0 ) {
+        // Cancelled selection.
+        return std::nullopt;
+
+    } else if( choice >= 998 ) {
+        detach_link( *p, form_loc( *p, here, pos, it ), false );
+        return 0;
+    }
+
+    if( choice == 0 || choice == 1 ) {
+        // Selection: Attach electrical cable to vehicle ports / appliances, OR vehicle batteries.
+        return link_to_veh_app( p, it, choice == 0 );
+
+    } else if( choice == 10 || choice == 11 ) {
+        // Selection: Attach tow cable to towing/towed vehicle.
+        return link_tow_cable( p, it, choice == 10 );
+
+    } else if( choice == 30 ) {
+        // Selection: Attach to another cable, resulting in a longer one.
+        return link_extend_cable( p, it, here, pos );
+
+    } else if( choice == 31 ) {
+        // Selection: Remove all cable extensions and give the individual cables to the player.
+        return remove_extensions( p, it );
+    }
+
+    if( choice == 20 ) {
+        return attach_supply( *p, it, *here, link_state::bio_cable, item_location() );
+    }
+    if( choice == 21 || choice == 22 ) {
+        const link_state supply = choice == 21 ? link_state::ups : link_state::solarpack;
+        return attach_supply( *p, it, *here, supply, query_supply_device( *p, supply ) );
+    }
+    return std::nullopt;
+}
+
+item_location link_up_actor::query_supply_device( Character &who, link_state supply ) const
+{
+    avatar *you = who.as_avatar();
+    if( !you ) {
+        return {};
+    }
+    if( supply == link_state::ups ) {
+        return game_menus::inv::titled_filter_menu( []( const item & device ) {
+            return device.has_flag( flag_IS_UPS );
+        }, *you, _( "Choose UPS:" ), -1, _( "You need an active UPS." ) );
+    }
+    return game_menus::inv::titled_filter_menu( [&who]( const item & device ) {
+        return device.has_flag( flag_SOLARPACK_ON ) && who.is_worn( device );
+    }, *you, _( "Choose solar pack:" ), -1, _( "You need an unfolded solar pack." ) );
+}
+
+bool link_up_actor::can_attach_supply( Character &who, const item &cable, link_state supply,
+                                       const item_location &device ) const
+{
+    if( !targets.count( supply ) || cable.link_length() == -1 ||
+        cable.link_has_state( link_state::vehicle_tow ) ||
+        ( !cable.has_no_links() &&
+          ( !cable.has_flag( flag_CABLE_SPOOL ) || !cable.link_has_state( link_state::no_link ) ) ) ) {
+        return false;
+    }
+    if( supply == link_state::bio_cable ) {
+        return !device && !who.get_remote_fueled_bionic().is_empty() &&
+               !cable.link_has_state( link_state::bio_cable );
+    }
+    if( !device || device.get_item() == &cable || !device.held_by( who ) ||
+        !device->is_owned_by( who, true ) ||
+        ( !cable.has_no_links() &&
+          !cable.link_has_states( link_state::no_link, link_state::bio_cable ) ) ) {
+        return false;
+    }
+    if( supply == link_state::ups ) {
+        return device->has_flag( flag_IS_UPS );
+    }
+    return supply == link_state::solarpack && device->has_flag( flag_SOLARPACK_ON ) &&
+           who.is_worn( *device );
+}
+
+std::optional<int> link_up_actor::attach_supply( Character &who, item &cable, map &here,
+        link_state supply, item_location device ) const
+{
+    if( !can_attach_supply( who, cable, supply, device ) ) {
+        return std::nullopt;
+    }
+    if( supply == link_state::bio_cable ) {
+        if( cable.link_has_state( link_state::vehicle_port ) ||
+            cable.link_has_state( link_state::vehicle_battery ) ) {
+            cable.link().source = link_state::bio_cable;
+            who.add_msg_if_player( m_good, _( "You are now plugged into the vehicle." ) );
+        } else {
+            if( cable.link_has_state( link_state::ups ) ) {
+                who.add_msg_if_player( m_good, _( "You are now plugged into the UPS." ) );
+            } else if( cable.link_has_state( link_state::solarpack ) ) {
+                who.add_msg_if_player( m_good, _( "You are now plugged into the solar backpack." ) );
+            } else {
+                who.add_msg_if_player( m_info, _( "You attach the cable to your Cable Charger System." ) );
+            }
+            cable.link().target = link_state::bio_cable;
+        }
+    } else {
+        if( cable.has_no_links() ) {
+            who.add_msg_if_player( m_info, _( "You attach the cable to the %s." ), device->tname() );
+        } else {
+            who.add_msg_if_player( m_good, _( "You are now plugged into the %s." ), device->tname() );
+        }
+        cable.link().source = supply;
+        cable.link().s_item_uid = device->uid().get_value();
+        device->set_var( "cable", "plugged_in" );
+        device.on_contents_changed();
+    }
+    cable.update_link_traits();
+    cable.process( here, &who, who.pos_bub( here ) );
+    who.mod_moves( -move_cost );
+    return 0;
+}
+
+bool link_up_actor::valid_activation_choices( const item_activation_choices &choices ) const
+{
+    if( !choices.cable_link ) {
+        return false;
+    }
+    item_activation_choices other = choices;
+    other.cable_link.reset();
+    return other.empty();
+}
+
+std::optional<int> link_up_actor::use_with_choices( Character *who, item &it, map *here,
+        const tripoint_bub_ms &pos, const item_activation_choices &choices ) const
+{
+    if( !who || !here || !valid_activation_choices( choices ) ) {
+        return std::nullopt;
+    }
+    const auto location = try_form_loc( *who, here, pos, it );
+    return location ? execute_cable_link( *who, *here, *location, *this, *choices.cable_link ) :
+           std::nullopt;
+}
+
+void link_up_actor::detach_link( Character &who, item_location cable, bool owned ) const
+{
+    if( !cable ) {
+        return;
+    }
+    const character_action_guard lifetime( who );
+    const int length = cable->has_link_data() ? cable->link().length : 0;
+    const int moves = std::max( 0, length - item::LINK_RESPOOL_THRESHOLD ) * 200;
+    if( !owned ) {
+        // The local prompt reopens after detaching or reeling.
+        who.assign_activity( invoke_item_activity_actor( cable, "link_up" ) );
+        if( !lifetime || !cable ) {
+            return;
+        }
+        who.activity.auto_resume = true;
+    }
+    if( cable->has_link_data() && cable->link().t_veh ) {
+        // Cancel out the former power draw in the vehicle display.
+        vehicle &veh = *cable->link().t_veh;
+        const int draw = cable->charge_linked_batteries( veh, 0 );
+        veh.linked_item_epower_this_turn += units::from_milliwatt( draw );
+    }
+    cable->reset_link( true, &who );
+    if( cable->link_has_state( link_state::needs_reeling ) ) {
+        reel_cable_activity_actor actor( moves, cable );
+        if( owned ) {
+            actor.bind_owner( who );
+        }
+        who.assign_activity( actor );
+    } else {
+        who.add_msg_if_player( m_info, cable->has_flag( flag_CABLE_SPOOL ) ? _( "You detach the %s." ) :
+                               _( "You gather the %s up with it." ), cable->link_name() );
+    }
+}
+
