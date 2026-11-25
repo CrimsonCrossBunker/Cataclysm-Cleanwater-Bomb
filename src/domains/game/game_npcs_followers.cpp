@@ -97,6 +97,7 @@
 #include "power_network.h"
 #include "profession.h"
 #include "recipe.h"
+#include "regional_settings.h"
 #include "rng.h"
 #include "safe_reference.h"
 #include "scenario.h"

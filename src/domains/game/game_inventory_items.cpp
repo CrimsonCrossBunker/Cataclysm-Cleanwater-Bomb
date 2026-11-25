@@ -138,7 +138,6 @@
     #define UNUSED
 #endif
 
-static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 static const skill_id skill_gun( "gun" );
 
 static hint_rating rate_action_change_side( const avatar &you, const item &it )
@@ -373,20 +372,6 @@ static hint_rating rate_action_wield( const avatar &you, const item &it )
     return you.can_wield( it ).success() ? hint_rating::good : hint_rating::iffy;
 }
 
-static hint_rating rate_action_insert( const avatar &you, const item_location &loc )
-{
-    if( loc->will_spill_if_unsealed()
-        && loc.where() != item_location::type::map
-        && !you.is_wielding( *loc ) ) {
-
-        return hint_rating::cant;
-    }
-    if( loc.get_item()->has_flag( json_flag_NO_RELOAD ) ) {
-        return hint_rating::cant;
-    }
-    return hint_rating::good;
-}
-
 /* item submenu for 'i' and '/'
 * It use draw_item_info to draw item info and action menu
 *
@@ -447,7 +432,8 @@ int game::inventory_item_menu( item_location locThisItem,
             addentry( 'm', pgettext( "action", "mend" ), rate_action_mend( u, oThisItem ) );
             addentry( 'D', pgettext( "action", "disassemble" ), rate_action_disassemble( u, oThisItem ) );
             if( oThisItem.is_container() && !oThisItem.is_corpse() ) {
-                addentry( 'i', pgettext( "action", "insert" ), rate_action_insert( u, locThisItem ) );
+                addentry( 'i', pgettext( "action", "insert" ),
+                          ccb::internal::game_split::rate_action_insert( u, locThisItem ) );
                 if( oThisItem.num_item_stacks() > 0 ) {
                     addentry( 'o', pgettext( "action", "open" ), hint_rating::good );
                 }

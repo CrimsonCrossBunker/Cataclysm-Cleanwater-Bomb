@@ -107,6 +107,7 @@
 #include "profession.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
+#include "regional_settings.h"
 #include "rng.h"
 #include "safe_reference.h"
 #include "safemode_ui.h"

@@ -100,6 +100,7 @@
 #include "power_network.h"
 #include "render_backend.h"
 #include "rng.h"
+#include "scenario.h"
 #include "scent_map.h"
 #include "scores_ui.h"
 #include "sounds.h"

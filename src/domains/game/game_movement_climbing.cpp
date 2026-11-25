@@ -534,7 +534,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     const int effective_max_height = ccb::internal::game_split::effective_vehicle_ladder_climb_height(
                                          aid, conditions,
                                          aid.down.max_height );
-    if( is_vehicle_ladder_aid( aid ) && effective_max_height <= 0 ) {
+    if( ccb::internal::game_split::is_vehicle_ladder_aid( aid ) && effective_max_height <= 0 ) {
         you.add_msg_if_player( _( "You can't reach that vehicle climbing aid." ) );
         return;
     }

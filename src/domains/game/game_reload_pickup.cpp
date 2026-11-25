@@ -165,7 +165,8 @@ void game::insert_item( drop_locations &targets )
         if( targets.front().first.parent_item() == it ) {
             return false;
         }
-        return it->is_container() && !it->is_corpse() && rate_action_insert( u, it ) == hint_rating::good;
+        return it->is_container() && !it->is_corpse() &&
+               ccb::internal::game_split::rate_action_insert( u, it ) == hint_rating::good;
     }, title, 1, _( "You have no container to insert items." ) );
 
     if( !item_loc ) {
@@ -179,7 +180,8 @@ void game::insert_item( drop_locations &targets )
 void game::insert_item()
 {
     item_location item_loc = inv_map_splice( [&]( const item_location & it ) {
-        return it->is_container() && !it->is_corpse() && rate_action_insert( u, it ) == hint_rating::good;
+        return it->is_container() && !it->is_corpse() &&
+               ccb::internal::game_split::rate_action_insert( u, it ) == hint_rating::good;
     }, _( "Insert item" ), 1, _( "You have no container to insert items." ) );
 
     if( !item_loc ) {

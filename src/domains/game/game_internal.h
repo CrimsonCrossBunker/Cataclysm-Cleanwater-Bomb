@@ -6,8 +6,11 @@
 #include <vector>
 
 #include "climbing.h"
+#include "item.h"
 
+class avatar;
 class Character;
+class item_location;
 
 namespace ccb::core
 {
@@ -24,7 +27,9 @@ bool character_confirm_yn_or_headless( const Character &who, const char *source,
 bool is_valid_headless_choice( const std::vector<ccb::core::ui_prompt_option> &options,
                                int chosen );
 bool cancel_auto_move( Character &you, const std::string &text );
+hint_rating rate_action_insert( const avatar &you, const item_location &loc );
 
+bool is_vehicle_ladder_aid( const climbing_aid &aid );
 int effective_vehicle_ladder_climb_height( const climbing_aid &aid,
         const climbing_aid::condition_list &conditions, int base_height );
 

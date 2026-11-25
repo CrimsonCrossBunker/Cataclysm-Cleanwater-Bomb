@@ -65,6 +65,7 @@
 #include "monexamine.h"
 #include "monster.h"
 #include "monstergenerator.h"
+#include "move_mode.h"
 #include "mp_inventory_activity.h"
 #include "mp_world_session.h"
 #include "mtype.h"

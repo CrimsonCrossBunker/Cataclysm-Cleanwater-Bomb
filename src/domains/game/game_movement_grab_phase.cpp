@@ -17,6 +17,7 @@
 #include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
+#include "bionics.h"
 #include "butchery.h"
 #include "cata_utility.h"
 #include "character.h"

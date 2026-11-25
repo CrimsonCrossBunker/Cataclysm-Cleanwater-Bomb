@@ -265,7 +265,23 @@ void game::observe_construction_uid( int64_t uid )
 }
 namespace ccb::internal::game_split
 {
-static bool is_vehicle_ladder_aid( const climbing_aid &aid )
+static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
+
+hint_rating rate_action_insert( const avatar &you, const item_location &loc )
+{
+    if( loc->will_spill_if_unsealed()
+        && loc.where() != item_location::type::map
+        && !you.is_wielding( *loc ) ) {
+
+        return hint_rating::cant;
+    }
+    if( loc.get_item()->has_flag( json_flag_NO_RELOAD ) ) {
+        return hint_rating::cant;
+    }
+    return hint_rating::good;
+}
+
+bool is_vehicle_ladder_aid( const climbing_aid &aid )
 {
     return aid.base_condition.cat == climbing_aid::category::veh &&
            aid.base_condition.flag == "LADDER";
