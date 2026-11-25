@@ -1,0 +1,509 @@
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include "avatar.h"
+#include "basecamp.h"
+#include "calendar.h"
+#include "cata_catch.h"
+#include "cata_path.h"
+#include "cata_scope_helpers.h"
+#include "character.h"
+#include "character_id.h"
+#include "clzones.h"
+#include "coordinates.h"
+#include "creature_tracker.h"
+#include "debug.h"
+#include "enums.h"
+#include "faction.h"
+#include "filesystem.h"
+#include "game.h"
+#include "item.h"
+#include "item_location.h"
+#include "map.h"
+#include "map_helpers.h"
+#include "map_helpers_tests.h"
+#include "mapbuffer.h"
+#include "mapgendata.h"
+#include "mp_gamestate.h"
+#include "mp_player_identity.h"
+#include "mp_player_store.h"
+#include "mp_queue.h"
+#include "mp_test_helpers.h"
+#include "mp_world_session.h"
+#include "npc.h"
+#include "overmapbuffer.h"
+#include "path_info.h"
+#include "player_control.h"
+#include "player_helpers.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "rng.h"
+#include "type_id.h"
+#include "units.h"
+#include "vehicle.h"
+#include "vehicle_uid.h"
+#include "vpart_position.h"
+#include "worldfactory.h"
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    #include "lua_platform_runtime.h"
+    #include "lua_platform_runtime_internal.h"
+    #include "lua_platform_sol.h"
+    #include "lua_platform_state.h"
+#endif
+
+namespace
+{
+
+struct isolated_save_world {
+    std::filesystem::path root;
+    std::string old_savedir;
+    WORLD *old_world = nullptr;
+    std::string old_last_world;
+    std::string old_last_character;
+    std::string world_name;
+    WORLD *world = nullptr;
+
+    restore_on_out_of_scope<time_point> restore_turn{ calendar::turn };
+    restore_on_out_of_scope<cata_default_random_engine> restore_rng{ rng_get_engine() };
+    restore_on_out_of_scope<quit_status> restore_quit{ g->uquit };
+    restore_on_out_of_scope<bool> restore_new_game{ g->new_game };
+    restore_on_out_of_scope<bool> restore_should_draw{ g->should_draw };
+
+    explicit isolated_save_world( const std::string &name_prefix )
+        : old_savedir( PATH_INFO::savedir() )
+        , old_world( world_generator->active_world )
+        , old_last_world( world_generator->last_world_name )
+        , old_last_character( world_generator->last_character_name )
+        , world_name( name_prefix ) {
+        REQUIRE( world_generator != nullptr );
+        REQUIRE( old_world != nullptr );
+
+        const std::filesystem::path temp_base = std::filesystem::temp_directory_path();
+        std::error_code ec;
+        for( int i = 0; i < 100; ++i ) {
+            const std::filesystem::path candidate = temp_base /
+                                                    std::filesystem::u8path( "ccb-" + name_prefix + "-" + std::to_string( i ) );
+            if( std::filesystem::create_directory( candidate, ec ) ) {
+                root = candidate;
+                break;
+            }
+            REQUIRE( ( !ec || ec == std::errc::file_exists ) );
+            ec.clear();
+        }
+        REQUIRE_FALSE( root.empty() );
+
+        cata_mp::mp_on_world_exit();
+        PATH_INFO::set_savedir( root.generic_u8string() + "/" );
+        REQUIRE_FALSE( world_generator->has_world( world_name ) );
+        world = world_generator->make_new_world( world_name, old_world->active_mod_order );
+        REQUIRE( world != nullptr );
+        world_generator->set_active_world( world );
+
+        clear_overmaps();
+        clear_avatar();
+        clear_map_without_vision();
+        clear_npcs();
+        get_creature_tracker().clear();
+        g->uquit = QUIT_NO;
+        g->new_game = false;
+        g->should_draw = false;
+    }
+
+    ~isolated_save_world() {
+        cata_mp::mp_on_world_exit();
+        cata_mp::get_mp_queue().clear();
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+        cata::lua_platform::clear_active_runtimes();
+#endif
+        world_generator->set_active_world( old_world );
+        if( !world_name.empty() && world_generator->has_world( world_name ) ) {
+            world_generator->remove_world( world_name );
+        }
+        PATH_INFO::set_savedir( old_savedir );
+        world_generator->last_world_name = old_last_world;
+        world_generator->last_character_name = old_last_character;
+
+        clear_overmaps();
+        clear_avatar();
+        clear_map_without_vision();
+        clear_npcs();
+        get_creature_tracker().clear();
+        zone_manager::get_manager().clear();
+
+        std::error_code ec;
+        std::filesystem::remove_all( root, ec );
+    }
+
+    void save_and_reload( const std::string &save_id ) {
+        REQUIRE( capture_debugmsg_during( [&]() {
+            REQUIRE( g->save() );
+        } ).empty() );
+        REQUIRE( capture_debugmsg_during( [&]() {
+            REQUIRE( g->reload_active_save( save_t::from_save_id( save_id ) ) );
+        } ).empty() );
+    }
+};
+
+} // namespace
+
+TEST_CASE( "new_character_save_roundtrip_preserves_key_fields",
+           "[refactor_safety][save_roundtrip]" )
+{
+    isolated_save_world env( "refactor_save_new_char" );
+    avatar &you = get_avatar();
+    map &here = get_map();
+
+    const std::string save_id = "refactor_roundtrip_char";
+    you.set_save_id( save_id );
+    you.name = "Safety Net Survivor";
+    you.set_str_base( 12 );
+    you.set_dex_base( 10 );
+    you.set_int_base( 11 );
+    you.set_per_base( 9 );
+    const skill_id skill_survival( "survival" );
+    you.set_skill_level( skill_survival, 3 );
+    you.set_knowledge_level( skill_survival, 3 );
+    const trait_id trait_fast( "FASTHEALER" );
+    you.set_mutation( trait_fast );
+
+    const tripoint_bub_ms start_bub( 60, 60, 0 );
+    here.ter_set( start_bub, ter_id( "t_floor" ) );
+    you.setpos( here, start_bub );
+    calendar::turn = calendar::turn_zero + 6_hours;
+
+    REQUIRE( you.wear_item( item( itype_id( "backpack" ) ), false ).has_value() );
+    item crowbar( itype_id( "crowbar" ) );
+    you.set_wielded_item( crowbar );
+    item bandages( itype_id( "bandages" ), calendar::turn, 4 );
+    you.i_add( bandages );
+
+    const tripoint_abs_ms expected_pos = you.pos_abs();
+    const time_point expected_turn = calendar::turn;
+
+    env.save_and_reload( save_id );
+
+    avatar &reloaded = get_avatar();
+    CHECK( reloaded.get_save_id() == save_id );
+    CHECK( reloaded.name == "Safety Net Survivor" );
+    CHECK( reloaded.pos_abs() == expected_pos );
+    CHECK( calendar::turn == expected_turn );
+    CHECK( reloaded.get_str_base() == 12 );
+    CHECK( reloaded.get_dex_base() == 10 );
+    CHECK( reloaded.get_int_base() == 11 );
+    CHECK( reloaded.get_per_base() == 9 );
+    CHECK( reloaded.get_skill_level( skill_survival ) == 3 );
+    CHECK( reloaded.has_trait( trait_fast ) );
+    REQUIRE( reloaded.get_wielded_item() );
+    CHECK( reloaded.get_wielded_item()->typeId() == itype_id( "crowbar" ) );
+    CHECK( reloaded.charges_of( itype_id( "bandages" ) ) == 4 );
+}
+
+TEST_CASE( "character_with_vehicle_save_roundtrip_preserves_boarding_and_cargo",
+           "[refactor_safety][save_roundtrip]" )
+{
+    isolated_save_world env( "refactor_save_vehicle" );
+    avatar &you = get_avatar();
+    map &here = get_map();
+
+    const std::string save_id = "refactor_roundtrip_veh";
+    you.set_save_id( save_id );
+    you.name = "Vehicle Driver";
+
+    const tripoint_bub_ms park( 60, 60, 0 );
+    for( int dx = -3; dx <= 3; ++dx ) {
+        for( int dy = -3; dy <= 3; ++dy ) {
+            here.ter_set( park + tripoint( dx, dy, 0 ), ter_id( "t_pavement" ) );
+        }
+    }
+
+    vehicle *bike = here.add_vehicle( vproto_id( "bicycle" ), park, 0_degrees, 0,
+                                      veh_spawn_status::UNDAMAGED );
+    REQUIRE( bike != nullptr );
+    bike->name = "Refactor Bike";
+    bike->cruise_velocity = 1200;
+    const int64_t veh_uid = bike->uid().get_value();
+    REQUIRE( veh_uid > 0 );
+    const int expected_parts = bike->part_count();
+    const std::set<tripoint_abs_ms> expected_footprint = bike->get_points();
+
+    std::optional<vpart_reference> cargo = here.veh_at( park ).cargo();
+    if( !cargo ) {
+        for( const tripoint_abs_ms &pt : expected_footprint ) {
+            cargo = here.veh_at( here.get_bub( pt ) ).cargo();
+            if( cargo ) {
+                break;
+            }
+        }
+    }
+    REQUIRE( cargo.has_value() );
+    REQUIRE( bike->add_item( here, cargo->part(), item( itype_id( "nail" ), calendar::turn, 15 ) ) );
+
+    const std::optional<vpart_reference> seat =
+        here.veh_at( park ).part_with_feature( VPFLAG_BOARDABLE, false );
+    REQUIRE( seat.has_value() );
+    const tripoint_bub_ms seat_bub = seat->pos_bub( here );
+    you.setpos( here, seat_bub );
+    here.board_vehicle( seat_bub, &you );
+    REQUIRE( you.in_vehicle );
+    const tripoint_abs_ms expected_pos = you.pos_abs();
+
+    env.save_and_reload( save_id );
+
+    avatar &reloaded_you = get_avatar();
+    map &reloaded_map = get_map();
+    CHECK( reloaded_you.in_vehicle );
+    CHECK( reloaded_you.pos_abs() == expected_pos );
+
+    vehicle *reloaded_bike = vehicle::find_vehicle_by_uid( reloaded_map, veh_uid );
+    REQUIRE( reloaded_bike != nullptr );
+    CHECK( reloaded_bike->name == "Refactor Bike" );
+    CHECK( reloaded_bike->cruise_velocity == 1200 );
+    CHECK( reloaded_bike->part_count() == expected_parts );
+    CHECK( reloaded_bike->get_points() == expected_footprint );
+
+    const std::optional<vpart_reference> reloaded_boarded =
+        reloaded_map.veh_at( reloaded_you.pos_bub() ).part_with_feature( "BOARDABLE", true );
+    REQUIRE( reloaded_boarded.has_value() );
+    CHECK( reloaded_boarded->part().passenger_id == reloaded_you.getID() );
+
+    bool found_nails = false;
+    for( const tripoint_abs_ms &pt : reloaded_bike->get_points() ) {
+        if( const std::optional<vpart_reference> c =
+                reloaded_map.veh_at( reloaded_map.get_bub( pt ) ).cargo() ) {
+            for( const item &it : c->items() ) {
+                if( it.typeId() == itype_id( "nail" ) && it.charges == 15 ) {
+                    found_nails = true;
+                }
+            }
+        }
+    }
+    CHECK( found_nails );
+}
+
+TEST_CASE( "basecamp_state_save_roundtrip_preserves_camp_zones_and_larder",
+           "[refactor_safety][save_roundtrip]" )
+{
+    isolated_save_world env( "refactor_save_camp" );
+    avatar &you = get_avatar();
+    map &here = get_map();
+
+    const std::string save_id = "refactor_roundtrip_camp";
+    you.set_save_id( save_id );
+    // Keep camp OMT away from tripoint_abs_omt() (0,0,0), which basecamp::serialize skips.
+    const tripoint_bub_ms camp_tile( 84, 84, 0 );
+    here.ter_set( camp_tile, ter_id( "t_floor" ) );
+    you.setpos( here, camp_tile );
+
+    const tripoint_abs_ms dump_abs = here.get_abs( camp_tile );
+    const tripoint_abs_omt camp_omt = project_to<coords::omt>( dump_abs );
+
+    here.add_camp( camp_omt, "faction_camp" );
+    std::optional<basecamp *> bcp = overmap_buffer.find_camp( camp_omt.xy() );
+    REQUIRE( bcp.has_value() );
+    basecamp *camp = *bcp;
+    camp->set_owner( faction_id( "your_followers" ) );
+    camp->define_camp( camp_omt, "faction_base_bare_bones_NPC_camp_0", false );
+    camp->set_name( "Refactor Outpost" );
+    camp->set_dumping_spot( dump_abs );
+
+    mapgen_place_zone( dump_abs, dump_abs, zone_type_id( "CAMP_FOOD" ),
+                       faction_id( "your_followers" ), {}, "food" );
+    mapgen_place_zone( dump_abs, dump_abs, zone_type_id( "CAMP_STORAGE" ),
+                       faction_id( "your_followers" ), {}, "storage" );
+
+    faction *camp_fac = you.get_faction();
+    REQUIRE( camp_fac != nullptr );
+    camp_fac->empty_food_supply();
+    std::map<time_point, nutrients> added_food;
+    added_food[calendar::turn_zero].calories = 250000;
+    camp_fac->add_to_food_supply( added_food );
+    REQUIRE( camp_fac->food_supply().kcal() == 250 );
+
+    env.save_and_reload( save_id );
+
+    // Touch the camp OMT so overmapbuffer loads the persisted overmap from disk.
+    ( void )overmap_buffer.ter( camp_omt );
+    const std::optional<basecamp *> reloaded_bcp = overmap_buffer.find_camp( camp_omt.xy() );
+    REQUIRE( reloaded_bcp.has_value() );
+    basecamp *reloaded_camp = *reloaded_bcp;
+    CHECK( reloaded_camp->camp_name() == "Refactor Outpost" );
+    CHECK( reloaded_camp->get_owner() == faction_id( "your_followers" ) );
+    CHECK( reloaded_camp->camp_omt_pos() == camp_omt );
+    CHECK( reloaded_camp->get_dumping_spot() == dump_abs );
+
+    faction *reloaded_fac = get_avatar().get_faction();
+    REQUIRE( reloaded_fac != nullptr );
+    CHECK( reloaded_fac->food_supply().kcal() == 250 );
+    CHECK( zone_manager::get_manager().has_near(
+               zone_type_id( "CAMP_FOOD" ), dump_abs, MAX_VIEW_DISTANCE,
+               faction_id( "your_followers" ) ) );
+    CHECK( zone_manager::get_manager().has_near(
+               zone_type_id( "CAMP_STORAGE" ), dump_abs, MAX_VIEW_DISTANCE,
+               faction_id( "your_followers" ) ) );
+}
+
+TEST_CASE( "multiplayer_touched_world_state_save_roundtrip_preserves_actor_and_map",
+           "[refactor_safety][save_roundtrip]" )
+{
+    isolated_save_world env( "refactor_save_mp" );
+    avatar &host = get_avatar();
+    map &here = get_map();
+
+    const std::string save_id = "refactor_roundtrip_mp";
+    host.set_save_id( save_id );
+    host.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
+
+    auto &session = g->multiplayer_session();
+    const cata_mp::player_credentials creds{
+        cata_mp::player_id( std::string( 32, 'a' ) ),
+        std::string( 64, 'b' )
+    };
+    const cata_mp::peer_admission admission = cata_mp::peer_admission::create( 901 );
+    REQUIRE( cata_mp::get_mp_queue().push( {
+        cata_mp::mp_event::type::connect, "RemotePeer", "", admission, creds
+    } ) );
+    cata_mp::process_mp_events();
+
+    std::string init_packet;
+    {
+        std::ostringstream oss;
+        JsonOut out( oss );
+        out.start_object();
+        out.member( "action", "player_create" );
+        out.member( "player_state" );
+        host.store_player_state( out );
+        out.end_object();
+        init_packet = oss.str();
+    }
+    REQUIRE( cata_mp::get_mp_queue().push( {
+        cata_mp::mp_event::type::action, "RemotePeer", init_packet, admission
+    } ) );
+    cata_mp::process_mp_events();
+
+    auto *peer = session.find_remote( admission );
+    REQUIRE( peer != nullptr );
+    npc *remote = peer->actor.retained( g->npc_lifetimes() );
+    REQUIRE( remote != nullptr );
+    const character_id remote_id = remote->getID();
+    remote->name = "Remote Survivor";
+    remote->set_value( "refactor_mp_marker", std::string( "persisted_v1" ) );
+    remote->set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 5 ) );
+
+    const tripoint_bub_ms touched_tile( 62, 62, 0 );
+    const tripoint_abs_ms touched_abs = here.get_abs( touched_tile );
+    here.ter_set( touched_tile, ter_id( "t_floor" ) );
+    here.add_item_or_charges( touched_tile, item( itype_id( "rock" ), calendar::turn, 2 ) );
+    remote->setpos( here, touched_tile );
+
+    env.save_and_reload( save_id );
+
+    // After reload in solo save mode, verify host map mutations & persistent MP actor record.
+    map &reloaded_map = get_map();
+    const tripoint_bub_ms reloaded_tile = reloaded_map.get_bub( touched_abs );
+    CHECK( reloaded_map.ter( reloaded_tile ) == ter_id( "t_floor" ) );
+    bool found_rock = false;
+    for( const item &it : reloaded_map.i_at( reloaded_tile ) ) {
+        if( it.typeId() == itype_id( "rock" ) && it.charges == 2 ) {
+            found_rock = true;
+        }
+    }
+    CHECK( found_rock );
+
+    cata_mp::player_store store( PATH_INFO::world_base_save_path() );
+    const std::optional<std::string> stored = store.load( creds );
+    REQUIRE( stored.has_value() );
+
+    // Reconnect the peer on the reloaded world and verify its authoritative actor state.
+    const cata_mp::peer_admission rejoin = cata_mp::peer_admission::create( 902 );
+    REQUIRE( cata_mp::get_mp_queue().push( {
+        cata_mp::mp_event::type::connect, "RemotePeer", "", rejoin, creds
+    } ) );
+    cata_mp::process_mp_events();
+    auto *rejoined = g->multiplayer_session().find_remote( rejoin );
+    REQUIRE( rejoined != nullptr );
+    CHECK( rejoined->actor.id() == remote_id );
+    npc *reloaded_remote = g->critter_by_id<npc>( remote_id );
+    REQUIRE( reloaded_remote != nullptr );
+    CHECK( reloaded_remote->name == "Remote Survivor" );
+    CHECK( reloaded_remote->get_value( "refactor_mp_marker" ).str() == "persisted_v1" );
+    REQUIRE( reloaded_remote->get_wielded_item() );
+    CHECK( reloaded_remote->get_wielded_item()->typeId() == itype_id( "chocolate" ) );
+    CHECK( reloaded_remote->get_wielded_item()->charges == 5 );
+}
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+TEST_CASE( "lua_mod_persistent_state_save_roundtrip_preserves_world_and_character_state",
+           "[refactor_safety][save_roundtrip]" )
+{
+    namespace platform = cata::lua_platform;
+    sol::state lua_before;
+    sol::state lua_after;
+    isolated_save_world env( "refactor_save_lua" );
+    const on_out_of_scope clear_runtimes_before_lua_destruction( []() {
+        platform::clear_active_runtimes();
+    } );
+    platform::clear_active_runtimes();
+    const restore_on_out_of_scope restore_char_lua( get_avatar().lua_character_state );
+    get_avatar().lua_character_state = {};
+
+    const std::string save_id = "refactor_roundtrip_lua";
+    get_avatar().set_save_id( save_id );
+
+    sol::table ccb_before = lua_before.create_table();
+    const std::shared_ptr<platform::runtime> rt_before =
+        platform::make_runtime( "refactor-safety-mod", 2201, lua_before );
+    platform::install_runtime_api( rt_before, lua_before, ccb_before );
+    lua_before.set_function( "noop_task", []() {} );
+    REQUIRE( ccb_before["runtime"]["handler"]( "tick_handler", lua_before["noop_task"] ).valid() );
+    platform::set_active_runtimes( { rt_before } );
+    platform::runtime_world_ready( true );
+
+    platform::assign_persistent_value( rt_before->world_state, "counter", std::int64_t( 42 ) );
+    platform::assign_persistent_value( rt_before->world_state, "label", std::string( "world_ok" ) );
+    platform::assign_persistent_value(
+        get_avatar().lua_character_state.for_mod( "refactor-safety-mod" ), "score", 3.5 );
+    const sol::protected_function_result scheduled =
+        ccb_before["tasks"]["after"]( 50, "tick_handler", lua_before.create_table(), 1, "world" );
+    REQUIRE( scheduled.valid() );
+
+    REQUIRE( capture_debugmsg_during( [&]() {
+        REQUIRE( g->save() );
+    } ).empty() );
+
+    platform::clear_active_runtimes();
+    get_avatar().lua_character_state = {};
+
+    sol::table ccb_after = lua_after.create_table();
+    const std::shared_ptr<platform::runtime> rt_after =
+        platform::make_runtime( "refactor-safety-mod", 2202, lua_after );
+    platform::install_runtime_api( rt_after, lua_after, ccb_after );
+    lua_after.set_function( "noop_task", []() {} );
+    REQUIRE( ccb_after["runtime"]["handler"]( "tick_handler", lua_after["noop_task"] ).valid() );
+    platform::set_active_runtimes( { rt_after } );
+
+    REQUIRE( capture_debugmsg_during( [&]() {
+        REQUIRE( g->reload_active_save( save_t::from_save_id( save_id ) ) );
+    } ).empty() );
+
+    REQUIRE( rt_after->world_state.count( "counter" ) == 1 );
+    CHECK( std::get<std::int64_t>( rt_after->world_state.at( "counter" ) ) == 42 );
+    REQUIRE( rt_after->world_state.count( "label" ) == 1 );
+    CHECK( std::get<std::string>( rt_after->world_state.at( "label" ) ) == "world_ok" );
+
+    const auto &reloaded_char_state =
+        get_avatar().lua_character_state.for_mod( "refactor-safety-mod" );
+    REQUIRE( reloaded_char_state.count( "score" ) == 1 );
+    CHECK( std::get<double>( reloaded_char_state.at( "score" ) ) == 3.5 );
+
+    REQUIRE( rt_after->tasks.size() == 1 );
+    CHECK( rt_after->tasks.front().handler_id == "tick_handler" );
+}
+#endif

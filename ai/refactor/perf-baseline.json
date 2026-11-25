@@ -1,0 +1,103 @@
+{
+  "generated_by": "python3 tools/agent/bench_refactor_perf.py",
+  "git_head": "219e60077b59a5f2e810a1d7bb99cb4c14fb42a9",
+  "incremental_rebuild": {
+    "character_h_clean_after": true,
+    "command": "make -j3 CCACHE=1 RELEASE=1 LOCALIZE=0 ASTYLE=0 LINTJSON=0 TESTS=0 ODIR=build/obj-tests cataclysm",
+    "incremental_rebuild_sec": 462.050925,
+    "jobs": 3,
+    "odir": "build/obj-tests",
+    "recompiled_units": 110,
+    "target": "cataclysm",
+    "touched_file": "src/character.h",
+    "warm_noop_build_sec": 1.439859,
+    "warm_noop_compiled_units": 0
+  },
+  "schema_version": 1,
+  "simulation": {
+    "binary": "cataclysm",
+    "max_sec": 16.389969,
+    "mean_ms_per_turn": 16.186161,
+    "mean_sec": 16.186161,
+    "median_sec": 16.153951,
+    "min_sec": 16.014564,
+    "runs": [
+      {
+        "chunk_timings_sec": [
+          0.87405,
+          0.795898,
+          0.861616,
+          0.979312,
+          0.986665,
+          1.162987,
+          1.153064,
+          1.110684,
+          1.556661,
+          6.533489
+        ],
+        "elapsed_sec": 16.014564,
+        "monsters_cleared": 137,
+        "ms_per_turn": 16.014564,
+        "startup_sec": 10.399577,
+        "status_turn_start": 5212800,
+        "turn_after": 5213800,
+        "turn_before": 5212800,
+        "turns_stepped": 1000
+      },
+      {
+        "chunk_timings_sec": [
+          0.872742,
+          0.792289,
+          0.871105,
+          0.985436,
+          1.001361,
+          1.184252,
+          1.185249,
+          1.149771,
+          1.579577,
+          6.532036
+        ],
+        "elapsed_sec": 16.153951,
+        "monsters_cleared": 137,
+        "ms_per_turn": 16.153951,
+        "startup_sec": 10.295672,
+        "status_turn_start": 5212800,
+        "turn_after": 5213800,
+        "turn_before": 5212800,
+        "turns_stepped": 1000
+      },
+      {
+        "chunk_timings_sec": [
+          0.87911,
+          0.809621,
+          0.876916,
+          1.006321,
+          1.03026,
+          1.196799,
+          1.194204,
+          1.185632,
+          1.576634,
+          6.634337
+        ],
+        "elapsed_sec": 16.389969,
+        "monsters_cleared": 137,
+        "ms_per_turn": 16.389969,
+        "startup_sec": 10.267145,
+        "status_turn_start": 5212800,
+        "turn_after": 5213800,
+        "turn_before": 5212800,
+        "turns_stepped": 1000
+      }
+    ],
+    "runs_count": 3,
+    "seed": 20261125,
+    "stdev_sec": 0.189764,
+    "turns": 1000
+  },
+  "system": {
+    "cpu_count": 16,
+    "platform": "Linux-6.18.55-1-lts-x86_64-with-glibc2.44",
+    "python_version": "3.14.10"
+  },
+  "timestamp_utc": "2026-11-25T16:02:21Z"
+}
