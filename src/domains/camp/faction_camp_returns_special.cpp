@@ -1,0 +1,605 @@
+#include "domains/camp/camp_internal.h"
+
+#include <algorithm>
+#include <optional>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+#include "avatar.h"
+#include "calendar.h"
+#include "character.h"
+#include "game.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapgen_functions.h"
+#include "memory_fast.h"
+#include "mission.h"
+#include "north_america_soil.h"
+#include "npc.h"
+#include "npctalk.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "recipe.h"
+#include "recipe_groups.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "string_formatter.h"
+#include "translations.h"
+#include "mission_companion.h"
+
+static const oter_str_id oter_field( "field" );
+static const skill_id skill_combat( "combat" );
+static const skill_id skill_construction( "construction" );
+static const skill_id skill_recruiting( "recruiting" );
+static const skill_id skill_speech( "speech" );
+static const skill_id skill_survival( "survival" );
+static const ter_str_id ter_t_clay( "t_clay" );
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_dirtmound( "t_dirtmound" );
+static const ter_str_id ter_t_grass( "t_grass" );
+static const ter_str_id ter_t_grass_dead( "t_grass_dead" );
+static const ter_str_id ter_t_grass_golf( "t_grass_golf" );
+static const ter_str_id ter_t_grass_long( "t_grass_long" );
+static const ter_str_id ter_t_grass_tall( "t_grass_tall" );
+static const ter_str_id ter_t_moss( "t_moss" );
+static const ter_str_id ter_t_sand( "t_sand" );
+static const update_mapgen_id
+update_mapgen_faction_expansion_salt_water_pipe_N( "faction_expansion_salt_water_pipe_N" );
+static const update_mapgen_id
+update_mapgen_faction_expansion_salt_water_pipe_NE( "faction_expansion_salt_water_pipe_NE" );
+static const update_mapgen_id
+update_mapgen_faction_expansion_salt_water_pipe_swamp_N( "faction_expansion_salt_water_pipe_swamp_N" );
+static const update_mapgen_id
+update_mapgen_faction_expansion_salt_water_pipe_swamp_NE( "faction_expansion_salt_water_pipe_swamp_NE" );
+
+using namespace ccb::internal::camp_split;
+
+bool basecamp::salt_water_pipe_swamp_return( const mission_id &miss_id,
+        const comp_list &npc_list )
+{
+    const point_rel_omt dir = miss_id.dir.value();  //  Will always have a value
+
+    expansion_salt_water_pipe *pipe = nullptr;
+
+    bool found = false;
+    for( expansion_salt_water_pipe *element : salt_water_pipes ) {
+        if( element->expansion == dir ) {
+            pipe = element;
+            found = true;
+            break;
+        }
+    }
+
+    if( !found ) {
+        notify_popup_or_headless(
+            "basecamp::salt_water_pipe_swamp_return",
+            _( "Error: Failed to find the pipe task that was to be constructed" ) );
+        return false;
+    }
+
+    point_rel_omt connection_dir = pipe->connection_direction;
+    const int segment_number = 0;
+
+    point_rel_omt next_construction_direction;
+
+    if( segment_number == pipe->segments.size() - 1 ) {
+        next_construction_direction = { -connection_dir.x(), -connection_dir.y()};
+    } else {
+        next_construction_direction = { pipe->segments[segment_number + 1].point.x() - pipe->segments[segment_number].point.x(),
+                                        pipe->segments[segment_number + 1].point.y() - pipe->segments[segment_number].point.y()
+                                      };
+    }
+
+    bool orthogonal = true;
+    bool mirror_horizontal = false;
+    bool mirror_vertical = false;
+    int rotation = 0;
+
+    salt_water_pipe_orientation_adjustment( next_construction_direction, orthogonal, mirror_vertical,
+                                            mirror_horizontal, rotation );
+
+    if( orthogonal ) {
+        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_swamp_N,
+                                pipe->segments[segment_number].point, {}, nullptr, true,
+                                mirror_horizontal, mirror_vertical, rotation );
+        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_swamp_N,
+                                   pipe->segments[segment_number].point,
+                                   miss_id.mapgen_args, mirror_horizontal,
+                                   mirror_vertical, rotation, false );
+    } else {
+        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_swamp_NE,
+                                pipe->segments[segment_number].point, {}, nullptr, true,
+                                mirror_horizontal, mirror_vertical, rotation );
+        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_swamp_NE,
+                                   pipe->segments[segment_number].point,
+                                   miss_id.mapgen_args, mirror_horizontal,
+                                   mirror_vertical, rotation, false );
+    }
+
+    pipe->segments[segment_number].finished = true;
+
+    auto e = expansions.find( dir );
+    //  Should be safe as the caller has already checked the result. Repeating rather than adding an additional parameter to the function.
+
+    size_t finished_segments = 0;
+    for( const std::vector<expansion_salt_water_pipe_segment>::iterator::value_type &element :
+         pipe->segments ) {
+        if( element.finished ) {
+            finished_segments++;
+        }
+    }
+
+    //  This is the last segment, so we can now allow the salt water pump to be constructed.
+    if( finished_segments == pipe->segments.size() ) {
+        const std::string token = salt_water_pipe_string_base + "0" + salt_water_pipe_string_suffix;
+        if( e->second.provides.find( token ) == e->second.provides.end() ) {
+            e->second.provides[token] = 0;
+        }
+        e->second.provides[token]++;
+    }
+
+    update_provides( miss_id.parameters, e->second );
+    update_resources( miss_id.parameters );
+
+    for( const npc_ptr &comp : npc_list ) {
+        finish_return( *comp, true,
+                       _( "returns from construction of the salt water pipe swamp segment…" ), "construction", 2 );
+    }
+
+    return true;
+}
+
+bool basecamp::salt_water_pipe_return( const mission_id &miss_id,
+                                       const comp_list &npc_list )
+{
+    const recipe &making = recipe_id( miss_id.parameters ).obj();
+    const point_rel_omt dir = miss_id.dir.value();  //  Will always have a value
+
+    expansion_salt_water_pipe *pipe = nullptr;
+
+    bool found = false;
+    for( expansion_salt_water_pipe *element : salt_water_pipes ) {
+        if( element->expansion == dir ) {
+            pipe = element;
+            found = true;
+            break;
+        }
+    }
+
+    if( !found ) {
+        notify_popup_or_headless(
+            "basecamp::salt_water_pipe_swamp_return",
+            _( "Error: Failed to find the pipe task that was to be constructed" ) );
+        return false;
+    }
+
+    point_rel_omt connection_dir = pipe->connection_direction;
+    const int segment_number = salt_water_pipe_segment_of( making );
+
+    if( segment_number == -1 ) {
+        return false;
+    }
+
+    const point_rel_omt previous_construction_direction = { pipe->segments[segment_number - 1].point.x() - pipe->segments[segment_number].point.x(),
+                                                            pipe->segments[segment_number - 1].point.y() - pipe->segments[segment_number].point.y()
+                                                          };
+
+    point_rel_omt next_construction_direction;
+
+    if( segment_number == static_cast<int>( pipe->segments.size() - 1 ) ) {
+        next_construction_direction = { -connection_dir.x(), -connection_dir.y()};
+    } else {
+        next_construction_direction = { pipe->segments[segment_number + 1].point.x() - pipe->segments[segment_number].point.x(),
+                                        pipe->segments[segment_number + 1].point.y() - pipe->segments[segment_number].point.y()
+                                      };
+    }
+
+    bool orthogonal = true;
+    bool mirror_horizontal = false;
+    bool mirror_vertical = false;
+    int rotation = 0;
+
+    salt_water_pipe_orientation_adjustment( previous_construction_direction, orthogonal,
+                                            mirror_vertical, mirror_horizontal, rotation );
+
+    if( orthogonal ) {
+        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_N,
+                                pipe->segments[segment_number].point, {}, nullptr, true,
+                                mirror_horizontal, mirror_vertical, rotation );
+        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_N,
+                                   pipe->segments[segment_number].point,
+                                   miss_id.mapgen_args, mirror_horizontal,
+                                   mirror_vertical, rotation, false );
+    } else {
+        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_NE,
+                                pipe->segments[segment_number].point, {}, nullptr, true,
+                                mirror_horizontal, mirror_vertical, rotation );
+        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_NE,
+                                   pipe->segments[segment_number].point,
+                                   miss_id.mapgen_args, mirror_horizontal,
+                                   mirror_vertical, rotation, false );
+    }
+
+    salt_water_pipe_orientation_adjustment( next_construction_direction, orthogonal, mirror_vertical,
+                                            mirror_horizontal, rotation );
+
+    if( orthogonal ) {
+        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_N,
+                                pipe->segments[segment_number].point, {}, nullptr, true,
+                                mirror_horizontal, mirror_vertical, rotation );
+        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_N,
+                                   pipe->segments[segment_number].point,
+                                   miss_id.mapgen_args, mirror_horizontal,
+                                   mirror_vertical, rotation, false );
+    } else {
+        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_NE,
+                                pipe->segments[segment_number].point, {}, nullptr, true,
+                                mirror_horizontal, mirror_vertical, rotation );
+        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_NE,
+                                   pipe->segments[segment_number].point,
+                                   miss_id.mapgen_args, mirror_horizontal,
+                                   mirror_vertical, rotation, false );
+    }
+
+    pipe->segments[segment_number].finished = true;
+
+    auto e = expansions.find( dir );
+    //  Should be safe as the caller has already checked the result. Repeating rather than adding an additional parameter to the function.
+
+    size_t finished_segments = 0;
+    for( const std::vector<expansion_salt_water_pipe_segment>::iterator::value_type &element :
+         pipe->segments ) {
+        if( element.finished ) {
+            finished_segments++;
+        }
+    }
+
+    //  This is the last segment, so we can now allow the salt water pump to be constructed.
+    if( finished_segments == pipe->segments.size() ) {
+        const std::string token = salt_water_pipe_string_base + "0" + salt_water_pipe_string_suffix;
+        if( e->second.provides.find( token ) == e->second.provides.end() ) {
+            e->second.provides[token] = 0;
+        }
+        e->second.provides[token]++;
+    }
+
+    update_provides( miss_id.parameters, e->second );
+    update_resources( miss_id.parameters );
+
+    for( const npc_ptr &comp : npc_list ) {
+        finish_return( *comp, true, _( "returns from construction of a salt water pipe segment…" ),
+                       "construction", 2 );
+    }
+
+    return true;
+}
+
+
+void basecamp::recruit_return( const mission_id &miss_id, int score )
+{
+    const std::string msg = _( "returns from searching for recruits with "
+                               "a bit more experience…" );
+    npc_ptr comp = mission_return( miss_id, 4_days, true, msg, skill_recruiting.str(), 2 );
+    if( comp == nullptr ) {
+        return;
+    }
+
+    npc_ptr recruit;
+    //Success of finding an NPC to recruit, based on survival/tracking
+    float skill = comp->get_skill_level( skill_survival );
+    if( rng( 1, 20 ) + skill > 17 ) {
+        recruit = make_shared_fast<npc>();
+        recruit->normalize();
+        recruit->randomize();
+        notify_popup_or_headless(
+            "basecamp::recruit_return",
+            string_format( _( "%s encountered %s…" ), comp->get_name(), recruit->get_name() ) );
+    } else {
+        notify_popup_or_headless(
+            "basecamp::recruit_return",
+            string_format( _( "%s didn't find anyone to recruit…" ), comp->get_name() ) );
+        return;
+    }
+    //Chance of convincing them to come back
+    skill = ( 100 * comp->get_skill_level( skill_speech ) + score ) / 100;
+    if( rng( 1, 20 ) + skill  > 19 ) {
+        notify_popup_or_headless(
+            "basecamp::recruit_return",
+            string_format( _( "%s convinced %s to hear a recruitment offer from you…" ), comp->get_name(),
+                           recruit->get_name() ) );
+    } else {
+        notify_popup_or_headless(
+            "basecamp::recruit_return",
+            string_format( _( "%s wasn't interested in anything %s had to offer…" ), recruit->get_name(),
+                           comp->get_name() ) );
+        return;
+    }
+    //Stat window
+    //Stat window
+    int appeal = rng( -5, 3 ) + std::min( skill / 3, 3.0f );
+    int food_desire = rng( 0, 5 );
+    if( !negotiate_recruit_offer_or_headless( *this, *recruit, appeal, food_desire ) ) {
+        return;
+    }
+    // Roll for recruitment
+    if( rng( 1, 20 ) + appeal >= 10 ) {
+        notify_popup_or_headless(
+            "basecamp::recruit_return",
+            string_format( _( "%s has been convinced to join!" ), recruit->get_name() ) );
+    } else {
+        notify_popup_or_headless(
+            "basecamp::recruit_return",
+            string_format( _( "%s wasn't interested…" ), recruit->get_name() ) );
+        // nullptr;
+        return;
+    }
+    // Time durations always subtract from camp food supply
+    camp_food_supply( 1_days * food_desire );
+    avatar &player_character = get_avatar();
+    recruit->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
+    overmap_buffer.insert_npc( recruit );
+    recruit->form_opinion( player_character );
+    recruit->mission = NPC_MISSION_NULL;
+    recruit->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC,
+            recruit->pos_abs_omt(),
+            recruit->getID() ) );
+    talk_function::follow( *recruit );
+    g->load_npcs();
+}
+
+
+void basecamp::combat_mission_return( const mission_id &miss_id )
+{
+    npc_ptr comp = companion_choose_return( miss_id, 3_hours );
+    if( comp != nullptr ) {
+        bool patrolling = miss_id.id == Camp_Combat_Patrol;
+        comp_list patrol;
+        npc_ptr guy = overmap_buffer.find_npc( comp->getID() );
+        if( guy ) {
+            patrol.push_back( guy );
+        }
+        for( tripoint_abs_omt &pt : comp->companion_mission_points ) {
+            // // Crossing water is at least temporarily avoided due to the introduction of
+            // // pathfinding to the mission system.
+            // const oter_id &omt_ref = overmap_buffer.ter( pt );
+            // int swim = comp->get_skill_level( skill_swimming );
+            // if( is_river( omt_ref ) && swim < 2 ) {
+            //     if( swim == 0 ) {
+            //         popup( _( "Your companion hit a river and didn't know how to swim…" ) );
+            //     } else {
+            //         popup( _( "Your companion hit a river and didn't know how to swim well "
+            //                   "enough to cross…" ) );
+            //     }
+            //     break;
+            // }
+            comp->death_drops = false;
+            bool outcome = talk_function::companion_om_combat_check( patrol, pt, patrolling );
+            comp->death_drops = true;
+            if( outcome ) {
+                overmap_buffer.reveal( pt, 2 );
+            } else if( comp->is_dead() ) {
+                notify_popup_or_headless(
+                    "basecamp::combat_mission_return",
+                    string_format( _( "%s didn't return from patrol…" ), comp->get_name() ) );
+                comp->place_corpse( pt );
+                overmap_buffer.add_note( pt, "DEAD NPC" );
+                overmap_buffer.remove_npc( comp->getID() );
+                return;
+            }
+        }
+        const std::string msg = _( "returns from patrol…" );
+        finish_return( *comp, true, msg, skill_combat.str(), 4 );
+    }
+}
+
+bool basecamp::survey_field_return( const mission_id &miss_id )
+{
+    const std::string abort_msg = _( "stops looking for terrain to turn into fields…" );
+    npc_ptr comp = companion_choose_return( miss_id, 0_hours );
+    if( comp == nullptr ) {
+        return false;
+    }
+
+
+    tripoint_abs_omt where( get_player_character().pos_abs_omt() );
+
+    while( true ) {
+        where = ui::omap::choose_point( string_format(
+                                            _( "Select a tile up to %d tiles away." ), 1 ) );
+        if( where.is_invalid() ) {
+            return false;
+        }
+
+        int dist = rl_dist( where.xy(), omt_pos.xy() );
+        if( dist != 1 ) {
+            notify_popup_or_headless(
+                "basecamp::survey_field_return",
+                string_format( _( "You must select a tile within %d range of the camp" ), 1 ) );
+            continue;
+        }
+        if( omt_pos.z() != where.z() ) {
+            notify_popup_or_headless(
+                "basecamp::survey_field_return",
+                _( "Expansions must be on the same level as the camp" ) );
+            continue;
+        }
+        const point_rel_omt dir = talk_function::om_simple_dir( omt_pos, where );
+        if( expansions.find( dir ) != expansions.end() ) {
+            if( confirm_yn_or_headless(
+                    "basecamp::survey_field_return",
+                    _( "You already have an expansion at that location.  Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
+                finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+                return true;
+            } else {
+                continue;
+            }
+        }
+
+        if( overmap_buffer.ter_existing( where ) == oter_field ) {
+            if( confirm_yn_or_headless(
+                    "basecamp::survey_field_return",
+                    _( "This location is already a field.  Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
+                finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+                return true;
+            } else {
+                continue;
+            }
+        }
+
+        tinymap target;
+        target.load( where, false );
+        int mismatch_tiles = 0;
+        const tripoint_omt_ms mapmin{ 0, 0, where.z() };
+        const tripoint_omt_ms mapmax = { 2 * SEEX - 1, 2 * SEEY - 1, where.z() };
+        const std::unordered_set<ter_str_id> match_terrains = { ter_t_clay, ter_t_dirt, ter_t_dirtmound, ter_t_grass, ter_t_grass_dead, ter_t_grass_golf, ter_t_grass_long, ter_t_grass_tall, ter_t_moss, ter_t_sand };
+        for( const tripoint_omt_ms &p : target.points_in_rectangle( mapmin, mapmax ) ) {
+            if( match_terrains.count( north_america::canonical_soil( target.ter( p ) ).id() ) == 0 ) {
+                mismatch_tiles++;
+            }
+        }
+
+        if( mismatch_tiles > 0 ) {
+            if( confirm_yn_or_headless(
+                    "basecamp::survey_field_return",
+                    string_format(
+                        _( "This location has %d tiles blocking it from being converted.  Do you want to finish this mission?  If not, another tile can be checked." ),
+                        mismatch_tiles ) ) ) {
+                finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+                return true;
+            } else {
+                continue;
+            }
+        }
+
+        overmap_buffer.ter_set( where, oter_field );
+        if( confirm_yn_or_headless(
+                "basecamp::survey_field_return",
+                _( "This location has now been converted into a field!  Do you want to finish the mission?  If not, another tile can be checked." ) ) ) {
+            finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+            return true;
+        } else {
+            continue;
+        }
+    }
+}
+
+bool basecamp::survey_return( const mission_id &miss_id )
+{
+    const std::string abort_msg = _( "gives up trying to create an expansion…" );
+    npc_ptr comp = companion_choose_return( miss_id, 3_hours );
+    if( comp == nullptr ) {
+        return false;
+    }
+
+
+    tripoint_abs_omt where( get_player_character().pos_abs_omt() );
+
+    while( true ) {
+        where = ui::omap::choose_point( string_format(
+                                            _( "Select a tile up to %d tiles away." ), 1 ) );
+        if( where.is_invalid() ) {
+            return false;
+        }
+
+        int dist = rl_dist( where.xy(), omt_pos.xy() );
+        if( dist != 1 ) {
+            notify_popup_or_headless(
+                "basecamp::survey_return",
+                string_format( _( "You must select a tile within %d range of the camp" ), 1 ) );
+            continue;
+        }
+        if( omt_pos.z() != where.z() ) {
+            notify_popup_or_headless(
+                "basecamp::survey_return",
+                _( "Expansions must be on the same level as the camp" ) );
+            continue;
+        }
+        const point_rel_omt dir = talk_function::om_simple_dir( omt_pos, where );
+        if( expansions.find( dir ) != expansions.end() ) {
+            if( confirm_yn_or_headless(
+                    "basecamp::survey_return",
+                    _( "You already have an expansion at that location.  Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
+                finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+                return true;
+            } else {
+                continue;
+            }
+        }
+
+        const oter_id &omt_ref = overmap_buffer.ter( where );
+        const std::optional<mapgen_arguments> *maybe_args = overmap_buffer.mapgen_args( where );
+        const auto &pos_expansions = recipe_group::get_recipes_by_id( "all_faction_base_expansions",
+            omt_ref, maybe_args );
+        if( pos_expansions.empty() ) {
+            if( confirm_yn_or_headless(
+                    "basecamp::survey_return",
+                    string_format(
+                        _( "You can't build any expansion in a %s.  Do you want to finish this mission?  If not, another tile can be checked." ),
+                        omt_ref.id().c_str() ) ) ) {
+                finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+                return true;
+            } else {
+                continue;
+            }
+        }
+
+        const recipe_id expansion_type = base_camps::select_camp_option( pos_expansions,
+            _( "Select an expansion:" ) );
+
+        std::string placement_error;
+        const bool placement_is_valid =
+            expansion_type != recipe_id::NULL_ID() &&
+            platform_validate_expansion_placement( expansion_type.str(), where, placement_error );
+
+        bool mirror_horizontal;
+        bool mirror_vertical;
+        int rotation;
+
+        if( !placement_is_valid ||
+            !extract_and_check_orientation_flags( expansion_type,
+                    dir,
+                    mirror_horizontal,
+                    mirror_vertical,
+                    rotation,
+                    "%s failed to build the %s expansion",
+                    comp->disp_name() ) ) {
+            if( confirm_yn_or_headless(
+                    "basecamp::survey_return",
+                    _( "Do you want to finish this mission?  If not, another tile can be checked." ) ) ) {
+                finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+                return true;
+            } else {
+                continue;
+            }
+        }
+
+        const ret_val<void> has_vehicle_collision = run_mapgen_update_func( update_mapgen_id(
+                expansion_type.str() ), where, {}, nullptr, true,
+            mirror_horizontal, mirror_vertical, rotation );
+        if( !has_vehicle_collision.success() ) {
+            notify_popup_or_headless(
+                "basecamp::survey_return",
+                string_format(
+                    _( "%1$s failed to add the %2$s expansion, %3$s vehicle/appliance seems to be in the way." ),
+                    comp->disp_name(),
+                    expansion_type->blueprint_name(),
+                    has_vehicle_collision.str() ) );
+            if( confirm_yn_or_headless(
+                    "basecamp::survey_return",
+                    _( "Do you want to finish this mission?  If not, another tile can be checked, or you can try again after clearing away the obstacle." ) ) ) {
+                finish_return( *comp, true, abort_msg, skill_construction.str(), 0 );
+                return true;
+            } else {
+                continue;
+            }
+        }
+        overmap_buffer.ter_set( where, oter_id( expansion_type.str() ) );
+        add_expansion( expansion_type.str(), where, dir );
+        const std::string msg = _( "returns from surveying for the expansion." );
+        finish_return( *comp, true, msg, skill_construction.str(), 2 );
+        return true;
+    }
+}
+
