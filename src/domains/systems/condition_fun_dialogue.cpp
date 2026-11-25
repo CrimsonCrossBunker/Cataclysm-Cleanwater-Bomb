@@ -1,0 +1,623 @@
+#include "condition.h"
+#include "domains/systems/systems_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cstddef>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <queue>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "avatar.h"
+#include "basecamp.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_id.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "dialogue_helpers.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "enum_conversions.h"
+#include "enum_traits.h"
+#include "faction.h"
+#include "field.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "generic_factory.h"
+#include "global_vars.h"
+#include "item.h"
+#include "item_category.h"
+#include "item_location.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "math_parser.h"
+#include "math_parser_diag_value.h"
+#include "math_parser_type.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "mission.h"
+#include "mission_dialogue.h"
+#include "mod_id_compat.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "overmap.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "point.h"
+#include "profession.h"
+#include "recipe_groups.h"
+#include "rng.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "type_id.h"
+#include "units.h"
+#include "vehicle.h"
+#include "viewer.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "widget.h"
+#include "worldfactory.h"
+
+
+static const efftype_id effect_currently_busy( "currently_busy" );
+
+class recipe;
+struct mapgen_arguments;
+
+namespace conditional_fun
+{
+
+conditional_t::func f_expects_vars( const JsonObject &jo, std::string_view member )
+{
+    std::vector<str_or_var> to_check;
+    if( jo.has_array( member ) ) {
+        for( const JsonValue &jv : jo.get_array( member ) ) {
+            to_check.push_back( get_str_or_var( jv, member, true ) );
+        }
+    }
+
+    return [to_check]( const_dialogue const & d ) {
+        std::string missing_variables;
+        for( const str_or_var &val : to_check ) {
+            if( d.get_context().find( val.evaluate( d ) ) == d.get_context().end() ) {
+                missing_variables += val.evaluate( d ) + ", ";
+            }
+        }
+        if( !missing_variables.empty() ) {
+            debugmsg( string_format( "Missing required variables: %s", missing_variables ) );
+            return false;
+        }
+        return true;
+    };
+}
+
+conditional_t::func f_npc_role_nearby( const JsonObject &jo, std::string_view member )
+{
+    str_or_var role = get_str_or_var( jo.get_member( member ), member, true );
+    return [role]( const_dialogue const & d ) {
+        const std::vector<npc *> available = g->get_npcs_if( [&]( const npc & guy ) {
+            return d.const_actor( false )->posz() == guy.posz() &&
+                   guy.companion_mission_role_id == role.evaluate( d ) &&
+                   ( rl_dist( d.const_actor( false )->pos_abs(), guy.pos_abs() ) <= 48 );
+        } );
+        return !available.empty();
+    };
+}
+
+conditional_t::func f_npc_is_travelling( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        const Character *traveller = d.const_actor( is_npc )->get_const_character();
+        if( !traveller ) {
+            return false;
+        }
+        return !traveller->omt_path.empty();
+    };
+}
+
+conditional_t::func f_npc_allies( const JsonObject &jo, std::string_view member )
+{
+    dbl_or_var dov = get_dbl_or_var( jo, member );
+    return [dov]( const_dialogue const & d ) {
+        return g->allies().size() >= static_cast<std::vector<npc *>::size_type>( dov.evaluate( d ) );
+    };
+}
+
+conditional_t::func f_npc_allies_global( const JsonObject &jo, std::string_view member )
+{
+    dbl_or_var dov = get_dbl_or_var( jo, member );
+    return [dov]( const_dialogue const & d ) {
+        const auto all_npcs = overmap_buffer.get_overmap_npcs();
+        const size_t count = std::count_if( all_npcs.begin(),
+        all_npcs.end(), []( const shared_ptr_fast<npc> &ptr ) {
+            return ptr.get()->is_player_ally() && !ptr.get()->hallucination && !ptr.get()->is_dead();
+        } );
+
+        return count >= static_cast<size_t>( dov.evaluate( d ) );
+    };
+}
+
+conditional_t::func f_u_has_cash( const JsonObject &jo, std::string_view member )
+{
+    dbl_or_var dov = get_dbl_or_var( jo, member );
+    return [dov]( const_dialogue const & d ) {
+        return d.const_actor( false )->cash() >= dov.evaluate( d );
+    };
+}
+
+conditional_t::func f_u_are_owed( const JsonObject &jo, std::string_view member )
+{
+    dbl_or_var dov = get_dbl_or_var( jo, member );
+    return [dov]( const_dialogue const & d ) {
+        return d.const_actor( true )->debt() >= dov.evaluate( d );
+    };
+}
+
+conditional_t::func f_npc_aim_rule( const JsonObject &jo, std::string_view member,
+                                    bool is_npc )
+{
+    str_or_var setting = get_str_or_var( jo.get_member( member ), member, true );
+    return [setting, is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->has_ai_rule( "aim_rule", setting.evaluate( d ) );
+    };
+}
+
+conditional_t::func f_npc_engagement_rule( const JsonObject &jo, std::string_view member,
+        bool is_npc )
+{
+    str_or_var setting = get_str_or_var( jo.get_member( member ), member, true );
+    return [setting, is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->has_ai_rule( "engagement_rule", setting.evaluate( d ) );
+    };
+}
+
+conditional_t::func f_npc_cbm_reserve_rule( const JsonObject &jo, std::string_view member,
+        bool is_npc )
+{
+    str_or_var setting = get_str_or_var( jo.get_member( member ), member, true );
+    return [setting, is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->has_ai_rule( "cbm_reserve_rule", setting.evaluate( d ) );
+    };
+}
+
+conditional_t::func f_npc_cbm_recharge_rule( const JsonObject &jo, std::string_view member,
+        bool is_npc )
+{
+    str_or_var setting = get_str_or_var( jo.get_member( member ), member, true );
+    return [setting, is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->has_ai_rule( "cbm_recharge_rule", setting.evaluate( d ) );
+    };
+}
+
+conditional_t::func f_npc_rule( const JsonObject &jo, std::string_view member, bool is_npc )
+{
+    str_or_var rule = get_str_or_var( jo.get_member( member ), member, true );
+    return [rule, is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->has_ai_rule( "ally_rule", rule.evaluate( d ) );
+    };
+}
+
+conditional_t::func f_npc_override( const JsonObject &jo, std::string_view member,
+                                    bool is_npc )
+{
+    str_or_var rule = get_str_or_var( jo.get_member( member ), member, true );
+    return [rule, is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->has_ai_rule( "ally_override", rule.evaluate( d ) );
+    };
+}
+
+
+conditional_t::func f_is_gender( bool is_male, bool is_npc )
+{
+    return [is_male, is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->is_male() == is_male;
+    };
+}
+
+conditional_t::func f_is_male( bool is_npc )
+{
+    return f_is_gender( true, is_npc );
+}
+conditional_t::func f_is_female( bool is_npc )
+{
+    return f_is_gender( false, is_npc );
+}
+
+
+conditional_t::func f_no_assigned_mission()
+{
+    return []( const_dialogue const & d ) {
+        return d.missions_assigned.empty();
+    };
+}
+
+conditional_t::func f_has_assigned_mission()
+{
+    return []( const_dialogue const & d ) {
+        return d.missions_assigned.size() == 1;
+    };
+}
+
+conditional_t::func f_has_many_assigned_missions()
+{
+    return []( const_dialogue const & d ) {
+        return d.missions_assigned.size() >= 2;
+    };
+}
+
+conditional_t::func f_no_available_mission( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->available_missions().empty();
+    };
+}
+
+conditional_t::func f_has_available_mission( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->available_missions().size() == 1;
+    };
+}
+
+conditional_t::func f_has_many_available_missions( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->available_missions().size() >= 2;
+    };
+}
+
+conditional_t::func f_mission_complete( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        mission *miss = d.const_actor( is_npc )->selected_mission();
+        if( miss == nullptr ) {
+            return false;
+        }
+        Character *owner = d.has_actor( !is_npc )
+                           ? mission_dialogue::resolve_dialogue_character( d, !is_npc )
+                           : ( get_player_character().is_dead_state()
+                               ? nullptr : &get_player_character() );
+        return owner != nullptr &&
+               miss->is_complete( d.const_actor( is_npc )->getID(), *owner );
+    };
+}
+
+conditional_t::func f_mission_incomplete( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        mission *miss = d.const_actor( is_npc )->selected_mission();
+        if( miss == nullptr ) {
+            return false;
+        }
+        Character *owner = d.has_actor( !is_npc )
+                           ? mission_dialogue::resolve_dialogue_character( d, !is_npc )
+                           : ( get_player_character().is_dead_state()
+                               ? nullptr : &get_player_character() );
+        return owner != nullptr &&
+               !miss->is_complete( d.const_actor( is_npc )->getID(), *owner );
+    };
+}
+
+conditional_t::func f_mission_failed( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        mission *miss = d.const_actor( is_npc )->selected_mission();
+        return miss && miss->has_failed();
+    };
+}
+
+conditional_t::func f_npc_service( const JsonObject &jo, std::string_view member, bool is_npc )
+{
+    dbl_or_var dov = get_dbl_or_var( jo, member );
+    return [is_npc, dov]( const_dialogue const & d ) {
+        return !d.const_actor( is_npc )->has_effect( effect_currently_busy, bodypart_str_id::NULL_ID() ) &&
+               d.const_actor( false )->cash() >= dov.evaluate( d );
+    };
+}
+
+conditional_t::func f_npc_available( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return !d.const_actor( is_npc )->has_effect( effect_currently_busy, bodypart_str_id::NULL_ID() );
+    };
+}
+
+conditional_t::func f_npc_following( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->is_following();
+    };
+}
+
+conditional_t::func f_npc_friend( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->is_friendly( get_player_character() );
+    };
+}
+
+conditional_t::func f_npc_hostile( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->is_enemy();
+    };
+}
+
+conditional_t::func f_npc_train_skills( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return !d.const_actor( is_npc )->skills_offered_to( *d.const_actor( !is_npc ) ).empty();
+    };
+}
+
+conditional_t::func f_npc_train_styles( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return !d.const_actor( is_npc )->styles_offered_to( *d.const_actor( !is_npc ) ).empty();
+    };
+}
+
+conditional_t::func f_npc_train_spells( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return !d.const_actor( is_npc )->spells_offered_to( *d.const_actor( !is_npc ) ).empty();
+    };
+}
+
+conditional_t::func f_follower_present( const JsonObject &jo, std::string_view member )
+{
+    const std::string &var_name = jo.get_string( std::string( member ) );
+    return [var_name]( const_dialogue const & d ) {
+        npc *npc_to_check = nullptr;
+        for( npc &guy : g->all_npcs() ) {
+            if( guy.myclass.str() == var_name ) {
+                npc_to_check = &guy;
+                break;
+            }
+        }
+        npc const *d_npc = d.const_actor( true )->get_const_npc();
+        if( npc_to_check == nullptr || d_npc == nullptr ) {
+            return false;
+        }
+        const std::set<character_id> followers = g->get_follower_list();
+        if( !std::any_of( followers.begin(), followers.end(), [&npc_to_check]( const character_id & id ) {
+        return id == npc_to_check->getID();
+        } ) ||
+        !npc_to_check->is_following() ) {
+            return false;
+        }
+        return rl_dist( npc_to_check->pos_abs(), d_npc->pos_abs() ) < 5 &&
+               get_map().clear_path( npc_to_check->pos_bub(), d_npc->pos_bub(), 5, 0, 100 );
+    };
+}
+
+conditional_t::func f_at_safe_space( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return overmap_buffer.is_safe( d.const_actor( is_npc )->pos_abs_omt() ) &&
+               d.const_actor( is_npc )->is_safe();
+    };
+}
+
+conditional_t::func f_can_stow_weapon( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        const_talker const *actor = d.const_actor( is_npc );
+        return !actor->unarmed_attack() && actor->can_stash_weapon();
+    };
+}
+
+conditional_t::func f_can_drop_weapon( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        const_talker const *actor = d.const_actor( is_npc );
+        return !actor->unarmed_attack() && !actor->wielded_with_flag( flag_NO_UNWIELD );
+    };
+}
+
+conditional_t::func f_has_weapon( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return !d.const_actor( is_npc )->unarmed_attack();
+    };
+}
+
+
+conditional_t::func f_mod_is_loaded( const JsonObject &jo, std::string_view member )
+{
+    str_or_var compared_mod = get_str_or_var( jo.get_member( member ), member, true );
+    return [compared_mod]( const_dialogue const & d ) {
+        const mod_id comp_mod( compared_mod.evaluate( d ) );
+        return mod_id_is_in_active_order(
+                   comp_mod, world_generator->active_world->active_mod_order );
+    };
+}
+
+conditional_t::func f_has_faction_trust( const JsonObject &jo, std::string_view member )
+{
+    dbl_or_var dov = get_dbl_or_var( jo, member );
+    return [dov]( const_dialogue const & d ) {
+        return d.const_actor( true )->get_faction()->trusts_u >= dov.evaluate( d );
+    };
+}
+
+conditional_t::func f_compare_string( const JsonObject &jo, std::string_view member )
+{
+    // return true if at least two strings match, OR
+
+    std::vector<str_or_var> values;
+    for( JsonValue jv : jo.get_array( member ) ) {
+        values.emplace_back( get_str_or_var( jv, member ) );
+    }
+
+    return dialogue_data::any_equal( std::move( values ) );
+}
+
+conditional_t::func f_compare_string_match_all( const JsonObject &jo, std::string_view member )
+{
+    // return true if all strings match, AND
+    std::vector<str_or_var> values;
+    for( JsonValue jv : jo.get_array( member ) ) {
+        values.emplace_back( get_str_or_var( jv, member ) );
+    }
+
+    return [values]( const_dialogue const & d ) {
+        std::string first_value = values[0].evaluate( d );
+        for( size_t i = 1; i < values.size(); ++i ) {
+            if( values[i].evaluate( d ) != first_value ) {
+                return false;
+            }
+        }
+        return true;
+    };
+}
+
+conditional_t::func f_get_condition( const JsonObject &jo, std::string_view member )
+{
+    str_or_var conditionalToGet = get_str_or_var( jo.get_member( member ), member, true );
+    return [conditionalToGet]( const_dialogue const & d ) {
+        return d.evaluate_conditional( conditionalToGet.evaluate( d ), d );
+    };
+}
+
+conditional_t::func f_test_eoc( const JsonObject &jo, std::string_view member )
+{
+    str_or_var eocToTest = get_str_or_var( jo.get_member( member ), member, true );
+    return [eocToTest]( const_dialogue const & d ) -> bool {
+        effect_on_condition_id tested( eocToTest.evaluate( d ) );
+        if( !tested.is_valid() )
+    {
+        debugmsg( "Invalid eoc id: %s", eocToTest.evaluate( d ) );
+            return false;
+        }
+        return tested->condition( d );
+    };
+}
+
+conditional_t::func f_has_ammo()
+{
+    return []( const_dialogue const & d ) {
+        item_location const *it = d.const_actor( true )->get_const_item();
+        if( it ) {
+            return ( *it )->ammo_sufficient( d.const_actor( false )->get_const_character() );
+        } else {
+            debugmsg( "beta talker must be Item" );
+            return false;
+        }
+    };
+}
+
+conditional_t::func f_math( const JsonObject &jo, std::string_view member )
+{
+    eoc_math math;
+    math.from_json( jo, member, math_type_t::compare );
+    return [math = std::move( math )]( const_dialogue const & d ) ->bool {
+        return math.act( d );
+    };
+}
+
+conditional_t::func f_u_has_camp()
+{
+    return []( const_dialogue const & ) {
+        for( const tripoint_abs_omt &camp_tripoint : get_player_character().camps ) {
+            std::optional<basecamp *> camp = overmap_buffer.find_camp( camp_tripoint.xy() );
+            if( !camp ) {
+                continue;
+            }
+            basecamp *bcp = *camp;
+            if( bcp->get_owner() == get_player_character().get_faction()->id ) {
+                return true;
+            }
+        }
+        return false;
+    };
+}
+
+conditional_t::func f_npc_has_assigned_camp()
+{
+    return []( const_dialogue const & d ) {
+        const npc *n = d.const_actor( true )->get_const_npc();
+        return n && n->assigned_camp.has_value();
+    };
+}
+
+conditional_t::func f_has_pickup_list( bool is_npc )
+{
+    return [is_npc]( const_dialogue const & d ) {
+        return d.const_actor( is_npc )->has_ai_rule( "pickup_rule", "any" );
+    };
+}
+
+conditional_t::func f_is_by_radio()
+{
+    return []( const_dialogue const & d ) {
+        return d.by_radio;
+    };
+}
+
+conditional_t::func f_has_reason()
+{
+    return []( const_dialogue const & d ) {
+        return !d.reason.empty();
+    };
+}
+
+conditional_t::func f_roll_contested( const JsonObject &jo, std::string_view member )
+{
+    dbl_or_var get_check = get_dbl_or_var( jo, member );
+    dbl_or_var difficulty = get_dbl_or_var( jo, "difficulty", true );
+    dbl_or_var die_size = get_dbl_or_var( jo, "die_size", false, 10 );
+    return [get_check, difficulty, die_size]( const_dialogue const & d ) {
+        return rng( 1, die_size.evaluate( d ) ) + get_check.evaluate( d ) >
+               difficulty.evaluate( d );
+    };
+}
+
+conditional_t::func f_u_know_recipe( const JsonObject &jo, std::string_view member )
+{
+    str_or_var known_recipe_id = get_str_or_var( jo.get_member( member ), member, true );
+    return [known_recipe_id]( const_dialogue const & d ) {
+        const recipe &rep = recipe_id( known_recipe_id.evaluate( d ) ).obj();
+        // should be a talker function but recipes aren't in Character:: yet
+        return get_player_character().knows_recipe( &rep );
+    };
+}
+
+conditional_t::func f_mission_has_generic_rewards()
+{
+    return []( const_dialogue const & d ) {
+        mission *miss = d.const_actor( true )->selected_mission();
+        if( miss == nullptr ) {
+            debugmsg( "mission_has_generic_rewards: mission_selected == nullptr" );
+            return true;
+        }
+        return miss->has_generic_rewards();
+    };
+}
+
+
+} // namespace conditional_fun

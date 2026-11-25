@@ -1,0 +1,385 @@
+#include "domains/camp/camp_internal.h"
+
+#include <algorithm>
+#include <list>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+#include <cmath>
+
+#include "calendar.h"
+#include "character.h"
+#include "debug.h"
+#include "event.h"
+#include "event_bus.h"
+#include "game_inventory.h"
+#include "iexamine.h"
+#include "inventory.h"
+#include "inventory_ui.h"
+#include "item.h"
+#include "item_location.h"
+#include "itype.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapgendata.h"
+#include "mapgen_functions.h"
+#include "north_america_soil.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "recipe.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "translations.h"
+#include "mapdata.h"
+#include "mapgen.h"
+#include "mission_companion.h"
+#include "npctalk.h"
+
+static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
+static const itype_id itype_fungal_seeds( "fungal_seeds" );
+static const itype_id itype_marloss_seed( "marloss_seed" );
+static const skill_id skill_survival( "survival" );
+static const ter_str_id ter_t_dirtmound( "t_dirtmound" );
+
+using namespace ccb::internal::camp_split;
+
+static bool farm_valid_seed( const item &itm )
+{
+    return itm.is_seed() && itm.typeId() != itype_marloss_seed && itm.typeId() != itype_fungal_seeds;
+}
+
+std::pair<size_t, std::string> basecamp::farm_action( const point_rel_omt &dir, farm_ops op,
+        const npc_ptr &comp )
+{
+    size_t plots_cnt = 0;
+    std::string crops;
+
+    const auto e_data = expansions.find( dir );
+    const tripoint_abs_omt omt_tgt = e_data->second.pos;
+
+    const auto is_dirtmound = []( const tripoint_omt_ms & pos, tinymap & bay1, tinymap & bay2 ) {
+        return north_america::canonical_soil( bay1.ter( pos ) ) == ter_t_dirtmound &&
+               !bay2.has_furn( pos );
+    };
+    const auto is_unplowed = []( const tripoint_omt_ms & pos, tinymap & farm_map ) {
+        const ter_id &farm_ter = farm_map.ter( pos );
+        return farm_ter->has_flag( ter_furn_flag::TFLAG_PLOWABLE );
+    };
+
+    std::set<std::string> plant_names;
+    std::vector<item *> seed_inv;
+    if( comp ) {
+        seed_inv = comp->companion_mission_inv.items_with( farm_valid_seed );
+    }
+
+    // farm_map is what the area actually looks like
+    smallmap farm_map;
+    farm_map.load( omt_tgt, false );
+    // farm_json is what the area should look like according to jsons (loaded on demand)
+    std::unique_ptr<small_fake_map> farm_json;
+    tripoint_omt_ms mapmin{ 0, 0, omt_tgt.z() };
+    tripoint_omt_ms mapmax{ 2 * SEEX - 1, 2 * SEEY - 1, omt_tgt.z() };
+    bool done_planting = false;
+    Character &player_character = get_player_character();
+    map &here = get_map();
+    for( const tripoint_omt_ms &pos : farm_map.points_in_rectangle( mapmin, mapmax ) ) {
+        if( done_planting ) {
+            break;
+        }
+        switch( op ) {
+            case farm_ops::plow: {
+                if( !farm_json ) {
+                    farm_json = std::make_unique<small_fake_map>();
+                    mapgendata dat( omt_tgt, *farm_json->cast_to_map(), 0, calendar::turn, nullptr );
+                    std::string omt_id = dat.terrain_type()->get_mapgen_id();
+                    if( !run_mapgen_func( omt_id, dat ) ) {
+                        debugmsg( "Failed to run mapgen for farm map" );
+                        break;
+                    }
+                    // Add mapgen from expansion upgrades to fake_map
+                    for( auto const &provide : e_data->second.provides ) {
+                        if( !recipe_id( provide.first ).is_valid() ) {
+                            continue;
+                        }
+                        const recipe &making = *recipe_id( provide.first );
+                        const update_mapgen_id update_id = making.get_blueprint();
+                        if( !has_update_mapgen_for( update_id ) ) {
+                            continue;
+                        }
+                        bool mirror_horizontal;
+                        bool mirror_vertical;
+                        int rotation;
+                        if( !extract_and_check_orientation_flags( making.ident(),
+                                dir,
+                                mirror_horizontal,
+                                mirror_vertical,
+                                rotation,
+                                "%s failed to apply orientation flags to the %s upgrade",
+                                "farm_action" ) ) {
+                            continue;
+                        }
+                        farm_json->rotate( 4 - rotation );
+                        farm_json->mirror( mirror_horizontal, mirror_vertical );
+                        const ret_val<void> has_vehicle_collision = run_mapgen_update_func( update_id, dat, false );
+                        if( !has_vehicle_collision.success() ) {
+                            debugmsg( "farm_action failed to apply the %1$s map update to %2$s, collision with %3$s vehicle/appliance.",
+                                      provide.first, omt_id, has_vehicle_collision.str() );
+                        }
+                        farm_json->rotate( rotation );
+                        farm_json->mirror( mirror_horizontal, mirror_vertical );
+                    }
+                }
+                // Needs to be plowed to match json
+                if( is_dirtmound( pos, *farm_json, farm_map ) && is_unplowed( pos, farm_map ) ) {
+                    plots_cnt += 1;
+                    if( comp ) {
+                        farm_map.ter_set( pos, north_america::tilled_soil( farm_map.ter( pos ) ) );
+                    }
+                }
+                break;
+            }
+            case farm_ops::plant:
+                if( is_dirtmound( pos, farm_map, farm_map ) ) {
+                    plots_cnt += 1;
+                    if( comp ) {
+                        if( seed_inv.empty() ) {
+                            done_planting = true;
+                            break;
+                        }
+                        item *tmp_seed = seed_inv.back();
+                        seed_inv.pop_back();
+                        std::list<item> used_seed;
+                        used_seed.push_back( *tmp_seed );
+                        if( tmp_seed->count_by_charges() ) {
+                            tmp_seed->charges -= 1;
+                            if( tmp_seed->charges > 0 ) {
+                                seed_inv.push_back( tmp_seed );
+                            }
+                        }
+                        used_seed.front().set_age( 0_turns );
+                        farm_map.add_item_or_charges( pos, used_seed.front() );
+                        farm_map.set( pos, north_america::planted_soil( farm_map.ter( pos ) ), furn_f_plant_seed );
+                        if( !tmp_seed->count_by_charges() ) {
+                            comp->companion_mission_inv.remove_item( tmp_seed );
+                        }
+                    }
+                }
+                break;
+            case farm_ops::harvest:
+                farm_map.grow_plant( pos );
+                {
+                    map *farm_map_ptr = farm_map.cast_to_map();
+                    if( iexamine::is_plant_harvestable( *farm_map_ptr,
+                                                        farm_map_ptr->get_bub( farm_map.get_abs( pos ) ) ) ) {
+                        // Can't use item_stack::only_item() since there might be fertilizer
+                        map_stack items = farm_map.i_at( pos );
+                        const map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
+                            return it.is_seed();
+                        } );
+                        if( seed != items.end() && farm_valid_seed( *seed ) ) {
+                            plots_cnt += 1;
+                            if( comp ) {
+                                int skillLevel = round( comp->get_skill_level( skill_survival ) );
+                                ///\EFFECT_SURVIVAL increases number of plants harvested from a seed
+                                int plant_count = rng( skillLevel / 2, skillLevel );
+                                plant_count *= farm_map.furn( pos )->plant->harvest_multiplier *
+                                               ::get_option<float>( "CROP_HARVEST_MULTIPLIER" );
+                                plant_count = std::max( plant_count, 1 );
+                                int seed_cnt = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
+
+                                // Secure the seed type before EOCs or i_clear destroy the item.
+                                const itype &seed_type = *seed->type;
+
+                                const tripoint_bub_ms bub_pos = farm_map_ptr->get_bub( farm_map.get_abs( pos ) );
+
+                                // Send global event before per-seed/per-furniture hooks.
+                                const furn_str_id furn_id = farm_map.furn( pos ).id();
+                                get_event_bus().send<event_type::character_harvests_plant>(
+                                    comp->getID(), farm_map.get_abs( pos ).raw(), seed_type.get_id(), furn_id,
+                                    plant_count, seed_cnt );
+
+                                const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective(
+                                                          *farm_map_ptr, bub_pos );
+                                const std::string stage = stage_idx >= 0 ?
+                                                          seed_type.seed->get_growth_stages()[stage_idx].first.str() : "";
+                                const std::map<std::string, double> num_ctx = {
+                                    { "plant_count", static_cast<double>( plant_count ) },
+                                    { "seed_count", static_cast<double>( seed_cnt ) },
+                                    { "actor_is_npc", 1.0 }
+                                };
+                                Character &actor = *comp;
+                                iexamine::run_plant_lifecycle_event(
+                                    "harvest", actor, *farm_map_ptr, bub_pos, *seed,
+                                    stage, stage, {}, num_ctx );
+
+                                for( item &i : iexamine::get_harvest_items( seed_type, plant_count,
+                                        seed_cnt, true ) ) {
+                                    here.add_item_or_charges( player_character.pos_bub(), i );
+                                }
+                                farm_map.i_clear( pos );
+                                farm_map.furn_set( pos, furn_str_id::NULL_ID() );
+                                farm_map.ter_set( pos, north_america::planted_soil( farm_map.ter( pos ) ) );
+                            } else {
+                                plant_names.insert( item::nname( itype_id( seed->type->seed->fruit_id ) ) );
+                            }
+                        }
+                    }
+                }
+                break;
+            default:
+                // let the callers handle no op argument
+                break;
+        }
+    }
+    if( comp ) {
+        farm_map.save();
+    }
+
+    int total_c = 0;
+    for( const std::string &i : plant_names ) {
+        if( total_c < 5 ) {
+            crops += "    " + i + "\n";
+            total_c++;
+        } else if( total_c == 5 ) {
+            crops += _( "+ more\n" );
+            break;
+        }
+    }
+
+    return std::make_pair( plots_cnt, crops );
+}
+
+void basecamp::start_farm_op( const point_rel_omt &dir, const mission_id &miss_id,
+                              float exertion_level )
+{
+    map &here = get_map();
+
+    farm_ops op = farm_ops::plow;
+    if( miss_id.id == Camp_Plow ) {
+        op = farm_ops::plow;
+    } else if( miss_id.id == Camp_Plant ) {
+        op = farm_ops::plant;
+    } else if( miss_id.id == Camp_Harvest ) {
+        op = farm_ops::harvest;
+    } else {
+        debugmsg( "Farm operations called with no matching operation" );
+        return;
+    }
+
+    std::pair<size_t, std::string> farm_data = farm_action( dir, op );
+    size_t plots_cnt = farm_data.first;
+    if( !plots_cnt ) {
+        return;
+    }
+
+    time_duration work = 0_minutes;
+    switch( op ) {
+        case farm_ops::harvest:
+            work += 3_minutes * plots_cnt;
+            start_mission( miss_id, work, true,
+                           _( "begins to harvest the field…" ), false, {}, skill_survival, 1, exertion_level );
+            break;
+        case farm_ops::plant: {
+            inventory_filter_preset seed_filter( []( const item_location & loc ) {
+                return loc->is_seed() && loc->typeId() != itype_marloss_seed && loc->typeId() != itype_fungal_seeds;
+            } );
+            drop_locations seed_selection = give_basecamp_equipment( seed_filter,
+                _( "Which seeds do you wish to have planted?" ), _( "Selected seeds" ),
+                _( "You have no additional seeds to give your companions…" ) );
+            if( seed_selection.empty() ) {
+                return;
+            }
+            size_t seed_cnt = 0;
+            std::vector<item *> to_plant;
+            for( std::pair<item_location, int> &seeds : seed_selection ) {
+                size_t num_seeds = seeds.second;
+                item_location seed = seeds.first;
+                seed.overflow( here );
+                if( seed->count_by_charges() ) {
+                    seed->charges = num_seeds;
+                }
+                to_plant.push_back( &*seed );
+                seed_cnt += num_seeds;
+            }
+
+            if( !seed_cnt ) {
+                return;
+            }
+            work += 1_minutes * seed_cnt;
+            start_mission( miss_id, work, true,
+                           _( "begins planting the field…" ), false, to_plant,
+                           skill_survival, 1, exertion_level );
+            break;
+        }
+        case farm_ops::plow:
+            work += 5_minutes * plots_cnt;
+            start_mission( miss_id, work, true, _( "begins plowing the field…" ), false, {}, {},
+                           exertion_level );
+            break;
+        default:
+            debugmsg( "Farm operations called with no operation" );
+    }
+}
+// camp faction companion mission recovery functions
+
+bool basecamp::farm_return( const mission_id &miss_id, const point_rel_omt &dir )
+{
+    farm_ops op;
+    if( miss_id.id == Camp_Plow ) {
+        op = farm_ops::plow;
+    } else if( miss_id.id == Camp_Plant ) {
+        op = farm_ops::plant;
+    } else if( miss_id.id == Camp_Harvest ) {
+        op = farm_ops::harvest;
+    } else {
+        debugmsg( "Farm operations called with no matching operation" );
+        return false;
+    }
+
+    const std::string msg = _( "returns from working your fields…" );
+    npc_ptr comp = talk_function::companion_choose_return( omt_pos, base_camps::id, miss_id,
+        calendar::before_time_starts );
+    if( comp == nullptr ) {
+        return false;
+    }
+
+    farm_action( dir, op, comp );
+
+    Character &player_character = get_player_character();
+    //Give any seeds the NPC didn't use back to you.
+    for( size_t i = 0; i < comp->companion_mission_inv.size(); i++ ) {
+        for( const item &it : comp->companion_mission_inv.const_stack( i ) ) {
+            if( it.charges > 0 ) {
+                player_character.i_add( it );
+            }
+        }
+    }
+    finish_return( *comp, true, msg, skill_survival.str(), 2 );
+    return true;
+}
+
+
+std::vector<std::string> basecamp::farm_description( const point_rel_omt &dir, size_t &plots_count,
+        farm_ops operation )
+{
+    std::pair<size_t, std::string> farm_data = farm_action( dir, operation );
+    plots_count = farm_data.first;
+    switch( operation ) {
+        case farm_ops::harvest:
+            return { _( "Harvestable: " ) + std::to_string( plots_count ), farm_data.second };
+        case farm_ops::plant:
+            return { _( "Ready for Planting: " ) + std::to_string( plots_count ) };
+        case farm_ops::plow:
+            return { _( "Needs Plowing: " ) + std::to_string( plots_count ) };
+        default:
+            debugmsg( "Farm operations called with no operation" );
+            return {};
+    }
+}
+
+// food supply
