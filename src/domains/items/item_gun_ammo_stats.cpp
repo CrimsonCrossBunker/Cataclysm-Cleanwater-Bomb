@@ -1,0 +1,699 @@
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <climits>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <stack>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "ammo.h"
+#include "avatar.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_id.h"
+#include "character_martial_arts.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "explosion.h"
+#include "faction.h"
+#include "flag.h"
+#include "flat_set.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_constants.h"
+#include "generic_factory.h"
+#include "gun_mode.h"
+#include "item.h"
+#include "item_category.h"
+#include "item_contents.h"
+#include "item_factory.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_reload.h"
+#include "item_uid.h"
+#include "item_transformation.h"
+#include "itype.h"
+#include "iuse.h"
+#include "iuse_actor.h"
+#include "line.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_scale_constants.h"
+#include "material.h"
+#include "math_defines.h"
+#include "messages.h"
+#include "monster.h"
+#include "options.h"
+#include "output.h"
+#include "pimpl.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "proficiency.h"
+#include "projectile.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "string_formatter.h"
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "type_id.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+
+static const ammotype ammo_battery( "battery" );
+static const ammotype ammo_bolt( "bolt" );
+static const item_category_id item_category_spare_parts( "spare_parts" );
+static const item_category_id item_category_tools( "tools" );
+static const item_category_id item_category_weapons( "weapons" );
+static const itype_id itype_bullet_crossbow( "bullet_crossbow" );
+static const skill_id skill_archery( "archery" );
+
+static int vert_reach_range( int horizontal_range )
+{
+    // Some future proofing. If you're debugging this fatal I hope you're the one that changed it!
+    const int vertical_tile_math = trig_dist( tripoint::zero, tripoint::above );
+    if( vertical_tile_math > 1 ) {
+        cata_fatal( "function expects vertical range of one due to hardcoded modifier" );
+    }
+
+    // Future vertical distance.
+    const int that_hardcoded_modifier = 4;
+    // Purposeful integer math, remainder is discarded. e.g. 3 / 4 = 0, not 0.75. Only integers are kept.
+    const int vert_res = horizontal_range / that_hardcoded_modifier;
+    return vert_res;
+}
+
+std::pair<int, int> item::reach_range( const Character &guy ) const
+{
+    int res = 1;
+    int reach_attack_add = has_flag( flag_REACH_ATTACK ) ? has_flag( flag_REACH3 ) ? 2 : 1 : 0;
+
+    res += reach_attack_add;
+
+    if( !is_gun() ) {
+        res = std::max( 1, static_cast<int>( guy.calculate_by_enchantment( res,
+            enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
+    }
+
+    // for guns consider any attached gunmods
+    if( is_gun() && !is_gunmod() ) {
+        for( const std::pair<const gun_mode_id, gun_mode> &m : gun_all_modes() ) {
+            if( guy.is_npc() && m.second.flags.count( "NPC_AVOID" ) ) {
+                continue;
+            }
+            if( m.second.melee() ) {
+                res = std::max( {
+                    res, 1,
+                    static_cast<int>( guy.calculate_by_enchantment( m.second.qty + reach_attack_add,
+                    enchant_vals::mod::MELEE_RANGE_MODIFIER ) )
+                } );
+            }
+        }
+    }
+
+    const int vert_res = vert_reach_range( res );
+
+    return std::pair<int, int>( res, vert_res );
+}
+
+std::pair<int, int> item::current_reach_range( const Character &guy ) const
+{
+    int res = 1;
+
+    if( has_flag( flag_REACH_ATTACK ) ) {
+        res = has_flag( flag_REACH3 ) ? 3 : 2;
+    } else if( is_gun() && !is_gunmod() && gun_current_mode().melee() ) {
+        res = gun_current_mode().target->gun_range();
+    }
+
+    if( !is_gun() || ( is_gun() && !is_gunmod() && gun_current_mode().melee() ) ) {
+        res = std::max( 1, static_cast<int>( guy.calculate_by_enchantment( res,
+            enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
+    }
+
+    if( is_gun() && !is_gunmod() ) {
+        gun_mode gun = gun_current_mode();
+        if( !( guy.is_npc() && gun.flags.count( "NPC_AVOID" ) ) && gun.melee() ) {
+            res = std::max( res, gun.qty );
+        }
+    }
+
+    const int vert_res = vert_reach_range( res );
+
+    return std::pair<int, int>( res, vert_res );
+}
+
+bool item::has_technique( const matec_id &tech ) const
+{
+    return type->techniques.count( tech ) > 0 || techniques.count( tech ) > 0;
+}
+
+void item::add_technique( const matec_id &tech )
+{
+    techniques.insert( tech );
+}
+
+bool item::remove_technique( const matec_id &tech )
+{
+    return techniques.erase( tech ) > 0;
+}
+
+std::vector<item *> item::toolmods()
+{
+    std::vector<item *> res;
+    if( is_tool() ) {
+        for( item *e : contents.all_items_top( pocket_type::MOD ) ) {
+            if( e->is_toolmod() ) {
+                res.push_back( e );
+            }
+        }
+    }
+    return res;
+}
+
+std::vector<const item *> item::toolmods() const
+{
+    std::vector<const item *> res;
+    if( is_tool() ) {
+        for( const item *e : contents.all_items_top( pocket_type::MOD ) ) {
+            if( e->is_toolmod() ) {
+                res.push_back( e );
+            }
+        }
+    }
+    return res;
+}
+
+std::set<matec_id> item::get_techniques() const
+{
+    std::set<matec_id> result = type->techniques;
+    result.insert( techniques.begin(), techniques.end() );
+    return result;
+}
+
+bool item::is_maybe_melee_weapon() const
+{
+    item_category_id my_cat_id = get_category_shallow().id;
+    return my_cat_id == item_category_weapons || my_cat_id == item_category_spare_parts ||
+           my_cat_id == item_category_tools;
+}
+
+bool item::has_edged_damage() const
+{
+    for( const damage_type &dt : damage_type::get_all() ) {
+        if( dt.edged && is_melee( dt.id ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool item::is_gun() const
+{
+    return !!type->gun;
+}
+
+bool item::is_firearm() const
+{
+    return is_gun() && !has_flag( flag_PRIMITIVE_RANGED_WEAPON );
+}
+
+int item::get_reload_time() const
+{
+    if( !is_gun() && !is_magazine() ) {
+        return 0;
+    }
+    int reload_time = 0;
+    if( is_gun() ) {
+        reload_time = type->gun->reload_time;
+    } else if( type->magazine ) {
+        reload_time = type->magazine->reload_time;
+    } else {
+        reload_time = INVENTORY_HANDLING_PENALTY;
+    }
+    for( const item *mod : gunmods() ) {
+        reload_time = static_cast<int>( reload_time * ( 100 + mod->type->gunmod->reload_modifier ) / 100 );
+    }
+
+    return reload_time;
+}
+
+bool item::is_silent() const
+{
+    return gun_noise().volume < 5;
+}
+
+bool item::is_gunmod() const
+{
+    return !!type->gunmod;
+}
+
+bool item::is_magazine() const
+{
+    return !!type->magazine || contents.has_pocket_type( pocket_type::MAGAZINE );
+}
+
+bool item::is_battery() const
+{
+    return is_magazine() && ammo_capacity( ammo_battery );
+}
+
+bool item::is_vehicle_battery() const
+{
+    return !!type->battery;
+}
+
+bool item::is_ammo_belt() const
+{
+    return is_magazine() && has_flag( flag_MAG_BELT );
+}
+
+bool item::is_ammo() const
+{
+    return !!type->ammo;
+}
+
+bool item::is_medical_tool() const
+{
+    return type->get_use( "heal" ) != nullptr;
+}
+
+bool item::is_ammo_container() const
+{
+    return contents.has_any_with(
+    []( const item & it ) {
+        return it.is_ammo();
+    }, pocket_type::CONTAINER );
+}
+
+bool item::is_melee() const
+{
+    for( const damage_type &dt : damage_type::get_all() ) {
+        if( is_melee( dt.id ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool item::is_melee( const damage_type_id &dt ) const
+{
+    return damage_melee( dt ) > MELEE_STAT;
+}
+
+bool item::is_fuel() const
+{
+    // A fuel is made of only one material
+    if( type->materials.size() != 1 ) {
+        return false;
+    }
+    // and this material has to produce energy
+    if( get_base_material().get_fuel_data().energy <= 0_J ) {
+        return false;
+    }
+    // and it needs to be have consumable charges
+    return count_by_charges();
+}
+
+bool item::is_toolmod() const
+{
+    return !is_gunmod() && type->mod;
+}
+
+units::energy item::fuel_energy() const
+{
+    // The odd units and division are to avoid integer rounding errors.
+    return get_base_material().get_fuel_data().energy * units::to_milliliter( base_volume() ) / 1000;
+}
+
+std::string item::fuel_pump_terrain() const
+{
+    return get_base_material().get_fuel_data().pump_terrain;
+}
+
+bool item::is_magazine_full() const
+{
+    return contents.is_magazine_full();
+}
+
+bool item::allows_speedloader( const itype_id &speedloader_id ) const
+{
+    return contents.allows_speedloader( speedloader_id );
+}
+
+bool item::can_reload_with( const item &ammo, bool now ) const
+{
+    if( has_flag( flag_NO_RELOAD ) && !has_flag( flag_VEHICLE ) ) {
+        return false; // turrets ignore NO_RELOAD flag
+    }
+
+    if( now && ammo.is_magazine() && !ammo.empty() ) {
+        const ammotype loaded_at = ammo.contents.first_ammo().ammo_type();
+        const bool tool_match = is_tool() && type->tool->ammo_id.count( loaded_at );
+        const bool gun_match = !is_tool() && ammo_types().count( loaded_at );
+        if( !tool_match && !gun_match ) {
+            // Sibling MAGAZINE_WELLs may take auxiliary ammotypes outside the
+            // host's declared `ammo` field. Accept if any well's allowed mags
+            // have a MAGAZINE pocket restricted to this ammo type.
+            bool well_match = false;
+            for( const item_pocket *p : contents.get_all_reloadable_pockets() ) {
+                if( !p->is_type( pocket_type::MAGAZINE_WELL ) ) {
+                    continue;
+                }
+                for( const itype_id &mag_id : p->item_type_restrictions() ) {
+                    if( !mag_id->magazine ) {
+                        continue;
+                    }
+                    for( const pocket_data &mp : mag_id->pockets ) {
+                        if( mp.type == pocket_type::MAGAZINE &&
+                            mp.ammo_restriction.count( loaded_at ) ) {
+                            well_match = true;
+                            break;
+                        }
+                    }
+                    if( well_match ) {
+                        break;
+                    }
+                }
+                if( well_match ) {
+                    break;
+                }
+            }
+            if( !well_match ) {
+                return false;
+            }
+        }
+    }
+
+    // Check if the item is in general compatible with any reloadable pocket.
+    return contents.can_reload_with( ammo, now );
+}
+
+bool item::is_tool() const
+{
+    return !!type->tool;
+}
+
+skill_id item::gun_skill() const
+{
+    if( !is_gun() ) {
+        return skill_id::NULL_ID();
+    }
+    return type->gun->skill_used;
+}
+
+gun_type_type item::gun_type() const
+{
+    static skill_id skill_archery( "archery" );
+
+    if( !is_gun() ) {
+        return gun_type_type( std::string() );
+    }
+    // TODO: move to JSON and remove extraction of this from "GUN" (via skill id)
+    //and from "GUNMOD" (via "mod_targets") in lang/extract_json_strings.py
+    if( gun_skill() == skill_archery ) {
+        if( ammo_types().count( ammo_bolt ) || typeId() == itype_bullet_crossbow ) {
+            return gun_type_type( translate_marker_context( "gun_type_type", "crossbow" ) );
+        } else {
+            return gun_type_type( translate_marker_context( "gun_type_type", "bow" ) );
+        }
+    }
+    return gun_type_type( gun_skill().str() );
+}
+
+skill_id item::melee_skill() const
+{
+    if( !is_melee() ) {
+        return skill_id::NULL_ID();
+    }
+
+    int hi = 0;
+    skill_id res = skill_id::NULL_ID();
+
+    for( const damage_type &dt : damage_type::get_all() ) {
+        const int val = damage_melee( dt.id );
+        if( val > hi && !dt.skill.is_null() ) {
+            hi = val;
+            res = dt.skill;
+        }
+    }
+
+    return res;
+}
+
+int item::min_cycle_recoil() const
+{
+    if( !is_gun() ) {
+        return 0;
+    }
+    int to_cycle = type->gun->min_cycle_recoil;
+    // This should only be used for one mod or it'll mess things up
+    // TODO: maybe generalize this so you can have mods for hot loads or whatever
+    for( const item *mod : gunmods() ) {
+        // this value defaults to -1
+        if( mod->type->gunmod->overwrite_min_cycle_recoil > 0 ) {
+            to_cycle = mod->type->gunmod->overwrite_min_cycle_recoil;
+        }
+    }
+    return to_cycle;
+}
+
+int item::gun_dispersion( bool with_ammo, bool with_scaling ) const
+{
+    if( !is_gun() ) {
+        return 0;
+    }
+    int dispersion_sum = type->gun->dispersion;
+    for( const item *mod : gunmods() ) {
+        dispersion_sum += mod->type->gunmod->dispersion;
+    }
+    int dispPerDamage = get_option< int >( "DISPERSION_PER_GUN_DAMAGE" );
+    dispersion_sum += damage_level() * dispPerDamage;
+    dispersion_sum = std::max( dispersion_sum, 0 );
+    if( with_ammo && has_ammo() ) {
+        dispersion_sum += ammo_data()->ammo->dispersion_considering_length( barrel_length() );
+    }
+    if( !with_scaling ) {
+        return dispersion_sum;
+    }
+
+    // Dividing dispersion by 15 temporarily as a gross adjustment,
+    // will bake that adjustment into individual gun definitions in the future.
+    // Absolute minimum gun dispersion is 1.
+    double divider = get_option< float >( "GUN_DISPERSION_DIVIDER" );
+    dispersion_sum = std::max( static_cast<int>( std::round( dispersion_sum / divider ) ), 1 );
+
+    return dispersion_sum;
+}
+
+std::pair<int, int> item::sight_dispersion( const Character &character ) const
+{
+    if( !is_gun() ) {
+        return std::make_pair( 0, 0 );
+    }
+    int act_disp = has_flag( flag_DISABLE_SIGHTS ) ? 300 : type->gun->sight_dispersion;
+    int eff_disp = character.effective_dispersion( act_disp );
+
+    for( const item *e : gunmods() ) {
+        const islot_gunmod &mod = *e->type->gunmod;
+        int e_act_disp = mod.sight_dispersion;
+        if( mod.sight_dispersion < 0 || mod.field_of_view <= 0 ) {
+            continue;
+        }
+        int e_eff_disp = character.effective_dispersion( e_act_disp, e->has_flag( flag_ZOOM ) );
+        if( eff_disp > e_eff_disp ) {
+            eff_disp = e_eff_disp;
+            act_disp = e_act_disp;
+
+        }
+    }
+    return std::make_pair( act_disp, eff_disp );
+}
+
+damage_instance item::gun_damage( bool with_ammo, bool shot ) const
+{
+    if( !is_gun() ) {
+        return damage_instance();
+    }
+
+    units::length bl = barrel_length();
+    damage_instance ret = type->gun->damage.di_considering_length( bl );
+
+    for( const item *mod : gunmods() ) {
+        ret.add( mod->type->gunmod->damage.di_considering_length( bl ) );
+    }
+
+    if( with_ammo && has_ammo() ) {
+        if( shot ) {
+            ret.add( ammo_data()->ammo->shot_damage.di_considering_length( bl ) );
+        } else {
+            ret.add( ammo_data()->ammo->damage.di_considering_length( bl ) );
+        }
+    }
+
+    if( damage() > 0 ) {
+        // TODO: This isn't a good solution for multi-damage guns/ammos
+        for( damage_unit &du : ret ) {
+            if( du.amount <= 1.0 ) {
+                continue;
+            }
+            du.amount = std::max<float>( 1.0f, damage_adjusted_gun_damage( du.amount ) );
+        }
+    }
+
+    return ret;
+}
+
+damage_instance item::gun_damage( itype_id ammo ) const
+{
+    if( !is_gun() ) {
+        return damage_instance();
+    }
+
+    units::length bl = barrel_length();
+    damage_instance ret = type->gun->damage.di_considering_length( bl );
+
+    for( const item *mod : gunmods() ) {
+        ret.add( mod->type->gunmod->damage.di_considering_length( bl ) );
+    }
+
+    ret.add( ammo->ammo->damage.di_considering_length( bl ) );
+
+    if( damage() > 0 ) {
+        // TODO: This isn't a good solution for multi-damage guns/ammos
+        for( damage_unit &du : ret ) {
+            if( du.amount <= 1.0 ) {
+                continue;
+            }
+            du.amount = std::max<float>( 1.0f, damage_adjusted_gun_damage( du.amount ) );
+        }
+    }
+
+    return ret;
+}
+units::mass item::gun_base_weight() const
+{
+    units::mass base_weight = type->weight;
+    for( const item *mod : gunmods() ) {
+        if( !mod->type->mod->ammo_modifier.empty() ) {
+            base_weight += mod->type->integral_weight;
+        }
+    }
+    return base_weight;
+
+}
+int item::gun_recoil( const Character &p, bool bipod, bool ideal_strength ) const
+{
+    if( !is_gun() || ( ammo_required() && !ammo_remaining( ) ) ) {
+        return 0;
+    }
+
+    ///\ARM_STR improves the handling of heavier weapons
+    // we consider only base weight to avoid exploits
+    // now we need to add weight of receiver
+    double wt = ideal_strength ? gun_base_weight() / 333.0_gram : std::min( gun_base_weight(),
+        p.get_arm_str() * 333_gram ) / 333.0_gram;
+
+    double handling = type->gun->handling;
+    for( const item *mod : gunmods() ) {
+        if( bipod || !mod->has_flag( flag_BIPOD ) ) {
+            handling += mod->type->gunmod->handling;
+        }
+    }
+
+    // rescale from JSON units which are intentionally specified as integral values
+    handling /= 10;
+
+    // algorithm is biased so heavier weapons benefit more from improved handling
+    handling = std::pow( wt, 0.8 ) * std::pow( handling, 1.2 );
+
+    int qty = type->gun->recoil;
+    if( has_ammo() ) {
+        qty += ammo_data()->ammo->recoil;
+    }
+
+    // handling could be either a bonus or penalty dependent upon installed mods
+    if( handling > 1.0 ) {
+        return qty / handling;
+    } else {
+        return qty * ( 1.0 + std::abs( handling ) );
+    }
+}
+
+float item::gun_shot_spread_multiplier() const
+{
+    if( !is_gun() ) {
+        return 0;
+    }
+    float ret = 1.0f;
+    for( const item *mod : gunmods() ) {
+        ret += mod->type->gunmod->shot_spread_multiplier_modifier;
+    }
+    return std::max( ret, 0.0f );
+}
+
+int item::gun_range( bool with_ammo ) const
+{
+    if( !is_gun() ) {
+        return 0;
+    }
+    int ret = type->gun->range;
+    float range_multiplier = 1.0;
+    for( const item *mod : gunmods() ) {
+        ret += mod->type->gunmod->range;
+        range_multiplier *= mod->type->gunmod->range_multiplier;
+    }
+    if( with_ammo && has_ammo() ) {
+        const itype *ammo_info = ammo_data();
+        ret += ammo_info->ammo->range;
+        range_multiplier *= ammo_info->ammo->range_multiplier;
+    }
+    ret *= range_multiplier;
+    return std::min( std::max( 0, ret ), RANGE_HARD_CAP );
+}
+
+int item::gun_range( const Character *p ) const
+{
+    int ret = gun_range( true );
+    if( p == nullptr ) {
+        return ret;
+    }
+    if( !p->meets_requirements( *this ) ) {
+        return 0;
+    }
+
+    // Reduce bow range until player has twice minimum required strength
+    if( has_flag( flag_STR_DRAW ) ) {
+        ret += std::max( 0.0, ( p->get_str() - get_min_str() ) * 0.5 );
+    }
+
+    ret = p->enchantment_cache->modify_value( enchant_vals::mod::RANGE, ret );
+
+    return std::max( 0, ret );
+}
