@@ -1,0 +1,473 @@
+#define MP_ENABLED
+#include "domains/game/game_internal.h"
+#include "game.h"
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "basecamp.h"
+#include "character.h"
+#include "character_attire.h"
+#include "clzones.h"
+#include "computer.h"
+#include "condition.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "damage.h"
+#include "dialogue.h"
+#include "editmap.h"
+#include "effect_on_condition.h"
+#include "enums.h"
+#include "faction.h"
+#include "gates.h"
+#include "iexamine.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_stack.h"
+#include "itype.h"
+#include "iuse.h"
+#include "iuse_actor.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_loader.h"
+#include "lua_platform_runtime.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_selector.h"
+#include "map_viewpoint.h"
+#include "mapbuffer.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "mission.h"
+#include "monexamine.h"
+#include "mongroup.h"
+#include "monster.h"
+#include "monstergenerator.h"
+#include "mp_inventory_activity.h"
+#include "mp_world_session.h"
+#include "mtype.h"
+#include "npc.h"
+#include "npc_lifetime.h"
+#include "npctrade.h"
+#include "omdata.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "panels.h"
+#include "pathfinding.h"
+#include "player_activity.h"
+#include "rng.h"
+#include "scent_map.h"
+#include "sounds.h"
+#include "start_location.h"
+#include "string_input_popup.h"
+#include "surroundings_menu.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "tool_activity_target.h"
+#include "trap.h"
+#include "veh_appliance.h"
+#include "veh_interact.h"
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "vertical_movement.h"
+#include "viewer.h"
+#include "vpart_position.h"
+#include "walking.h"
+#include "weather.h"
+#ifdef MP_ENABLED
+    #include "mp_gamestate.h"
+    #include "mp_melee.h"
+    #include "mp_unload.h"
+    #include "mp_equipment.h"
+#endif
+
+static const efftype_id effect_ridden( "ridden" );
+static const efftype_id effect_riding( "riding" );
+static const npc_class_id NC_HALLU( "NC_HALLU" );
+
+static bool can_place_monster( const monster &mon, const tripoint_bub_ms &p )
+{
+    creature_tracker &creatures = get_creature_tracker();
+    if( const monster *const critter = creatures.creature_at<monster>( p ) ) {
+        // creature_tracker handles this. The hallucination monster will simply vanish
+        if( !critter->is_hallucination() ) {
+            return false;
+        }
+    }
+    if( const Character *rider = creatures.creature_at<Character>( p );
+        rider && ( !mon.has_effect( effect_ridden ) || !rider->has_effect( effect_riding ) ||
+                   mon.mounted_player_id != rider->getID() ) ) {
+        return false;
+    }
+    return mon.will_move_to( p ) && mon.know_danger_at( p );
+}
+
+static bool can_place_monster( const monster &mon, map *here, const tripoint_bub_ms &p )
+{
+    const tripoint_abs_ms pos = here->get_abs( p );
+    creature_tracker &creatures = get_creature_tracker();
+    if( const monster *const critter = creatures.creature_at<monster>( pos ) ) {
+        // creature_tracker handles this. The hallucination monster will simply vanish
+        if( !critter->is_hallucination() ) {
+            return false;
+        }
+    }
+    if( const Character *rider = creatures.creature_at<Character>( pos );
+        rider && ( !mon.has_effect( effect_ridden ) || !rider->has_effect( effect_riding ) ||
+                   mon.mounted_player_id != rider->getID() ) ) {
+        return false;
+    }
+    return mon.will_move_to( here, p ) && mon.know_danger_at( here, p );
+}
+
+static bool can_place_npc( const tripoint_bub_ms &p )
+{
+    creature_tracker &creatures = get_creature_tracker();
+    if( const monster *const critter = creatures.creature_at<monster>( p ) ) {
+        // creature_tracker handles this. The hallucination monster will simply vanish
+        if( !critter->is_hallucination() ) {
+            return false;
+        }
+    }
+    if( creatures.creature_at<Character>( p ) ) {
+        return false;
+    }
+    return !g->is_dangerous_tile( p );
+}
+
+static std::optional<tripoint_bub_ms> choose_where_to_place_monster( const monster &mon,
+        const tripoint_range<tripoint_bub_ms> &range )
+{
+    return random_point( range, [&]( const tripoint_bub_ms & p ) {
+        return can_place_monster( mon, p );
+    } );
+}
+
+static std::optional<tripoint_bub_ms> choose_where_to_place_monster( const monster &mon, map *here,
+        const tripoint_range<tripoint_bub_ms> &range )
+{
+    return random_point( range, [&]( const tripoint_bub_ms & p ) {
+        return can_place_monster( mon, here, p );
+    } );
+}
+
+monster *game::place_critter_at( const mtype_id &id, const tripoint_bub_ms &p )
+{
+    return place_critter_around( id, p, 0 );
+}
+
+monster *game::place_critter_at( const shared_ptr_fast<monster> &mon, const tripoint_bub_ms &p )
+{
+    return place_critter_around( mon, p, 0 );
+}
+
+monster *game::place_critter_around( const mtype_id &id, const tripoint_bub_ms &center,
+                                     const int radius )
+{
+    // TODO: change this into an assert, it must never happen.
+    if( id.is_null() ) {
+        return nullptr;
+    }
+    shared_ptr_fast<monster> mon = make_shared_fast<monster>( id );
+    mon->ammo = mon->type->starting_ammo;
+    monster *const placed =
+        place_critter_around( mon, center, radius );
+    if( placed != nullptr ) {
+        cata::lua_platform::dispatch_native_monster_spawn(
+            *placed, "placement" );
+    }
+    return placed;
+}
+
+monster *game::place_critter_around( const shared_ptr_fast<monster> &mon,
+                                     const tripoint_bub_ms &center,
+                                     const int radius,
+                                     bool forced )
+{
+    map &here = get_map();
+
+    std::optional<tripoint_bub_ms> where;
+    if( forced || can_place_monster( *mon, center ) ) {
+        where = center;
+    }
+
+    // This loop ensures the monster is placed as close to the center as possible,
+    // but all places that equally far from the center have the same probability.
+    for( int r = 1; r <= radius && !where; ++r ) {
+        where = choose_where_to_place_monster( *mon, here.points_in_radius( center, r ) );
+    }
+
+    if( !where ) {
+        return nullptr;
+    }
+    mon->spawn( *where );
+    if( critter_tracker->add( mon ) ) {
+        mon->gravity_check();
+        return mon.get();
+    }
+    return nullptr;
+}
+
+monster *game::place_critter_within( const mtype_id &id,
+                                     const tripoint_range<tripoint_bub_ms> &range )
+{
+    // TODO: change this into an assert, it must never happen.
+    if( id.is_null() ) {
+        return nullptr;
+    }
+    shared_ptr_fast<monster> mon = make_shared_fast<monster>( id );
+    mon->ammo = mon->type->starting_ammo;
+    monster *const placed = place_critter_within( mon, range );
+    if( placed != nullptr ) {
+        cata::lua_platform::dispatch_native_monster_spawn(
+            *placed, "placement" );
+    }
+    return placed;
+}
+
+monster *game::place_critter_within( const shared_ptr_fast<monster> &mon,
+                                     const tripoint_range<tripoint_bub_ms> &range )
+{
+    const std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( *mon, range );
+    if( !where ) {
+        return nullptr;
+    }
+    mon->spawn( *where );
+    if( critter_tracker->add( mon ) ) {
+        mon->gravity_check();
+        return mon.get();
+    }
+    return nullptr;
+}
+
+monster *game::place_critter_at_or_within( const shared_ptr_fast<monster> &mon, map *here,
+        const tripoint_bub_ms &center, const tripoint_range<tripoint_bub_ms> &range )
+{
+    tripoint_range<tripoint_bub_ms> center_range = points_in_radius( center, 0 );
+
+    std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( *mon, here, center_range );
+
+    if( !where ) {
+        where = choose_where_to_place_monster( *mon, here, range );
+    }
+
+    if( !where ) {
+        return nullptr;
+    }
+    mon->spawn( here->get_abs( where.value() ) );
+    if( critter_tracker->add( mon ) ) {
+        mon->gravity_check();
+        cata::lua_platform::dispatch_native_monster_spawn(
+            *mon, "mapgen" );
+        return mon.get();
+    }
+    return nullptr;
+}
+
+size_t game::num_creatures() const
+{
+    // Plus one for the player.
+    return critter_tracker->size() + critter_tracker->active_npc.size() + 1;
+}
+
+bool game::update_zombie_pos( const monster &critter, const tripoint_abs_ms &old_pos,
+                              const tripoint_abs_ms &new_pos )
+{
+    return critter_tracker->update_pos( critter, old_pos, new_pos );
+}
+
+void game::remove_zombie( const monster &critter )
+{
+    critter_tracker->remove( critter );
+}
+
+void game::clear_zombies()
+{
+    critter_tracker->clear();
+}
+
+bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_id &mt,
+                                    int min_radius,
+                                    int max_radius, tripoint_bub_ms &point, bool outdoor_only, bool indoor_only, bool open_air_allowed )
+{
+    map &here = get_map();
+
+    tripoint_bub_ms target_point;
+    //find a legal outdoor place to spawn based on the specified radius,
+    //we just try a bunch of random points and use the first one that works, it none do then no spawn
+    for( int attempts = 0; attempts < 75; attempts++ ) {
+        target_point = target + tripoint( rng( -max_radius, max_radius ),
+                                          rng( -max_radius, max_radius ), 0 );
+        if( can_place_monster( monster( mt->id ), target_point ) &&
+            ( open_air_allowed || here.has_floor_or_water( target_point ) ) &&
+            ( !outdoor_only || here.is_outside( target_point ) ) &&
+            ( !indoor_only || !here.is_outside( target_point ) ) &&
+            rl_dist( target_point, target ) >= min_radius ) {
+            point = target_point;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radius,
+                                    int max_radius, tripoint_bub_ms &point, bool outdoor_only, bool indoor_only, bool open_air_allowed )
+{
+    map &here = get_map();
+
+    tripoint_bub_ms target_point;
+    //find a legal outdoor place to spawn based on the specified radius,
+    //we just try a bunch of random points and use the first one that works, it none do then no spawn
+    for( int attempts = 0; attempts < 75; attempts++ ) {
+        target_point = target + tripoint( rng( -max_radius, max_radius ),
+                                          rng( -max_radius, max_radius ), 0 );
+        if( can_place_npc( target_point ) &&
+            ( open_air_allowed || here.has_floor_or_water( target_point ) ) &&
+            ( !outdoor_only || here.is_outside( target_point ) ) &&
+            ( !indoor_only || !here.is_outside( target_point ) ) &&
+            rl_dist( target_point, target ) >= min_radius ) {
+            point = target_point;
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Attempts to spawn a hallucination at given location.
+ * Returns false if the hallucination couldn't be spawned for whatever reason, such as
+ * a monster already in the target square.
+ * @return Whether or not a hallucination was successfully spawned.
+ */
+bool game::spawn_hallucination( const tripoint_bub_ms &p )
+{
+    map &here = get_map();
+
+    //Don't spawn hallucinations on open air
+    if( here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
+        return false;
+    }
+
+    if( one_in( 100 ) ) {
+        shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+        tmp->normalize();
+        tmp->randomize( NC_HALLU );
+        tmp->spawn_at_precise( here.get_abs( p ) );
+        if( !get_creature_tracker().creature_at( p, true ) ) {
+            overmap_buffer.insert_npc( tmp );
+            load_npcs();
+            cata::lua_platform::dispatch_native_npc_spawn(
+                *tmp, "hallucination" );
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+    mtype_id hallu = MonsterGenerator::generator().get_valid_hallucination();
+
+    // If there's 'spawns' exist for player's current location, then
+    // spawn random hallucination monster from 'spawns'-dependent monster group (90% chance)
+    // or a completely random hallucination monster (10% chance)
+    const oter_id &terrain_type = overmap_buffer.ter( get_player_character().pos_abs_omt() );
+    const overmap_static_spawns &spawns = terrain_type->get_static_spawns();
+    if( !spawns.group.is_null() && !one_in( 9 ) ) {
+        hallu = MonsterGroupManager::GetRandomMonsterFromGroup( spawns.group );
+    }
+
+    return spawn_hallucination( p, hallu, std::nullopt );
+}
+/**
+ * Attempts to spawn a hallucination at given location.
+ * Returns false if the hallucination couldn't be spawned for whatever reason, such as
+ * a monster already in the target square.
+ * @return Whether or not a hallucination was successfully spawned.
+ */
+bool game::spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
+                                std::optional<time_duration> lifespan )
+{
+    //Don't spawn hallucinations on open air
+    if( get_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
+        return false;
+    }
+
+    const shared_ptr_fast<monster> phantasm = make_shared_fast<monster>( mt );
+    phantasm->hallucination = true;
+    phantasm->spawn( p );
+    if( lifespan.has_value() ) {
+        phantasm->set_summon_time( lifespan.value() );
+    }
+    //Don't attempt to place phantasms inside of other creatures
+    if( !get_creature_tracker().creature_at( phantasm->pos_bub(), true ) ) {
+        if( critter_tracker->add( phantasm ) ) {
+            cata::lua_platform::dispatch_native_monster_spawn(
+                *phantasm, "hallucination" );
+            return true;
+        }
+        return false;
+    } else {
+        return false;
+    }
+}
+void game::despawn_monster( monster &critter )
+{
+    critter.on_unload();
+    // hallucinations aren't stored, they come and go as they like
+    if( !critter.is_hallucination() ) {
+        // despawn_monster saves a copy of the monster in the overmap, so
+        // this must be called after on_unload (which updates state)
+        overmap_buffer.despawn_monster( critter );
+    }
+    remove_zombie( critter );
+    // simulate it being dead so further processing of it (e.g. in monmove) will yield
+    critter.set_hp( 0 );
+}
+
+void game::despawn_nonlocal_monsters()
+{
+    map &here = get_map();
+    const cata_mp::world_session &session = multiplayer_session();
+
+    for( monster &critter : g->all_monsters() ) {
+        if( session.has_regions() && session.loaded_map_at( here, critter.pos_abs_sm() ) ) {
+            continue;
+        }
+        const tripoint_bub_ms pos = critter.pos_bub( here );
+
+        if( pos.x() < 0 - MAPSIZE_X / 6 ||
+            pos.y() < 0 - MAPSIZE_Y / 6 ||
+            pos.x() > ( MAPSIZE_X * 7 ) / 6 ||
+            pos.y() > ( MAPSIZE_Y * 7 ) / 6 ) {
+            g->despawn_monster( critter );
+        }
+    }
+}
+
+void game::shift_monsters( const tripoint_rel_sm &shift )
+{
+    if( shift == tripoint_rel_sm::zero ) {
+        return;
+    }
+    for( monster &critter : all_monsters() ) {
+        if( shift.xy() != point_rel_sm::zero ) {
+            critter.shift( shift.xy() );
+        }
+
+        if( reality_bubble().inbounds( critter.pos_abs() ) ||
+            ( multiplayer_session().has_regions() &&
+              multiplayer_session().loaded_map_at( reality_bubble(), critter.pos_abs_sm() ) ) ) {
+            // We're inbounds, so don't despawn after all.
+            continue;
+        }
+        // The critter is now outside of the reality bubble; it must be saved and removed.
+        despawn_monster( critter );
+    }
+}

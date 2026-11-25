@@ -1,0 +1,564 @@
+#define MP_ENABLED
+#include "domains/game/game_internal.h"
+#include "game.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_handlers.h"
+#include "activity_item_handling.h"
+#include "auto_note.h"
+#include "auto_pickup.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "basecamp.h"
+#include "butchery.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "clzones.h"
+#include "computer.h"
+#include "condition.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "damage.h"
+#include "debug.h"
+#include "debug_capture.h"
+#include "debug_menu.h"
+#include "dialogue.h"
+#include "editmap.h"
+#include "effect_on_condition.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "field.h"
+#include "flexbuffer_json-inl.h"
+#include "game_constants.h"
+#include "gamemode.h"
+#include "gates.h"
+#include "get_version.h"
+#include "iexamine.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_activation.h"
+#include "item_category.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_search.h"
+#include "item_stack.h"
+#include "item_wakeup.h"
+#include "itype.h"
+#include "iuse.h"
+#include "iuse_actor.h"
+#include "json.h"
+#include "level_cache.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_loader.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_selector.h"
+#include "map_viewpoint.h"
+#include "mapbuffer.h"
+#include "messages.h"
+#include "mission.h"
+#include "monexamine.h"
+#include "mongroup.h"
+#include "monster.h"
+#include "monstergenerator.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "mp_world_session.h"
+#include "mtype.h"
+#include "north_america.h"
+#include "npc.h"
+#include "npctrade.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "panels.h"
+#include "pathfinding.h"
+#include "pickup.h"
+#include "player_activity.h"
+#include "popup.h"
+#include "power_network.h"
+#include "profession.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "regional_settings.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "safemode_ui.h"
+#include "scenario.h"
+#include "scent_map.h"
+#include "sounds.h"
+#include "start_location.h"
+#include "string_input_popup.h"
+#include "surroundings_menu.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "tool_activity_target.h"
+#include "translations.h"
+#include "trap.h"
+#include "ui_manager.h"
+#include "uistate.h"
+#include "units.h"
+#include "veh_appliance.h"
+#include "veh_interact.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "vertical_movement.h"
+#include "viewer.h"
+#include "visitable.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "walking.h"
+#include "weakpoint.h"
+#include "weather.h"
+#include "worldfactory.h"
+#ifdef MP_ENABLED
+    #include "mp_gamestate.h"
+    #include "mp_melee.h"
+    #include "mp_unload.h"
+    #include "mp_equipment.h"
+#endif
+
+static const dimension_id dimension_world_default( "default" );
+static const efftype_id effect_pet( "pet" );
+static const mongroup_id GROUP_BLACK_ROAD( "GROUP_BLACK_ROAD" );
+static const overmap_special_id overmap_special_world( "world" );
+
+// Set up all default values for a new game
+bool game::start_game()
+{
+    if( !gamemode ) {
+        gamemode = std::make_unique<special_game>();
+    }
+
+    new_game = true;
+    start_calendar();
+    weather.nextweather = calendar::turn;
+    safe_mode = get_option<bool>( "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
+    mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
+    get_safemode().load_global();
+
+    init_autosave();
+    //Needs to be explicitly reset so a previously loaded world state doesn't leak into the new game
+    dimension_prefix = dimension_world_default;
+    overmap_buffer.init_region_layout();
+
+    background_pane background;
+    static_popup popup;
+    popup.message( "%s", _( "Please wait as we build your world" ) );
+    ui_manager::redraw();
+    refresh_display();
+
+    load_master();
+    if( north_america::offer_starting_city() ) {
+        north_america_world = true;
+    }
+#ifdef MP_ENABLED
+    cata_mp::mp_client_prepare_spawn();
+#endif
+    u.setID( assign_npc_id() ); // should be as soon as possible, but *after* load_master
+    // A template can carry a previous world's profile. Starting a new game
+    // creates a new local player even when its character was imported.
+    u.assign_new_player_id();
+
+    // Make sure the items are added after the calendar is started
+    u.add_profession_items();
+    // Move items from the raw inventory to item_location s. See header TODO.
+    u.migrate_items_to_storage( true );
+
+    const start_location &start_loc = u.random_start_location ? scen->random_start_location().obj() :
+                                      u.start_location.obj();
+#ifdef MP_ENABLED
+    tripoint_abs_omt omtstart = cata_mp::is_client_mode()
+                                ? cata_mp::mp_client_spawn_omt()
+                                : tripoint_abs_omt::invalid;
+#else
+    tripoint_abs_omt omtstart = tripoint_abs_omt::invalid;
+#endif
+    std::unordered_map<std::string, std::string> associated_parameters;
+    const bool select_starting_city = get_option<bool>( "SELECT_STARTING_CITY" );
+    do {
+#ifdef MP_ENABLED
+        if( !omtstart.is_invalid() ) {
+            break;
+        }
+#endif
+        if( select_starting_city && !north_america::active() && !city::get_all().empty() ) {
+            if( !u.starting_city.has_value() ) {
+                u.starting_city = random_entry( city::get_all() );
+                u.world_origin = u.starting_city->pos_om;
+            }
+            auto ret = u.start_outskirts ?
+                       start_loc.find_player_initial_location( u.starting_city->pos_om, true ) :
+                       start_loc.find_player_initial_location( *u.starting_city );
+            omtstart = ret.first;
+            associated_parameters = ret.second;
+        } else {
+            auto ret = start_loc.find_player_initial_location( u.world_origin.value_or( point_abs_om() ),
+                u.start_outskirts );
+            omtstart = ret.first;
+            associated_parameters = ret.second;
+        }
+        if( omtstart.is_invalid() ) {
+
+            MAPBUFFER.clear();
+            overmap_buffer.clear();
+            overmap_buffer.init_region_layout();
+
+            if( !ccb::internal::game_split::confirm_yn_or_headless(
+                    "game::start_game_retry_loc",
+                    _( "Try again?\n\nIt may require several attempts until the game finds a valid starting location." ) ) ) {
+                return false;
+            }
+        }
+    } while( omtstart.is_invalid() );
+
+    // Set parameter(s) if specified in chosen start_loc
+    start_loc.set_parameters( omtstart, associated_parameters );
+
+    start_loc.prepare_map( omtstart );
+
+    if( scen->has_map_extra() ) {
+        // Map extras can add monster spawn points and similar and should be done before the main
+        // map is loaded.
+        start_loc.add_map_extra( omtstart, scen->get_map_extra() );
+    }
+
+    tripoint_abs_sm lev = project_to<coords::sm>( omtstart );
+    // The player is centered in the map, but lev[xyz] refers to the top left point of the map
+    lev -= point( HALF_MAPSIZE, HALF_MAPSIZE );
+    load_map( lev, /*pump_events=*/true );
+
+    start_loc.place_player( u, omtstart );
+    if( !weather.climate_origin && world_generator->active_world->world_saves.empty() ) {
+        weather.climate_origin = u.pos_abs().xy();
+    }
+    weather.update_solar_location();
+    // Set spawn location for starting items (maps need it to be readable)
+    const tripoint_abs_ms player_pos = u.pos_abs();
+    u.visit_items( [&player_pos]( item * it, item * ) {
+        it->preserve_location( player_pos );
+        return VisitResponse::NEXT;
+    } );
+    map &here = reality_bubble();
+    int level = here.get_abs_sub().z();
+    // Rebuild map cache because we want visibility cache to avoid spawning monsters in sight
+    here.invalidate_map_cache( level );
+    here.build_map_cache( level );
+    // Start the overmap with out immediate neighborhood visible, this needs to be after place_player
+    const bool atlas_start = north_america::active();
+    const auto reveal_start = [atlas_start]( const tripoint_abs_omt & center, int radius ) {
+        overmap_buffer.reveal( center, radius, []( const oter_id & ) {
+            return true;
+        }, atlas_start );
+    };
+    reveal_start( tripoint_abs_omt( u.pos_abs_omt().xy(), 0 ),
+                  get_scenario()->get_distance_initial_visibility() );
+
+    const int city_size = overmap_buffer.get_settings( u.pos_abs_omt() ).get_settings_city().city_size;
+    if( get_scenario()->get_reveal_locale() && city_size > 0 ) {
+        city_reference nearest_city = overmap_buffer.closest_city( here.get_abs_sub() );
+        const tripoint_abs_omt city_center_omt = project_to<coords::omt>( nearest_city.abs_sm_pos );
+        // Very necessary little hack: We look for roads around our start, and path from the closest. Because the most common start(evac shelter) cannot be pathed through...
+        const tripoint_abs_omt nearest_road = overmap_buffer.find_closest( omtstart, "road", 3, false,
+            ot_match_type::type, atlas_start );
+        // Reveal route to closest city and a 3 tile radius around the route
+        overmap_buffer.reveal_route( nearest_road, city_center_omt, 3, false, atlas_start );
+        // Reveal destination city (scaling with city size setting)
+        reveal_start( city_center_omt, city_size );
+    }
+
+    u.set_moves( 0 );
+    u.process_turn(); // process_turn adds the initial move points
+    u.set_stamina( u.get_stamina_max() );
+    weather.temperature = SPRING_TEMPERATURE;
+    weather.update_weather();
+    u.next_climate_control_check = calendar::before_time_starts; // Force recheck at startup
+    u.last_climate_control_ret = false;
+
+    //Reset character safe mode/pickup rules
+    get_auto_pickup().clear_character_rules();
+    get_safemode().clear_character_rules();
+    get_auto_notes_settings().clear();
+    get_auto_notes_settings().default_initialize();
+
+    // spawn the starting NPC, assuming it's not disallowed by the scenario
+    if( !get_scenario()->has_flag( "LONE_START" ) ) {
+        create_starting_npcs();
+    }
+    //Load NPCs. Set nearby npcs to active.
+    load_npcs();
+    // Spawn the monsters
+    // Surrounded start ones
+    std::vector<std::pair<mongroup_id, float>> surround_groups = get_scenario()->surround_groups();
+    const bool surrounded_start_scenario = !surround_groups.empty();
+    const bool surrounded_start_options = get_option<bool>( "BLACK_ROAD" );
+    if( surrounded_start_options && !surrounded_start_scenario ) {
+        surround_groups.emplace_back( GROUP_BLACK_ROAD, 70.0f );
+    }
+    const bool spawn_near = surrounded_start_options || surrounded_start_scenario;
+    if( spawn_near ) {
+        for( const std::pair<mongroup_id, float> &sg : surround_groups ) {
+            start_loc.surround_with_monsters( omtstart, sg.first, sg.second );
+        }
+    }
+
+    here.spawn_monsters( !spawn_near ); // Static monsters
+
+    // Make sure that no monsters are near the player
+    // This can happen in lab starts
+    if( !spawn_near ) {
+        for( monster &critter : all_monsters() ) {
+            if( rl_dist( critter.pos_bub(), u.pos_bub() ) <= 5 ||
+                here.clear_path( critter.pos_bub(), u.pos_bub(), 40, 1, 100 ) ) {
+                remove_zombie( critter );
+            }
+        }
+    }
+
+    //Create mutation_category_level
+    u.calc_mutation_levels();
+    //Calculate mutation drench protection stats
+    u.drench_mut_calc();
+    if( scen->has_flag( "FIRE_START" ) ) {
+        start_loc.burn( omtstart, 3, 3 );
+    }
+    if( scen->has_flag( "HELI_CRASH" ) ) {
+        start_loc.handle_heli_crash( u );
+        bool success = false;
+        for( wrapped_vehicle v : here.get_vehicles() ) {
+            std::string name = v.v->type.str();
+            std::string search = std::string( "helicopter" );
+            if( name.find( search ) != std::string::npos ) {
+                for( const vpart_reference &vp : v.v->get_any_parts( VPFLAG_CONTROLS ) ) {
+                    const tripoint_abs_ms pos = vp.pos_abs();
+                    u.setpos( pos );
+
+                    // Delete the items that would have spawned here from a "corpse"
+                    for( const int sp : v.v->parts_at_relative( vp.mount_pos3(), true ) ) {
+                        vpart_reference( *v.v, sp ).items().clear();
+                    }
+
+                    auto mons = critter_tracker->find( u.pos_abs() );
+                    if( mons != nullptr ) {
+                        critter_tracker->remove( *mons );
+                    }
+
+                    success = true;
+                    break;
+                }
+                if( success ) {
+                    v.v->name = "Bird Wreckage";
+                    break;
+                }
+            }
+        }
+    }
+    if( scen->has_flag( "BORDERED" ) ) {
+        const point_abs_omt p_player = get_player_character().pos_abs_omt().xy();
+        point_abs_om om;
+        point_om_omt omt;
+        std::tie( om, omt ) = project_remain<coords::om>( p_player );
+
+        // The Wall is supposed to be a 100x100 rectangle centered on player,
+        // but if player is spawned next to edges of the overmap we need to make it smaller so it doesn't overlap the overmap's borders
+        int left_x = omt.x() < 50 ? 1 : omt.x() - 50;
+        int right_x = omt.x() > 129 ? 179 : omt.x() + 50;
+        int up_y = omt.y() < 50 ? 1 : omt.y() - 50;
+        int down_y = omt.y() > 129 ? 179 : omt.y() + 50;
+
+        overmap &starting_om = get_cur_om();
+
+        for( int x = left_x; x <= right_x; x++ ) {
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+                starting_om.place_special_forced( overmap_special_world, { x, up_y, z },
+                                                  om_direction::type::north );
+            }
+        }
+
+        for( int x = left_x; x <= right_x; x++ ) {
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+                starting_om.place_special_forced( overmap_special_world, { x, down_y, z },
+                                                  om_direction::type::north );
+            }
+        }
+
+        for( int y = up_y; y <= down_y; y++ ) {
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+                starting_om.place_special_forced( overmap_special_world, { left_x, y, z },
+                                                  om_direction::type::north );
+            }
+        }
+
+        for( int y = up_y; y <= down_y; y++ ) {
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
+                starting_om.place_special_forced( overmap_special_world, { right_x, y, z },
+                                                  om_direction::type::north );
+            }
+        }
+    }
+    for( item *&e : u.inv_dump() ) {
+        e->set_owner( get_player_character() );
+    }
+    // Now that we're done handling coordinates, ensure the player's submap is in the center of the map
+    update_map( u );
+    // Profession pets
+    for( const mtype_id &elem : u.starting_pets ) {
+        if( monster *const mon = place_critter_around( elem, u.pos_bub(), 5 ) ) {
+            mon->friendly = -1;
+            mon->add_effect( effect_pet, 1_turns, true );
+        } else {
+            add_msg_debug( debugmode::DF_GAME, "cannot place starting pet, no space!" );
+        }
+    }
+    if( u.starting_vehicle &&
+        !place_vehicle_nearby( u.starting_vehicle, u.pos_abs_omt().xy(), 1, 30,
+                               std::vector<std::string> {} ) ) {
+        debugmsg( "could not place starting vehicle" );
+    }
+    // Assign all of this scenario's missions to the player.
+    for( const mission_type_id &m : scen->missions() ) {
+        mission *new_mission = mission::reserve_new( m, character_id() );
+        new_mission->assign( u );
+    }
+
+    // Same for profession missions
+    if( !!u.prof ) {
+        for( const mission_type_id &m : u.prof->missions() ) {
+            mission *new_mission = mission::reserve_new( m, character_id() );
+            new_mission->assign( u );
+        }
+    }
+    // ... and for hobbies
+    for( const profession *hby : u.hobbies ) {
+        if( !!hby ) {
+            for( const mission_type_id &m : hby->missions() ) {
+                mission *new_mission = mission::reserve_new( m, character_id() );
+                new_mission->assign( u );
+            }
+        }
+    }
+
+    bind_local_player_control();
+    if constexpr( cata::lua_platform::is_enabled() ) {
+        cata::lua_platform::on_world_ready( true );
+    }
+    get_event_bus().send<event_type::game_start>( getVersionString() );
+    get_event_bus().send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
+            u.getID(), u.name, u.custom_profession );
+    time_played_at_last_load = std::chrono::seconds( 0 );
+    time_of_last_load = std::chrono::steady_clock::now();
+    tripoint_abs_omt abs_omt = u.pos_abs_omt();
+    const oter_id &cur_ter = overmap_buffer.ter( abs_omt );
+    get_event_bus().send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
+
+    effect_on_conditions::load_new_character( u );
+    if( debug_menu::is_debug_character() ) {
+        debug_menu::do_debug_quick_setup();
+        add_msg( m_good, _( "Debug character detected.  Quick setup applied, good luck on the testing!" ) );
+    }
+    return true;
+}
+
+vehicle *game::place_vehicle_nearby(
+    const vproto_id &id, const point_abs_omt &origin, int min_distance,
+    int max_distance, const std::vector<std::string> &omt_search_types )
+{
+    map &here = get_map();
+
+    std::vector<std::string> search_types = omt_search_types;
+    // The large airship spans more than one overmap tile. A 24x24 tinymap
+    // treats the rest of its footprint as blocked, so every placement fails.
+    int radius = 0;
+    for( const vpart_reference &part : id->blueprint->get_all_parts() ) {
+        radius = std::max( { radius, std::abs( part.part().mount.x() ),
+                             std::abs( part.part().mount.y() ) } );
+    }
+    const int map_size = 2 * divide_round_up( radius + 1, SEEX );
+    if( map_size > MAPSIZE ) {
+        return nullptr;
+    }
+    class vehicle_spawn_map : public map
+    {
+        public:
+            explicit vehicle_spawn_map( int size ) : map( size, false ) {}
+    };
+    if( search_types.empty() ) {
+        const vehicle &veh = *id->blueprint;
+        std::vector<std::string> water_types = { "river", "lake", "ocean" };
+        std::vector<std::string> land_types = { "road", "field" };
+        if( veh.max_ground_velocity( here ) == 0 && veh.can_float( here ) ) {
+            search_types.insert( search_types.end(), water_types.begin(), water_types.end() );
+            search_types.insert( search_types.end(), land_types.begin(), land_types.end() );
+        } else {
+            search_types.insert( search_types.end(), land_types.begin(), land_types.end() );
+            search_types.insert( search_types.end(), water_types.begin(), water_types.end() );
+        }
+    }
+    for( const std::string &search_type : search_types ) {
+        omt_find_params find_params;
+        find_params.types.emplace_back( search_type, ot_match_type::type );
+        // find nearest road
+        find_params.min_distance = min_distance;
+        find_params.search_range = max_distance;
+        // if player spawns underground, park their car on the surface.
+        const tripoint_abs_omt omt_origin( origin, 0 );
+        for( const tripoint_abs_omt &goal : overmap_buffer.find_all( omt_origin, find_params ) ) {
+            // try place vehicle there.
+            vehicle_spawn_map target_map( map_size );
+            const int offset = map_size / 2 - 1;
+            target_map.load( project_to<coords::sm>( goal ) - tripoint( offset, offset, 0 ), false );
+            // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
+            swap_map swap( target_map );
+            const tripoint_bub_ms map_center( map_size / 2 * SEEX, map_size / 2 * SEEY, goal.z() );
+            static constexpr std::array<units::angle, 4> angles = {{
+                    0_degrees, 90_degrees, 180_degrees, 270_degrees
+                }
+            };
+            vehicle *veh = target_map.add_vehicle( id, map_center, random_entry( angles ),
+                                                   rng( 50, 80 ), veh_spawn_status::UNDAMAGED, false );
+            if( veh ) {
+                const tripoint_abs_ms abs_local = target_map.get_abs( map_center );
+                tripoint_abs_sm quotient;
+                point_sm_ms remainder;
+                std::tie( quotient, remainder ) = coords::project_remain<coords::sm>( abs_local );
+                veh->sm_pos = quotient;
+                veh->pos = remainder;
+
+                veh->unlock();          // always spawn unlocked
+                veh->toggle_tracking(); // always spawn tracked
+
+                target_map.save();
+                return veh;
+            }
+        }
+    }
+    return nullptr;
+}

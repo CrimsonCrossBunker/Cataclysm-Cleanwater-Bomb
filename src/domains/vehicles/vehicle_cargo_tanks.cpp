@@ -1,0 +1,565 @@
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "character_action_guard.h"
+#include "cata_scope_helpers.h"
+#include "mp_client_conn.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+
+#include <active_item_cache.h>
+#include <calendar.h>
+#include <character_id.h>
+#include <effect.h>
+#include <global_vars.h>
+#include <item_location.h>
+#include <item_stack.h>
+#include <line.h>
+#include <magic_enchantment.h>
+#include <point.h>
+#include <safe_reference.h>
+#include <talker.h>
+#include <tileray.h>
+#include <type_id.h>
+#include <units.h>
+#include <vehicle_uid.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <complex>
+#include <cstdint>
+#include <cstdlib>
+#include <list>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <queue>
+#include <set>
+#include <sstream>
+#include <tuple>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "activity_handlers.h"
+#include "avatar.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "cata_assert.h"
+#include "cata_bitset.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "clzones.h"
+#include "colony.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect_source.h"
+#include "enum_traits.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "explosion.h"
+#include "faction.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_constants.h"
+#include "hsv_color.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_group.h"
+#include "item_uid.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapbuffer.h"
+#include "mapdata.h"
+#include "material.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "messages.h"
+#include "mod_manager.h"
+#include "monster.h"
+#include "move_mode.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "submap.h"
+#include "talker_vehicle.h"
+#include "translation.h"
+#include "translations.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle_palette.h"
+#include "vehicle_part_location.h"
+#include "vehicle_selector.h"
+#include "weather.h"
+#include "weather_gen.h"
+#include "weather_type.h"
+
+
+#include "domains/vehicles/vehicle_internal.h"
+
+using namespace ccb::internal::vehicle_split;
+
+static const itype_id fuel_type_plutonium_cell( "plut_cell" );
+static const itype_id itype_plut_slurry_dense( "plut_slurry_dense" );
+static const itype_id itype_water_faucet( "water_faucet" );
+
+// Vehicle stack methods.
+vehicle_stack::vehicle_stack( vehicle &veh, vehicle_part &vp ) :
+    item_stack( &vp.items ), veh( veh ), vp( vp ) {}
+
+vehicle_stack::iterator vehicle_stack::erase( vehicle_stack::const_iterator it )
+{
+    return veh.remove_item( vp, it );
+}
+
+void vehicle_stack::insert( map &here, const item &newitem )
+{
+    veh.add_item( here, vp, newitem );
+}
+
+int vehicle_stack::count_limit() const
+{
+    return max_item_in_square;
+}
+
+units::volume vehicle_stack::max_volume() const
+{
+    const vpart_info &vpi = vp.info();
+    if( !vpi.has_flag( VPFLAG_CARGO ) || vp.is_broken() ) {
+        return 0_ml;
+    }
+    // Set max volume for vehicle cargo to prevent integer overflow
+    return std::min( vpi.size, units::volume::max() );
+}
+
+units::volume vehicle_stack::stored_volume() const
+{
+    if( vp.get_base().has_var( "tied_down_furniture" ) ) { // There's a furniture in the way!!
+        return max_volume();
+    }
+    units::volume ret = 0_ml;
+    for( const item &it : *items ) {
+        ret += it.volume();
+    }
+    return ret;
+}
+
+void vehicle::slow_leak( map &here )
+{
+    // for each badly damaged tanks (lower than 50% health), leak a small amount
+    for( int part : fuel_containers ) {
+        vehicle_part &p = parts[part];
+        if( !p.is_leaking() || p.ammo_remaining( ) <= 0 ) {
+            continue;
+        }
+
+        double health = p.health_percent();
+        itype_id fuel = p.ammo_current();
+        int qty = std::max( ( 0.5 - health ) * ( 0.5 - health ) * p.ammo_remaining( ) / 10, 1.0 );
+        point_rel_ms q = coord_translate( p.mount );
+        const tripoint_bub_ms dest = pos_bub( here ) + tripoint_rel_ms( q, 0 );
+
+        // damaged batteries self-discharge without leaking, plutonium leaks slurry
+        if( fuel != fuel_type_battery && fuel != fuel_type_plutonium_cell ) {
+            item leak( fuel, calendar::turn, qty );
+            here.add_item_or_charges( dest, leak );
+            p.ammo_consume( qty, &here, bub_part_pos( here, p ) );
+        } else if( fuel == fuel_type_plutonium_cell ) {
+            if( p.ammo_remaining( ) >= PLUTONIUM_CHARGES / 10 ) {
+                item leak( itype_plut_slurry_dense, calendar::turn, qty );
+                here.add_item_or_charges( dest, leak );
+                p.ammo_consume( qty * PLUTONIUM_CHARGES / 10, &here, bub_part_pos( here, p ) );
+            } else {
+                p.ammo_consume( p.ammo_remaining( ), &here, bub_part_pos( here, p ) );
+            }
+        } else {
+            p.ammo_consume( qty, &here, bub_part_pos( here, p ) );
+        }
+    }
+}
+
+int vehicle::add_charges( map &here, vehicle_part &vp, const item &itm )
+{
+    if( !itm.count_by_charges() ) {
+        debugmsg( "Add charges was called for an item not counted by charges!" );
+        return 0;
+    }
+    const int ret = get_items( vp ).amount_can_fit( itm );
+    if( ret == 0 ) {
+        return 0;
+    }
+
+    item itm_copy = itm;
+    itm_copy.charges = ret;
+    return add_item( here, vp, itm_copy ) ? ret : 0;
+}
+
+std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_part &vp,
+        const item &itm )
+{
+    // const int max_weight = ?! // TODO: weight limit, calculation per vpart & vehicle stats, not a hard user limit.
+    // add creaking sounds and damage to overloaded vpart, outright break it past a certain point, or when hitting bumps etc
+    if( vp.is_broken() ) {
+        return std::nullopt;
+    }
+
+    if( vp.base.is_gun() ) {
+        if( !itm.is_ammo() || !vp.base.ammo_types().count( itm.ammo_type() ) ) {
+            return std::nullopt;
+        }
+    }
+    bool charge = itm.count_by_charges();
+    vehicle_stack istack = get_items( vp );
+    const int to_move = istack.amount_can_fit( itm );
+    if( to_move == 0 || ( charge && to_move < itm.charges ) ) {
+        return std::nullopt; // @add_charges should be used in the latter case
+    }
+    if( charge ) {
+        item *item_ptr = istack.stacks_with( itm );
+        if( item_ptr ) {
+            invalidate_mass();
+            if( !item_ptr->merge_charges( itm ) ) {
+                return std::nullopt;
+            } else {
+                if( itm.is_emissive() ) {
+                    here.set_lightmap_cache_dirty( bub_part_pos( here, vp ).z() );
+                }
+                return std::optional < vehicle_stack::iterator > ( istack.get_iterator_from_pointer( item_ptr ) );
+            }
+        }
+    }
+
+    item itm_copy = itm;
+
+    if( itm_copy.is_bucket_nonempty() ) {
+        // this is a vehicle, so there is only one pocket.
+        // so if it will spill, spill all of it
+        itm_copy.spill_contents( &here, bub_part_pos( here, vp ) );
+    }
+
+    itm_copy.preserve_location( pos_abs() );
+
+    const vehicle_stack::iterator new_pos = vp.items.insert( itm_copy );
+    active_items.add( *new_pos, vp.mount_pos3() );
+    if( itm_copy.is_emissive() ) {
+        here.set_lightmap_cache_dirty( bub_part_pos( here, vp ).z() );
+    }
+
+    invalidate_mass();
+    return std::optional < vehicle_stack::iterator > ( new_pos );
+}
+
+void vehicle::restore_cargo( map &here, vehicle_part &part, std::vector<item> contents )
+{
+    const int z = bub_part_pos( here, part ).z();
+    bool light_changed = std::any_of( part.items.begin(), part.items.end(), []( const item & it ) {
+        return it.is_emissive();
+    } );
+    part.items.clear();
+    for( item &it : contents ) {
+        light_changed = light_changed || it.is_emissive();
+        it.preserve_location( pos_abs() );
+        const auto restored = part.items.insert( std::move( it ) );
+        active_items.add( *restored, part.mount );
+    }
+    if( light_changed ) {
+        here.set_lightmap_cache_dirty( z );
+    }
+    invalidate_mass();
+}
+
+bool vehicle::remove_item( vehicle_part &vp, item *it )
+{
+    const cata::colony < item > &veh_items = vp.items;
+    const cata::colony < item >::const_iterator iter = veh_items.get_iterator( it );
+    if( iter == veh_items.end() ) {
+        return false;
+    }
+    remove_item( vp, iter );
+    return true;
+}
+
+vehicle_stack::iterator vehicle::remove_item( vehicle_part &vp,
+        const vehicle_stack::const_iterator &it )
+{
+    if( it->is_emissive() ) {
+        map &here = get_map();
+        here.set_lightmap_cache_dirty( bub_part_pos( here, vp ).z() );
+    }
+    invalidate_mass();
+    return vp.items.erase( it );
+}
+
+vehicle_stack vehicle::get_items( vehicle_part &vp )
+{
+    return vehicle_stack( *this, vp );
+}
+
+vehicle_stack vehicle::get_items( const vehicle_part &vp ) const
+{
+    return const_cast < vehicle & >( *this ).get_items( const_cast < vehicle_part & >( vp ) );
+}
+
+std::vector < item > &vehicle::get_tools( vehicle_part &vp )
+{
+    return vp.tools;
+}
+
+const std::vector < item > &vehicle::get_tools( const vehicle_part &vp ) const
+{
+    return vp.tools;
+}
+
+std::map < item, int > vehicle::prepare_tools( map &here, const vehicle_part &vp ) const
+{
+    std::map < item, int > res;
+    for( const std::pair < itype_id, int > &pair : vp.info().get_pseudo_tools() ) {
+        if( pair.first.is_valid() && pair.first->has_flag( flag_NEEDS_SUNLIGHT ) ) {
+            const tripoint_bub_ms vp_pos = bub_part_pos( here, vp );
+            if( !is_sm_tile_outside( here.get_abs( vp_pos ) ) ) {
+                continue;
+            }
+            const weather_type_id wtype = current_weather( pos_abs() );
+            if( incident_sun_irradiance( wtype, calendar::turn ) <= irradiance::high ) {
+                continue;
+            }
+        }
+        item it( pair.first, calendar::turn );
+        prepare_tool( here, it );
+        res.emplace( it, pair.second > 0 ? pair.second : -1 );
+    }
+    for( const item &it_src : vp.tools ) {
+        item it( it_src ); // make a copy
+        prepare_tool( here, it );
+        res.emplace( it, it.invlet > 0 ? it.invlet : 0 );
+    }
+    return res;
+}
+
+void vehicle::place_spawn_items( map &here )
+{
+    if( !type.is_valid() ) {
+        return;
+    }
+
+    for( const vehicle_prototype::part_def &pt : type->parts ) {
+        if( pt.with_ammo ) {
+            int turret = part_with_feature( tripoint_rel_ms( pt.pos, pt.mount_level ), "TURRET", true );
+            if( turret >= 0 && x_in_y( pt.with_ammo, 100 ) ) {
+                parts[ turret ].ammo_set( random_entry( pt.ammo_types ), rng( pt.ammo_qty.first,
+                        pt.ammo_qty.second ) );
+            }
+        }
+    }
+
+    const float spawn_rate = get_option < float > ( "ITEM_SPAWNRATE" );
+    for( const vehicle_item_spawn &spawn : type->item_spawns ) {
+        int part = part_with_feature( tripoint_rel_ms( spawn.pos, spawn.mount_level ), "CARGO", false );
+        if( part < 0 ) {
+            debugmsg( "No CARGO parts at (%d, %d) of %s!", spawn.pos.x(), spawn.pos.y(), name );
+        } else {
+            vehicle_part &vp = parts[part];
+            const bool broken = vp.is_broken();
+
+            std::vector < item > created;
+            const int spawn_count = roll_remainder( spawn.chance * std::max( spawn_rate, 1.0f ) / 100.0f );
+            for( int i = 0; i < spawn_count; ++i ) {
+                // if vehicle part is broken only 50% of items spawn and they will be variably damaged
+                if( broken && one_in( 2 ) ) {
+                    continue;
+                }
+
+                for( const std::pair < itype_id, std::string > &e : spawn.item_ids ) {
+                    if( rng_float( 0, 1 ) < spawn_rate ) {
+                        item spawn( e.first );
+                        if( !e.second.empty() ) {
+                            spawn.set_itype_variant( e.second );
+                        }
+                        item added = spawn.in_its_container();
+                        created.push_back( added );
+                    }
+                }
+                for( const item_group_id &e : spawn.item_groups ) {
+                    item_group::ItemList group_items = item_group::items_from( e, calendar::start_of_cataclysm,
+                        spawn_flags::use_spawn_rate );
+                    created.insert( created.end(), group_items.begin(), group_items.end() );
+                }
+            }
+            for( item &e : created ) {
+                if( e.is_null() ) {
+                    continue;
+                }
+                if( broken && e.mod_damage( rng( 1, e.max_damage() ) ) ) {
+                    continue; // we destroyed the item
+                }
+                if( e.is_tool() || e.is_gun() || e.is_magazine() ) {
+                    const std::vector < itype_id > well_defaults = e.magazines_default();
+                    const bool is_multi_well = well_defaults.size() > 1;
+                    bool spawn_ammo = rng( 0, 99 ) < spawn.with_ammo;
+                    bool spawn_mag  = rng( 0, 99 ) < spawn.with_magazine && !e.magazine_integral();
+                    if( !is_multi_well ) {
+                        spawn_ammo = spawn_ammo && e.ammo_remaining( ) == 0;
+                        spawn_mag = spawn_mag && !e.magazine_current();
+                    }
+
+                    if( is_multi_well ) {
+                        // TODO(multimag): per-well chance keys for vehicle gun-mount initial load.
+                        e.dress_magazine_wells( spawn_mag, spawn_ammo );
+                    } else if( spawn_mag ) {
+                        item mag( e.magazine_default(), e.birthday() );
+                        if( spawn_ammo ) {
+                            mag.ammo_set( mag.ammo_default() );
+                        }
+                        e.put_in( mag, pocket_type::MAGAZINE_WELL );
+                    } else if( spawn_ammo && e.is_magazine() ) {
+                        e.ammo_set( e.ammo_default() );
+                    }
+                }
+
+                // Copy vehicle owner for items within
+                if( has_owner() ) {
+                    e.set_owner( get_owner() );
+                }
+
+                add_item( here, vp, e );
+            }
+        }
+    }
+}
+
+void vehicle::place_zones( map &pmap ) const
+{
+    if( !type.is_valid() || !has_owner() ) {
+        return;
+    }
+    for( vehicle_prototype::zone_def const &d : type->zone_defs ) {
+        const tripoint_abs_ms pt = mount_to_tripoint_abs( tripoint_rel_ms( d.pt, d.mount_level ) );
+        mapgen_place_zone( pt, pt, d.zone_type, get_owner(), d.name, d.filter, &pmap );
+    }
+}
+
+std::map < itype_id, int > vehicle::fuels_left( ) const
+{
+    std::map < itype_id, int > result;
+    for( const vehicle_part &p : parts ) {
+        if( p.is_fuel_store() && !p.ammo_current().is_null() && !p.has_flag( vp_flag::carried_flag ) ) {
+            result[ p.ammo_current() ] += p.ammo_remaining( );
+        }
+    }
+    return result;
+}
+
+std::list < item * > vehicle::fuel_items_left()
+{
+    std::list < item * > result;
+    for( vehicle_part &p : parts ) {
+        if( p.is_fuel_store() && !p.ammo_current().is_null() && !p.base.is_container_empty() &&
+            !p.has_flag( vp_flag::carried_flag ) ) {
+            result.push_back( &p.base.only_item() );
+        }
+    }
+    return result;
+}
+
+std::list < item > vehicle::use_charges( map &here, const vpart_position &vp, const itype_id &type,
+        int &quantity, const std::function < bool( const item & ) > &filter, bool in_tools )
+{
+    std::list < item > ret;
+    // HACK: water_faucet pseudo tool gives access to liquids in tanks
+    const itype_id veh_tool_type = type.obj().phase > phase_id::SOLID
+                                   ? itype_water_faucet
+                                   : type;
+
+    // A reserved part is skipped rather than ending the search, so a colocated
+    // unreserved one still supplies the tool.
+    std::optional < vpart_reference > tool_vp;
+    for( const vpart_tool_source &src_tool : vp.get_tools_with_sources( here ) ) {
+        if( src_tool.tool.typeId() == veh_tool_type &&
+            !get_craft_reservations().vehicle_part_reserved( src_tool.part_base_uid ) ) {
+            tool_vp.emplace( vp.vehicle(), src_tool.part_index );
+            break;
+        }
+    }
+    if( tool_vp ) {
+        const itype_id &tool_fuel_type = type->tool_slot_first_ammo();
+        // use the tool's ammo charges
+        const itype_id &fuel_type = tool_fuel_type.is_null() ? type : tool_fuel_type;
+        item tmp( type, calendar::turn_zero ); // TODO: add a sane birthday arg
+        // TODO: Handle water poison when crafting starts respecting it
+        tmp.charges = tool_vp->vehicle().drain( here, fuel_type, quantity );
+        quantity -= tmp.charges;
+        ret.push_back( tmp );
+        add_msg_debug( debugmode::DF_VEHICLE, "drained %d %s from %s",
+                       tmp.charges, fuel_type.str(), tool_vp->vehicle().name );
+
+        if( quantity == 0 ) {
+            return ret;
+        }
+    }
+
+    if( const std::optional < vpart_reference > cargo_vp = vp.cargo() ) {
+        std::list < item > tmp = cargo_vp->items().use_charges( type, quantity, vp.pos_bub( here ), filter,
+            in_tools );
+        ret.splice( ret.end(), tmp );
+        if( quantity <= 0 ) {
+            return ret;
+        }
+    }
+
+    return ret;
+}
+
+bool vehicle::refresh_zones()
+{
+    if( zones_dirty ) {
+        decltype( loot_zones ) new_zones;
+        for( auto const &z : loot_zones ) {
+            zone_data zone = z.second;
+            zone.set_vehicle_owner( *this );
+            //Get the global position of the first cargo part at the relative coordinate
+
+            const int part_idx = part_with_feature( z.first, "CARGO", false );
+            if( part_idx == -1 ) {
+                debugmsg( "Could not find cargo part at %d,%d,%d on vehicle %s for loot zone.  Removing loot zone.",
+                          z.first.x(), z.first.y(), z.first.z(), this->name );
+
+                // If this loot zone refers to a part that no longer exists at this location, then its unattached somehow.
+                // By continuing here and not adding to new_zones, we effectively remove it
+                continue;
+            }
+            tripoint_abs_ms zone_pos = abs_part_pos( part_idx );
+            //Set the position of the zone to that part
+            zone.set_position( std::pair < tripoint_abs_ms, tripoint_abs_ms > ( zone_pos, zone_pos ), false,
+                               false,
+                               true );
+            new_zones.emplace( z.first, zone );
+        }
+        loot_zones = new_zones;
+        zones_dirty = false;
+        return true;
+    }
+    return false;
+}

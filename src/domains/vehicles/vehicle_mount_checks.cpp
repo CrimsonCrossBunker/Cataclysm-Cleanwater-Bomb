@@ -1,0 +1,444 @@
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "character_action_guard.h"
+#include "cata_scope_helpers.h"
+#include "mp_client_conn.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+
+#include <active_item_cache.h>
+#include <calendar.h>
+#include <character_id.h>
+#include <effect.h>
+#include <global_vars.h>
+#include <item_location.h>
+#include <item_stack.h>
+#include <line.h>
+#include <magic_enchantment.h>
+#include <point.h>
+#include <safe_reference.h>
+#include <talker.h>
+#include <tileray.h>
+#include <type_id.h>
+#include <units.h>
+#include <vehicle_uid.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <complex>
+#include <cstdint>
+#include <cstdlib>
+#include <list>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <queue>
+#include <set>
+#include <sstream>
+#include <tuple>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "activity_handlers.h"
+#include "avatar.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "cata_assert.h"
+#include "cata_bitset.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "clzones.h"
+#include "colony.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect_source.h"
+#include "enum_traits.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "explosion.h"
+#include "faction.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_constants.h"
+#include "hsv_color.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_group.h"
+#include "item_uid.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapbuffer.h"
+#include "mapdata.h"
+#include "material.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "messages.h"
+#include "mod_manager.h"
+#include "monster.h"
+#include "move_mode.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "submap.h"
+#include "talker_vehicle.h"
+#include "translation.h"
+#include "translations.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle_palette.h"
+#include "vehicle_part_location.h"
+#include "vehicle_selector.h"
+#include "weather.h"
+#include "weather_gen.h"
+#include "weather_type.h"
+
+
+#include "domains/vehicles/vehicle_internal.h"
+
+using namespace ccb::internal::vehicle_split;
+
+bool vehicle::has_structural_part( const point &dp ) const
+{
+    return vehicle::has_structural_part( point_rel_ms( dp ) );
+}
+
+bool vehicle::has_structural_part( const tripoint_rel_ms &dp ) const
+{
+    for( const int elem : parts_at_relative( dp, false ) ) {
+        const vehicle_part &vp = part( elem );
+        const vpart_info &vpi = vp.info();
+        if( vpi.location == vpart_location_structure &&
+            !vp.has_flag( vp_flag::carried_flag ) &&
+            !vpi.has_flag( "PROTRUSION" ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Returns whether or not the vehicle has a structural part queued for removal,
+ * @return true if a structural is queue for removal, false if not.
+ * */
+bool vehicle::is_structural_part_removed() const
+{
+    for( const vpart_reference &vp : get_all_parts() ) {
+        if( vp.part().removed && vp.info().location == vpart_location_structure ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &vpi ) const
+{
+    if( dp.z() < 0 || dp.z() > max_deck_level || pos_abs().z() + dp.z() > OVERMAP_HEIGHT ) {
+        return ret_val<void>::make_failure(
+                   //~ Original Chinese: 该楼层超出了载具可用的高度范围。
+                   _( "This deck is outside the vehicle's allowed height range." ) );
+    }
+    if( dp.z() != 0 && ( vpi.has_flag( VPFLAG_WHEEL ) || vpi.has_flag( VPFLAG_FLOATS ) ) ) {
+        return ret_val<void>::make_failure(
+                   //~ Original Chinese: 车轮和船体必须安装在底层车架上。
+                   _( "Wheels and hulls must be installed on the bottom deck frame." ) );
+    }
+    const std::vector<int> parts_in_square = parts_at_relative( dp,
+        /* use_cache = */ false, /* include_fake = */ false );
+
+    if( parts_in_square.empty() ) {
+        // First part in an empty square MUST be a structural part or be an appliance
+        if( vpi.location != vpart_location_structure ) {
+            return ret_val<void>::make_failure( _( "There's no structure to support it." ) );
+        }
+    } else {
+        const vpart_info &vpi_first_in_square = part( parts_in_square[0] ).info();
+        // Only tow cables can be placed on tiles with an animal harness or protrusion
+        if( vpi_first_in_square.has_flag( "ANIMAL_CTRL" ) ||
+            vpi_first_in_square.has_flag( "PROTRUSION" ) ) {
+            if( !vpi.has_flag( "TOW_CABLE" ) ) {
+                return ret_val<void>::make_failure( _( "%s is in the way." ), vpi_first_in_square.name() );
+            }
+        }
+    }
+
+    for( const int elem : parts_in_square ) {
+        const vpart_info &vpi_other = part( elem ).info();
+        // No part type can stack with itself, except power cables
+        if( vpi.id == vpi_other.id && !vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
+            return ret_val<void>::make_failure( _( "%s is already installed here." ), vpi.name() );
+        }
+        // Only parts with empty or different locations can be on same tile
+        if( !vpi.location.is_empty() && vpi.location == vpi_other.location ) {
+            //~ %1$s - already installed part name, %2$s - part location name
+            return ret_val<void>::make_failure( _( "The installed %1$s already occupies the '%2$s' location." ),
+                                                vpi_other.name(), vpi.location->name );
+        }
+        // Until we have an interface for handling multiple components with CARGO space,
+        // exclude them from being mounted in the same tile.
+        if( vpi.has_flag( VPFLAG_CARGO ) && vpi_other.has_flag( VPFLAG_CARGO ) ) {
+            return ret_val<void>::make_failure(
+                       _( "There can't be two cargo parts on the same tile.  "
+                          "Part conflicts with existing %1$s." ), vpi_other.name() );
+        }
+        // Mirrors cannot be mounted on OPAQUE parts
+        if( vpi.has_flag( "VISION" ) && !vpi.has_flag( "CAMERA" ) ) {
+            if( vpi_other.has_flag( VPFLAG_OPAQUE ) ) {
+                return ret_val<void>::make_failure( _( "Mirrors cannot be mounted on opaque parts." ) );
+            }
+        }
+        // Opaque parts cannot be mounted on mirrors parts
+        if( vpi.has_flag( VPFLAG_OPAQUE ) ) {
+            if( vpi_other.has_flag( "VISION" ) && !vpi_other.has_flag( "CAMERA" ) ) {
+                return ret_val<void>::make_failure( _( "Opaque parts cannot be mounted on mirror parts." ) );
+            }
+        }
+        // Turret mounts must NOT be installed on other (modded) turret mounts
+        if( vpi.has_flag( "TURRET_MOUNT" ) ) {
+            if( vpi_other.has_flag( "TURRET_MOUNT" ) ) {
+                return ret_val<void>::make_failure( _( "Only one turret mount can be installed." ) );
+            }
+        }
+    }
+
+    // All parts after the first must be installed on or next to an existing part
+    // the exception is when a single tile only structural object is being repaired
+    if( !parts.empty() ) {
+        if( !is_structural_part_removed() &&
+            !has_structural_part( dp ) &&
+            !has_structural_part( dp + point::east ) &&
+            !has_structural_part( dp + point::south ) &&
+            !has_structural_part( dp + point::west ) &&
+            !has_structural_part( dp + point::north ) &&
+            !has_structural_part( dp + tripoint::below ) &&
+            !has_structural_part( dp + tripoint::above ) ) {
+            return ret_val<void>::make_failure( _( "Part needs to be adjacent to or on existing structure." ) );
+        }
+    }
+
+    if( const std::optional<std::string> conflict = has_engine_conflict( vpi ) ) {
+        return ret_val<void>::make_failure( _( "Engine conflict: %s." ), conflict.value() );
+    }
+
+    // Check all the flags of the part to see if they require other flags
+    // If other flags are required check if those flags are present
+    for( const std::string &flag : vpi.get_flags() ) {
+        const std::string &required_flag = json_flag::get( flag ).requires_flag();
+        if( required_flag.empty() ) {
+            continue;
+        }
+        const bool flag_found = std::any_of( parts_in_square.begin(), parts_in_square.end(),
+        [this, &required_flag]( int elem ) {
+            return part( elem ).info().has_flag( required_flag );
+        } );
+        if( flag_found ) {
+            continue;
+        }
+        std::set<std::string> possible_parts;
+        for( const vpart_info &vpi_option : vehicles::parts::get_all() ) {
+            if( vpi_option.has_flag( required_flag ) &&
+                !vpi_option.has_flag( "NO_INSTALL_PLAYER" ) &&
+                !vpi_option.has_flag( "NO_INSTALL_HIDDEN" ) ) {
+                possible_parts.emplace( vpi_option.name() );
+            }
+        }
+        if( possible_parts.empty() ) {
+            return ret_val<void>::make_failure( "%s flag required but no parts provide it, this is a bug",
+                                                required_flag );
+        } else if( possible_parts.size() == 1 ) {
+            return ret_val<void>::make_failure( _( "Part requires %s." ), *possible_parts.begin() );
+        } else {
+            return ret_val<void>::make_failure( _( "Part requires any of: %s." ),
+                                                enumerate_as_string( possible_parts, enumeration_conjunction::or_ ) );
+        }
+    }
+
+    // Anything not explicitly denied is permitted
+    return ret_val<void>::make_success();
+}
+
+ret_val<void> vehicle::can_unmount( const vehicle_part &vp_to_remove, bool allow_splits ) const
+{
+    const vpart_info &vpi_to_remove = vp_to_remove.info();
+    const std::vector<int> parts_here = parts_at_relative( vp_to_remove.mount_pos3(), false );
+
+    // make sure there are no parts which require flags from this part
+    for( const int elem : parts_here ) {
+        const vehicle_part &vp_here = parts[elem];
+        for( const std::string &flag : vp_here.info().get_flags() ) {
+            if( vpi_to_remove.has_flag( json_flag::get( flag ).requires_flag() ) ) {
+                return ret_val<void>::make_failure( _( "Remove the attached %s first." ), vp_here.name() );
+            }
+        }
+    }
+
+    if( vp_to_remove.has_flag( vp_flag::animal_flag ) ) {
+        return ret_val<void>::make_failure( _( "Remove carried animal first." ) );
+    }
+
+    if( vp_to_remove.has_flag( vp_flag::carrying_flag ) ||
+        vp_to_remove.has_flag( vp_flag::carried_flag ) ) {
+        return ret_val<void>::make_failure( _( "Unracking is required before removing this part." ) );
+    }
+
+    const int p = index_of_part( &vp_to_remove );
+    if( vpi_to_remove.has_flag( "DOOR_LOCKING" ) && next_part_to_unlock( p ) >= 0 ) {
+        return ret_val<void>::make_failure( _( "Unlock this part first." ) );
+    }
+
+    if( vpi_to_remove.location != vpart_location_structure ) {
+        return ret_val<void>::make_success(); // non-structure parts don't have extra requirements
+    }
+
+    if( vp_to_remove.mount_level == 0 &&
+    std::any_of( parts.begin(), parts.end(), []( const vehicle_part & part ) {
+    return !part.removed && !part.is_fake && part.mount_level > 0;
+} ) && std::none_of( parts.begin(), parts.end(), [&]( const vehicle_part & part ) {
+    return &part != &vp_to_remove && !part.removed && !part.is_fake &&
+           part.mount_level == 0 && part.info().location == vpart_location_structure;
+    } ) ) {
+        return ret_val<void>::make_failure(
+                   //~ Original Chinese: 请先拆卸上层，再拆卸最后一块底层车架。
+                   _( "Remove the upper decks before removing the last bottom-deck frame." ) );
+    }
+
+    // structure parts can only be removed when no non-structure/non-cable parts are on tile
+    bool cable_here = false;
+    for( const int elem : parts_here ) {
+        const vehicle_part &vp_here = parts[elem];
+        bool vp_is_cable = vp_here.info().has_flag( VPFLAG_POWER_TRANSFER ) ||
+                           vp_here.info().has_flag( "TOW_CABLE" );
+        cable_here = cable_here || vp_is_cable;
+        if( vp_here.info().location != vpart_location_structure && !vp_is_cable ) {
+            return ret_val<void>::make_failure( _( "Remove all other attached parts first." ) );
+        }
+    }
+
+    // reaching here means only structure parts and/or cables left on this tile
+    if( parts_here.size() > 1 && !cable_here ) {
+        return ret_val<void>::make_success(); // wrecks can have more than one structure part, so it's valid for removal
+    }
+
+    // find all the vehicle's tiles adjacent to the one we're removing
+    std::vector<vehicle_part> adjacent_parts;
+    for( const tripoint &offset : vehicle_structure_neighbors ) {
+        const std::vector<int> parts_over_there = parts_at_relative( vp_to_remove.mount_pos3() + offset,
+            false );
+        if( !parts_over_there.empty() ) {
+            //Just need one part from the square to track the x/y
+            adjacent_parts.push_back( parts[parts_over_there[0]] );
+        }
+    }
+
+    if( adjacent_parts.empty() ) {
+        return ret_val<void>::make_success(); // this is the only vehicle tile left, valid to remove
+    }
+
+    if( adjacent_parts.size() == 1 ) {
+        // removing this will create invalid vehicle with only a PROTRUSION part (wing mirror, forklift etc)
+        if( adjacent_parts[0].info().has_flag( "PROTRUSION" ) ) {
+            return ret_val<void>::make_failure(
+                       _( "Remove other parts before removing last structure part." ) );
+        }
+    }
+
+    if( !allow_splits && adjacent_parts.size() > 1 ) {
+        // Reaching here means there is more than one adjacent tile, which means it's possible
+        // for removal of this part to split the vehicle in two or more disjoint parts, for
+        // example removing the middle section of a quad bike. To prevent that we'll run BFS
+        // on every pair combination of adjacent parts to verify each pair is connected.
+        for( size_t i = 0; i < adjacent_parts.size(); i++ ) {
+            for( size_t j = i + 1; j < adjacent_parts.size(); j++ ) {
+                if( !is_connected( adjacent_parts[i], adjacent_parts[j], vp_to_remove ) ) {
+                    return ret_val<void>::make_failure( _( "Removing this part would split the vehicle." ) );
+                }
+            }
+        }
+    }
+
+    return ret_val<void>::make_success(); // Anything not explicitly denied is permitted
+}
+
+/**
+ * Performs a breadth-first search from one part to another, to see if a path
+ * exists between the two without going through the excluded part. Used to see
+ * if a part can be legally removed.
+ * @param to The part to reach.
+ * @param from The part to start the search from.
+ * @param excluded_part The part that is being removed and, therefore, should not
+ *        be included in the path.
+ * @return true if a path exists without the excluded part, false otherwise.
+ */
+bool vehicle::is_connected( const vehicle_part &to, const vehicle_part &from,
+                            const vehicle_part &excluded_part ) const
+{
+    const tripoint_rel_ms target = to.mount_pos3();
+    const tripoint_rel_ms excluded = excluded_part.mount_pos3();
+
+    std::queue<tripoint_rel_ms> queue;
+    std::unordered_set<tripoint_rel_ms> visited;
+
+    queue.push( from.mount_pos3() );
+    visited.insert( from.mount_pos3() );
+    while( !queue.empty() ) {
+        const tripoint_rel_ms current_pt = queue.front();
+        queue.pop();
+
+        // Deck frames connect vertically as well as along the four planar edges.
+        for( const tripoint &offset : vehicle_structure_neighbors ) {
+            const tripoint_rel_ms next = current_pt + offset;
+
+            if( next == target ) {
+                return true; // found a path, bail out early from BFS
+            }
+
+            if( next == excluded ) {
+                continue; // can't traverse excluded tile
+            }
+
+            const std::vector<int> parts_there = parts_at_relative( next, false );
+
+            if( parts_there.empty() ) {
+                continue; // can't traverse empty tiles
+            }
+
+            // 2022-08-27 assuming structure part is on 0th index is questionable but it worked before so...
+            const vehicle_part &vp_next = parts[ parts_there[ 0 ] ];
+
+            if( vp_next.info().location != vpart_location_structure || // not a structure part
+                vp_next.info().has_flag( "PROTRUSION" ) ||            // protrusions are not really a structure
+                vp_next.has_flag( vp_flag::carried_flag ) ) {         // carried frames are not a structure
+                continue; // can't connect if it's not a structure
+            }
+
+            if( visited.insert( vp_next.mount_pos3() ).second ) { // .second is false if already in visited
+                queue.push( vp_next.mount_pos3() ); // not visited, need to explore
+            }
+        }
+    }
+    return false;
+}

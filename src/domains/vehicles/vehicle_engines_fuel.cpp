@@ -1,0 +1,734 @@
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "character_action_guard.h"
+#include "cata_scope_helpers.h"
+#include "mp_client_conn.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+
+#include <active_item_cache.h>
+#include <calendar.h>
+#include <character_id.h>
+#include <effect.h>
+#include <global_vars.h>
+#include <item_location.h>
+#include <item_stack.h>
+#include <line.h>
+#include <magic_enchantment.h>
+#include <point.h>
+#include <safe_reference.h>
+#include <talker.h>
+#include <tileray.h>
+#include <type_id.h>
+#include <units.h>
+#include <vehicle_uid.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <complex>
+#include <cstdint>
+#include <cstdlib>
+#include <list>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <queue>
+#include <set>
+#include <sstream>
+#include <tuple>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "activity_handlers.h"
+#include "avatar.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "cata_assert.h"
+#include "cata_bitset.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "clzones.h"
+#include "colony.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect_source.h"
+#include "enum_traits.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "explosion.h"
+#include "faction.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_constants.h"
+#include "hsv_color.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_group.h"
+#include "item_uid.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapbuffer.h"
+#include "mapdata.h"
+#include "material.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "messages.h"
+#include "mod_manager.h"
+#include "monster.h"
+#include "move_mode.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "submap.h"
+#include "talker_vehicle.h"
+#include "translation.h"
+#include "translations.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle_palette.h"
+#include "vehicle_part_location.h"
+#include "vehicle_selector.h"
+#include "weather.h"
+#include "weather_gen.h"
+#include "weather_type.h"
+
+
+#include "domains/vehicles/vehicle_internal.h"
+
+using namespace ccb::internal::vehicle_split;
+
+static const bionic_id bio_jointservo( "bio_jointservo" );
+static const efftype_id effect_winded( "winded" );
+static const json_character_flag json_flag_MUSCLE_VEH_BOOST( "MUSCLE_VEH_BOOST" );
+static const std::string flag_E_COMBUSTION( "E_COMBUSTION" );
+
+bool vehicle::is_engine_type_on( const vehicle_part &vp, const itype_id &ft ) const
+{
+    return is_engine_on( vp ) && is_engine_type( vp, ft );
+}
+
+bool vehicle::has_engine_type( const itype_id &ft, const bool enabled ) const
+{
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( is_engine_type( vp, ft ) && ( !enabled || is_engine_on( vp ) ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool vehicle::has_engine_type_not( const itype_id &ft, const bool enabled ) const
+{
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( !is_engine_type( vp, ft ) && ( !enabled || is_engine_on( vp ) ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::optional<std::string> vehicle::has_engine_conflict( const vpart_info &possible_conflict ) const
+{
+    if( !possible_conflict.engine_info ) {
+        return std::nullopt; // not an engine
+    }
+    const std::vector<std::string> &new_excludes = possible_conflict.engine_info->exclusions;
+    if( new_excludes.empty() ) {
+        return std::nullopt;
+    }
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        std::vector<std::string> install_excludes = vp.info().engine_info->exclusions;
+        std::vector<std::string> conflicts;
+        std::set_intersection( new_excludes.begin(), new_excludes.end(), install_excludes.begin(),
+                               install_excludes.end(), back_inserter( conflicts ) );
+        if( !conflicts.empty() ) {
+            return conflicts.front();
+        }
+    }
+    return std::nullopt;
+}
+
+bool vehicle::is_engine_type( const vehicle_part &vp, const itype_id  &ft ) const
+{
+    return vp.ammo_current().is_null() ? vp.fuel_current() == ft : vp.ammo_current() == ft;
+}
+
+bool vehicle::is_engine_type_combustion( const vehicle_part &vp ) const
+{
+    return vp.info().has_flag( flag_E_COMBUSTION );
+}
+
+bool vehicle::is_perpetual_type( const vehicle_part &vp ) const
+{
+    return item( vp.info().fuel_type ).has_flag( flag_PERPETUAL );
+}
+
+bool vehicle::is_engine_on( const vehicle_part &vp ) const
+{
+    return vp.is_available() && vp.enabled;
+}
+
+bool vehicle::is_alternator_on( map &here, const vehicle_part &vp ) const
+{
+    if( vp.is_unavailable() ) {
+        return false;
+    }
+    for( const int p : engines ) {
+        const vehicle_part &vp_engine = parts[p];
+        if( vp_engine.mount_pos3() == vp.mount_pos3()
+            && vp_engine.is_available()
+            && vp_engine.enabled
+            && fuel_left( here, vp_engine.fuel_current() )
+            && !vp_engine.has_fault_flag( "NO_ALTERNATOR_CHARGE" ) ) {
+            return true; // the engine can drive its alternator
+        }
+    }
+    return false;
+}
+
+void vehicle::backfire( map *here, const vehicle_part &vp ) const
+{
+    // single space after the exclamation mark because it does not end the sentence
+    //~ backfire sound
+    const std::string text = _( "a loud BANG! from the %s" ); // NOLINT(cata-text-style);
+    const tripoint_bub_ms pos = bub_part_pos( *here, vp );
+    const int volume = 40 + units::to_watt( part_vpower_w( *here, vp, true ) ) / 10000;
+    if( here == &reality_bubble() ) { // TODO: Make sound handling map aware.
+        sounds::sound( pos, volume, sounds::sound_t::movement,
+                       string_format( text, vp.name() ), true, "vehicle", "engine_backfire" );
+    }
+}
+
+// engines & alternators all have power.
+// engines provide, whilst alternators consume.
+units::power vehicle::part_vpower_w( map &here, const vehicle_part &vp,
+                                     const bool at_full_hp ) const
+{
+    const vpart_info &vpi = vp.info();
+    const int vp_index = index_of_part( &vp );
+    units::power pwr = vpi.power;
+    if( vpi.has_flag( VPFLAG_ENGINE ) ) {
+        if( vpi.fuel_type == fuel_type_animal ) {
+            int factor = 0;
+            if( const monster *mon = get_monster( here, vp_index ); mon &&
+                mon->has_effect( effect_harnessed ) ) {
+                factor += mon->get_size() - 1;
+                factor *= mon->get_speed();
+                factor *= mon->get_mountable_weight_ratio();
+            }
+            pwr = 15_W * factor;
+        } else if( vpi.fuel_type == fuel_type_muscle ) {
+            if( const Character *muscle_user = get_passenger( vp_index ) ) {
+                // Calculate virtual strength bonus from cycling proficiency
+                float muscle_veh_boost_bonus = 0;
+                const float athlete_form_bonus = muscle_user->get_proficiency_bonus( "athlete",
+                    proficiency_bonus_type::strength );
+                if( muscle_user->has_trait_flag( json_flag_MUSCLE_VEH_BOOST ) ) {
+                    muscle_veh_boost_bonus = 8;
+                }
+                ///\EFFECT_STR increases power produced for MUSCLE_* vehicles
+                const float muscle_multiplier = muscle_user->get_str() - 8 + athlete_form_bonus +
+                                                muscle_veh_boost_bonus;
+                const float weary_multiplier = muscle_user->exertion_adjusted_move_multiplier();
+                const float engine_multiplier = vpi.engine_info->muscle_power_factor;
+                pwr += units::from_watt( muscle_multiplier * weary_multiplier * engine_multiplier );
+            }
+        } else if( vpi.fuel_type == fuel_type_wind ) {
+            /// wind-powered vehicles have differing power depending on wind direction
+            const weather_manager &weather = get_weather();
+            const double raddir = ( ( weather.winddirection + 180 ) % 360 ) * ( M_PI / 180 );
+            const rl_vec2d windvec( std::sin( raddir ), -std::cos( raddir ) );
+            const double dot = windvec.dot_product( face_vec() );
+            const units::power windeffectint = units::from_watt( weather.windspeed * dot * 200 );
+            pwr = std::max( 1_W, pwr + windeffectint );
+        }
+    }
+
+    if( pwr < 0_W ) {
+        return pwr; // Consumers always draw full power, even if broken
+    }
+    if( at_full_hp ) {
+        return pwr; // Assume full hp
+    }
+    // Damaged engines give less power, but some engines handle it better
+    // dpf is 0 for engines that scale power linearly with damage and
+    // provides a floor otherwise
+    if( vpi.has_flag( VPFLAG_ENGINE ) ) {
+        const float dpf = vpi.engine_info->damaged_power_factor;
+        pwr *= dpf + ( ( 1.0f - dpf ) * vp.health_percent() );
+    }
+    return pwr;
+}
+
+int64_t vehicle::fuel_left( map &here, const itype_id &ftype,
+                            const std::function<bool( const vehicle_part & )> &filter ) const
+{
+    int64_t fl = 0;
+    if( ftype == fuel_type_battery ) {
+        for( const std::pair<const vehicle *const, float> &pair : search_connected_vehicles( here ) ) {
+            const vehicle &veh = *pair.first;
+            const float loss = pair.second;
+            for( const int part_idx : veh.batteries ) {
+                const vehicle_part &vp = veh.parts[part_idx];
+                if( vp.ammo_current() != fuel_type_battery || !filter( vp ) ) {
+                    continue;
+                }
+                fl += vp.ammo_remaining( ) * ( 1.0f - loss );
+            }
+        }
+        return fl;
+    }
+
+    for( const int i : fuel_containers ) {
+        const vehicle_part &part = parts[i];
+        if( part.ammo_current() != ftype ||
+            // don't count frozen liquid
+            ( !part.base.empty() && part.is_tank() &&
+              part.base.legacy_front().made_of( phase_id::SOLID ) ) || !filter( part ) ||
+            part.has_flag( vp_flag::carried_flag ) ) {
+            continue;
+        }
+        fl += part.ammo_remaining( );
+    }
+
+    //muscle engines have infinite fuel
+    if( ftype == fuel_type_muscle ) {
+        Character *driver = get_driver( here );
+        if( !driver || driver->is_dead_state() ) {
+            return fl;
+        }
+        const optional_vpart_position vp = here.veh_at( driver->pos_bub() );
+
+        //if the engine in the tile is a muscle engine, and someone is ready to control this vehicle
+        if( vp && &vp->vehicle() == this ) {
+            const int p = avail_part_with_feature( vp->part_index(), VPFLAG_ENGINE );
+            if( p >= 0 ) {
+                const vehicle_part &vp = parts[p];
+                const vpart_info &vpi = vp.info();
+                if( vp.enabled && vpi.fuel_type == fuel_type_muscle ) {
+                    // intact limbs allow using muscle engines from working
+                    if( ( vpi.has_flag( "MUSCLE_LEGS" ) && driver->get_working_leg_count() >= 2 ) ||
+                        ( vpi.has_flag( "MUSCLE_ARMS" ) && driver->has_two_arms_lifting() ) ) {
+                        fl += 10;
+                    }
+                }
+            }
+        }
+        // As do any other engine flagged as perpetual
+    } else if( item( ftype ).has_flag( flag_PERPETUAL ) ) {
+        fl += 10;
+    }
+
+    return fl;
+}
+
+int vehicle::engine_fuel_left( map &here, const vehicle_part &vp ) const
+{
+    return fuel_left( here, vp.fuel_current() );
+}
+
+int vehicle::fuel_capacity( map &here, const itype_id &ftype ) const
+{
+    if( ftype == fuel_type_battery ) { // batteries get special treatment due to power cables
+        int64_t capacity = 0;
+        for( const std::pair<const vehicle *const, float> &pair : search_connected_vehicles( here ) ) {
+            const vehicle &veh = *pair.first;
+            for( const int part_idx : veh.batteries ) {
+                const vehicle_part &vp = veh.parts[part_idx];
+                capacity += vp.ammo_capacity( fuel_type_battery->ammo->type );
+            }
+        }
+        return capacity;
+    }
+    const vehicle_part_range vpr = get_all_parts();
+    return std::accumulate( vpr.begin(), vpr.end(), int64_t { 0 },
+    [&ftype]( const int64_t &lhs, const vpart_reference & rhs ) {
+        if( rhs.part().ammo_current() == ftype && ftype->ammo &&
+            !rhs.part().has_flag( vp_flag::carried_flag ) ) {
+            return lhs + rhs.part().ammo_capacity( ftype->ammo->type );
+        }
+        return lhs;
+    } );
+}
+
+int vehicle::drain( map &here, const itype_id &ftype, int amount,
+                    const std::function<bool( vehicle_part & )> &filter,
+                    bool apply_loss )
+{
+    return vehicle::drain( &here, ftype, amount, filter, apply_loss );
+}
+
+int vehicle::drain( map *here, const itype_id &ftype, int amount,
+                    const std::function<bool( vehicle_part & )> &filter,
+                    bool apply_loss )
+{
+    if( ftype == fuel_type_battery ) {
+        // Batteries get special handling to take advantage of jumper
+        // cables -- discharge_battery knows how to recurse properly
+        // (including taking cable power loss into account).
+        int remnant = discharge_battery( *here, amount, apply_loss );
+
+        // discharge_battery returns amount of charges that were not
+        // found anywhere in the power network, whereas this function
+        // returns amount of charges consumed; simple subtraction.
+        return amount - remnant;
+    }
+
+    int drained = 0;
+    for( vehicle_part &p : parts ) {
+        if( !filter( p ) ) {
+            continue;
+        }
+        if( amount <= 0 ) {
+            break;
+        }
+        if( p.ammo_current() == ftype ) {
+            int qty = p.ammo_consume( amount, here, here->get_bub( abs_part_pos( p ) ) );
+            drained += qty;
+            amount -= qty;
+        }
+    }
+
+    invalidate_mass();
+    return drained;
+}
+
+int vehicle::drain( map &here, const int index, int amount, bool apply_loss )
+{
+    if( index < 0 || index >= static_cast<int>( parts.size() ) ) {
+        debugmsg( "Tried to drain an invalid part index: %d", index );
+        return 0;
+    }
+    vehicle_part &pt = parts[index];
+    if( pt.ammo_current() == fuel_type_battery ) {
+        //return_true< vehicle_part &> is needed because apply_loss needs to be last arg
+        //to not break existing code, but C++ requires you also invoke all optional
+        //arguments to the left of any invoked. make sure to change this if the default for
+        //filters in the function above ever changes
+        return drain( here, fuel_type_battery, amount, return_true< vehicle_part &>, apply_loss );
+    }
+    if( !pt.is_tank() || !pt.ammo_remaining( ) ) {
+        debugmsg( "Tried to drain something without any liquid: %s amount: %d ammo: %d",
+                  pt.name(), amount, pt.ammo_remaining( ) );
+        return 0;
+    }
+
+    const int drained = pt.ammo_consume( amount, &here, bub_part_pos( here, pt ) );
+    invalidate_mass();
+    return drained;
+}
+
+units::power vehicle::basic_consumption( map &here, const itype_id &ftype ) const
+{
+    units::power fcon = 0_W;
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( !is_engine_type_on( vp, ftype ) ) {
+            continue;
+        }
+        if( vp.ammo_current() == fuel_type_battery && part_epower( vp ) >= 0_W ) {
+            fcon -= part_epower( vp ); // Electric engine - use epower instead
+        } else if( !is_perpetual_type( vp ) ) {
+            fcon += part_vpower_w( here,  vp );
+            if( vp.has_fault_flag( "DOUBLE_FUEL_CONSUMPTION" ) ) {
+                fcon *= 2;
+            }
+        }
+    }
+    return fcon;
+}
+
+int vehicle::consumption_per_hour( const itype_id &ftype, units::energy fuel_per_s ) const
+{
+    item fuel = item( ftype );
+    if( fuel_per_s == 0_J || fuel.has_flag( flag_PERPETUAL ) || !engine_on ) {
+        return 0;
+    }
+
+    units::energy energy_per_h = fuel_per_s * 3600;
+    units::energy energy_per_liter = fuel.get_base_material().get_fuel_data().energy;
+
+    return -1000 * energy_per_h / energy_per_liter;
+}
+
+units::power vehicle::total_power( map &here, const bool fueled, const bool safe ) const
+{
+    units::power pwr = 0_W;
+    int count = 0;
+
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( is_engine_on( vp ) && ( !fueled || engine_fuel_left( here, vp ) ) ) {
+            int m2c = safe ? vp.info().engine_info->m2c : 100;
+            if( vp.has_fault_flag( "REDUCE_ENG_POWER" ) ) {
+                m2c *= 0.6;
+            }
+            pwr += part_vpower_w( here, vp ) * m2c / 100;
+            count++;
+        }
+    }
+
+    for( const int p : alternators ) {
+        const vehicle_part &vp = parts[p];
+        if( is_alternator_on( here, vp ) ) {
+            pwr += part_vpower_w( here, vp ); // alternators have negative power
+        }
+    }
+    pwr = std::max( 0_W, pwr );
+
+    if( count > 1 ) {
+        pwr = pwr * 4 / ( 4 + count - 1 );
+    }
+    return pwr;
+}
+
+units::power vehicle::engine_fuel_usage( const vehicle_part &vp ) const
+{
+    if( !is_engine_on( vp ) || is_perpetual_type( vp ) ) {
+        return 0_W;
+    }
+    units::power usage = vp.info().energy_consumption;
+    usage = enchantment_cache.modify_value( enchant_vals::mod::FUEL_USAGE, usage );
+    if( vp.has_fault_flag( "DOUBLE_FUEL_CONSUMPTION" ) ) {
+        return usage * 2;
+    }
+    return usage;
+}
+
+std::map < itype_id, units::power > vehicle::fuel_usage() const
+{
+    std::map < itype_id, units::power > ret;
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( is_perpetual_type( vp ) ) {
+            continue;
+        }
+        ret[vp.fuel_current()] += engine_fuel_usage( vp );
+    }
+    return ret;
+}
+
+units::energy vehicle::drain_energy( const itype_id &ftype, units::energy wanted_energy )
+{
+    units::energy drained = 0_J;
+    for( vehicle_part &p : parts ) {
+        if( wanted_energy <= 0_J ) {
+            break;
+        }
+
+        units::energy consumed = p.consume_energy( ftype, wanted_energy );
+        drained += consumed;
+        wanted_energy -= consumed;
+    }
+
+    invalidate_mass();
+    return drained;
+}
+
+void vehicle::consume_fuel( map &here, int load, bool idling )
+{
+    double st = strain( here );
+    for( const auto &fuel_pr : fuel_usage() ) {
+        const itype_id &ft = fuel_pr.first;
+        if( idling && ft == fuel_type_battery ) {
+            continue;
+        }
+
+        units::energy to_consume = fuel_pr.second * 1_seconds;
+        to_consume *= load * ( 1 + st * st * 100 ) / 1000;
+        auto inserted = fuel_used_last_turn.insert( { ft, 0_J } );
+        inserted.first->second += to_consume;
+        // Only a fraction of a charge can carry over.  Unserved demand after
+        // running out of fuel must not be collected when the engine is refilled.
+        // Clamp old saved remainders too, before consuming the new fuel supply.
+        const units::energy minimum_remainder = std::min( 0_J, 1_J - item( ft ).fuel_energy() );
+        units::energy remainder = std::max( fuel_remainder[ ft ], minimum_remainder );
+        to_consume -= remainder;
+
+        if( to_consume > 0_J ) {
+            fuel_remainder[ ft ] = std::max( drain_energy( ft, to_consume ) - to_consume,
+                                             minimum_remainder );
+        } else {
+            fuel_remainder[ ft ] = -to_consume;
+        }
+    }
+    // Only process muscle power and training things when moving.
+    if( idling ) {
+        return;
+    }
+    Character *driver = vehicle_operator( *this, here );
+    if( !driver ) {
+        return;
+    }
+    const character_action_guard driver_lifetime( *driver );
+    const safe_reference < vehicle > vehicle_lifetime = get_safe_reference();
+    bool boating = in_deep_water;
+
+    // if engine is under load, player is actively piloting a vehicle, so train appropriate vehicle proficiency
+    if( load > 0 ) {
+        practice_pilot_proficiencies( *driver, boating );
+        if( !driver_lifetime || !vehicle_lifetime ) {
+            return;
+        }
+        if( is_flying_in_air() ) {
+            std::vector < proficiency_id > training;
+            for( const int index : control_req_parts ) {
+                const auto &proficiencies = parts[index].info().control_air.proficiencies;
+                training.insert( training.end(), proficiencies.begin(), proficiencies.end() );
+            }
+            for( const proficiency_id &prof : training ) {
+                if( !driver->has_proficiency( prof ) ) {
+                    driver->practice_proficiency( prof, 1_seconds );
+                    if( !driver_lifetime || !vehicle_lifetime ) {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    // Remote operation never supplies muscle power from an off-vehicle body.
+    if( driver != get_driver( here ) ) {
+        return;
+    }
+    if( load > 0 && fuel_left( here, fuel_type_muscle ) > 0 &&
+        driver->has_effect( effect_winded ) ) {
+        cruise_velocity = 0;
+        if( velocity == 0 ) {
+            stop( here );
+        }
+    }
+    // we want this to update the activity level whenever we're using muscle power to move
+    if( load > 0 && fuel_left( here, fuel_type_muscle ) > 0 ) {
+        driver->set_activity_level( ACTIVE_EXERCISE );
+        //do this as a function of current load
+        // But only if the player is actually there!
+        int eff_load = load / 10;
+        int mod = 4 * st; // strain
+        const int base_staminaRegen = static_cast < int >
+                                      ( get_option < float >( "PLAYER_BASE_STAMINA_REGEN_RATE" ) );
+        const int actual_staminaRegen = static_cast < int >( base_staminaRegen *
+            driver->get_cardiofit() / driver->get_cardio_acc_base() );
+        int base_burn = actual_staminaRegen - 3;
+        base_burn = std::max( eff_load / 3, base_burn );
+        //charge bionics when using muscle engine
+        // FIXME: stop initializing new items every time this runs.
+        // Can't make it static, itype can change if we quit to menu and load a different set of mods...
+        const item muscle( fuel_type_muscle );
+        for( const bionic_id &bid : driver->get_bionic_fueled_with_muscle() ) {
+            if( driver->has_active_bionic( bid ) ) { // active power gen
+                // more pedaling = more power
+                driver->mod_power_level( muscle.fuel_energy() *
+                                         bid->fuel_efficiency *
+                                         load / 1000 );
+                mod += eff_load / 5;
+            } else { // passive power gen
+                driver->mod_power_level( muscle.fuel_energy() *
+                                         bid->passive_fuel_efficiency *
+                                         load / 1000 );
+                mod += eff_load / 10;
+            }
+        }
+        // decreased stamina burn scalable with load
+        if( driver->has_active_bionic( bio_jointservo ) ) {
+            driver->mod_power_level( units::from_kilojoule( static_cast < std::int64_t >( -std::max(
+                        eff_load / 20, 1 ) ) ) );
+            mod -= std::max( eff_load / 5, 5 );
+        }
+
+        driver->mod_stamina( -( base_burn + mod ) );
+        add_msg_debug( debugmode::DF_VEHICLE, "Load: %d", load );
+        add_msg_debug( debugmode::DF_VEHICLE, "Mod: %d", mod );
+        add_msg_debug( debugmode::DF_VEHICLE, "Burn: %d", -( base_burn + mod ) );
+
+        // character is actively powering a muscle engine, so train cycling proficiency
+        practice_athletic_proficiency( *driver );
+    }
+}
+
+bool vehicle::start_engine( map &here, vehicle_part &vp, bool turn_on )
+{
+    if( vp.enabled == turn_on ) {
+        return false;
+    }
+    bool res = false;
+    if( turn_on ) {
+        vp.enabled = true;
+        // prevent starting of the faulty engines
+        if( !start_engine( here, vp ) ) {
+            vp.enabled = false;
+        } else {
+            res = true;
+        }
+    } else {
+        vp.enabled = false;
+        res = true;
+    }
+    return res;
+}
+
+bool vehicle::has_available_electric_engine()
+{
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( is_engine_type( vp, fuel_type_battery ) && ( vp.is_available() || vp.enabled ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::pair < int, double > vehicle::get_exhaust_part() const
+{
+    double muffle = 1.0;
+    double m = 0.0;
+    int exhaust_part = -1;
+    for( int part : mufflers ) {
+        const vehicle_part &vp = parts[ part ];
+        m = 1.0 - ( 1.0 - vp.info().bonus / 100.0 ) * vp.health_percent();
+        if( m < muffle ) {
+            muffle = m;
+            exhaust_part = part;
+        }
+    }
+    return std::make_pair( exhaust_part, muffle );
+}
+
+tripoint_bub_ms vehicle::exhaust_dest( map *here, int part ) const
+{
+    point_rel_ms p = parts[part].mount;
+    // Move back from engine/muffler until we find an open space
+    while( relative_parts.find( p ) != relative_parts.end() ) {
+        p.x() += ( velocity < 0 ? 1 : -1 );
+    }
+    point_rel_ms q = coord_translate( p );
+    return pos_bub( *here ) + tripoint_rel_ms( q, 0 );
+}

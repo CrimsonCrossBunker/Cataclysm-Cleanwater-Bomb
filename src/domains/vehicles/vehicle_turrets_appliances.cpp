@@ -1,0 +1,535 @@
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "character_action_guard.h"
+#include "cata_scope_helpers.h"
+#include "mp_client_conn.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+
+#include <active_item_cache.h>
+#include <calendar.h>
+#include <character_id.h>
+#include <effect.h>
+#include <global_vars.h>
+#include <item_location.h>
+#include <item_stack.h>
+#include <line.h>
+#include <magic_enchantment.h>
+#include <point.h>
+#include <safe_reference.h>
+#include <talker.h>
+#include <tileray.h>
+#include <type_id.h>
+#include <units.h>
+#include <vehicle_uid.h>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <complex>
+#include <cstdint>
+#include <cstdlib>
+#include <list>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <queue>
+#include <set>
+#include <sstream>
+#include <tuple>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "activity_handlers.h"
+#include "avatar.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "cata_assert.h"
+#include "cata_bitset.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "clzones.h"
+#include "colony.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect_source.h"
+#include "enum_traits.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "explosion.h"
+#include "faction.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_constants.h"
+#include "hsv_color.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_group.h"
+#include "item_uid.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapbuffer.h"
+#include "mapdata.h"
+#include "material.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "messages.h"
+#include "mod_manager.h"
+#include "monster.h"
+#include "move_mode.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "submap.h"
+#include "talker_vehicle.h"
+#include "translation.h"
+#include "translations.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle_palette.h"
+#include "vehicle_part_location.h"
+#include "vehicle_selector.h"
+#include "weather.h"
+#include "weather_gen.h"
+#include "weather_type.h"
+
+
+#include "domains/vehicles/vehicle_internal.h"
+
+using namespace ccb::internal::vehicle_split;
+
+static const itype_id itype_water( "water" );
+static const itype_id itype_water_clean( "water_clean" );
+static const itype_id itype_water_purifier( "water_purifier" );
+
+turret_cpu::~turret_cpu() = default;
+
+// rhs is intentionally ignored; assignment resets the cached brain.
+// NOLINTNEXTLINE(bugprone-unhandled-self-assignment,cert-oop54-cpp)
+turret_cpu &turret_cpu::operator=( const turret_cpu & )
+{
+    brain = nullptr;
+    return *this;
+}
+
+turret_cpu::turret_cpu( const turret_cpu & ) {}
+
+bool vehicle::is_auto_cookable( const item &it )
+{
+    return it.is_comestible() && !it.get_comestible()->cook_result.is_null() &&
+           !it.get_comestible()->cook_result.is_empty();
+}
+
+static item *find_unfinished_cookable( item &it )
+{
+    if( vehicle::is_auto_cookable( it ) ) {
+        const islot_comestible &comest = *it.get_comestible();
+        const int target_energy_kj = units::to_kilojoule < int > ( comest.cook_cost_energy );
+        const int energy_done = std::stoi( it.get_var( "cook_energy_done", "0" ) );
+
+        if( energy_done < target_energy_kj ) {
+            return &it;
+        }
+    }
+
+    for( item *content : it.all_items_top( pocket_type::CONTAINER ) ) {
+        item *found = find_unfinished_cookable( *content );
+        if( found != nullptr ) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+item *vehicle::auto_cooker_current_item( vehicle_part &vp )
+{
+    vehicle_stack items = get_items( vp );
+    for( item &it : items ) {
+        item *found = find_unfinished_cookable( it );
+        if( found != nullptr ) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
+void vehicle::finish_auto_cooked_item( item &it, const islot_comestible &comest )
+{
+    item result( comest.cook_result, calendar::turn );
+    if( it.count_by_charges() ) {
+        result.charges = it.charges;
+    }
+
+    result.set_relative_rot( it.get_relative_rot() );
+
+    recipe rec;
+    result.inherit_flags( it, rec );
+    if( !result.has_flag( flag_NUTRIENT_OVERRIDE ) && !comest.cooks_like.is_empty() ) {
+        item component( comest.cooks_like, it.birthday(), 1 );
+        result.components.add( component );
+        result.recipe_charges = it.count();
+    }
+    result.set_flag_recursive( flag_COOKED );
+
+    it = result;
+}
+
+bool vehicle::advance_auto_cooker_item_once( item &it, int energy_per_turn_kj )
+{
+    const islot_comestible &comest = *it.get_comestible();
+    const int target_energy_kj = units::to_kilojoule < int > ( comest.cook_cost_energy );
+
+    int energy_done = std::stoi( it.get_var( "cook_energy_done", "0" ) );
+    const int energy_remaining = target_energy_kj - energy_done;
+    if( energy_remaining > 0 ) {
+        energy_done += std::min( energy_per_turn_kj, energy_remaining );
+    }
+
+    it.set_var( "cook_energy_done", std::to_string( energy_done ) );
+
+    const bool finished = energy_done >= target_energy_kj;
+    if( finished ) {
+        finish_auto_cooked_item( it, comest );
+    }
+    return finished;
+}
+
+void vehicle::process_auto_cooker_part( map &here, int p )
+{
+    static_cast < void >( here );
+    vehicle_part &vp = parts[p];
+    item *current = auto_cooker_current_item( vp );
+
+    if( current == nullptr ) {
+        vp.enabled = false;
+        add_msg( m_info, _( "The electric cooker has finished and turns off." ) );
+        return;
+    }
+
+    // The part's epower is drained by power_parts(); here we just advance cooking progress.
+    const units::power cook_power = -vp.info().epower;
+    const int energy_per_turn_kj = std::max( 1, power_to_energy_bat( cook_power, 1_turns ) );
+    advance_auto_cooker_item_once( *current, energy_per_turn_kj );
+}
+
+void vehicle::catch_up_auto_cooker( map &here, int p, const time_duration &elapsed )
+{
+    vehicle_part &vp = parts[p];
+    if( !vp.enabled || !vp.info().has_flag( VPFLAG_AUTO_COOKER ) ) {
+        return;
+    }
+
+    if( to_turns < int > ( elapsed ) <= 0 ) {
+        return;
+    }
+
+    // Pay the standby/accessory cost for all enabled drains over the elapsed period.
+    // The auto-cooker's epower is included here, so its cooking energy is already paid.
+    const units::power standby_power = total_accessory_epower();
+    if( standby_power < 0_W ) {
+        const int standby_energy = std::abs( power_to_energy_bat( standby_power, elapsed ) );
+        const int standby_deficit = discharge_battery( here, standby_energy );
+        if( standby_deficit > 0 ) {
+            // Battery couldn't even cover standby drain. Shut everything down,
+            // matching power_parts() behavior when the battery dies.
+            for( const vpart_reference &drain_vp : get_enabled_parts( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
+                vehicle_part &pt = drain_vp.part();
+                if( pt.info().epower < 0_W ) {
+                    pt.enabled = false;
+                    pt.power_disabled = true;
+                }
+            }
+            return;
+        }
+    }
+
+    // Gather all unfinished cookable items in one scan (including items inside containers).
+    struct pending_item {
+        item *it;
+        int target_energy_kj;
+        int energy_done;
+    };
+    std::vector < pending_item > pending;
+    pending.reserve( 64 );
+
+    const auto gather_pending = [&]( item & it, auto & gather ) -> void {
+        if( is_auto_cookable( it ) )
+    {
+        const islot_comestible &comest = *it.get_comestible();
+            const int target_energy_kj = units::to_kilojoule < int > ( comest.cook_cost_energy );
+            const int energy_done = std::stoi( it.get_var( "cook_energy_done", "0" ) );
+
+            if( energy_done < target_energy_kj ) {
+                pending.push_back( { &it, target_energy_kj, energy_done } );
+            }
+        }
+for( item *content : it.all_items_top( pocket_type::CONTAINER ) )
+    {
+        gather( *content, gather );
+        }
+    };
+
+    {
+        vehicle_stack items = get_items( vp );
+        for( item &it : items ) {
+            gather_pending( it, gather_pending );
+        }
+    }
+
+    if( pending.empty() ) {
+        vp.enabled = false;
+        return;
+    }
+
+    // Cooking energy available over the elapsed time (already paid via the standby drain above).
+    const units::power cook_power = -vp.info().epower;
+    int energy_remaining = power_to_energy_bat( cook_power, elapsed );
+
+    // Apply energy to items in order until exhausted.
+    for( pending_item &pi : pending ) {
+        const int needed = pi.target_energy_kj - pi.energy_done;
+        const int applied = std::min( needed, energy_remaining );
+        pi.energy_done += applied;
+        energy_remaining -= applied;
+
+        pi.it->set_var( "cook_energy_done", std::to_string( pi.energy_done ) );
+        if( pi.energy_done >= pi.target_energy_kj ) {
+            finish_auto_cooked_item( *pi.it, *pi.it->get_comestible() );
+        }
+        if( energy_remaining <= 0 ) {
+            break;
+        }
+    }
+}
+
+void vehicle::update_time( map &here, const time_point &update_to )
+{
+    const time_point update_from = last_update;
+    if( update_to < update_from || update_from == time_point( 0 ) ) {
+        // Special case going backwards in time - that happens
+        last_update = update_to;
+        return;
+    }
+
+    if( sm_pos.z() < 0 ) {
+        last_update = update_to;
+        return;
+    }
+
+    if( update_to >= update_from && update_to - update_from < 1_minutes ) {
+        // We don't need to check every turn
+        return;
+    }
+    time_duration elapsed = update_to - last_update;
+    last_update = update_to;
+
+    // Weather stuff, only for z-levels >= 0
+    // TODO: Have it wash cars from blood?
+    if( !funnels.empty() || !solar_panels.empty() || !wind_turbines.empty() || !water_wheels.empty() ) {
+        // Get one weather data set per vehicle, they don't differ much across vehicle area
+        const weather_sum accum_weather = sum_conditions( update_from, update_to,
+            pos_abs() );
+        // make some reference objects to use to check for reload
+        const item water( itype_water );
+        const item water_clean( itype_water_clean );
+
+        for( int idx : funnels ) {
+            const vehicle_part &pt = parts[idx];
+
+            // we need an unbroken funnel mounted on the exterior of the vehicle
+            if( pt.is_unavailable() || !is_sm_tile_outside( abs_part_pos( pt ) ) ) {
+                continue;
+            }
+
+            // we need an empty tank (or one already containing water) below the funnel
+            auto tank = std::find_if( parts.begin(), parts.end(), [&]( const vehicle_part & e ) {
+                return pt.mount_pos3() == e.mount_pos3() && e.is_tank() &&
+                       ( e.can_reload( water ) || e.can_reload( water_clean ) );
+            } );
+
+            if( tank == parts.end() ) {
+                continue;
+            }
+
+            const double area_in_mm2 = std::pow( pt.info().bonus, 2 ) * M_PI;
+            const int qty = roll_remainder( funnel_charges_per_turn( area_in_mm2, accum_weather.rain_amount ) );
+            int c_qty = qty + ( tank->can_reload( water_clean ) ?  tank->ammo_remaining( ) : 0 );
+
+            if( qty > 0 ) {
+                const std::optional < vpart_reference > vp_purifier = vpart_position( *this, idx )
+                    .part_with_tool( here, itype_water_purifier );
+                const int64_t per_use = itype_water_purifier->charges_to_use();
+                const bool can_purify_all = vp_purifier &&
+                                            fuel_left( here, itype_battery ) >=
+                                            static_cast < int64_t >( c_qty ) * per_use;
+
+                if( can_purify_all ) {
+                    run_legacy_charge_tool_uses( here, itype_water_purifier, c_qty );
+                    tank->ammo_set( itype_water_clean, c_qty );
+                } else {
+                    tank->ammo_set( itype_water, tank->ammo_remaining( ) + qty );
+                }
+                invalidate_mass();
+            }
+        }
+        if( !solar_panels.empty() ) {
+            units::power epower = 0_W;
+            for( const int p : solar_panels ) {
+                const vehicle_part &vp = parts[p];
+                const tripoint_bub_ms pos = bub_part_pos( here, vp );
+                if( vp.is_unavailable() || !is_sm_tile_outside( here.get_abs( pos ) ) ) {
+                    continue;
+                }
+                epower += part_epower( vp );
+            }
+            double intensity = accum_weather.radiant_exposure / max_sun_irradiance() / to_seconds < float >
+                               ( elapsed );
+            int energy_bat = power_to_energy_bat( epower * intensity, elapsed );
+            if( energy_bat > 0 ) {
+                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from solar panels", name, energy_bat );
+                charge_battery( here, energy_bat );
+            }
+        }
+        if( !wind_turbines.empty() ) {
+            // TODO: use accum_weather wind data to backfill wind turbine
+            // generation capacity.
+            units::power epower = total_wind_epower( here );
+            int energy_bat = power_to_energy_bat( epower, elapsed );
+            if( energy_bat > 0 ) {
+                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from wind turbines", name, energy_bat );
+                charge_battery( here, energy_bat );
+            }
+        }
+        if( !water_wheels.empty() ) {
+            units::power epower = total_water_wheel_epower( here );
+            int energy_bat = power_to_energy_bat( epower, elapsed );
+            if( energy_bat > 0 ) {
+                add_msg_debug( debugmode::DF_VEHICLE, "%s got %d kJ energy from water wheels", name, energy_bat );
+                charge_battery( here, energy_bat );
+            }
+        }
+    }
+
+    // Catch up auto cookers that were running while the vehicle was off-map.
+    for( const vpart_reference &vp : get_all_parts() ) {
+        if( vp.info().has_flag( VPFLAG_AUTO_COOKER ) && vp.part().enabled ) {
+            catch_up_auto_cooker( here, vp.part_index(), elapsed );
+        }
+    }
+}
+
+int vehicle::catchup_off_map_renewables( const time_point &now )
+{
+    const time_point update_from = last_update;
+    if( now <= update_from || update_from == time_point( 0 ) ) {
+        last_update = now;
+        return 0;
+    }
+
+    if( sm_pos.z() < 0 ) {
+        last_update = now;
+        return 0;
+    }
+
+    if( now - update_from < 1_minutes ) {
+        return 0;
+    }
+
+    if( solar_panels.empty() && wind_turbines.empty() && water_wheels.empty() ) {
+        return 0;
+    }
+
+    const time_duration elapsed = now - update_from;
+    last_update = now;
+
+    int total_energy = 0;
+    const weather_sum accum_weather = sum_conditions( update_from, now, pos_abs() );
+
+    if( !solar_panels.empty() ) {
+        units::power epower = 0_W;
+        for( const int p : solar_panels ) {
+            const vehicle_part &vp = parts[p];
+            if( vp.is_unavailable() || !is_sm_tile_outside( abs_part_pos( vp ) ) ) {
+                continue;
+            }
+            epower += part_epower( vp );
+        }
+        double intensity = accum_weather.radiant_exposure / max_sun_irradiance() /
+                           to_seconds < float > ( elapsed );
+        int energy_bat = power_to_energy_bat( epower * intensity, elapsed );
+        if( energy_bat > 0 ) {
+            add_msg_debug( debugmode::DF_VEHICLE,
+                           "%s off-map got %d kJ from solar panels", name, energy_bat );
+            total_energy += energy_bat;
+        }
+    }
+
+    if( !wind_turbines.empty() ) {
+        // Same TODO as update_time: uses current wind, not weather backfill
+        const oter_id &cur_om_ter = overmap_buffer.ter( pos_abs_omt() );
+        weather_manager &weather = get_weather();
+        units::power epower = 0_W;
+        for( const int p : wind_turbines ) {
+            const vehicle_part &vp = parts[p];
+            if( vp.is_unavailable() || !is_sm_tile_outside( abs_part_pos( vp ) ) ) {
+                continue;
+            }
+            int windpower = get_local_windpower( weather.windspeed, cur_om_ter,
+                                                 abs_part_pos( vp ),
+                                                 weather.winddirection, false );
+            if( windpower <= ( weather.windspeed / 10.0 ) ) {
+                continue;
+            }
+            epower += part_epower( vp ) * windpower;
+        }
+        int energy_bat = power_to_energy_bat( epower, elapsed );
+        if( energy_bat > 0 ) {
+            add_msg_debug( debugmode::DF_VEHICLE,
+                           "%s off-map got %d kJ from wind turbines", name, energy_bat );
+            total_energy += energy_bat;
+        }
+    }
+
+    if( !water_wheels.empty() ) {
+        units::power epower = 0_W;
+        for( const int p : water_wheels ) {
+            const vehicle_part &vp = parts[p];
+            if( vp.is_unavailable() || !is_sm_tile_over_water( abs_part_pos( vp ) ) ) {
+                continue;
+            }
+            epower += part_epower( vp );
+        }
+        int energy_bat = power_to_energy_bat( epower, elapsed );
+        if( energy_bat > 0 ) {
+            add_msg_debug( debugmode::DF_VEHICLE,
+                           "%s off-map got %d kJ from water wheels", name, energy_bat );
+            total_energy += energy_bat;
+        }
+    }
+
+    return total_energy;
+}
