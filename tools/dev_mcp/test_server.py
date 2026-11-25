@@ -131,6 +131,47 @@ class MockDevBridgeServer:
                             "count": 0,
                             "entries": [],
                         }
+                    elif method == "zeus_inspect":
+                        kind = params.get("kind", "tile")
+                        res = {
+                            "ok": True,
+                            "type_id": "t_grass" if kind == "tile" else "mon_zombie",
+                            "display_name": "grass" if kind == "tile" else "zombie",
+                            "fields": [
+                                {
+                                    "key": "terrain_id" if kind == "tile" else "hp",
+                                    "label": "Terrain" if kind == "tile" else "HP",
+                                    "category": "tile" if kind == "tile" else "stats",
+                                    "type": "string" if kind == "tile" else "int",
+                                    "value": "t_grass" if kind == "tile" else 80,
+                                    "read_only": False,
+                                }
+                            ],
+                        }
+                    elif method == "zeus_command":
+                        action = params.get("action", "")
+                        spawned = [{"kind": "monster", "id": 77}] if action == "spawn_entity" else []
+                        lua_src = "return { id = 'bp' }" if action == "export_blueprint" else ""
+                        res = {
+                            "ok": True,
+                            "error": "",
+                            "affected": 1,
+                            "lua_source": lua_src,
+                            "spawned": spawned,
+                            "undo_depth": 1,
+                            "redo_depth": 0,
+                        }
+                    elif method == "world_view":
+                        res = {
+                            "ok": True,
+                            "turn": 42,
+                            "origin": {"x": 10, "y": 20, "z": 0},
+                            "radius": params.get("radius", 6),
+                            "mode": "zeus_observer",
+                            "active_actor": -1,
+                            "tiles": [{"pos": {"x": 10, "y": 20, "z": 0}, "terrain_id": "t_grass", "furniture_id": "f_null", "field_id": "", "field_intensity": 0, "light_level": 100, "seen": True}],
+                            "entities": [{"kind": "character", "id": 1, "type_id": "player", "display_name": "Survivor", "pos": {"x": 10, "y": 20, "z": 0}, "hp": 84, "hp_max": 84, "faction_id": "your_followers"}],
+                        }
                     else:
                         res = {"ok": True, "method": method}
                     resp = {"jsonrpc": "2.0", "id": req.get("id"), "result": res}
@@ -188,14 +229,37 @@ class DevMcpServerTests(unittest.TestCase):
                 proc.stdin.flush()
 
                 listed = rpc({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-                names = {t["name"] for t in listed["result"]["tools"]}
+                tools_by_name = {t["name"]: t for t in listed["result"]["tools"]}
+                names = set(tools_by_name.keys())
                 self.assertIn("ccb_eval_lua", names)
                 self.assertIn("ccb_send_keys", names)
                 self.assertIn("ccb_controller", names)
                 self.assertIn("ccb_play_command", names)
                 self.assertIn("ccb_step_turn", names)
                 self.assertIn("ccb_prompt_control", names)
-                self.assertEqual(len(names), 15)
+                self.assertIn("ccb_zeus_inspect", names)
+                self.assertIn("ccb_zeus_command", names)
+                self.assertIn("ccb_world_view", names)
+                self.assertEqual(len(names), 18)
+
+                inspect_schema = tools_by_name["ccb_zeus_inspect"]["inputSchema"]
+                self.assertEqual(inspect_schema["required"], ["kind"])
+                self.assertEqual(inspect_schema["properties"]["kind"]["enum"], ["tile", "entity", "actor"])
+                self.assertFalse(inspect_schema["additionalProperties"])
+
+                zeus_cmd_schema = tools_by_name["ccb_zeus_command"]["inputSchema"]
+                self.assertEqual(zeus_cmd_schema["required"], ["action"])
+                self.assertEqual(len(zeus_cmd_schema["properties"]["action"]["enum"]), 11)
+                self.assertEqual(
+                    zeus_cmd_schema["properties"]["authority"]["enum"],
+                    ["zeus_gm", "dev_mcp", "player", "script_director"],
+                )
+                self.assertFalse(zeus_cmd_schema["additionalProperties"])
+
+                wv_schema = tools_by_name["ccb_world_view"]["inputSchema"]
+                self.assertEqual(wv_schema["properties"]["radius"]["minimum"], 1)
+                self.assertEqual(wv_schema["properties"]["radius"]["maximum"], 20)
+                self.assertFalse(wv_schema["additionalProperties"])
 
                 conn = rpc({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "ccb_connect", "arguments": {"info_path": str(info_path)}}})
                 self.assertFalse(conn["result"]["isError"])
@@ -230,6 +294,20 @@ class DevMcpServerTests(unittest.TestCase):
                 dlg = rpc({"jsonrpc": "2.0", "id": 10, "method": "tools/call", "params": {"name": "ccb_play_command", "arguments": {"action": "dialogue_reply", "session_id": 0, "npc_id": 5}}})
                 self.assertFalse(dlg["result"]["isError"])
                 self.assertEqual(dlg["result"]["structuredContent"]["dialogue"]["session_id"], 1)
+
+                z_insp = rpc({"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "ccb_zeus_inspect", "arguments": {"kind": "tile", "x": 10, "y": 20, "z": 0}}})
+                self.assertFalse(z_insp["result"]["isError"])
+                self.assertEqual(z_insp["result"]["structuredContent"]["fields"][0]["value"], "t_grass")
+
+                z_cmd = rpc({"jsonrpc": "2.0", "id": 12, "method": "tools/call", "params": {"name": "ccb_zeus_command", "arguments": {"action": "spawn_entity", "kind": "monster", "type_id": "mon_zombie", "x": 12, "y": 20, "z": 0}}})
+                self.assertFalse(z_cmd["result"]["isError"])
+                self.assertEqual(z_cmd["result"]["structuredContent"]["spawned"][0]["id"], 77)
+
+                wv = rpc({"jsonrpc": "2.0", "id": 13, "method": "tools/call", "params": {"name": "ccb_world_view", "arguments": {"radius": 4}}})
+                self.assertFalse(wv["result"]["isError"])
+                self.assertEqual(wv["result"]["structuredContent"]["radius"], 4)
+                self.assertTrue(wv["result"]["structuredContent"]["tiles"])
+                self.assertTrue(wv["result"]["structuredContent"]["entities"])
 
                 proc.stdin.close()
                 rc = proc.wait(timeout=5.0)

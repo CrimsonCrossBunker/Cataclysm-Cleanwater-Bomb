@@ -1,0 +1,57 @@
+#pragma once
+#ifndef CATA_SRC_SESSION_LIVE_ZEUS_ADAPTER_H
+#define CATA_SRC_SESSION_LIVE_ZEUS_ADAPTER_H
+
+#include "protocol/world_view.h"
+#include "sim/control/session_controller.h"
+#include "sim/creatures/ai_orders.h"
+#include "sim/inspect/inspector.h"
+#include "sim/world/zeus_executor.h"
+
+namespace ccb::session
+{
+
+class live_zeus_adapter final : public sim::inspect_target_iface,
+    public sim::zeus_world_iface
+{
+    public:
+        bool inspect_target( const protocol::world_target &target,
+                             protocol::inspect_snapshot &out_snapshot,
+                             std::string &out_error ) const override;
+
+        bool apply_patch( const protocol::world_target &target,
+                          const protocol::property_patch &patch,
+                          protocol::property_value &out_previous_value,
+                          std::string &out_error ) override;
+
+        sim::zeus_spawn_result spawn_entity( const protocol::spawn_entity_cmd &cmd ) override;
+        core::status delete_entity( const protocol::world_target &target, int radius ) override;
+        core::status teleport_entity( const protocol::world_target &target,
+                                      const protocol::world_coord &destination,
+                                      protocol::world_coord &out_previous_pos ) override;
+        bool read_tile( const protocol::world_coord &pos,
+                        std::string &out_terrain_id,
+                        std::string &out_furniture_id ) const override;
+        core::status write_tile( const protocol::world_coord &pos,
+                                 const std::string &terrain_id,
+                                 const std::string &furniture_id ) override;
+        core::status set_ai_order( const protocol::set_ai_order_cmd &cmd ) override;
+        core::status set_environment( const protocol::set_environment_cmd &cmd ) override;
+
+        const sim::creatures::ai_order_registry &orders() const noexcept {
+            return orders_;
+        }
+
+        protocol::world_view_snapshot capture_world_view( const sim::session_controller &ctrl,
+                int radius = 8 ) const;
+
+    private:
+        sim::creatures::ai_order_registry orders_;
+};
+
+sim::zeus_executor &shared_live_zeus_executor();
+live_zeus_adapter &shared_live_zeus_adapter();
+
+} // namespace ccb::session
+
+#endif // CATA_SRC_SESSION_LIVE_ZEUS_ADAPTER_H
