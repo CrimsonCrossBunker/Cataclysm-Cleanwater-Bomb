@@ -640,7 +640,7 @@ void mp_cleanup_stale_npcs_after_load()
 
 void mp_on_world_exit()
 {
-    g_pending_host_start.reset();
+    mp_clear_pending_host_start();
     if( get_avatar().has_guest_map_memory() ) {
         if( !get_avatar().save_map_memory() ) {
             mp_log_client( "Could not save this player's map memory before disconnect" );

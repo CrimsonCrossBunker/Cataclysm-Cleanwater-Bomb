@@ -110,121 +110,6 @@ static npc_wardrobe current_npc_wardrobe( npc &recipient )
 }
 } // namespace
 
-namespace ccb::internal::mp_split
-{
-using namespace cata_mp;
-
-void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
-                           inventory_activity_host_state &state )
-{
-    if( who.activity || state.dialogue_session || who.is_dead_state() || who.get_moves() <= 0 ||
-        state.next_dialogue_session == std::numeric_limits<uint64_t>::max() ) {
-        return;
-    }
-    if( request.has_member( "debug" ) || request.has_member( "debug_topic" ) ||
-        request.has_member( "force_debug_topic" ) ||
-        request.has_member( "debug_allow_unavailable" ) ||
-        request.has_member( "topic" ) || request.has_member( "effect" ) ) {
-        return;
-    }
-    if( who.has_trait( trait_PROF_FOODP ) &&
-        !( who.is_wearing( itype_foodperson_mask ) ||
-           who.is_wearing( itype_foodperson_mask_on ) ) ) {
-        who.add_msg_if_player( m_warning, _( "You can't speak without your face!" ) );
-        return;
-    }
-    const bool radio_contact = request.get_bool( "radio_contact", false );
-    const bool is_computer = !radio_contact && request.get_bool( "is_computer", false );
-    const bool is_not_conversation = !radio_contact && request.get_bool( "is_not_conversation", false );
-    std::string remote_name = radio_contact ? std::string() : request.get_string( "remote_name", "" );
-
-    std::unique_ptr<talker> beta;
-    if( request.has_int( "target_npc" ) ) {
-        const int raw_id = request.get_int( "target_npc", -1 );
-        if( raw_id <= 0 ) {
-            return;
-        }
-        const character_id target_id( raw_id );
-        npc *guy = radio_contact ? g->find_npc( target_id ) : g->critter_by_id<npc>( target_id );
-        if( !guy || guy == &who || guy->is_dead() || guy->is_hallucination() ||
-            is_player_proxy( *guy ) ) {
-            return;
-        }
-        if( radio_contact ) {
-            if( !can_call_npc( here, who, *guy ) ) {
-                who.add_msg_if_player( m_warning, _( "You cannot contact this NPC right now." ) );
-                return;
-            }
-            remote_name = guy->chatbin.talk_radio;
-        } else if( !can_address_dialogue_target( here, who, *guy ) ) {
-            return;
-        }
-        beta = get_talker_for( *guy );
-    } else if( request.has_member( "target" ) && !radio_contact ) {
-        tripoint_abs_ms target_pos;
-        request.read( "target", target_pos, true );
-        if( !here.inbounds( target_pos ) ) {
-            return;
-        }
-        Creature *critter = get_creature_tracker().creature_at( here.get_bub( target_pos ) );
-        if( npc *guy = critter ? critter->as_npc() : nullptr ) {
-            if( guy == &who || guy->is_dead() || guy->is_hallucination() ||
-                is_player_proxy( *guy ) || !can_address_dialogue_target( here, who, *guy ) ) {
-                return;
-            }
-            beta = get_talker_for( *guy );
-        } else if( monster *mon = critter ? critter->as_monster() : nullptr ) {
-            if( mon->is_dead() || !mon->has_flag( mon_flag_CONVERSATION ) ||
-                mon->type->chat_topics.empty() || !can_address_dialogue_target( here, who, *mon ) ) {
-                return;
-            }
-            beta = get_talker_for( *mon );
-        }
-    }
-    if( !beta ) {
-        return;
-    }
-
-    auto session = std::make_shared<owned_dialogue_session>(
-                       ++state.next_dialogue_session, get_talker_for( who ), std::move( beta ),
-                       radio_contact, is_computer, is_not_conversation, remote_name );
-    if( session->start( who, here ) ) {
-        state.dialogue_session = std::move( session );
-    }
-}
-
-bool dialogue_session_participants_alive( const owned_dialogue_session &ds )
-{
-    return ds.participants_alive();
-}
-
-void dialogue_session_finish( owned_dialogue_session &ds, Character &who )
-{
-    ds.finish( who );
-}
-
-std::string dialogue_session_activity_id( const owned_dialogue_session &ds )
-{
-    return ds.activity_id();
-}
-
-void dialogue_session_cancel( owned_dialogue_session &ds )
-{
-    ds.cancel();
-}
-
-bool dialogue_session_choose( owned_dialogue_session &ds, Character &who, map &here,
-                              const JsonObject &request, inventory_activity_host_state &state )
-{
-    return ds.choose( who, here, request, state );
-}
-
-const dialogue_view_prompt &dialogue_session_prompt( const owned_dialogue_session &ds )
-{
-    return ds.prompt();
-}
-} // namespace ccb::internal::mp_split
-
 namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
@@ -703,5 +588,120 @@ struct owned_dialogue_session {
     }
 };
 } // namespace cata_mp
+
+namespace ccb::internal::mp_split
+{
+using namespace cata_mp;
+
+void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
+                           inventory_activity_host_state &state )
+{
+    if( who.activity || state.dialogue_session || who.is_dead_state() || who.get_moves() <= 0 ||
+        state.next_dialogue_session == std::numeric_limits<uint64_t>::max() ) {
+        return;
+    }
+    if( request.has_member( "debug" ) || request.has_member( "debug_topic" ) ||
+        request.has_member( "force_debug_topic" ) ||
+        request.has_member( "debug_allow_unavailable" ) ||
+        request.has_member( "topic" ) || request.has_member( "effect" ) ) {
+        return;
+    }
+    if( who.has_trait( trait_PROF_FOODP ) &&
+        !( who.is_wearing( itype_foodperson_mask ) ||
+           who.is_wearing( itype_foodperson_mask_on ) ) ) {
+        who.add_msg_if_player( m_warning, _( "You can't speak without your face!" ) );
+        return;
+    }
+    const bool radio_contact = request.get_bool( "radio_contact", false );
+    const bool is_computer = !radio_contact && request.get_bool( "is_computer", false );
+    const bool is_not_conversation = !radio_contact && request.get_bool( "is_not_conversation", false );
+    std::string remote_name = radio_contact ? std::string() : request.get_string( "remote_name", "" );
+
+    std::unique_ptr<talker> beta;
+    if( request.has_int( "target_npc" ) ) {
+        const int raw_id = request.get_int( "target_npc", -1 );
+        if( raw_id <= 0 ) {
+            return;
+        }
+        const character_id target_id( raw_id );
+        npc *guy = radio_contact ? g->find_npc( target_id ) : g->critter_by_id<npc>( target_id );
+        if( !guy || guy == &who || guy->is_dead() || guy->is_hallucination() ||
+            is_player_proxy( *guy ) ) {
+            return;
+        }
+        if( radio_contact ) {
+            if( !can_call_npc( here, who, *guy ) ) {
+                who.add_msg_if_player( m_warning, _( "You cannot contact this NPC right now." ) );
+                return;
+            }
+            remote_name = guy->chatbin.talk_radio;
+        } else if( !can_address_dialogue_target( here, who, *guy ) ) {
+            return;
+        }
+        beta = get_talker_for( *guy );
+    } else if( request.has_member( "target" ) && !radio_contact ) {
+        tripoint_abs_ms target_pos;
+        request.read( "target", target_pos, true );
+        if( !here.inbounds( target_pos ) ) {
+            return;
+        }
+        Creature *critter = get_creature_tracker().creature_at( here.get_bub( target_pos ) );
+        if( npc *guy = critter ? critter->as_npc() : nullptr ) {
+            if( guy == &who || guy->is_dead() || guy->is_hallucination() ||
+                is_player_proxy( *guy ) || !can_address_dialogue_target( here, who, *guy ) ) {
+                return;
+            }
+            beta = get_talker_for( *guy );
+        } else if( monster *mon = critter ? critter->as_monster() : nullptr ) {
+            if( mon->is_dead() || !mon->has_flag( mon_flag_CONVERSATION ) ||
+                mon->type->chat_topics.empty() || !can_address_dialogue_target( here, who, *mon ) ) {
+                return;
+            }
+            beta = get_talker_for( *mon );
+        }
+    }
+    if( !beta ) {
+        return;
+    }
+
+    auto session = std::make_shared<owned_dialogue_session>(
+                       ++state.next_dialogue_session, get_talker_for( who ), std::move( beta ),
+                       radio_contact, is_computer, is_not_conversation, remote_name );
+    if( session->start( who, here ) ) {
+        state.dialogue_session = std::move( session );
+    }
+}
+
+bool dialogue_session_participants_alive( const owned_dialogue_session &ds )
+{
+    return ds.participants_alive();
+}
+
+void dialogue_session_finish( owned_dialogue_session &ds, Character &who )
+{
+    ds.finish( who );
+}
+
+std::string dialogue_session_activity_id( const owned_dialogue_session &ds )
+{
+    return ds.activity_id();
+}
+
+void dialogue_session_cancel( owned_dialogue_session &ds )
+{
+    ds.cancel();
+}
+
+bool dialogue_session_choose( owned_dialogue_session &ds, Character &who, map &here,
+                              const JsonObject &request, inventory_activity_host_state &state )
+{
+    return ds.choose( who, here, request, state );
+}
+
+const dialogue_view_prompt &dialogue_session_prompt( const owned_dialogue_session &ds )
+{
+    return ds.prompt();
+}
+} // namespace ccb::internal::mp_split
 
 // NOLINTEND(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

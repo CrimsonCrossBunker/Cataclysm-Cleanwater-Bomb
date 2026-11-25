@@ -197,6 +197,11 @@ void mp_start_pending_host()
         set_host_mode( false );
     }
 }
+
+void mp_clear_pending_host_start()
+{
+    g_pending_host_start.reset();
+}
 } // namespace ccb::internal::mp_split
 
 namespace cata_mp

@@ -89,6 +89,7 @@ void reset_mp_hud();
 void mp_client_apply_host_seed();
 void parse_welcome_fields( const std::string &msg, bool apply_seed_now );
 void mp_start_pending_host();
+void mp_clear_pending_host_start();
 
 // mp_gamestate player admission & cleanup helpers.
 void mp_save_npc_ids();

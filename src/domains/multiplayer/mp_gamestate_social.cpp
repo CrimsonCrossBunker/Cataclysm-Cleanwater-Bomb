@@ -91,7 +91,7 @@ static std::vector<std::string> mp_local_template_names()
 static void mp_send_payload( const std::string &payload, const peer_admission &recipient )
 {
     if( is_host_mode() ) {
-        auto srv = get_active_server();
+        auto srv = ccb::internal::mp_split::get_active_server();
         if( srv ) {
             srv->post_send( recipient, payload + "\n" );
         }
@@ -109,7 +109,7 @@ static bool mp_partner_is_busy( character_id target )
 static void mp_send_note_msg( const std::string &payload )
 {
     if( is_server_mode() || is_hosting() ) {
-        auto s = get_active_server();
+        auto s = ccb::internal::mp_split::get_active_server();
         if( s ) {
             s->post_broadcast( payload + "\n" );
         }
@@ -350,7 +350,7 @@ using namespace ccb::internal::mp_split;
 void mp_templates_sync_on_join()
 {
     if( is_client_mode() ) {
-        mp_templates_sync_on_join( {} );
+        ccb::internal::mp_split::mp_templates_sync_on_join( {} );
     }
 }
 
@@ -449,7 +449,7 @@ void mp_high_five( character_id target )
     const std::string payload = encoded.str();
     if( is_hosting() || is_server_mode() ) {
         mp_apply_high_five( *partner );
-        if( auto s = get_active_server() ) {
+        if( auto s = ccb::internal::mp_split::get_active_server() ) {
             if( const auto *recipient = mp_session().find_remote( partner->getID() ) ) {
                 s->post_send( recipient->admission, payload + "\n" );
             }
