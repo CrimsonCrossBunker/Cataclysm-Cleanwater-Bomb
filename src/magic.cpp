@@ -2078,7 +2078,7 @@ static void blood_magic( Character *you, int cost )
             const std::pair<std::string, nc_color> &hp = get_hp_bar( hp_cur, you->get_part_hp_max( bp ) );
             options.push_back( {
                 static_cast<int>( idx ),
-                bp.str(),
+                bp.id().str(),
                 string_format( "%s (%s)", body_part_hp_bar_ui_text( bp ), hp.first ),
                 hp_cur > cost
             } );
