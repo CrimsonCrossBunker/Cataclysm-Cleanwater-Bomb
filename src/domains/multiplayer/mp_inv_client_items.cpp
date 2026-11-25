@@ -65,12 +65,17 @@
 #include "walking.h"
 #include "cata_scope_helpers.h"
 
+#include "iuse_actor.h"
+#include "mp_unload.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 static const json_character_flag json_flag_BIONIC_GUN( "BIONIC_GUN" );
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static bool client_activate_item_impl( const item_location &source, std::string &method,
                                        std::optional<tripoint_abs_ms> explicit_target, const std::string &kind,
                                        const item_activation_choices *selected_choices = nullptr )

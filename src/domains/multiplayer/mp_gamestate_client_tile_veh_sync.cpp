@@ -63,6 +63,8 @@
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static const vproto_id vehicle_prototype_none( "none" );
 
 static void mp_apply_partial_con_obj( const tripoint_bub_ms &bub, const JsonObject &po )

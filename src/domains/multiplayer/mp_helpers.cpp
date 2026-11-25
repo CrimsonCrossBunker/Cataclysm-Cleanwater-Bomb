@@ -35,6 +35,8 @@
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 
 enum class log_role { none, host, client };
 

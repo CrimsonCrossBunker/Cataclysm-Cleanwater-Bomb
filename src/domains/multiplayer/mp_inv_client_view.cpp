@@ -73,9 +73,11 @@
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
 
-namespace
+namespace ccb::internal::mp_split
 {
-static bool inventory_activity_needs_input( const inventory_activity_client_state &view )
+using namespace cata_mp;
+
+bool inventory_activity_needs_input( const inventory_activity_client_state &view )
 {
     return view.cancel_requested || view.needs_placement || view.finished ||
            view.liquid_source_uid > 0 ||
@@ -84,11 +86,6 @@ static bool inventory_activity_needs_input( const inventory_activity_client_stat
            view.remote_vehicle_target > 0 || !view.craft_decision.empty() ||
            !view.construction_decision.empty();
 }
-} // namespace
-
-namespace ccb::internal::mp_split
-{
-using namespace cata_mp;
 
 void flush_client_craft_notices( inventory_activity_client_state &view )
 {

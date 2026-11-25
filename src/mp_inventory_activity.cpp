@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "activity_type.h"
 #include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "character_id.h"
@@ -304,7 +305,7 @@ void client_step_inventory_activity()
         get_avatar().activity.set_to_null();
         return;
     }
-    if( inventory_activity_needs_input( view ) ) {
+    if( ccb::internal::mp_split::inventory_activity_needs_input( view ) ) {
         client_update_inventory_activity_view();
     } else if( !view.activity.empty() ) {
         send_inventory_activity( "step" );

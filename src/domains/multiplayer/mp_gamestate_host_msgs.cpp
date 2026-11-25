@@ -54,10 +54,15 @@
 #include "mp_pickup.h"
 #include "mp_log.h"
 
+#include "message_routing.h"
+#include "mp_queue.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static void mp_rewrite_first_to_third( std::string &s, const std::string &subject )
 {
     if( subject.empty() ) {

@@ -160,7 +160,7 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
     return true;
 }
 
-bool start_craft( Character &who, const JsonObject &request, bool repeat = false )
+bool start_craft( Character &who, const JsonObject &request, bool repeat )
 {
     if( who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;

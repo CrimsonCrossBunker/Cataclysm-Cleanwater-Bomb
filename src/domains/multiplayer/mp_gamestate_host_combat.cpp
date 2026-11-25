@@ -86,7 +86,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
                                      jo.get_bool( "unload_ras", false ) );
             remote = mp_remote_actor( recipient );
             if( !remote ) {
-                return;
+                return true;
             }
             recipient.turn.remote_moves = remote->get_moves();
             recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
@@ -103,7 +103,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             }
             server->post_send( recipient.admission, state + "\n" );
         }
-        return;
+        return true;
     }
     if( action == "pickup" ) {
         // An intent must not first apply client tile/inventory mutations.
@@ -126,7 +126,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
                                   "Invalid pickup request; reconnect to resynchronize." );
             }
         }
-        return;
+        return true;
     }
     if( action == "give_item" ) {
         try {
@@ -152,7 +152,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
                 server->post_reject( recipient.admission, "Invalid inventory request; reconnect to synchronize." );
             }
         }
-        return;
+        return true;
     }
     if( action == "equipment" ) {
         remote->set_moves( recipient.turn.remote_moves );
@@ -169,7 +169,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
         }
         remote = mp_remote_actor( recipient );
         if( !remote ) {
-            return;
+            return true;
         }
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
@@ -184,7 +184,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             server->post_send( recipient.admission, state + "\n" );
         }
         g->invalidate_main_ui_adaptor();
-        return;
+        return true;
     }
     if( action == "throw" ) {
         remote->set_moves( recipient.turn.remote_moves );
@@ -229,7 +229,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
         }
         remote = mp_remote_actor( recipient );
         if( !remote ) {
-            return;
+            return true;
         }
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
@@ -245,7 +245,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             server->post_send( recipient.admission, state + "\n" );
         }
         g->invalidate_main_ui_adaptor();
-        return;
+        return true;
     }
     if( action == "firearm" ) {
         const int budget = recipient.turn.remote_moves;
@@ -271,7 +271,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
         }
         remote = mp_remote_actor( recipient );
         if( !remote ) {
-            return;
+            return true;
         }
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
@@ -312,7 +312,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             server->post_send( recipient.admission, state + "\n" );
         }
         g->invalidate_main_ui_adaptor();
-        return;
+        return true;
     }
     if( action == "melee" ) {
         const int budget = recipient.turn.remote_moves;
@@ -375,7 +375,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             server->post_send( recipient.admission, state + "\n" );
         }
         g->invalidate_main_ui_adaptor();
-        return;
+        return true;
     }
     return false;
 }

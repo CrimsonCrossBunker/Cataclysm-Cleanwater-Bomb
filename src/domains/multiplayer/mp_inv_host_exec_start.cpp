@@ -99,7 +99,8 @@ using namespace cata_mp;
 void execute_inventory_activity_start( Character &who, map &here, const JsonObject &request,
                                        inventory_activity_host_state &state,
                                        bool &zone_editor_requested, bool &zone_action_menu,
-                                       std::optional<vertical_move_prompt> &vertical_prompt )
+                                       std::optional<vertical_move_prompt> &vertical_prompt,
+                                       const character_action_guard &lifetime, int64_t sequence )
 {
     state.needs_placement = false;
     const std::string kind = request.get_string( "kind", "reload" );
@@ -455,8 +456,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
             execute_martial_style_choice( who, choice );
         }
     } else if( kind == "bionic_activation" || kind == "bionic_deactivation" ) {
-        start_bionic_action( who, request, kind == "bionic_activation" ?
-                             bionic_action::activate : bionic_action::deactivate, state.refresh_observers );
+        start_bionic_action( who, request, kind == "bionic_activation", state.refresh_observers );
     } else if( kind == "spellbook" ) {
         if( !who.activity && who.get_moves() > 0 ) {
             state.refresh_observers = true;
@@ -546,7 +546,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         start_owned_dialogue( who, here, request, state );
     }
     if( !lifetime ) {
-        return {};
+        return;
     }
     state.tracks_needs = kind == "consume" || kind == "consume_ground" || kind == "sleep" ||
                          state.tracks_crafting || state.tracks_dialogue ||

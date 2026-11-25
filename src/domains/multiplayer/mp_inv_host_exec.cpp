@@ -221,7 +221,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
         state.spellbook_ready = false;
         if( operation == "start" && !state.dialogue_session ) {
             execute_inventory_activity_start( who, here, request, state, zone_editor_requested,
-                                              zone_action_menu, vertical_prompt );
+                                              zone_action_menu, vertical_prompt, lifetime, sequence );
             if( !lifetime ) {
                 return {};
             }

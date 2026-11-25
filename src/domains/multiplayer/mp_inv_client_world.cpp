@@ -70,6 +70,8 @@
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static bool query_vertical_choices( int direction, const std::optional<tripoint_abs_ms> &ledge,
                                     bool ledge_menu, bool peeking = false )
 {

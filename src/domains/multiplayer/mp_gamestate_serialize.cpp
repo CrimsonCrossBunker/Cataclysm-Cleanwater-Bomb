@@ -71,6 +71,10 @@
 #include "mp_log.h"
 #include "units.h"
 
+#include "current_map.h"
+#include "message_routing.h"
+#include "itype.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 namespace cata_mp

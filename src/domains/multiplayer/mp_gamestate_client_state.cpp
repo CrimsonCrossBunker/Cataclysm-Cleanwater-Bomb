@@ -66,6 +66,8 @@
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static void add_third_person_s( std::string &s )
 {
     size_t end = s.find( ' ' );

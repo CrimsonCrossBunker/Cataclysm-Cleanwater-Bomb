@@ -56,10 +56,14 @@
 #include "type_id.h"
 #include "world_identity.h"
 
+#include "mod_manager.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 struct host_request {
     uint16_t port;
     std::string password;

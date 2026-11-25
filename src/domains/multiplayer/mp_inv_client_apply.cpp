@@ -66,10 +66,15 @@
 #include "output.h"
 #include "catacharset.h"
 
+#include "mtype.h"
+#include "vehicle_control.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static bool submit_dialogue_start( const std::function<void( JsonOut & )> &write_target )
 {
     if( is_client_waiting_for_ack() || get_avatar().get_moves() <= 0 ||

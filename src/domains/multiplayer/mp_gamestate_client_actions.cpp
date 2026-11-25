@@ -66,10 +66,14 @@
 #include "mp_log.h"
 #include "type_id.h"
 
+#include "sling.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 item_location client_firearm_weapon()
 {
     avatar &who = get_avatar();

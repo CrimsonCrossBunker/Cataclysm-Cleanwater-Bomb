@@ -67,6 +67,8 @@
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static const morale_type morale_high_five( "morale_high_five" );
 
 static constexpr int high_five_moves_cost = 100;

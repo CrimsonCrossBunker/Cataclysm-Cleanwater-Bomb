@@ -56,6 +56,8 @@
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static const int g_map_sync_cap = 64;
 
 static std::string build_overmap_sync_z( remote_player_session &recipient,  int z,
@@ -580,7 +582,7 @@ void apply_map_sync_msg( const std::string &msg )
         jo.allow_omitted_members();
         const int z = jo.get_int( "z" );
         if( !get_map().inbounds_z( z ) ) {
-            return true;
+            return;
         }
         std::vector<ter_str_id> terrain_palette;
         std::vector<furn_str_id> furniture_palette;

@@ -70,10 +70,14 @@
 #include "memory_fast.h"
 #include "type_id.h"
 
+#include "current_map.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static cata_path mp_npc_cleanup_path()
 {
     return PATH_INFO::world_base_save_path() / "mp_npc_cleanup.json";

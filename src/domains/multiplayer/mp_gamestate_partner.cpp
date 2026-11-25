@@ -59,6 +59,8 @@
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static npc *helped_partner( const player_activity &activity )
 {
     const std::string target = activity_help_target( activity );

@@ -58,10 +58,14 @@
 #include "mp_log.h"
 #include "type_id.h"
 
+#include "mtype.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static std::string mp_partial_con_sig( const tripoint_bub_ms &bub )
 {
     const partial_con *pc = get_map().partial_con_at( bub );

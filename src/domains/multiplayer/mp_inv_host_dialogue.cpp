@@ -61,6 +61,8 @@
 #include "enums.h"
 #include "dialogue.h"
 
+#include "mtype.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 static const activity_id ACT_AIM( "ACT_AIM" );
@@ -70,6 +72,8 @@ static const trait_id trait_PROF_FOODP( "PROF_FOODP" );
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static bool can_call_npc( const map &here, const Character &who, const npc &target )
 {
     if( &target == &who || target.is_dead() || target.is_hallucination() ||

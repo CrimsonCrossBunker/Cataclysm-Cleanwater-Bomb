@@ -65,10 +65,16 @@
 #include "mp_log.h"
 #include "type_id.h"
 
+#include "current_map.h"
+#include "mp_queue.h"
+#include "mtype.h"
+
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
 namespace
 {
+using namespace cata_mp;
+using namespace ccb::internal::mp_split;
 static const efftype_id effect_sleep( "sleep" );
 
 static void activate_resident_region( map &terrain )

@@ -24,6 +24,7 @@ class JsonObject;
 class JsonOut;
 class activity_actor;
 class build_construction_activity_actor;
+class character_action_guard;
 class consume_activity_actor;
 class craft_activity_actor;
 class dialogue;
@@ -232,9 +233,11 @@ bool start_reload( Character &who, map &here, const JsonObject &request );
 void execute_inventory_activity_start( Character &who, map &here, const JsonObject &request,
                                        cata_mp::inventory_activity_host_state &state,
                                        bool &zone_editor_requested, bool &zone_action_menu,
-                                       std::optional<vertical_move_prompt> &vertical_prompt );
+                                       std::optional<vertical_move_prompt> &vertical_prompt,
+                                       const character_action_guard &lifetime, int64_t sequence );
 
 // mp_inventory_activity client view update helpers.
+bool inventory_activity_needs_input( const cata_mp::inventory_activity_client_state &view );
 void flush_client_craft_notices( cata_mp::inventory_activity_client_state &view );
 void handle_finished_client_inventory_activity( cata_mp::inventory_activity_client_state &view );
 bool handle_client_pre_construction_prompts( cata_mp::inventory_activity_client_state &view );
