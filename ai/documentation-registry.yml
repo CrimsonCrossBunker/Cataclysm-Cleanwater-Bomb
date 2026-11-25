@@ -1,6 +1,6 @@
 schema_version: 1
 kind: documentation_registry
-source_commit: 021d90b2db8ff8f8347986c156bdff8a88f1569f
+source_commit: 5474272fe473c284b855e28cf87ba0cec65e8eb4
 scope: Tracked documentation and machine contracts from the Git index; untracked build caches are never
   traversed.
 entry_count: 252
