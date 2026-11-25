@@ -205,13 +205,317 @@
       "max_legacy_calls": 4,
       "min_headless_guards": 5
     },
+    "src/domains/game/game_butcher_examine.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 2
+    },
+    "src/domains/game/game_creatures.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_events_effects.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 2
+    },
+    "src/domains/game/game_helpers.cpp": {
+      "max_legacy_calls": 3,
+      "min_headless_guards": 3
+    },
+    "src/domains/game/game_input_mouse.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 1
+    },
+    "src/domains/game/game_interact_doors.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_inventory_items.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 2
+    },
+    "src/domains/game/game_lifecycle.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 2
+    },
+    "src/domains/game/game_look_around.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 3
+    },
+    "src/domains/game/game_map_shift.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_menus_info.cpp": {
+      "max_legacy_calls": 3,
+      "min_headless_guards": 4
+    },
+    "src/domains/game/game_misc.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_monsters_info.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_monsters_spawning.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_movement_climbing.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_movement_grab_phase.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_movement_hazards.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 2
+    },
+    "src/domains/game/game_movement_place.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_movement_stairs.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_movement_walk.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_npcs_followers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_reload_pickup.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/game_vision_fov.cpp": {
+      "max_legacy_calls": 3,
+      "min_headless_guards": 7
+    },
+    "src/domains/game/game_wait_sleep_zones.cpp": {
+      "max_legacy_calls": 2,
+      "min_headless_guards": 5
+    },
+    "src/domains/game/game_world_gen.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_bash_execute.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_bash_rating.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_cache_visibility.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_construct_load.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_coords_bounds.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_decay_weather.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_destroy_combat.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_falling_zlevels.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_fields_ops.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_fields_scent.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_furniture.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_helpers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_items_add.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_items_consume.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 2
+    },
+    "src/domains/map/map_items_process.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_items_query.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_misc.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_movement_pass.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_pathfinding_reach.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_plants.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_spawns.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_submap_shift.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_terrain.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_tile_orientation.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_traps.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_vehicles_cache.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_vehicles_collision.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_vehicles_move.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/map/map_vision_los.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_aero_water.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_cargo_tanks.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_construct_parts.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_damage_repair.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_engines_fuel.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_helpers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_idle_motion.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_lights_electronics.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 1
+    },
+    "src/domains/vehicles/vehicle_misc.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_mount_checks.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_part_queries.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_part_refs.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_passengers_controls.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_physics_motion.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_power_battery.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_racks_merge.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_split_refresh.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_theft_faction.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 1
+    },
+    "src/domains/vehicles/vehicle_topology_geometry.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_towing.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_turn_collision.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/vehicles/vehicle_turrets_appliances.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/faction_camp.cpp": {
       "max_legacy_calls": 12,
       "min_headless_guards": 18
     },
     "src/game.cpp": {
-      "max_legacy_calls": 16,
-      "min_headless_guards": 33
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/handle_action.cpp": {
       "max_legacy_calls": 18,
@@ -246,8 +550,8 @@
       "min_headless_guards": 9
     },
     "src/map.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/melee.cpp": {
       "max_legacy_calls": 2,
@@ -290,8 +594,8 @@
       "min_headless_guards": 6
     },
     "src/vehicle.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     }
   }
 }
