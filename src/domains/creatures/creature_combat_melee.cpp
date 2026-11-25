@@ -1,0 +1,556 @@
+#include "creature.h"
+#include "domains/creatures/creature_internal.h"
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "anatomy.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "character_attire.h"
+#include "color.h"
+#include "coordinates.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "explosion.h"
+#include "game_constants.h"
+#include "item.h"
+#include "item_location.h"
+#include "line.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "monster.h"
+#include "mtype.h"
+#include "options.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "sounds.h"
+#include "translations.h"
+#include "type_id.h"
+#include "units.h"
+#include "weakpoint.h"
+
+static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
+static const damage_type_id damage_acid( "acid" );
+static const damage_type_id damage_bash( "bash" );
+static const damage_type_id damage_electric( "electric" );
+static const damage_type_id damage_heat( "heat" );
+static const efftype_id effect_onfire( "onfire" );
+static const efftype_id effect_stumbled_into_invisible( "stumbled_into_invisible" );
+static const efftype_id effect_stunned( "stunned" );
+static const efftype_id effect_zapped( "zapped" );
+static const field_type_str_id field_fd_last_known( "fd_last_known" );
+static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
+static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
+static const json_character_flag json_flag_CANNOT_TAKE_DAMAGE( "CANNOT_TAKE_DAMAGE" );
+static const trait_id trait_DEBUG_CLOAK( "DEBUG_CLOAK" );
+
+/*
+ * Damage-related functions
+ */
+
+int Creature::size_melee_penalty() const
+{
+    switch( get_size() ) {
+        case creature_size::tiny:
+            return 30;
+        case creature_size::small:
+            return 15;
+        case creature_size::medium:
+            return 0;
+        case creature_size::large:
+            return -10;
+        case creature_size::huge:
+            return -20;
+        case creature_size::num_sizes:
+            debugmsg( "ERROR: Creature has invalid size class." );
+            return 0;
+    }
+
+    debugmsg( "Invalid target size %d", get_size() );
+    return 0;
+}
+
+bool Creature::is_adjacent( const Creature *target, const bool allow_z_levels ) const
+{
+    if( target == nullptr ) {
+        return false;
+    }
+
+    if( rl_dist( pos_bub(), target->pos_bub() ) != 1 ) {
+        return false;
+    }
+
+    map &here = get_map();
+    if( posz() == target->posz() ) {
+        return
+            /* either target or attacker are underwater and separated by vehicle tiles */
+            !( underwater != target->underwater &&
+               here.veh_at( pos_bub() ) && here.veh_at( target->pos_bub() ) );
+    }
+
+    if( !allow_z_levels ) {
+        return false;
+    }
+
+    // The square above must have no floor.
+    // The square below must have no ceiling (i.e. no floor on the tile above it).
+    const bool target_above = target->posz() > posz();
+    const tripoint_bub_ms up = target_above ? target->pos_bub() : pos_bub();
+    const tripoint_bub_ms down = target_above ? pos_bub() : target->pos_bub();
+    const tripoint_bub_ms above{ down.xy(), up.z()};
+    return ( !here.has_floor( up ) || here.ter( up )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) &&
+           ( !here.has_floor( above ) || here.ter( above )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
+}
+
+float Creature::get_crit_factor( const bodypart_id &bp ) const
+{
+    float crit_mod = 1.f;
+    const Character *c = as_character();
+    if( c != nullptr ) {
+        const int total_cover = clamp<int>( c->worn.get_coverage( bp, item::cover_type::COVER_VITALS ), 0,
+                                            100 );
+        crit_mod = 1.f - total_cover / 100.f;
+    }
+    // TODO: as_monster()
+    return crit_mod;
+}
+
+int Creature::deal_melee_attack( Creature *source, int hitroll )
+{
+
+    const float dodge = dodge_roll();
+    on_try_dodge();
+
+    int hit_spread = hitroll - dodge - size_melee_penalty();
+
+    add_msg_debug( debugmode::DF_CREATURE, "Base hitroll %d",
+                   hitroll );
+    add_msg_debug( debugmode::DF_CREATURE, "Dodge roll %.1f",
+                   dodge );
+
+    if( has_flag( mon_flag_IMMOBILE ) || has_flag( json_flag_CANNOT_MOVE ) ) {
+        // Under normal circumstances, even a clumsy person would
+        // not miss a turret.  It should, however, be possible to
+        // miss a smaller target, especially when wielding a
+        // clumsy weapon or when severely encumbered.
+        hit_spread += 40;
+    }
+
+    // If attacker missed call targets on_dodge event
+    if( dodge > 0.0 && hit_spread <= 0 && source != nullptr && !source->is_hallucination() ) {
+        on_dodge( source, source->get_melee() );
+    }
+    add_msg_debug( debugmode::DF_CREATURE, "Final hitspread %d",
+                   hit_spread );
+    return hit_spread;
+}
+
+void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_hit,
+                               damage_instance dam, dealt_damage_instance &dealt_dam,
+                               const weakpoint_attack &attack, const bodypart_id *bp )
+{
+    map &here = get_map();
+
+    if( source == nullptr || source->is_hallucination() ) {
+        dealt_dam.bp_hit = anatomy_human_anatomy->random_body_part();
+        return;
+    }
+
+    dam = source->modify_damage_dealt_with_enchantments( dam );
+
+    // If carrying a rider, there is a chance the hits may hit rider instead.
+    // melee attack will start off as targeted at mount
+    if( Character *rider = ccb::internal::creature_split::mounted_rider_hit_redirect( *this ) ) {
+        rider->deal_melee_hit( source, hit_spread, critical_hit, dam, dealt_dam, attack );
+        return;
+    }
+    damage_instance d = dam; // copy, since we will mutate in block_hit
+    bodypart_id bp_hit = bp == nullptr ? select_body_part( -1, -1, source->can_attack_high(),
+        hit_spread ) : *bp;
+    block_hit( source, bp_hit, d );
+
+    weakpoint_attack attack_copy = attack;
+    attack_copy.is_crit = critical_hit;
+    attack_copy.type = weakpoint_attack::type_of_melee_attack( d );
+
+    on_hit( &here, source, bp_hit ); // trigger on-gethit events
+    dam.onhit_effects( source, this ); // on-hit effects for inflicted damage types
+    dealt_dam = deal_damage( source, bp_hit, d, attack_copy );
+    dealt_dam.bp_hit = bp_hit;
+    if( Character *character = as_character() ) {
+        character->check_mounted_balance( dealt_dam.total_damage() );
+    }
+}
+
+dealt_damage_instance Creature::deal_damage( Creature *source, bodypart_id bp,
+        const damage_instance &dam, const weakpoint_attack &attack, const weakpoint &wp )
+{
+    const safe_reference<Creature> target_reference = get_safe_reference();
+    const bool source_was_present = source != nullptr;
+    safe_reference<Creature> source_reference;
+    if( source_was_present ) {
+        source_reference = source->get_safe_reference();
+    }
+    const auto participants_alive = [&]() {
+        return target_reference.get() != nullptr &&
+               ( !source_was_present || source_reference.get() != nullptr );
+    };
+    if( is_dead_state() || has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
+        return dealt_damage_instance();
+    }
+    int total_damage = 0;
+    int total_base_damage = 0;
+    int total_pain = 0;
+    damage_instance d = dam; // copy, since we will mutate in absorb_hit
+
+    dealt_damage_instance dealt_dams;
+    weakpoint_attack attack_copy = attack;
+    if( attack.accuracy == -1.0 ) {
+        attack_copy.source = source;
+        attack_copy.target = this;
+        attack_copy.compute_wp_skill();
+    }
+    const weakpoint *wkpt = absorb_hit( attack_copy, bp, d, wp );
+    dealt_dams.wp_hit = wkpt == nullptr ? "" : wkpt->get_name();
+
+    // Add up all the damage units dealt
+    for( const damage_unit &it : d.damage_units ) {
+        int cur_damage = 0;
+        deal_damage_handle_type( effect_source( source ), it, bp, cur_damage, total_pain );
+        if( !participants_alive() ) {
+            return dealt_dams;
+        }
+        total_base_damage += std::max( 0.0f, it.amount * it.unconditional_damage_mult );
+        if( cur_damage > 0 ) {
+            dealt_dams.dealt_dams[it.type] += cur_damage;
+            total_damage += cur_damage;
+        }
+    }
+    // get eocs for all damage effects
+    d.ondamage_effects( source, this, dam, bp.id() );
+    if( !participants_alive() ) {
+        return dealt_dams;
+    }
+
+    if( total_base_damage < total_damage ) {
+        // Only deal more HP than remains if damage not including crit multipliers is higher.
+        total_damage = clamp( get_hp( bp ), total_base_damage, total_damage );
+    }
+    if( !bp->has_flag( json_flag_BIONIC_LIMB ) ) {
+        mod_pain( total_pain, bp );
+    }
+
+    apply_damage( source, bp, total_damage );
+    if( !participants_alive() ) {
+        return dealt_dams;
+    }
+
+    if( wkpt != nullptr ) {
+        wkpt->apply_effects( *this, total_damage, attack );
+        if( !participants_alive() ) {
+            return dealt_dams;
+        }
+        add_msg_debug( debugmode::DF_WEAKPOINTS, "applying weakpoint: %s", wkpt->id );
+    }
+
+    return dealt_dams;
+}
+
+void Creature::deal_damage_handle_type( const effect_source &source, const damage_unit &du,
+                                        bodypart_id bp, int &damage, int &pain )
+{
+    const map &here = get_map();
+
+    // Handles ACIDPROOF, electric immunity etc.
+    if( is_immune_damage( du.type ) ) {
+        return;
+    }
+
+    // Apply damage multiplier from skill, critical hits or grazes after all other modifications.
+    const int adjusted_damage = du.amount * du.damage_multiplier * du.unconditional_damage_mult;
+    if( adjusted_damage <= 0 ) {
+        return;
+    }
+
+    float div = 4.0f;
+
+    // FIXME: Hardcoded damage types
+    if( du.type == damage_bash ) {
+        // Bashing damage is less painful
+        div = 5.0f;
+    } else if( du.type == damage_heat ) {
+        // heat damage sets us on fire sometimes
+        if( rng( 0, 100 ) < adjusted_damage ) {
+            add_effect( source, effect_onfire, rng( 1_turns, 3_turns ), bp );
+            ccb::internal::creature_split::notify_pyromania_fire_seen( here, *this );
+        }
+    } else if( du.type == damage_electric ) {
+        // Electrical damage adds a major speed/dex debuff
+        double multiplier = 1.0;
+        if( monster *mon = as_monster() ) {
+            multiplier = mon->type->status_chance_multiplier;
+        }
+        const int chance = std::log10( ( adjusted_damage + 2 ) * 0.5 ) * 100 * multiplier;
+        if( x_in_y( chance, 100 ) ) {
+            const int duration = std::max( adjusted_damage / 10.0 * multiplier, 2.0 );
+            add_effect( source, effect_zapped, 1_turns * duration );
+        }
+
+        if( Character *ch = as_character() ) {
+            const double pain_mult = ch->calculate_by_enchantment( 1.0, enchant_vals::mod::EXTRA_ELEC_PAIN );
+            div /= pain_mult;
+            if( pain_mult > 1.0 ) {
+                ch->add_msg_player_or_npc( m_bad, _( "You're painfully electrocuted!" ),
+                                           _( "<npcname> is shocked!" ) );
+            }
+        }
+    } else if( du.type == damage_acid ) {
+        // Acid damage and acid burns are more painful
+        div = 3.0f;
+    }
+
+    on_damage_of_type( source, adjusted_damage, du.type, bp );
+
+    damage += adjusted_damage;
+    pain += roll_remainder( adjusted_damage / div );
+}
+
+void Creature::heal_bp( bodypart_id /* bp */, int /* dam */ )
+{
+}
+
+void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
+{
+    const map &here = get_map();
+
+    if( pos_bub( here ) == p ) {
+        add_msg_if_player( _( "You try to pull yourself together." ) );
+        return;
+    }
+
+    std::vector<tripoint_bub_ms> path = line_to( pos_bub( here ), p, 0, 0 );
+    Creature *c = nullptr;
+    for( const tripoint_bub_ms &path_p : path ) {
+        c = get_creature_tracker().creature_at( path_p );
+        if( c == nullptr && here.impassable( path_p ) ) {
+            add_msg_if_player( m_warning, _( "There's an obstacle in the way!" ) );
+            return;
+        }
+        if( c != nullptr ) {
+            break;
+        }
+    }
+    if( c == nullptr || !sees( here, *c ) ) {
+        // TODO: Latch onto objects?
+        add_msg_if_player( m_warning, _( "There's nothing here to latch onto with your %s!" ),
+                           name );
+        return;
+    }
+
+    // Pull creature
+    const Character *ch = as_character();
+    const monster *mon = as_monster();
+    const int str = ch != nullptr ? ch->get_str() : mon != nullptr ? mon->get_grab_strength() : 10;
+    const int odds = units::to_kilogram( c->get_weight() ) / ( str * 3 );
+    if( one_in( clamp<int>( odds * odds, 1, 1000 ) ) ) {
+        add_msg_if_player( m_good, _( "You pull %1$s towards you with your %2$s!" ), c->disp_name(),
+                           name );
+        if( c->is_avatar() ) {
+            add_msg( m_warning, _( "%1$s pulls you in with their %2$s!" ), disp_name( false, true ), name );
+        }
+        c->move_to( tripoint_abs_ms( line_to( pos_abs().raw(), c->pos_abs().raw(), 0,
+                                              0 ).front() ) );
+        c->add_effect( effect_stunned, 1_seconds );
+        sounds::sound( c->pos_bub( here ), 5, sounds::sound_t::combat, _( "Shhhk!" ) );
+    } else {
+        add_msg_if_player( m_bad, _( "%s weight makes it difficult to pull towards you." ),
+                           c->disp_name( true, true ) );
+        if( c->is_avatar() ) {
+            add_msg( m_info, _( "%1s tries to pull you in, but you resist!" ), disp_name( false, true ) );
+        }
+    }
+}
+
+bool Creature::stumble_invis( const Creature &player, const bool stumblemsg )
+{
+    map &here = get_map();
+
+    // DEBUG insivibility can't be seen through
+    if( player.has_trait( trait_DEBUG_CLOAK ) ) {
+        return false;
+    }
+    if( this == &player || !is_adjacent( &player, true ) ) {
+        return false;
+    }
+    if( stumblemsg ) {
+        const bool player_sees = player.sees( here, *this );
+        add_msg( m_bad, _( "%s stumbles into you!" ), player_sees ? this->disp_name( false,
+                true ) : _( "Something" ) );
+    }
+    add_effect( effect_stumbled_into_invisible, 6_seconds );
+    // Mark last known location, or extend duration if exists
+    if( here.has_field_at( player.pos_bub( here ), field_fd_last_known ) ) {
+        here.set_field_age( player.pos_bub( here ), field_fd_last_known, 0_seconds );
+    } else {
+        here.add_field( player.pos_bub( here ), field_fd_last_known );
+    }
+    moves = 0;
+    return true;
+}
+
+bool Creature::attack_air( const tripoint_bub_ms &p )
+{
+    // Calculate move cost differently for monsters and npcs
+    int move_cost = 100;
+    if( is_monster() ) {
+        move_cost = as_monster()->type->attack_cost;
+    } else if( is_npc() ) {
+        // Simplified moves calculation from Character::melee_attack_abstract
+        item_location cur_weapon = as_character()->used_weapon();
+        item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
+        move_cost = as_character()->attack_speed( cur_weap ) * ( 1 /
+            as_character()->exertion_adjusted_move_multiplier( EXTRA_EXERCISE ) );
+    }
+    mod_moves( -move_cost );
+
+    // Attack animation
+    if( get_option<bool>( "ANIMATIONS" ) ) {
+        std::map<tripoint_bub_ms, nc_color> area_color;
+        area_color[ p ] = c_black;
+        explosion_handler::draw_custom_explosion( area_color, "animation_hit" );
+    }
+
+    // Chance to remove last known location
+    if( one_in( 2 ) ) {
+        get_map().set_field_intensity( p, field_fd_last_known, 0 );
+    }
+
+    add_msg_if_player_sees( *this, _( "%s attacks, but there is nothing there!" ),
+                            disp_name( false, true ) );
+    return true;
+}
+
+bool Creature::dodge_check( float hit_roll, bool force_try, float )
+{
+    // If successfully uncanny dodged, no need to calculate dodge chance
+    if( uncanny_dodge() ) {
+        return true;
+    }
+
+    const float dodge_ability = dodge_roll();
+    // center is 5 - 0 / 2
+    // stddev is 5 - 0 / 4
+    const float dodge_chance = 1 - normal_roll_chance( 2.5f, 1.25f, dodge_ability - hit_roll );
+    if( dodge_chance >= 0.8f || force_try ) {
+        on_try_dodge();
+        float attack_roll = hit_roll + rng_normal( 0, 5 );
+        return dodge_ability > attack_roll;
+    }
+    add_msg_if_player( m_warning,
+                       _( "You don't think you could dodge this attack, and decide to conserve stamina." ) );
+
+    return false;
+}
+
+bool Creature::dodge_check( monster *z, float training_level )
+{
+    return dodge_check( z->get_hit(), training_level );
+}
+
+bool Creature::dodge_check( monster *z, bodypart_id bp, const damage_instance &dam_inst,
+                            float training_level )
+{
+
+    if( is_monster() ) {
+        return dodge_check( z );
+    }
+
+    Character *guy_target = as_character();
+
+    float potential_damage = 0.0f;
+    for( const damage_unit &dmg : dam_inst.damage_units ) {
+        potential_damage += dmg.amount - guy_target->worn.damage_resist( dmg.type, bp );
+    }
+    int part_hp = guy_target->get_part_hp_cur( bp );
+    float dmg_ratio = 0.0f; // if the part is already destroyed it can't take more damage
+    if( part_hp > 0 ) {
+        dmg_ratio = potential_damage / part_hp;
+    }
+
+    //If attack might remove more than half of the part's hp, dodge no matter the odds
+    if( dmg_ratio >= 0.5f ) {
+        return dodge_check( z->get_hit(), true, training_level );
+    } else if( dmg_ratio > 0.0f ) { // else apply usual rules
+        return dodge_check( z->get_hit(), training_level );
+    }
+
+    return false;
+}
+
+void Creature::add_damage_over_time( const damage_over_time_data &DoT )
+{
+    damage_over_time_map.emplace_back( DoT );
+}
+
+void Creature::process_damage_over_time()
+{
+    for( auto DoT = damage_over_time_map.begin(); DoT != damage_over_time_map.end(); ) {
+        if( DoT->duration > 0_turns ) {
+            for( const bodypart_id &bp : DoT->bps ) {
+                const double dmg_amount = DoT->amount;
+                if( dmg_amount < 0.0 ) {
+                    heal_bp( bp.id(), roll_remainder( -dmg_amount ) );
+                } else if( dmg_amount > 0.0 ) {
+                    deal_damage( nullptr, bp.id(), damage_instance( DoT->type, roll_remainder( dmg_amount ) ) );
+                }
+            }
+            DoT->duration -= 1_turns;
+            ++DoT;
+        } else {
+            DoT = damage_over_time_map.erase( DoT );
+        }
+    }
+}
+
+double Creature::calculate_by_enchantment( double modify, enchant_vals::mod value,
+        bool round_output ) const
+{
+    modify += enchantment_cache->get_value_add( value );
+    modify *= 1.0 + enchantment_cache->get_value_multiply( value );
+    if( round_output ) {
+        modify = std::round( modify );
+    }
+    return modify;
+}
+
+void Creature::adjust_taken_damage_by_enchantments( damage_unit &du ) const
+{
+    //If we're not dealing any damage of the given type, don't even bother.
+    if( du.amount < 0.1f ) {
+        return;
+    }
+
+    double total = enchantment_cache->modify_damage_units_by_armor_protection( du.type, du.amount );
+    if( !du.type->no_resist ) {
+        total = calculate_by_enchantment( total, enchant_vals::mod::ARMOR_ALL );
+    }
+
+    du.amount = std::max( 0.0, total );
+}
+
+void Creature::adjust_taken_damage_by_enchantments_post_absorbed( damage_unit &du ) const
+{
+    du.amount = std::max( 0.0, enchantment_cache->modify_damage_units_by_extra_damage( du.type,
+        du.amount ) );
+}

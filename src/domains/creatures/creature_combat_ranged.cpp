@@ -1,0 +1,523 @@
+#include "creature.h"
+#include "domains/creatures/creature_internal.h"
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+#include <string>
+
+#include "ammo_effect.h"
+#include "anatomy.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character.h"
+#include "character_attire.h"
+#include "coordinates.h"
+#include "damage.h"
+#include "debug.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "game_constants.h"
+#include "item.h"
+#include "line.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "messages.h"
+#include "monster.h"
+#include "mtype.h"
+#include "options.h"
+#include "output.h"
+#include "point.h"
+#include "projectile.h"
+#include "rng.h"
+#include "translations.h"
+#include "type_id.h"
+#include "value_ptr.h"
+#include "viewer.h"
+#include "weakpoint.h"
+
+static const ammo_effect_str_id ammo_effect_APPLY_SAP( "APPLY_SAP" );
+static const ammo_effect_str_id ammo_effect_BEANBAG( "BEANBAG" );
+static const ammo_effect_str_id ammo_effect_BLINDS_EYES( "BLINDS_EYES" );
+static const ammo_effect_str_id ammo_effect_FOAMCRETE( "FOAMCRETE" );
+static const ammo_effect_str_id ammo_effect_IGNITE( "IGNITE" );
+static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
+static const ammo_effect_str_id ammo_effect_LARGE_BEANBAG( "LARGE_BEANBAG" );
+static const ammo_effect_str_id ammo_effect_LIQUID( "LIQUID" );
+static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
+static const ammo_effect_str_id ammo_effect_NOGIB( "NOGIB" );
+static const ammo_effect_str_id ammo_effect_NO_DAMAGE_SCALING( "NO_DAMAGE_SCALING" );
+static const ammo_effect_str_id ammo_effect_PARALYZEPOISON( "PARALYZEPOISON" );
+static const ammo_effect_str_id ammo_effect_ROBOT_DAZZLE( "ROBOT_DAZZLE" );
+static const ammo_effect_str_id ammo_effect_TANGLE( "TANGLE" );
+static const efftype_id effect_blind( "blind" );
+static const efftype_id effect_downed( "downed" );
+static const efftype_id effect_foamcrete_slow( "foamcrete_slow" );
+static const efftype_id effect_onfire( "onfire" );
+static const efftype_id effect_paralyzepoison( "paralyzepoison" );
+static const efftype_id effect_sap( "sap" );
+static const efftype_id effect_sensor_stun( "sensor_stun" );
+static const efftype_id effect_stunned( "stunned" );
+static const efftype_id effect_tied( "tied" );
+static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
+static const json_character_flag json_flag_DISTRIBUTED_DAMAGE( "DISTRIBUTED_DAMAGE" );
+static const material_id material_veggy( "veggy" );
+static const species_id species_ROBOT( "ROBOT" );
+
+double Creature::accuracy_projectile_attack( const int &speed, const double &missed_by ) const
+{
+
+    const int avoid_roll = dodge_roll();
+    // Do dice(10, speed) instead of dice(speed, 10) because speed could potentially be > 10000
+    const int diff_roll = dice( 10, speed );
+    // Partial dodge, capped at [0.0, 1.0], added to missed_by
+    const double dodge_rescaled = avoid_roll / static_cast<double>( diff_roll );
+
+    return missed_by + std::max( 0.0, std::min( 1.0, dodge_rescaled ) );
+}
+
+void projectile::apply_effects_nodamage( Creature &target, const bodypart_id &bp_hit,
+        bool soaked_through ) const
+{
+    bool is_liquid = proj_effects.count( ammo_effect_LIQUID );
+    for( const ammo_effect_str_id &proj_effect : proj_effects ) {
+        for( const on_hit_effect &on_hit_eff : proj_effect->on_hit_effects ) {
+            if( on_hit_eff.need_touch_skin && is_liquid && !soaked_through ) {
+                continue;
+            }
+            target.add_effect( on_hit_eff.effect, on_hit_eff.duration, bp_hit, false,
+                               on_hit_eff.intensity );
+        }
+    }
+}
+
+void projectile::apply_effects_damage( Creature &target, Creature *source,
+                                       const dealt_damage_instance &dealt_dam, bool critical ) const
+{
+    const map &here = get_map();
+
+    int dam = dealt_dam.total_damage();
+    // Apply ammo effects to target.
+    if( proj_effects.count( ammo_effect_TANGLE ) ) {
+        // if its a tameable animal, its a good way to catch them if they are running away, like them ranchers do!
+        // we assume immediate success, then certain monster types immediately break free in monster.cpp move_effects()
+        if( target.is_monster() ) {
+            const item &drop_item = get_drop();
+            if( !drop_item.is_null() ) {
+                target.add_effect( effect_source( source ), effect_tied, 1_turns, true );
+                target.as_monster()->tied_item = cata::make_value<item>( drop_item );
+            } else {
+                add_msg_debug( debugmode::DF_CREATURE,
+                               "projectile with TANGLE effect, but no drop item specified" );
+            }
+        } else if( ( target.is_npc() || target.is_avatar() ) &&
+                   !target.is_immune_effect( effect_downed ) ) {
+            // no tied up effect for people yet, just down them and stun them, its close enough to the desired effect.
+            // we can assume a person knows how to untangle their legs eventually and not panic like an animal.
+            target.add_effect( effect_source( source ), effect_downed, 1_turns );
+            // stunned to simulate staggering around and stumbling trying to get the entangled thing off of them.
+            target.add_effect( effect_source( source ), effect_stunned, rng( 3_turns, 8_turns ) );
+        }
+    }
+
+    int amount = dam > 2 ? dam / 2 : one_in( 2 );
+    if( proj_effects.count( ammo_effect_INCENDIARY ) ) {
+        if( x_in_y( amount, 50 ) ) { // 1% chance for 1 damamge
+            if( target.made_of( material_veggy ) || target.made_of_any( Creature::cmat_flammable ) ) {
+                target.add_effect( effect_source( source ), effect_onfire, rng( 2_turns, 6_turns ) * amount,
+                                   dealt_dam.bp_hit );
+            } else if( target.made_of_any( Creature::cmat_flesh ) && one_in( 4 ) ) {
+                target.add_effect( effect_source( source ), effect_onfire, rng( 1_turns, 2_turns ) * amount,
+                                   dealt_dam.bp_hit );
+            }
+            ccb::internal::creature_split::notify_pyromania_fire_seen( here, target );
+        }
+    } else if( proj_effects.count( ammo_effect_IGNITE ) ) {
+        if( x_in_y( 1, 2 ) ) { // 50% chance
+            if( target.made_of( material_veggy ) || target.made_of_any( Creature::cmat_flammable ) ) {
+                target.add_effect( effect_source( source ), effect_onfire, 10_turns * amount, dealt_dam.bp_hit );
+            } else if( target.made_of_any( Creature::cmat_flesh ) ) {
+                target.add_effect( effect_source( source ), effect_onfire, 6_turns * amount, dealt_dam.bp_hit );
+            }
+            ccb::internal::creature_split::notify_pyromania_fire_seen( here, target );
+        }
+    }
+
+    if( proj_effects.count( ammo_effect_ROBOT_DAZZLE ) ) {
+        if( critical && target.in_species( species_ROBOT ) ) {
+            time_duration duration = rng( 6_turns, 8_turns );
+            target.add_effect( effect_source( source ), effect_stunned, duration );
+            target.add_effect( effect_source( source ), effect_sensor_stun, duration );
+            add_msg( source->is_avatar() ?
+                     _( "You land a clean shot on the %1$s sensors, stunning it." ) :
+                     _( "The %1$s is stunned!" ),
+                     target.disp_name( true ) );
+        }
+    }
+
+    if( dealt_dam.bp_hit->has_type( bp_type::head ) &&
+        proj_effects.count( ammo_effect_BLINDS_EYES ) ) {
+        // TODO: Change this to require bp_eyes
+        target.add_env_effect( effect_blind,
+                               target.get_random_body_part_of_type( bp_type::sensor ), 5, rng( 3_turns, 10_turns ) );
+    }
+
+    if( proj_effects.count( ammo_effect_APPLY_SAP ) ) {
+        target.add_effect( effect_source( source ), effect_sap, 1_turns * dam );
+    }
+    if( proj_effects.count( ammo_effect_PARALYZEPOISON ) && dam > 0 &&
+        !dealt_dam.bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
+        target.add_msg_if_player( m_bad, _( "You feel poison coursing through your body!" ) );
+        target.add_effect( effect_source( source ), effect_paralyzepoison, 5_minutes );
+    }
+
+    if( proj_effects.count( ammo_effect_FOAMCRETE ) && effect_foamcrete_slow.is_valid() ) {
+        target.add_msg_if_player( m_bad, _( "The foamcrete stiffens around you!" ) );
+        target.add_effect( effect_source( source ), effect_foamcrete_slow, 5_minutes );
+    }
+
+    int stun_strength = 0;
+    if( proj_effects.count( ammo_effect_BEANBAG ) ) {
+        stun_strength = 4;
+    }
+    if( proj_effects.count( ammo_effect_LARGE_BEANBAG ) ) {
+        stun_strength = 16;
+    }
+    if( stun_strength > 0 ) {
+        switch( target.get_size() ) {
+            case creature_size::tiny:
+                stun_strength *= 4;
+                break;
+            case creature_size::small:
+                stun_strength *= 2;
+                break;
+            case creature_size::medium:
+            default:
+                break;
+            case creature_size::large:
+                stun_strength /= 2;
+                break;
+            case creature_size::huge:
+                stun_strength /= 4;
+                break;
+        }
+        target.add_effect( effect_source( source ), effect_stunned,
+                           1_turns * rng( stun_strength / 2, stun_strength ) );
+    }
+}
+
+struct projectile_attack_results {
+    int max_damage;
+    std::string message;
+    game_message_type gmtSCTcolor = m_neutral;
+    double damage_mult = 1.0;
+    bodypart_id bp_hit;
+    std::string wp_hit;
+    bool is_crit = false;
+    bool is_headshot = false;
+    // TODO: select_body_part_projectile_attack only sets wp for monster targets; the
+    // non-monster path leaves it null, so deal_projectile_attack must guard the deref.
+    // Long-term: change deal_damage to take const weakpoint* (or std::optional) so the
+    // missing weakpoint is explicit at the API boundary.
+    const weakpoint *wp = nullptr;
+
+    explicit projectile_attack_results( const projectile &proj ) {
+        max_damage = proj.impact.total_damage();
+    }
+};
+
+projectile_attack_results Creature::select_body_part_projectile_attack(
+    const projectile &proj, const double goodhit, const bool magic,
+    const double missed_by, const weakpoint_attack &attack ) const
+{
+    projectile_attack_results ret( proj );
+    const float crit_multiplier = proj.critical_multiplier;
+    const float std_hit_mult = std::sqrt( 2.0 * crit_multiplier );
+    float crit_mod = 1.0f;
+    bool fatal_hit = false;
+    double hit_roll = rng_float( goodhit, 1.0 );
+    // 40% true when goodhit = 0, 20% true when goodhit = 0.2
+    bool crit_roll = hit_roll * 0.5 < accuracy_critical;
+    const monster *mon = as_monster();
+    if( mon ) {
+        fatal_hit = ret.max_damage * crit_multiplier > get_hp_max();
+        ret.wp = mon->type->weakpoints.select_weakpoint( attack );
+        crit_roll &= ret.wp->is_good && !ret.wp->id.empty();
+        ret.is_headshot = !has_flag( mon_flag_NOHEAD ) && ret.wp->is_head;
+    } else {
+        double hit_value = missed_by + rng_float( -0.5, 0.5 );
+        if( magic ) {
+            // We want spells to hit all bodyparts randomly, not only torso
+            // It still gonna be torso mainly
+            hit_value = rng_float( -0.5, 1.5 );
+        }
+        // Range is -0.5 to 1.5 -> missed_by will be [1, 0], so the rng addition to it
+        // will push it to at most 1.5 and at least -0.5
+        ret.bp_hit = get_anatomy()->select_body_part_projectile_attack( -0.5, 1.5, hit_value );
+        crit_mod = get_crit_factor( ret.bp_hit );
+        fatal_hit = ret.max_damage * crit_multiplier > get_hp_max( ret.bp_hit );
+        ret.is_headshot = ret.bp_hit.id() == body_part_head;
+    }
+
+    if( magic ) {
+        // do nothing special, no damage mults, nothing
+    } else if( goodhit < accuracy_headshot && ( ret.is_headshot || fatal_hit ) ) {
+        ret.message = _( "Critical!!" );
+        ret.gmtSCTcolor = m_headshot;
+        // ( 0.95, 1.05 ) when goodhit = 0, ( 0.95, 1.04 ) when nears 0.1
+        ret.damage_mult *= 0.6 + 0.45 * crit_mod - 0.1 * hit_roll;
+        ret.damage_mult *= std_hit_mult + ( crit_multiplier - std_hit_mult ) * crit_mod;
+        ret.is_crit = true;
+    } else if( goodhit < accuracy_critical && ( crit_roll || fatal_hit ) ) {
+        ret.message = _( "Critical!" );
+        ret.gmtSCTcolor = m_critical;
+        // ( 0.75, 1.0 ) when goodhit = 0, ( 0.75, 0.95 ) when nears 0.2
+        ret.damage_mult *= 0.75 + 0.25 * crit_mod - 0.25 * hit_roll;
+        ret.damage_mult *= std_hit_mult + ( crit_multiplier - std_hit_mult ) * crit_mod;
+        ret.is_crit = true;
+    } else if( goodhit < accuracy_goodhit ) {
+        ret.message = _( "Good hit!" );
+        ret.gmtSCTcolor = m_good;
+        // ( 0.5, 1.0 ) when goodhit = 0, ( 0.5, 0.75 ) when nears 0.5
+        ret.damage_mult *= 1.0 - 0.5 * hit_roll;
+        ret.damage_mult *= std_hit_mult;
+    } else if( goodhit < accuracy_standard ) {
+        // ( 0.5, 1.0 ) when goodhit = 0.5, ( 0.5, 0.7 ) when nears 0.8
+        ret.damage_mult *= 1.5 - hit_roll;
+    } else if( goodhit < accuracy_grazing ) {
+        ret.message = _( "Grazing hit." );
+        ret.gmtSCTcolor = m_grazing;
+        // ( 0.05, 0.25 ) when goodhit = 0.8, 0.05 when nears 1.0
+        ret.damage_mult *= 1.05 - hit_roll;
+    }
+    add_msg_debug( debugmode::DF_CREATURE, "crit_damage_mult: %f", ret.damage_mult );
+    return ret;
+}
+
+void Creature::messaging_projectile_attack( const Creature *source,
+        const projectile_attack_results &hit_selection, const int total_damage ) const
+{
+    const map &here = get_map();
+
+    const tripoint_bub_ms pos = pos_bub( here );
+    const tripoint_bub_ms source_pos = source->pos_bub( here );
+    const viewer &player_view = get_player_view();
+    const bool u_see_this = player_view.sees( here, *this );
+
+    if( u_see_this ) {
+        if( hit_selection.damage_mult == 0 ) {
+            if( source != nullptr ) {
+                add_msg( m_bad, source->is_avatar() ? _( "You miss!" ) : _( "The shot misses!" ) );
+            }
+        } else if( total_damage == 0 ) {
+            if( hit_selection.wp_hit.empty() ) {
+                //~ 1$ - monster name, 2$ - character's bodypart or monster's skin/armor
+                add_msg( m_bad, _( "The shot reflects off %1$s %2$s!" ), disp_name( true ),
+                         is_monster() ?
+                         skin_name() :
+                         body_part_name_accusative( hit_selection.bp_hit ) );
+            } else {
+                //~ %1$s: creature name, %2$s: weakpoint hit
+                add_msg( m_bad, _( "The shot hits %1$s in %2$s but deals no damage." ),
+                         disp_name(), hit_selection.wp_hit );
+            }
+        } else if( is_avatar() ) {
+            //monster hits player ranged
+            if( has_flag( json_flag_DISTRIBUTED_DAMAGE ) ) {
+                //~ Hit message. 2$d is damage value.
+                add_msg_if_player( m_bad, _( "You were hit for %2$d total damage." ) );
+            } else {
+                //~ Hit message. 1$s is bodypart name in accusative. 2$d is damage value.
+                add_msg_if_player( m_bad, _( "You were hit in the %1$s for %2$d damage." ),
+                                   body_part_name_accusative( hit_selection.bp_hit ),
+                                   total_damage );
+            }
+        } else if( source != nullptr ) {
+            if( source->is_avatar() ) {
+                //player hits monster ranged
+                SCT.add( pos.xy().raw(),
+                         direction_from( point::zero, point( pos.x() - source_pos.x(), pos.y() - source_pos.y() ) ),
+                         get_hp_bar( total_damage, get_hp_max(), true ).first,
+                         m_good, hit_selection.message, hit_selection.gmtSCTcolor );
+
+                if( get_hp() > 0 ) {
+                    SCT.add( pos.xy().raw(),
+                             direction_from( point::zero, point( pos.x() - source_pos.x(), pos.y() - source_pos.y() ) ),
+                             get_hp_bar( get_hp(), get_hp_max(), true ).first, m_good,
+                             //~ "hit points", used in scrolling combat text
+                             _( "HP" ), m_neutral, "hp" );
+                } else {
+                    SCT.removeCreatureHP();
+                }
+                // Move it here to show crit msg only when you actually hurt the target
+                add_msg( m_good, hit_selection.message );
+                if( hit_selection.wp_hit.empty() ) {
+                    //~ %1$s: creature name, %2$d: damage value
+                    add_msg( m_good, _( "You hit %1$s for %2$d damage." ),
+                             disp_name(), total_damage );
+                } else {
+                    //~ %1$s: creature name, %2$s: weakpoint hit, %3$d: damage value
+                    add_msg( m_good, _( "You hit %1$s in %2$s for %3$d damage." ),
+                             disp_name(), hit_selection.wp_hit, total_damage );
+                }
+            } else if( source != this ) {
+                if( hit_selection.wp_hit.empty() ) {
+                    //~ 1$ - shooter, 2$ - target
+                    add_msg( _( "%1$s shoots %2$s." ),
+                             source->disp_name(), disp_name() );
+                } else {
+                    //~ 1$ - shooter, 2$ - target, 3$ - weakpoint
+                    add_msg( _( "%1$s shoots %2$s in %3$s." ),
+                             source->disp_name(), disp_name(), hit_selection.wp_hit );
+                }
+            }
+        }
+    }
+}
+
+void Creature::print_proj_avoid_msg( Creature *source, viewer &player_view ) const
+{
+    const map &here = get_map();
+
+    // "Avoid" rather than "dodge", because it includes removing self from the line of fire
+    //  rather than just Matrix-style bullet dodging
+    if( source != nullptr && player_view.sees( here, *source ) ) {
+        add_msg_player_or_npc(
+            m_warning,
+            _( "You avoid %s projectile!" ),
+            get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? _( "<npcname> avoids %s projectile." ) : "",
+            source->disp_name( true ) );
+    } else {
+        add_msg_player_or_npc(
+            m_warning,
+            _( "You avoid an incoming projectile!" ),
+            get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? _( "<npcname> avoids an incoming projectile." ) :
+            "" );
+    }
+}
+
+/**
+ * Attempts to harm a creature with a projectile.
+ *
+ * @param source Pointer to the creature who shot the projectile.
+ * @param attack A structure describing the attack and its results.
+ * @param print_messages enables message printing by default.
+ */
+void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projectile_attack &attack,
+                                       const double &missed_by, bool print_messages,
+                                       const weakpoint_attack &wp_attack )
+{
+    const bool magic = attack.proj.proj_effects.count( ammo_effect_MAGIC ) > 0;
+    if( missed_by >= 1.0 && !magic ) {
+        // Total miss
+        return;
+    }
+    // If carrying a rider, there is a chance the hits may hit rider instead.
+    if( Character *rider = ccb::internal::creature_split::mounted_rider_hit_redirect( *this ) ) {
+        rider->deal_projectile_attack( here, source, attack, missed_by, print_messages, wp_attack );
+        return;
+    }
+    const projectile &proj = attack.proj;
+    dealt_damage_instance &dealt_dam = attack.dealt_dam;
+    const auto &proj_effects = proj.proj_effects;
+
+    viewer &player_view = get_player_view();
+    Character *guy = as_character();
+    if( !magic ) {
+        double range_dodge_chance = enchantment_cache->modify_value( enchant_vals::mod::RANGE_DODGE,
+            1.0f ) - 1.0f;
+        if( x_in_y( range_dodge_chance, 1.0f ) ) {
+            on_try_dodge();
+            print_proj_avoid_msg( source, player_view );
+            return;
+        }
+    }
+
+    const bool can_dodge = !magic && attack.proj.speed < 20 &&
+                           ( !guy || guy->can_try_dodge().success() );
+    double goodhit = can_dodge ?
+                     accuracy_projectile_attack( attack.proj.speed, missed_by ) :
+                     missed_by;
+    // We only trigger a dodge attempt if it's a relatively slow projectile.
+    if( can_dodge ) {
+        on_try_dodge(); // There's a dodge roll in accuracy_projectile_attack()
+    }
+
+    if( goodhit >= 1.0 ) {
+        if( !print_messages ) {
+            return;
+        }
+        print_proj_avoid_msg( source, player_view );
+        return;
+    }
+
+    // Create a copy that records whether the attack is a crit.
+    weakpoint_attack wp_attack_copy = wp_attack;
+    wp_attack_copy.type = weakpoint_attack::attack_type::PROJECTILE;
+    wp_attack_copy.source = attack.shrapnel ? nullptr : source;
+    wp_attack_copy.target = this;
+    wp_attack_copy.accuracy = goodhit;
+    wp_attack_copy.compute_wp_skill();
+
+    projectile_attack_results hit_selection = select_body_part_projectile_attack( proj, goodhit,
+        magic, missed_by, wp_attack_copy );
+    wp_attack_copy.is_crit = hit_selection.is_crit;
+
+    // copy it, since we're mutating.
+    // use shot_impact after point-blank
+    damage_instance impact = proj.multishot ? proj.shot_impact : proj.impact;
+    if( hit_selection.damage_mult > 0.0f && proj_effects.count( ammo_effect_NO_DAMAGE_SCALING ) ) {
+        hit_selection.damage_mult = 1.0f;
+    }
+
+    impact.mult_damage( hit_selection.damage_mult );
+
+    if( proj_effects.count( ammo_effect_NOGIB ) > 0 ) {
+        float dmg_ratio = static_cast<float>( impact.total_damage() ) / get_hp_max( hit_selection.bp_hit );
+        if( dmg_ratio > 1.25f ) {
+            impact.mult_damage( 1.0f / dmg_ratio );
+        }
+    }
+
+    bool soaked_through = false;
+    if( attack.proj.proj_effects.count( ammo_effect_LIQUID ) > 0 ) {
+        if( Character *char_target = as_character() ) {
+            // clothing_wetness_mult returns the effective permeability of the armor on bp_hit
+            // as a float between 0 and 1
+            // 0 permeability means no liquid touches the skin and the damage is negated
+            // 1 permeability means all liquid touches the skin and no damage is negated
+            float permeability = char_target->worn.clothing_wetness_mult( hit_selection.bp_hit, true );
+            permeability = std::clamp( permeability, 0.0f, 1.0f );
+            soaked_through = permeability > 0;
+            impact.mult_damage( permeability );
+        }
+    }
+
+    // TODO: see note on projectile_attack_results::wp; this fallback hides the API gap.
+    static const weakpoint default_weakpoint;
+    dealt_dam = deal_damage( source, hit_selection.bp_hit, impact, wp_attack_copy,
+                             hit_selection.wp ? *hit_selection.wp : default_weakpoint );
+    // Force damage instance to match the selected body point
+    dealt_dam.bp_hit = hit_selection.bp_hit;
+    // Retrieve the selected weakpoint from the damage instance.
+    hit_selection.wp_hit = dealt_dam.wp_hit;
+
+    proj.apply_effects_damage( *this, source, dealt_dam, goodhit < accuracy_critical );
+
+    proj.apply_effects_nodamage( *this, dealt_dam.bp_hit, soaked_through );
+
+    int total_dam = dealt_dam.total_damage();
+
+    if( print_messages ) {
+        messaging_projectile_attack( source, hit_selection, total_dam );
+    }
+
+    check_dead_state( here );
+    attack.last_hit_critter = this;
+    attack.missed_by = goodhit;
+    attack.headshot = hit_selection.is_headshot;
+    attack.targets_hit[this].first++;
+    if( total_dam > 0 ) {
+        attack.targets_hit[this].second += total_dam;
+    }
+}
