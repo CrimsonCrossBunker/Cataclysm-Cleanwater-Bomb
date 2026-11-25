@@ -1,0 +1,456 @@
+#include "dialogue_internal.h"
+
+using namespace ccb::internal::dialogue_split;
+
+talk_effect_fun_t::talk_effect_fun_t( const talkfunction_ptr &ptr )
+{
+    function = [ptr]( dialogue const & d ) {
+        if( d.actor( true )->get_npc() ) {
+            ptr( *d.actor( true )->get_npc() );
+        }
+    };
+}
+
+talk_effect_fun_t::talk_effect_fun_t( const std::function < void( npc &p ) > &ptr )
+{
+    function = [ptr]( dialogue const & d ) {
+        if( d.actor( true )->get_npc() ) {
+            ptr( *d.actor( true )->get_npc() );
+        }
+    };
+}
+
+talk_effect_fun_t::talk_effect_fun_t( func &&fun )
+{
+    function = fun;
+}
+
+talk_effect_fun_t::likely_rewards_t &talk_effect_fun_t::get_likely_rewards()
+{
+    return likely_rewards;
+}
+
+talk_effect_fun_t::func dialogue_action::clear_actor_value( bool is_npc, std::string var_name )
+{
+    return [is_npc, var_name]( dialogue const & d ) {
+        d.actor( is_npc )->remove_value( var_name );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::assign_mission( str_or_var mission_name,
+        dbl_or_var deadline )
+{
+    return [mission_name, deadline]( dialogue & d ) {
+        Character *player_character = mission_dialogue::resolve_dialogue_character( d, false );
+        if( player_character == nullptr ) {
+            return;
+        }
+        const character_action_guard player_guard( *player_character );
+        if( !player_guard ) {
+            return;
+        }
+        const mission_type_id mission_type( mission_name.evaluate( d ) );
+        if( !mission_type.is_valid() ) {
+            return;
+        }
+        mission *new_mission = mission::reserve_new( mission_type, character_id() );
+        if( new_mission == nullptr ) {
+            return;
+        }
+        const mission_dialogue::mission_selection_identity identity =
+            mission_dialogue::identify_mission( new_mission );
+        new_mission->assign( *player_character );
+        if( !player_guard ) {
+            return;
+        }
+        mission *live_mission = mission_dialogue::resolve_live_mission( identity );
+        if( live_mission == nullptr ||
+            live_mission->get_assigned_player_id() != player_character->getID() ) {
+            return;
+        }
+        // mission::assign assigns the type's deadline (which is often 0!), so if we want our specific
+        // deadline to be kept, it must always be done after assignment
+        const double deadline_dbl = deadline.evaluate( d );
+        if( deadline_dbl ) {
+            live_mission->set_deadline( calendar::turn_zero + time_duration::from_turns( deadline_dbl ) );
+        }
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::offer_mission( str_or_var mission_id )
+{
+    return [mission_id]( dialogue & d ) {
+        mission_dialogue::add_mission_for_dialogue(
+            d, mission_type_id( mission_id.evaluate( d ) ) );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::finish_mission( str_or_var mission_name, bool success,
+        std::optional<int> step )
+{
+    return [mission_name, success, step]( dialogue & d ) {
+        mission_dialogue::finish_mission_by_type_for_dialogue(
+            d, mission_type_id( mission_name.evaluate( d ) ),
+            success, step.value_or( -1 ) );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::set_first_topic( str_or_var chat_topic )
+{
+    return [chat_topic]( dialogue const & d ) {
+        d.actor( true )->set_first_topic( chat_topic.evaluate( d ) );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::adjust_faction_trust( dbl_or_var dov )
+{
+    return [dov]( dialogue & d ) {
+        d.actor( true )->get_faction()->trusts_u += dov.evaluate( d );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::add_effect( bool is_npc, str_or_var new_effect,
+        duration_or_var dov_duration,
+        str_or_var target, bool permanent, bool force, dbl_or_var dov_intensity )
+{
+    return [is_npc, new_effect, dov_duration, target, permanent, force,
+    dov_intensity]( dialogue & d ) {
+        d.actor( is_npc )->add_effect( efftype_id( new_effect.evaluate( d ) ),
+                                       dov_duration.evaluate( d ),
+                                       target.evaluate( d ), permanent, force,
+                                       dov_intensity.evaluate( d ) );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::remove_effects( bool is_npc,
+        std::vector<str_or_var> old_effects,
+        str_or_var target )
+{
+    return [is_npc, old_effects, target]( dialogue const & d ) {
+        if( target.evaluate( d ) == "ALL" ) {
+            std::vector < bodypart_id > all_bprts = d.actor( is_npc )->get_all_body_parts(
+                    get_body_part_flags::none );
+            all_bprts.emplace_back( "bp_null" );
+            for( const str_or_var &old_effect : old_effects ) {
+                for( bodypart_id bp : all_bprts ) {
+                    d.actor( is_npc )->remove_effect( efftype_id( old_effect.evaluate( d ) ), bp.id().c_str() );
+                }
+            }
+        } else {
+            for( const str_or_var &old_effect : old_effects ) {
+                d.actor( is_npc )->remove_effect( efftype_id( old_effect.evaluate( d ) ), target.evaluate( d ) );
+            }
+        }
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::replace_mutation( bool is_npc, str_or_var new_trait,
+        str_or_var new_variant )
+{
+    return [is_npc, new_trait, new_variant]( dialogue const & d ) {
+        const trait_id trait = trait_id( new_trait.evaluate( d ) );
+        const mutation_variant *variant = trait->variant( new_variant.evaluate( d ) );
+
+        Character *guy = d.actor( is_npc )->get_character();
+        if( !guy ) {
+            debugmsg( "f_add_trait: No valid character." );
+            return;
+        }
+
+        const auto &new_types = trait->types;
+
+        for( const trait_id &existing : guy->get_mutations() ) {
+            if( existing == trait ) {
+                continue;
+            }
+            const auto &existing_types = existing->types;
+            for( const std::string &t : existing_types ) {
+                bool match = false;
+                if constexpr( std::is_same_v < decltype( new_types ), const std::set < std::string> & > ) {
+                    match = new_types.count( t ) > 0;
+                } else {
+                    match = new_types.find( t ) != new_types.end();
+                }
+                if( match ) {
+                    guy->unset_mutation( existing );
+                    break;
+                }
+            }
+        }
+
+        d.actor( is_npc )->set_mutation( trait, variant );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::remove_items( bool is_npc, str_or_var item_name )
+{
+    return [is_npc, item_name]( dialogue const & d ) {
+        itype_id item_id = itype_id( item_name.evaluate( d ) );
+        d.actor( is_npc )->remove_items_with( [item_id]( const item & it ) {
+            return it.typeId() == item_id;
+        } );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::set_ally_rule( str_or_var rule, bool enabled )
+{
+    return [rule = std::move( rule ), enabled]( dialogue const & d ) {
+        if( enabled ) {
+            d.actor( true )->set_ai_rule( "ally_rule", rule.evaluate( d ) );
+        } else {
+            d.actor( true )->clear_ai_rule( "ally_rule", rule.evaluate( d ) );
+        }
+    };
+}
+
+std::function<bool( dialogue & )> dialogue_action::purchase_pet( str_or_var monster_type,
+        dbl_or_var cost,
+        dbl_or_var count, bool pacified, translation_or_var name )
+{
+    return [monster_type, cost, count, pacified, name]( dialogue & d ) {
+        const mtype_id type( monster_type.evaluate( d ) );
+        const translation pet_name = no_translation( name.evaluate( d ).translated() );
+        return d.actor( false )->buy_monster( *d.actor( true ), type, cost.evaluate( d ),
+                                              count.evaluate( d ), pacified, pet_name );
+    };
+}
+
+std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var item_name,
+        dbl_or_var count,
+        dbl_or_var cost )
+{
+    return [item_name, cost, count]( dialogue & d ) {
+        int current_count = count.evaluate( d );
+        itype_id current_item_name = itype_id( item_name.evaluate( d ) );
+        const bool is_local_avatar =
+            mission_dialogue::resolve_dialogue_character( d, false ) == &get_avatar();
+        if( item::count_by_charges( current_item_name ) &&
+            d.actor( false )->has_charges( current_item_name, current_count ) ) {
+            for( item &it : d.actor( false )->use_charges( current_item_name, current_count ) ) {
+                it.set_owner( d.actor( true )->get_faction()->id );
+                d.actor( true )->i_add( it );
+            }
+        } else if( d.actor( false )->has_amount( current_item_name, current_count ) ) {
+            for( item &it : d.actor( false )->use_amount( current_item_name, current_count ) ) {
+                it.set_owner( d.actor( true )->get_faction()->id );
+                d.actor( true )->i_add( it );
+            }
+        } else {
+            if( is_local_avatar ) {
+                //~ %1$s is a translated item name
+                notify_or_popup_dialogue( "npctalk::transfer_items",
+                                          string_format( _( "You don't have a %1$s!" ),
+                                                  item::nname( current_item_name ) ) );
+            }
+            return false;
+        }
+        if( is_local_avatar ) {
+            if( current_count == 1 ) {
+                //~ %1%s is the NPC name, %2$s is an item
+                notify_or_popup_dialogue( "npctalk::transfer_items",
+                                          string_format( _( "You give %1$s a %2$s." ), d.actor( true )->disp_name(),
+                                                  item::nname( current_item_name ) ) );
+            } else {
+                //~ %1%s is the NPC name, %2$d is a number of items, %3$s are items
+                notify_or_popup_dialogue( "npctalk::transfer_items",
+                                          string_format( _( "You give %1$s %2$d %3$s." ), d.actor( true )->disp_name(),
+                                                  current_count, item::nname( current_item_name, current_count ) ) );
+            }
+        }
+        d.actor( true )->add_debt( cost.evaluate( d ) );
+        return true;
+    };
+}
+
+static talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_params,
+        std::vector<str_or_var> update_ids, std::optional<var_info> target_var,
+        duration_or_var dov_time_in_future, str_or_var key )
+{
+    return [target_params, update_ids, target_var, dov_time_in_future, key]( dialogue & d ) {
+        tripoint_abs_omt omt_pos;
+        if( target_var.has_value() ) {
+            const tripoint_abs_ms abs_ms = read_var_value( *target_var, d ).tripoint();
+            omt_pos = project_to < coords::omt > ( abs_ms );
+        } else {
+            mission_target_params update_params = target_params;
+            if( d.has_beta ) {
+                update_params.guy = d.actor( true )->get_npc();
+            }
+            omt_pos = mission_util::get_om_terrain_pos( update_params, d );
+        }
+        time_duration future = dov_time_in_future.evaluate( d );
+        if( future > 0_seconds ) {
+            time_point tif = calendar::turn + future + 1_seconds;
+            //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
+            for( const str_or_var &mapgen_update_id : update_ids ) {
+                get_timed_events().add( timed_event_type::UPDATE_MAPGEN, tif, -1,
+                                        project_to < coords::ms > ( omt_pos ),
+                                        0, mapgen_update_id.evaluate( d ), key.evaluate( d ) );
+            }
+
+        } else {
+            for( const str_or_var &mapgen_update_id : update_ids ) {
+                run_mapgen_update_func( update_mapgen_id( mapgen_update_id.evaluate( d ) ), omt_pos, {},
+                                        d.actor( d.has_beta )->selected_mission() );
+                set_queued_points();
+            }
+            reality_bubble().invalidate_map_cache( omt_pos.z() );
+        }
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::update_map( str_or_var update_id, str_or_var terrain )
+{
+    mission_target_params target;
+    target.overmap_terrain = std::move( terrain );
+    target.search_range = OMAPX * 3;
+    return apply_dialogue_map_update( std::move( target ), { std::move( update_id ) },
+                                      std::nullopt, duration_or_var( 0_turns ), {} );
+}
+
+talk_effect_fun_t::func dialogue_action::record_time( var_info target )
+{
+    return [target = std::move( target )]( dialogue & d ) {
+        write_var_value( target.type, target.name, &d,
+                         to_turns<double>( calendar::turn - calendar::turn_zero ) );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::set_actor_value( bool is_npc, std::string key,
+        std::vector<std::string> choices )
+{
+    return [is_npc, key = std::move( key ), choices = std::move( choices )]( dialogue & d ) {
+        const std::string &value = choices[rng( 0, choices.size() - 1 )];
+        d.actor( is_npc )->set_value( key, value );
+        get_event_bus().send<event_type::u_var_changed>( key, value );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::record_turn( bool is_npc, std::string key )
+{
+    return [is_npc, key = std::move( key )]( dialogue & d ) {
+        d.actor( is_npc )->set_value( key, string_format( "%d", to_turn<int>( calendar::turn ) ) );
+    };
+}
+
+static void expand_dialogue_variable_tags( std::string &text, const dialogue &d )
+{
+    std::unique_ptr<talker> default_talker = get_talker_for( get_player_character() );
+    talker &alpha = d.has_alpha ? *d.actor( false ) : *default_talker;
+    talker &beta = d.has_beta ? *d.actor( true ) : *default_talker;
+    parse_tags( text, alpha, beta, d );
+}
+
+static void popup_dialogue_message( const std::string &message, const PopupFlags flags )
+{
+    notify_or_popup_dialogue( "npctalk::dialogue_message", message, flags );
+    g->cancel_activity_or_ignore_query( distraction_type::eoc, "" );
+}
+
+talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var message,
+        game_message_type severity )
+{
+    return [message = std::move( message ), severity]( const dialogue & d ) {
+        Character *actor = d.actor( false )->get_character();
+        if( actor && !actor->is_npc() ) {
+            std::string text = message.evaluate( d ).translated();
+            expand_dialogue_variable_tags( text, d );
+            popup_dialogue_message( text, PF_NONE );
+            actor->add_msg_if_player( severity, text );
+        }
+    };
+}
+
+std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_or_var topic )
+{
+    return [topic = std::move( topic )]( const dialogue & d ) {
+        const std::string actual_topic = topic.evaluate( d );
+        Character *speaker = d.actor( false )->get_character();
+        if( !speaker || !speaker->is_avatar() ) {
+            return false;
+        }
+        if( actual_topic.empty() ) {
+            get_avatar().talk_to( d.actor( true )->clone() );
+        } else {
+            get_avatar().talk_to( get_talker_for( std::vector<std::string> { actual_topic } ),
+                                  false, false, true );
+        }
+        return true;
+    };
+}
+
+template<typename Value>
+static talk_effect_fun_t::func set_dialogue_string( var_info target, std::vector<Value> values,
+        bool expand_tags )
+{
+    return [target = std::move( target ), values = std::move( values ), expand_tags]( dialogue & d ) {
+        const auto chosen = values[rng( 0, values.size() - 1 )].evaluate( d );
+        std::string value;
+        if constexpr( std::is_same_v<Value, translation_or_var> ) {
+            value = chosen.translated();
+        } else {
+            value = chosen;
+        }
+        if( expand_tags ) {
+            expand_dialogue_variable_tags( value, d );
+        }
+        write_var_value( target.type, target.name, &d, value );
+    };
+}
+
+talk_effect_fun_t::func dialogue_action::set_string( var_info target,
+        std::vector<str_or_var> values, bool expand_tags )
+{
+    return set_dialogue_string( std::move( target ), std::move( values ), expand_tags );
+}
+
+talk_effect_fun_t::func dialogue_action::set_translated_string( var_info target,
+        std::vector<translation_or_var> values, bool expand_tags )
+{
+    return set_dialogue_string( std::move( target ), std::move( values ), expand_tags );
+}
+
+talk_effect_fun_t dialogue_action::mission_item_reward( const std::string &id, int count,
+        const std::string &container, bool group, bool preview )
+{
+    talk_effect_fun_t reward( [id, count, container, group]( dialogue & d ) {
+        const tripoint_abs_ms pos = d.actor( false )->pos_abs();
+        if( group ) {
+            ccb::internal::dialogue_split::receive_item_group( item_group_id( id ), d, false, {}, true, pos );
+        } else {
+            ccb::internal::dialogue_split::receive_item( itype_id( id ), count, itype_id( container ), d,
+                    false, {}, true,
+                    pos );
+        }
+    } );
+    if( preview ) {
+        reward.get_likely_rewards().emplace_back( dbl_or_var( count ), str_or_var( id ) );
+    }
+    return reward;
+}
+
+void talk_effect_t::set_effect_consequence( const talk_effect_fun_t &fun,
+        dialogue_consequence con )
+{
+    effects.push_back( fun );
+    guaranteed_consequence = std::max( guaranteed_consequence, con );
+}
+
+void talk_effect_t::set_effect_consequence( const std::function < void( npc &p ) > &ptr,
+        dialogue_consequence con )
+{
+    talk_effect_fun_t npctalk_setter( ptr );
+    set_effect_consequence( npctalk_setter, con );
+}
+
+void talk_effect_t::set_effect( const talk_effect_fun_t &fun )
+{
+    effects.push_back( fun );
+    guaranteed_consequence = std::max( guaranteed_consequence, dialogue_consequence::none );
+}
+
+void talk_effect_t::append_actions( const talk_effect_t &actions )
+{
+    effects.insert( effects.end(), actions.effects.begin(), actions.effects.end() );
+    guaranteed_consequence = std::max( guaranteed_consequence, actions.guaranteed_consequence );
+}
