@@ -15,6 +15,7 @@
 #include "debug.h"
 #include "event.h"
 #include "event_bus.h"
+#include "game_inventory.h"
 #include "iexamine.h"
 #include "inventory.h"
 #include "inventory_ui.h"
