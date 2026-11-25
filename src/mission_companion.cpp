@@ -28,6 +28,7 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "current_map.h"
@@ -187,6 +188,75 @@ struct miss_data {
     std::string serialize_id;  // Serialized string for enum
     translation action;        // Optional extended UI description of task for return.
 };
+
+void notify_popup_or_headless( const char *source, const std::string &msg,
+                               const PopupFlags flags = PF_NONE )
+{
+    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+        add_msg( m_info, "%s", msg );
+        return;
+    }
+    popup( msg, flags );
+}
+
+bool confirm_yn_or_headless( const char *source, const std::string &msg )
+{
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+        return *ans;
+    }
+    return query_yn( msg );
+}
+
+int resolve_headless_choice( const std::optional<int> &chosen,
+                             const std::vector<ccb::core::ui_prompt_option> &options )
+{
+    if( !chosen.has_value() || *chosen < 0 ) {
+        return UILIST_CANCEL;
+    }
+    const bool valid = std::any_of( options.begin(), options.end(),
+    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
+        return opt.enabled && opt.retval == *chosen;
+    } );
+    return valid ? *chosen : UILIST_CANCEL;
+}
+
+int choose_string_list_or_headless( const char *source, const std::string &title,
+                                    const std::vector<std::string> &entries )
+{
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( size_t i = 0; i < entries.size(); ++i ) {
+            options.push_back( { static_cast<int>( i ), std::to_string( i ), entries[i], true } );
+        }
+        return resolve_headless_choice(
+                   ccb::core::try_headless_choose( source, title, options, true ),
+                   options );
+    }
+    return uilist( title, entries );
+}
+
+int choose_uilist_entries_or_headless( const char *source, const std::string &title,
+                                       const std::vector<uilist_entry> &entries )
+{
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( const uilist_entry &entry : entries ) {
+            options.push_back( {
+                entry.retval,
+                std::to_string( entry.retval ),
+                entry.txt,
+                entry.enabled
+            } );
+        }
+        return resolve_headless_choice(
+                   ccb::core::try_headless_choose( source, title, options, true ),
+                   options );
+    }
+    return uilist( title, entries );
+}
+
 } // namespace
 namespace io
 {
@@ -670,7 +740,7 @@ void talk_function::scavenger_patrol( mission_data &mission_key, npc &p )
                 entry += "  " + elem->get_name() + _( " [DONE]\n" );
             } else {
                 entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                         elem->companion_mission_time ) ) + _( " hours / 10 hours]\n" );
+                    elem->companion_mission_time ) ) + _( " hours / 10 hours]\n" );
             }
         }
         if( avail ) {
@@ -684,11 +754,11 @@ void talk_function::scavenger_raid( mission_data &mission_key, npc &p )
 {
     std::string entry =
         _( "Profit: 50-100 merch, some items\nDanger: Medium\nTime: 10 hour missions\n\n"
-           "Scavenging raids target formerly populated areas to loot as many "
-           "valuable items as possible before being surrounded by the undead.  "
-           "Combat is to be expected and assistance from the rest of the party "
-           "can't be guaranteed.  The rewards are greater and there is a chance "
-           "of the companion bringing back items." );
+       "Scavenging raids target formerly populated areas to loot as many "
+       "valuable items as possible before being surrounded by the undead.  "
+       "Combat is to be expected and assistance from the rest of the party "
+       "can't be guaranteed.  The rewards are greater and there is a chance "
+       "of the companion bringing back items." );
     const mission_id miss_id = {Scavenging_Raid_Job, "", {}, std::nullopt};
     mission_key.add_start( miss_id, _( "Assign Scavenging Raid" ), entry );
     std::vector<npc_ptr> npc_list = companion_list( p, miss_id );
@@ -704,7 +774,7 @@ void talk_function::scavenger_raid( mission_data &mission_key, npc &p )
                 entry += "  " + elem->get_name() + _( " [DONE]\n" );
             } else {
                 entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                         elem->companion_mission_time ) ) + _( " hours / 10 hours]\n" );
+                    elem->companion_mission_time ) ) + _( " hours / 10 hours]\n" );
             }
         }
         if( avail ) {
@@ -720,11 +790,11 @@ void talk_function::hospital_raid( mission_data &mission_key, npc &p )
     if( get_player_character().get_value( var_SCAVENGER_HOSPITAL_RAID_STARTED ).str() != "yes" ) {
         const std::string entry_assign =
             _( "Profit: hospital equipment, some items\nDanger: High\nTime: 20 hour mission\n\n"
-               "Scavenging raid targeting a hospital to search for hospital equipment and as many "
-               "valuable items as possible before being surrounded by the undead.  "
-               "Combat is to be expected and assistance from the rest of the party "
-               "can't be guaranteed.  This will be an extremely dangerous mission, "
-               "so make sure everyone is prepared before they go." );
+           "Scavenging raid targeting a hospital to search for hospital equipment and as many "
+           "valuable items as possible before being surrounded by the undead.  "
+           "Combat is to be expected and assistance from the rest of the party "
+           "can't be guaranteed.  This will be an extremely dangerous mission, "
+           "so make sure everyone is prepared before they go." );
         mission_key.add_start( miss_id, _( "Assign Hospital Raid" ), entry_assign );
     }
     std::vector<npc_ptr> npc_list = companion_list( p, miss_id );
@@ -740,7 +810,7 @@ void talk_function::hospital_raid( mission_data &mission_key, npc &p )
                 entry_return += "  " + elem->get_name() + _( " [DONE]\n" );
             } else {
                 entry_return += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                                elem->companion_mission_time ) ) + _( " hours / 20 hours]\n" );
+                    elem->companion_mission_time ) ) + _( " hours / 20 hours]\n" );
             }
         }
         if( avail ) {
@@ -767,7 +837,7 @@ void talk_function::commune_menial( mission_data &mission_key, npc &p )
         for( auto &elem : npc_list ) {
             avail |= calendar::turn >= elem->companion_mission_time + 1_hours;
             entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                     elem->companion_mission_time ) ) + _( " hours / 1 hour]\n" );
+                elem->companion_mission_time ) ) + _( " hours / 1 hour]\n" );
         }
         if( avail ) {
             entry += _( return_ally_question_string );
@@ -793,7 +863,7 @@ void talk_function::commune_carpentry( mission_data &mission_key, npc &p )
         for( auto &elem : npc_list ) {
             avail |= calendar::turn >= elem->companion_mission_time + 1_hours;
             entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                     elem->companion_mission_time ) ) + _( " hours / 1 hour]\n" );
+                elem->companion_mission_time ) ) + _( " hours / 1 hour]\n" );
         }
         if( avail ) {
             entry += _( return_ally_question_string );
@@ -821,7 +891,7 @@ void talk_function::commune_forage( mission_data &mission_key, npc &p )
         for( auto &elem : npc_list ) {
             avail |= calendar::turn >= elem->companion_mission_time + 4_hours;
             entry += "  " + elem->get_name() + " [" + std::to_string( to_hours<int>( calendar::turn -
-                     elem->companion_mission_time ) ) + _( " hours / 4 hours]\n" );
+                elem->companion_mission_time ) ) + _( " hours / 4 hours]\n" );
         }
         if( avail ) {
             entry += _( return_ally_question_string );
@@ -882,7 +952,7 @@ void talk_function::commune_refuge_caravan( mission_data &mission_key, npc &p )
                 return_entry += "  " + elem->get_name() + _( " [COMPLETE, READY TO BE RETURNED]\n" );
             } else {
                 return_entry += "  " + elem->get_name() + " [" + std::to_string( std::abs( to_hours<int>
-                                ( calendar::turn - elem->companion_mission_time ) ) ) + _( " Hours]\n" );
+                    ( calendar::turn - elem->companion_mission_time ) ) ) + _( " Hours]\n" );
             }
         }
     }
@@ -900,7 +970,7 @@ void talk_function::commune_refuge_caravan( mission_data &mission_key, npc &p )
                 return_entry += "  " + elem->get_name() + _( " [COMPLETE, READY TO BE RETURNED]\n" );
             } else {
                 return_entry += "  " + elem->get_name() + " [" + std::to_string( std::abs( to_hours<int>
-                                ( calendar::turn - elem->companion_mission_time ) ) ) + _( " Hours]\n" );
+                    ( calendar::turn - elem->companion_mission_time ) ) ) + _( " Hours]\n" );
             }
         }
     }
@@ -917,7 +987,9 @@ bool talk_function::display_and_choose_opts(
     const std::string &title )
 {
     if( mission_key.entries.empty() ) {
-        popup( _( "There are no missions at this colony.  Press Spacebar…" ) );
+        notify_popup_or_headless(
+            "talk_function::display_and_choose_opts",
+            _( "There are no missions at this colony.  Press Spacebar…" ) );
         return false;
     }
 
@@ -969,7 +1041,44 @@ bool talk_function::display_and_choose_opts(
     reset_cur_key_list();
 
     if( cur_key_list.empty() ) {
-        popup( _( "There are no missions at this colony.  Press Spacebar…" ) );
+        notify_popup_or_headless(
+            "talk_function::display_and_choose_opts",
+            _( "There are no missions at this colony.  Press Spacebar…" ) );
+        return false;
+    }
+
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<mission_entry> all_entries = cur_key_list;
+        if( role_id == role_id_faction_camp ) {
+            for( size_t tab_idx = 2; tab_idx < mission_key.entries.size() && tab_idx <= 9; ++tab_idx ) {
+                for( const mission_entry &k : mission_key.entries[tab_idx] ) {
+                    all_entries.push_back( k );
+                }
+            }
+        }
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( all_entries.size() );
+        for( size_t i = 0; i < all_entries.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                std::to_string( i ),
+                all_entries[i].name_display,
+                all_entries[i].possible
+            } );
+        }
+        const int chosen = resolve_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "talk_function::display_and_choose_opts", title, options, true ),
+                               options );
+        if( chosen >= 0 && static_cast<size_t>( chosen ) < all_entries.size() &&
+            all_entries[chosen].possible ) {
+            mission_key.cur_key = all_entries[chosen];
+            return true;
+        }
+        mission_entry dud;
+        dud.id = { { No_Mission, "", {}, std::nullopt }, false };
+        dud.name_display = "NONE";
+        mission_key.cur_key = dud;
         return false;
     }
 
@@ -1012,13 +1121,13 @@ bool talk_function::display_and_choose_opts(
         draw_border( w_list );
         // NOLINTNEXTLINE(cata-use-named-point-constants)
         mvwprintz( w_list, point( 1, 1 ), c_white, name_mission_tabs( omt_pos, role_id, title,
-                   tab_mode ) );
+                tab_mode ) );
 
         std::vector<std::vector<std::string>> folded_names;
         size_t folded_names_lines = 0;
         for( const mission_entry &cur_key_entry : cur_key_list ) {
             std::vector<std::string> f_name = foldstring( cur_key_entry.name_display, MAX_FAC_NAME_SIZE - 5,
-                                              ' ' );
+                ' ' );
             folded_names_lines += f_name.size();
             folded_names.emplace_back( f_name );
         }
@@ -1320,7 +1429,7 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
         const npc_ptr &preselected_choice )
 {
     npc_ptr comp = preselected_choice ? preselected_choice : companion_choose( required_skills,
-                   silent_failure );
+        silent_failure );
     if( comp == nullptr ) {
         return comp;
     }
@@ -1341,7 +1450,9 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
     if( comp->in_vehicle ) {
         get_map().unboard_vehicle( comp->pos_bub() );
     }
-    popup( "%s %s", comp->get_name(), desc );
+    notify_popup_or_headless(
+        "talk_function::individual_mission",
+        string_format( "%s %s", comp->get_name(), desc ) );
     comp->set_companion_mission( omt_pos, role_id, miss_id );
     if( group ) {
         comp->companion_mission_time = calendar::before_time_starts;
@@ -1362,8 +1473,11 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
     int distance = caravan_dist( dest );
     time_duration time = 20_minutes + distance * 10_minutes;
     const int hours = to_hours<int>( time );
-    popup( n_gettext( "The caravan departs with an estimated total travel time of %d hour…",
-                      "The caravan departs with an estimated total travel time of %d hours…", hours ), hours );
+    notify_popup_or_headless(
+        "talk_function::caravan_depart",
+        string_format( n_gettext( "The caravan departs with an estimated total travel time of %d hour…",
+                                  "The caravan departs with an estimated total travel time of %d hours…", hours ),
+                       hours ) );
 
     const double uncertainty_multiplier = rng_float( 0.9, 1.1 );
     //  The caravan's duration has an uncertainty, but all members are part of the same caravan...
@@ -1395,7 +1509,9 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
         return;
     }
     if( comp->companion_mission_time == calendar::before_time_starts ) {
-        popup( _( "%s returns to your party." ), comp->get_name() );
+        notify_popup_or_headless(
+            "talk_function::caravan_return",
+            string_format( _( "%s returns to your party." ), comp->get_name() ) );
         companion_return( *comp );
         return;
     }
@@ -1405,7 +1521,7 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     std::vector<npc_ptr> caravan_party;
     std::vector<npc_ptr> bandit_party;
     std::vector<npc_ptr> npc_list = companion_list( p, id,
-                                    true );  //  contains = true due to backwards compatibility, changed during 0.F
+        true );  //  contains = true due to backwards compatibility, changed during 0.F
     const int rand_caravan_size = rng( 1, 3 );
     caravan_party.reserve( npc_list.size() + rand_caravan_size );
     for( int i = 0; i < rand_caravan_size; i++ ) {
@@ -1430,13 +1546,19 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
 
     if( one_in( 3 ) ) {
         if( one_in( 2 ) ) {
-            popup( _( "A bandit party approaches the caravan in the open!" ) );
+            notify_popup_or_headless(
+                "talk_function::caravan_return",
+                _( "A bandit party approaches the caravan in the open!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", 1 );
         } else if( one_in( 3 ) ) {
-            popup( _( "A bandit party attacks the caravan while it's camped!" ) );
+            notify_popup_or_headless(
+                "talk_function::caravan_return",
+                _( "A bandit party attacks the caravan while it's camped!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", 2 );
         } else {
-            popup( _( "The caravan walks into a bandit ambush!" ) );
+            notify_popup_or_headless(
+                "talk_function::caravan_return",
+                _( "The caravan walks into a bandit ambush!" ) );
             force_on_force( caravan_party, "caravan", bandit_party, "band", -1 );
         }
     }
@@ -1457,10 +1579,14 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     if( merch_amount != 0 ) {
         item merch = item( itype_FMCNote );
         get_player_character().i_add_or_drop( merch, merch_amount );
-        popup( _( "The caravan party has returned.  Your share of the profits are %d merch!" ),
-               merch_amount );
+        notify_popup_or_headless(
+            "talk_function::caravan_return",
+            string_format( _( "The caravan party has returned.  Your share of the profits are %d merch!" ),
+                           merch_amount ) );
     } else {
-        popup( _( "The caravan was a disaster and your companions never made it home…" ) );
+        notify_popup_or_headless(
+            "talk_function::caravan_return",
+            _( "The caravan was a disaster and your companions never made it home…" ) );
     }
 }
 
@@ -1475,7 +1601,9 @@ void talk_function::attack_random( const std::vector<npc_ptr> &attacker,
     monster *def = random_entry( group );
     att->melee_attack_abstract( *def, false, matec_id( "" ) );
     if( def->get_hp() <= 0 ) {
-        popup( _( "%s is wasted by %s!" ), def->type->nname(), att->get_name() );
+        notify_popup_or_headless(
+            "talk_function::attack_random",
+            string_format( _( "%s is wasted by %s!" ), def->type->nname(), att->get_name() ) );
     }
 }
 
@@ -1491,7 +1619,9 @@ void talk_function::attack_random( const std::vector< monster * > &group,
     att->melee_attack( *def );
     //monster mon;
     if( def->get_part_hp_cur( bodypart_id( "torso" ) ) <= 0 || def->is_dead() ) {
-        popup( _( "%s is wasted by %s!" ), def->get_name(), att->type->nname() );
+        notify_popup_or_headless(
+            "talk_function::attack_random",
+            string_format( _( "%s is wasted by %s!" ), def->get_name(), att->type->nname() ) );
     }
 }
 
@@ -1512,9 +1642,13 @@ void talk_function::attack_random( const std::vector<npc_ptr> &attacker,
     ///\EFFECT_DODGE_NPC increases avoidance of random attacks
     if( rng( -1, best_score ) >= rng( 0, def->get_skill_level( skill_dodge ) ) ) {
         def->set_part_hp_cur( bodypart_id( "torso" ), 0 );
-        popup( _( "%s is wasted by %s!" ), def->get_name(), att->get_name() );
+        notify_popup_or_headless(
+            "talk_function::attack_random",
+            string_format( _( "%s is wasted by %s!" ), def->get_name(), att->get_name() ) );
     } else {
-        popup( _( "%s dodges %s's attack!" ), def->get_name(), att->get_name() );
+        notify_popup_or_headless(
+            "talk_function::attack_random",
+            string_format( _( "%s dodges %s's attack!" ), def->get_name(), att->get_name() ) );
     }
 }
 
@@ -1559,12 +1693,13 @@ void talk_function::field_plant( npc &p, const std::string &place )
 {
     Character &player_character = get_player_character();
     std::vector<item_location> seed_inv = player_character.cache_get_items_with( "is_seed",
-                                          &item::is_seed,
+        &item::is_seed,
     []( const item_location & itm ) {
         return itm->typeId() != itype_marloss_seed && itm->typeId() != itype_fungal_seeds;
     } );
     if( seed_inv.empty() ) {
-        popup( _( "You have no seeds to plant." ) );
+        notify_popup_or_headless(
+            "talk_function::field_plant", _( "You have no seeds to plant." ) );
         return;
     }
 
@@ -1580,17 +1715,20 @@ void talk_function::field_plant( npc &p, const std::string &place )
         }
     }
     // Choose seed if applicable
-    const int seed_index = uilist( _( "Which seeds do you wish to have planted?" ), seed_names );
+    const int seed_index = choose_string_list_or_headless(
+                               "talk_function::field_plant",
+                               _( "Which seeds do you wish to have planted?" ), seed_names );
     // Did we cancel?
     if( seed_index < 0 || static_cast<size_t>( seed_index ) >= seed_types.size() ) {
-        popup( _( "You saved your seeds for later." ) );
+        notify_popup_or_headless(
+            "talk_function::field_plant", _( "You saved your seeds for later." ) );
         return;
     }
 
     const itype_id &seed_id = seed_types[seed_index];
     ret_val<void>can_plant = warm_enough_to_plant( player_character.pos_bub(), seed_id );
     if( !can_plant.success() ) {
-        popup( can_plant.c_str() );
+        notify_popup_or_headless( "talk_function::field_plant", can_plant.str() );
         return;
     }
     if( item::count_by_charges( seed_id ) ) {
@@ -1614,7 +1752,8 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     if( empty_plots == 0 ) {
-        popup( _( "You have no room to plant seeds…" ) );
+        notify_popup_or_headless(
+            "talk_function::field_plant", _( "You have no room to plant seeds…" ) );
         return;
     }
 
@@ -1625,21 +1764,27 @@ void talk_function::field_plant( npc &p, const std::string &place )
 
     int player_merch = player_character.amount_of( itype_FMCNote );
     if( player_merch == 0 ) {
-        popup( _( "I'm sorry, you don't have any money to plant those seeds…" ) );
+        notify_popup_or_headless(
+            "talk_function::field_plant",
+            _( "I'm sorry, you don't have any money to plant those seeds…" ) );
         return;
     }
 
     if( player_merch < limiting_number ) {
         limiting_number = player_merch;
-        if( !query_yn(
-                _( "You only have enough money to plant %d plants.  Do you wish to have %d %s planted here for %d merch?" ),
-                limiting_number, limiting_number,
-                seed_names[seed_index], limiting_number ) ) {
+        if( !confirm_yn_or_headless(
+                "talk_function::field_plant",
+                string_format(
+                    _( "You only have enough money to plant %d plants.  Do you wish to have %d %s planted here for %d merch?" ),
+                    limiting_number, limiting_number,
+                    seed_names[seed_index], limiting_number ) ) ) {
             return;
         }
     } else {
-        if( !query_yn( _( "Do you wish to have %d %s planted here for %d merch?" ), limiting_number,
-                       seed_names[seed_index], limiting_number ) ) {
+        if( !confirm_yn_or_headless(
+                "talk_function::field_plant",
+                string_format( _( "Do you wish to have %d %s planted here for %d merch?" ), limiting_number,
+                               seed_names[seed_index], limiting_number ) ) ) {
             return;
         }
     }
@@ -1663,8 +1808,11 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     bay.save();
-    popup( _( "After counting your money and collecting your seeds, %s calls forth a labor party "
-              "to plant your field." ), p.get_name() );
+    notify_popup_or_headless(
+        "talk_function::field_plant",
+        string_format(
+            _( "After counting your money and collecting your seeds, %s calls forth a labor party "
+               "to plant your field." ), p.get_name() ) );
 }
 
 void talk_function::field_harvest( npc &p, const std::string &place )
@@ -1711,15 +1859,20 @@ void talk_function::field_harvest( npc &p, const std::string &place )
         }
     }
     if( plant_names.empty() ) {
-        popup( _( "There aren't any plants that are ready to harvest…" ) );
+        notify_popup_or_headless(
+            "talk_function::field_harvest",
+            _( "There aren't any plants that are ready to harvest…" ) );
         return;
     }
     // Choose the crop to harvest
-    const int plant_index = uilist( _( "Which plants do you want to have harvested?" ),
-                                    plant_names );
+    const int plant_index = choose_string_list_or_headless(
+                                "talk_function::field_harvest",
+                                _( "Which plants do you want to have harvested?" ),
+                                plant_names );
     // Did we cancel?
     if( plant_index < 0 || static_cast<size_t>( plant_index ) >= plant_types.size() ) {
-        popup( _( "You decided to hold off for now…" ) );
+        notify_popup_or_headless(
+            "talk_function::field_harvest", _( "You decided to hold off for now…" ) );
         return;
     }
 
@@ -1763,7 +1916,7 @@ void talk_function::field_harvest( npc &p, const std::string &place )
                         plant_count, seed_cnt );
 
                     const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( *bay_map,
-                                          bub_plot );
+                        bub_plot );
                     const std::string stage = stage_idx >= 0 ?
                                               seed_data.get_growth_stages()[stage_idx].first.str() : "";
                     const std::map<std::string, double> num_ctx = {
@@ -1794,11 +1947,16 @@ void talk_function::field_harvest( npc &p, const std::string &place )
 
     if( !player_character.has_amount( itype_FMCNote, number_plots ) ) {
         liquidate = true;
-        popup( _( "You don't have enough to pay the workers to harvest the crop, so you are forced "
-                  "to sell…" ) );
+        notify_popup_or_headless(
+            "talk_function::field_harvest",
+            _( "You don't have enough to pay the workers to harvest the crop, so you are forced "
+               "to sell…" ) );
     } else {
-        liquidate = query_yn( _( "Do you wish to sell the crop of %1$d %2$s for a profit of %3$d merch?" ),
-                              number_plants, plant_names[plant_index], merch_amount );
+        liquidate = confirm_yn_or_headless(
+                        "talk_function::field_harvest",
+                        string_format(
+                            _( "Do you wish to sell the crop of %1$d %2$s for a profit of %3$d merch?" ),
+                            number_plants, plant_names[plant_index], merch_amount ) );
     }
 
     //Add fruit
@@ -1850,20 +2008,30 @@ bool talk_function::scavenging_patrol_return( npc &p )
     }
     int experience = rng( 5, 20 );
     if( one_in( 4 ) ) {
-        popup( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
-                  "undead…" ), comp->get_name() );
+        notify_popup_or_headless(
+            "talk_function::scavenging_patrol_return",
+            string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
+                              "undead…" ), comp->get_name() ) );
         int skill = scavenging_combat_skill( *comp, 4, true );
         if( one_in( 6 ) ) {
-            popup( _( "Through quick thinking the group was able to evade combat!" ) );
+            notify_popup_or_headless(
+                "talk_function::scavenging_patrol_return",
+                _( "Through quick thinking the group was able to evade combat!" ) );
         } else {
-            popup( _( "Combat took place in close quarters, focusing on melee skills…" ) );
+            notify_popup_or_headless(
+                "talk_function::scavenging_patrol_return",
+                _( "Combat took place in close quarters, focusing on melee skills…" ) );
             int monsters = rng( 8, 30 );
             if( skill * rng_float( .60, 1.4 ) > .35 * monsters * rng_float( .6, 1.4 ) ) {
-                popup( _( "Through brute force the party smashed through the group of %d"
-                          " undead!" ), monsters );
+                notify_popup_or_headless(
+                    "talk_function::scavenging_patrol_return",
+                    string_format( _( "Through brute force the party smashed through the group of %d"
+                                      " undead!" ), monsters ) );
                 experience += rng( 2, 10 );
             } else {
-                popup( _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
+                notify_popup_or_headless(
+                    "talk_function::scavenging_patrol_return",
+                    _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
                 overmap_buffer.remove_npc( comp->getID() );
                 return false;
             }
@@ -1872,17 +2040,23 @@ bool talk_function::scavenging_patrol_return( npc &p )
 
     int merch_amount = rng( 20, 75 );
     companion_skill_trainer( *comp, "combat", experience * 10_minutes, 10 );
-    popup( _( "%s returns from patrol having earned %d merch and a fair bit of experience…" ),
-           comp->get_name(), merch_amount );
+    notify_popup_or_headless(
+        "talk_function::scavenging_patrol_return",
+        string_format( _( "%s returns from patrol having earned %d merch and a fair bit of experience…" ),
+                       comp->get_name(), merch_amount ) );
     if( one_in( 10 ) ) {
-        popup( _( "%s was impressed with %s's performance and gave you a small bonus (25 merch)" ),
-               p.get_name(), comp->get_name() );
+        notify_popup_or_headless(
+            "talk_function::scavenging_patrol_return",
+            string_format( _( "%s was impressed with %s's performance and gave you a small bonus (25 merch)" ),
+                           p.get_name(), comp->get_name() ) );
         merch_amount += 25;
     }
     if( one_in( 10 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
         p.set_mutation( trait_NPC_MISSION_LEV_1 );
-        popup( _( "%s feels more confident in your abilities and is willing to let you "
-                  "participate in daring raids." ), p.get_name() );
+        notify_popup_or_headless(
+            "talk_function::scavenging_patrol_return",
+            string_format( _( "%s feels more confident in your abilities and is willing to let you "
+                              "participate in daring raids." ), p.get_name() ) );
     }
 
     item merch = item( itype_FMCNote );
@@ -1901,20 +2075,30 @@ bool talk_function::scavenging_raid_return( npc &p )
     }
     int experience = rng( 10, 20 );
     if( one_in( 2 ) ) {
-        popup( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
-                  "undead…" ), comp->get_name() );
+        notify_popup_or_headless(
+            "talk_function::scavenging_raid_return",
+            string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
+                              "undead…" ), comp->get_name() ) );
         int skill = scavenging_combat_skill( *comp, 4, true );
         if( one_in( 6 ) ) {
-            popup( _( "Through quick thinking the group was able to evade combat!" ) );
+            notify_popup_or_headless(
+                "talk_function::scavenging_raid_return",
+                _( "Through quick thinking the group was able to evade combat!" ) );
         } else {
-            popup( _( "Combat took place in close quarters, focusing on melee skills…" ) );
+            notify_popup_or_headless(
+                "talk_function::scavenging_raid_return",
+                _( "Combat took place in close quarters, focusing on melee skills…" ) );
             int monsters = rng( 8, 30 );
             if( skill * rng_float( .60, 1.4 ) > ( .35 * monsters * rng_float( .6, 1.4 ) ) ) {
-                popup( _( "Through brute force the party smashed through the group of %d "
-                          "undead!" ), monsters );
+                notify_popup_or_headless(
+                    "talk_function::scavenging_raid_return",
+                    string_format( _( "Through brute force the party smashed through the group of %d "
+                                      "undead!" ), monsters ) );
                 experience += rng( 2, 10 );
             } else {
-                popup( _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
+                notify_popup_or_headless(
+                    "talk_function::scavenging_raid_return",
+                    _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
                 overmap_buffer.remove_npc( comp->getID() );
                 return false;
             }
@@ -1959,11 +2143,16 @@ bool talk_function::scavenging_raid_return( npc &p )
 
     int merch_amount = rng( 50, 100 );
     companion_skill_trainer( *comp, "combat", experience * 10_minutes, 10 );
-    popup( _( "%s returns from the raid having earned %d merch and a fair bit of experience…" ),
-           comp->get_name(), merch_amount );
+    notify_popup_or_headless(
+        "talk_function::scavenging_raid_return",
+        string_format(
+            _( "%s returns from the raid having earned %d merch and a fair bit of experience…" ),
+            comp->get_name(), merch_amount ) );
     if( one_in( 20 ) ) {
-        popup( _( "%s was impressed with %s's performance and gave you a small bonus (25 merch)" ),
-               p.get_name(), comp->get_name() );
+        notify_popup_or_headless(
+            "talk_function::scavenging_raid_return",
+            string_format( _( "%s was impressed with %s's performance and gave you a small bonus (25 merch)" ),
+                           p.get_name(), comp->get_name() ) );
         merch_amount += 25;
     }
     if( one_in( 2 ) ) {
@@ -1973,7 +2162,9 @@ bool talk_function::scavenging_raid_return( npc &p )
         }
         item result = item_group::item_from( itemlist );
         if( !result.is_null() ) {
-            popup( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() );
+            notify_popup_or_headless(
+                "talk_function::scavenging_raid_return",
+                string_format( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() ) );
             player_character.i_add_or_drop( result );
         }
     }
@@ -2006,20 +2197,30 @@ bool talk_function::hospital_raid_return( npc &p )
     }
     int experience = rng( 20, 40 );
     if( one_in( 2 ) ) {
-        popup( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
-                  "undead…" ), comp->get_name() );
+        notify_popup_or_headless(
+            "talk_function::hospital_raid_return",
+            string_format( _( "While scavenging, %s's party suddenly found itself set upon by a large mob of "
+                              "undead…" ), comp->get_name() ) );
         int skill = scavenging_combat_skill( *comp, 4, true );
         if( one_in( 10 ) ) {
-            popup( _( "Through quick thinking the group was able to evade combat!" ) );
+            notify_popup_or_headless(
+                "talk_function::hospital_raid_return",
+                _( "Through quick thinking the group was able to evade combat!" ) );
         } else {
-            popup( _( "Combat took place in close quarters, focusing on melee skills…" ) );
+            notify_popup_or_headless(
+                "talk_function::hospital_raid_return",
+                _( "Combat took place in close quarters, focusing on melee skills…" ) );
             int monsters = rng( 12, 30 );
             if( skill * rng_float( .60, 1.4 ) > ( .35 * monsters * rng_float( .6, 1.4 ) ) ) {
-                popup( _( "Through brute force the party smashed through the group of %d "
-                          "undead!" ), monsters );
+                notify_popup_or_headless(
+                    "talk_function::hospital_raid_return",
+                    string_format( _( "Through brute force the party smashed through the group of %d "
+                                      "undead!" ), monsters ) );
                 experience += rng( 2, 10 );
             } else {
-                popup( _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
+                notify_popup_or_headless(
+                    "talk_function::hospital_raid_return",
+                    _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
                 overmap_buffer.remove_npc( comp->getID() );
 
                 // Let the player retry if everybody dies
@@ -2061,8 +2262,10 @@ bool talk_function::hospital_raid_return( npc &p )
     }
 
     companion_skill_trainer( *comp, "combat", experience * 10_minutes, 10 );
-    popup( _( "%s returns from the raid having a fair bit of experience…" ),
-           comp->get_name() );
+    notify_popup_or_headless(
+        "talk_function::hospital_raid_return",
+        string_format( _( "%s returns from the raid having a fair bit of experience…" ),
+                       comp->get_name() ) );
 
     if( one_in( 2 ) ) {
         item_group_id itemlist( "npc_misc" );
@@ -2071,7 +2274,9 @@ bool talk_function::hospital_raid_return( npc &p )
         }
         item result = item_group::item_from( itemlist );
         if( !result.is_null() ) {
-            popup( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() );
+            notify_popup_or_headless(
+                "talk_function::hospital_raid_return",
+                string_format( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() ) );
             player_character.i_add_or_drop( result );
         }
     }
@@ -2091,8 +2296,10 @@ bool talk_function::hospital_raid_return( npc &p )
     player_character.set_value( var_DOCTOR_ANESTHETIC_SCAVENGERS_HELPED, "yes" );
     player_character.set_value( var_SCAVENGER_HOSPITAL_RAID, "no" );
 
-    popup( _( "%s returned with some medical equipment that should help the doctor!" ),
-           comp->get_name() );
+    notify_popup_or_headless(
+        "talk_function::hospital_raid_return",
+        string_format( _( "%s returned with some medical equipment that should help the doctor!" ),
+                       comp->get_name() ) );
 
     companion_return( *comp );
     return true;
@@ -2111,13 +2318,18 @@ bool talk_function::labor_return( npc &p )
 
     companion_skill_trainer( *comp, "menial", calendar::turn - comp->companion_mission_time, 1 );
 
-    popup( _( "%s returns from working as a laborer having earned %d merch and a bit of experience…" ),
-           comp->get_name(), merch_amount );
+    notify_popup_or_headless(
+        "talk_function::labor_return",
+        string_format(
+            _( "%s returns from working as a laborer having earned %d merch and a bit of experience…" ),
+            comp->get_name(), merch_amount ) );
     companion_return( *comp );
     if( hours >= 8 && one_in( 8 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
         p.set_mutation( trait_NPC_MISSION_LEV_1 );
-        popup( _( "%s feels more confident in your companions and is willing to let them "
-                  "participate in advanced tasks." ), p.get_name() );
+        notify_popup_or_headless(
+            "talk_function::labor_return",
+            string_format( _( "%s feels more confident in your companions and is willing to let them "
+                              "participate in advanced tasks." ), p.get_name() ) );
     }
 
     item merch = item( itype_FMCNote );
@@ -2145,21 +2357,37 @@ bool talk_function::carpenter_return( npc &p )
         int skill_1 = comp->get_greater_skill_or_knowledge_level( skill_fabrication );
         int skill_2 = comp->get_skill_level( skill_dodge );
         int skill_3 = comp->get_skill_level( skill_survival );
-        popup( _( "While %s was framing a building, one of the walls began to collapse…" ),
-               comp->get_name() );
+        notify_popup_or_headless(
+            "talk_function::carpenter_return",
+            string_format( _( "While %s was framing a building, one of the walls began to collapse…" ),
+                           comp->get_name() ) );
         if( skill_1 > rng( 1, 8 ) ) {
-            popup( _( "In the blink of an eye, %s threw a brace up and averted a disaster." ),
-                   comp->get_name() );
+            notify_popup_or_headless(
+                "talk_function::carpenter_return",
+                string_format( _( "In the blink of an eye, %s threw a brace up and averted a disaster." ),
+                               comp->get_name() ) );
         } else if( skill_2 > rng( 1, 8 ) ) {
-            popup( _( "Darting out a window, %s escaped the collapse." ), comp->get_name() );
+            notify_popup_or_headless(
+                "talk_function::carpenter_return",
+                string_format( _( "Darting out a window, %s escaped the collapse." ), comp->get_name() ) );
         } else if( skill_3 > rng( 1, 8 ) ) {
-            popup( _( "%s didn't make it out in time…" ), comp->get_name() );
-            popup( _( "but %s was rescued from the debris with only minor injuries!" ),
-                   comp->get_name() );
+            notify_popup_or_headless(
+                "talk_function::carpenter_return",
+                string_format( _( "%s didn't make it out in time…" ), comp->get_name() ) );
+            notify_popup_or_headless(
+                "talk_function::carpenter_return",
+                string_format( _( "but %s was rescued from the debris with only minor injuries!" ),
+                               comp->get_name() ) );
         } else {
-            popup( _( "%s didn't make it out in time…" ), comp->get_name() );
-            popup( _( "Everyone who was trapped under the collapsing roof died…" ) );
-            popup( _( "I'm sorry, there is nothing we could do." ) );
+            notify_popup_or_headless(
+                "talk_function::carpenter_return",
+                string_format( _( "%s didn't make it out in time…" ), comp->get_name() ) );
+            notify_popup_or_headless(
+                "talk_function::carpenter_return",
+                _( "Everyone who was trapped under the collapsing roof died…" ) );
+            notify_popup_or_headless(
+                "talk_function::carpenter_return",
+                _( "I'm sorry, there is nothing we could do." ) );
             overmap_buffer.remove_npc( comp->getID() );
             return false;
         }
@@ -2171,8 +2399,10 @@ bool talk_function::carpenter_return( npc &p )
     companion_skill_trainer( *comp, "construction", calendar::turn -
                              comp->companion_mission_time, 2 );
 
-    popup( _( "%s returns from working as a carpenter having earned %d merch and a bit of "
-              "experience…" ), comp->get_name(), merch_amount );
+    notify_popup_or_headless(
+        "talk_function::carpenter_return",
+        string_format( _( "%s returns from working as a carpenter having earned %d merch and a bit of "
+                          "experience…" ), comp->get_name(), merch_amount ) );
 
     item merch = item( itype_FMCNote );
     get_player_character().i_add_or_drop( merch, merch_amount );
@@ -2190,7 +2420,9 @@ bool talk_function::forage_return( npc &p )
     }
 
     if( one_in( 10 ) ) {
-        popup( _( "While foraging, a beast began to stalk %s…" ), comp->get_name() );
+        notify_popup_or_headless(
+            "talk_function::forage_return",
+            string_format( _( "While foraging, a beast began to stalk %s…" ), comp->get_name() ) );
         // the following doxygen aliases do not yet exist. this is marked for future reference
 
         ///\EFFECT_SURVIVAL_NPC affects forage mission results
@@ -2199,31 +2431,50 @@ bool talk_function::forage_return( npc &p )
         int skill_1 = comp->get_skill_level( skill_survival );
         int skill_2 = comp->get_skill_level( skill_dodge );
         if( skill_1 > rng( -2, 8 ) ) {
-            popup( _( "Alerted by a rustle, %s fled to the safety of the outpost!" ), comp->get_name() );
+            notify_popup_or_headless(
+                "talk_function::forage_return",
+                string_format( _( "Alerted by a rustle, %s fled to the safety of the outpost!" ),
+                               comp->get_name() ) );
         } else if( skill_2 > rng( -2, 8 ) ) {
-            popup( _( "As soon as the cougar sprang, %s darted to the safety of the outpost!" ),
-                   comp->get_name() );
+            notify_popup_or_headless(
+                "talk_function::forage_return",
+                string_format( _( "As soon as the cougar sprang, %s darted to the safety of the outpost!" ),
+                               comp->get_name() ) );
         } else {
-            popup( _( "%s was caught unaware and was forced to fight the creature at close "
-                      "range!" ), comp->get_name() );
+            notify_popup_or_headless(
+                "talk_function::forage_return",
+                string_format( _( "%s was caught unaware and was forced to fight the creature at close "
+                                  "range!" ), comp->get_name() ) );
             int skill = scavenging_combat_skill( *comp, 0, false );
             int monsters = rng( 0, 10 );
             if( skill * rng_float( .80, 1.2 ) > monsters * rng_float( .8, 1.2 ) ) {
                 if( one_in( 2 ) ) {
-                    popup( _( "%s was able to scare off the bear after delivering a nasty "
-                              "blow!" ), comp->get_name() );
+                    notify_popup_or_headless(
+                        "talk_function::forage_return",
+                        string_format( _( "%s was able to scare off the bear after delivering a nasty "
+                                          "blow!" ), comp->get_name() ) );
                 } else {
-                    popup( _( "%s beat the cougar into a bloody pulp!" ), comp->get_name() );
+                    notify_popup_or_headless(
+                        "talk_function::forage_return",
+                        string_format( _( "%s beat the cougar into a bloody pulp!" ), comp->get_name() ) );
                 }
             } else {
                 if( one_in( 2 ) ) {
-                    popup( _( "%s was able to hold off the first wolf, but the others that were "
-                              "skulking in the tree line caught up…" ), comp->get_name() );
-                    popup( _( "I'm sorry, there wasn't anything we could do…" ) );
+                    notify_popup_or_headless(
+                        "talk_function::forage_return",
+                        string_format( _( "%s was able to hold off the first wolf, but the others that were "
+                                          "skulking in the tree line caught up…" ), comp->get_name() ) );
+                    notify_popup_or_headless(
+                        "talk_function::forage_return",
+                        _( "I'm sorry, there wasn't anything we could do…" ) );
                 } else {
-                    popup( _( "We… we don't know what exactly happened, but we found %s's gear "
-                              "ripped and bloody…" ), comp->get_name() );
-                    popup( _( "I fear your companion won't be returning." ) );
+                    notify_popup_or_headless(
+                        "talk_function::forage_return",
+                        string_format( _( "We… we don't know what exactly happened, but we found %s's gear "
+                                          "ripped and bloody…" ), comp->get_name() ) );
+                    notify_popup_or_headless(
+                        "talk_function::forage_return",
+                        _( "I fear your companion won't be returning." ) );
                 }
                 overmap_buffer.remove_npc( comp->getID() );
                 return false;
@@ -2238,8 +2489,10 @@ bool talk_function::forage_return( npc &p )
     companion_skill_trainer( *comp, "gathering", calendar::turn -
                              comp->companion_mission_time, 2 );
 
-    popup( _( "%s returns from working as a forager having earned %d merch and a bit of "
-              "experience…" ), comp->get_name(), merch_amount );
+    notify_popup_or_headless(
+        "talk_function::forage_return",
+        string_format( _( "%s returns from working as a forager having earned %d merch and a bit of "
+                          "experience…" ), comp->get_name(), merch_amount ) );
 
     item merch = item( itype_FMCNote );
     player_character.i_add_or_drop( merch, merch_amount );
@@ -2269,13 +2522,17 @@ bool talk_function::forage_return( npc &p )
         }
         item result = item_group::item_from( itemlist );
         if( !result.is_null() ) {
-            popup( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() );
+            notify_popup_or_headless(
+                "talk_function::forage_return",
+                string_format( _( "%s returned with a %s for you!" ), comp->get_name(), result.tname() ) );
             player_character.i_add_or_drop( result );
         }
         if( one_in( 6 ) && !p.has_trait( trait_NPC_MISSION_LEV_1 ) ) {
             p.set_mutation( trait_NPC_MISSION_LEV_1 );
-            popup( _( "%s feels more confident in your companions and is willing to let them "
-                      "participate in advanced tasks." ), p.get_name() );
+            notify_popup_or_headless(
+                "talk_function::forage_return",
+                string_format( _( "%s feels more confident in your companions and is willing to let them "
+                                  "participate in advanced tasks." ), p.get_name() ) );
         }
     }
     companion_return( *comp );
@@ -2364,8 +2621,10 @@ bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
     Character &player_character = get_player_character();
     faction *yours = player_character.get_faction();
     //Find out why your followers don't have your faction...
-    popup( _( "Engagement between %d members of %s %s and %d %s%s!" ), defender.size(),
-           yours->get_name(), def_desc, monsters_fighting.size(), att_desc, adv );
+    notify_popup_or_headless(
+        "talk_function::force_on_force",
+        string_format( _( "Engagement between %d members of %s %s and %d %s%s!" ), defender.size(),
+                       yours->get_name(), def_desc, monsters_fighting.size(), att_desc, adv ) );
     int defense = 0;
     int attack = 0;
     int att_init = 0;
@@ -2391,18 +2650,26 @@ bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
             attack_random( remaining_mon, remaining_def );
             if( defense == 0 || ( remaining_def.size() == 1 && remaining_def[0]->is_dead() ) ) {
                 //Here too...
-                popup( _( "%s forces are destroyed!" ), yours->get_name() );
+                notify_popup_or_headless(
+                    "talk_function::force_on_force",
+                    string_format( _( "%s forces are destroyed!" ), yours->get_name() ) );
             } else {
                 //Again, no faction for your followers
-                popup( _( "%s forces retreat from combat!" ), yours->get_name() );
+                notify_popup_or_headless(
+                    "talk_function::force_on_force",
+                    string_format( _( "%s forces retreat from combat!" ), yours->get_name() ) );
             }
             return false;
         } else if( attack * 3 < defense ) {
             attack_random( remaining_def, remaining_mon );
             if( attack == 0 || ( remaining_mon.size() == 1 && remaining_mon[0]->get_hp() == 0 ) ) {
-                popup( _( "The monsters are destroyed!" ) );
+                notify_popup_or_headless(
+                    "talk_function::force_on_force",
+                    _( "The monsters are destroyed!" ) );
             } else {
-                popup( _( "The monsters disengage!" ) );
+                notify_popup_or_headless(
+                    "talk_function::force_on_force",
+                    _( "The monsters disengage!" ) );
             }
             return true;
         } else {
@@ -2429,9 +2696,11 @@ void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
     } else if( advantage > 0 ) {
         adv = ", defender advantage";
     }
-    popup( _( "Engagement between %d members of %s %s and %d members of %s %s%s!" ),
-           defender.size(), defender[0]->get_faction()->get_name(), def_desc, attacker.size(),
-           attacker[0]->get_faction()->get_name(), att_desc, adv );
+    notify_popup_or_headless(
+        "talk_function::force_on_force",
+        string_format( _( "Engagement between %d members of %s %s and %d members of %s %s%s!" ),
+                       defender.size(), defender[0]->get_faction()->get_name(), def_desc, attacker.size(),
+                       attacker[0]->get_faction()->get_name(), att_desc, adv ) );
     int defense = 0;
     int attack = 0;
     int att_init = 0;
@@ -2456,18 +2725,26 @@ void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
             attack_random( remaining_att, remaining_def );
             if( defense == 0 || ( remaining_def.size() == 1 &&
                                   remaining_def[0]->get_part_hp_cur( bodypart_id( "torso" ) ) == 0 ) ) {
-                popup( _( "%s forces are destroyed!" ), defender[0]->get_faction()->get_name() );
+                notify_popup_or_headless(
+                    "talk_function::force_on_force",
+                    string_format( _( "%s forces are destroyed!" ), defender[0]->get_faction()->get_name() ) );
             } else {
-                popup( _( "%s forces retreat from combat!" ), defender[0]->get_faction()->get_name() );
+                notify_popup_or_headless(
+                    "talk_function::force_on_force",
+                    string_format( _( "%s forces retreat from combat!" ), defender[0]->get_faction()->get_name() ) );
             }
             return;
         } else if( attack * 3 < defense ) {
             attack_random( remaining_def, remaining_att );
             if( attack == 0 || ( remaining_att.size() == 1 &&
                                  remaining_att[0]->get_part_hp_cur( bodypart_id( "torso" ) ) == 0 ) ) {
-                popup( _( "%s forces are destroyed!" ), attacker[0]->get_faction()->get_name() );
+                notify_popup_or_headless(
+                    "talk_function::force_on_force",
+                    string_format( _( "%s forces are destroyed!" ), attacker[0]->get_faction()->get_name() ) );
             } else {
-                popup( _( "%s forces retreat from combat!" ), attacker[0]->get_faction()->get_name() );
+                notify_popup_or_headless(
+                    "talk_function::force_on_force",
+                    string_format( _( "%s forces retreat from combat!" ), attacker[0]->get_faction()->get_name() ) );
             }
             return;
         } else {
@@ -2710,7 +2987,9 @@ npc_ptr talk_function::companion_choose( const std::map<skill_id, int> &required
     }
     if( available.empty() ) {
         if( !silent_failure ) {
-            popup( _( "You don't have any companions to send out…" ) );
+            notify_popup_or_headless(
+                "talk_function::companion_choose",
+                _( "You don't have any companions to send out…" ) );
         }
         return nullptr;
     }
@@ -2776,10 +3055,12 @@ npc_ptr talk_function::companion_choose( const std::map<skill_id, int> &required
         npc_menu.push_back( npc_entry );
         x++;
     }
-    const size_t npc_choice = uilist( menu_header, npc_menu );
-    if( npc_choice >= available.size() ) {
+    const int npc_choice = choose_uilist_entries_or_headless(
+                               "talk_function::companion_choose", menu_header, npc_menu );
+    if( npc_choice < 0 || static_cast<size_t>( npc_choice ) >= available.size() ) {
         if( !silent_failure ) {
-            popup( _( "You choose to send no one…" ), npc_choice );
+            notify_popup_or_headless(
+                "talk_function::companion_choose", _( "You choose to send no one…" ) );
         }
         return nullptr;
     }
@@ -2833,7 +3114,9 @@ npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
 npc_ptr talk_function::companion_choose_return( comp_list &npc_list )
 {
     if( npc_list.empty() ) {
-        popup( _( "You don't have any companions ready to return…" ) );
+        notify_popup_or_headless(
+            "talk_function::companion_choose_return",
+            _( "You don't have any companions ready to return…" ) );
         return nullptr;
     }
 
@@ -2846,11 +3129,14 @@ npc_ptr talk_function::companion_choose_return( comp_list &npc_list )
     for( auto &elem : npc_list ) {
         npcs.push_back( elem->get_name() );
     }
-    const size_t npc_choice = uilist( _( "Who should return?" ), npcs );
-    if( npc_choice < npc_list.size() ) {
+    const int npc_choice = choose_string_list_or_headless(
+                               "talk_function::companion_choose_return",
+                               _( "Who should return?" ), npcs );
+    if( npc_choice >= 0 && static_cast<size_t>( npc_choice ) < npc_list.size() ) {
         return npc_list[npc_choice];
     }
-    popup( _( "No one returns to your party…" ) );
+    notify_popup_or_headless(
+        "talk_function::companion_choose_return", _( "No one returns to your party…" ) );
     return nullptr;
 }
 

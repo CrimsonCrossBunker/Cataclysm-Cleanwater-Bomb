@@ -9,6 +9,7 @@
 #include <string>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "avatar.h"
 #include "calendar.h"
@@ -17,6 +18,7 @@
 #include "color.h"
 #include "computer.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
@@ -209,30 +211,64 @@ void computer_session::use()
 
     // Main computer loop
     int sel = 0;
+    int headless_iters = 0;
     while( true ) {
         size_t options_size = comp.options.size();
-
-        uilist computer_menu;
-        computer_menu.text = string_format( _( "%s - Root Menu" ), comp.name );
-        computer_menu.selected = sel;
-        computer_menu.fselected = sel;
-
-        for( size_t i = 0; i < options_size; i++ ) {
-            bool activatable = can_activate( comp.options[i].action );
-            std::string action_name = comp.options[i].name;
-            if( !activatable ) {
-                action_name = string_format( _( "%s (UNAVAILABLE)" ), action_name );
+        int menu_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( headless_iters++ >= 64 ) {
+                break;
             }
-            computer_menu.addentry( i, activatable, MENU_AUTOASSIGN, action_name );
-        }
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( options_size );
+            for( size_t i = 0; i < options_size; i++ ) {
+                const bool activatable = can_activate( comp.options[i].action );
+                std::string action_name = comp.options[i].name;
+                if( !activatable ) {
+                    action_name = string_format( _( "%s (UNAVAILABLE)" ), action_name );
+                }
+                options.push_back( {
+                    static_cast<int>( i ),
+                    std::to_string( i ),
+                    action_name,
+                    activatable
+                } );
+            }
+            const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                                  "computer_session::use",
+                                                  string_format( _( "%s - Root Menu" ), comp.name ),
+                                                  options,
+                                                  true );
+            if( !chosen.has_value() || *chosen < 0 ||
+                static_cast<size_t>( *chosen ) >= options.size() ||
+                !options[static_cast<size_t>( *chosen )].enabled ) {
+                break;
+            }
+            menu_ret = *chosen;
+        } else {
+            uilist computer_menu;
+            computer_menu.text = string_format( _( "%s - Root Menu" ), comp.name );
+            computer_menu.selected = sel;
+            computer_menu.fselected = sel;
 
-        ui_manager::redraw();
-        computer_menu.query();
-        if( computer_menu.ret < 0 || static_cast<size_t>( computer_menu.ret ) >= comp.options.size() ) {
+            for( size_t i = 0; i < options_size; i++ ) {
+                bool activatable = can_activate( comp.options[i].action );
+                std::string action_name = comp.options[i].name;
+                if( !activatable ) {
+                    action_name = string_format( _( "%s (UNAVAILABLE)" ), action_name );
+                }
+                computer_menu.addentry( i, activatable, MENU_AUTOASSIGN, action_name );
+            }
+
+            ui_manager::redraw();
+            computer_menu.query();
+            menu_ret = computer_menu.ret;
+        }
+        if( menu_ret < 0 || static_cast<size_t>( menu_ret ) >= comp.options.size() ) {
             break;
         }
 
-        sel = computer_menu.ret;
+        sel = menu_ret;
         computer_option current = comp.options[sel];
         reset_terminal();
         // Once you trip the security, you have to roll every time you want to do something
@@ -298,7 +334,7 @@ static item *pick_estorage( units::ememory can_hold_ememory )
     };
 
     item_location loc = game_menus::inv::titled_filter_menu( filter, get_avatar(),
-                        _( "Choose device:" ) );
+        _( "Choose device:" ) );
     if( loc ) {
         return &*loc;
     }
@@ -725,7 +761,10 @@ void computer_session::action_map_subway()
 void computer_session::action_miss_disarm()
 {
     // TODO: stop the nuke from creating radioactive clouds.
-    if( query_yn( _( "Disarm missile." ) ) ) {
+    const std::string prompt_msg = _( "Disarm missile." );
+    const std::optional<bool> headless_ans = ccb::core::try_headless_confirm_yn(
+            "computer_session::action_miss_disarm", prompt_msg );
+    if( headless_ans ? *headless_ans : query_yn( "%s", prompt_msg ) ) {
         get_event_bus().send<event_type::disarms_nuke>();
         add_msg( m_info, _( "Nuclear missile disarmed!" ) );
         //disable missile.
@@ -749,7 +788,10 @@ void computer_session::action_miss_launch()
         return;
     }
 
-    if( query_yn( _( "Confirm nuclear missile launch." ) ) ) {
+    const std::string confirm_msg = _( "Confirm nuclear missile launch." );
+    const std::optional<bool> headless_ans = ccb::core::try_headless_confirm_yn(
+            "computer_session::action_miss_launch", confirm_msg );
+    if( headless_ans ? *headless_ans : query_yn( "%s", confirm_msg ) ) {
         add_msg( m_info, _( "Nuclear missile launched!" ) );
         //Remove the option to fire another missile.
         comp.options.clear();
@@ -827,57 +869,106 @@ void computer_session::action_list_bionics()
 
 void computer_session::action_list_mutations()
 {
-    uilist ssmenu;
     std::vector<std::pair<std::string, mutation_category_id>> mutation_categories_list;
     mutation_categories_list.reserve( mutations_category.size() );
     for( const std::pair<const mutation_category_id, std::vector<trait_id> > &mut_cat :
          mutations_category ) {
         mutation_categories_list.emplace_back( mut_cat.first.c_str(), mut_cat.first );
     }
-    ssmenu.text = _( "Choose mutation category" );
+    const std::string ss_title = _( "Choose mutation category" );
     std::sort( mutation_categories_list.begin(), mutation_categories_list.end(), localized_compare );
-    int menu_ind = 0;
-    for( const std::pair<std::string, mutation_category_id> &mut_cat : mutation_categories_list ) {
-        ssmenu.addentry( menu_ind, true, MENU_AUTOASSIGN, mut_cat.first );
-        ++menu_ind;
+    int ss_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( mutation_categories_list.size() );
+        int menu_ind = 0;
+        for( const std::pair<std::string, mutation_category_id> &mut_cat : mutation_categories_list ) {
+            options.push_back( { menu_ind, std::to_string( menu_ind ), mut_cat.first, true } );
+            ++menu_ind;
+        }
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "computer_session::action_list_mutations_cat", ss_title, options, true );
+        if( chosen.has_value() && *chosen >= 0 &&
+            static_cast<size_t>( *chosen ) < mutation_categories_list.size() ) {
+            ss_ret = *chosen;
+        }
+    } else {
+        uilist ssmenu;
+        ssmenu.text = ss_title;
+        int menu_ind = 0;
+        for( const std::pair<std::string, mutation_category_id> &mut_cat : mutation_categories_list ) {
+            ssmenu.addentry( menu_ind, true, MENU_AUTOASSIGN, mut_cat.first );
+            ++menu_ind;
+        }
+        ssmenu.query();
+        ss_ret = ssmenu.ret;
     }
-    ssmenu.query();
 
-    if( ssmenu.ret >= 0 && ssmenu.ret < static_cast< int >( mutation_categories_list.size() ) ) {
+    if( ss_ret >= 0 && ss_ret < static_cast< int >( mutation_categories_list.size() ) ) {
         const mutation_category_trait &category = mutation_category_trait::get_category(
-                    mutation_categories_list[ssmenu.ret].second );
+                mutation_categories_list[ss_ret].second );
         const std::vector<trait_id> category_mutations = mutations_category[category.id];
 
-        uilist wmenu;
+        auto display_mutation_info = [&]( const int idx ) {
+            const mutation_branch &mdata = category_mutations[idx].obj();
+            reset_terminal();
+            print_text( _( "Description: %s" ), colorize( mdata.desc(), c_white ) );
 
-        for( const trait_id &traits_iter : category_mutations ) {
-            wmenu.addentry( -1, true, -2, traits_iter.obj().name() );
-        }
-
-        do {
-            wmenu.query();
-
-            if( wmenu.ret >= 0 && wmenu.ret < static_cast< int >( category_mutations.size() ) ) {
-                const mutation_branch &mdata = category_mutations[wmenu.ret].obj();
-                reset_terminal();
-                print_text( _( "Description: %s" ), colorize( mdata.desc(), c_white ) );
-
-                if( !mdata.replacements.empty() ) {
-                    print_indented_line( 1, width - 2, _( "Changes to:" ) );
-                    for( const trait_id &replacement : mdata.replacements ) {
-                        print_indented_line( 1, width - 2, _( "%s" ), colorize( replacement->name(), c_white ) );
-                    }
-                    print_newline();
+            if( !mdata.replacements.empty() ) {
+                print_indented_line( 1, width - 2, _( "Changes to:" ) );
+                for( const trait_id &replacement : mdata.replacements ) {
+                    print_indented_line( 1, width - 2, _( "%s" ), colorize( replacement->name(), c_white ) );
                 }
+                print_newline();
+            }
 
-                if( !mdata.cancels.empty() ) {
-                    print_indented_line( 1, width - 2, _( "Cancels:" ) );
-                    for( const trait_id &cancel : mdata.cancels ) {
-                        print_indented_line( 1, width - 2, _( "%s" ), colorize( cancel->name(), c_white ) );
-                    }
+            if( !mdata.cancels.empty() ) {
+                print_indented_line( 1, width - 2, _( "Cancels:" ) );
+                for( const trait_id &cancel : mdata.cancels ) {
+                    print_indented_line( 1, width - 2, _( "%s" ), colorize( cancel->name(), c_white ) );
                 }
             }
-        } while( wmenu.ret >= 0 );
+        };
+
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( category_mutations.size() );
+            for( size_t i = 0; i < category_mutations.size(); ++i ) {
+                options.push_back( {
+                    static_cast<int>( i ),
+                    std::to_string( i ),
+                    category_mutations[i].obj().name(),
+                    true
+                } );
+            }
+            int headless_iters = 0;
+            while( headless_iters++ < 32 ) {
+                const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                                      "computer_session::action_list_mutations_item",
+                                                      category.id.str(),
+                                                      options,
+                                                      true );
+                if( !chosen.has_value() || *chosen < 0 ||
+                    static_cast<size_t>( *chosen ) >= category_mutations.size() ) {
+                    break;
+                }
+                display_mutation_info( *chosen );
+            }
+        } else {
+            uilist wmenu;
+
+            for( const trait_id &traits_iter : category_mutations ) {
+                wmenu.addentry( -1, true, -2, traits_iter.obj().name() );
+            }
+
+            do {
+                wmenu.query();
+
+                if( wmenu.ret >= 0 && wmenu.ret < static_cast< int >( category_mutations.size() ) ) {
+                    display_mutation_info( wmenu.ret );
+                }
+            } while( wmenu.ret >= 0 );
+        }
     }
 }
 
@@ -1289,7 +1380,7 @@ void computer_session::action_irradiator()
                         here.adjust_radiation( dest, rng( 50, 500 ) );
                         for( const tripoint_bub_ms &radorigin : here.points_in_radius( dest, 5 ) ) {
                             here.adjust_radiation( radorigin, rng( 50, 500 ) / ( rl_dist( radorigin,
-                                                   dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
+                                    dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
                         }
                         if( here.pl_sees( dest, 10 ) ) {
                             player_character.irradiate( rng_float( 50, 250 ) / rl_dist( player_character.pos_bub(), dest ) );
@@ -1305,7 +1396,7 @@ void computer_session::action_irradiator()
                     here.adjust_radiation( dest, rng( 20, 50 ) );
                     for( const tripoint_bub_ms &radorigin : here.points_in_radius( dest, 5 ) ) {
                         here.adjust_radiation( radorigin, rng( 20, 50 ) / ( rl_dist( radorigin,
-                                               dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
+                                dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
                     }
                     // if unshielded, rad source irradiates player directly, reduced by distance to source
                     if( here.pl_sees( dest, 10 ) ) {
@@ -1442,7 +1533,10 @@ void computer_session::action_shutters()
 void computer_session::action_extract_rad_source()
 {
     Character &player_character = get_player_character();
-    if( query_yn( _( "Operation irreversible.  Extract radioactive material?" ) ) ) {
+    const std::string prompt_msg = _( "Operation irreversible.  Extract radioactive material?" );
+    const std::optional<bool> headless_ans = ccb::core::try_headless_confirm_yn(
+            "computer_session::action_extract_rad_source", prompt_msg );
+    if( headless_ans ? *headless_ans : query_yn( "%s", prompt_msg ) ) {
         player_character.mod_moves( -to_moves<int>( 3_seconds ) );
         tripoint_bub_ms platform;
         bool p_exists = false;
@@ -1724,12 +1818,19 @@ bool computer_session::query_bool( const std::string &text, Args &&... args )
 template<typename ...Args>
 bool computer_session::query_any( const std::string &text, Args &&... args )
 {
-    print_indented_line( 0, width, text, std::forward<Args>( args )... );
+    const std::string msg = string_format( text, std::forward<Args>( args )... );
+    print_indented_line( 0, width, "%s", msg );
+    if( ccb::core::try_headless_notify_popup( "computer_session::query_any", msg ) ) {
+        return true;
+    }
     return query_any();
 }
 
 bool computer_session::query_any()
 {
+    if( ccb::core::try_headless_notify_popup( "computer_session::query_any", "" ) ) {
+        return true;
+    }
     ui_manager::redraw();
     inp_mngr.wait_for_any_key();
     return true;
@@ -1739,6 +1840,31 @@ template<typename ...Args>
 computer_session::ynq computer_session::query_ynq( const std::string &text, Args &&... args )
 {
     const std::string formatted_text = string_format( text, std::forward<Args>( args )... );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        ccb::core::ui_prompt_call call;
+        call.kind = ccb::core::ui_prompt_kind::confirm_ynq;
+        call.source = "computer_session::query_ynq";
+        call.message = formatted_text;
+        call.allow_cancel = true;
+        call.options = {
+            { 0, "YES", _( "Yes" ), true },
+            { 1, "NO", _( "No" ), true },
+            { 2, "QUIT", _( "Quit" ), true }
+        };
+        const ccb::core::ui_prompt_decision dec = ccb::core::dispatch_ui_prompt( call );
+        if( dec.handled ) {
+            if( dec.cancelled || dec.selected_id == "QUIT" || dec.selected_retval == 2 ) {
+                return ynq::quit;
+            }
+            if( dec.selected_id == "NO" || dec.selected_retval == 1 ) {
+                return ynq::no;
+            }
+            if( dec.accepted || dec.selected_id == "YES" || dec.selected_retval == 0 ) {
+                return ynq::yes;
+            }
+            return ynq::quit;
+        }
+    }
     const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
     const auto &allow_key = force_uc ? input_context::disallow_lower_case_or_non_modified_letters
                             : input_context::allow_all_keys;

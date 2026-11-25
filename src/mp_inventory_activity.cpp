@@ -64,6 +64,7 @@
 #include "craft_command.h"
 #include "crafting.h"
 #include "construction.h"
+#include "core/ui_prompt_hook.h"
 #include "dialogue.h"
 #include "dialogue_win.h"
 #include "input_context.h"
@@ -534,7 +535,7 @@ struct owned_dialogue_session {
                 return false;
             }
             auto &trade = modal.emplace<npc_trade_session>( who, *provider, here, id,
-                          std::move( *trade_request ) );
+                std::move( *trade_request ) );
             if( !trade.belongs_to( who, *provider, here ) || !participants_alive() ) {
                 modal.emplace<std::monostate>();
                 return false;
@@ -946,7 +947,7 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
     }
     if( kind == "construction" ) {
         const auto selected = construction_selection::from_selection( who,
-                              request.get_object( "selection" ) );
+            request.get_object( "selection" ) );
         return selected && selected->start( who, true );
     }
     tripoint_abs_ms position;
@@ -1136,7 +1137,7 @@ bool start_read( Character &who, map &here, const JsonObject &request )
         learner_id = selected;
     }
     player_activity activity( read_activity_actor( who.time_to_read( *book, *reader ), book,
-                              ereader, continuous, learner_id ) );
+            ereader, continuous, learner_id ) );
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
     return lifetime && owns_inventory_activity( who );
@@ -1358,8 +1359,8 @@ bool start_item_use( Character &who, map &here, const JsonObject &request,
     }
     const character_action_guard lifetime( who );
     const bool used = execute_owned_item_activation( who, source, method, target,
-                      request.get_bool( "allow_theft", false ),
-                      request.get_bool( "allow_wet", false ), choices );
+        request.get_bool( "allow_theft", false ),
+        request.get_bool( "allow_wet", false ), choices );
     if( used && choices.cable_link ) {
         state.refresh_observers = true;
         const auto &link = *choices.cable_link;
@@ -1781,7 +1782,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
         const auto *pulp = dynamic_cast<const pulp_activity_actor *>( who.activity.actor.get() );
         const auto *safe = dynamic_cast<const safecracking_activity_actor *>( who.activity.actor.get() );
         const std::optional<tripoint_abs_ms> work = bash ? bash->work_location() :
-                pulp ? pulp->work_location() : safe ? safe->work_location() : std::nullopt;
+            pulp ? pulp->work_location() : safe ? safe->work_location() : std::nullopt;
         if( work ) {
             state.refresh_observers = true;
             state.changed_tiles.push_back( *work );
@@ -1886,7 +1887,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                      } ) {
                     if( *source ) {
                         const item_location value = ::resolve_item_source( who, here, **source,
-                                                    pickup_range );
+                            pickup_range );
                         if( value ) {
                             state.changed_tiles.push_back( value.pos_abs() );
                         }
@@ -1894,7 +1895,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                 }
                 if( command.sap_destination && command.container ) {
                     const item_location source = ::resolve_item_source( who, here, *command.container,
-                                                 pickup_range );
+                        pickup_range );
                     liquid_dest_opt destination;
                     std::optional<int> tank;
                     if( source && resolve_liquid_destination( who, *command.sap_destination, *source,
@@ -1902,7 +1903,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                         const tripoint_abs_ms target = destination.dest_opt == LD_ITEM ?
                                                        destination.item_loc.pos_abs() :
                                                        here.get_abs( destination.dest_opt == LD_VEH ?
-                                                               destination.veh->bub_part_pos( here, *tank ) : destination.pos );
+                                                           destination.veh->bub_part_pos( here, *tank ) : destination.pos );
                         if( here.inbounds( target ) ) {
                             state.changed_tiles.push_back( target );
                         }
@@ -2072,7 +2073,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                 request.read( "furniture", choice, true );
                 if( !who.activity && who.get_moves() > 0 ) {
                     state.refresh_observers = take_down_deployed_furniture( who, here, choice,
-                                              &state.changed_tiles );
+                        &state.changed_tiles );
                 }
             } else if( kind == "terrain_examine" ) {
                 terrain_examine_selection choice;
@@ -2707,7 +2708,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                              ( state.tracks_crafting &&
                                ( !craft ||
                                  craft->waiting_for() == "repeat" || ( craft->target() &&
-                                         craft->target()->get_craft_results().stage >= craft_completion_stage::byproducts ) ) );
+                                     craft->target()->get_craft_results().stage >= craft_completion_stage::byproducts ) ) );
         who.store_practice_state( out, learned );
         out.member( "missions" );
         write_mission_view( out, who );
@@ -3410,9 +3411,18 @@ void client_resume_craft( const item_location &source )
     std::optional<item_disposition> disposition;
     item_source weapon;
     if( !who.is_wielding( *source ) ) {
-        if( !who.can_wield( *source ).success() ||
-            ( who.is_armed() && !who.query_yn( _( "Wield the %s and start working?" ), source->tname() ) ) ) {
+        if( !who.can_wield( *source ).success() ) {
             return;
+        }
+        if( who.is_armed() ) {
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "mp_inventory_activity::resume_craft_wield",
+                                                string_format( _( "Wield the %s and start working?" ), source->tname() ) );
+            const bool proceed = ans ? *ans : who.query_yn( _( "Wield the %s and start working?" ),
+                source->tname() );
+            if( !proceed ) {
+                return;
+            }
         }
         if( who.has_wield_conflicts( *source ) ) {
             weapon = capture_item_source( who, who.get_wielded_item() );
@@ -3487,18 +3497,38 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         if( methods.size() == 1 ) {
             method = methods.begin()->first;
         } else {
-            uilist menu;
-            menu.text = string_format( _( "What to do with your %s?" ), source->tname() );
-            for( const auto &entry : methods ) {
-                const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
-                menu.addentry_desc( MENU_AUTOASSIGN, available.success(), MENU_AUTOASSIGN,
-                                    entry.second.get_name(), available.str() );
+            const std::string title = string_format( _( "What to do with your %s?" ), source->tname() );
+            int chosen_ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( methods.size() );
+                int idx = 0;
+                for( const auto &entry : methods ) {
+                    const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
+                    options.push_back( { idx++, entry.first, entry.second.get_name(), available.success() } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "mp_inventory_activity::activate_item_method", title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < options.size() &&
+                        options[static_cast<size_t>( *chosen )].enabled ) {
+                        chosen_ret = *chosen;
+                    }
+                }
+            } else {
+                uilist menu;
+                menu.text = title;
+                for( const auto &entry : methods ) {
+                    const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
+                    menu.addentry_desc( MENU_AUTOASSIGN, available.success(), MENU_AUTOASSIGN,
+                                        entry.second.get_name(), available.str() );
+                }
+                menu.query();
+                chosen_ret = menu.ret;
             }
-            menu.query();
-            if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= methods.size() ) {
+            if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= methods.size() ) {
                 return true;
             }
-            method = std::next( methods.begin(), menu.ret )->first;
+            method = std::next( methods.begin(), chosen_ret )->first;
         }
     }
     if( kind == "item_use" && method == "SIPHON" && source->get_use( method ) ) {
@@ -3513,9 +3543,14 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         return true;
     }
     const bool wet = source->wetness && source->has_flag( flag_WATER_BREAK_ACTIVE );
-    if( wet &&
-        !who.query_yn( _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) ) {
-        return true;
+    if( wet ) {
+        const std::string wet_msg =
+            _( "This item is still wet and it will break if you turn it on.  Proceed?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::activate_wet_item", wet_msg );
+        if( !( ans ? *ans : who.query_yn( wet_msg ) ) ) {
+            return true;
+        }
     }
     item_activation_choices choices = selected_choices ? *selected_choices : item_activation_choices{};
     if( selected_choices && !valid_item_activation_choices( *source, method, choices ) ) {
@@ -3570,7 +3605,9 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( action == adjacent_tool_action::tree ) {
         const std::string warning = g->local_faction_action_warning( who );
         if( !warning.empty() ) {
-            if( !who.query_yn( warning ) ) {
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "mp_inventory_activity::activate_tree_warning", warning );
+            if( !( ans ? *ans : who.query_yn( warning ) ) ) {
                 return true;
             }
             allow_theft = true;
@@ -3983,9 +4020,15 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         return actor && context && vehicle_ref && who.pos_abs() == selection.origin;
     };
     if( target.has_owner() && !target.is_owned_by( who ) ) {
-        if( !who.query_yn(
-                _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                target.get_owner_name() ) || !current() ) {
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::vehicle_work_theft",
+                                            string_format(
+                                                _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                                target.get_owner_name() ) );
+        const bool proceed = ans ? *ans : who.query_yn(
+                                 _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                 target.get_owner_name() );
+        if( !proceed || !current() ) {
             return;
         }
         selection.allow_theft = true;
@@ -3999,25 +4042,47 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
 
     if( action == VEHICLE_INSTALL ) {
         if( info.variants.size() > 1 ) {
-            uilist menu;
-            menu.text = _( "Choose cosmetic variant:" );
             std::vector<std::string> choices;
+            std::vector<ccb::core::ui_prompt_option> options;
+            choices.reserve( info.variants.size() );
+            options.reserve( info.variants.size() );
             for( const auto &[id, variant] : info.variants ) {
-                menu.addentry( static_cast<int>( choices.size() ), true, MENU_AUTOASSIGN, variant.get_label() );
+                const int idx = static_cast<int>( choices.size() );
+                options.push_back( { idx, id, variant.get_label(), true } );
                 choices.push_back( id );
             }
-            menu.query();
+            const std::string title = _( "Choose cosmetic variant:" );
+            int chosen_ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "mp_inventory_activity::vehicle_part_variant", title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < choices.size() ) {
+                        chosen_ret = *chosen;
+                    }
+                }
+            } else {
+                uilist menu;
+                menu.text = title;
+                for( size_t i = 0; i < options.size(); ++i ) {
+                    menu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, options[i].label );
+                }
+                menu.query();
+                chosen_ret = menu.ret;
+            }
             if( !current() ) {
                 return;
             }
-            if( menu.ret >= 0 && static_cast<size_t>( menu.ret ) < choices.size() ) {
-                selection.variant = choices[menu.ret];
+            if( chosen_ret >= 0 && static_cast<size_t>( chosen_ret ) < choices.size() ) {
+                selection.variant = choices[chosen_ret];
             }
         }
         if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
             info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                return;
+            }
             selection.direction = units::to_degrees( query_vehicle_part_direction(
-                                      here, here.get_bub( selection.position ), info, target.face.dir() ) );
+                    here, here.get_bub( selection.position ), info, target.face.dir() ) );
         }
     }
     if( !current() ) {
@@ -4053,16 +4118,28 @@ void client_start_smash( const tripoint_bub_ms &position )
     const std::string warning = pulping ? std::string() : g->local_faction_action_warning( who );
     const std::string owner = !pulping && at && at->vehicle().has_owner() &&
                               !at->vehicle().is_owned_by( who ) ? at->vehicle().get_owner_name() : std::string();
-    if( !warning.empty() && !who.query_yn( warning ) ) {
-        return;
+    if( !warning.empty() ) {
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::smash_faction_warning", warning );
+        if( !( ans ? *ans : who.query_yn( warning ) ) ) {
+            return;
+        }
     }
     if( !actor || !context || who.pos_abs() != origin ) {
         return;
     }
-    if( !owner.empty() && !who.query_yn(
-            _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-            owner ) ) {
-        return;
+    if( !owner.empty() ) {
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::smash_vehicle_owner",
+                                            string_format(
+                                                _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                                owner ) );
+        const bool proceed = ans ? *ans : who.query_yn(
+                                 _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                 owner );
+        if( !proceed ) {
+            return;
+        }
     }
     if( !actor || !context || who.pos_abs() != origin ) {
         return;
@@ -4197,6 +4274,9 @@ void client_query_vehicle_control()
     }
     if( !target ) {
         add_msg( _( "No vehicle here to control." ) );
+        return;
+    }
+    if( ccb::core::has_active_ui_prompt_hook() ) {
         return;
     }
     const auto selection = query_owned_vehicle_menu( who, here, *target, position );
@@ -4390,6 +4470,23 @@ bool client_dialogue_special_action( uint64_t session_id, uint64_t response_revi
     return view.pending_request != 0;
 }
 
+static bool confirm_dialogue_option_risk( const dialogue_view_option &option )
+{
+    if( option.confirm_hostile ) {
+        const std::string msg = _( "You may be attacked!  Proceed?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::dialogue_confirm_hostile", msg );
+        return ans ? *ans : query_yn( msg );
+    }
+    if( option.confirm_helpless ) {
+        const std::string msg = _( "You'll be helpless!  Proceed?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::dialogue_confirm_helpless", msg );
+        return ans ? *ans : query_yn( msg );
+    }
+    return true;
+}
+
 static void query_client_dialogue_prompt( dialogue_window &d_win,
         const dialogue_view_prompt &prompt )
 {
@@ -4397,6 +4494,34 @@ static void query_client_dialogue_prompt( dialogue_window &d_win,
         inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
         view.cancel_requested = true;
         send_inventory_activity( "cancel" );
+        return;
+    }
+
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( prompt.options.size() );
+        for( std::size_t i = 0; i < prompt.options.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                std::to_string( i ),
+                prompt.options[i].text,
+                prompt.options[i].selectable
+            } );
+        }
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "mp_inventory_activity::dialogue_prompt",
+                                              prompt.speaker_name, options, true );
+        if( !chosen || *chosen < 0 ||
+            static_cast<std::size_t>( *chosen ) >= prompt.options.size() ||
+            !prompt.options[static_cast<std::size_t>( *chosen )].selectable ||
+            !confirm_dialogue_option_risk( prompt.options[static_cast<std::size_t>( *chosen )] ) ) {
+            inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
+            view.cancel_requested = true;
+            send_inventory_activity( "cancel" );
+            return;
+        }
+        client_choose_dialogue_response( prompt.session_id, prompt.response_revision,
+                                         static_cast<std::size_t>( *chosen ) );
         return;
     }
 
@@ -4505,12 +4630,7 @@ static void query_client_dialogue_prompt( dialogue_window &d_win,
             }
         } while( response_ind >= response_hotkeys.size() ||
                  ( action != "ANY_INPUT" && action != "QUIT" && action != "CONFIRM" ) );
-        okay = true;
-        if( prompt.options[response_ind].confirm_hostile ) {
-            okay = query_yn( _( "You may be attacked!  Proceed?" ) );
-        } else if( prompt.options[response_ind].confirm_helpless ) {
-            okay = query_yn( _( "You'll be helpless!  Proceed?" ) );
-        }
+        okay = confirm_dialogue_option_risk( prompt.options[response_ind] );
     } while( !okay );
 
     client_choose_dialogue_response( prompt.session_id, prompt.response_revision, response_ind );
@@ -4665,7 +4785,7 @@ void client_update_inventory_activity_view()
                 add_msg( m_bad, _( "You don't know any spells to cast." ) );
             } else if( recast && !who.magic->knows_spell( who.magic->last_spell ) ) {
                 add_msg( m_info, _( "Cast a spell first" ) );
-            } else {
+            } else if( recast || !ccb::core::has_active_ui_prompt_hook() ) {
                 const spell_id selected = recast ? who.magic->last_spell : who.magic->select_spell( who ).id();
                 if( selected.is_valid() && who.magic->knows_spell( selected ) ) {
                     who.magic->last_spell = selected;
@@ -4674,6 +4794,9 @@ void client_update_inventory_activity_view()
             }
         }
         if( zone_editor ) {
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                return;
+            }
             if( zone_action_menu ) {
                 zone_manager_ui::display_zone_actions( zone_editor );
             } else {
@@ -4715,7 +4838,10 @@ void client_update_inventory_activity_view()
             }
         };
         if( prompt->trade ) {
-            if( const auto choice = choose_npc_trade( *prompt->trade ) ) {
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                view.cancel_requested = true;
+                send_inventory_activity( "cancel" );
+            } else if( const auto choice = choose_npc_trade( *prompt->trade ) ) {
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_trade", *choice );
                 } );
@@ -4742,7 +4868,10 @@ void client_update_inventory_activity_view()
             } );
         } else if( const auto &offer = prompt->item_offer ) {
             if( !offer->replacement_question.empty() ) {
-                const bool replace = query_yn( offer->replacement_question );
+                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "mp_inventory_activity::npc_item_offer_replace",
+                                                    offer->replacement_question );
+                const bool replace = ans ? *ans : query_yn( offer->replacement_question );
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_item_offer" );
                     out.start_object();
@@ -4752,7 +4881,9 @@ void client_update_inventory_activity_view()
                 } );
             } else {
                 avatar &who = get_avatar();
-                const item_location item = game_menus::inv::titled_menu(
+                const item_location item = ccb::core::has_active_ui_prompt_hook() ?
+                                           item_location() :
+                                           game_menus::inv::titled_menu(
                                                who, _( "Offer what?" ), _( "You have no items to offer." ) );
                 const item_source source = item ? capture_item_source( who, item ) : item_source{};
                 send_choice( [&]( JsonOut & out ) {
@@ -4774,9 +4905,12 @@ void client_update_inventory_activity_view()
                get_avatar().get_moves() > 0 ) {
         const std::string activity = view.activity;
         const std::string prompt = view.smash_prompt;
-        const bool accepted = query_yn( prompt == "long_pulp" ?
+        const std::string prompt_text = prompt == "long_pulp" ?
                                         _( "Pulping one or more corpses in this pile would take too much time.  Continue?" ) :
-                                        _( "Keep smashing until destroyed?" ) );
+                                        _( "Keep smashing until destroyed?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::smash_prompt", prompt_text );
+        const bool accepted = ans ? *ans : query_yn( prompt_text );
         if( view.active && !view.cancel_requested && view.activity == activity &&
             view.smash_prompt == prompt ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
@@ -4785,7 +4919,9 @@ void client_update_inventory_activity_view()
         }
     } else if( view.tree_direction_prompt && !is_client_waiting_for_ack() &&
                get_avatar().get_moves() > 0 ) {
-        const auto direction = choose_direction( _( "Select a direction for the tree to fall in." ) );
+        const std::optional<tripoint_rel_ms> direction = ccb::core::has_active_ui_prompt_hook() ?
+            std::nullopt :
+            choose_direction( _( "Select a direction for the tree to fall in." ) );
         if( direction ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "tree_direction", *direction );
@@ -4828,7 +4964,10 @@ void client_update_inventory_activity_view()
     } else if( view.remote_security_prompt && !is_client_waiting_for_ack() &&
                get_avatar().get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        const bool consent = get_avatar().query_yn( _( "Try to hack this car's security system?" ) );
+        const std::string msg = _( "Try to hack this car's security system?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::remote_security", msg );
+        const bool consent = ans ? *ans : get_avatar().query_yn( msg );
         send_inventory_activity( "choose", [&]( JsonOut & out ) {
             out.member( "remote_security", consent );
         } );
@@ -4842,7 +4981,7 @@ void client_update_inventory_activity_view()
                                      item_location( who, view.remote_controller_preview.get() ) :
                                      resolve_item_source( who, here, view.remote_controller );
         std::optional<vehicle_control_selection> selection;
-        if( target && source ) {
+        if( target && source && !ccb::core::has_active_ui_prompt_hook() ) {
             const auto controls = target->get_avail_parts( "REMOTE_CONTROLS" );
             const auto electronics = target->get_avail_parts( "CTRL_ELECTRONIC" );
             if( !empty( controls ) || !empty( electronics ) ) {
@@ -4880,11 +5019,21 @@ void client_update_inventory_activity_view()
         std::string text;
         bool answer = false;
         if( view.construction_text ) {
-            string_input_popup_imgui popup( 60 );
-            popup.set_label( view.construction_prompt );
-            text = popup.query();
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                        "mp_inventory_activity::construction_text", view.construction_prompt ) ) {
+                    text = *res;
+                }
+            } else {
+                string_input_popup_imgui popup( 60 );
+                popup.set_label( view.construction_prompt );
+                text = popup.query();
+            }
         } else {
-            answer = get_avatar().query_yn( "%s", view.construction_prompt );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "mp_inventory_activity::construction_confirm",
+                                                view.construction_prompt );
+            answer = ans ? *ans : get_avatar().query_yn( "%s", view.construction_prompt );
         }
         if( !answer && ( view.construction_decision == "deconstruct" ||
                          view.construction_decision == "exhume" ) &&
@@ -4950,9 +5099,12 @@ void client_update_inventory_activity_view()
             }
         } else if( view.craft_decision == "practice_continue" || view.craft_decision == "practice_stop" ) {
             const bool stopping = view.craft_decision == "practice_stop";
-            const bool answer = get_avatar().query_yn( stopping ?
-                                _( "Your proficiency has increased.  Stop practicing?" ) :
-                                _( "Keep practicing until proficiency increases?" ) );
+            const std::string msg = stopping ?
+                                    _( "Your proficiency has increased.  Stop practicing?" ) :
+                                    _( "Keep practicing until proficiency increases?" );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "mp_inventory_activity::practice_prompt", msg );
+            const bool answer = ans ? *ans : get_avatar().query_yn( msg );
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "decision", view.craft_decision );
                 out.member( stopping ? "stop" : "repeat", answer );
@@ -4964,7 +5116,7 @@ void client_update_inventory_activity_view()
             const auto select = [&]( const item & result, const item * excluded ) {
                 if( result.made_of( phase_id::LIQUID ) ) {
                     unload_liquid_choice selected = query_owned_liquid_destination( result, excluded,
-                                                    result.uid().get_value() );
+                        result.uid().get_value() );
                     if( selected.kind == LD_NULL ) {
                         canceled = true;
                         return;
@@ -5002,26 +5154,43 @@ void client_update_inventory_activity_view()
         }
     } else if( view.needs_placement && view.preview && !is_client_waiting_for_ack() &&
                get_avatar().get_moves() > 0 ) {
-        uilist choice;
-        choice.text = string_format( _( "The %s will no longer fit in your inventory after reloading." ),
-                                     view.preview->tname() );
-        choice.addentry( 1, view.can_wield, 'w', _( "Wield it before reloading" ) );
-        choice.addentry( 2, true, 'd', _( "Drop it before reloading" ) );
-        choice.query();
-        if( choice.ret != 1 && choice.ret != 2 ) {
+        const std::string prompt_text = string_format(
+                                            _( "The %s will no longer fit in your inventory after reloading." ),
+                                            view.preview->tname() );
+        int chosen_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 1, "wield", _( "Wield it before reloading" ), view.can_wield },
+                { 2, "drop", _( "Drop it before reloading" ), true }
+            };
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "mp_inventory_activity::reload_placement", prompt_text, options, true ) ) {
+                if( ( *chosen == 1 && view.can_wield ) || *chosen == 2 ) {
+                    chosen_ret = *chosen;
+                }
+            }
+        } else {
+            uilist choice;
+            choice.text = prompt_text;
+            choice.addentry( 1, view.can_wield, 'w', _( "Wield it before reloading" ) );
+            choice.addentry( 2, true, 'd', _( "Drop it before reloading" ) );
+            choice.query();
+            chosen_ret = choice.ret;
+        }
+        if( chosen_ret != 1 && chosen_ret != 2 ) {
             view.cancel_requested = true;
             send_inventory_activity( "cancel" );
             return;
         }
         std::optional<item_disposition> disposition;
-        if( choice.ret == 1 && get_avatar().has_wield_conflicts( *view.preview ) ) {
+        if( chosen_ret == 1 && get_avatar().has_wield_conflicts( *view.preview ) ) {
             disposition = query_item_disposition( get_avatar(), get_avatar().get_wielded_item() );
             if( !disposition ) {
                 return;
             }
         }
         send_inventory_activity( "place", [&]( JsonOut & out ) {
-            out.member( "placement", choice.ret == 1 ? "wield" : "drop" );
+            out.member( "placement", chosen_ret == 1 ? "wield" : "drop" );
             if( disposition ) {
                 out.member( "disposition" );
                 out.start_object();

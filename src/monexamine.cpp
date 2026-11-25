@@ -1,5 +1,8 @@
 #include "monexamine.h"
 
+#include <algorithm>
+#include <climits>
+#include <cmath>
 #include <list>
 #include <map>
 #include <memory>
@@ -16,6 +19,7 @@
 #include "cata_utility.h"
 #include "character.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "debug.h"
 #include "enums.h"
@@ -79,6 +83,70 @@ static const quality_id qual_SHEAR( "SHEAR" );
 
 namespace
 {
+
+struct menu_entry_spec {
+    int retval = -1;
+    bool enabled = true;
+    int hotkey = MENU_AUTOASSIGN;
+    std::string label;
+};
+
+int choose_menu_or_headless( const char *source, const std::string &title,
+                             const std::vector<menu_entry_spec> &entries,
+                             const int default_selected = 0 )
+{
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( size_t i = 0; i < entries.size(); ++i ) {
+            const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 )
+                                         ? static_cast<int>( i )
+                                         : entries[i].retval;
+            options.push_back( {
+                effective_retval,
+                std::to_string( effective_retval ),
+                entries[i].label,
+                entries[i].enabled
+            } );
+        }
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              source, title, options, true );
+        if( !chosen.has_value() ) {
+            return UILIST_CANCEL;
+        }
+        const bool valid = std::any_of( options.begin(), options.end(),
+        [&chosen]( const ccb::core::ui_prompt_option & opt ) {
+            return opt.enabled && opt.retval == *chosen;
+        } );
+        return valid ? *chosen : UILIST_CANCEL;
+    }
+
+    uilist menu;
+    menu.text = title;
+    for( const menu_entry_spec &entry : entries ) {
+        menu.addentry( entry.retval, entry.enabled, entry.hotkey, entry.label );
+    }
+    menu.selected = default_selected;
+    menu.query();
+    return menu.ret;
+}
+
+bool confirm_yn_or_headless( const char *source, const std::string &msg )
+{
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+        return *ans;
+    }
+    return query_yn( "%s", msg );
+}
+
+void notify_popup_or_headless( const char *source, const std::string &msg )
+{
+    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+        add_msg( m_info, "%s", msg );
+        return;
+    }
+    popup( "%s", msg );
+}
 
 item_location tack_loc()
 {
@@ -203,6 +271,13 @@ void push( monster &z )
 
 void rename_pet( monster &z )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
+                "monexamine::rename_pet", _( "Enter new pet name:" ), z.unique_name ) ) {
+            z.unique_name = *input;
+        }
+        return;
+    }
     string_input_popup_imgui pet_popup( 55, z.unique_name );
     pet_popup.set_label( _( "Enter new pet name:" ) );
     std::string unique_name = pet_popup.query();
@@ -435,15 +510,16 @@ void add_leash( monster &z )
         return;
     }
     int i = 0;
-    uilist selection_menu;
-    selection_menu.text = string_format( _( "Select an item to leash your %s with." ), z.get_name() );
-    selection_menu.addentry( i++, true, MENU_AUTOASSIGN, _( "Cancel" ) );
+    std::vector<menu_entry_spec> entries;
+    entries.push_back( { i++, true, MENU_AUTOASSIGN, _( "Cancel" ) } );
     for( const item_location &iter : rope_inv ) {
-        selection_menu.addentry( i++, true, MENU_AUTOASSIGN, _( "Use %s" ), iter->tname() );
+        entries.push_back( { i++, true, MENU_AUTOASSIGN, string_format( _( "Use %s" ), iter->tname() ) } );
     }
-    selection_menu.selected = 1;
-    selection_menu.query();
-    int index = selection_menu.ret;
+    const int index = choose_menu_or_headless(
+                          "monexamine::add_leash",
+                          string_format( _( "Select an item to leash your %s with." ), z.get_name() ),
+                          entries,
+                          1 );
     if( index == 0 || index == UILIST_CANCEL || index < 0 ||
         index > static_cast<int>( rope_inv.size() ) ) {
         return;
@@ -627,16 +703,16 @@ void insert_battery( monster &z )
         return;
     }
     int i = 0;
-    uilist selection_menu;
-    selection_menu.text = string_format( _( "Select an battery to insert into your %s." ),
-                                         z.get_name() );
-    selection_menu.addentry( i++, true, MENU_AUTOASSIGN, _( "Cancel" ) );
+    std::vector<menu_entry_spec> entries;
+    entries.push_back( { i++, true, MENU_AUTOASSIGN, _( "Cancel" ) } );
     for( const item_location &iter : bat_inv ) {
-        selection_menu.addentry( i++, true, MENU_AUTOASSIGN, _( "Use %s" ), iter->tname() );
+        entries.push_back( { i++, true, MENU_AUTOASSIGN, string_format( _( "Use %s" ), iter->tname() ) } );
     }
-    selection_menu.selected = 1;
-    selection_menu.query();
-    int index = selection_menu.ret;
+    const int index = choose_menu_or_headless(
+                          "monexamine::insert_battery",
+                          string_format( _( "Select an battery to insert into your %s." ), z.get_name() ),
+                          entries,
+                          1 );
     if( index == 0 || index == UILIST_CANCEL || index < 0 ||
         index > static_cast<int>( bat_inv.size() ) ) {
         return;
@@ -697,96 +773,102 @@ bool monexamine::pet_menu( monster &z )
         stop_bleeding
     };
 
-    uilist amenu;
+    std::vector<menu_entry_spec> entries;
+    const auto add_entry = [&]( const int retval, const bool enabled, const int key,
+    const std::string & label ) {
+        entries.push_back( { retval, enabled, key, label } );
+    };
     std::string pet_name = z.get_name();
 
-    amenu.text = string_format( _( "What to do with your %s?" ), pet_name );
+    std::string menu_text = string_format( _( "What to do with your %s?" ), pet_name );
     if( z.has_flag( mon_flag_EATS ) ) {
-        amenu.text = string_format( _( "What to do with your %s?\n" ), pet_name );
+        menu_text = string_format( _( "What to do with your %s?\n" ), pet_name );
     }
-    amenu.addentry( swap_pos, true, 's', _( "Swap positions" ) );
-    amenu.addentry( push_monster, true, 'p', _( "Push the %s" ), pet_name );
+    add_entry( swap_pos, true, 's', _( "Swap positions" ) );
+    add_entry( push_monster, true, 'p', string_format( _( "Push the %s" ), pet_name ) );
     if( z.has_effect( effect_leashed ) ) {
         if( z.has_effect( effect_led_by_leash ) ) {
-            amenu.addentry( stop_lead, true, 'l', _( "Stop leading the %s" ), pet_name );
+            add_entry( stop_lead, true, 'l', string_format( _( "Stop leading the %s" ), pet_name ) );
         } else {
-            amenu.addentry( lead, true, 'l', _( "Lead the %s by the leash" ), pet_name );
+            add_entry( lead, true, 'l', string_format( _( "Lead the %s by the leash" ), pet_name ) );
         }
     }
-    amenu.addentry( rename, true, 'e', _( "Rename" ) );
+    add_entry( rename, true, 'e', _( "Rename" ) );
     if( !z.has_flag( mon_flag_RIDEABLE_MECH ) ) {
-        amenu.addentry( manage_equipment, true, 'E', _( "Manage animal equipment" ) );
-        amenu.addentry( transfer_items, z.get_pet_storage() != nullptr, 'I',
-                        z.get_pet_storage() != nullptr ? _( "Transfer items" ) :
-                        _( "Transfer items (equip storage first)" ) );
+        add_entry( manage_equipment, true, 'E', _( "Manage animal equipment" ) );
+        add_entry( transfer_items, z.get_pet_storage() != nullptr, 'I',
+                   z.get_pet_storage() != nullptr ? _( "Transfer items" ) :
+                   _( "Transfer items (equip storage first)" ) );
     }
-    amenu.addentry( attack, true, 'A', _( "Attack" ) );
+    add_entry( attack, true, 'A', _( "Attack" ) );
     Character &player_character = get_player_character();
     if( z.has_effect( effect_harnessed ) ) {
-        amenu.addentry( mon_harness_remove, true, 'H', _( "Remove the vehicle harness from the %s" ),
-                        pet_name );
+        add_entry( mon_harness_remove, true, 'H',
+                   string_format( _( "Remove the vehicle harness from the %s" ), pet_name ) );
     }
     if( z.has_effect( effect_tied ) ) {
-        amenu.addentry( untie, true, 't', _( "Untie" ) );
+        add_entry( untie, true, 't', _( "Untie" ) );
     }
     if( z.has_effect( effect_leashed ) && !z.has_effect( effect_tied ) ) {
-        amenu.addentry( tie, true, 't', _( "Tie" ) );
-        amenu.addentry( unleash, true, 'L', _( "Remove the leash from the %s" ), pet_name );
+        add_entry( tie, true, 't', _( "Tie" ) );
+        add_entry( unleash, true, 'L', string_format( _( "Remove the leash from the %s" ), pet_name ) );
     }
     if( !z.has_effect( effect_leashed ) && !z.has_flag( mon_flag_RIDEABLE_MECH ) ) {
         if( player_character.cache_has_item_with( json_flag_TIE_UP ) ) {
-            amenu.addentry( leash, true, 't', _( "Attach a leash to the %s" ), pet_name );
+            add_entry( leash, true, 't', string_format( _( "Attach a leash to the %s" ), pet_name ) );
         } else {
-            amenu.addentry( leash, false, 't', _( "You need any type of rope to leash the %s" ),
-                            pet_name );
+            add_entry( leash, false, 't',
+                       string_format( _( "You need any type of rope to leash the %s" ), pet_name ) );
         }
     }
 
     if( z.has_flag( mon_flag_CANPLAY ) ) {
-        amenu.addentry( play_with_pet, true, 'y', _( "Play with the %s" ), pet_name );
+        add_entry( play_with_pet, true, 'y', string_format( _( "Play with the %s" ), pet_name ) );
     }
     if( z.has_flag( mon_flag_CAN_BE_CULLED ) ) {
-        amenu.addentry( cull_pet, true, 'k', _( "Cull the %s" ), pet_name );
+        add_entry( cull_pet, true, 'k', string_format( _( "Cull the %s" ), pet_name ) );
     }
     if( z.has_flag( mon_flag_MILKABLE ) ) {
-        amenu.addentry( milk, true, 'm', _( "Milk the %s" ), pet_name );
+        add_entry( milk, true, 'm', string_format( _( "Milk the %s" ), pet_name ) );
     }
     if( z.shearable() ) {
         bool available = true;
         if( season_of_year( calendar::turn ) == WINTER ) {
-            amenu.addentry( shear, false, 'S',
-                            _( "This animal would freeze if you shear it during the winter." ) );
+            add_entry( shear, false, 'S',
+                       _( "This animal would freeze if you shear it during the winter." ) );
             available = false;
         } else if( z.has_effect( effect_sheared ) ) {
-            amenu.addentry( shear, false, 'S', _( "This animal is not ready to be sheared again yet." ) );
+            add_entry( shear, false, 'S', _( "This animal is not ready to be sheared again yet." ) );
             available = false;
         }
         if( available ) {
             if( player_character.has_quality( qual_SHEAR, 1 ) ) {
-                amenu.addentry( shear, true, 'S', _( "Shear the %s." ), pet_name );
+                add_entry( shear, true, 'S', string_format( _( "Shear the %s." ), pet_name ) );
             } else {
-                amenu.addentry( shear, false, 'S', _( "You cannot shear this animal without a shearing tool." ) );
+                add_entry( shear, false, 'S', _( "You cannot shear this animal without a shearing tool." ) );
             }
         }
     }
     if( z.has_flag( mon_flag_PAY_BOT ) ) {
-        amenu.addentry( pay, true, 'f', _( "Manage your friendship with the %s" ), pet_name );
+        add_entry( pay, true, 'f', string_format( _( "Manage your friendship with the %s" ), pet_name ) );
     }
     if( !z.type->chat_topics.empty() ) {
-        amenu.addentry( talk_to, true, 'c', _( "Talk to the %s" ), pet_name );
+        add_entry( talk_to, true, 'c', string_format( _( "Talk to the %s" ), pet_name ) );
     }
     if( z.has_effect( effect_bleed ) ) {
-        amenu.addentry( stop_bleeding, true, 'B', _( "Treat the %s's bleeding" ), pet_name );
+        add_entry( stop_bleeding, true, 'B', string_format( _( "Treat the %s's bleeding" ), pet_name ) );
     }
     if( !z.has_flag( mon_flag_RIDEABLE_MECH ) ) {
         if( z.has_flag( mon_flag_PET_MOUNTABLE ) && player_character.can_mount( z ) ) {
-            amenu.addentry( mount, true, 'r', _( "Mount the %s" ), pet_name );
+            add_entry( mount, true, 'r', string_format( _( "Mount the %s" ), pet_name ) );
         } else if( !z.has_flag( mon_flag_PET_MOUNTABLE ) ) {
-            amenu.addentry( mount, false, 'r', _( "The %s cannot be mounted" ), pet_name );
+            add_entry( mount, false, 'r', string_format( _( "The %s cannot be mounted" ), pet_name ) );
         } else if( z.get_size() <= player_character.get_size() ) {
-            amenu.addentry( mount, false, 'r', _( "The %s is too small to carry your weight" ), pet_name );
+            add_entry( mount, false, 'r',
+                       string_format( _( "The %s is too small to carry your weight" ), pet_name ) );
         } else if( player_character.get_weight() >= z.get_weight() * z.get_mountable_weight_ratio() ) {
-            amenu.addentry( mount, false, 'r', _( "You are too heavy to mount the %s" ), pet_name );
+            add_entry( mount, false, 'r',
+                       string_format( _( "You are too heavy to mount the %s" ), pet_name ) );
         }
     } else {
         const itype &type = *item::find_type( z.type->mech_battery );
@@ -797,21 +879,23 @@ bool monexamine::pet_menu( monster &z )
         } else {
             charge_percent = 0.0;
         }
-        amenu.addentry( check_bat, false, 'c', _( "%s battery level is %d%%" ), z.get_name(),
-                        static_cast<int>( charge_percent ) );
+        add_entry( check_bat, false, 'c',
+                   string_format( _( "%s battery level is %d%%" ), z.get_name(),
+                                  static_cast<int>( charge_percent ) ) );
         if( !player_character.get_wielded_item() && z.battery_item ) {
-            amenu.addentry( mount, true, 'r', _( "Climb into the mech and take control" ) );
+            add_entry( mount, true, 'r', _( "Climb into the mech and take control" ) );
         } else if( player_character.get_wielded_item() ) {
-            amenu.addentry( mount, false, 'r', _( "You cannot pilot the mech whilst wielding something" ) );
+            add_entry( mount, false, 'r', _( "You cannot pilot the mech whilst wielding something" ) );
         } else if( !z.battery_item ) {
-            amenu.addentry( mount, false, 'r', _( "This mech has a dead battery and won't turn on" ) );
+            add_entry( mount, false, 'r', _( "This mech has a dead battery and won't turn on" ) );
         }
         if( z.battery_item ) {
-            amenu.addentry( remove_bat, true, 'x', _( "Remove the mech's battery pack" ) );
+            add_entry( remove_bat, true, 'x', _( "Remove the mech's battery pack" ) );
         } else if( player_character.has_amount( z.type->mech_battery, 1 ) ) {
-            amenu.addentry( insert_bat, true, 'x', _( "Insert a new battery pack" ) );
+            add_entry( insert_bat, true, 'x', _( "Insert a new battery pack" ) );
         } else {
-            amenu.addentry( insert_bat, false, 'x', _( "You need a %s to power this mech" ), type.nname( 1 ) );
+            add_entry( insert_bat, false, 'x',
+                       string_format( _( "You need a %s to power this mech" ), type.nname( 1 ) ) );
         }
     }
     const cata::lua_platform::native_callback_arguments menu_payload = {
@@ -838,14 +922,13 @@ bool monexamine::pet_menu( monster &z )
             continue;
         }
         script_entry_ids.emplace( next_script_choice, entry.id );
-        amenu.addentry(
+        add_entry(
             next_script_choice, entry.enabled, MENU_AUTOASSIGN,
             entry.label );
         ++next_script_choice;
     }
 
-    amenu.query();
-    int choice = amenu.ret;
+    int choice = choose_menu_or_headless( "monexamine::pet_menu", menu_text, entries );
     std::string selected_entry;
     const auto notify_menu_entry = [&]( const std::string & entry ) {
         cata::lua_platform::native_callback_arguments payload = menu_payload;
@@ -914,13 +997,17 @@ bool monexamine::pet_menu( monster &z )
             remove_armor( z );
             break;
         case play_with_pet:
-            if( query_yn( _( "Spend a few minutes to play with your %s?" ), pet_name ) ) {
+            if( confirm_yn_or_headless(
+                    "monexamine::play_with_pet",
+                    string_format( _( "Spend a few minutes to play with your %s?" ), pet_name ) ) ) {
                 selected_entry = "play_with_pet";
                 play_with( z );
             }
             break;
         case cull_pet:
-            if( query_yn( _( "Really slaughter your %s?" ), pet_name ) ) {
+            if( confirm_yn_or_headless(
+                    "monexamine::cull_pet",
+                    string_format( _( "Really slaughter your %s?" ), pet_name ) ) ) {
                 notify_menu_entry( "cull_pet" );
                 cull( z );
             }
@@ -977,7 +1064,9 @@ bool monexamine::pet_menu( monster &z )
             selected_entry = "check_bat";
             break;
         case attack:
-            if( query_yn( _( "You may be attacked!  Proceed?" ) ) ) {
+            if( confirm_yn_or_headless(
+                    "monexamine::pet_attack",
+                    _( "You may be attacked!  Proceed?" ) ) ) {
                 notify_menu_entry( "attack" );
                 get_player_character().melee_attack( z, true );
             }
@@ -1009,7 +1098,9 @@ bool monexamine::mech_hack( monster &z )
     Character &player_character = get_player_character();
     itype_id card_type = itype_id_military;
     if( player_character.has_amount( card_type, 1 ) ) {
-        if( query_yn( _( "Swipe your ID card into the mech's security port?" ) ) ) {
+        if( confirm_yn_or_headless(
+                "monexamine::mech_hack",
+                _( "Swipe your ID card into the mech's security port?" ) ) ) {
             player_character.mod_moves( -100 );
             z.make_pet( player_character );
             add_msg( m_good, _( "The %s whirs into life and opens its restraints to accept a pilot." ),
@@ -1026,6 +1117,17 @@ bool monexamine::mech_hack( monster &z )
 static int prompt_for_amount( const char *const msg, const int max )
 {
     int amount = max;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<double> val = ccb::core::try_headless_number_input(
+                                              "monexamine::prompt_for_amount",
+                                              string_format( msg, max ),
+                                              static_cast<double>( amount ) );
+        if( !val.has_value() || !std::isfinite( *val ) ||
+            *val < static_cast<double>( INT_MIN ) || *val > static_cast<double>( INT_MAX ) ) {
+            return 0;
+        }
+        return clamp( static_cast<int>( *val ), 0, max );
+    }
     query_int( amount, true, msg, max );
     return clamp( amount, 0, max );
 }
@@ -1037,18 +1139,20 @@ bool monexamine::pay_bot( monster &z )
     const int charge_count = player_character.charges_of( itype_cash_card );
 
     int amount = 0;
-    uilist bot_menu;
-    bot_menu.text = string_format(
-                        _( "Welcome to the %s Friendship Interface.  What would you like to do?\n"
-                           "Your current friendship will last: %s" ), z.get_name(), to_string( friend_time ) );
+    const std::string menu_text = string_format(
+                                      _( "Welcome to the %s Friendship Interface.  What would you like to do?\n"
+                                         "Your current friendship will last: %s" ), z.get_name(), to_string( friend_time ) );
+    std::vector<menu_entry_spec> entries;
     if( charge_count > 0 ) {
-        bot_menu.addentry( 1, true, 'b', _( "Get more friendship.  10 cents/min" ) );
+        entries.push_back( { 1, true, 'b', _( "Get more friendship.  10 cents/min" ) } );
     } else {
-        bot_menu.addentry( 2, true, 'q',
-                           _( "Sadly you're not currently able to extend your friendship.  - Quit menu" ) );
+        entries.push_back( {
+            2, true, 'q',
+            _( "Sadly you're not currently able to extend your friendship.  - Quit menu" )
+        } );
     }
-    bot_menu.query();
-    switch( bot_menu.ret ) {
+    const int bot_ret = choose_menu_or_headless( "monexamine::pay_bot", menu_text, entries );
+    switch( bot_ret ) {
         case 1:
             amount = prompt_for_amount(
                          n_gettext( "How much friendship do you get?  Max: %d minute.  (0 to cancel)",
@@ -1059,8 +1163,11 @@ bool monexamine::pay_bot( monster &z )
                 z.add_effect( effect_pet, time_bought );
                 z.add_effect( effect_paid, time_bought, true );
                 z.friendly = -1;
-                popup( _( "Your friendship grows stronger!\n This %s will follow you for %s." ), z.get_name(),
-                       to_string( z.get_effect_dur( effect_pet ) ) );
+                notify_popup_or_headless(
+                    "monexamine::pay_bot",
+                    string_format( _( "Your friendship grows stronger!\n This %s will follow you for %s." ),
+                                   z.get_name(),
+                                   to_string( z.get_effect_dur( effect_pet ) ) ) );
                 return true;
             }
             break;
@@ -1082,22 +1189,22 @@ bool monexamine::mfriend_menu( monster &z )
         stop_bleeding
     };
 
-    uilist amenu;
     const std::string pet_name = z.get_name();
 
-    amenu.text = string_format( _( "What to do with your %s?" ), pet_name );
+    std::string menu_text = string_format( _( "What to do with your %s?" ), pet_name );
     if( z.has_flag( mon_flag_EATS ) ) {
-        amenu.text = string_format( _( "What to do with your %s?\n" ), pet_name );
+        menu_text = string_format( _( "What to do with your %s?\n" ), pet_name );
     }
-    amenu.addentry( swap_pos, true, 's', _( "Swap positions" ) );
-    amenu.addentry( push_monster, true, 'p', _( "Push %s" ), pet_name );
-    amenu.addentry( rename, true, 'e', _( "Rename" ) );
-    amenu.addentry( attack, true, 'a', _( "Attack" ) );
+    std::vector<menu_entry_spec> entries = {
+        { swap_pos, true, 's', _( "Swap positions" ) },
+        { push_monster, true, 'p', string_format( _( "Push %s" ), pet_name ) },
+        { rename, true, 'e', _( "Rename" ) },
+        { attack, true, 'a', _( "Attack" ) }
+    };
     if( !z.type->chat_topics.empty() ) {
-        amenu.addentry( talk_to, true, 'c', _( "Talk to %s" ), pet_name );
+        entries.push_back( { talk_to, true, 'c', string_format( _( "Talk to %s" ), pet_name ) } );
     }
-    amenu.query();
-    const int choice = amenu.ret;
+    const int choice = choose_menu_or_headless( "monexamine::mfriend_menu", menu_text, entries );
 
     switch( choice ) {
         case swap_pos:
@@ -1110,7 +1217,9 @@ bool monexamine::mfriend_menu( monster &z )
             rename_pet( z );
             break;
         case attack:
-            if( query_yn( _( "You may be attacked!  Proceed?" ) ) ) {
+            if( confirm_yn_or_headless(
+                    "monexamine::mfriend_attack",
+                    _( "You may be attacked!  Proceed?" ) ) ) {
                 get_player_character().melee_attack( z, true );
             }
             break;

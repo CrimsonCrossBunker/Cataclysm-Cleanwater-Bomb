@@ -8,11 +8,13 @@
 #include <iterator>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <queue>
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "action.h"
 #include "activity_actor_definitions.h"
@@ -27,6 +29,7 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -440,7 +443,7 @@ static nc_color construction_color( const construction_group_str_id &group, bool
         col = c_white;
     } else {
         std::vector<const construction *> cons = player_can_build_valid_constructions( player_character,
-                player_character.crafting_inventory(), group );
+            player_character.crafting_inventory(), group );
         if( !cons.empty() ) {
             col = c_white;
             for( const auto &pr : cons.front()->required_skills ) {
@@ -479,8 +482,8 @@ static std::string furniture_qualities_string( const furn_id &fid )
 }
 
 static std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >>
-        valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
-                const temp_crafting_inventory &total_inv, avatar &player_character );
+valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
+                                 const temp_crafting_inventory &total_inv, avatar &player_character );
 
 static shared_ptr_fast<game::draw_callback_t> construction_preview_callback(
     const std::map<tripoint_bub_ms, const construction *> &valid,
@@ -539,6 +542,39 @@ static shared_ptr_fast<game::draw_callback_t> construction_preview_callback(
 
 static std::string has_pre_flags_colorize( const construction &con );
 
+namespace
+{
+
+void notify_popup_or_headless( const char *source, const std::string &msg )
+{
+    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+        add_msg( m_info, "%s", msg );
+        return;
+    }
+    popup( "%s", msg );
+}
+
+bool confirm_yn_or_headless( const char *source, const std::string &msg )
+{
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+        return *ans;
+    }
+    return query_yn( "%s", msg );
+}
+
+bool character_confirm_yn_or_headless( const Character &who, const char *source,
+                                       const std::string &msg )
+{
+    if( who.is_avatar() ) {
+        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+            return *ans;
+        }
+    }
+    return who.query_yn( msg );
+}
+
+} // namespace
+
 construction_id construction_menu( const bool blueprint )
 {
     // filter_mode: 0 = all, 1 = ready (skills & materials satisfied, but location not satisfied),
@@ -550,7 +586,54 @@ construction_id construction_menu( const bool blueprint )
     load_available_constructions( available, cat_available, filter_mode );
 
     if( available.empty() ) {
-        popup( _( "You can not construct anything here." ) );
+        notify_popup_or_headless( "construction::menu_empty",
+                                  _( "You can not construct anything here." ) );
+        return construction_id( -1 );
+    }
+
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        avatar &player_character = get_avatar();
+        const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( available.size() );
+        for( size_t i = 0; i < available.size(); ++i ) {
+            const bool enabled = blueprint || player_can_build( player_character, total_inv, available[i] );
+            options.push_back( {
+                static_cast<int>( i ),
+                available[i].str(),
+                available[i]->name(),
+                enabled
+            } );
+        }
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "construction::menu",
+                                              blueprint ? _( "Choose blueprint" ) : _( "Construct" ),
+                                              options,
+                                              true );
+        if( !chosen.has_value() || *chosen < 0 ||
+            static_cast<size_t>( *chosen ) >= available.size() ||
+            !options[static_cast<size_t>( *chosen )].enabled ) {
+            return construction_id( -1 );
+        }
+        const construction_group_str_id &selected_group = available[static_cast<size_t>( *chosen )];
+        if( blueprint ) {
+            const std::vector<construction> &list_constructions = get_constructions();
+            for( int i = 0; i < static_cast<int>( list_constructions.size() ); ++i ) {
+                if( selected_group == list_constructions[i].group ) {
+                    return construction_id( i );
+                }
+            }
+            return construction_id( -1 );
+        }
+        if( selected_group != construction_group_deconstruct_simple_furniture &&
+            !player_can_see_to_build( player_character, selected_group ) ) {
+            add_msg( m_info, _( "It is too dark to construct right now." ) );
+            return construction_id( -1 );
+        }
+        if( g->warn_player_maybe_anger_local_faction( true ) ) {
+            place_construction( { selected_group } );
+            uistate.last_construction = selected_group;
+        }
         return construction_id( -1 );
     }
 
@@ -624,7 +707,7 @@ construction_id construction_menu( const bool blueprint )
     g->invalidate_main_ui_adaptor();
 #endif
     std::unique_ptr<restore_on_out_of_scope<tripoint_rel_ms>> restore_view =
-                std::make_unique<restore_on_out_of_scope<tripoint_rel_ms>>( player_character.view_offset );
+        std::make_unique<restore_on_out_of_scope<tripoint_rel_ms>>( player_character.view_offset );
 
     const auto recalc_buffer = [&]() {
         //leave room for top and bottom UI text
@@ -775,7 +858,7 @@ construction_id construction_menu( const bool blueprint )
                     //TODO: per-requirement colorizing like has_pre_flags_colorize
                     nc_color pre_color = has_pre_terrain( *current_con ) ? c_green : c_red;
                     add_line( _( "Requires: " ) + colorize( enumerate_as_string( require_names,
-                                                            enumeration_conjunction::or_ ), pre_color ) );
+                            enumeration_conjunction::or_ ), pre_color ) );
                 }
                 if( !current_con->pre_flags.empty() ) {
                     add_line( string_format( _( "Required conditions: %s" ), has_pre_flags_colorize( *current_con ) ) );
@@ -789,10 +872,10 @@ construction_id construction_menu( const bool blueprint )
                 add_folded( current_con->get_folded_time_string( available_window_width ) );
 
                 add_folded( current_con->requirements->get_folded_tools_list( &player_character,
-                            available_window_width, color_stage, total_inv ) );
+                        available_window_width, color_stage, total_inv ) );
 
                 add_folded( current_con->requirements->get_folded_components_list( &player_character,
-                            available_window_width, color_stage, total_inv, is_crafting_component ) );
+                        available_window_width, color_stage, total_inv, is_crafting_component ) );
 
                 construct_buffers.push_back( current_buffer );
             }
@@ -807,7 +890,7 @@ construction_id construction_menu( const bool blueprint )
                 //handle text too large for one screen
                 if( construct_buffers[i].size() > static_cast<size_t>( available_buffer_height ) ) {
                     construct_buffer_breakpoints.push_back( static_cast<int>( current_buffer_location +
-                                                            static_cast<size_t>( available_buffer_height ) ) );
+                            static_cast<size_t>( available_buffer_height ) ) );
                 }
                 current_buffer_location += construct_buffers[i].size();
                 if( i < construct_buffers.size() - 1 ) {
@@ -989,7 +1072,7 @@ construction_id construction_menu( const bool blueprint )
     const std::optional<tripoint_bub_ms> mouse_pos; // dummy
     bool blink = true;
     shared_ptr_fast<game::draw_callback_t> draw_preview = construction_preview_callback(
-                con_preview, mouse_pos, blink );
+            con_preview, mouse_pos, blink );
     g->add_draw_callback( draw_preview );
 
     do {
@@ -1093,18 +1176,30 @@ construction_id construction_menu( const bool blueprint )
             blink = true;
         }
         if( action == "FILTER" ) {
-            string_input_popup_imgui popup( 50 );
-            popup.set_label( _( "Search" ) );
-            popup.set_description( _( "Filter" ) );
-            popup.set_text( tabindex == tabcount - 1 ? filter : std::string() );
-            popup.set_identifier( "construction" );
-            std::string result = popup.query();
-            if( !popup.cancelled() ) {
-                filter = result;
-                uistate.construction_filter = filter;
-                update_info = true;
-                update_cat = true;
-                tabindex = tabcount - 1;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
+                        "construction::filter", _( "Search" ),
+                        tabindex == tabcount - 1 ? filter : std::string() ) ) {
+                    filter = *input;
+                    uistate.construction_filter = filter;
+                    update_info = true;
+                    update_cat = true;
+                    tabindex = tabcount - 1;
+                }
+            } else {
+                string_input_popup_imgui popup( 50 );
+                popup.set_label( _( "Search" ) );
+                popup.set_description( _( "Filter" ) );
+                popup.set_text( tabindex == tabcount - 1 ? filter : std::string() );
+                popup.set_identifier( "construction" );
+                std::string result = popup.query();
+                if( !popup.cancelled() ) {
+                    filter = result;
+                    uistate.construction_filter = filter;
+                    update_info = true;
+                    update_cat = true;
+                    tabindex = tabcount - 1;
+                }
             }
         } else if( action == "RESET_FILTER" ) {
             if( tabindex == tabcount - 1 && !filter.empty() ) {
@@ -1121,7 +1216,7 @@ construction_id construction_menu( const bool blueprint )
             tabindex = inc_clamp_wrap( tabindex, action == "RIGHT" || action == "NEXT_TAB", tabcount );
         } else if( action == "SCROLL_STAGE_UP" || action == "SCROLL_STAGE_DOWN" ) {
             current_construct_breakpoint = inc_clamp( current_construct_breakpoint,
-                                           action == "SCROLL_STAGE_DOWN", total_project_breakpoints - 1 );
+                action == "SCROLL_STAGE_DOWN", total_project_breakpoints - 1 );
         } else if( action == "QUIT" ) {
             exit = true;
         } else if( action == "TOGGLE_UNAVAILABLE_CONSTRUCTIONS" ) {
@@ -1156,7 +1251,7 @@ construction_id construction_menu( const bool blueprint )
                     }
                     exit = true;
                 } else {
-                    popup( _( "You can't build that!" ) );
+                    notify_popup_or_headless( "construction::cannot_build", _( "You can't build that!" ) );
                     update_info = true;
                 }
             } else {
@@ -1187,7 +1282,7 @@ std::vector<const construction *> player_can_build_valid_constructions( Characte
     // check all with the same group to see if player can build any
     // if so, it will be added to the result
     std::vector<const construction *> cons = constructions_by_group( group );
-    for( const construction*&con : cons ) {
+    for( const construction * &con : cons ) {
         if( player_can_build( you, inv, *con ) ) {
             result.push_back( con );
         }
@@ -1200,7 +1295,7 @@ bool player_can_build( Character &you, const temp_crafting_inventory &inv,
 {
     // check all with the same group to see if player can build any
     std::vector<const construction *> cons = constructions_by_group( group );
-    for( const construction*&con : cons ) {
+    for( const construction * &con : cons ) {
         if( player_can_build( you, inv, *con ) ) {
             return true;
         }
@@ -1231,7 +1326,7 @@ bool player_can_see_to_build( Character &you, const construction_group_str_id &g
         return true;
     }
     std::vector<const construction *> cons = constructions_by_group( group );
-    for( const construction*&con : cons ) {
+    for( const construction * &con : cons ) {
         if( con->dark_craftable ) {
             return true;
         }
@@ -1361,8 +1456,8 @@ bool can_construct( const construction &con )
 }
 
 std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >>
-        valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
-                const temp_crafting_inventory &total_inv, avatar &player_character )
+valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
+                                 const temp_crafting_inventory &total_inv, avatar &player_character )
 {
     std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >> ret;
     std::map<tripoint_bub_ms, const construction *> &valid = ret.first;
@@ -1433,7 +1528,7 @@ std::optional<construction_selection> construction_selection::prepare( Character
         nearby.form_from_map( who.pos_bub(), pickup_range, &who );
         for( const auto &group : con.requirements->get_components() ) {
             auto choice = who.select_item_component( group, 1, nearby, true, is_crafting_component,
-                          true, false, nullptr, automatic );
+                true, false, nullptr, automatic );
             if( choice.use_from == usage_from::cancel ) {
                 return std::nullopt;
             }
@@ -1621,7 +1716,7 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
     const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
 
     std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >>
-            valid_pair = valid_constructions_near_player( groups, total_inv, player_character );
+    valid_pair = valid_constructions_near_player( groups, total_inv, player_character );
     std::map<tripoint_bub_ms, const construction *> &valid = valid_pair.first;
     std::vector<const construction *> &cons = valid_pair.second;
     map &here = get_map();
@@ -1639,13 +1734,13 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
 #endif
 
     shared_ptr_fast<game::draw_callback_t> draw_preview = construction_preview_callback(
-                valid, mouse_pos, blink );
+            valid, mouse_pos, blink );
     g->add_draw_callback( draw_preview );
 
     const tripoint_bub_ms &loc = player_character.pos_bub();
     const std::optional<tripoint_bub_ms> pnt_ = choose_adjacent(
-                loc, _( "Construct where?" ),
-                /*allow_vertical=*/false, /*timeout=*/get_option<int>( "BLINK_SPEED" ),
+            loc, _( "Construct where?" ),
+            /*allow_vertical=*/false, /*timeout=*/get_option<int>( "BLINK_SPEED" ),
     [&]( const input_context & ctxt, const std::string & action ) {
         if( action == "TIMEOUT" ) {
             blink = !blink;
@@ -1654,7 +1749,7 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
         }
         if( action == "MOUSE_MOVE" ) {
             const std::optional<tripoint_bub_ms> mouse_pos_raw = ctxt.get_coordinates(
-                        g->w_terrain, g->ter_view_p.raw().xy(), true );
+                    g->w_terrain, g->ter_view_p.raw().xy(), true );
             if( mouse_pos_raw.has_value() && mouse_pos_raw->z() == loc.z()
                 && mouse_pos_raw->x() >= loc.x() - 1 && mouse_pos_raw->x() <= loc.x() + 1
                 && mouse_pos_raw->y() >= loc.y() - 1 && mouse_pos_raw->y() <= loc.y() + 1 ) {
@@ -1720,7 +1815,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
     const auto award_xp = [&]( Character & practicer ) {
         for( const auto &pr : built.required_skills ) {
             practicer.practice( pr.first, static_cast<int>( ( 10 + 15 * pr.second ) *
-                                ( 1 + built.time / 180000.0 ) ),
+                ( 1 + built.time / 180000.0 ) ),
                                 static_cast<int>( pr.second * 1.25 ) );
         }
     };
@@ -1780,7 +1875,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
     // Spawn byproducts
     if( built.byproduct_item_group ) {
         here.spawn_items( you.pos_bub(), item_group::items_from( *built.byproduct_item_group,
-                          calendar::turn ) );
+                calendar::turn ) );
     }
 
     add_msg( m_info, _( "%s finished construction: %s." ), you.disp_name( false, true ),
@@ -1795,7 +1890,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
         const auto answer = [&]( const std::string & key ) -> std::optional<bool> {
             const auto found = choices.find( key );
             return owned && found != choices.end() ?
-            std::make_optional( found->second == "yes" ) : std::nullopt;
+                                            std::make_optional( found->second == "yes" ) : std::nullopt;
         };
         if( owned && special == &construct::done_vehicle ) {
             const auto name = choices.find( "vehicle_name" );
@@ -2145,6 +2240,12 @@ static vpart_id vpart_from_item( const itype_id &item_id )
 
 void construct::done_vehicle( const tripoint_bub_ms &p, Character & )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::string name = ccb::core::try_headless_text_input(
+                                     "construction::done_vehicle", _( "Enter new vehicle name:" ), "" ).value_or( "" );
+        complete_vehicle( p, name );
+        return;
+    }
     string_input_popup_imgui popup( 60 );
     popup.set_label( _( "Enter new vehicle name:" ) );
     complete_vehicle( p, popup.query() );
@@ -2200,7 +2301,9 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
     here.partial_con_remove( p );
 
     place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
-    if( reveal ? *reveal : who.is_avatar() && query_yn( _( "Also reveal all nearby wirings?" ) ) ) {
+    if( reveal ? *reveal : who.is_avatar() &&
+        confirm_yn_or_headless( "construction::complete_wiring",
+                                _( "Also reveal all nearby wirings?" ) ) ) {
         // This is a *really* terrible check to ensure we iterate the current OMT and nothing else.
         const tripoint_abs_omt current_omt( coords::project_to<coords::omt>( here.get_abs( p ) ) );
         for( const tripoint_bub_ms &target : here.points_on_zlevel() ) {
@@ -2248,7 +2351,7 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
             // Uses a modified version of the complete_construction formula using 20 minutes with halved yield before the multiplier
             player_character.practice( skill.id,
                                        static_cast<int>( skill.multiplier * ( 5.0 / 6.0 ) * ( 10 + 7.5 * ( skill.min +
-                                               skill.max ) ) ), skill.max );
+                                           skill.max ) ) ), skill.max );
         }
     };
 
@@ -2357,7 +2460,8 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
     player_character.mod_sleepiness( 10 + mine_penalty + no_mut_penalty );
 
     if( here.ter( p_below ) == ter_t_lava ) {
-        if( !( proceed ? *proceed : query_yn(
+        if( !( proceed ? *proceed : confirm_yn_or_headless(
+                   "construction::dig_lava",
                    _( "The rock feels much warmer than normal.  Proceed?" ) ) ) ) {
             here.ter_set( p, ter_t_pit ); // You dug down a bit before detecting the problem
             unroll_digging( dig ? 8 : 12, player_character );
@@ -2571,7 +2675,9 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 
         auto deconstruct_query = [&]( const std::string & info ) {
             cancel_construction = !( owned ? actor->confirmed( "deconstruct" ) :
-                                     who.query_yn( string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
+                                     character_confirm_yn_or_headless(
+                                         who, "construction::deconstruct",
+                                         string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
         };
 
         std::string tname;
@@ -2613,7 +2719,9 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
             const auto *actor = dynamic_cast<const build_construction_activity_actor *>
                                 ( who.activity.actor.get() );
             const bool proceed = actor && actor->is_server_owned() ? actor->confirmed( "exhume" ) :
-                                 who.query_yn( _( "Would you really touch the sacred resting place of the dead?" ) );
+                                 character_confirm_yn_or_headless(
+                                     who, "construction::exhume",
+                                     _( "Would you really touch the sacred resting place of the dead?" ) );
             if( proceed ) {
                 add_msg( m_info, _( "Exhuming a grave is really against your beliefs." ) );
                 who.add_morale( morale_gravedigger, -50, -100, 48_hours, 12_hours );
@@ -2785,7 +2893,7 @@ void construction::load( const JsonObject &jo, const std::string_view )
 
     if( jo.has_member( "byproducts" ) ) {
         byproduct_item_group = item_group::load_item_group( jo.get_member( "byproducts" ),
-                               "collection", "byproducts of construction " + id.str() );
+            "collection", "byproducts of construction " + id.str() );
     }
 
     static const std::map < std::string, void( * )( const tripoint_bub_ms &, Character & ) >
@@ -2995,24 +3103,40 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
             cancel,
             ignore,
         };
-        uilist selectmenu;
         //~ $1 - task name, $2 - percentage complete
-        selectmenu.text = string_format( _( "%1$s    %2$d%% complete" ),
-                                         built.group->name(), pc->counter / 100000 );
-        selectmenu.addentry( resume, true, MENU_AUTOASSIGN,
-                             _( "Resume %s" ), built.group->name() );
-        selectmenu.addentry( cancel, true, MENU_AUTOASSIGN,
-                             _( "Cancel %s" ), built.group->name() );
-        selectmenu.addentry( ignore, true, MENU_AUTOASSIGN, _( "Ignore" ) );
-        selectmenu.query();
+        const std::string menu_text = string_format( _( "%1$s    %2$d%% complete" ),
+            built.group->name(), pc->counter / 100000 );
+        int select_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> prompt_options = {
+                { resume, "resume", string_format( _( "Resume %s" ), built.group->name() ), true },
+                { cancel, "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
+                { ignore, "ignore", _( "Ignore" ), true }
+            };
+            const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                                  "construction::partial_con", menu_text, prompt_options, true );
+            if( chosen.has_value() && *chosen >= resume && *chosen <= ignore ) {
+                select_ret = *chosen;
+            }
+        } else {
+            uilist selectmenu;
+            selectmenu.text = menu_text;
+            selectmenu.addentry( resume, true, MENU_AUTOASSIGN,
+                                 _( "Resume %s" ), built.group->name() );
+            selectmenu.addentry( cancel, true, MENU_AUTOASSIGN,
+                                 _( "Cancel %s" ), built.group->name() );
+            selectmenu.addentry( ignore, true, MENU_AUTOASSIGN, _( "Ignore" ) );
+            selectmenu.query();
+            select_ret = selectmenu.ret;
+        }
 
         if( cata_mp::is_client_mode() && you.is_avatar() &&
-            ( selectmenu.ret == resume || selectmenu.ret == cancel ) ) {
+            ( select_ret == resume || select_ret == cancel ) ) {
             cata_mp::client_change_construction( here.get_abs( examp ), pc->uid,
-                                                 selectmenu.ret == cancel );
+                                                 select_ret == cancel );
             return;
         }
-        switch( selectmenu.ret ) {
+        switch( select_ret ) {
             case resume: {
                 you.assign_activity( build_construction_activity_actor( here.get_abs( examp ) ) );
                 return;
@@ -3083,7 +3207,7 @@ std::vector < construction_id > find_build_sequence( const std::string &target_i
 
     std::queue < std::string > terrain_queue;
     std::unordered_map < std::string, std::pair < const construction *, std::string>>
-            parent; // pre, cons , post
+    parent; // pre, cons , post
     std::unordered_set < std::string > visited;
 
     terrain_queue.push( target_id );
