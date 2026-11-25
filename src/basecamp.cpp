@@ -40,6 +40,7 @@
 #include "character_id.h"
 #include "clzones.h"
 #include "color.h"
+#include "core/ui_prompt_hook.h"
 #include "crafting.h"
 #include "debug.h"
 #include "event.h"
@@ -82,6 +83,16 @@ static const zone_type_id zone_type_CAMP_STORAGE( "CAMP_STORAGE" );
 
 namespace
 {
+
+void notify_popup_or_headless( const char *source, const std::string &msg,
+                               const PopupFlags flags = PF_NONE )
+{
+    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+        add_msg( m_info, "%s", msg );
+        return;
+    }
+    popup( msg, flags );
+}
 
 std::atomic<std::uint64_t> next_platform_camp_id { 1 };
 std::atomic<std::uint64_t> next_platform_task_id { 1 };
@@ -3202,6 +3213,17 @@ comp_list basecamp::get_mission_workers( const mission_id &miss_id, bool contain
 
 void basecamp::query_new_name( bool force )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                "basecamp::query_new_name", _( "Name this camp" ), name );
+        if( res.has_value() && !res->empty() ) {
+            name = *res;
+        } else if( name.empty() || force ) {
+            notify_popup_or_headless( "basecamp::query_new_name",
+                                      _( "You need to input the base camp name." ) );
+        }
+        return;
+    }
     string_input_popup_imgui input_popup( 40 );
     bool done = false;
     bool need_input = true;
@@ -5821,8 +5843,10 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
                    "Food supply of new owner %s has increased to %d kilocalories due to takeover of camp %s!",
                    fac()->id.c_str(), new_owner->food_supply().kcal(), name );
     if( new_owner == get_player_character().get_faction()->id ) {
-        popup( _( "Through your looting of %s you found %d days worth of food and other resources." ),
-               name, camp_food_supply_days( MODERATE_EXERCISE ) - previous_days_of_food );
+        notify_popup_or_headless( "basecamp",
+                                  string_format(
+                                      _( "Through your looting of %s you found %d days worth of food and other resources." ),
+                                      name, camp_food_supply_days( MODERATE_EXERCISE ) - previous_days_of_food ) );
     }
 }
 
