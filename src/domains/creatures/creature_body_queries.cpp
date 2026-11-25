@@ -17,6 +17,7 @@
 #include "debug.h"
 #include "flat_set.h"
 #include "localized_comparator.h"
+#include "messages.h"
 #include "output.h"
 #include "rng.h"
 #include "translation.h"

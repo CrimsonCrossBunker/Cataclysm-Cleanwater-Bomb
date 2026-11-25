@@ -18,6 +18,7 @@
 #include "map.h"
 #include "monster.h"
 #include "mtype.h"
+#include "output.h"
 #include "pimpl.h"
 #include "point.h"
 #include "safe_reference.h"
