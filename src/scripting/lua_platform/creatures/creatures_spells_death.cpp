@@ -15,7 +15,7 @@ struct cast_spell_options {
     std::optional<script_tripoint_coord> target;
 };
 
-std::optional<std::string> combat_message_option(
+static std::optional<std::string> combat_message_option(
     const sol::object &value, const std::string_view api_name,
     const std::string_view field )
 {
@@ -37,7 +37,7 @@ std::optional<std::string> combat_message_option(
     return result;
 }
 
-cast_spell_options read_cast_spell_options(
+static cast_spell_options read_cast_spell_options(
     const sol::optional<sol::table> &requested, const std::string_view api_name )
 {
     cast_spell_options result;
@@ -167,7 +167,7 @@ struct creature_death_options {
     std::optional<efftype_id> final_effect;
 };
 
-creature_death_options read_creature_death_options(
+static creature_death_options read_creature_death_options(
     const sol::optional<sol::table> &requested, const std::string_view api_name,
     const bool allow_final_effect = false )
 {

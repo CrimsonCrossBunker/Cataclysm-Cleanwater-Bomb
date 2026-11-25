@@ -13,7 +13,7 @@ struct item_fault_options {
     std::optional<game_handle> holder;
 };
 
-item_fault_options read_item_fault_options(
+static item_fault_options read_item_fault_options(
     const sol::optional<sol::table> &requested )
 {
     item_fault_options result;
@@ -48,7 +48,7 @@ item_fault_options read_item_fault_options(
     return result;
 }
 
-Character *resolve_fault_holder(
+static Character *resolve_fault_holder(
     const std::optional<game_handle> &holder, item &entry,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation,
@@ -73,7 +73,7 @@ Character *resolve_fault_holder(
     return character;
 }
 
-std::vector<std::string> item_fault_names(
+static std::vector<std::string> item_fault_names(
     const item &entry )
 {
     std::vector<std::string> result;
@@ -88,7 +88,7 @@ struct item_activation_options {
     std::optional<tripoint_abs_ms> target;
 };
 
-item_activation_options read_item_activation_options(
+static item_activation_options read_item_activation_options(
     const sol::optional<sol::table> &requested )
 {
     item_activation_options result;

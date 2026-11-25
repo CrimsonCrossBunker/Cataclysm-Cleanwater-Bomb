@@ -7,7 +7,7 @@
 namespace cata::lua_platform::items_service_detail
 {
 
-std::optional<game_handle_error> prepare_equipment_transaction(
+static std::optional<game_handle_error> prepare_equipment_transaction(
     const game_handle &actor_handle, const game_handle &item_handle,
     const sol::table *source_holder_table,
     const sol::table &destination_holder_table,
@@ -306,7 +306,7 @@ std::optional<game_handle_error> prepare_equipment_transaction(
     return std::nullopt;
 }
 
-sol::table equipment_success_result(
+static sol::table equipment_success_result(
     sol::state_view lua, const equipment_transaction_state &state,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation )

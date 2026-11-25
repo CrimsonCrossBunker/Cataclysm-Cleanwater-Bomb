@@ -165,7 +165,7 @@ std::vector<matec_id> read_technique_blacklist_impl( const sol::object &value,
     return result;
 }
 
-character_technique_options read_character_technique_options(
+static character_technique_options read_character_technique_options(
     const sol::optional<sol::table> &requested )
 {
     character_technique_options result;
@@ -190,7 +190,7 @@ character_technique_options read_character_technique_options(
     return result;
 }
 
-character_attack_options read_character_attack_options(
+static character_attack_options read_character_attack_options(
     const sol::optional<sol::table> &requested )
 {
     character_attack_options result;
@@ -349,7 +349,7 @@ struct character_knockback_options {
     std::optional<script_tripoint_coord> direction;
 };
 
-character_knockback_options read_character_knockback_options(
+static character_knockback_options read_character_knockback_options(
     const sol::optional<sol::table> &requested )
 {
     character_knockback_options result;
@@ -449,7 +449,7 @@ struct character_explosion_options {
     std::optional<script_tripoint_coord> target;
 };
 
-void read_character_shrapnel_options(
+static void read_character_shrapnel_options(
     const sol::object &requested, character_explosion_options &result )
 {
     if( !combat_option_present( requested ) ) {
@@ -496,7 +496,7 @@ void read_character_shrapnel_options(
     }
 }
 
-character_explosion_options read_character_explosion_options(
+static character_explosion_options read_character_explosion_options(
     const sol::optional<sol::table> &requested )
 {
     character_explosion_options result;

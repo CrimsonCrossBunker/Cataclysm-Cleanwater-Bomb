@@ -19,7 +19,7 @@ struct item_updates {
     std::optional<time_duration> rot;
 };
 
-item_updates read_item_updates(
+static item_updates read_item_updates(
     const item &entry, const sol::table &requested )
 {
     item_updates result;
@@ -135,7 +135,7 @@ item_updates read_item_updates(
     return result;
 }
 
-sol::table mutable_item_state(
+static sol::table mutable_item_state(
     sol::state_view lua, const item &entry )
 {
     sol::table result = lua.create_table();
@@ -240,7 +240,7 @@ sol::table update_item(
                    state, std::move( value ) ) );
 }
 
-std::optional<damage_type_id> optional_damage_type(
+static std::optional<damage_type_id> optional_damage_type(
     const sol::optional<script_game_id> &requested,
     const std::string &api_name )
 {
@@ -338,7 +338,7 @@ struct item_transform_options {
     std::optional<bool> browsed;
 };
 
-item_transform_options read_item_transform_options(
+static item_transform_options read_item_transform_options(
     const sol::optional<sol::table> &requested )
 {
     item_transform_options result;
@@ -438,7 +438,7 @@ sol::table transform_item(
                    state, std::move( value ) ) );
 }
 
-item_category_id require_item_category_id(
+static item_category_id require_item_category_id(
     const script_game_id &id, const std::string_view api_name )
 {
     if( id.kind() != "item_category" ) {
@@ -455,7 +455,7 @@ item_category_id require_item_category_id(
     return native_id;
 }
 
-float require_item_category_spawn_rate(
+static float require_item_category_spawn_rate(
     const double rate, const std::string_view api_name )
 {
     if( !std::isfinite( rate ) || rate < 0.0 ||
@@ -514,7 +514,7 @@ struct item_category_spawn_rate_update {
     float before = 1.0F;
 };
 
-std::vector<item_category_spawn_rate_update>
+static std::vector<item_category_spawn_rate_update>
 read_item_category_spawn_rate_updates( const sol::table &requested )
 {
     constexpr std::string_view api_name =

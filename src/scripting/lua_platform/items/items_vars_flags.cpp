@@ -7,7 +7,7 @@
 namespace cata::lua_platform::items_service_detail
 {
 
-void validate_item_var_key(
+static void validate_item_var_key(
     std::string_view key, const std::string &api_name )
 {
     if( key.empty() ||
@@ -25,7 +25,7 @@ void validate_item_var_key(
     }
 }
 
-sol::table item_var_to_lua(
+static sol::table item_var_to_lua(
     sol::state_view lua, const diag_value &value )
 {
     sol::table result = lua.create_table();
@@ -83,7 +83,7 @@ sol::table get_item_var(
                        state, *value ) ) );
 }
 
-void set_item_var_value(
+static void set_item_var_value(
     item &entry, const std::string &key,
     const sol::object &requested )
 {

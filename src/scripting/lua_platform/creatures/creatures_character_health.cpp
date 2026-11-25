@@ -5,7 +5,7 @@
 namespace cata::lua_platform::creatures_service_detail
 {
 
-sol::table character_mutable_state(
+static sol::table character_mutable_state(
     sol::state_view lua, const Character &character )
 {
     sol::table result = lua.create_table();
@@ -140,7 +140,7 @@ struct character_body_part_picker_options {
     bool allow_cancel = true;
 };
 
-std::vector<std::string> body_part_picker_string_array(
+static std::vector<std::string> body_part_picker_string_array(
     const sol::object &value, const std::string &name )
 {
     if( !value.is<sol::table>() ) {
@@ -175,7 +175,7 @@ std::vector<std::string> body_part_picker_string_array(
     return result;
 }
 
-character_body_part_picker_options read_body_part_picker_options(
+static character_body_part_picker_options read_body_part_picker_options(
     const sol::optional<sol::table> &requested )
 {
     character_body_part_picker_options result;
@@ -351,12 +351,13 @@ sol::table pick_character_body_part(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
-double bounded_damage_number( const sol::object &value,
-                              const std::string &field,
-                              const double fallback,
-                              const double minimum,
-                              const double maximum,
-                              const std::string &api_name )
+static double bounded_damage_number( const sol::object &value,
+                                     const std::string &field,
+                                     const double fallback,
+                                     const double minimum,
+                                     const double maximum,
+                                     const std::string &api_name =
+                                             "services.characters.damage" )
 {
     if( !value.valid() || value.get_type() == sol::type::lua_nil ) {
         return fallback;
@@ -376,11 +377,12 @@ double bounded_damage_number( const sol::object &value,
     return requested;
 }
 
-int bounded_damage_hit_option( const sol::object &value,
-                               const std::string &field,
-                               const int fallback,
-                               const int minimum,
-                               const std::string &api_name )
+static int bounded_damage_hit_option( const sol::object &value,
+                                      const std::string &field,
+                                      const int fallback,
+                                      const int minimum,
+                                      const std::string &api_name =
+                                              "services.characters.damage" )
 {
     const double requested = bounded_damage_number(
                                  value, field, fallback, minimum,

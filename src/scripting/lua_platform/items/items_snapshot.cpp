@@ -7,7 +7,7 @@
 namespace cata::lua_platform::items_service_detail
 {
 
-int item_relation_limit(
+static int item_relation_limit(
     const sol::optional<int> &requested )
 {
     const int result =
@@ -27,33 +27,33 @@ std::string bounded_item_text( const std::string &text )
     return utf8_truncate( text, maximum_item_text_width );
 }
 
-script_unit_value mass_value( const units::mass &value )
+static script_unit_value mass_value( const units::mass &value )
 {
     return script_unit_value::from_canonical_integer(
                "mass", "milligram",
                units::to_milligram( value ) );
 }
 
-script_unit_value volume_value( const units::volume &value )
+static script_unit_value volume_value( const units::volume &value )
 {
     return script_unit_value::from_canonical_integer(
                "volume", "milliliter",
                units::to_milliliter( value ) );
 }
 
-script_unit_value money_value( const int cents )
+static script_unit_value money_value( const int cents )
 {
     return script_unit_value::from_canonical_integer(
                "money", "cent", cents );
 }
 
-script_unit_value energy_value( const units::energy &value )
+static script_unit_value energy_value( const units::energy &value )
 {
     return script_unit_value::from_canonical_integer(
                "energy", "millijoule", value.value() );
 }
 
-sol::table typed_string_id_page(
+static sol::table typed_string_id_page(
     sol::state_view lua, std::vector<std::string> ids,
     const std::string &kind, const int limit )
 {
@@ -78,7 +78,7 @@ sol::table typed_string_id_page(
     return result;
 }
 
-sol::table item_classification(
+static sol::table item_classification(
     sol::state_view lua, const item &entry )
 {
     sol::table result = lua.create_table();

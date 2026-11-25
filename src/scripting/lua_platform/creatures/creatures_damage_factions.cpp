@@ -268,7 +268,7 @@ sol::table add_character_faction_trust(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
-std::optional<npc_factions::relationship> character_relationship_from_name(
+static std::optional<npc_factions::relationship> character_relationship_from_name(
     const std::string_view name )
 {
     const auto found = npc_factions::relation_strs.find( std::string( name ) );

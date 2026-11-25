@@ -12,7 +12,7 @@ struct inserted_item {
     std::function<bool()> rollback;
 };
 
-bool same_item_holder(
+static bool same_item_holder(
     const resolved_item_holder &lhs, const resolved_item_holder &rhs )
 {
     if( lhs.descriptor.kind != rhs.descriptor.kind ) {
@@ -34,7 +34,7 @@ bool same_item_holder(
     return false;
 }
 
-std::optional<game_handle_error> insert_item_into_holder(
+static std::optional<game_handle_error> insert_item_into_holder(
     const resolved_item_holder &destination, const item &source_copy,
     const item *source_original,
     inserted_item &inserted )
@@ -223,7 +223,7 @@ std::optional<game_handle_error> insert_item_into_holder(
     return std::nullopt;
 }
 
-bool remove_item_from_holder( resolved_item_holder &source )
+static bool remove_item_from_holder( resolved_item_holder &source )
 {
     if( source.descriptor.kind == item_holder_kind::character ) {
         const item removed = source.character->i_rem( source.target );
@@ -247,7 +247,7 @@ bool remove_item_from_holder( resolved_item_holder &source )
     return source.vehicle->remove_item( *source.part, source.target );
 }
 
-game_handle make_transferred_item_handle(
+static game_handle make_transferred_item_handle(
     const resolved_item_holder &destination, item &entry,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation )

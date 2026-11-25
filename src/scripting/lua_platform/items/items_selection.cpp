@@ -17,7 +17,7 @@ struct map_inventory_selection_options {
     bool accessible = true;
 };
 
-std::vector<inventory_selection_candidate> inventory_selection_candidates(
+static std::vector<inventory_selection_candidate> inventory_selection_candidates(
     const sol::table &requested,
     Character &character,
     const game_handle_runtime &runtime_generation,
@@ -62,7 +62,7 @@ std::vector<inventory_selection_candidate> inventory_selection_candidates(
     return result;
 }
 
-std::vector<inventory_selection_candidate> map_inventory_selection_candidates(
+static std::vector<inventory_selection_candidate> map_inventory_selection_candidates(
     const sol::table &requested,
     map &here,
     const game_handle_runtime &runtime_generation,
@@ -130,7 +130,7 @@ std::vector<inventory_selection_candidate> map_inventory_selection_candidates(
     return result;
 }
 
-std::string inventory_selection_title(
+static std::string inventory_selection_title(
     const sol::optional<std::string> &requested,
     const std::string &fallback,
     const std::string &api_name )
@@ -145,7 +145,7 @@ std::string inventory_selection_title(
     return result;
 }
 
-map_inventory_selection_options read_map_inventory_selection_options(
+static map_inventory_selection_options read_map_inventory_selection_options(
     const sol::optional<sol::table> &requested,
     const std::string &fallback,
     const std::string &api_name )
@@ -187,7 +187,7 @@ map_inventory_selection_options read_map_inventory_selection_options(
     return result;
 }
 
-const inventory_selection_candidate *find_selection_candidate(
+static const inventory_selection_candidate *find_selection_candidate(
     const std::vector<inventory_selection_candidate> &candidates,
     const item *selected )
 {

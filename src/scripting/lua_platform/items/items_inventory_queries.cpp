@@ -355,7 +355,7 @@ sol::table inventory_category_count(
                    state, matches.size() ) );
 }
 
-std::optional<aggregate_type> item_radiation_aggregate(
+static std::optional<aggregate_type> item_radiation_aggregate(
     const std::string_view requested )
 {
     if( requested == "first" ) {

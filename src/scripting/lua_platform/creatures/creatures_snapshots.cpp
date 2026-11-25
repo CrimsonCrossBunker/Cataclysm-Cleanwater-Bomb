@@ -10,7 +10,7 @@ namespace
 static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );
 } // namespace
 
-sol::table snapshot_character(
+static sol::table snapshot_character(
     sol::state_view lua, const Character &character,
     const int requested_body_part_limit )
 {
@@ -224,7 +224,7 @@ sol::table character_by_id(
 }
 
 template<typename Id>
-sol::table training_id_list(
+static sol::table training_id_list(
     sol::state_view lua, const std::vector<Id> &ids,
     const std::string &kind )
 {
@@ -289,7 +289,7 @@ sol::table character_training_offers(
                    state, std::move( value ) ) );
 }
 
-sol::table monster_disposition_state(
+static sol::table monster_disposition_state(
     sol::state_view lua, const monster &entry )
 {
     sol::table result = lua.create_table();
@@ -306,7 +306,7 @@ struct monster_disposition_updates {
     std::optional<int> friendly;
 };
 
-monster_disposition_updates read_monster_disposition_updates(
+static monster_disposition_updates read_monster_disposition_updates(
     const sol::table &requested, const std::string &api_name )
 {
     monster_disposition_updates result;
@@ -347,7 +347,7 @@ monster_disposition_updates read_monster_disposition_updates(
     return result;
 }
 
-std::optional<int> adjusted_monster_disposition(
+static std::optional<int> adjusted_monster_disposition(
     const int current, const int delta )
 {
     const std::int64_t adjusted =

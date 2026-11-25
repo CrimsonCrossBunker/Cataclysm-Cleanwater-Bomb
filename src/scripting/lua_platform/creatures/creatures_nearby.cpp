@@ -86,7 +86,7 @@ struct nearby_character_count_options {
     bool allow_hallucinations = false;
 };
 
-nearby_character_count_options read_nearby_character_count_options(
+static nearby_character_count_options read_nearby_character_count_options(
     const sol::optional<sol::table> &requested )
 {
     nearby_character_count_options result;
@@ -144,7 +144,7 @@ nearby_character_count_options read_nearby_character_count_options(
     return result;
 }
 
-tripoint_abs_ms nearby_count_origin(
+static tripoint_abs_ms nearby_count_origin(
     const script_tripoint_coord &origin,
     const std::string &api_name )
 {
@@ -218,7 +218,7 @@ struct nearby_monster_count_options {
     std::string attitude = "hostile";
 };
 
-nearby_monster_count_options read_nearby_monster_count_options(
+static nearby_monster_count_options read_nearby_monster_count_options(
     const sol::optional<sol::table> &requested,
     const std::string &api_name )
 {
@@ -264,7 +264,7 @@ nearby_monster_count_options read_nearby_monster_count_options(
     return result;
 }
 
-std::string nearby_monster_filter_name(
+static std::string nearby_monster_filter_name(
     const nearby_monster_filter_kind kind )
 {
     switch( kind ) {
@@ -278,7 +278,7 @@ std::string nearby_monster_filter_name(
     return std::string();
 }
 
-std::vector<std::string> read_nearby_monster_ids(
+static std::vector<std::string> read_nearby_monster_ids(
     const sol::optional<sol::table> &requested,
     const nearby_monster_filter_kind kind,
     const std::string &api_name )
@@ -331,7 +331,7 @@ std::vector<std::string> read_nearby_monster_ids(
     return result;
 }
 
-bool nearby_monster_id_matches(
+static bool nearby_monster_id_matches(
     const monster &candidate,
     const std::vector<std::string> &ids,
     const nearby_monster_filter_kind kind )

@@ -12,7 +12,7 @@ struct inventory_give_options {
     std::vector<flag_id> flags;
 };
 
-inventory_give_options read_inventory_give_options(
+static inventory_give_options read_inventory_give_options(
     const sol::optional<sol::table> &requested )
 {
     inventory_give_options result;
@@ -85,7 +85,7 @@ inventory_give_options read_inventory_give_options(
     return result;
 }
 
-void configure_spawned_inventory_item(
+static void configure_spawned_inventory_item(
     item &entry, const inventory_give_options &options,
     const tripoint_abs_ms &position )
 {

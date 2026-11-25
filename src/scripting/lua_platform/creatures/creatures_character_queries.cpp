@@ -9,7 +9,7 @@ bool character_has_profession(
     const Character &character, const profession_id &requested )
 {
     const profession *current = character.prof;
-    if( current ! && current->get_profession_id() == requested ) {
+    if( current != nullptr && current->get_profession_id() == requested ) {
         return true;
     }
     if( requested.is_valid() && requested->is_hobby() ) {
@@ -47,7 +47,7 @@ sol::table character_boolean_query(
     const Character *character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     return make_game_value_result(
@@ -105,7 +105,7 @@ sol::table character_has_part_temperature(
     const Character *character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const bodypart_id part = character_body_part(
@@ -133,7 +133,7 @@ sol::table character_armor(
     const Character *character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const bodypart_id part = character_body_part(
@@ -158,7 +158,7 @@ sol::table character_coverage(
     const Character *character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const bodypart_id part = character_body_part(
@@ -194,7 +194,7 @@ sol::table character_limb_score(
     const Character *character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const double value = character->get_limb_score(
@@ -204,7 +204,7 @@ sol::table character_limb_score(
                state, sol::make_object( state, value ) );
 }
 
-itype_id canonical_consumption_id( const itype_id &id )
+static itype_id canonical_consumption_id( const itype_id &id )
 {
     if( id->comestible && !id->comestible->eats_like.is_empty() ) {
         return id->comestible->eats_like;
@@ -238,7 +238,7 @@ sol::table character_consumption_count(
     const Character *character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     int count = 0;
@@ -277,7 +277,7 @@ sol::table character_enchantment_value(
     const Character *character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const double value =
@@ -298,7 +298,7 @@ sol::table set_character_hp(
     Character *character = resolve_exact_character(
                                handle, runtime_generation,
                                world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const bodypart_id part = character_body_part(
@@ -317,7 +317,7 @@ sol::table set_character_hp(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
-get_body_part_flags hp_group_flags(
+static get_body_part_flags hp_group_flags(
     const std::string &group, const std::string &api_name )
 {
     if( group == "ALL" ) {
@@ -347,7 +347,7 @@ sol::table character_hp_group(
     const Character *character = resolve_exact_character(
                                      handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     std::int64_t total = 0;
@@ -373,7 +373,7 @@ sol::table set_character_hp_group(
     Character *character = resolve_exact_character(
                                handle, runtime_generation,
                                world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     std::int64_t before = 0;
@@ -396,8 +396,8 @@ sol::table set_character_hp_group(
                sol::make_object( state, std::move( value ) ) );
 }
 
-int bounded_adjustment( const sol::object &value,
-                        const std::string &field )
+static int bounded_adjustment( const sol::object &value,
+                               const std::string &field )
 {
     if( !value.is<lua_Integer>() ) {
         throw std::invalid_argument(

@@ -5,7 +5,7 @@
 namespace cata::lua_platform::creatures_service_detail
 {
 
-int bounded_nonnegative_option(
+static int bounded_nonnegative_option(
     const sol::table &options, const std::string &name,
     const int fallback, const int maximum )
 {
@@ -76,14 +76,14 @@ creature_query_options read_query_options(
     return result;
 }
 
-bool query_kind_matches(
+static bool query_kind_matches(
     const Creature &candidate, const std::string &kind )
 {
     if( kind == "any" ) {
         return true;
     }
     if( kind == "character" ) {
-        return candidate.as_character() !;
+        return candidate.as_character() != nullptr;
     }
     if( kind == "avatar" ) {
         return candidate.is_avatar();
@@ -108,7 +108,7 @@ std::string creature_kind( const Creature &creature )
     return "creature";
 }
 
-std::string creature_size_name( const creature_size size )
+static std::string creature_size_name( const creature_size size )
 {
     switch( size ) {
         case creature_size::tiny:
@@ -127,7 +127,7 @@ std::string creature_size_name( const creature_size size )
     return "unknown";
 }
 
-game_handle_locator creature_locator( Creature &creature )
+static game_handle_locator creature_locator( Creature &creature )
 {
     const tripoint_abs_ms position = creature.pos_abs();
     game_handle_locator locator;
@@ -166,7 +166,7 @@ sol::table snapshot_creature(
                              coords::origin::abs, coords::scale::map_square,
                              position.raw() );
     result["outside"] = is_creature_outside( creature );
-    if( observer ! ) {
+    if( observer != nullptr ) {
         result["visible"] = observer->sees( here, creature );
         result["distance"] = rl_dist(
                                  observer->pos_bub(), creature.pos_bub( here ) );
@@ -210,7 +210,7 @@ sol::table snapshot_creature(
                                          mon->pos_bub( here ) ) );
     } else {
         result["type_id"] = std::string();
-        if( observer ! ) {
+        if( observer != nullptr ) {
             result["friendly"] = !creature.is_npc() ||
                                  creature.attitude_to( *observer ) ==
                                  Creature::Attitude::FRIENDLY;
@@ -279,7 +279,7 @@ sol::table creature_has_flag(
     if( monster_flag ) {
         const monster *target = resolved.value->as_monster();
         return make_game_value_result(
-                   state, sol::make_object( state, target ! &&
+                   state, sol::make_object( state, target != nullptr &&
                                             target->has_flag( mon_flag_str_id( requested.value() ) ) ) );
     }
     return make_game_value_result(
@@ -323,10 +323,10 @@ sol::table creature_has_body_type(
     if( !resolved ) {
         return make_game_error_result( state, *resolved.error );
     }
-    bool matches;
+    bool matches = false;
     if( const monster *entry = resolved.value->as_monster() ) {
         matches = entry->type->bodytype == requested;
-    } else if( resolved.value->as_character() ! ) {
+    } else if( resolved.value->as_character() != nullptr ) {
         // This mirrors talker_character_const::bodytype until Characters
         // gain a native body-type property.
         matches = requested == "human";
@@ -362,7 +362,7 @@ sol::table creature_line_of_sight(
                state, sol::make_object( state, visible ) );
 }
 
-std::optional<cardinal_direction> parse_cardinal_direction(
+static std::optional<cardinal_direction> parse_cardinal_direction(
     const std::string_view requested )
 {
     static const std::vector<std::pair<std::string_view, cardinal_direction>>
@@ -396,11 +396,11 @@ sol::table visible_monsters_by_direction(
     const Character *character = resolve_exact_character(
                                      observer_handle, runtime_generation,
                                      world_generation, error );
-    if( character = ) {
+    if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const avatar *player = character->as_avatar();
-    if( player = ) {
+    if( player == nullptr ) {
         return make_game_error_result( state, {
             "wrong_subtype", "visible_monsters requires an avatar handle"
         } );
@@ -441,14 +441,14 @@ sol::table nearby_creatures(
     Character *player = resolve_exact_character(
                             observer_handle, runtime_generation,
                             world_generation, error );
-    if( player = ) {
+    if( player == nullptr ) {
         return make_game_error_result( state, *error );
     }
     map &here = get_map();
     const tripoint_abs_ms origin =
         options.origin.value_or( player->pos_abs() );
     std::vector<Creature *> creatures;
-    if( g ! ) {
+    if( g != nullptr ) {
         creatures = g->get_creatures_if(
         [&]( const Creature & candidate ) {
             if( candidate.is_dead_state() ||
@@ -540,13 +540,13 @@ sol::table creature_at(
             "services.creatures.at requires an absolute map-square coordinate" );
     }
     sol::state_view state( lua );
-    if( g = ) {
+    if( g == nullptr ) {
         return make_game_error_result(
                    state, { "unavailable", "No active game is available" } );
     }
     Creature *creature = get_creature_tracker().creature_at<Creature>(
                              tripoint_abs_ms( position.to_native() ), allow_hallucination );
-    if( creature = || creature->is_dead_state() ) {
+    if( creature == nullptr || creature->is_dead_state() ) {
         return make_game_error_result(
                    state, { "not_found", "No active creature exists at that position" } );
     }

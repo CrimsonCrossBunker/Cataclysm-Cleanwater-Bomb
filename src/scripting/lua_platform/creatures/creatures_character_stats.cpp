@@ -11,7 +11,7 @@ struct character_demographic_updates {
     std::optional<bool> male;
 };
 
-character_demographic_updates read_character_demographic_updates(
+static character_demographic_updates read_character_demographic_updates(
     const sol::table &requested )
 {
     character_demographic_updates result;
@@ -151,7 +151,7 @@ struct character_attribute_updates {
     std::optional<int> intelligence_bonus;
 };
 
-character_attribute_updates read_character_attribute_updates(
+static character_attribute_updates read_character_attribute_updates(
     const sol::table &requested, const std::string &api_name )
 {
     character_attribute_updates result;
@@ -208,7 +208,7 @@ character_attribute_updates read_character_attribute_updates(
     return result;
 }
 
-std::optional<int> adjusted_character_attribute(
+static std::optional<int> adjusted_character_attribute(
     const int current, const int delta )
 {
     const std::int64_t adjusted =
