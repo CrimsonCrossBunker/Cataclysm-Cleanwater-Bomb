@@ -1,0 +1,35 @@
+#include "mon_internal.h"
+
+namespace ccb::internal::mon_split
+{
+
+bool within_target_range( const monster *const z, const Creature *const target, int range )
+{
+    const map &here = get_map();
+
+    return target != nullptr &&
+           rl_dist( z->pos_abs(), target->pos_abs() ) <= range &&
+           z->sees( here, *target );
+}
+
+bodypart_id body_part_hit_by_plant()
+{
+    bodypart_id hit;
+    if( one_in( 2 ) ) {
+        hit = bodypart_id( "leg_l" );
+    } else {
+        hit = bodypart_id( "leg_r" );
+    }
+    if( one_in( 4 ) ) {
+        hit = bodypart_id( "torso" );
+    } else if( one_in( 2 ) ) {
+        if( one_in( 2 ) ) {
+            hit = bodypart_id( "foot_l" );
+        } else {
+            hit = bodypart_id( "foot_r" );
+        }
+    }
+    return hit;
+}
+
+} // namespace ccb::internal::mon_split
