@@ -40,6 +40,8 @@ extern "C" {
 #include <vector>
 
 #include "cata_scope_helpers.h"
+#include "catacharset.h"
+#include "core/ui_prompt_hook.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "mission_dialogue.h"
@@ -416,7 +418,7 @@ class platform_canvas_window : public cataimgui::window
                 std::chrono::duration_cast<std::chrono::milliseconds>(
                     now - started_ ).count();
             const std::chrono::milliseconds::rep delta = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        now - previous_ ).count();
+                    now - previous_ ).count();
             previous_ = now;
             const auto frame = std::make_shared<platform_canvas_context>(
                                    width_, height_, elapsed, std::min<std::int64_t>( delta, 250 ),
@@ -683,9 +685,9 @@ std::uint64_t register_platform_dialogue_topic( runtime &owner,
     replacement.speaker_effects = speaker_effects;
     replacement.repeat_responses = repeat_responses;
     replacement.replace_built_in_responses = descriptor.get_or(
-                "replace_built_in_responses", true );
+            "replace_built_in_responses", true );
     replacement.insert_before_standard_exits = descriptor.get_or(
-                "insert_before_standard_exits", false );
+            "insert_before_standard_exits", false );
     const auto existing = owner.declarative_dialogue_topics.find( id );
     if( existing != owner.declarative_dialogue_topics.end() ) {
         replacement.registration_id = existing->second.registration_id;
@@ -932,6 +934,11 @@ void detail::install_runtime_dialogue_presentation_api(
         const std::string music = options.get_or( "music", std::string() );
         const std::string asset = music.empty() ? std::string() :
                                   presentation_asset_path( *owner, music );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            ( void )allow_quit;
+            ( void )asset;
+            return false;
+        }
 #if defined(TILES)
         if( !tilecontext || !ImGui::GetCurrentContext() ) {
             return false;
@@ -964,29 +971,47 @@ void detail::install_runtime_dialogue_presentation_api(
     presentation.set_function( "notice", [require_presentation]( const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "notice" );
-        ::popup( message );
+        if( !ccb::core::try_headless_notify_popup( "lua_platform_runtime_dialogue::notice", message ) ) {
+            ::popup( message );
+        }
     } );
     presentation.set_function( "notice_any_key", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "any-key notice" );
+        if( ccb::core::try_headless_notify_popup(
+                "lua_platform_runtime_dialogue::notice_any_key", message ) ) {
+            return UNKNOWN_UNICODE;
+        }
         return ::popup( message, PF_GET_KEY );
     } );
     presentation.set_function( "notice_top", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "top notice" );
+        if( ccb::core::try_headless_notify_popup(
+                "lua_platform_runtime_dialogue::notice_top", message ) ) {
+            return UNKNOWN_UNICODE;
+        }
         return ::popup( message, PF_ON_TOP );
     } );
     presentation.set_function( "notice_large", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "large notice" );
+        if( ccb::core::try_headless_notify_popup(
+                "lua_platform_runtime_dialogue::notice_large", message ) ) {
+            return UNKNOWN_UNICODE;
+        }
         return ::popup( message, PF_FULLSCREEN );
     } );
     presentation.set_function( "confirm", [require_presentation]( const std::string & question ) {
         require_presentation();
         require_presentation_text( question, "confirmation question" );
+        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "lua_platform_runtime_dialogue::confirm", question ) ) {
+            return *ans;
+        }
         return query_yn( question );
     } );
     presentation.set_function( "choose", [require_presentation](
@@ -995,6 +1020,28 @@ void detail::install_runtime_dialogue_presentation_api(
         require_presentation_text( prompt, "choice prompt" );
         const std::vector<presentation_choice> choices =
             presentation_choices_from_lua( entries );
+        sol::state_view lua_state( state );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( choices.size() );
+            for( std::size_t index = 0; index < choices.size(); ++index ) {
+                options.push_back( {
+                    static_cast<int>( index ),
+                    choices[index].id,
+                    choices[index].label,
+                    choices[index].enabled
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "lua_platform_runtime_dialogue::choose", prompt, options, true ) ) {
+                if( *chosen >= 0 && static_cast<std::size_t>( *chosen ) < choices.size() &&
+                    choices[static_cast<std::size_t>( *chosen )].enabled ) {
+                    return sol::make_object( lua_state,
+                                             choices[static_cast<std::size_t>( *chosen )].id );
+                }
+            }
+            return sol::make_object( lua_state, sol::lua_nil );
+        }
         std::vector<tripoint_bub_ms> locations;
         for( const presentation_choice &choice : choices ) {
             if( choice.position ) {
@@ -1019,7 +1066,6 @@ void detail::install_runtime_dialogue_presentation_api(
                                 choices[index].description );
         }
         menu.query();
-        sol::state_view lua_state( state );
         if( menu.ret < 0 || static_cast<std::size_t>( menu.ret ) >= choices.size() ) {
             return sol::make_object( lua_state, sol::lua_nil );
         }
@@ -1047,12 +1093,19 @@ void detail::install_runtime_dialogue_presentation_api(
             width < 0 || width > 240 || maximum <= 0 || maximum > 32768 ) {
             throw std::invalid_argument( "presentation input options exceed native limits" );
         }
+        sol::state_view lua_state( state );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                    "lua_platform_runtime_dialogue::input_text", prompt, initial ) ) {
+                return sol::make_object( lua_state, *res );
+            }
+            return sol::make_object( lua_state, sol::lua_nil );
+        }
         string_input_popup popup;
         popup.title( prompt ).text( initial ).description( description )
-        .width( static_cast<int>( width ) ).max_length( static_cast<int>( maximum ) )
-        .only_digits( only_digits );
+             .width( static_cast<int>( width ) ).max_length( static_cast<int>( maximum ) )
+             .only_digits( only_digits );
         popup.query();
-        sol::state_view lua_state( state );
         if( popup.canceled() ) {
             return sol::make_object( lua_state, sol::lua_nil );
         }
@@ -1336,7 +1389,7 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
                                          "show_reason", descriptor.get_or(
                                                  "failure_explanation", std::string() ) );
     generated.response.ignore_conditionals = generated.condition_exists &&
-            !generated.condition_result && show_anyway;
+        !generated.condition_result && show_anyway;
     if( generated.condition_exists && !generated.condition_result && !show_anyway ) {
         const std::string failure_topic = descriptor.get_or(
                                               "failure_topic", std::string() );
@@ -1391,8 +1444,8 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
                     detail::runtime_world_generation_storage() );
             generated.response.deferred_text_condition =
                 [weak_text_condition_owner, condition_topic_id,
-                                            text_condition_session,
-                                       text_condition]( ::dialogue & current_dialogue ) {
+                 text_condition_session,
+            text_condition]( ::dialogue & current_dialogue ) {
                 const std::shared_ptr<runtime> callback_owner =
                     weak_text_condition_owner.lock();
                 if( !callback_owner || !callback_owner->world_is_ready ||
@@ -1400,7 +1453,7 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
                     return false;
                 }
                 const std::vector<std::shared_ptr<runtime>> &active_runtimes =
-                            detail::active_runtime_values();
+                    detail::active_runtime_values();
                 if( std::find( active_runtimes.begin(), active_runtimes.end(),
                                callback_owner ) == active_runtimes.end() ) {
                     return false;
@@ -1479,7 +1532,7 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
         }
         generated.response.trial.difficulty = static_cast<int>( difficulty );
         generated.response.trial.skill_required = trial.get_or(
-                    "skill", trial.get_or( "skill_required", std::string() ) );
+                "skill", trial.get_or( "skill_required", std::string() ) );
         if( generated.response.trial.type == TALK_TRIAL_SKILL_CHECK &&
             ( generated.response.trial.skill_required.empty() ||
               !skill_id( generated.response.trial.skill_required ).is_valid() ) ) {
@@ -1594,16 +1647,16 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
     generated.response.failure.opinion = platform_dialogue_opinion(
             descriptor.raw_get<sol::object>( "failure_opinion" ), "failure_opinion" );
     generated.response.success.mission_opinion = platform_dialogue_opinion(
-                descriptor.raw_get<sol::object>( "success_mission_opinion" ),
-                "success_mission_opinion" );
+            descriptor.raw_get<sol::object>( "success_mission_opinion" ),
+            "success_mission_opinion" );
     generated.response.failure.mission_opinion = platform_dialogue_opinion(
-                descriptor.raw_get<sol::object>( "failure_mission_opinion" ),
-                "failure_mission_opinion" );
+            descriptor.raw_get<sol::object>( "failure_mission_opinion" ),
+            "failure_mission_opinion" );
 
     const dialogue_consequence success_consequence = platform_dialogue_consequence(
-                descriptor.get_or( "success_consequence", std::string() ) );
+            descriptor.get_or( "success_consequence", std::string() ) );
     const dialogue_consequence failure_consequence = platform_dialogue_consequence(
-                descriptor.get_or( "failure_consequence", std::string() ) );
+            descriptor.get_or( "failure_consequence", std::string() ) );
     if( success_consequence != dialogue_consequence::none ) {
         generated.response.success.set_effect_consequence(
         talk_effect_fun_t( []( ::dialogue & ) {} ), success_consequence );
@@ -1669,8 +1722,8 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
                 [weak_owner, topic_id, session, callback = *action_callback](
         ::dialogue & active_dialogue, const bool trial_success ) mutable {
             invoke_platform_dialogue_action_callback(
-                weak_owner, topic_id, session, callback, active_dialogue,
-                trial_success );
+            weak_owner, topic_id, session, callback, active_dialogue,
+            trial_success );
         }, session, topic_id );
         // Both branches share a one-shot ID; native response selection applies only one.
         generated.response.success.set_effect(
@@ -2324,7 +2377,7 @@ talk_topic invoke_platform_dialogue_response_callback(
         callback_scope scope( *owner );
         const auto npc_services = npc_services_for_callback( *owner, d, topic_id );
         const sol::protected_function_result result = callback(
-                    context, trial_success, fallback.id );
+                context, trial_success, fallback.id );
         context->invalidate();
         if( !result.valid() ) {
             const sol::error error = result;
@@ -2523,7 +2576,8 @@ sol::table make_const_dialogue_predicate_context(
         require_alive();
         return reason;
     } );
-    methods.set_function( "assigned_mission_count", [require_alive, missions_assigned]( const sol::object & ) {
+    methods.set_function( "assigned_mission_count", [require_alive,
+    missions_assigned]( const sol::object & ) {
         require_alive();
         return missions_assigned;
     } );
@@ -2580,7 +2634,8 @@ sol::table make_const_dialogue_predicate_context(
         return value == nullptr ? sol::make_object( lua, sol::lua_nil ) :
                sol::make_object( lua, value->str() );
     } );
-    methods.set_function( "interlocutor_variable_string", [require_alive, d_ptr, lua]( const sol::object &,
+    methods.set_function( "interlocutor_variable_string", [require_alive, d_ptr,
+            lua]( const sol::object &,
     const std::string & key ) {
         require_alive();
         const const_talker *actor = d_ptr->has_beta ? d_ptr->const_actor( true ) : nullptr;

@@ -31,6 +31,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "current_map.h"
@@ -243,7 +244,7 @@ static void mp_log_impl( const std::string &msg, log_role role )
         // Append across sessions. If the log exceeds the size cap, truncate it when
         // opening the file.
         constexpr std::uintmax_t LOG_CAP_BYTES = 10ULL * 1024 *
-                1024;  // 10 MB — keeps logs attachable to Discord (10MB free) / GitHub (25MB)
+            1024;  // 10 MB — keeps logs attachable to Discord (10MB free) / GitHub (25MB)
         std::error_code ec;
         const std::filesystem::path desired_fs_path = std::filesystem::u8path( desired_path );
         const std::uintmax_t sz =
@@ -299,7 +300,7 @@ struct mp_apply_step {
     mp_apply_step &operator=( const mp_apply_step & ) = delete;
     ~mp_apply_step() {
         const std::chrono::milliseconds::rep ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now() - t0_ ).count();
+                std::chrono::steady_clock::now() - t0_ ).count();
         watchdog_.end( token_ );
         mp_log( "[cdda-mp] STATE-APPLY: " + label_ + " done dur=" + std::to_string( ms ) + "ms" );
     }
@@ -1065,10 +1066,19 @@ void mp_open_chat()
         add_msg( m_warning, _( "No co-op partner connected." ) );
         return;
     }
-    std::string text = string_input_popup()
-                       .title( _( "Co-op chat: " ) )
-                       .width( 60 )
-                       .query_string();
+    const std::string chat_prompt = _( "Co-op chat: " );
+    std::string text;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                "mp_gamestate::open_chat", chat_prompt ) ) {
+            text = *res;
+        }
+    } else {
+        text = string_input_popup()
+               .title( chat_prompt )
+               .width( 60 )
+               .query_string();
+    }
     // Trim surrounding whitespace; ignore empty/cancelled input.
     const size_t a = text.find_first_not_of( " \t" ); // NOLINT(cata-text-style)
     if( a == std::string::npos ) {
@@ -1189,7 +1199,7 @@ static void parse_welcome_fields( const std::string &msg, bool apply_seed_now )
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         mp_session().admission.client_host_north_america_world = jo.get_bool( "north_america_world",
-                false );
+            false );
         const std::string wn = jo.get_string( "world", "" );
         if( !wn.empty() && wn != "default" ) {
             mp_session().admission.client_host_world_name = wn;
@@ -1206,7 +1216,7 @@ static void parse_welcome_fields( const std::string &msg, bool apply_seed_now )
             JsonArray ho = jo.get_array( "host_omt" );
             if( ho.size() >= 3 ) {
                 mp_session().admission.client_host_spawn_omt = tripoint_abs_omt(
-                            ho.get_int( 0 ), ho.get_int( 1 ), ho.get_int( 2 ) );
+                        ho.get_int( 0 ), ho.get_int( 1 ), ho.get_int( 2 ) );
                 mp_log( "[cdda-mp] welcome: host_omt=" + mp_session().admission.client_host_spawn_omt.to_string() );
             }
         }
@@ -1346,7 +1356,7 @@ static void release_guest_seat( npc &guest )
     }
     map &here = get_map();
     const auto seat = here.veh_at( guest.pos_bub( here ) ).part_with_feature( VPFLAG_BOARDABLE,
-                      false );
+        false );
     if( seat && seat->part().passenger_id == guest.getID() ) {
         here.unboard_vehicle( *seat, &guest );
     }
@@ -1602,21 +1612,44 @@ static std::optional<std::string> restore_player( const player_credentials &play
     auto saved = store.load( player );
     const auto legacy = saved ? std::vector<cata_path>() : store.legacy_records();
     if( !legacy.empty() ) {
-        uilist choice;
-        choice.title = _( "Associate an old multiplayer character" );
-        choice.text =
-            _( "This profile has no character in this world.  Only choose an old save if it belongs to this player.  Original files will be kept." );
-        choice.entries.emplace_back( 0, true, 'n', _( "Create a new character" ) );
-        for( size_t i = 0; i < legacy.size(); ++i ) {
-            choice.entries.emplace_back( i + 1, true, -1,
-                                         legacy[i].get_relative_path().filename().u8string() );
+        const std::string title = _( "Associate an old multiplayer character" );
+        int chosen_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( legacy.size() + 1 );
+            options.push_back( { 0, "new_character", _( "Create a new character" ), true } );
+            for( size_t i = 0; i < legacy.size(); ++i ) {
+                options.push_back( {
+                    static_cast<int>( i + 1 ),
+                    "legacy_" + std::to_string( i ),
+                    legacy[i].get_relative_path().filename().u8string(),
+                    true
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "mp_gamestate::restore_player", title, options, true ) ) {
+                if( *chosen >= 0 && *chosen <= static_cast<int>( legacy.size() ) ) {
+                    chosen_ret = *chosen;
+                }
+            }
+        } else {
+            uilist choice;
+            choice.title = title;
+            choice.text =
+                _( "This profile has no character in this world.  Only choose an old save if it belongs to this player.  Original files will be kept." );
+            choice.entries.emplace_back( 0, true, 'n', _( "Create a new character" ) );
+            for( size_t i = 0; i < legacy.size(); ++i ) {
+                choice.entries.emplace_back( i + 1, true, -1,
+                                             legacy[i].get_relative_path().filename().u8string() );
+            }
+            choice.query();
+            chosen_ret = choice.ret;
         }
-        choice.query();
-        if( choice.ret < 0 ) {
+        if( chosen_ret < 0 ) {
             throw std::runtime_error( "Host cancelled legacy association" );
         }
-        if( choice.ret > 0 && static_cast<size_t>( choice.ret ) <= legacy.size() ) {
-            const auto &source = legacy[choice.ret - 1];
+        if( chosen_ret > 0 && static_cast<size_t>( chosen_ret ) <= legacy.size() ) {
+            const auto &source = legacy[chosen_ret - 1];
             const JsonObject legacy_json = json_loader::from_path( source ).get_object();
             legacy_json.allow_omitted_members();
             const character_id id( legacy_json.get_int( "id" ) );
@@ -2327,7 +2360,7 @@ static void send_inventory_activity_observers( const remote_player_session &init
             if( &observer != &initiator && observer.connected && !observer.detach_pending &&
                 ( initiator.inventory_activity.refresh_observers || &observer == patient ) ) {
                 server->post_send( observer.admission, serialize_remote_player_state( observer,
-                                   initiator.inventory_activity.changed_tiles ) + "\n" );
+                        initiator.inventory_activity.changed_tiles ) + "\n" );
             }
         }
     }
@@ -2452,7 +2485,7 @@ static void handle_remote_action( remote_player_session &recipient,  const std::
                 return;
             }
             view_action selected = select_view_action( view_action::kind::rename, *remote, get_map(),
-                                   subject->pos_bub(), subject );
+                subject->pos_bub(), subject );
             jo.read( "origin", selected.origin, true );
             jo.read( "target", selected.target, true );
             jo.read( "name", selected.name, true );
@@ -2503,7 +2536,7 @@ static void handle_remote_action( remote_player_session &recipient,  const std::
             const bool step = action == "inventory_activity" && jo.get_string( "operation" ) != "cancel" &&
                               granted;
             result = execute_inventory_activity_request( *remote, get_map(), jo, recipient.inventory_activity,
-                     recipient.pickup, cancel || ( step && recipient.firearm.weapon == 0 ) );
+                recipient.pickup, cancel || ( step && recipient.firearm.weapon == 0 ) );
         } catch( const JsonError &error ) {
             if( const auto server = get_active_server() ) {
                 server->post_reject( recipient.admission,
@@ -2533,7 +2566,7 @@ static void handle_remote_action( remote_player_session &recipient,  const std::
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
         recipient.observation.partner_activity = owns_inventory_activity( *remote ) ?
-                remote->activity.id().str() : "";
+            remote->activity.id().str() : "";
         flush_action_msgs( recipient, messages, remote->name );
         if( const auto server = get_active_server() ) {
             const int current_z = remote->pos_abs().z();
@@ -2570,7 +2603,7 @@ static void handle_remote_action( remote_player_session &recipient,  const std::
                 server->post_send( recipient.admission, result + "\n" );
             }
             std::string state = serialize_remote_player_state( recipient,
-                                recipient.inventory_activity.changed_tiles );
+                recipient.inventory_activity.changed_tiles );
             if( recipient.turn.granted_this_turn && !recipient.turn.client_acted_this_turn &&
                 !state.empty() && state.back() == '}' ) {
                 state.insert( state.size() - 1, ",\"free\":true" );
@@ -2716,7 +2749,7 @@ static void handle_remote_action( remote_player_session &recipient,  const std::
             remote->set_moves( recipient.turn.remote_moves );
             const int64_t previous = recipient.pickup.last_request;
             const std::string result = execute_pickup_request( *remote, get_map(), jo,
-                                       recipient.pickup );
+                recipient.pickup );
             if( const auto srv = get_active_server() ) {
                 srv->post_send( recipient.admission, result );
             }
@@ -3684,7 +3717,7 @@ void finish_remote_character_turn( npc &actor )
             peer->turn.remote_moves = actor.get_moves();
             if( peer->inventory_before_turn ) {
                 const auto update = make_inventory_turn_update( actor, *peer->inventory_before_turn,
-                                    peer->pickup );
+                    peer->pickup );
                 peer->inventory_before_turn.reset();
                 if( update ) {
                     if( const auto server = get_active_server() ) {
@@ -4571,7 +4604,7 @@ static void mp_start_pending_host()
         mp_session().host_info = {
             world.world_name, get_avatar().name, g->get_seed(),
             std::array<int, 3>{ location.x(), location.y(), location.z() }, world.identity(),
-            g->north_america_world
+                    g->north_america_world
         };
     } catch( const std::exception &error ) {
         add_msg( m_bad, _( "Unable to start multiplayer host: %s" ), error.what() );
@@ -4644,19 +4677,38 @@ void mp_open_session_menu()
         !world_generator || !world_generator->active_world ) {
         return;
     }
-    uilist menu;
-    menu.title = _( "Co-op session" );
     constexpr int change_mode = 1;
     const bool hosting = is_host_mode();
-    menu.addentry( change_mode, true, hosting ? 's' : 'h',
-                   hosting ? _( "Close room and continue solo" ) : _( "Open this world to co-op" ) );
-    menu.query();
-    if( menu.ret != change_mode ) {
+    const std::string title = _( "Co-op session" );
+    const std::string entry_label = hosting ? _( "Close room and continue solo" ) :
+                                    _( "Open this world to co-op" );
+    int chosen_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { change_mode, hosting ? "close_room" : "open_room", entry_label, true }
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "mp_gamestate::open_session_menu", title, options, true ) ) {
+            if( *chosen == change_mode ) {
+                chosen_ret = *chosen;
+            }
+        }
+    } else {
+        uilist menu;
+        menu.title = title;
+        menu.addentry( change_mode, true, hosting ? 's' : 'h', entry_label );
+        menu.query();
+        chosen_ret = menu.ret;
+    }
+    if( chosen_ret != change_mode ) {
         return;
     }
     if( hosting ) {
-        if( query_yn( _( "Save the world, disconnect the guests and continue solo?" ) ) &&
-            mp_close_host_session() ) {
+        const std::string close_msg = _( "Save the world, disconnect the guests and continue solo?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_gamestate::close_host_session", close_msg );
+        const bool confirmed = ans ? *ans : query_yn( close_msg );
+        if( confirmed && mp_close_host_session() ) {
             add_msg( m_good, _( "Co-op room closed.  Continuing solo." ) );
         }
     } else if( mp_menu_start_host_session() ) {
@@ -4882,29 +4934,47 @@ bool mp_load_promote_prompt( const std::string &worldname )
     if( is_host_mode() || is_client_mode() ) {
         return true;
     }
-    uilist menu;
-    menu.title = _( "This world has co-op history" );
-    menu.text = _( "Load as solo, or arm Host so your partner can Join?" );
     // Distinct positive retvals + an explicit cancel sentinel.  Avoids any
     // ambiguity with uilist's own UILIST_CANCEL (-1027) on ESC.
     constexpr int RET_SOLO = 1;
     constexpr int RET_HOST = 2;
     constexpr int RET_CANCEL = 3;
-    menu.entries.emplace_back( RET_SOLO,   true, 's', _( "Load solo" ) );
-    menu.entries.emplace_back( RET_HOST,   true, 'h', _( "Arm Host (co-op)" ) );
-    menu.entries.emplace_back( RET_CANCEL, true, 'q', _( "Cancel" ) );
-    menu.query();
-    if( menu.ret == RET_SOLO ) {
+    const std::string title = _( "This world has co-op history" );
+    const std::string text = _( "Load as solo, or arm Host so your partner can Join?" );
+    int chosen_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { RET_SOLO, "solo", _( "Load solo" ), true },
+            { RET_HOST, "host", _( "Arm Host (co-op)" ), true },
+            { RET_CANCEL, "cancel", _( "Cancel" ), true }
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "mp_gamestate::load_promote_prompt", title, options, true ) ) {
+            if( *chosen == RET_SOLO || *chosen == RET_HOST || *chosen == RET_CANCEL ) {
+                chosen_ret = *chosen;
+            }
+        }
+    } else {
+        uilist menu;
+        menu.title = title;
+        menu.text = text;
+        menu.entries.emplace_back( RET_SOLO,   true, 's', _( "Load solo" ) );
+        menu.entries.emplace_back( RET_HOST,   true, 'h', _( "Arm Host (co-op)" ) );
+        menu.entries.emplace_back( RET_CANCEL, true, 'q', _( "Cancel" ) );
+        menu.query();
+        chosen_ret = menu.ret;
+    }
+    if( chosen_ret == RET_SOLO ) {
         mp_log( "[cdda-mp] promote-prompt: solo for " + worldname );
         return true;
     }
-    if( menu.ret == RET_HOST ) {
+    if( chosen_ret == RET_HOST ) {
         mp_log( "[cdda-mp] promote-prompt: arm host for " + worldname );
         mp_menu_start_host_session();
         return true;
     }
     mp_log( "[cdda-mp] promote-prompt: cancel for " + worldname + " (ret=" + std::to_string(
-                menu.ret ) + ")" );
+                chosen_ret ) + ")" );
     return false;
 }
 
@@ -5025,7 +5095,10 @@ static bool mp_parse_address( const std::string &entered, std::string &host,
         try {
             port = static_cast<uint16_t>( std::stoi( entered.substr( colon + 1 ) ) );
         } catch( const std::exception & ) {
-            popup( _( "Invalid port in '%s'." ), entered.c_str() );
+            const std::string msg = string_format( _( "Invalid port in '%s'." ), entered );
+            if( !ccb::core::try_headless_notify_popup( "mp_gamestate::invalid_port", msg ) ) {
+                popup( "%s", msg.c_str() );
+            }
             return false;
         }
     }
@@ -5044,35 +5117,68 @@ bool mp_menu_join_session()
     std::string entered;
     std::string label_in;       // existing label if user picked from history
     if( !recent.empty() ) {
-        uilist menu;
-        menu.title = _( "Co-op: join a session" );
-        int idx = 0;
-        for( const mp_recent_host &rh : recent ) {
-            std::string display = rh.host + ":" + std::to_string( rh.port );
-            if( !rh.label.empty() ) {
-                display = rh.label + "  —  " + display;
+        const std::string title = _( "Co-op: join a session" );
+        const int new_addr_idx = static_cast<int>( recent.size() );
+        int chosen_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( recent.size() + 2 );
+            int idx = 0;
+            for( const mp_recent_host &rh : recent ) {
+                std::string display = rh.host + ":" + std::to_string( rh.port );
+                if( !rh.label.empty() ) {
+                    display = rh.label + "  —  " + display;
+                }
+                options.push_back( { idx, "recent_" + std::to_string( idx ), display, true } );
+                ++idx;
             }
-            menu.entries.emplace_back( idx++, true, MENU_AUTOASSIGN, display );
+            options.push_back( { new_addr_idx, "new_address", _( "Enter new address…" ), true } );
+            options.push_back( { -1, "cancel", _( "Cancel" ), true } );
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "mp_gamestate::join_session_recent", title, options, true ) ) {
+                if( *chosen >= 0 && *chosen <= new_addr_idx ) {
+                    chosen_ret = *chosen;
+                }
+            }
+        } else {
+            uilist menu;
+            menu.title = title;
+            int idx = 0;
+            for( const mp_recent_host &rh : recent ) {
+                std::string display = rh.host + ":" + std::to_string( rh.port );
+                if( !rh.label.empty() ) {
+                    display = rh.label + "  —  " + display;
+                }
+                menu.entries.emplace_back( idx++, true, MENU_AUTOASSIGN, display );
+            }
+            menu.entries.emplace_back( new_addr_idx, true, 'n', _( "Enter new address…" ) );
+            menu.entries.emplace_back( -1, true, 'q', _( "Cancel" ) );
+            menu.query();
+            chosen_ret = menu.ret;
         }
-        const int new_addr_idx = idx;
-        menu.entries.emplace_back( new_addr_idx, true, 'n', _( "Enter new address…" ) );
-        menu.entries.emplace_back( -1, true, 'q', _( "Cancel" ) );
-        menu.query();
-        if( menu.ret < 0 ) {
+        if( chosen_ret < 0 || chosen_ret > new_addr_idx ) {
             return false;
         }
-        if( menu.ret < static_cast<int>( recent.size() ) ) {
-            const mp_recent_host &rh = recent[menu.ret];
+        if( chosen_ret < static_cast<int>( recent.size() ) ) {
+            const mp_recent_host &rh = recent[chosen_ret];
             entered = rh.host + ":" + std::to_string( rh.port );
             label_in = rh.label;
         }
         // else: "Enter new address" — fall through to the input popup
     }
     if( entered.empty() ) {
-        entered = string_input_popup()
-                  .title( _( "Host address  (e.g. 192.168.1.5  or  100.64.0.5:8080)" ) )
-                  .width( 40 )
-                  .query_string();
+        const std::string addr_prompt = _( "Host address  (e.g. 192.168.1.5  or  100.64.0.5:8080)" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                    "mp_gamestate::join_session_address", addr_prompt ) ) {
+                entered = *res;
+            }
+        } else {
+            entered = string_input_popup()
+                      .title( addr_prompt )
+                      .width( 40 )
+                      .query_string();
+        }
         if( entered.empty() ) {
             return false;
         }
@@ -5087,9 +5193,12 @@ bool mp_menu_join_session()
     set_client_mode( true );
     if( !client_connect( host, port, "player2", std::string(), getVersionString() ) ) {
         const std::string err = client_connect_error();
-        popup( "%s", err.empty()
-               ? string_format( _( "Could not connect to %s:%d." ), host, static_cast<int>( port ) ).c_str()
-               : err.c_str() );
+        const std::string msg = err.empty()
+                                ? string_format( _( "Could not connect to %s:%d." ), host, static_cast<int>( port ) )
+                                : err;
+        if( !ccb::core::try_headless_notify_popup( "mp_gamestate::join_session_connect_error", msg ) ) {
+            popup( "%s", msg.c_str() );
+        }
         set_client_mode( false );
         return false;
     }
@@ -5102,10 +5211,19 @@ bool mp_menu_join_session()
     // fine — the address alone is also a useful identifier.
     std::string label_out = label_in;
     if( label_in.empty() ) {
-        label_out = string_input_popup()
-                    .title( _( "Save as (optional label, e.g. 'Intel Mac' — blank to skip)" ) )
-                    .width( 30 )
-                    .query_string();
+        const std::string label_prompt =
+            _( "Save as (optional label, e.g. 'Intel Mac' — blank to skip)" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
+                    "mp_gamestate::join_session_label", label_prompt ) ) {
+                label_out = *res;
+            }
+        } else {
+            label_out = string_input_popup()
+                        .title( label_prompt )
+                        .width( 30 )
+                        .query_string();
+        }
     }
     mp_recent_hosts_remember( host, port, label_out );
     return true;
@@ -6107,7 +6225,7 @@ bool client_apply_message( const std::string &msg )
 
         if( jo.has_float( "host_light" ) || jo.has_int( "host_light" ) ) {
             mp_session().host_observation.mp_host_luminance = static_cast<float>
-                    ( jo.get_float( "host_light" ) );
+                ( jo.get_float( "host_light" ) );
         }
 
         // Dress the host NPC with the items the host player is wearing and apply
@@ -6674,7 +6792,7 @@ static void client_capture_avatar_msgs()
         return;
     }
     const auto new_msgs = Messages::recent_messages( static_cast<size_t>( cur -
-                          mp_session().client_turn.client_msg_watermark ) );
+        mp_session().client_turn.client_msg_watermark ) );
     mp_session().client_turn.client_msg_watermark = cur;
     const std::string client_name = get_avatar().name;
     for( const auto &[time_str, text] : new_msgs ) {
@@ -7072,7 +7190,10 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
             const Creature *other = get_creature_tracker().creature_at( point, true );
             if( other && ( other->has_effect( efftype_id( "pet" ) ) ||
                            ( other->as_npc() && other->as_npc()->is_friendly( who ) ) ) ) {
-                collateral = query_yn( _( "Your attack may cause accidental injury, continue?" ) );
+                const std::string msg = _( "Your attack may cause accidental injury, continue?" );
+                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "mp_gamestate::melee_collateral", msg );
+                collateral = ans ? *ans : query_yn( msg );
                 if( !collateral ) {
                     return;
                 }
@@ -8312,7 +8433,7 @@ static void apply_monster_sync( JsonObject &jo )
             seen_now[key] = strikes;
             phantom_log += mon->type->id.str() + "@dAvatar" +
                            std::to_string( std::max( std::abs( mp.x() - av.x() ),
-                                           std::abs( mp.y() - av.y() ) ) ) +
+                               std::abs( mp.y() - av.y() ) ) ) +
                            "(s" + std::to_string( strikes ) + ") ";
             if( strikes >= PHANTOM_CULL_SYNCS ) {
                 phantom_cull.push_back( mon );
@@ -8427,8 +8548,11 @@ void mp_handle_pass_item( character_id target )
         add_msg( m_warning, _( "You need to be adjacent to your partner." ) );
         return;
     }
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        return;
+    }
     item_location source = game_menus::inv::titled_menu( giver,
-                           _( "Pass what?" ), _( "You have no items to pass." ) );
+        _( "Pass what?" ), _( "You have no items to pass." ) );
     if( !source ) {
         return;
     }
@@ -8502,7 +8626,7 @@ void mp_high_five( character_id target )
     // just whiffs with flavor (same restraint as tap-on-shoulder).
     if( mp_partner_is_busy( target ) ) {
         const std::string verb = mp_activity_verb_phrase( mp_partner_observation(
-                                     target ).partner_activity );
+                target ).partner_activity );
         if( verb.empty() ) {
             add_msg( m_info, _( "%s is busy and leaves you hanging." ), partner->get_name() );
         } else {
@@ -8652,9 +8776,9 @@ void mp_sync_note_add( const tripoint_abs_omt &pos, std::string_view text )
         }
     }
     std::string payload = R"({"type":"note_sync","op":"add","x":)" + std::to_string( pos.x() ) + ","
-                          "\"y\":" + std::to_string( pos.y() ) + ","
-                          "\"z\":" + std::to_string( pos.z() ) + ","
-                          "\"text\":\"" + escaped + "\"}";
+                           "\"y\":" + std::to_string( pos.y() ) + ","
+                           "\"z\":" + std::to_string( pos.z() ) + ","
+                           "\"text\":\"" + escaped + "\"}";
     mp_send_note_msg( payload );
     mp_log( "[cdda-mp] note_sync send: add at " + std::to_string( pos.x() ) + ","
             + std::to_string( pos.y() ) );
@@ -8669,8 +8793,8 @@ void mp_sync_note_delete( const tripoint_abs_omt &pos )
         return;
     }
     std::string payload = R"({"type":"note_sync","op":"delete","x":)" + std::to_string( pos.x() ) + ","
-                          "\"y\":" + std::to_string( pos.y() ) + ","
-                          "\"z\":" + std::to_string( pos.z() ) + "}";
+                           "\"y\":" + std::to_string( pos.y() ) + ","
+                           "\"z\":" + std::to_string( pos.z() ) + "}";
     mp_send_note_msg( payload );
     mp_log( "[cdda-mp] note_sync send: delete at " + std::to_string( pos.x() ) + ","
             + std::to_string( pos.y() ) );
@@ -8685,10 +8809,10 @@ void mp_sync_note_danger( const tripoint_abs_omt &pos, int radius, bool dangerou
         return;
     }
     std::string payload = R"({"type":"note_sync","op":"danger","x":)" + std::to_string( pos.x() ) + ","
-                          "\"y\":" + std::to_string( pos.y() ) + ","
-                          "\"z\":" + std::to_string( pos.z() ) + ","
-                          "\"radius\":" + std::to_string( radius ) + ","
-                          "\"dangerous\":" + ( dangerous ? "true" : "false" ) + "}";
+                           "\"y\":" + std::to_string( pos.y() ) + ","
+                           "\"z\":" + std::to_string( pos.z() ) + ","
+                           "\"radius\":" + std::to_string( radius ) + ","
+                           "\"dangerous\":" + ( dangerous ? "true" : "false" ) + "}";
     mp_send_note_msg( payload );
     mp_log( "[cdda-mp] note_sync send: danger at " + std::to_string( pos.x() ) + ","
             + std::to_string( pos.y() ) + " r=" + std::to_string( radius ) );
@@ -9066,10 +9190,10 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     const unsigned long long current_msg_count = Messages::size();
     if( current_msg_count > recipient.turn.last_forwarded_msg_count ) {
         const size_t new_count = static_cast<size_t>( current_msg_count -
-                                 recipient.turn.last_forwarded_msg_count );
+            recipient.turn.last_forwarded_msg_count );
         recipient.turn.last_forwarded_msg_count = current_msg_count;
         const std::vector<std::pair<std::string, std::string>> new_msgs =
-                    Messages::recent_messages_for_player( new_count, recipient.credentials.id );
+            Messages::recent_messages_for_player( new_count, recipient.credentials.id );
         for( const auto &[time_str, text] : new_msgs ) {
             ( void )time_str;
             // Swap/push messages are rendered on the client via semantic flags
@@ -9399,18 +9523,18 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     }() ) +
     "\"character_revision\":" + std::to_string( ++recipient.turn.character_revision ) +
     ",\"character_turn\":" + character_turn.str() + kill_statistics_update +
-    ( owns_inventory_activity( *remote ) && is_rest_activity( remote->activity.id().str() ) ?
-      R"(,"rest_activity":{"kind":)" + wire_quote( remote->activity.id().str() ) +
-      R"(,"activity":")" + std::to_string( remote->activity.identity_generation() ) +
-      R"(","moves_total":)" + std::to_string( remote->activity.moves_total ) +
-      R"(,"moves_left":)" + std::to_string( remote->activity.moves_left ) + "}" : "" ) +
-    ",\"bodyparts\":" + bparts_json +
-    ",\"moves\":" + std::to_string( recipient.turn.remote_moves ) +
-    ",\"speed\":" + std::to_string( remote->get_speed() ) +
-    R"(,"client_move_mode":")" + remote->move_mode.str() + "\""
-    ",\"client_stamina\":" + std::to_string( remote->get_stamina() ) +
-    ",\"client_stamina_max\":" + std::to_string( remote->get_stamina_max() ) +
-    ",\"client_ctrl_veh\":" + ( controlled_vehicle( *remote, get_map() ) ? "true" : "false" ) +
+                                           ( owns_inventory_activity( *remote ) && is_rest_activity( remote->activity.id().str() ) ?
+                                                   R"(,"rest_activity":{"kind":)" + wire_quote( remote->activity.id().str() ) +
+                                                   R"(,"activity":")" + std::to_string( remote->activity.identity_generation() ) +
+                                                   R"(","moves_total":)" + std::to_string( remote->activity.moves_total ) +
+                                                   R"(,"moves_left":)" + std::to_string( remote->activity.moves_left ) + "}" : "" ) +
+                                           ",\"bodyparts\":" + bparts_json +
+                                           ",\"moves\":" + std::to_string( recipient.turn.remote_moves ) +
+                                           ",\"speed\":" + std::to_string( remote->get_speed() ) +
+                                           R"(,"client_move_mode":")" + remote->move_mode.str() + "\""
+     ",\"client_stamina\":" + std::to_string( remote->get_stamina() ) +
+     ",\"client_stamina_max\":" + std::to_string( remote->get_stamina_max() ) +
+     ",\"client_ctrl_veh\":" + ( controlled_vehicle( *remote, get_map() ) ? "true" : "false" ) +
     [&]() -> std::string {
         vehicle *target = controlled_vehicle( *remote, get_map() );
         if( !target )
