@@ -313,6 +313,8 @@ void load_nested_object( jmapgen_objects &objects, const JsonObject &jo,
 void load_nested_palette( mapgen_palette &pal, const JsonObject &jo,
                           const std::string &member_name, const std::string &context );
 
+std::vector<palette_id> get_all_palette_ids();
+
 shared_ptr_fast<const jmapgen_piece> make_jmapgen_terrain( const ter_str_id &id );
 shared_ptr_fast<const jmapgen_piece> make_jmapgen_terrain_choices(
     const std::vector<std::pair<ter_str_id, int>> &choices );

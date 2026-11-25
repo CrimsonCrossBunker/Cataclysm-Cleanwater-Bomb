@@ -11,6 +11,7 @@
 #include "catacharset.h"
 #include "debug.h"
 #include "enum_conversions.h"
+#include "generic_factory.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "rng.h"

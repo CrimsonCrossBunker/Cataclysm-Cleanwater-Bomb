@@ -15,6 +15,7 @@
 #include "condition.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "generic_factory.h"
 #include "input.h"
 #include "lua_platform_hooks.h"
 #include "map_extras.h"

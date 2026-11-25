@@ -9,17 +9,27 @@
 
 #include "cata_utility.h"
 #include "debug.h"
-#include "input_enums.h"
-#include "localized_comparator.h"
 #include "mod_id_compat.h"
+#include "output.h"
 #include "string_formatter.h"
-#include "translations.h"
-#include "uilist.h"
 
 namespace
 {
 std::map<palette_id, mapgen_palette> palettes;
 } // namespace
+
+namespace ccb::internal::mapgen_split
+{
+std::vector<palette_id> get_all_palette_ids()
+{
+    std::vector<palette_id> all_palettes;
+    all_palettes.reserve( palettes.size() );
+    for( const auto &pair : palettes ) {
+        all_palettes.push_back( pair.first );
+    }
+    return all_palettes;
+}
+} // namespace ccb::internal::mapgen_split
 
 template<>
 const mapgen_palette &string_id<mapgen_palette>::obj() const
@@ -30,53 +40,6 @@ const mapgen_palette &string_id<mapgen_palette>::obj() const
         return null_palette;
     }
     return it->second;
-}
-
-void debug_palettes::debug_view_all_palettes()
-{
-    uilist palette_list;
-    palette_list.title = _( "Viewing all palettes" );
-    std::vector<palette_id> all_palettes;
-    all_palettes.reserve( palettes.size() );
-    for( auto &pair : palettes ) {
-        all_palettes.push_back( pair.first );
-    }
-    std::sort( all_palettes.begin(), all_palettes.end(), [](
-    const palette_id & lhs, const palette_id & rhs ) {
-        return localized_compare( lhs.str(), rhs.str() );
-    } );
-    for( palette_id &some_palette : all_palettes ) {
-        palette_list.addentry( some_palette.str() );
-    }
-    palette_list.query();
-
-    const int index_num = palette_list.ret;
-    if( index_num < 0 || static_cast<size_t>( index_num ) >= all_palettes.size() ) {
-        return;
-    }
-
-    const mapgen_palette &actual_palette = mapgen_palette::get( all_palettes[index_num] );
-    std::vector<map_key> symbols_list;
-    for( const auto &placing : actual_palette.format_placings ) {
-        symbols_list.push_back( placing.first );
-    }
-
-    std::sort( symbols_list.begin(), symbols_list.end(), [](
-    const map_key & lhs, const map_key & rhs ) {
-        return localized_compare( lhs.str, rhs.str );
-    } );
-
-    uilist palette_symbols;
-    palette_symbols.title = string_format( "Viewing palette '%s'  ",
-                                           all_palettes[index_num].c_str() );
-
-    for( const map_key &something : symbols_list ) {
-        palette_symbols.addentry_col( 0, true, input_event(), something.str, "" );
-    }
-
-    palette_symbols.query();
-
-    debug_palettes::debug_view_all_palettes();
 }
 
 template<>

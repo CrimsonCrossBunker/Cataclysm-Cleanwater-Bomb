@@ -19,6 +19,7 @@
 #include "enum_conversions.h"
 #include "enums.h"
 #include "game.h"
+#include "generic_factory.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "messages.h"
@@ -133,6 +134,8 @@ class jmapgen_monster_group : public jmapgen_piece
             id.check( oter_name, parameters );
         }
 };
+
+} // namespace
 
 /**
  * Place spawn points for a specific monster.
@@ -274,6 +277,9 @@ class jmapgen_monster : public jmapgen_piece
             }
         }
 };
+
+namespace
+{
 
 /**
  * Place a vehicle.

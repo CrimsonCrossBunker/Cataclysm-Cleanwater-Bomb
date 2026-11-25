@@ -1,6 +1,7 @@
 #include "mapgen.h"
 #include "domains/worldgen/mapgen_internal.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <optional>
 #include <utility>
@@ -14,6 +15,8 @@
 #include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
+#include "input_enums.h"
+#include "localized_comparator.h"
 #include "lua_platform_mapgen_dispatch.h"
 #include "map.h"
 #include "map_extras.h"
@@ -35,8 +38,11 @@
 #include "point.h"
 #include "regional_settings.h"
 #include "rng.h"
+#include "string_formatter.h"
 #include "submap.h"
+#include "translations.h"
 #include "type_id.h"
+#include "uilist.h"
 #include "units.h"
 #include "weather.h"
 #include "weather_gen.h"
@@ -466,4 +472,47 @@ void map::draw_map( mapgendata &dat )
     resolve_regional_terrain_and_furniture( dat );
     north_america::place_native_vegetation( dat );
     north_america::place_native_soil( dat );
+}
+
+void debug_palettes::debug_view_all_palettes()
+{
+    uilist palette_list;
+    palette_list.title = _( "Viewing all palettes" );
+    std::vector<palette_id> all_palettes = ccb::internal::mapgen_split::get_all_palette_ids();
+    std::sort( all_palettes.begin(), all_palettes.end(), [](
+    const palette_id & lhs, const palette_id & rhs ) {
+        return localized_compare( lhs.str(), rhs.str() );
+    } );
+    for( const palette_id &some_palette : all_palettes ) {
+        palette_list.addentry( some_palette.str() );
+    }
+    palette_list.query();
+
+    const int index_num = palette_list.ret;
+    if( index_num < 0 || static_cast<size_t>( index_num ) >= all_palettes.size() ) {
+        return;
+    }
+
+    const mapgen_palette &actual_palette = mapgen_palette::get( all_palettes[index_num] );
+    std::vector<map_key> symbols_list;
+    for( const auto &placing : actual_palette.format_placings ) {
+        symbols_list.push_back( placing.first );
+    }
+
+    std::sort( symbols_list.begin(), symbols_list.end(), [](
+    const map_key & lhs, const map_key & rhs ) {
+        return localized_compare( lhs.str, rhs.str );
+    } );
+
+    uilist palette_symbols;
+    palette_symbols.title = string_format( "Viewing palette '%s'  ",
+                                           all_palettes[index_num].c_str() );
+
+    for( const map_key &something : symbols_list ) {
+        palette_symbols.addentry_col( 0, true, input_event(), something.str, "" );
+    }
+
+    palette_symbols.query();
+
+    debug_palettes::debug_view_all_palettes();
 }

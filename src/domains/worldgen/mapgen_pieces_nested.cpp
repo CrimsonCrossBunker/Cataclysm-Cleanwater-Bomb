@@ -17,9 +17,11 @@
 #include "enum_conversions.h"
 #include "enums.h"
 #include "flat_set.h"
+#include "generic_factory.h"
 #include "map_scale_constants.h"
 #include "omdata.h"
 #include "overmap.h"
+#include "weighted_dbl_or_var_list.h"
 
 namespace
 {

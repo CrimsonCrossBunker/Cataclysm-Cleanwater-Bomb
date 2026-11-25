@@ -23,6 +23,7 @@
 #include "rng.h"
 #include "submap.h"
 #include "translations.h"
+#include "weighted_dbl_or_var_list.h"
 
 static const std::string missing_update_operation =
     "missing update operation (not vehicle/appliance)";
