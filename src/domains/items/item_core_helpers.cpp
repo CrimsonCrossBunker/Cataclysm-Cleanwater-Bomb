@@ -1,14 +1,18 @@
 #include "item_core_internal.h"
 
 #include <algorithm>
+#include <charconv>
 #include <climits>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <system_error>
+#include <utility>
 #include <vector>
 
 #include "cata_utility.h"
@@ -25,12 +29,15 @@
 #include "map.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
+#include "translation.h"
+#include "translations.h"
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
 
 static const bionic_id bio_ups( "bio_ups" );
+static const gun_mode_id gun_mode_BURST( "BURST" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
 
 namespace ccb::internal::item_core_split
@@ -371,8 +378,6 @@ int feasible_uses_with_external_power(
     return low;
 }
 
-namespace
-{
 // Multimag drain in cable -> local -> UPS -> bionic order; applies
 // external deltas exactly once. Returns shots / uses actually consumed.
 // TODO(multimag): cable-before-local order can misallocate when 2+ battery
@@ -451,6 +456,85 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
     }
     return allowed;
 }
-} // namespace
+
+int gun_modes_reader::read_rpm( const JsonValue &value )
+{
+    const std::string text = value.get_string();
+    const char *const end = text.data() + text.size();
+    int rpm = 0;
+    const std::from_chars_result parsed = std::from_chars( text.data(), end, rpm );
+    if( parsed.ec != std::errc() || parsed.ptr != end || rpm <= 0 ) {
+        value.throw_error( "RPM must be a string containing a positive integer" );
+    }
+    return rpm;
+}
+
+std::pair<gun_mode_id, gun_modifier_data> gun_modes_reader::get_next( const JsonValue &val ) const
+{
+    if( val.test_array() ) {
+        JsonArray arr = val.get_array();
+        int arr_size = arr.size();
+        if( !( arr_size == 3 || arr_size == 4 ) ) {
+            arr.throw_error(
+                "gun mode must be [id, name, quantity or RPM string, optional flags] "
+                "or [\"brust-rpm\", RPM string, quantity, optional flags]" );
+        }
+        std::set<std::string> flags;
+        // flags can be an array of strings or a single flag string
+        if( arr_size == 4 ) {
+            const JsonValue &flag_opt = arr[3];
+            if( flag_opt.test_array() ) {
+                for( const JsonValue &flag_val : flag_opt.get_array() ) {
+                    flags.insert( flag_val );
+                }
+            } else {
+                flags.insert( arr[3].get_string() );
+            }
+        }
+        const std::string id = arr[0].get_string();
+        const bool fixed_quantity = flags.count( "MELEE" ) || flags.count( "VOLLEY" );
+        const JsonValue rate = arr[2];
+        if( id == "brust-rpm" ) {
+            if( fixed_quantity ) {
+                arr[3].throw_error( "brust-rpm cannot use MELEE or VOLLEY flags" );
+            }
+            const int rpm = read_rpm( arr[1] );
+            const int qty = rate.get_int_exact();
+            if( qty < 2 ) {
+                rate.throw_error( "brust-rpm requires a burst of at least two rounds" );
+            }
+            return { gun_mode_BURST, gun_modifier_data( to_translation( "burst" ), qty, flags, rpm ) };
+        }
+
+        translation gmd_name;
+        gmd_name.deserialize( arr[1] );
+        int qty = 0;
+        int rpm = 0;
+        if( rate.test_string() ) {
+            if( fixed_quantity ) {
+                rate.throw_error( "MELEE and VOLLEY modes require an integer quantity" );
+            }
+            rpm = read_rpm( rate );
+        } else {
+            qty = rate.get_int();
+            if( !fixed_quantity && qty > 1 ) {
+                if( id == gun_mode_BURST.str() ) {
+                    rpm = 900;
+                } else {
+                    constexpr int legacy_rpm_per_round = 300;
+                    if( qty > std::numeric_limits<int>::max() / legacy_rpm_per_round ) {
+                        rate.throw_error( "legacy firing mode quantity is too large to convert to RPM" );
+                    }
+                    rpm = qty * legacy_rpm_per_round;
+                    qty = 0;
+                }
+            }
+        }
+        return { gun_mode_id( id ), gun_modifier_data( gmd_name, qty, flags, rpm ) };
+    } else {
+        val.throw_error( "gun modes must be an array of arrays" );
+    }
+    return std::pair<gun_mode_id, gun_modifier_data>( gun_mode_id::NULL_ID(), gun_modifier_data() );
+}
 
 } // namespace ccb::internal::item_core_split

@@ -135,15 +135,16 @@ static void migrate_mag_from_pockets( itype &def )
     }
 }
 
-static static item_category_id calc_category( const itype &obj );
-static static void hflesh_to_flesh( itype &item_template );
+static item_category_id calc_category( const itype &obj );
+static void hflesh_to_flesh( itype &item_template );
 
 void Item_factory::finalize_pre( itype &obj )
 {
     const auto pending_it = ccb::internal::item_core_split::pending_material_weight_adjustments().find(
                                 obj.id );
     if( pending_it != ccb::internal::item_core_split::pending_material_weight_adjustments().end() ) {
-        for( const deferred_material_weight_adjustment &adj : pending_it->second ) {
+        for( const ccb::internal::item_core_split::deferred_material_weight_adjustment &adj :
+             pending_it->second ) {
             if( adj.original.is_valid() && adj.replacement.is_valid() ) {
                 const float density_percent = adj.replacement->density() / adj.original->density();
                 const units::mass material_weight = obj.weight * adj.mat_percent;

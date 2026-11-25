@@ -7,18 +7,21 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "coords_fwd.h"
+#include "generic_factory.h"
+#include "itype.h"
 #include "type_id.h"
 
 class Character;
 class Item_factory;
 class JsonObject;
+class JsonValue;
 class item;
 class map;
 struct item_blacklist_t;
-struct itype;
 struct pocket_consumption_entry;
 struct throw_correction_data;
 
@@ -51,6 +54,15 @@ bool template_list_contains( const itype_id &it_id );
 bool is_physical( const itype &type );
 void load_throw_correction( const JsonObject &jo,
                             std::optional<throw_correction_data> &correction );
+
+class gun_modes_reader : public generic_typed_reader<gun_modes_reader>
+{
+    private:
+        static int read_rpm( const JsonValue &value );
+
+    public:
+        std::pair<gun_mode_id, gun_modifier_data> get_next( const JsonValue &val ) const;
+};
 
 void check_itype_basic_and_armor( const Item_factory &factory, const itype *type,
                                   std::string &msg );

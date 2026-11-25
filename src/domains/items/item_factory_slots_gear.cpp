@@ -435,7 +435,8 @@ void islot_gunmod::deserialize( const JsonObject &jo )
     optional( jo, was_loaded, "cooling_value_multiplier", cooling_value_multiplier, 1.0f );
     optional( jo, was_loaded, "heat_per_shot_modifier", heat_per_shot_modifier );
     optional( jo, was_loaded, "heat_per_shot_multiplier", heat_per_shot_multiplier, 1.0f );
-    optional( jo, was_loaded, "mode_modifier", mode_modifier, gun_modes_reader{} );
+    optional( jo, was_loaded, "mode_modifier", mode_modifier,
+              ccb::internal::item_core_split::gun_modes_reader {} );
     // Distinct key so it never collides with itype-level firing_requirements.
     if( jo.has_member( "mode_firing_requirements" ) ) {
         firing_requirements.deserialize_firing_requirements( jo, "mode_firing_requirements" );

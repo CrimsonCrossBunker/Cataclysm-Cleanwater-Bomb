@@ -88,8 +88,6 @@
 #include "item_core_internal.h"
 
 static const std::string GUN_MODE_VAR_NAME( "item::mode" );
-
-static const std::string GUN_MODE_VAR_NAME( "item::mode" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
 static const gun_mode_id gun_mode_REACH( "REACH" );
 static const itype_id itype_arredondo_chute( "arredondo_chute" );
