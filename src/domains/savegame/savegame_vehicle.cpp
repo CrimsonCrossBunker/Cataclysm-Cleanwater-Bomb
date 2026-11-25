@@ -1,0 +1,474 @@
+#include "domains/savegame/savegame_internal.h"
+
+#include <algorithm>
+#include <list>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "calendar.h"
+#include "character_id.h"
+#include "colony.h"
+#include "coordinates.h"
+#include "debug.h"
+#include "effect.h"
+#include "faction.h"
+#include "game.h"
+#include "inventory.h"
+#include "item.h"
+#include "itype.h"
+#include "json.h"
+#include "map.h"
+#include "npc.h"
+#include "point.h"
+#include "tileray.h"
+#include "type_id.h"
+#include "units.h"
+#include "units_utility.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+///// vehicle.h
+
+/*
+ * vehicle_part
+ */
+void vehicle_part::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+    vpart_id pid;
+    data.read( "id", pid );
+    data.read( "variant", variant );
+
+    const vpart_migration *migration = vpart_migration::find_migration( pid );
+    if( migration != nullptr ) {
+        const std::string &new_variant = migration->variant
+                                         ? migration->variant.value()
+                                         : migration->part_id_new->variant_default;
+        DebugLog( D_WARNING, D_MAIN ) << "vehicle_part::deserialize migrating " <<
+                                         "vpid '" << pid.str() << "' to '" << migration->part_id_new.str() << "' "
+                                         "variant '" << variant << "' to '" << new_variant << "'";
+        pid = migration->part_id_new;
+        variant = new_variant;
+    }
+
+    if( !pid.is_valid() ) {
+        data.throw_error_at( "id", string_format( "bad vehicle part '%s'", pid.str() ) );
+    }
+    info_ = &pid.obj();
+
+    if( migration != nullptr ) { // migration overrides the base item
+        data.get_member( "base" ); // mark member as visited
+        base = item( migration->part_id_new->base_item, calendar::turn );
+    } else {
+        data.read( "base", base );
+    }
+
+    if( info().variants.count( variant ) <= 0 ) {
+        variant = info().variant_default;
+    }
+
+    data.read( "mount_dx", mount.x() );
+    data.read( "mount_dy", mount.y() );
+    data.read( "mount_level", mount_level );
+    if( mount_level < 0 || mount_level > 10 ) {
+        data.throw_error_at( "mount_level", "vehicle deck out of range" );
+    }
+    precalc[0].z() = mount_level;
+    precalc[1].z() = mount_level;
+    data.read( "open", open );
+    int direction_int;
+    data.read( "direction", direction_int );
+    direction = units::from_degrees( direction_int );
+    data.read( "blood", blood );
+    data.read( "enabled", enabled );
+    power_disabled = data.get_bool( "power_disabled", false );
+    data.read( "flags", flags );
+    data.read( "passenger_id", passenger_id );
+    if( data.has_int( "z_offset" ) ) {
+        int z_offset = data.get_int( "z_offset" );
+        if( std::abs( z_offset ) > 10 ) {
+            data.throw_error_at( "z_offset", "z_offset out of range" );
+        }
+        precalc[0].z() = z_offset;
+        precalc[1].z() = z_offset;
+    }
+
+    JsonArray ja_carried = data.get_array( "carried_stack" );
+    // count down from size - 1, then stop after unsigned long 0 - 1 becomes MAX_INT
+    for( size_t index = ja_carried.size() - 1; index < ja_carried.size(); index-- ) {
+        vehicle_part::carried_part_data it;
+        ja_carried.read( index, it );
+        carried_stack.push( it );
+    }
+
+    data.read( "crew_id", crew_id );
+    data.read( "items", items );
+    data.read( "tools", tools );
+    data.read( "salvageable", salvageable );
+    ccb::internal::savegame_split::split_loaded_stackable_container_contents( tools );
+    ccb::internal::savegame_split::split_loaded_stackable_container_contents( salvageable );
+    data.read( "target_first_x", target.first.x() );
+    data.read( "target_first_y", target.first.y() );
+    data.read( "target_first_z", target.first.z() );
+    data.read( "target_second_x", target.second.x() );
+    data.read( "target_second_y", target.second.y() );
+    data.read( "target_second_z", target.second.z() );
+    data.read( "ammo_pref", ammo_pref );
+    data.read( "locked", locked );
+    data.read( "last_disconnected", last_disconnected );
+    data.read( "last_charged", last_charged );
+    data.read( "hidden", hidden );
+
+    if( migration != nullptr ) {
+        for( const itype_id &it : migration->add_veh_tools ) {
+            tools.emplace_back( it, calendar::turn );
+        }
+    }
+}
+
+void vehicle_part::serialize( JsonOut &json ) const
+{
+    const npc *passenger = g && passenger_id.is_valid() && has_flag( vp_flag::passenger_flag )
+                           ? g->critter_by_id<npc>( passenger_id ) : nullptr;
+    // Co-op guests are restored by the player store, independently of vehicles.
+    const bool guest_seat = passenger && cata_mp::is_player_proxy( *passenger );
+    json.start_object();
+    json.member( "id", info_->id.str() );
+    if( !variant.empty() ) {
+        json.member( "variant", variant );
+    }
+    json.member( "base", base );
+    json.member( "mount_dx", mount.x() );
+    json.member( "mount_dy", mount.y() );
+    if( mount_level != 0 ) {
+        json.member( "mount_level", mount_level );
+    }
+    json.member( "open", open );
+    json.member( "direction", std::lround( to_degrees( direction ) ) );
+    json.member( "blood", blood );
+    json.member( "enabled", enabled );
+    json.member( "power_disabled", power_disabled );
+    json.member( "flags", guest_seat ? flags & ~static_cast<uint32_t>( vp_flag::passenger_flag )
+                 : flags );
+    if( !carried_stack.empty() ) {
+        std::stack<vehicle_part::carried_part_data> carried_copy = carried_stack;
+        json.member( "carried_stack" );
+        json.start_array();
+        while( !carried_copy.empty() ) {
+            json.write( carried_copy.top() );
+            carried_copy.pop();
+        }
+        json.end_array();
+    }
+    json.member( "passenger_id", guest_seat ? character_id() : passenger_id );
+    json.member( "crew_id", crew_id );
+    if( precalc[0].z() ) {
+        json.member( "z_offset", precalc[0].z() );
+    }
+    json.member( "items", items );
+    json.member( "tools", tools );
+    json.member( "salvageable", salvageable );
+    if( target.first != tripoint_abs_ms::invalid ) {
+        json.member( "target_first_x", target.first.x() );
+        json.member( "target_first_y", target.first.y() );
+        json.member( "target_first_z", target.first.z() );
+    }
+    if( target.second != tripoint_abs_ms::invalid ) {
+        json.member( "target_second_x", target.second.x() );
+        json.member( "target_second_y", target.second.y() );
+        json.member( "target_second_z", target.second.z() );
+    }
+    json.member( "ammo_pref", ammo_pref );
+    json.member( "locked", locked );
+    json.member( "last_disconnected", last_disconnected );
+    json.member( "last_charged", last_charged );
+    json.member( "hidden", hidden );
+    json.end_object();
+}
+
+void vehicle_part::carried_part_data::deserialize( const JsonObject &data )
+{
+    data.read( "veh_name", veh_name );
+    face_dir = units::from_degrees( data.get_int( "face_dir" ) );
+    data.read( "mount_x", mount.x() );
+    data.read( "mount_y", mount.y() );
+    data.read( "mount_z", mount.z() );
+}
+
+void vehicle_part::carried_part_data::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "veh_name", veh_name );
+    json.member( "face_dir", std::lround( to_degrees( face_dir ) ) );
+    json.member( "mount_x", mount.x() );
+    json.member( "mount_y", mount.y() );
+    json.member( "mount_z", mount.z() );
+    json.end_object();
+}
+
+/*
+ * label
+ */
+void label::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+    data.read( "x", x() );
+    data.read( "y", y() );
+    data.read( "text", text );
+    data.read( "z", mount_level );
+}
+
+void label::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "x", x() );
+    json.member( "y", y() );
+    json.member( "text", text );
+    if( mount_level != 0 ) {
+        json.member( "z", mount_level );
+    }
+    json.end_object();
+}
+
+void smart_controller_config::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+    data.read( "bat_lo", battery_lo );
+    data.read( "bat_hi", battery_hi );
+}
+
+void smart_controller_config::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "bat_lo", battery_lo );
+    json.member( "bat_hi", battery_hi );
+    json.end_object();
+}
+
+void vehicle::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+
+    int fdir = 0;
+    int mdir = 0;
+
+    int64_t loaded_uid = 0;
+    if( data.read( "uid", loaded_uid ) ) {
+        uid_.deserialize( loaded_uid );
+        if( g ) {
+            g->observe_vehicle_uid( uid_.get_value() );
+        }
+    }
+
+    data.read( "type", type );
+    data.read( "posx", pos.x() );
+    data.read( "posy", pos.y() );
+    data.read( "om_id", om_id );
+    data.read( "faceDir", fdir );
+    data.read( "moveDir", mdir );
+    data.read( "values", values );
+    data.read( "chat_topics", chat_topics );
+    int turn_dir_int;
+    data.read( "turn_dir", turn_dir_int );
+    turn_dir = units::from_degrees( turn_dir_int );
+    data.read( "last_turn", turn_dir_int );
+    last_turn = units::from_degrees( turn_dir_int );
+    data.read( "velocity", velocity );
+    data.read( "avg_velocity", avg_velocity );
+    data.read( "falling", is_falling );
+    if( !data.read( "in_deep_water", in_deep_water ) ) {
+        // fallback; remove after 0.I
+        data.read( "floating", in_deep_water );
+    }
+    data.read( "in_water", in_water );
+    data.read( "flying", is_flying );
+    data.read( "cruise_velocity", cruise_velocity );
+    data.read( "vertical_velocity", vertical_velocity );
+    data.read( "engine_on", engine_on );
+    data.read( "tracking_on", tracking_on );
+    data.read( "skidding", skidding );
+    data.read( "of_turn_carry", of_turn_carry );
+    data.read( "is_locked", is_locked );
+    data.read( "is_alarm_on", is_alarm_on );
+    data.read( "camera_on", camera_on );
+    data.read( "autopilot_on", autopilot_on );
+    data.read( "precollision_on", precollision_on );
+    data.read( "last_update_turn", last_update );
+
+    units::angle fdir_angle = units::from_degrees( fdir );
+    face.init( fdir_angle );
+    move.init( units::from_degrees( mdir ) );
+    data.read( "name", name );
+    std::string temp_id;
+    std::string temp_old_id;
+    data.read( "owner", temp_id );
+    data.read( "old_owner", temp_old_id );
+    owner = faction_id( temp_id );
+    old_owner = faction_id( temp_old_id );
+    data.read( "theft_time", theft_time );
+
+    deserialize_parts( data.get_array( "parts" ) );
+
+    // we persist the pivot anchor so that if the rules for finding
+    // the pivot change, existing vehicles do not shift around.
+    // Loading vehicles that predate the pivot logic is a special
+    // case of this, they will load with an anchor of (0,0) which
+    // is what they're expecting.
+    data.read( "pivot", pivot_anchor[0] );
+    pivot_anchor[1] = pivot_anchor[0];
+    pivot_rotation[1] = pivot_rotation[0] = fdir_angle;
+    data.read( "is_on_ramp", is_on_ramp );
+    data.read( "is_autodriving", is_autodriving );
+    data.read( "is_following", is_following );
+    data.read( "is_patrolling", is_patrolling );
+    following_character.reset();
+    patrol_faction = your_fac;
+    data.read( "following_character", following_character );
+    data.read( "patrol_faction", patrol_faction );
+    data.read( "autodrive_local_target", autodrive_local_target );
+    data.read( "airworthy", flyable );
+    data.read( "requested_z_change", requested_z_change );
+    data.read( "summon_time_limit", summon_time_limit );
+    data.read( "magic", magic );
+
+    smart_controller_cfg = std::nullopt;
+    data.read( "smart_controller", smart_controller_cfg );
+    data.read( "vehicle_noise", vehicle_noise );
+    data.read( "tags", tags );
+    data.read( "labels", labels );
+    data.read( "fuel_remainder", fuel_remainder );
+    data.read( "fuel_used_last_turn", fuel_used_last_turn );
+    data.read( "effects", effects );
+
+    refresh( );
+
+    for( JsonObject sdata : data.get_array( "zones" ) ) {
+        sdata.allow_omitted_members();
+        point_rel_ms p;
+        zone_data zd;
+        sdata.read( "point", p );
+        const int mount_level = sdata.get_int( "mount_level", 0 );
+        sdata.read( "zone", zd );
+        zd.set_vehicle_owner( *this );
+        loot_zones.emplace( tripoint_rel_ms( p, mount_level ), zd );
+    }
+    data.read( "other_tow_point", tow_data.other_towing_point );
+    // Note that it's possible for a vehicle to be loaded midway
+    // through a turn if the player is driving REALLY fast and their
+    // own vehicle motion takes them in range. An undefined value for
+    // on_turn caused occasional weirdness if the undefined value
+    // happened to be positive.
+    //
+    // Setting it to zero means it won't get to move until the start
+    // of the next turn, which is what happens anyway if it gets
+    // loaded anywhere but midway through a driving cycle.
+    //
+    // Something similar to vehicle::gain_moves() would be ideal, but
+    // that can't be used as it currently stands because it would also
+    // make it instantly fire all its turrets upon load.
+    of_turn = 0;
+    recalculate_enchantment_cache();
+    ensure_uid();
+}
+
+void vehicle::deserialize_parts( const JsonArray &data )
+{
+    parts.clear();
+    parts.reserve( data.size() );
+    for( const JsonValue jv : data ) {
+        try {
+            vehicle_part part;
+            jv.read( part, /* throw_on_error = */ true );
+            parts.emplace_back( std::move( part ) );
+        } catch( const JsonError &err ) {
+            debugmsg( err.what() );
+        }
+    }
+}
+
+void vehicle::serialize( JsonOut &json ) const
+{
+    map &here = get_map();
+    json.start_object();
+    json.member( "uid", uid_ );
+    json.member( "type", type );
+    json.member( "posx", pos.x() );
+    json.member( "posy", pos.y() );
+    json.member( "om_id", om_id );
+    json.member( "values", values );
+    json.member( "chat_topics", chat_topics );
+    json.member( "faceDir", std::lround( to_degrees( face.dir() ) ) );
+    json.member( "moveDir", std::lround( to_degrees( move.dir() ) ) );
+    json.member( "turn_dir", std::lround( to_degrees( turn_dir ) ) );
+    json.member( "last_turn", std::lround( to_degrees( last_turn ) ) );
+    json.member( "velocity", velocity );
+    json.member( "avg_velocity", avg_velocity );
+    json.member( "falling", is_falling );
+    json.member( "in_water", in_water );
+    json.member( "in_deep_water", in_deep_water );
+    json.member( "flying", is_flying );
+    json.member( "cruise_velocity", cruise_velocity );
+    json.member( "vertical_velocity", vertical_velocity );
+    json.member( "engine_on", engine_on );
+    json.member( "tracking_on", tracking_on );
+    json.member( "skidding", skidding );
+    json.member( "of_turn_carry", of_turn_carry );
+    json.member( "name", name );
+    json.member( "owner", owner );
+    json.member( "old_owner", old_owner );
+    json.member( "theft_time", theft_time );
+    json.member( "parts", real_parts() );
+    json.member( "tags", tags );
+    json.member( "fuel_remainder", fuel_remainder );
+    json.member( "fuel_used_last_turn", fuel_used_last_turn );
+    json.member( "labels", labels );
+    json.member( "zones" );
+    json.start_array();
+    for( auto const &z : loot_zones ) {
+        json.start_object();
+        json.member( "point", z.first.xy() );
+        json.member( "mount_level", z.first.z() );
+        json.member( "zone", z.second );
+        json.end_object();
+    }
+    json.end_array();
+    tripoint_bub_ms other_tow_temp_point;
+    if( is_towed() ) {
+        vehicle *tower = tow_data.get_towed_by();
+        if( tower ) {
+            other_tow_temp_point = tower->bub_part_pos( here, tower->get_tow_part() );
+        }
+    }
+    json.member( "other_tow_point", other_tow_temp_point );
+
+    json.member( "is_locked", is_locked );
+    json.member( "is_alarm_on", is_alarm_on );
+    json.member( "camera_on", camera_on );
+    json.member( "autopilot_on", autopilot_on );
+    json.member( "precollision_on", precollision_on );
+    json.member( "last_update_turn", last_update );
+    json.member( "pivot", pivot_anchor[0] );
+    json.member( "is_on_ramp", is_on_ramp );
+    json.member( "is_autodriving", is_autodriving );
+    json.member( "is_following", is_following );
+    json.member( "is_patrolling", is_patrolling );
+    json.member( "following_character", following_character );
+    json.member( "patrol_faction", patrol_faction );
+    json.member( "autodrive_local_target", autodrive_local_target );
+    json.member( "airworthy", flyable );
+    json.member( "requested_z_change", requested_z_change );
+    json.member( "summon_time_limit", summon_time_limit );
+    json.member( "magic", magic );
+    json.member( "smart_controller", smart_controller_cfg );
+    json.member( "vehicle_noise", vehicle_noise );
+    json.member( "effects", effects );
+
+    json.end_object();
+}

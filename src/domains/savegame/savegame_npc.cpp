@@ -1,0 +1,478 @@
+#include "domains/savegame/savegame_internal.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cstdint>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+#include "activity_type.h"
+#include "addiction.h"
+#include "auto_pickup.h"
+#include "avatar.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "cata_scope_helpers.h"
+#include "cata_utility.h"
+#include "cata_variant.h"
+#include "character.h"
+#include "character_id.h"
+#include "character_martial_arts.h"
+#include "clone_ptr.h"
+#include "clzones.h"
+#include "coordinates.h"
+#include "craft_command.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "dialogue_chatbin.h"
+#include "effect.h"
+#include "enums.h"
+#include "faction.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_source.h"
+#include "itype.h"
+#include "json.h"
+#include "json_loader.h"
+#include "kill_tracker.h"
+#include "lua_platform_content.h"
+#include "magic.h"
+#include "map.h"
+#include "map_memory.h"
+#include "mission.h"
+#include "morale.h"
+#include "mp_actor_binding.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "player_identity.h"
+#include "point.h"
+#include "profession.h"
+#include "proficiency.h"
+#include "radio_car_control.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "rng.h"
+#include "scenario.h"
+#include "skill.h"
+#include "stomach.h"
+#include "temp_crafting_inventory.h"
+#include "type_id.h"
+#include "units.h"
+#include "units_utility.h"
+#include "vitamin.h"
+
+void npc_personality::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+    int tmpagg = 0;
+    int tmpbrav = 0;
+    int tmpcol = 0;
+    int tmpalt = 0;
+    if( data.read( "aggression", tmpagg ) &&
+        data.read( "bravery", tmpbrav ) &&
+        data.read( "collector", tmpcol ) &&
+        data.read( "altruism", tmpalt ) ) {
+        aggression = static_cast<signed char>( tmpagg );
+        bravery = static_cast<signed char>( tmpbrav );
+        collector = static_cast<signed char>( tmpcol );
+        altruism = static_cast<signed char>( tmpalt );
+    } else {
+        debugmsg( "npc_personality: bad data" );
+    }
+}
+
+void npc_personality::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "aggression", static_cast<int>( aggression ) );
+    json.member( "bravery", static_cast<int>( bravery ) );
+    json.member( "collector", static_cast<int>( collector ) );
+    json.member( "altruism", static_cast<int>( altruism ) );
+    json.end_object();
+}
+
+void npc_opinion::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+    data.read( "trust", trust );
+    data.read( "fear", fear );
+    data.read( "value", value );
+    data.read( "anger", anger );
+    data.read( "owed", owed );
+    data.read( "sold", sold );
+}
+
+void npc_opinion::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "trust", trust );
+    json.member( "fear", fear );
+    json.member( "value", value );
+    json.member( "anger", anger );
+    json.member( "owed", owed );
+    json.member( "sold", sold );
+    json.end_object();
+}
+
+void job_data::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "task_priorities", task_priorities );
+    json.member( "fetch_history", fetch_history );
+    json.end_object();
+}
+
+void job_data::deserialize( const JsonValue &jv )
+{
+    if( jv.test_object() ) {
+        JsonObject jo = jv;
+        jo.allow_omitted_members();
+        jo.read( "task_priorities", task_priorities );
+        jo.read( "fetch_history", fetch_history );
+    }
+}
+
+/*
+ * load npc
+ */
+void npc::deserialize( const JsonObject &data )
+{
+    load( data );
+}
+
+void npc::load( const JsonObject &data )
+{
+    Character::load( data );
+
+    // TEMPORARY Remove if branch after 0.G (keep else branch)
+    if( !data.has_member( "location" ) ) {
+        point_abs_sm submap_coords;
+        data.read( "submap_coords", submap_coords );
+        const tripoint_bub_ms pos = ccb::internal::savegame_split::read_legacy_creature_pos( data );
+        set_pos_abs_only( tripoint_abs_ms( project_to<coords::ms>( submap_coords ),
+                                           0 ) + tripoint( pos.x() % SEEX, pos.y() % SEEY, pos.z() ) );
+        std::optional<tripoint_bub_ms> opt;
+        if( data.read( "last_player_seen_pos", opt ) && opt ) {
+            last_player_seen_pos = pos_abs() + ( *opt - pos );
+        }
+        if( data.read( "pulp_location", opt ) && opt ) {
+            pulp_location = pos_abs() + ( *opt - pos );
+        }
+        tripoint_abs_ms tmp;
+        if( data.read( "guardx", tmp.x() ) && data.read( "guardy", tmp.y() ) &&
+            data.read( "guardz", tmp.z() ) &&
+            tmp != tripoint_abs_ms::min ) {
+            guard_pos = tmp;
+        }
+        if( data.read( "chair_pos", tmp ) && tmp != tripoint_abs_ms::min ) {
+            chair_pos = tmp;
+        }
+        if( data.read( "wander_pos", tmp ) && tmp != tripoint_abs_ms::min ) {
+            wander_pos = tmp;
+        }
+    } else {
+        data.read( "last_player_seen_pos", last_player_seen_pos );
+        data.read( "guard_pos", guard_pos );
+        data.read( "pulp_location", pulp_location );
+        data.read( "chair_pos", chair_pos );
+        data.read( "wander_pos", wander_pos );
+    }
+
+    int misstmp = 0;
+    int atttmp = 0;
+    faction_id facID;
+    std::string comp_miss_role;
+    tripoint_abs_omt comp_miss_pt;
+    std::string companion_mission_role;
+    time_point companion_mission_t = calendar::turn_zero;
+    time_point companion_mission_t_r = calendar::turn_zero;
+    float companion_mission_e = 1.0f;
+    time_duration companion_mission_t_t;
+    std::string act_id;
+
+    data.read( "marked_for_death", marked_for_death );
+    data.read( "dead", dead );
+    data.read( "patience", patience );
+    if( data.has_string( "myclass" ) ) {
+        data.read( "myclass", myclass );
+    }
+    if( data.has_string( "idz" ) ) {
+        data.read( "idz", idz );
+    } else {
+        idz = string_id<npc_template>( myclass.str() );
+    }
+    migrate_death_effects();
+    data.read( "known_to_u", known_to_u );
+    data.read( "personality", personality );
+
+    data.read( "goalx", goal.x() );
+    data.read( "goaly", goal.y() );
+    data.read( "goalz", goal.z() );
+
+    if( data.read( "current_activity_id", act_id ) ) {
+        current_activity_id = activity_id( act_id );
+    } else if( activity ) {
+        current_activity_id = activity.id();
+    }
+
+    data.read( "assigned_camp", assigned_camp );
+    data.read( "job", job );
+
+    // remove migration in 0.K
+    if( data.read( "mission", misstmp ) ) {
+        mission = static_cast<npc_mission>( misstmp );
+        static const std::set<npc_mission> legacy_missions = { NPC_MISSION_LEGACY_1 };
+        if( legacy_missions.count( mission ) > 0 ) {
+            mission = NPC_MISSION_NULL;
+        }
+    }
+    if( data.read( "previous_mission", misstmp ) ) {
+        previous_mission = static_cast<npc_mission>( misstmp );
+        static const std::set<npc_mission> legacy_missions = { NPC_MISSION_LEGACY_1 };
+        if( legacy_missions.count( mission ) > 0 ) {
+            previous_mission = NPC_MISSION_NULL;
+        }
+    }
+
+    if( data.read( "my_fac", facID ) ) {
+        if( facID.is_valid() ) {
+            fac_id = facID;
+        } else {
+            fac_id = faction_id::NULL_ID();
+        }
+    }
+    int temp_fac_api_ver = 0;
+    if( data.read( "faction_api_ver", temp_fac_api_ver ) ) {
+        faction_api_version = temp_fac_api_ver;
+    } else {
+        faction_api_version = 0;
+    }
+
+    follower_leader_ = character_id();
+    data.read( "follower_leader", follower_leader_ );
+    if( data.read( "attitude", atttmp ) ) {
+        attitude = static_cast<npc_attitude>( atttmp );
+        static const std::set<npc_attitude> legacy_attitudes = {{
+                NPCATT_LEGACY_1, NPCATT_LEGACY_2, NPCATT_LEGACY_3,
+                NPCATT_LEGACY_4, NPCATT_LEGACY_5, NPCATT_LEGACY_6
+            }
+        };
+        if( legacy_attitudes.count( attitude ) > 0 ) {
+            attitude = NPCATT_NULL;
+        }
+    }
+    if( data.read( "previous_attitude", atttmp ) ) {
+        previous_attitude = static_cast<npc_attitude>( atttmp );
+        static const std::set<npc_attitude> legacy_attitudes = {{
+                NPCATT_LEGACY_1, NPCATT_LEGACY_2, NPCATT_LEGACY_3,
+                NPCATT_LEGACY_4, NPCATT_LEGACY_5, NPCATT_LEGACY_6
+            }
+        };
+        if( legacy_attitudes.count( attitude ) > 0 ) {
+            previous_attitude = NPCATT_NULL;
+        }
+    }
+
+    data.read( "comp_mission_id", comp_mission.miss_id );
+
+    if( data.read( "comp_mission_pt", comp_miss_pt ) ) {
+        comp_mission.position = comp_miss_pt;
+    }
+
+    if( data.read( "comp_mission_role", comp_miss_role ) ) {
+        comp_mission.role_id = comp_miss_role;
+    }
+
+    if( data.read( "companion_mission_role_id", companion_mission_role ) ) {
+        companion_mission_role_id = companion_mission_role;
+    }
+
+    std::vector<tripoint_abs_omt> companion_mission_pts;
+    data.read( "companion_mission_points", companion_mission_pts );
+    for( auto pt : companion_mission_pts ) {
+        companion_mission_points.push_back( pt );
+    }
+
+    if( !data.read( "companion_mission_time", companion_mission_t ) ) {
+        companion_mission_time = calendar::before_time_starts;
+    } else {
+        companion_mission_time = companion_mission_t;
+    }
+
+    if( !data.read( "companion_mission_time_ret", companion_mission_t_r ) ) {
+        companion_mission_time_ret = calendar::before_time_starts;
+    } else {
+        companion_mission_time_ret = companion_mission_t_r;
+    }
+
+    if( data.read( "companion_mission_exertion", companion_mission_e ) ) {
+        companion_mission_exertion = companion_mission_e;
+    }
+
+    if( data.read( "comp_mission_travel_time", companion_mission_t_t ) ) {
+        companion_mission_travel_time = companion_mission_t_t;
+    }
+
+    companion_mission_inv.clear();
+    if( data.has_member( "companion_mission_inv" ) ) {
+        companion_mission_inv.json_load_items( data.get_member( "companion_mission_inv" ) );
+    }
+
+    if( !data.read( "restock", restock ) ) {
+        restock = calendar::before_time_starts;
+    }
+
+    data.read( "op_of_u", op_of_u );
+    legacy_opinion_owner = character_id();
+    data.read( "op_of_u_owner", legacy_opinion_owner );
+    opinions.clear();
+    for( const JsonObject entry : data.get_array( "opinions" ) ) {
+        character_id who;
+        entry.read( "character", who );
+        npc_opinion opinion;
+        entry.read( "opinion", opinion );
+        if( who.is_valid() && who != opinion_owner() ) {
+            opinions.emplace( who, opinion );
+        }
+    }
+    data.read( "faction_representative", faction_representative );
+    data.read( "chatbin", chatbin );
+    if( !data.read( "rules", rules ) ) {
+        data.read( "misc_rules", rules );
+        data.read( "combat_rules", rules );
+    }
+    real_weapon = item();
+    data.read( "real_weapon", real_weapon );
+
+    complaints.clear();
+    for( const JsonMember member : data.get_object( "complaints" ) ) {
+        // TODO: time_point does not have a default constructor, need to read in the map manually
+        time_point p = calendar::turn_zero;
+        member.read( p );
+        complaints.emplace( member.name(), p );
+    }
+    data.read( "unique_id", unique_id );
+    std::uint64_t loaded_platform_identity_generation = 0;
+    if( data.read( "platform_identity_generation", loaded_platform_identity_generation ) &&
+        loaded_platform_identity_generation != 0 ) {
+        platform_identity_generation_ = loaded_platform_identity_generation;
+        reserve_platform_npc_identity_generation( platform_identity_generation_ );
+    }
+    // Personality reconciliation uses live mutation changes, which can emit
+    // fields or cast passive spells. Defer it to on_load(), after placement
+    // in the fully loaded reality bubble; overmap deserialization is too early.
+    data.read( "may_activity_occupancy_after_end_items_loc",
+               may_activity_occupancy_after_end_items_loc );
+}
+
+/*
+ * save npc
+ */
+void npc::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    // This must be after the json object has been started, so any super class
+    // puts their data into the same json object.
+    store( json );
+    json.end_object();
+}
+
+void npc::store( JsonOut &json ) const
+{
+    Character::store( json );
+
+    json.member( "marked_for_death", marked_for_death );
+    json.member( "dead", dead );
+    json.member( "patience", patience );
+    json.member( "myclass", myclass.str() );
+    json.member( "idz", idz.str() );
+    json.member( "known_to_u", known_to_u );
+    json.member( "personality", personality );
+
+    json.member( "last_player_seen_pos", last_player_seen_pos );
+
+    json.member( "goalx", goal.x() );
+    json.member( "goaly", goal.y() );
+    json.member( "goalz", goal.z() );
+
+    json.member( "guard_pos", guard_pos );
+    json.member( "current_activity_id", current_activity_id.str() );
+    json.member( "pulp_location", pulp_location );
+    json.member( "assigned_camp", assigned_camp );
+    json.member( "chair_pos", chair_pos );
+    json.member( "wander_pos", wander_pos );
+    json.member( "job", job );
+    // TODO: stringid
+    json.member( "mission", mission );
+    json.member( "previous_mission", previous_mission );
+    json.member( "faction_api_ver", faction_api_version );
+    if( !fac_id.str().empty() ) { // set in constructor
+        json.member( "my_fac", fac_id.c_str() );
+    }
+    json.member( "attitude", static_cast<int>( attitude ) );
+    if( follower_leader_.is_valid() ) {
+        json.member( "follower_leader", follower_leader_ );
+    }
+    json.member( "previous_attitude", static_cast<int>( previous_attitude ) );
+    json.member( "op_of_u", op_of_u );
+    json.member( "op_of_u_owner", opinion_owner() );
+    json.member( "opinions" );
+    json.start_array();
+    for( const auto &entry : opinions ) {
+        json.start_object();
+        json.member( "character", entry.first );
+        json.member( "opinion", entry.second );
+        json.end_object();
+    }
+    json.end_array();
+    json.member( "faction_representative", faction_representative );
+    json.member( "chatbin", chatbin );
+    json.member( "rules", rules );
+
+    if( !real_weapon.is_null() ) {
+        json.member( "real_weapon", real_weapon ); // also saves contents
+    }
+
+    json.member( "comp_mission_id", comp_mission.miss_id );
+    json.member( "comp_mission_pt", comp_mission.position );
+    json.member( "comp_mission_role", comp_mission.role_id );
+    json.member( "companion_mission_role_id", companion_mission_role_id );
+    json.member( "companion_mission_points", companion_mission_points );
+    json.member( "companion_mission_time", companion_mission_time );
+    json.member( "companion_mission_time_ret", companion_mission_time_ret );
+    json.member( "companion_mission_exertion", companion_mission_exertion );
+    json.member( "companion_mission_travel_time", companion_mission_travel_time );
+    json.member( "companion_mission_inv" );
+    companion_mission_inv.json_save_items( json );
+    json.member( "restock", restock );
+
+    json.member( "complaints", complaints );
+    json.member( "unique_id", unique_id );
+    json.member( "platform_identity_generation", platform_identity_generation_ );
+    json.member( "may_activity_occupancy_after_end_items_loc",
+                 may_activity_occupancy_after_end_items_loc );
+}

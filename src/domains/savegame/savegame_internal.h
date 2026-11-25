@@ -1,0 +1,48 @@
+#pragma once
+#ifndef CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_INTERNAL_H
+#define CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_INTERNAL_H
+
+#include <list>
+#include <set>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "coordinates.h"
+#include "type_id.h"
+
+class Character;
+class JsonObject;
+class item;
+struct basecamp_platform_recipe_escrow_item;
+struct basecamp_platform_task;
+
+namespace ccb::internal::savegame_split
+{
+
+std::unordered_map<ter_str_id, std::pair<ter_str_id, furn_str_id>> &ter_migrations();
+std::unordered_map<furn_str_id, std::pair<ter_str_id, furn_str_id>> &furn_migrations();
+std::unordered_map<trap_str_id, trap_str_id> &tr_migrations();
+std::unordered_map<field_type_str_id, field_type_str_id> &field_migrations();
+std::set<itype_id> &charge_removal_blacklist();
+std::set<itype_id> &temperature_removal_blacklist();
+
+tripoint_bub_ms read_legacy_creature_pos( const JsonObject &data );
+void split_loaded_stackable_container_contents( std::list<item> &items );
+void split_loaded_stackable_container_contents( std::vector<item> &items );
+void load_legacy_character_body_parts( Character &who, const JsonObject &data );
+
+void read_recipe_escrow( const JsonObject &source,
+                         std::vector<basecamp_platform_recipe_escrow_item> &escrow,
+                         bool &structurally_valid );
+void read_basecamp_platform_task_work(
+    const JsonObject &task_data, basecamp_platform_task &task,
+    bool upgrade_payload_present,
+    const std::vector<basecamp_platform_recipe_escrow_item> &preserved_upgrade_escrow,
+    bool preserved_upgrade_escrow_structurally_valid, bool &valid );
+void validate_basecamp_platform_task_work_state(
+    const basecamp_platform_task &task, bool escrow_terminal, bool &valid );
+
+} // namespace ccb::internal::savegame_split
+
+#endif // CATA_SRC_DOMAINS_SAVEGAME_SAVEGAME_INTERNAL_H
