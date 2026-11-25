@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "build_reqs.h"
+#include "cata_assert.h"
+#include "cata_utility.h"
 #include "character.h"
 #include "color.h"
 #include "debug.h"
@@ -28,8 +30,6 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_handle.h"
-    #include "cata_assert.h"
-    #include "cata_utility.h"
 #endif
 
 using namespace ccb::internal::camp_split;

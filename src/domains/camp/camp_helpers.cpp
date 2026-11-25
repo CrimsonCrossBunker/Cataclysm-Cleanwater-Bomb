@@ -101,7 +101,7 @@ bool apply_platform_resource_availability(
     std::vector<basecamp_resource> &resources,
     const std::vector<basecamp_platform_resource_change> &changes,
     const bool add, std::string &error,
-    const std::vector<basecamp_platform_resource_change> *outstanding_liability = nullptr )
+    const std::vector<basecamp_platform_resource_change> *outstanding_liability )
 {
     std::vector<basecamp_resource> normalized;
     if( !basecamp::platform_normalize_resources( resources, normalized, error ) ) {
@@ -191,7 +191,7 @@ faction *platform_task_owner( basecamp &camp, std::string &error )
 
 bool validate_platform_food_delta( const faction &owner, const std::int64_t delta,
                                    std::string &error,
-                                   const std::int64_t outstanding_liability_kcal = 0 )
+                                   const std::int64_t outstanding_liability_kcal )
 {
     if( delta == 0 ) {
         return true;
@@ -228,7 +228,7 @@ bool validate_platform_food_delta( const faction &owner, const std::int64_t delt
 
 bool apply_platform_food_delta( faction &owner, const std::int64_t delta,
                                 std::string &error,
-                                const std::int64_t outstanding_liability_kcal = 0 )
+                                const std::int64_t outstanding_liability_kcal )
 {
     if( !validate_platform_food_delta( owner, delta, error,
                                        outstanding_liability_kcal ) ) {

@@ -17,6 +17,7 @@
 #include "core/ui_prompt_hook.h"
 #include "cursesdef.h"
 #include "domains/camp/camp_internal.h"
+#include "faction.h"
 #include "game.h"
 #include "input_context.h"
 #include "input_enums.h"
@@ -63,7 +64,7 @@ int resolve_headless_choice( const std::optional<int> &chosen,
 } // namespace
 
 void notify_popup_or_headless( const char *source, const std::string &msg,
-                               const PopupFlags flags = PF_NONE )
+                               const PopupFlags flags )
 {
     if( ccb::core::try_headless_notify_popup( source, msg ) ) {
         add_msg( m_info, "%s", msg );

@@ -8,6 +8,7 @@
 
 #include "calendar.h"
 #include "debug.h"
+#include "faction.h"
 #include "game.h"
 #include "item.h"
 #include "item_group.h"

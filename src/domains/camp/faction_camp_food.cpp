@@ -31,6 +31,7 @@
 #include "recipe.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "skill.h"
 #include "stomach.h"
 #include "string_formatter.h"
 #include "translations.h"

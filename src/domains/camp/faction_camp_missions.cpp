@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "build_reqs.h"
 #include "calendar.h"
@@ -18,6 +19,7 @@
 #include "character_id.h"
 #include "crafting_gui.h"
 #include "enums.h"
+#include "faction.h"
 #include "flag.h"
 #include "game.h"
 #include "global_vars.h"
@@ -46,7 +48,6 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_handle.h"
-    #include "activity_actor_definitions.h"
 #endif
 
 static const efftype_id effect_HACK_camp_vision_for_npc( "HACK_camp_vision_for_npc" );
@@ -665,6 +666,18 @@ int basecamp::camp_morale( int change ) const
     return fac()->likes_u;
 }
 
+static void apply_camp_ownership( map &here, const tripoint_bub_ms &camp_pos, int radius )
+{
+    for( const tripoint_bub_ms &p : here.points_in_rectangle( camp_pos + point(
+                -radius, -radius ),
+            camp_pos + point( radius, radius ) ) ) {
+        map_stack items = here.i_at( p.xy() );
+        for( item &elem : items ) {
+            elem.set_owner( get_player_character() );
+        }
+    }
+}
+
 void basecamp::place_results( const item &result )
 {
     if( result.is_null() ) {
@@ -696,17 +709,5 @@ void basecamp::place_results( const item &result )
     target_bay.add_item_or_charges( new_spot, result, true );
     apply_camp_ownership( target_bay, new_spot, 10 );
     target_bay.save();
-}
-
-void apply_camp_ownership( map &here, const tripoint_bub_ms &camp_pos, int radius )
-{
-    for( const tripoint_bub_ms &p : here.points_in_rectangle( camp_pos + point(
-                -radius, -radius ),
-            camp_pos + point( radius, radius ) ) ) {
-        map_stack items = here.i_at( p.xy() );
-        for( item &elem : items ) {
-            elem.set_owner( get_player_character() );
-        }
-    }
 }
 

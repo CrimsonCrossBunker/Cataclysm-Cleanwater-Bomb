@@ -22,11 +22,13 @@
 #include "crafting.h"
 #include "debug.h"
 #include "domains/camp/camp_internal.h"
+#include "enums.h"
 #include "event.h"
 #include "event_bus.h"
 #include "faction.h"
 #include "faction_camp.h"
 #include "game.h"
+#include "game_constants.h"
 #include "input_popup.h"
 #include "item.h"
 #include "item_components.h"
@@ -38,14 +40,12 @@
 #include "recipe.h"
 #include "recipe_groups.h"
 #include "requirements.h"
+#include "stomach.h"
 #include "string_formatter.h"
 #include "translations.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_handle.h"
-    #include "enums.h"
-    #include "game_constants.h"
-    #include "stomach.h"
 #endif
 
 namespace
