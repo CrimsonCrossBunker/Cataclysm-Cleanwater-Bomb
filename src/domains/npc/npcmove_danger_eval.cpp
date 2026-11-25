@@ -236,7 +236,7 @@ float npc::evaluate_monster( const monster &target, int dist ) const
     return std::min( diff, NPC_MONSTER_DANGER_MAX );
 }
 
-float npc::evaluate_character( const Character &candidate, bool my_gun, bool enemy = true )
+float npc::evaluate_character( const Character &candidate, bool my_gun, bool enemy )
 {
     float threat = 0.0f;
     bool candidate_gun = candidate.get_wielded_item() && candidate.get_wielded_item()->is_gun();

@@ -497,6 +497,15 @@ void npc::move_away_from( const tripoint_bub_ms &pt, bool no_bash_atk,
     move_to( best_pos, no_bash_atk, nomove );
 }
 
+static const bionic_id bio_leukocyte( "bio_leukocyte" );
+static const bionic_id bio_plutfilter( "bio_plutfilter" );
+
+static const std::vector<bionic_id> health_cbms = { {
+        bio_leukocyte,
+        bio_plutfilter
+    }
+};
+
 void npc::move_pause()
 
 {

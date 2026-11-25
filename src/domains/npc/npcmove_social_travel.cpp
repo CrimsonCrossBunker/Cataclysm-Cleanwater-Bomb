@@ -13,15 +13,7 @@ static const activity_id ACT_MULTIPLE_READ( "ACT_MULTIPLE_READ" );
 static const activity_id ACT_MULTIPLE_STUDY( "ACT_MULTIPLE_STUDY" );
 static const activity_id ACT_VEHICLE_DECONSTRUCTION( "ACT_VEHICLE_DECONSTRUCTION" );
 static const activity_id ACT_VEHICLE_REPAIR( "ACT_VEHICLE_REPAIR" );
-static const bionic_id bio_leukocyte( "bio_leukocyte" );
-static const bionic_id bio_plutfilter( "bio_plutfilter" );
 static const zone_type_id zone_type_NPC_NO_GO( "NPC_NO_GO" );
-
-const std::vector<bionic_id> health_cbms = { {
-        bio_leukocyte,
-        bio_plutfilter
-    }
-};
 
 void npc::set_guard_pos( const tripoint_abs_ms &p )
 {

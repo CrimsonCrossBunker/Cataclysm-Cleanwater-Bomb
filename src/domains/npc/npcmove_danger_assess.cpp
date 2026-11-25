@@ -354,7 +354,7 @@ void npc::assess_danger()
     for( const weak_ptr_fast<Creature> &guy : ai_cache.hostile_guys ) {
         Character *foe = dynamic_cast<Character *>( guy.lock().get() );
         if( foe && foe->is_npc() ) {
-            mem_combat.assess_enemy += handle_hostile( *foe, evaluate_character( *foe, npc_ranged ),
+            mem_combat.assess_enemy += handle_hostile( *foe, evaluate_character( *foe, npc_ranged, true ),
                 translate_marker( "bandit" ),
                 "kill_npc" );
         }
