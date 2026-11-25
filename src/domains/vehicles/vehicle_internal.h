@@ -1,0 +1,47 @@
+#pragma once
+#ifndef CATA_SRC_DOMAINS_VEHICLES_VEHICLE_INTERNAL_H
+#define CATA_SRC_DOMAINS_VEHICLES_VEHICLE_INTERNAL_H
+
+#include <array>
+#include <string>
+
+#include "coordinates.h"
+#include "point.h"
+#include "translation.h"
+#include "type_id.h"
+#include "units.h"
+
+namespace ccb::internal::vehicle_split
+{
+
+extern const efftype_id effect_harnessed;
+extern const fault_id fault_engine_immobiliser;
+extern const fault_id fault_flat_tire_riding_on_rims;
+extern const fault_id fault_punctured_tires;
+extern const itype_id fuel_type_animal;
+extern const itype_id fuel_type_battery;
+extern const itype_id fuel_type_mana;
+extern const itype_id fuel_type_muscle;
+extern const itype_id fuel_type_wind;
+extern const itype_id itype_battery;
+extern const vpart_location_id vpart_location_on_roof;
+extern const vpart_location_id vpart_location_structure;
+extern const vproto_id vehicle_prototype_none;
+extern const std::string flag_APPLIANCE;
+extern const std::string flag_WIRING;
+extern const translation power_grid_name;
+
+inline constexpr std::array<tripoint, 6> vehicle_structure_neighbors = {{
+        tripoint( 1, 0, 0 ), tripoint( -1, 0, 0 ), tripoint( 0, 1, 0 ),
+        tripoint( 0, -1, 0 ), tripoint::above, tripoint::below
+    }
+};
+
+bool is_sm_tile_over_water( const tripoint_abs_ms &real_global_pos );
+bool is_sm_tile_outside( const tripoint_abs_ms &real_global_pos );
+int get_turn_from_angle( const units::angle &angle, const tripoint_abs_ms &vehpos,
+                         const tripoint_abs_ms &target, bool reverse = false );
+
+} // namespace ccb::internal::vehicle_split
+
+#endif // CATA_SRC_DOMAINS_VEHICLES_VEHICLE_INTERNAL_H
