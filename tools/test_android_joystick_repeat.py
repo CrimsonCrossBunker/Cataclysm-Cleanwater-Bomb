@@ -3,7 +3,7 @@
 
 This checks scheduling and input ownership without an Android device. The SDL
 queue and normal dispatcher are simulated; this is not a full SDL/game test.
-Set CCB_SDLTILES_SOURCE to compare against an older src/sdltiles.cpp.
+Set CCB_SDLTILES_SOURCE to compare against an older src/legacy_frontends/sdltiles.cpp.
 """
 import os
 from pathlib import Path
@@ -12,7 +12,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = Path(os.environ.get("CCB_SDLTILES_SOURCE", ROOT / "src/sdltiles.cpp"))
+SOURCE = Path(os.environ.get(
+    "CCB_SDLTILES_SOURCE", ROOT / "src/legacy_frontends/sdltiles.cpp"))
 
 
 def braced_block(source, start):

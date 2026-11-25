@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class ActivityInterruptTest(unittest.TestCase):
     def test_taps_and_route_cancellation(self):
         source = Path(os.environ.get("CCB_SDLTILES_SOURCE",
-                      ROOT / "src/sdltiles.cpp")).read_text()
+                      ROOT / "src/legacy_frontends/sdltiles.cpp")).read_text()
         tap = braced_block(source, source.index(
             "void handle_finger_input( uint32_t ticks )"))
         source = Path(os.environ.get("CCB_HANDLE_ACTION_SOURCE",

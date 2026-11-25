@@ -28,7 +28,8 @@ class CraftingWorkTest(unittest.TestCase):
     def test_inventory_work_is_linear_and_not_repeated_on_redraw(self):
         helpers = (ROOT / 'src/crafting_gui_helpers.cpp').read_text()
         gui = Path(os.environ.get(
-            'CCB_CRAFTING_GUI_SOURCE', ROOT / 'src/crafting_gui.cpp'
+            'CCB_CRAFTING_GUI_SOURCE',
+            ROOT / 'src/legacy_frontends/crafting_gui.cpp'
         )).read_text()
         header = (ROOT / 'src/crafting_gui_helpers.h').read_text()
         structure = block(header, 'struct crafting_component_display') + ';'

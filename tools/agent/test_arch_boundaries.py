@@ -11,6 +11,10 @@ sys.path.insert(0, str(ROOT / "tools" / "agent"))
 
 from check_arch_boundaries import (  # noqa: E402
     HARD_MAX_LINES,
+    LEGACY_FRONTEND_HEADERS,
+    RENDER3D_MAX_LINES,
+    ROOT_MONOLITH_MAX_LINES,
+    SCRIPTING_LEGACY_UI_ALLOWLIST,
     SOFT_TARGET_LINES,
     check_repository,
 )
@@ -143,6 +147,79 @@ class ArchBoundariesTests(unittest.TestCase):
             write_fixture(base, "src/new_caller.cpp", '#include "render3d.h"\n')
             report = check_repository(base)
             self.assertTrue(any("render3d.h" in err for err in report.errors))
+
+    def test_session_and_lower_layers_forbid_legacy_frontend_headers(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_sess_") as tmp:
+            base = Path(tmp)
+            write_fixture(base, "src/session/ok.cpp", '#include "protocol/handles.h"\n')
+            self.assertEqual(check_repository(base).errors, [])
+
+            for header in sorted(LEGACY_FRONTEND_HEADERS):
+                write_fixture(
+                    base,
+                    f"src/session/bad_{header.replace('/', '_')}.cpp",
+                    f'#include "{header}"\n',
+                )
+            write_fixture(base, "src/session/bad_angle.cpp", "#include <popup.h>\n")
+            write_fixture(base, "src/core/bad_angle.h", "#include <sdltiles.h>\n")
+            write_fixture(base, "src/protocol/bad_ui.h", '#include "uilist.h"\n')
+            write_fixture(base, "src/sim/bad_craft.cpp", '#include "crafting_gui.h"\n')
+
+            report = check_repository(base)
+            joined = "\n".join(report.errors)
+            for header in LEGACY_FRONTEND_HEADERS:
+                self.assertIn(header, joined)
+            self.assertIn("src/session/bad_angle.cpp", joined)
+            self.assertIn("src/core/bad_angle.h", joined)
+            self.assertIn("src/protocol/bad_ui.h", joined)
+            self.assertIn("src/sim/bad_craft.cpp", joined)
+
+    def test_scripting_forbids_new_legacy_frontend_headers_outside_allowlist(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_scr_") as tmp:
+            base = Path(tmp)
+            for rel in sorted(SCRIPTING_LEGACY_UI_ALLOWLIST):
+                write_fixture(base, rel, '#include "crafting_gui.h"\n#include <inventory_ui.h>\n')
+            ok_report = check_repository(base)
+            self.assertEqual(ok_report.errors, [])
+
+            write_fixture(
+                base,
+                "src/scripting/new_file.cpp",
+                '#include "popup.h"\n#include <sdltiles.h>\n',
+            )
+            bad_report = check_repository(base)
+            joined = "\n".join(bad_report.errors)
+            self.assertIn("src/scripting/new_file.cpp", joined)
+            self.assertIn("SCRIPTING_LEGACY_UI_ALLOWLIST", joined)
+            self.assertIn("popup.h", joined)
+            self.assertIn("sdltiles.h", joined)
+
+    def test_root_monolith_ban_enforced_except_frozen_render3d(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_mono_") as tmp:
+            base = Path(tmp)
+            write_fixture(base, "src/ok_root.cpp", "// line\n" * ROOT_MONOLITH_MAX_LINES)
+            write_fixture(base, "src/render3d.cpp", "// line\n" * (ROOT_MONOLITH_MAX_LINES + 500))
+            write_fixture(
+                base,
+                "src/legacy_frontends/quarantined.cpp",
+                "// line\n" * (ROOT_MONOLITH_MAX_LINES + 2000),
+            )
+            self.assertEqual(check_repository(base).errors, [])
+
+            write_fixture(base, "src/monolith.cpp", "// line\n" * (ROOT_MONOLITH_MAX_LINES + 1))
+            report = check_repository(base)
+            self.assertTrue(
+                any(
+                    "src/monolith.cpp" in err and "root monolith limit" in err
+                    for err in report.errors
+                )
+            )
+
+            write_fixture(base, "src/render3d.cpp", "// line\n" * (RENDER3D_MAX_LINES + 1))
+            freeze_report = check_repository(base)
+            self.assertTrue(
+                any("src/render3d.cpp" in err and "freeze limit" in err for err in freeze_report.errors)
+            )
 
     def test_obj_lua_path_rejected(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_obj_") as tmp:

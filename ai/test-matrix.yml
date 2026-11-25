@@ -68,6 +68,7 @@ entries:
       - src/activities/
       - src/scripting/
       - src/session/
+      - src/legacy_frontends/
       - src/render3d.h
       - src/render3d.cpp
       - tools/agent/check_arch_boundaries.py

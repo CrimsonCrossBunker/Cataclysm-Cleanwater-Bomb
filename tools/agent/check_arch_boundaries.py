@@ -25,15 +25,41 @@ LAYER_RANKS: dict[str, int] = {
 
 SOFT_TARGET_LINES = 800
 HARD_MAX_LINES = 1000
+ROOT_MONOLITH_MAX_LINES = 3000
 RENDER3D_MAX_LINES = 5580
 
 RENDER3D_ALLOWED_CALLERS = frozenset({
     "src/action.cpp",
-    "src/cata_tiles.cpp",
     "src/input_context.cpp",
+    "src/legacy_frontends/cata_tiles.cpp",
+    "src/legacy_frontends/sdltiles.cpp",
     "src/render3d.cpp",
-    "src/sdltiles.cpp",
     "src/surroundings_menu.cpp",
+})
+
+LEGACY_FRONTEND_HEADERS = frozenset({
+    "sdltiles.h",
+    "cata_tiles.h",
+    "cursesdef.h",
+    "cursesport.h",
+    "cata_imgui.h",
+    "imtui/imtui.h",
+    "ui_manager.h",
+    "uilist.h",
+    "popup.h",
+    "inventory_ui.h",
+    "crafting_gui.h",
+    "render3d.h",
+})
+
+# Frozen pre-existing legacy UI header inclusions in src/scripting/ (must only shrink).
+# Covers the 4 double-quoted inclusions plus items_internal.h's pre-existing <inventory_ui.h>.
+SCRIPTING_LEGACY_UI_ALLOWLIST = frozenset({
+    "src/scripting/lua_platform/content_items/types_items.h",
+    "src/scripting/lua_platform/creatures/creatures_internal.h",
+    "src/scripting/lua_platform/items/items_internal.h",
+    "src/scripting/lua_platform/loader/static_fb_dispatch.cpp",
+    "src/scripting/lua_platform/rt_services/install_world_extras.cpp",
 })
 
 SIM_ALLOWED_LEGACY_HEADERS: frozenset[str] = frozenset()
@@ -185,6 +211,14 @@ def _is_forbidden_system_header(inc_path: str) -> bool:
     return False
 
 
+def _is_legacy_frontend_header(inc_path: str) -> bool:
+    return (
+        inc_path in LEGACY_FRONTEND_HEADERS
+        or Path(inc_path).name in LEGACY_FRONTEND_HEADERS
+        or inc_path.endswith("/imtui/imtui.h")
+    )
+
+
 def _check_modular_file(
     rel_posix: str,
     layer: str,
@@ -219,6 +253,20 @@ def _check_modular_file(
             report.errors.append(
                 f"{rel_posix}:{lineno}: forbidden UI/render system header <{inc}> in layer '{layer}'"
             )
+            continue
+
+        if layer in ("core", "protocol", "sim", "session") and _is_legacy_frontend_header(inc):
+            report.errors.append(
+                f"{rel_posix}:{lineno}: layer '{layer}' must not include legacy frontend header \"{inc}\""
+            )
+            continue
+
+        if layer == "scripting" and _is_legacy_frontend_header(inc):
+            if rel_posix not in SCRIPTING_LEGACY_UI_ALLOWLIST:
+                report.errors.append(
+                    f"{rel_posix}:{lineno}: layer 'scripting' must not add legacy frontend header \"{inc}\" "
+                    f"(not in frozen SCRIPTING_LEGACY_UI_ALLOWLIST)"
+                )
             continue
 
         if layer == "domains" and (
@@ -295,6 +343,17 @@ def check_repository(root: Path, strict_target: bool = False) -> BoundaryReport:
         if count > RENDER3D_MAX_LINES:
             report.errors.append(
                 f"src/render3d.cpp: {count} lines exceeds freeze limit {RENDER3D_MAX_LINES}"
+            )
+
+    for path in sorted(src_dir.glob("*.cpp")):
+        ensure_no_obj_lua(path)
+        if not path.is_file() or path.name == "render3d.cpp":
+            continue
+        count = len(path.read_text(encoding="utf-8", errors="replace").splitlines())
+        if count > ROOT_MONOLITH_MAX_LINES:
+            report.errors.append(
+                f"src/{path.name}: {count} lines exceeds root monolith limit {ROOT_MONOLITH_MAX_LINES}; "
+                f"split into modular src/ layers or quarantine legacy UI"
             )
 
     skip_dirs = {"third-party", "lua", "sol", "chkjson", "obj-lua"}
