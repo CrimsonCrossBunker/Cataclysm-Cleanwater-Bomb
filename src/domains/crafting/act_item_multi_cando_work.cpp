@@ -1,0 +1,435 @@
+#include "activity_handlers.h" // IWYU pragma: associated
+#include "activity_item_handling.h" // IWYU pragma: associated
+
+#include <line.h>
+#include <type_id.h>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstdlib>
+#include <deque>
+#include <functional>
+#include <list>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "activity_actor_definitions.h"
+#include "activity_type.h"
+#include "avatar.h"
+#include "butchery.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "chopping_activity.h"
+#include "clzones.h"
+#include "zone_work.h"
+#include "vehicle_uid.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "craft_command.h"
+#include "craft_reservation.h"
+#include "crafting.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "debug.h"
+#include "enums.h"
+#include "faction.h"
+#include "field.h"
+#include "field_type.h"
+#include "fire.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "iexamine.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_uid.h"
+#include "itype.h"
+#include "iuse.h"
+#include "lightmap.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "mtype.h"
+#include "npc.h"
+#include "options.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "pickup.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "stomach.h"
+#include "temp_crafting_inventory.h"
+#include "translations.h"
+#include "trap.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_interact.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "visitable.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "weather.h"
+
+#include "domains/crafting/crafting_internal.h"
+
+static const flag_id json_flag_MOP( "MOP" );
+static const quality_id qual_AXE( "AXE" );
+static const quality_id qual_BUTCHER( "BUTCHER" );
+static const quality_id qual_FISHING_ROD( "FISHING_ROD" );
+static const quality_id qual_SAW_M( "SAW_M" );
+static const quality_id qual_SAW_W( "SAW_W" );
+static const ter_str_id ter_t_stump( "t_stump" );
+static const ter_str_id ter_t_trunk( "t_trunk" );
+
+//common function for deconstruction/repair
+static activity_reason_info vehicle_work_can_do( const activity_id &, Character &you,
+        const tripoint_bub_ms &src_loc, std::vector<int> &already_working_indexes,
+        vehicle *veh )
+{
+    map &here = get_map();
+    if( !veh || veh->is_appliance() || std::abs( veh->velocity ) > 100 ) {
+        return activity_reason_info::fail( do_activity_reason::NO_VEHICLE );
+    }
+    const auto check_character = [&]( const Character & other ) -> std::optional<do_activity_reason> {
+        if( veh->player_in_control( here, other ) )
+    {
+        return do_activity_reason::NO_VEHICLE;
+    }
+    if( &other == &you )
+    {
+        return std::nullopt;
+    }
+    if( other.pos_bub() == src_loc )
+    {
+        return do_activity_reason::ALREADY_WORKING;
+    }
+    if( const auto *work = dynamic_cast<const vehicle_activity_actor *>( other.activity.actor.get() ) )
+        {
+            if( const auto index = work->target_part_index( *veh ) ) {
+                already_working_indexes.push_back( *index );
+            }
+        }
+        if( other.activity && other.activity.placement != player_activity::invalid_place )
+    {
+        const auto work_spot = here.get_bub( other.activity.placement );
+            if( work_spot == src_loc ) {
+                return do_activity_reason::ALREADY_WORKING;
+            }
+            const vehicle *other_vehicle = veh_pointer_or_null( here.veh_at( work_spot ) );
+            if( other_vehicle == veh && other.activity_vehicle_part_index >= 0 ) {
+                already_working_indexes.push_back( other.activity_vehicle_part_index );
+            }
+        }
+        return std::nullopt;
+    };
+    if( const auto blocked = check_character( get_avatar() ) ) {
+        return activity_reason_info::fail( *blocked );
+    }
+    for( const npc &other : g->all_npcs() ) {
+        if( const auto blocked = check_character( other ) ) {
+            return activity_reason_info::fail( *blocked );
+        }
+    }
+    return activity_reason_info::ok( do_activity_reason::NO_ZONE );
+}
+
+activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_can_do(
+    Character &you,
+    const tripoint_bub_ms &src_loc )
+{
+    const activity_id act = get_type();
+    map &here = get_map();
+
+    std::vector<int> already_working_indexes;
+    vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
+
+    activity_reason_info common_vehicle_work = vehicle_work_can_do( act, you, src_loc,
+        already_working_indexes, veh );
+    if( !common_vehicle_work.can_do ) {
+        return common_vehicle_work;
+    }
+    do_activity_reason failed_work = common_vehicle_work.reason;
+
+    // find out if there is a vehicle part here we can remove.
+    std::vector<vehicle_part *> parts =
+        veh->get_parts_at( &here, src_loc, "", part_status_flag::any );
+    for( vehicle_part *part_elem : parts ) {
+        const int vpindex = veh->index_of_part( part_elem, true );
+        // if part is not on this vehicle, or if its attached to another part that needs to be removed first.
+        if( vpindex < 0 || !veh->can_unmount( *part_elem ).success() ) {
+            continue;
+        }
+        if( get_craft_reservations().vehicle_part_reserved(
+                part_elem->get_base().uid().get_value() ) ) {
+            continue;
+        }
+        const vpart_info &vpinfo = part_elem->info();
+        // If removing this part would make the vehicle non-flyable, avoid it
+        if( veh->would_removal_prevent_flyable( *part_elem, you ) ) {
+            return activity_reason_info::fail( do_activity_reason::WOULD_PREVENT_VEH_FLYING );
+        }
+        // this is the same part that somebody else wants to work on, or already is.
+        if( std::find( already_working_indexes.begin(), already_working_indexes.end(),
+                       vpindex ) != already_working_indexes.end() ) {
+            continue;
+        }
+        // don't have skill to remove it
+        if( !you.meets_skill_requirements( vpinfo.removal_skills ) ) {
+            if( failed_work == do_activity_reason::NO_ZONE ) {
+                failed_work = do_activity_reason::DONT_HAVE_SKILL;
+            }
+            continue;
+        }
+        item base( vpinfo.base_item );
+        const units::mass max_lift = you.best_nearby_lifting_assist( src_loc );
+        const bool use_aid = max_lift >= base.weight();
+        const bool use_str = you.can_lift( base );
+        if( !( use_aid || use_str ) ) {
+            failed_work = do_activity_reason::NO_COMPONENTS;
+            continue;
+        }
+        const requirement_data &reqs = vpinfo.removal_requirements();
+        const temp_crafting_inventory &inv = you.crafting_inventory( false );
+
+        const bool can_make = reqs.can_make_with_inventory( &you, inv, is_crafting_component );
+        you.set_value( "veh_index_type", vpinfo.name() );
+        // temporarily store the intended index, we do this so two NPCs don't try and work on the same part at same time.
+        you.activity_vehicle_part_index = vpindex;
+        if( !can_make ) {
+            return activity_reason_info::fail( do_activity_reason::NEEDS_VEH_DECONST );
+        } else {
+            return activity_reason_info::ok( do_activity_reason::NEEDS_VEH_DECONST );
+        }
+    }
+    you.activity_vehicle_part_index = -1;
+    return activity_reason_info::fail( failed_work );
+}
+
+activity_reason_info multi_vehicle_repair_activity_actor::multi_activity_can_do( Character &you,
+        const tripoint_bub_ms &src_loc )
+{
+    const activity_id act = get_type();
+    map &here = get_map();
+
+    std::vector<int> already_working_indexes;
+    vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
+
+    activity_reason_info common_vehicle_work = vehicle_work_can_do( act, you, src_loc,
+        already_working_indexes, veh );
+    if( !common_vehicle_work.can_do ) {
+        return common_vehicle_work;
+    }
+    do_activity_reason failed_work = common_vehicle_work.reason;
+
+    // find out if there is a vehicle part here we can repair.
+    std::vector<vehicle_part *> parts = veh->get_parts_at( &here, src_loc, "", part_status_flag::any );
+    for( vehicle_part *part_elem : parts ) {
+        const vpart_info &vpinfo = part_elem->info();
+        int vpindex = veh->index_of_part( part_elem, true );
+        // if part is undamaged or beyond repair - can skip it.
+        if( !part_elem->is_repairable() ) {
+            continue;
+        }
+        // If repairing this part would make the vehicle non-flyable, avoid it
+        if( veh->would_repair_prevent_flyable( *part_elem, you ) ) {
+            return activity_reason_info::fail( do_activity_reason::WOULD_PREVENT_VEH_FLYING );
+        }
+        if( std::find( already_working_indexes.begin(), already_working_indexes.end(),
+                       vpindex ) != already_working_indexes.end() ) {
+            continue;
+        }
+        // don't have skill to repair it
+
+        if( !you.meets_skill_requirements( vpinfo.repair_skills ) ) {
+            if( failed_work == do_activity_reason::NO_ZONE ) {
+                failed_work = do_activity_reason::DONT_HAVE_SKILL;
+            }
+            continue;
+        }
+        const requirement_data &reqs = vpinfo.repair_requirements();
+        const temp_crafting_inventory &inv =
+            you.crafting_inventory( src_loc, pickup_range - 1, false );
+        const bool can_make = reqs.can_make_with_inventory( &you, inv, is_crafting_component );
+        you.set_value( "veh_index_type", vpinfo.name() );
+        // temporarily store the intended index, we do this so two NPCs don't try and work on the same part at same time.
+        you.activity_vehicle_part_index = vpindex;
+        if( !can_make ) {
+            return activity_reason_info::fail( do_activity_reason::NEEDS_VEH_REPAIR );
+        } else {
+            return activity_reason_info::ok( do_activity_reason::NEEDS_VEH_REPAIR );
+        }
+    }
+    you.activity_vehicle_part_index = -1;
+    return activity_reason_info::fail( failed_work );
+}
+
+activity_reason_info multi_mine_activity_actor::multi_activity_can_do( Character &you,
+        const tripoint_bub_ms &src_loc )
+{
+
+    map &here = get_map();
+
+    if( !here.has_flag( ter_furn_flag::TFLAG_MINEABLE, src_loc ) ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    const bool is_wall_mining = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, src_loc );
+    std::vector<item *> mining_inv = you.items_with( [&you, is_wall_mining]( const item & itm ) {
+        return craft_reservation::usable_by_automation( itm ) &&
+               ( ( itm.has_flag( flag_DIG_TOOL ) && !itm.type->can_use( "JACKHAMMER" ) ) ||
+                 ( itm.type->can_use( "JACKHAMMER" ) && itm.ammo_sufficient( &you ) &&
+                   ( !is_wall_mining || itm.has_flag( flag_MULTI_DRILL ) ) ) );
+    } );
+    if( mining_inv.empty() ) {
+        return activity_reason_info::fail( do_activity_reason::NEEDS_MINING );
+    } else {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_MINING );
+    }
+}
+
+activity_reason_info multi_mop_activity_actor::multi_activity_can_do( Character &you,
+        const tripoint_bub_ms &src_loc )
+{
+
+    map &here = get_map();
+
+    if( !here.terrain_moppable( src_loc ) ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+
+    // flag cache is fast negative only; a hit still pays for a filtered pass since the
+    // cache can't express which mop a craft has claimed
+    if( you.cache_has_item_with( json_flag_MOP ) &&
+    !you.items_with( []( const item & itm ) {
+    return craft_reservation::usable_by_automation( itm ) && itm.has_flag( json_flag_MOP );
+    } ).empty() ) {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_MOP );
+    } else {
+        return activity_reason_info::fail( do_activity_reason::NEEDS_MOP );
+    }
+}
+
+activity_reason_info multi_fish_activity_actor::multi_activity_can_do( Character &you,
+        const tripoint_bub_ms &src_loc )
+{
+
+    map &here = get_map();
+
+    if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, src_loc ) ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    std::vector<item *> rod_inv = you.items_with( [&you]( const item & itm ) {
+        return craft_reservation::usable_by_automation( itm ) &&
+               provider_quality_level( itm, qual_FISHING_ROD, &you, false ) >= 1;
+    } );
+    if( rod_inv.empty() ) {
+        return activity_reason_info::fail( do_activity_reason::NEEDS_FISHING );
+    } else {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_FISHING );
+    }
+}
+
+activity_reason_info multi_chop_trees_activity_actor::multi_activity_can_do( Character &you,
+        const tripoint_bub_ms &src_loc )
+{
+
+    map &here = get_map();
+
+    const ter_id &t = here.ter( src_loc );
+    if( t == ter_t_trunk || t == ter_t_stump || here.has_flag( ter_furn_flag::TFLAG_TREE, src_loc ) ) {
+        if( you.has_unreserved_quality( qual_AXE ) ) {
+            return activity_reason_info::ok( do_activity_reason::NEEDS_TREE_CHOPPING );
+        } else {
+            return activity_reason_info::fail( do_activity_reason::NEEDS_TREE_CHOPPING );
+        }
+    } else {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+}
+
+activity_reason_info multi_butchery_activity_actor::multi_activity_can_do( Character &you,
+        const tripoint_bub_ms &src_loc )
+{
+    map &here = get_map();
+
+    std::vector<item> corpses;
+    int big_count = 0;
+    int small_count = 0;
+    for( const item &i : here.i_at( src_loc ) ) {
+        // make sure nobody else is working on that corpse right now
+        if( i.is_corpse() &&
+            !activity_handlers::activity_item_reserved_for_other( i, you ) ) {
+            const mtype corpse = *i.get_mtype();
+            if( corpse.size > creature_size::medium ) {
+                big_count += 1;
+            } else {
+                small_count += 1;
+            }
+            corpses.push_back( i );
+        }
+    }
+    if( corpses.empty() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_COMPONENTS );
+    }
+    bool b_rack_present = false;
+    for( const tripoint_bub_ms &pt : here.points_in_radius( src_loc, 2 ) ) {
+        if( here.has_flag_furn( ter_furn_flag::TFLAG_BUTCHER_EQ, pt ) ) {
+            b_rack_present = true;
+        }
+    }
+    if( !corpses.empty() ) {
+        for( item &body : corpses ) {
+            const mtype &corpse = *body.get_mtype();
+            if( character_has_butchery_empathy( you, corpse.id ) ) {
+                return activity_reason_info::fail( do_activity_reason::REFUSES_THIS_WORK );
+            }
+        }
+        if( big_count > 0 && small_count == 0 ) {
+            if( !b_rack_present ) {
+                return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+            }
+            if( you.has_unreserved_quality( quality_id( qual_BUTCHER ), 1 ) &&
+                ( you.has_unreserved_quality( qual_SAW_W ) ||
+                  you.has_unreserved_quality( qual_SAW_M ) ) ) {
+                return activity_reason_info::ok( do_activity_reason::NEEDS_BIG_BUTCHERING );
+            } else {
+                return activity_reason_info::fail( do_activity_reason::NEEDS_BIG_BUTCHERING );
+            }
+        }
+        if( ( big_count > 0 && small_count > 0 ) || ( big_count == 0 ) ) {
+            // there are small corpses here, so we can ignore any big corpses here for the moment.
+            if( you.has_unreserved_quality( qual_BUTCHER, 1 ) ) {
+                return activity_reason_info::ok( do_activity_reason::NEEDS_BUTCHERING );
+            } else {
+                return activity_reason_info::fail( do_activity_reason::NEEDS_BUTCHERING );
+            }
+        }
+    }
+    return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+}

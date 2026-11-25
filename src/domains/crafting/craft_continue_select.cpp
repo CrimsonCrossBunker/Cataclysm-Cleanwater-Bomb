@@ -1,0 +1,705 @@
+#include "crafting.h"
+
+#include <item_wakeup.h>
+
+#define MP_ENABLED
+#include <algorithm>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "activity_liquid_handling.h"
+#include "avatar.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "mp_client_conn.h"
+#include "character_action_guard.h"
+#include "character_attire.h"
+#include "character_id.h"
+#include "color.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "craft_command.h"
+#include "craft_reservation.h"
+#include "craft_reservation_search.h"
+#include "crafting_enums.h"
+#include "crafting_gui.h"
+#include "creature.h"
+#include "debug.h"
+#include "disassembly.h"
+#include "dialogue.h"
+#include "effect_on_condition.h"
+#include "enum_traits.h"
+#include "enums.h"
+#include "faction.h"
+#include "finite_water.h"
+#include "flag.h"
+#include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "handle_liquid.h"
+#include "input_popup.h"
+#include "iexamine.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_pocket.h"
+#include "item_location.h"
+#include "item_uid.h"
+#include "itype.h"
+#include "iuse.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "magic_type.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "safe_reference.h"
+#include "item_unload.h"
+#include "mp_inventory_activity.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "skill.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "uistate.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "visitable.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#ifdef MP_ENABLED
+    #include "mp_gamestate.h"
+#endif
+
+#include "domains/crafting/crafting_internal.h"
+
+static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
+
+using ccb::internal::crafting_split::resolve_headless_choice;
+
+bool Character::can_continue_craft( item &craft )
+{
+    if( !craft.is_craft() ) {
+        debugmsg( "complete_craft() called on non-craft '%s.'  Aborting.", craft.tname() );
+        return false;
+    }
+
+    return can_continue_craft( craft, craft.get_continue_reqs() );
+}
+
+bool Character::can_continue_craft( item &craft, const requirement_data &continue_reqs,
+                                    craft_resume_selection *prepared )
+{
+    const recipe &rec = craft.get_making();
+    if( !rec.character_has_required_proficiencies( *this ) ) {
+        return false;
+    }
+
+    craft_resume_selection selection( craft );
+
+    // Avoid building an inventory from the map if we don't have to, as it is expensive
+    if( !continue_reqs.is_empty() ) {
+
+        auto std_filter = [&rec]( const item & it ) {
+            return rec.get_component_filter()( it ) && ( it.is_container_empty() ||
+                !it.is_watertight_container() );
+        };
+        const std::function < bool( const item & ) > no_rotten_filter =
+            rec.get_component_filter( recipe_filter_flags::no_rotten );
+        const std::function < bool( const item & ) > no_favorite_filter =
+            rec.get_component_filter( recipe_filter_flags::no_favorite );
+        bool use_rotten_filter = true;
+        bool use_favorite_filter = true;
+        // continue_reqs are for all batches at once
+        const int batch_size = 1;
+
+        if( !continue_reqs.can_make_with_inventory( this, crafting_inventory(), std_filter, batch_size ) ) {
+            if( is_avatar() ) {
+                std::string buffer = _( "You don't have the required components to continue crafting!" );
+                buffer += "\n";
+                buffer += continue_reqs.list_missing();
+                if( ccb::core::try_headless_notify_popup( "crafting::continue_missing_components", buffer ) ) {
+                    add_msg( m_info, "%s", buffer );
+                } else {
+                    popup( buffer, PF_NONE );
+                }
+            } else {
+                add_msg_if_npc( _( "<npcname> don't have the required components to continue crafting!" ) );
+            }
+            return false;
+        }
+
+        std::string buffer = _( "Consume the missing components and continue crafting?" );
+        buffer += "\n";
+        buffer += continue_reqs.list_all();
+        const std::optional<bool> consume_ans =
+            ccb::core::try_headless_confirm_yn( "crafting::continue_consume_components", buffer );
+        if( consume_ans ? !*consume_ans : !query_yn( buffer ) ) {
+            return false;
+        }
+
+        if( !continue_reqs.can_make_with_inventory( this, crafting_inventory(), no_rotten_filter,
+                batch_size ) ) {
+            const std::string msg = _( "Some components required to continue are rotten.\n"
+                                       "Continue crafting anyway?" );
+            const std::optional<bool> ans =
+                ccb::core::try_headless_confirm_yn( "crafting::continue_rotten_components", msg );
+            if( ans ? !*ans : !query_yn( msg ) ) {
+                return false;
+            }
+            use_rotten_filter = false;
+        }
+
+        if( !continue_reqs.can_make_with_inventory( this, crafting_inventory(), no_favorite_filter,
+                batch_size ) ) {
+            const std::string msg = _( "Some components required to continue are favorite.\n"
+                                       "Continue crafting anyway?" );
+            const std::optional<bool> ans =
+                ccb::core::try_headless_confirm_yn( "crafting::continue_favorite_components", msg );
+            if( ans ? !*ans : !query_yn( msg ) ) {
+                return false;
+            }
+            use_favorite_filter = false;
+        }
+
+        temp_crafting_inventory map_inv;
+        map_inv.form_from_map( pos_bub(), pickup_range, this );
+
+        auto filter = [&]( const item & it ) {
+            return std_filter( it ) &&
+                   ( !use_rotten_filter || no_rotten_filter( it ) ) &&
+                   ( !use_favorite_filter || no_favorite_filter( it ) );
+        };
+
+        std::vector < comp_selection < item_comp>> item_selections;
+        for( const auto &it : continue_reqs.get_components() ) {
+            // NPC always picks the first candidate
+            comp_selection < item_comp > is = select_item_component( it, batch_size, map_inv, true, filter,
+                true,
+                false, &rec );
+            if( is.use_from == usage_from::cancel ) {
+                if( !prepared ) {
+                    cancel_activity();
+                }
+                if( this->is_avatar() ) {
+                    add_msg( _( "You stop crafting." ) );
+                } else {
+                    add_msg_if_player_sees( pos_bub(), _( "%s stops crafting." ), get_name() );
+                }
+                return false;
+            }
+            item_selections.push_back( is );
+        }
+        selection.components = std::move( item_selections );
+        if( use_rotten_filter ) {
+            selection.flags |= recipe_filter_flags::no_rotten;
+        }
+        if( use_favorite_filter ) {
+            selection.flags |= recipe_filter_flags::no_favorite;
+        }
+    }
+
+    if( !craft.has_tools_to_continue() ) {
+
+        const int batch_size = craft.get_making_batch_size();
+        // Step recipes meter tools per step; preflight only the current step's
+        // tools plus the recipe-root tools, not the whole recipe, so a later
+        // step's tool cannot block resuming the current one.
+        std::vector < std::vector < tool_comp>> tool_reqs;
+        if( rec.has_steps() ) {
+            const int cur = std::clamp( craft.get_current_step(), 0,
+                                        static_cast < int >( rec.steps().size() ) - 1 );
+            tool_reqs = rec.steps()[cur].requirements.get_tools();
+            const std::vector < std::vector < tool_comp>> &root_tools = rec.root_requirements().get_tools();
+            tool_reqs.insert( tool_reqs.end(), root_tools.begin(), root_tools.end() );
+        } else {
+            tool_reqs = rec.simple_requirements().get_tools();
+        }
+
+        std::vector < std::vector < tool_comp>> adjusted_tool_reqs;
+        for( const std::vector < tool_comp > &alternatives : tool_reqs ) {
+            std::vector < tool_comp > adjusted_alternatives;
+            for( const tool_comp &alternative : alternatives ) {
+                tool_comp adjusted_alternative = alternative;
+                if( adjusted_alternative.count > 0 ) {
+                    adjusted_alternative.count *= batch_size;
+                    // Only for the next 5% progress
+                    adjusted_alternative.count = std::max( adjusted_alternative.count / 20, 1 );
+                }
+                adjusted_alternatives.push_back( adjusted_alternative );
+            }
+            adjusted_tool_reqs.push_back( adjusted_alternatives );
+        }
+
+        const requirement_data tool_continue_reqs( adjusted_tool_reqs,
+                std::vector < std::vector < quality_requirement>>(),
+                std::vector < std::vector < item_comp>>() );
+
+        if( !tool_continue_reqs.can_make_with_inventory( this, crafting_inventory(),
+                return_true < item > ) ) {
+            if( is_avatar() ) {
+                std::string buffer = _( "You don't have the necessary tools to continue crafting!" );
+                buffer += "\n";
+                buffer += tool_continue_reqs.list_missing();
+                if( ccb::core::try_headless_notify_popup( "crafting::continue_missing_tools", buffer ) ) {
+                    add_msg( m_info, "%s", buffer );
+                } else {
+                    popup( buffer, PF_NONE );
+                }
+            } else {
+                add_msg_if_npc( _( "<npcname> doesn't have the necessary tools to continue crafting!" ) );
+            }
+            return false;
+        }
+
+        temp_crafting_inventory map_inv;
+        map_inv.form_from_map( pos_bub(), pickup_range, this );
+
+        if( rec.has_steps() ) {
+            const std::vector < std::vector < step_tool_alloc>> &prior = craft.get_step_tool_allocs();
+            const int cur = std::clamp( craft.get_current_step(), 0,
+                                        static_cast < int >( rec.steps().size() ) - 1 );
+            // With a full prior shape, reselect only the current step's own tools
+            // (root is still redistributed across all steps) and keep future steps'
+            // prior selections, so an absent later-step tool does not block the
+            // resume.  When prior was cleared (stale save), rebuild every step.
+            const bool prior_full = prior.size() == rec.steps().size();
+            bool cancelled = false;
+            std::vector < std::vector < step_tool_alloc>> fresh =
+                select_step_tool_allocs( *this, rec, batch_size, map_inv, cancelled,
+                                         prior_full ? cur : -1, &selection.tools );
+            if( cancelled ) {
+                return false;
+            }
+            selection.allocations = craft_resume_selection::retain_paid_tools( craft, std::move( fresh ) );
+        } else {
+            std::vector < comp_selection < tool_comp>> new_tool_selections;
+            for( const std::vector < tool_comp > &alternatives : tool_reqs ) {
+                // NPC always picks the first candidate
+                comp_selection < tool_comp > selection = select_tool_component( alternatives, batch_size,
+                map_inv, true, true, false, []( int charges ) {
+                    return charges / 20;
+                } );
+                if( selection.use_from == usage_from::cancel ) {
+                    return false;
+                }
+                new_tool_selections.push_back( selection );
+            }
+
+            std::vector < step_tool_alloc > step0;
+            step0.reserve( new_tool_selections.size() );
+            for( const comp_selection < tool_comp > &sel : new_tool_selections ) {
+                step_tool_alloc alloc;
+                alloc.sel = sel;
+                alloc.step_count_units = std::max( 0, sel.comp.count ) * std::max( batch_size, 1 );
+                step0.push_back( alloc );
+            }
+            selection.tools = std::move( new_tool_selections );
+            selection.allocations = craft_resume_selection::retain_paid_tools( craft, { step0 } );
+        }
+        selection.replaces_tools = true;
+    }
+
+    if( prepared ) {
+        *prepared = std::move( selection );
+        return true;
+    }
+    return selection.apply( *this, craft );
+}
+const requirement_data *Character::select_requirements(
+    const std::vector < const requirement_data * > &alternatives, int batch,
+    const temp_crafting_inventory &inv,
+    const std::function < bool( const item & ) > &filter ) const
+{
+    cata_assert( !alternatives.empty() );
+    if( alternatives.size() == 1 || !is_avatar() ) {
+        return alternatives.front();
+    }
+
+    const std::string title = _( "Use which selection of components?" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( alternatives.size() );
+        for( size_t i = 0; i < alternatives.size(); ++i ) {
+            const requirement_data *req = alternatives[i];
+            std::vector < std::string > component_lines =
+                req->get_folded_components_list( this, TERMX - 4, c_light_gray, inv, filter, batch, "",
+                                                 requirement_display_flags::no_unavailable );
+            options.push_back( {
+                static_cast<int>( i ),
+                std::to_string( i ),
+                string_join( component_lines, "\n" ),
+                true
+            } );
+        }
+        const int chosen_ret = resolve_headless_choice(
+                                   ccb::core::try_headless_choose(
+                                       "crafting::select_requirements", title, options, true ),
+                                   options );
+        if( chosen_ret < 0 || static_cast < size_t >( chosen_ret ) >= alternatives.size() ) {
+            return nullptr;
+        }
+        return alternatives[chosen_ret];
+    }
+
+    uilist menu;
+
+    for( const requirement_data *req : alternatives ) {
+        // Write with a large width and then just re-join the lines, because
+        // uilist does its own wrapping and we want to rely on that.
+        std::vector < std::string > component_lines =
+            req->get_folded_components_list( this, TERMX - 4, c_light_gray, inv, filter, batch, "",
+                                             requirement_display_flags::no_unavailable );
+        menu.addentry_desc( "", string_join( component_lines, "\n" ) );
+    }
+
+    menu.allow_cancel = true;
+    menu.desc_enabled = true;
+    menu.title = title;
+    menu.query();
+
+    if( menu.ret < 0 || static_cast < size_t>( menu.ret ) >= alternatives.size() ) {
+        return nullptr;
+    }
+
+    return alternatives[menu.ret];
+}
+
+/* selection of component if a recipe requirement has multiple options (e.g. 'duct tap' or 'welder') */
+comp_selection < item_comp > Character::select_item_component( const std::vector < item_comp >
+        &components,
+        int batch, temp_crafting_inventory &map_inv, bool can_cancel,
+        const std::function < bool( const item & ) > &filter, bool player_inv, bool npc_query,
+        const recipe *rec, bool automatic )
+{
+    std::function < bool( const item & ) > preferred_component_filter = [this,
+        &filter]( const item & it ) {
+        return is_preferred_component( it, *this ) && filter( it );
+    };
+
+    Character &player_character = get_player_character();
+    std::vector < std::pair < item_comp, std::optional<nc_color>>> player_has;
+    std::vector < std::pair < item_comp, std::optional<nc_color>>> map_has;
+    std::vector < std::pair < item_comp, std::optional<nc_color>>> mixed;
+
+    comp_selection < item_comp > selected;
+
+    for( const item_comp &component : components ) {
+        itype_id type = component.type;
+        int count = ( component.count > 0 ) ? component.count * batch : std::abs( component.count );
+
+        if( item::count_by_charges( type ) && count > 0 ) {
+            int map_charges = map_inv.charges_of( type, INT_MAX, preferred_component_filter );
+
+            // If map has infinite charges, just use them
+            if( map_charges == item::INFINITE_CHARGES ) {
+                selected.use_from = usage_from::map;
+                selected.comp = component;
+                return selected;
+            }
+            if( player_inv ) {
+                int player_charges = charges_of( type, INT_MAX, preferred_component_filter );
+                if( player_charges >= count ) {
+                    player_has.emplace_back( component, std::nullopt );
+                } else if( map_charges >= count ) {
+                    map_has.emplace_back( component, std::nullopt );
+                } else {
+                    if( player_charges + map_charges >= count ) {
+                        mixed.emplace_back( component, std::nullopt );
+                    } else {
+                        bool found = false;
+                        player_charges = charges_of( type, INT_MAX, filter );
+
+                        if( player_charges >= count ) {
+                            player_has.emplace_back( component, std::nullopt );
+                            found = true;
+                        } else {
+                            map_charges = map_inv.charges_of( type, INT_MAX, filter );
+
+                            if( map_charges >= count ) {
+                                map_has.emplace_back( component, std::nullopt );
+                                found = true;
+                            }
+                        }
+
+                        if( !found && player_charges + map_charges >= count ) {
+                            mixed.emplace_back( component, std::nullopt );
+                        }
+                    }
+                }
+
+            } else {
+                map_charges = map_inv.charges_of( type, INT_MAX, filter );
+
+                if( map_charges >= count ) {
+                    map_has.emplace_back( component, std::nullopt );
+                }
+            }
+        } else { // Counting by units, not charges
+
+            // Can't use pseudo items as components
+            if( player_inv ) {
+                const item item_sought( type );
+                if( ( item_sought.is_software() && count_softwares( type ) > 0 ) ||
+                    has_amount( type, count, false, preferred_component_filter ) ) {
+                    player_has.emplace_back( component, std::nullopt );
+                } else if( map_inv.has_components( type, count, preferred_component_filter ) ) {
+                    map_has.emplace_back( component, std::nullopt );
+                } else if( amount_of( type, false, std::numeric_limits < int >::max(),
+                                      preferred_component_filter ) +
+                           map_inv.amount_of( type, false, std::numeric_limits < int >::max(),
+                                              preferred_component_filter ) >= count ) {
+                    mixed.emplace_back( component, std::nullopt );
+                } else if( has_amount( type, count, false, filter ) ) {
+                    player_has.emplace_back( component, c_magenta );
+                } else if( map_inv.has_components( type, count, filter ) ) {
+                    map_has.emplace_back( component, c_magenta );
+                } else if( amount_of( type, false, std::numeric_limits < int >::max(), filter ) +
+                           map_inv.amount_of( type, false, std::numeric_limits < int >::max(), filter ) >= count ) {
+                    mixed.emplace_back( component, c_magenta );
+                }
+            } else {
+                if( map_inv.has_components( type, count, filter ) ) {
+                    std::optional < nc_color > colr = std::nullopt;
+                    if( !map_inv.has_components( type, count, [&filter]( const item & it ) {
+                    return filter( it ) && ( it.is_container_empty() || !it.is_watertight_container() );
+                    } ) ) {
+                        colr = c_magenta;
+                    }
+                    map_has.emplace_back( component, colr );
+                }
+            }
+        }
+    }
+
+    /* select 1 component to use */
+    if( player_has.size() + map_has.size() + mixed.size() == 1 ) { // Only 1 choice
+        if( player_has.size() == 1 ) {
+            selected.use_from = usage_from::player;
+            selected.comp = player_has[0].first;
+        } else if( map_has.size() == 1 ) {
+            selected.use_from = usage_from::map;
+            selected.comp = map_has[0].first;
+        } else {
+            selected.use_from = usage_from::both;
+            selected.comp = mixed[0].first;
+        }
+    } else if( automatic || ( !npc_query && is_npc() ) ) {
+        if( !player_has.empty() ) {
+            selected.use_from = usage_from::player;
+            selected.comp = player_has[0].first;
+        } else if( !map_has.empty() ) {
+            selected.use_from = usage_from::map;
+            selected.comp = map_has[0].first;
+        } else if( !mixed.empty() ) {
+            selected.use_from = usage_from::both;
+            selected.comp = mixed[0].first;
+        } else {
+            debugmsg( "Attempted a recipe with no available components!" );
+            selected.use_from = usage_from::cancel;
+            return selected;
+        }
+    } else { // Let the player pick which component they want to use
+        bool is_food = false;
+        bool remove_raw = false;
+        if( rec ) {
+            is_food = !!rec->result()->comestible;
+            remove_raw = rec->hot_result() || rec->removes_raw();
+        }
+        enum class inventory_source : int {
+            SELF = 0,
+            MAP,
+            BOTH
+        };
+        auto get_ingredient_description = [&player_character, &map_inv, &filter,
+                                           &is_food, &remove_raw]( const inventory_source & inv_source,
+        const itype_id & ingredient_type, const int &count ) {
+            std::string text;
+            int available = 0;
+            const item ingredient = item( ingredient_type );
+            std::pair < int, int > kcal_values{ 0, 0 };
+
+            switch( inv_source ) {
+                case inventory_source::MAP:
+                    text = _( "%s (%d/%d nearby)" );
+                    kcal_values = map_inv.kcal_range( ingredient_type, filter, player_character );
+                    available = item::count_by_charges( ingredient_type ) ?
+                                map_inv.charges_of( ingredient_type, INT_MAX, filter ) :
+                                map_inv.amount_of( ingredient_type, false, INT_MAX, filter );
+                    break;
+                case inventory_source::SELF:
+                    text = _( "%s (%d/%d on person)" );
+                    kcal_values = player_character.kcal_range( ingredient_type, filter, player_character );
+                    available = item::count_by_charges( ingredient_type ) ?
+                                player_character.charges_of( ingredient_type, INT_MAX, filter ) :
+                                player_character.amount_of( ingredient_type, false, INT_MAX, filter );
+                    break;
+                case inventory_source::BOTH:
+                    text = _( "%s (%d/%d nearby & on person)" );
+                    kcal_values = map_inv.kcal_range( ingredient_type, filter, player_character );
+                    const std::pair < int, int > kcal_values_tmp = player_character.kcal_range( ingredient_type, filter,
+                        player_character );
+                    kcal_values.first = std::min( kcal_values.first, kcal_values_tmp.first );
+                    kcal_values.second = std::max( kcal_values.second, kcal_values_tmp.second );
+                    available = item::count_by_charges( ingredient_type ) ?
+                                map_inv.charges_of( ingredient_type, INT_MAX, filter ) +
+                                player_character.charges_of( ingredient_type, INT_MAX, filter ) :
+                                map_inv.amount_of( ingredient_type, false, INT_MAX, filter ) +
+                                player_character.amount_of( ingredient_type, false, INT_MAX, filter );
+                    break;
+            }
+
+            if( is_food && ingredient.is_food() ) {
+                text += kcal_values.first == kcal_values.second ? _( " %d kcal" ) : _( " %d-%d kcal" );
+                if( ingredient.has_flag( flag_RAW ) && remove_raw ) {
+                    //Multiplier for RAW food digestion
+                    kcal_values.first /= 0.75f;
+                    kcal_values.second /= 0.75f;
+                    text += _( " <color_brown> (will be processed)</color>" );
+                }
+            }
+            return string_format( text,
+                                  item::nname( ingredient_type ),
+                                  count,
+                                  available,
+                                  kcal_values.first * count,
+                                  kcal_values.second * count
+                                );
+        };
+        struct component_choice_entry {
+            std::string id;
+            std::string label;
+            std::optional<nc_color> color;
+        };
+        std::vector<component_choice_entry> entries;
+        entries.reserve( map_has.size() + player_has.size() + mixed.size() );
+        auto append_entries = [&]( const auto & source_list, const inventory_source inv_src ) {
+            for( const auto &elem : source_list ) {
+                entries.push_back( {
+                    elem.first.type.str(),
+                    get_ingredient_description( inv_src, elem.first.type, elem.first.count * batch ),
+                    elem.second
+                } );
+            }
+        };
+        // Populate options with the names of the items:
+        // Index 0-(map_has.size()-1)
+        append_entries( map_has, inventory_source::MAP );
+        // Index map_has.size()-(map_has.size()+player_has.size()-1)
+        append_entries( player_has, inventory_source::SELF );
+        // Index map_has.size()+player_has.size()-(map_has.size()+player_has.size()+mixed.size()-1)
+        append_entries( mixed, inventory_source::BOTH );
+
+        // Unlike with tools, it's a bad thing if there aren't any components available
+        if( entries.empty() ) {
+            if( player_inv ) {
+                if( has_trait( trait_DEBUG_HS ) ) {
+                    selected.use_from = usage_from::player;
+                    return selected;
+                }
+            }
+            debugmsg( "Attempted a recipe with no available components!" );
+            selected.use_from = usage_from::cancel;
+            return selected;
+        }
+
+        int chosen_ret = UILIST_CANCEL;
+        const std::string prompt_title = _( "Use which component?" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( entries.size() );
+            for( size_t i = 0; i < entries.size(); ++i ) {
+                options.push_back( { static_cast<int>( i ), entries[i].id, entries[i].label, true } );
+            }
+            chosen_ret = resolve_headless_choice(
+                             ccb::core::try_headless_choose( "crafting::select_item_component",
+                                 prompt_title, options, can_cancel ),
+                             options );
+        } else {
+            uilist cmenu;
+            for( const component_choice_entry &entry : entries ) {
+                cmenu.addentry( entry.label );
+                if( entry.color.has_value() ) {
+                    cmenu.entries.back().text_color = *entry.color;
+                }
+            }
+            cmenu.allow_cancel = can_cancel;
+
+            // Get the selection via a menu popup
+            cmenu.title = prompt_title;
+            cmenu.query();
+            chosen_ret = cmenu.ret;
+        }
+
+        if( chosen_ret < 0 ||
+            static_cast < size_t >( chosen_ret ) >= map_has.size() + player_has.size() + mixed.size() ) {
+            selected.use_from = usage_from::cancel;
+            return selected;
+        }
+
+        size_t uselection = static_cast < size_t >( chosen_ret );
+        if( uselection < map_has.size() ) {
+            selected.use_from = usage_from::map;
+            selected.comp = map_has[uselection].first;
+        } else if( uselection < map_has.size() + player_has.size() ) {
+            uselection -= map_has.size();
+            selected.use_from = usage_from::player;
+            selected.comp = player_has[uselection].first;
+        } else {
+            uselection -= map_has.size() + player_has.size();
+            selected.use_from = usage_from::both;
+            selected.comp = mixed[uselection].first;
+        }
+    }
+
+    return selected;
+}

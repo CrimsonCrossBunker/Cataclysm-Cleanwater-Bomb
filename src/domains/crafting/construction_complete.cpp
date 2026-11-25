@@ -1,0 +1,656 @@
+#include "construction.h"
+
+#include <translation.h>
+#include <type_id.h>
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <queue>
+#include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "character_action_guard.h"
+#include "avatar.h"
+#include "build_reqs.h"
+#include "calendar.h"
+#include "cata_scope_helpers.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "color.h"
+#include "construction_category.h"
+#include "construction_group.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "craft_reservation.h"
+#include "crafting.h"
+#include "creature.h"
+#include "debug.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "finite_water.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_constants.h"
+#include "generic_factory.h"
+#include "input.h"
+#include "input_context.h"
+#include "input_popup.h"
+#include "item.h"
+#include "item_group.h"
+#include "iteminfo_query.h"
+#include "iuse.h"
+#include "lua_platform_content.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapdata.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "mtype.h"
+#include "north_america_soil.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "panels.h"
+#include "player_activity.h"
+#include "point.h"
+#include "requirements.h"
+#include "rng.h"
+#include "skill.h"
+#include "temp_crafting_inventory.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "translation_cache.h"
+#include "translations.h"
+#include "trap.h"
+#include "ui_manager.h"
+#include "uilist.h"
+#include "uistate.h"
+#include "units.h"
+#include "veh_appliance.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "visitable.h"
+#include "vpart_position.h"
+
+
+#include "domains/crafting/crafting_internal.h"
+
+static const flag_id json_flag_FILTHY( "FILTHY" );
+static const furn_str_id furn_f_coffin_c( "f_coffin_c" );
+static const furn_str_id furn_f_coffin_o( "f_coffin_o" );
+static const item_group_id Item_spawn_data_allclothes( "allclothes" );
+static const item_group_id Item_spawn_data_grave( "grave" );
+static const item_group_id Item_spawn_data_jewelry_front( "jewelry_front" );
+static const itype_id itype_2x4( "2x4" );
+static const itype_id itype_bone_human( "bone_human" );
+static const itype_id itype_nail( "nail" );
+static const itype_id itype_rope_30( "rope_30" );
+static const itype_id itype_sheet( "sheet" );
+static const itype_id itype_stick( "stick" );
+static const itype_id itype_string_36( "string_36" );
+static const itype_id itype_wall_wiring( "wall_wiring" );
+static const morale_type morale_funeral( "morale_funeral" );
+static const mtype_id mon_skeleton( "mon_skeleton" );
+static const mtype_id mon_zombie( "mon_zombie" );
+static const mtype_id mon_zombie_crawler( "mon_zombie_crawler" );
+static const mtype_id mon_zombie_fat( "mon_zombie_fat" );
+static const mtype_id mon_zombie_rot( "mon_zombie_rot" );
+static const quality_id qual_CUT( "CUT" );
+static const ter_str_id ter_t_clay( "t_clay" );
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_ladder_up( "t_ladder_up" );
+static const ter_str_id ter_t_lava( "t_lava" );
+static const ter_str_id ter_t_open_air( "t_open_air" );
+static const ter_str_id ter_t_pit( "t_pit" );
+static const ter_str_id ter_t_ramp_down_high( "t_ramp_down_high" );
+static const ter_str_id ter_t_ramp_down_low( "t_ramp_down_low" );
+static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
+static const ter_str_id ter_t_sand( "t_sand" );
+static const ter_str_id ter_t_stairs_down( "t_stairs_down" );
+static const ter_str_id ter_t_stairs_up( "t_stairs_up" );
+static const ter_str_id ter_t_wood_stairs_down( "t_wood_stairs_down" );
+static const trait_id trait_PAINRESIST_TROGLO( "PAINRESIST_TROGLO" );
+static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
+static const trait_id trait_STOCKY_TROGLO( "STOCKY_TROGLO" );
+static const trap_str_id tr_firewood_source( "tr_firewood_source" );
+static const trap_str_id tr_practice_target( "tr_practice_target" );
+static const vpart_id vpart_frame( "frame" );
+static const vproto_id vehicle_prototype_none( "none" );
+
+using ccb::internal::crafting_split::excavated_pit_floor;
+using ccb::internal::crafting_split::confirm_yn_or_headless;
+
+namespace ccb::internal::crafting_split
+{
+
+void construct::done_nothing( const tripoint_bub_ms &, Character & ) {}
+
+void construct::done_dig_pit( const tripoint_bub_ms &p, Character &who )
+{
+    map &here = get_map();
+    const std::optional<ter_id> floor = excavated_pit_floor( p );
+    if( !floor ) {
+        // The lower tile may have changed while an NPC was constructing.
+        here.ter_set( p, ter_t_pit );
+        who.add_msg_if_player( m_bad, _( "You cannot dig through the terrain below the pit." ) );
+        return;
+    }
+    here.ter_set( p + tripoint::below, *floor );
+}
+
+void construct::done_trunk_plank( const tripoint_bub_ms &/*p*/, Character &player_character )
+{
+    const character_action_guard lifetime( player_character );
+    int num_logs = rng( 2, 3 );
+    for( int i = 0; i < num_logs; ++i ) {
+        if( !lifetime || player_character.cant_do_mounted() ) {
+            return;
+        }
+        player_character.add_msg_if_player( _( "You cut the log into planks." ) );
+        player_activity work( chop_planks_activity_actor( to_moves<int>( 20_minutes ) ) );
+        work.placement = player_character.pos_abs();
+        player_character.assign_activity( work );
+    }
+}
+
+void construct::done_grave( const tripoint_bub_ms &p, Character &player_character )
+{
+    map &here = get_map();
+    map_stack its = here.i_at( p );
+    for( const item &it : its ) {
+        if( it.is_corpse() ) {
+            if( it.get_corpse_name().empty() ) {
+                if( it.get_mtype()->has_flag( mon_flag_HUMAN ) ) {
+                    if( player_character.has_trait( trait_SPIRITUAL ) ) {
+                        player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
+                        add_msg( m_good,
+                                 _( "You feel relieved after providing last rites for this human being, whose name is lost in the Cataclysm." ) );
+                    } else {
+                        add_msg( m_neutral, _( "You bury remains of a human, whose name is lost in the Cataclysm." ) );
+                    }
+                }
+            } else {
+                if( player_character.has_trait( trait_SPIRITUAL ) ) {
+                    player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
+                    add_msg( m_good,
+                             _( "You feel sadness, but also relief after providing last rites for %s, whose name you will keep in your memory." ),
+                             it.get_corpse_name() );
+                } else {
+                    add_msg( m_neutral,
+                             _( "You bury remains of %s, who joined uncounted masses perished in the Cataclysm." ),
+                             it.get_corpse_name() );
+                }
+            }
+            get_event_bus().send<event_type::buries_corpse>(
+                player_character.getID(), it.get_mtype()->id, it.get_corpse_name() );
+        }
+    }
+    if( player_character.has_quality( qual_CUT ) ) {
+        iuse::handle_ground_graffiti( player_character, nullptr, _( "Inscribe something on the grave?" ),
+                                      &here, p );
+    } else {
+        add_msg( m_neutral,
+                 _( "Unfortunately you don't have anything sharp to place an inscription on the grave." ) );
+    }
+
+    here.destroy_furn( p, true );
+}
+
+static vpart_id vpart_from_item( const itype_id &item_id )
+{
+    for( const vpart_info &vpi : vehicles::parts::get_all() ) {
+        if( vpi.base_item == item_id && vpi.has_flag( flag_INITIAL_PART.str() ) ) {
+            return vpi.id;
+        }
+    }
+    // The INITIAL_PART flag is optional, if no part (based on the given item) has it, just use the
+    // first part that is based in the given item (this is fine for example if there is only one
+    // such type anyway).
+    for( const vpart_info &vpi : vehicles::parts::get_all() ) {
+        if( vpi.base_item == item_id ) {
+            return vpi.id;
+        }
+    }
+    debugmsg( "item %s used by construction is not base item of any vehicle part!", item_id.c_str() );
+    return vpart_frame;
+}
+
+void construct::done_vehicle( const tripoint_bub_ms &p, Character & )
+{
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::string name = ccb::core::try_headless_text_input(
+                                     "construction::done_vehicle", _( "Enter new vehicle name:" ), "" ).value_or( "" );
+        complete_vehicle( p, name );
+        return;
+    }
+    string_input_popup_imgui popup( 60 );
+    popup.set_label( _( "Enter new vehicle name:" ) );
+    complete_vehicle( p, popup.query() );
+}
+
+void construct::complete_vehicle( const tripoint_bub_ms &p, const std::string &selected_name )
+{
+    const std::string name = selected_name.empty() ? _( "Car" ) : selected_name;
+
+    map &here = get_map();
+    partial_con *pc = here.partial_con_at( p );
+    if( !pc ) {
+        debugmsg( "constructing failed: can't find partial construction" );
+        return;
+    }
+
+    const std::list<item> components = pc->components;
+    here.partial_con_remove( p );
+
+    if( components.size() != 1 ) {
+        debugmsg( "constructing failed: components size expected 1 actual %d", components.size() );
+        return;
+    }
+
+    vehicle *veh = here.add_vehicle( vehicle_prototype_none, p, 270_degrees, 0,
+                                     veh_spawn_status::UNDAMAGED );
+
+    if( !veh ) {
+        debugmsg( "constructing failed: add_vehicle returned null" );
+        return;
+    }
+    const item &base = components.front();
+
+    veh->name = name;
+    const int partnum = veh->install_part( here, point_rel_ms::zero, vpart_from_item( base.typeId() ),
+                                           item( base ) );
+    veh->part( partnum ).set_flag( vp_flag::unsalvageable_flag );
+
+    // Update the vehicle cache immediately,
+    // or the vehicle will be invisible for the first couple of turns.
+    here.add_vehicle_to_cache( veh );
+}
+
+void construct::done_wiring( const tripoint_bub_ms &p, Character &who )
+{
+    complete_wiring( p, who, std::nullopt );
+}
+
+void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
+                                 std::optional<bool> reveal )
+{
+    map &here = get_map();
+    here.partial_con_remove( p );
+
+    place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
+    if( reveal ? *reveal : who.is_avatar() &&
+        confirm_yn_or_headless( "construction::complete_wiring",
+                                _( "Also reveal all nearby wirings?" ) ) ) {
+        // This is a *really* terrible check to ensure we iterate the current OMT and nothing else.
+        const tripoint_abs_omt current_omt( coords::project_to<coords::omt>( here.get_abs( p ) ) );
+        for( const tripoint_bub_ms &target : here.points_on_zlevel() ) {
+            const tripoint_abs_omt target_omt( coords::project_to<coords::omt>( here.get_abs( target ) ) );
+            if( target_omt != current_omt ) {
+                continue;
+            }
+            if( here.has_flag_ter( ter_furn_flag::TFLAG_WIRED_WALL, target ) && check_no_wiring( target ) ) {
+                place_appliance( here, target, vpart_from_item( itype_wall_wiring ), who );
+            }
+        }
+    }
+}
+
+void construct::done_appliance( const tripoint_bub_ms &p, Character &who )
+{
+    map &here = get_map();
+
+    partial_con *pc = here.partial_con_at( p );
+    if( !pc ) {
+        debugmsg( "constructing failed: can't find partial construction" );
+        return;
+    }
+
+    const std::list<item> components = pc->components;
+    here.partial_con_remove( p );
+
+    if( components.size() != 1 ) {
+        debugmsg( "constructing failed: components size expected 1 actual %d", components.size() );
+        return;
+    }
+
+    const item &base = components.front();
+    const vpart_id &vpart = vpart_appliance_from_item( base.typeId() );
+
+    place_appliance( here, p, vpart, who, base );
+}
+
+void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_character )
+{
+    map &here = get_map();
+
+    auto deconstruction_practice_skill = [ &player_character ]( auto & skill ) {
+        if( player_character.get_skill_level( skill.id ) >= skill.min ) {
+            // Uses a modified version of the complete_construction formula using 20 minutes with halved yield before the multiplier
+            player_character.practice( skill.id,
+                                       static_cast<int>( skill.multiplier * ( 5.0 / 6.0 ) * ( 10 + 7.5 * ( skill.min +
+                                           skill.max ) ) ), skill.max );
+        }
+    };
+
+    // TODO: Make this the argument
+    if( here.has_furn( p ) ) {
+        const furn_t &f = here.furn( p ).obj();
+        if( !f.has_disassembly() ) {
+            add_msg( m_info, _( "That %s can not be disassembled!" ), f.name() );
+            return;
+        }
+        if( !f.deconstruct || f.deconstruct->furn_set.str().empty() ) {
+            here.furn_set( p, furn_str_id::NULL_ID() );
+        } else {
+            here.furn_set( p, f.deconstruct->furn_set );
+        }
+        add_msg( _( "The %s is disassembled." ), f.name() );
+        item &item_here = here.i_at( p ).size() != 1 ? null_item_reference() : here.i_at( p ).only_item();
+        std::vector<item *> drop;
+        if( !f.base_item.is_null() ) {
+            here.spawn_item( p, f.base_item );
+        } else {
+            drop = here.spawn_items( p, item_group::items_from( f.deconstruct->drop_group, calendar::turn ) );
+        }
+
+        if( f.deconstruct && f.deconstruct->skill.has_value() ) {
+            deconstruction_practice_skill( f.deconstruct->skill.value() );
+        }
+        // if furniture has liquid in it and deconstructs into watertight containers then fill them
+        if( f.has_flag( "LIQUIDCONT" ) && item_here.made_of( phase_id::LIQUID ) ) {
+            for( item *it : drop ) {
+                if( it->get_remaining_capacity_for_liquid( item_here ) <= 0 ) {
+                    continue;
+                }
+                item_here.charges -= it->fill_with( item_here, item_here.charges, false, true, true );
+                if( item_here.charges <= 0 ) {
+                    here.i_rem( p, &item_here );
+                    break;
+                }
+            }
+        }
+        // HACK: Hack alert.
+        // Signs have cosmetics associated with them on the submap since
+        // furniture can't store dynamic data to disk. To prevent writing
+        // mysteriously appearing for a sign later built here, remove the
+        // writing from the submap.
+        here.delete_signage( p );
+    } else {
+        const ter_t &t = here.ter( p ).obj();
+        if( !t.deconstruct ) {
+            add_msg( _( "That %s can not be disassembled!" ), t.name() );
+            return;
+        }
+        if( t.deconstruct->deconstruct_above ) {
+            const tripoint_bub_ms top = p + tripoint::above;
+            if( here.has_furn( top ) ) {
+                add_msg( _( "That %s can not be disassembled, since there is furniture above it." ), t.name() );
+                return;
+            }
+            done_deconstruct( top, player_character );
+        }
+        here.ter_set( p, t.deconstruct->ter_set );
+        add_msg( _( "The %s is disassembled." ), t.name() );
+
+        if( !t.base_item.is_null() ) {
+            here.spawn_item( p, t.base_item );
+        } else {
+            here.spawn_items( p, item_group::items_from( t.deconstruct->drop_group, calendar::turn ) );
+        }
+
+        if( t.deconstruct->skill.has_value() ) {
+            deconstruction_practice_skill( t.deconstruct->skill.value() );
+        }
+    }
+}
+
+static void unroll_digging( const int numer_of_2x4s, const Character &builder )
+{
+    // refund components!
+    item rope( itype_rope_30 );
+    map &here = get_map();
+    tripoint_bub_ms avatar_pos = builder.pos_bub();
+    here.add_item_or_charges( avatar_pos, rope );
+    // presuming 2x4 to conserve lumber.
+    here.spawn_item( avatar_pos, itype_2x4, numer_of_2x4s );
+}
+
+void construct::done_digormine_stair( const tripoint_bub_ms &p, bool dig,
+                                      Character &player_character )
+{
+    complete_digormine_stair( p, dig, player_character, std::nullopt );
+}
+
+void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
+        Character &player_character, std::optional<bool> proceed )
+{
+    map &here = get_map();
+    const tripoint_bub_ms p_below = p + tripoint::below;
+
+    bool dig_muts = player_character.has_trait( trait_PAINRESIST_TROGLO ) ||
+                    player_character.has_trait( trait_STOCKY_TROGLO );
+
+    int no_mut_penalty = dig_muts ? 10 : 0;
+    int mine_penalty = dig ? 0 : 10;
+    player_character.mod_stored_kcal( -43 - 9 * mine_penalty - 9 * no_mut_penalty );
+    player_character.mod_thirst( 5 + mine_penalty + no_mut_penalty );
+    player_character.mod_sleepiness( 10 + mine_penalty + no_mut_penalty );
+
+    if( here.ter( p_below ) == ter_t_lava ) {
+        if( !( proceed ? *proceed : confirm_yn_or_headless(
+                   "construction::dig_lava",
+                   _( "The rock feels much warmer than normal.  Proceed?" ) ) ) ) {
+            here.ter_set( p, ter_t_pit ); // You dug down a bit before detecting the problem
+            unroll_digging( dig ? 8 : 12, player_character );
+        } else {
+            add_msg( m_warning, _( "You just tunneled into lava!" ) );
+            get_event_bus().send<event_type::digs_into_lava>();
+            here.ter_set( p, ter_t_open_air );
+        }
+
+        return;
+    }
+
+    bool impassable = here.impassable( p_below );
+    if( !impassable ) {
+        add_msg( _( "You dig into a preexisting space, and improvise a ladder." ) );
+    } else if( dig ) {
+        add_msg( _( "You dig a stairway, adding sturdy timbers and a rope for safety." ) );
+    } else {
+        add_msg( _( "You drill out a passage, heading deeper underground." ) );
+    }
+    here.ter_set( p, ter_t_stairs_down ); // There's the top half
+    here.ter_set( p_below, impassable ? ter_t_stairs_up :
+                  ter_t_ladder_up ); // and there's the bottom half.
+}
+
+void construct::done_dig_grave( const tripoint_bub_ms &p, Character &who )
+{
+    map &here = get_map();
+    if( one_in( 10 ) ) {
+        static const std::array<mtype_id, 5> monids = {
+            { mon_zombie, mon_zombie_fat, mon_zombie_rot, mon_skeleton, mon_zombie_crawler }
+        };
+
+        g->place_critter_at( random_entry( monids ), p );
+        here.furn_set( p, furn_f_coffin_o );
+        who.add_msg_if_player( m_warning, _( "Something crawls out of the coffin!" ) );
+    } else {
+        here.spawn_item( p, itype_bone_human, rng( 5, 15 ) );
+        here.furn_set( p, furn_f_coffin_c );
+    }
+    std::vector<item *> dropped =
+        here.place_items( Item_spawn_data_allclothes, 50, p, p, false, calendar::turn );
+    here.place_items( Item_spawn_data_grave, 25, p, p, false, calendar::turn );
+    here.place_items( Item_spawn_data_jewelry_front, 20, p, p, false, calendar::turn );
+    for( item * const &it : dropped ) {
+        if( it->is_armor() ) {
+            it->set_flag( json_flag_FILTHY );
+            it->set_damage( rng( 1, it->max_damage() - 1 ) );
+            it->rand_degradation();
+        }
+    }
+    get_event_bus().send<event_type::exhumes_grave>( who.getID() );
+}
+
+void construct::done_dig_grave_nospawn( const tripoint_bub_ms &p, Character &who )
+{
+    get_map().furn_set( p, furn_f_coffin_c );
+    get_event_bus().send<event_type::exhumes_grave>( who.getID() );
+}
+
+void construct::done_channel_fill( const tripoint_bub_ms &p, Character & )
+{
+    finite_water::fill_channel_at( get_map().get_abs( p ) );
+}
+
+void construct::done_channel_close( const tripoint_bub_ms &p, Character & )
+{
+    finite_water::refresh_adjacent_waterways( get_map().get_abs( p ) );
+}
+
+void construct::done_dig_stair( const tripoint_bub_ms &p, Character &who )
+{
+    done_digormine_stair( p, true, who );
+}
+
+void construct::done_mine_downstair( const tripoint_bub_ms &p, Character &who )
+{
+    done_digormine_stair( p, false, who );
+}
+
+void construct::done_mine_upstair( const tripoint_bub_ms &p, Character &player_character )
+{
+    map &here = get_map();
+    const tripoint_bub_ms p_above = p + tripoint::above;
+
+    if( here.ter( p_above ) == ter_t_lava ) {
+        here.ter_set( p, ter_t_rock_floor ); // You dug a bit before discovering the problem
+        add_msg( m_warning, _( "The rock overhead feels hot.  You decide *not* to mine magma." ) );
+        unroll_digging( 12, player_character );
+        return;
+    }
+
+    if( here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p_above ) ||
+        here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p_above ) ) {
+        here.ter_set( p, ter_t_rock_floor ); // You dug a bit before discovering the problem
+        add_msg( m_warning, _( "The rock above is rather damp.  You decide *not* to mine water." ) );
+        unroll_digging( 12, player_character );
+        return;
+    }
+
+    bool dig_muts = player_character.has_trait( trait_PAINRESIST_TROGLO ) ||
+                    player_character.has_trait( trait_STOCKY_TROGLO );
+
+    int no_mut_penalty = dig_muts ? 15 : 0;
+    player_character.mod_stored_kcal( -174 - 9 * no_mut_penalty );
+    player_character.mod_thirst( 20 + no_mut_penalty );
+    player_character.mod_sleepiness( 25 + no_mut_penalty );
+
+    add_msg( _( "You drill out a passage, heading for the surface." ) );
+    here.ter_set( p, ter_t_stairs_up ); // There's the bottom half
+    here.ter_set( p_above, ter_t_stairs_down ); // and there's the top half.
+}
+
+void construct::done_wood_stairs( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    const tripoint_bub_ms top = p + tripoint::above;
+    get_map().ter_set( top, ter_t_wood_stairs_down );
+}
+
+void construct::done_window_curtains( const tripoint_bub_ms &, Character &who )
+{
+    map &here = get_map();
+    tripoint_bub_ms avatar_pos = who.pos_bub();
+    // copied from iexamine::curtains
+    here.spawn_item( avatar_pos, itype_nail, 1, 4 );
+    here.spawn_item( avatar_pos, itype_sheet, 2 );
+    here.spawn_item( avatar_pos, itype_stick );
+    here.spawn_item( avatar_pos, itype_string_36 );
+    add_msg( _( "After boarding up the window the curtains and curtain rod are left." ) );
+}
+
+void construct::done_extract_maybe_revert_to_dirt( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    map &here = get_map();
+    if( one_in( 10 ) ) {
+        here.ter_set( p, ter_t_dirt );
+    }
+
+    const ter_id &t = here.ter( p );
+    if( t == ter_t_clay ) {
+        add_msg( _( "You gather some clay." ) );
+    } else if( t == ter_t_sand ) {
+        add_msg( _( "You gather some sand." ) );
+    } else {
+        // Fall through to an undefined material.
+        add_msg( _( "You gather some materials." ) );
+    }
+}
+
+void construct::done_mark_firewood( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    get_map().trap_set( p, tr_firewood_source );
+}
+
+void construct::done_mark_practice_target( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    get_map().trap_set( p, tr_practice_target );
+}
+
+void construct::done_ramp_low( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    const tripoint_bub_ms top = p + tripoint::above;
+    get_map().ter_set( top, ter_t_ramp_down_low );
+}
+
+void construct::done_ramp_high( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    const tripoint_bub_ms top = p + tripoint::above;
+    get_map().ter_set( top, ter_t_ramp_down_high );
+}
+
+void construct::add_matching_down_above( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    map &here = get_map();
+    const std::string ter_here = here.ter( p ).id().str();
+    const std::string ter_above = here.ter( p + tripoint::above ).id().str();
+    const size_t separation = ter_here.find_last_of( '_' );
+    if( separation > 0 ) {
+        here.ter_set( p + tripoint::above, ter_id( ter_here.substr( 0, separation + 1 ) + "down" ) );
+    }
+}
+
+void construct::remove_above( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    map &here = get_map();
+    here.ter_set( p + tripoint::above, ter_t_open_air );
+}
+
+void construct::add_roof( const tripoint_bub_ms &p, Character &/*who*/ )
+{
+    map &here = get_map();
+    const ter_id &t = here.ter( p );
+    const ter_id &roof = t.obj().roof;
+    if( !roof ) {
+        debugmsg( "add_roof post_ter called on terrain lacking roof definition, %s.",
+                  t.id().c_str() );
+    }
+    here.ter_set( p + tripoint::above, roof );
+}
+
+} // namespace ccb::internal::crafting_split

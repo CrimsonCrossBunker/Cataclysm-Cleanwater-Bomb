@@ -1,0 +1,456 @@
+#include "activity_handlers.h" // IWYU pragma: associated
+#include "activity_item_handling.h" // IWYU pragma: associated
+
+#include <line.h>
+#include <type_id.h>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstdlib>
+#include <deque>
+#include <functional>
+#include <list>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "activity_actor_definitions.h"
+#include "activity_type.h"
+#include "avatar.h"
+#include "butchery.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "chopping_activity.h"
+#include "clzones.h"
+#include "zone_work.h"
+#include "vehicle_uid.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "craft_command.h"
+#include "craft_reservation.h"
+#include "crafting.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "debug.h"
+#include "enums.h"
+#include "faction.h"
+#include "field.h"
+#include "field_type.h"
+#include "fire.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "iexamine.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_uid.h"
+#include "itype.h"
+#include "iuse.h"
+#include "lightmap.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "mtype.h"
+#include "npc.h"
+#include "options.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "pickup.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "stomach.h"
+#include "temp_crafting_inventory.h"
+#include "translations.h"
+#include "trap.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_interact.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "visitable.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "weather.h"
+
+#include "domains/crafting/crafting_internal.h"
+
+namespace zone_sorting
+{
+
+vehicle *grabbed_cart( const Character &who, const map &here )
+{
+    if( who.get_grab_type() != object_type::VEHICLE || !who.grab_matches( here ) ) {
+        return nullptr;
+    }
+    const auto vp = here.veh_at( who.pos_bub( here ) + who.grab_point );
+    return vp ? &vp->vehicle() : nullptr;
+}
+
+// Cache routes computed by route_length() for reuse by route_to_destination().
+// Avoids recomputing the same A* when the sorter probes route distance and
+// then immediately routes to the same destination.
+namespace
+{
+struct zone_route_cache {
+    static constexpr size_t max_entries = 200;
+
+    character_id owner;
+    tripoint_bub_ms start;
+    object_type grab_type = object_type::NONE;
+    tripoint_rel_ms grab_point;
+    int arm_str = 0;
+    units::mass veh_mass = 0_gram;
+    // destination -> route. Empty route means unreachable.
+    std::unordered_map<tripoint_bub_ms, std::vector<tripoint_bub_ms>> entries;
+    // FIFO eviction order -- front is oldest.
+    std::deque<tripoint_bub_ms> insertion_order;
+    bool initialized = false;
+    safe_reference<map> context;
+    time_point turn = calendar::before_time_starts;
+    uint64_t map_revision = 0;
+    uint64_t grab_generation = 0;
+    int64_t vehicle_id = 0;
+
+    void ensure_valid( const Character &who ) {
+        map &here = get_map();
+        const object_type gt = who.get_grab_type();
+        const tripoint_rel_ms gp = who.grab_point;
+        int cur_arm_str = 0;
+        units::mass cur_veh_mass = 0_gram;
+        const vehicle *cart = grabbed_cart( who, here );
+        const int64_t current_vehicle = cart ? cart->uid().get_value() : 0;
+        if( cart ) {
+            if( cart->get_points().size() == 1 ) {
+                cur_arm_str = who.get_arm_str();
+                cur_veh_mass = cart->total_mass( here );
+            }
+        }
+        if( !initialized || context.get() != &here || turn != calendar::turn ||
+            map_revision != here.pathfinding_cache_revision() || grab_generation != who.grab_generation() ||
+            vehicle_id != current_vehicle || owner != who.getID() || start != who.pos_bub() ||
+            grab_type != gt ||
+            grab_point != gp || arm_str != cur_arm_str || veh_mass != cur_veh_mass ) {
+            owner = who.getID();
+            start = who.pos_bub();
+            grab_type = gt;
+            grab_point = gp;
+            arm_str = cur_arm_str;
+            veh_mass = cur_veh_mass;
+            entries.clear();
+            insertion_order.clear();
+            initialized = true;
+            context = here.get_context_reference();
+            turn = calendar::turn;
+            map_revision = here.pathfinding_cache_revision();
+            grab_generation = who.grab_generation();
+            vehicle_id = current_vehicle;
+        }
+    }
+
+    const std::vector<tripoint_bub_ms> *find( const tripoint_bub_ms &dest ) const {
+        auto it = entries.find( dest );
+        if( it != entries.end() ) {
+            return &it->second;
+        }
+        return nullptr;
+    }
+
+    void store( const tripoint_bub_ms &dest, std::vector<tripoint_bub_ms> route ) {
+        auto it = entries.find( dest );
+        if( it != entries.end() ) {
+            it->second = std::move( route );
+            return;
+        }
+        while( entries.size() >= max_entries && !insertion_order.empty() ) {
+            entries.erase( insertion_order.front() );
+            insertion_order.pop_front();
+        }
+        entries.emplace( dest, std::move( route ) );
+        insertion_order.push_back( dest );
+    }
+};
+
+zone_route_cache g_route_cache;
+} // namespace
+
+bool route_to_destination( Character &you, player_activity &act,
+                           const tripoint_bub_ms &dest, zone_activity_stage &stage )
+{
+    map &here = get_map();
+    std::vector<tripoint_bub_ms> route;
+
+    // Check if route_length() already computed a path for this destination.
+    g_route_cache.ensure_valid( you );
+    bool used_grab_routing = false;
+    bool from_cache = false;
+    if( const std::vector<tripoint_bub_ms> *cached = g_route_cache.find( dest ) ) {
+        if( !cached->empty() ) {
+            route = *cached;
+            from_cache = true;
+            used_grab_routing = ( you.get_grab_type() == object_type::VEHICLE );
+        }
+    }
+
+    if( route.empty() && !from_cache ) {
+        // Use grab-aware A* when dragging a single-tile vehicle - searches over
+        // (position, grab_direction) state so both player and cart can move.
+        if( has_grabbed_single_tile_vehicle( you, here ) ) {
+            // Single-tile vehicle: use grab-aware A*. If no path found,
+            // treat as unreachable (don't fall back to player-only routing
+            // which would cause cart collisions).
+            used_grab_routing = true;
+            route = route_with_grab( here, you, pathfinding_target::adjacent( dest ) );
+        } else {
+            route = here.route( you, pathfinding_target::adjacent( dest ) );
+        }
+    }
+
+    add_msg_debug( debugmode::DF_ACTIVITY,
+                   "route_to_dest: dest=(%d,%d) %s route_len=%zu %s",
+                   dest.x(), dest.y(),
+                   from_cache ? "cached" :
+                   ( used_grab_routing ? "grab_astar" : "normal_astar" ),
+                   route.size(),
+                   route.empty() ? "FAILED" : "OK" );
+
+    if( route.empty() ) {
+        add_msg( m_info, _( "%s can't reach the source tile.  Try to sort out loot without a cart." ),
+                 you.disp_name() );
+        return false;
+    }
+    // set the destination and restart activity after player arrives there
+    // note: we don't need to check for safe mode,
+    // the activity will be restarted only if player arrives on destination tile
+    stage = DO;
+    you.set_destination( route, act );
+    you.activity.set_to_null();
+    return true;
+}
+
+int route_length( const Character &you, const tripoint_bub_ms &dest )
+{
+    if( square_dist( you.pos_bub(), dest ) <= 1 ) {
+        return 0;
+    }
+
+    g_route_cache.ensure_valid( you );
+
+    if( const std::vector<tripoint_bub_ms> *cached = g_route_cache.find( dest ) ) {
+        return cached->empty() ? INT_MAX : static_cast<int>( cached->size() );
+    }
+
+    map &here = get_map();
+    std::vector<tripoint_bub_ms> route;
+
+    if( has_grabbed_single_tile_vehicle( you, here ) ) {
+        route = route_with_grab( here, you, pathfinding_target::adjacent( dest ) );
+    } else {
+        route = here.route( you, pathfinding_target::adjacent( dest ) );
+    }
+
+    g_route_cache.store( dest, route );
+    return route.empty() ? INT_MAX : static_cast<int>( route.size() );
+}
+
+std::optional<tripoint_bub_ms> worst_drag_tile_on_route(
+    const Character &who, const std::vector<tripoint_abs_ms> &dropoff_coords )
+{
+    if( !grabbed_cart( who, get_map() ) ) {
+        return std::nullopt;
+    }
+    map &here = get_map();
+    const tripoint_bub_ms veh_pos = who.pos_bub() + who.grab_point;
+    const optional_vpart_position ovp = here.veh_at( veh_pos );
+    if( !ovp || ovp->vehicle().get_points().size() != 1 ) {
+        return std::nullopt;
+    }
+    if( dropoff_coords.empty() ) {
+        return std::nullopt;
+    }
+    const tripoint_bub_ms dest_bub = here.get_bub( dropoff_coords.front() );
+    // Trigger route computation and caching in g_route_cache.
+    const int rlen = route_length( who, dest_bub );
+    if( rlen == INT_MAX || rlen == 0 ) {
+        return std::nullopt;
+    }
+    g_route_cache.ensure_valid( who );
+    const std::vector<tripoint_bub_ms> *route = g_route_cache.find( dest_bub );
+    if( !route || route->empty() ) {
+        return std::nullopt;
+    }
+    vehicle &veh = ovp->vehicle();
+    const units::mass cur_mass = veh.total_mass( here );
+    int worst_req = 0;
+    std::optional<tripoint_bub_ms> worst_tile;
+    for( const tripoint_bub_ms &pos : *route ) {
+        const int req = veh.drag_str_req_at( here, pos, cur_mass );
+        if( req > worst_req ) {
+            worst_req = req;
+            worst_tile = pos;
+        }
+    }
+    return worst_tile;
+}
+
+int viewport_bbox::width() const
+{
+    return max_corner.x() - min_corner.x();
+}
+
+int viewport_bbox::height() const
+{
+    return max_corner.y() - min_corner.y();
+}
+
+viewport_bbox calc_zone_bbox( const std::unordered_set<tripoint_abs_ms> &tiles )
+{
+    viewport_bbox bbox;
+    if( tiles.empty() ) {
+        return bbox;
+    }
+    auto it = tiles.begin();
+    bbox.min_corner = *it;
+    bbox.max_corner = *it;
+    ++it;
+    for( ; it != tiles.end(); ++it ) {
+        const tripoint_abs_ms &p = *it;
+        bbox.min_corner.x() = std::min( bbox.min_corner.x(), p.x() );
+        bbox.min_corner.y() = std::min( bbox.min_corner.y(), p.y() );
+        bbox.min_corner.z() = std::min( bbox.min_corner.z(), p.z() );
+        bbox.max_corner.x() = std::max( bbox.max_corner.x(), p.x() );
+        bbox.max_corner.y() = std::max( bbox.max_corner.y(), p.y() );
+        bbox.max_corner.z() = std::max( bbox.max_corner.z(), p.z() );
+    }
+    bbox.centroid.x() = ( bbox.min_corner.x() + bbox.max_corner.x() ) / 2;
+    bbox.centroid.y() = ( bbox.min_corner.y() + bbox.max_corner.y() ) / 2;
+    bbox.centroid.z() = ( bbox.min_corner.z() + bbox.max_corner.z() ) / 2;
+    return bbox;
+}
+
+bool expand_bbox( viewport_bbox &bbox, const tripoint_abs_ms &tile )
+{
+    bool grew = false;
+    if( tile.x() < bbox.min_corner.x() ) {
+        bbox.min_corner.x() = tile.x();
+        grew = true;
+    }
+    if( tile.y() < bbox.min_corner.y() ) {
+        bbox.min_corner.y() = tile.y();
+        grew = true;
+    }
+    if( tile.x() > bbox.max_corner.x() ) {
+        bbox.max_corner.x() = tile.x();
+        grew = true;
+    }
+    if( tile.y() > bbox.max_corner.y() ) {
+        bbox.max_corner.y() = tile.y();
+        grew = true;
+    }
+    if( grew ) {
+        bbox.centroid.x() = ( bbox.min_corner.x() + bbox.max_corner.x() ) / 2;
+        bbox.centroid.y() = ( bbox.min_corner.y() + bbox.max_corner.y() ) / 2;
+    }
+    return grew;
+}
+
+bool expand_bbox_raw( tripoint_abs_ms &bbox_min, tripoint_abs_ms &bbox_max,
+                      const tripoint_abs_ms &tile )
+{
+    bool grew = false;
+    if( tile.x() < bbox_min.x() ) {
+        bbox_min.x() = tile.x();
+        grew = true;
+    }
+    if( tile.y() < bbox_min.y() ) {
+        bbox_min.y() = tile.y();
+        grew = true;
+    }
+    if( tile.x() > bbox_max.x() ) {
+        bbox_max.x() = tile.x();
+        grew = true;
+    }
+    if( tile.y() > bbox_max.y() ) {
+        bbox_max.y() = tile.y();
+        grew = true;
+    }
+    return grew;
+}
+
+int calc_target_zoom( int bbox_w, int bbox_h,
+                      int visible_w, int visible_h, int current_zoom,
+                      int saved_zoom, int padding )
+{
+    const int padded_w = bbox_w + padding;
+    const int padded_h = bbox_h + padding;
+    const int screen_px_w = visible_w * current_zoom;
+    const int screen_px_h = visible_h * current_zoom;
+
+    // 64 = most detail / fewest tiles, 4 = least detail / most tiles
+    static const std::array<int, 5> zoom_levels = { 64, 32, 16, 8, 4 };
+    int best = 4;  // fallback: most zoomed out
+    for( const int z : zoom_levels ) {
+        if( z > saved_zoom ) {
+            continue;  // never zoom in beyond original
+        }
+        const int tiles_w = screen_px_w / z;
+        const int tiles_h = screen_px_h / z;
+        if( tiles_w >= padded_w && tiles_h >= padded_h ) {
+            best = z;
+            break;  // first (largest) that fits
+        }
+    }
+    return best;
+}
+
+} // namespace zone_sorting
+
+std::vector<tripoint_bub_ms> route_adjacent( const Character &you, const tripoint_bub_ms &dest )
+{
+    std::unordered_set<tripoint_bub_ms> passable_tiles;
+    map &here = get_map();
+
+    for( const tripoint_bub_ms &tp : here.points_in_radius( dest, 1 ) ) {
+        if( tp != you.pos_bub() && here.passable_through( tp ) ) {
+            passable_tiles.emplace( tp );
+        }
+    }
+
+    const std::vector<tripoint_bub_ms> &sorted =
+        get_sorted_tiles_by_distance( you.pos_bub(), passable_tiles );
+
+    for( const tripoint_bub_ms &tp : sorted ) {
+        std::vector<tripoint_bub_ms> route =
+            here.route( you, pathfinding_target::point( tp ) );
+
+        if( !route.empty() ) {
+            return route;
+        }
+    }
+
+    return {};
+}

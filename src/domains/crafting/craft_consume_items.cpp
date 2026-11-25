@@ -1,0 +1,580 @@
+#include "crafting.h"
+
+#include <item_wakeup.h>
+
+#define MP_ENABLED
+#include <algorithm>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "activity_liquid_handling.h"
+#include "avatar.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "mp_client_conn.h"
+#include "character_action_guard.h"
+#include "character_attire.h"
+#include "character_id.h"
+#include "color.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "craft_command.h"
+#include "craft_reservation.h"
+#include "craft_reservation_search.h"
+#include "crafting_enums.h"
+#include "crafting_gui.h"
+#include "creature.h"
+#include "debug.h"
+#include "disassembly.h"
+#include "dialogue.h"
+#include "effect_on_condition.h"
+#include "enum_traits.h"
+#include "enums.h"
+#include "faction.h"
+#include "finite_water.h"
+#include "flag.h"
+#include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "handle_liquid.h"
+#include "input_popup.h"
+#include "iexamine.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_pocket.h"
+#include "item_location.h"
+#include "item_uid.h"
+#include "itype.h"
+#include "iuse.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "magic_type.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "safe_reference.h"
+#include "item_unload.h"
+#include "mp_inventory_activity.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "skill.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "type_id.h"
+#include "uilist.h"
+#include "uistate.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "visitable.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#ifdef MP_ENABLED
+    #include "mp_gamestate.h"
+#endif
+
+#include "domains/crafting/crafting_internal.h"
+
+static const itype_id itype_water_faucet( "water_faucet" );
+static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
+
+// Prompts player to empty all newly-unsealed containers in inventory
+// Called after something that might have opened containers (making them buckets) but not emptied them
+static void empty_buckets( Character &p )
+{
+    // First grab (remove) all items that are non-empty buckets and not wielded
+    auto buckets = p.remove_items_with( [&p]( const item & it ) {
+        return it.is_bucket_nonempty() && ( !p.get_wielded_item() || &it != &*p.get_wielded_item() );
+    }, INT_MAX );
+    for( item &it : buckets ) {
+        for( const item *in : it.all_items_top() ) {
+            drop_or_handle( *in, p );
+        }
+
+        it.clear_items();
+        drop_or_handle( it, p );
+    }
+}
+
+namespace
+{
+
+struct crafting_component_preview {
+    item_location location;
+    item snapshot;
+    int quantity = 0;
+    bool by_charges = false;
+    bool infinite_map_source = false;
+    vehicle *vehicle_source = nullptr;
+    itype_id vehicle_fuel_type;
+};
+
+struct finite_water_preview {
+    std::map < tripoint_abs_ms, size_t > body_by_tile;
+    std::vector < item > bodies;
+
+    item &source_at( const tripoint_abs_ms &point ) {
+        const auto found = body_by_tile.find( point );
+        if( found != body_by_tile.end() ) {
+            return bodies[found->second];
+        }
+        std::vector < tripoint_abs_ms > body_tiles;
+        item source = finite_water::finite_liquid_from( point, &body_tiles );
+        const size_t index = bodies.size();
+        body_by_tile.emplace( point, index );
+        if( !source.is_null() ) {
+            for( const tripoint_abs_ms &tile : body_tiles ) {
+                body_by_tile.emplace( tile, index );
+            }
+        }
+        bodies.push_back( std::move( source ) );
+        return bodies.back();
+    }
+};
+
+void append_preview_source_locations( item_location location,
+                                      const std::function < bool( const item & ) > &filter,
+                                      std::vector < item_location > &locations )
+{
+    if( filter( *location ) ) {
+        locations.push_back( location );
+    }
+    for( item *contained : location->all_items_top( pocket_type::CONTAINER ) ) {
+        append_preview_source_locations( item_location( location, contained ), filter, locations );
+    }
+}
+
+std::vector < item_location > preview_source_locations( Character &crafter,
+        const comp_selection < item_comp > &selection,
+        const std::function < bool( const item & ) > &filter, bool preferred, int radius )
+{
+    const itype_id type = selection.comp.type;
+    const std::function < bool( const item & ) > source_filter =
+    [&crafter, &filter, &type, preferred]( const item & candidate ) {
+        return candidate.typeId() == type && filter( candidate ) &&
+               ( !preferred || is_preferred_component( candidate, crafter ) );
+    };
+    const std::function < bool( const item & ) > map_source_filter =
+    [&crafter, &source_filter]( const item & candidate ) {
+        return candidate.is_owned_by( crafter, true ) && source_filter( candidate );
+    };
+    std::vector < item_location > locations;
+    map &here = get_map();
+    if( selection.use_from & usage_from::map ) {
+        const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
+                crafter.pos_bub(), radius, 1, 100 );
+        for( const tripoint_bub_ms &point : reachable ) {
+            if( !here.accessible_items( point ) ) {
+                continue;
+            }
+            std::list < item_location > at_point = here.items_with( point, []( const item & ) {
+                return true;
+            } );
+            for( item_location &location : at_point ) {
+                append_preview_source_locations( location, map_source_filter, locations );
+            }
+        }
+    }
+    if( selection.use_from & usage_from::player ) {
+        for( item *candidate : crafter.items_with( source_filter ) ) {
+            locations.emplace_back( crafter, candidate );
+        }
+    }
+    return locations;
+}
+
+std::optional < item > preview_infinite_map_charge_source( Character &crafter, const itype_id &type,
+        int radius )
+{
+    map &here = get_map();
+    const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
+            crafter.pos_bub(), radius, 1, 100 );
+    for( const tripoint_bub_ms &point : reachable ) {
+        item source = here.liquid_from( point );
+        if( source.typeId() == type && source.charges == item::INFINITE_CHARGES ) {
+            return source;
+        }
+    }
+    return std::nullopt;
+}
+
+void add_vehicle_preview_source( const tripoint_bub_ms &point, const itype_id &type,
+                                 int &remaining, std::vector < crafting_component_preview > &sources )
+{
+    map &here = get_map();
+    const itype_id vehicle_tool_type = type.obj().phase > phase_id::SOLID ?
+                                       itype_water_faucet : type;
+    const optional_vpart_position vehicle_position = here.veh_at( point );
+    if( !vehicle_position ) {
+        return;
+    }
+    const std::optional < vpart_reference > tool_part = vehicle_position->part_with_tool( here,
+        vehicle_tool_type );
+    if( !tool_part ) {
+        return;
+    }
+    const itype_id &tool_fuel_type = type->tool_slot_first_ammo();
+    const itype_id &fuel_type = tool_fuel_type.is_null() ? type : tool_fuel_type;
+    vehicle &source_vehicle = tool_part->vehicle();
+    int already_planned = 0;
+    for( const crafting_component_preview &source : sources ) {
+        if( source.vehicle_source == &source_vehicle && source.vehicle_fuel_type == fuel_type ) {
+            already_planned += source.quantity;
+        }
+    }
+    const int available = static_cast < int >( source_vehicle.fuel_left( here, fuel_type ) ) -
+                          already_planned;
+    const int quantity = std::min( remaining, available );
+    if( quantity <= 0 ) {
+        return;
+    }
+    item snapshot( type, calendar::turn_zero );
+    snapshot.charges = quantity;
+    sources.push_back( { item_location::nowhere, snapshot, quantity, true, false,
+                         &source_vehicle, fuel_type } );
+    remaining -= quantity;
+}
+
+} // namespace
+
+std::optional < item_components > Character::preview_crafting_components(
+    const std::vector < comp_selection < item_comp>> &selections, int batch,
+    const std::function < bool( const item & ) > &filter, int radius )
+{
+    std::vector < crafting_component_preview > sources;
+    // Each connected body has one budget shared by all selections and passes.
+    // Only these snapshots are reduced; previewing must never drain the map.
+    finite_water_preview finite_sources;
+    for( const comp_selection < item_comp > &selection : selections ) {
+        const bool by_charges = item::count_by_charges( selection.comp.type ) &&
+                                selection.comp.count > 0;
+        int remaining = selection.comp.count > 0 ? selection.comp.count * batch :
+                        std::abs( selection.comp.count );
+        if( by_charges && ( selection.use_from & usage_from::map ) ) {
+            std::optional < item > infinite_source = preview_infinite_map_charge_source( *this,
+                selection.comp.type, radius );
+            if( infinite_source ) {
+                infinite_source->charges = remaining;
+                sources.push_back( { item_location::nowhere, *infinite_source, remaining, true,
+                                     true, nullptr, itype_id() } );
+                remaining = 0;
+            }
+        }
+        std::vector < item_location > planned_locations;
+        const auto add_candidate = [&sources, &planned_locations, &remaining, by_charges](
+        item_location & location ) {
+            if( remaining <= 0 || std::find( planned_locations.begin(), planned_locations.end(),
+                                             location ) != planned_locations.end() ) {
+                return;
+            }
+            int already_planned = 0;
+            for( const crafting_component_preview &source : sources ) {
+                if( source.location == location ) {
+                    already_planned += source.quantity;
+                }
+            }
+            const int available = by_charges ? location->charges - already_planned :
+                                  ( already_planned == 0 ? 1 : 0 );
+            const int quantity = std::min( remaining, available );
+            if( quantity <= 0 ) {
+                return;
+            }
+            item snapshot = *location;
+            if( by_charges && quantity < snapshot.charges ) {
+                snapshot.mod_charges( quantity - snapshot.charges );
+            }
+            sources.push_back( { location, snapshot, quantity, by_charges, false, nullptr,
+                                 itype_id() } );
+            planned_locations.push_back( location );
+            remaining -= quantity;
+        };
+        for( int pass = 0; pass < 2 && remaining > 0; ++pass ) {
+            const bool preferred = pass == 0;
+            if( selection.use_from & usage_from::map ) {
+                comp_selection < item_comp > map_selection = selection;
+                map_selection.use_from = usage_from::map;
+                std::vector < item_location > map_candidates = preview_source_locations(
+                        *this, map_selection, filter, preferred, radius );
+                map &here = get_map();
+                const std::vector < tripoint_bub_ms > reachable = here.reachable_item_points(
+                        pos_bub(), radius, 1, 100 );
+                // map::use_charges takes finite terrain liquids before stored items.
+                if( by_charges && selection.comp.type->phase == phase_id::LIQUID ) {
+                    for( const tripoint_bub_ms &point : reachable ) {
+                        if( remaining <= 0 ) {
+                            break;
+                        }
+                        item &water = finite_sources.source_at( here.get_abs( point ) );
+                        if( water.typeId() != selection.comp.type || water.charges <= 0 ||
+                            !filter( water ) || !water.is_owned_by( *this, true ) ||
+                            ( preferred && !is_preferred_component( water, *this ) ) ) {
+                            continue;
+                        }
+                        const int quantity = std::min( remaining, water.charges );
+                        item snapshot = water;
+                        snapshot.charges = quantity;
+                        sources.push_back( { item_location::nowhere, snapshot, quantity, true,
+                                             false, nullptr, itype_id() } );
+                        water.charges -= quantity;
+                        remaining -= quantity;
+                    }
+                }
+                const bool vehicle_first = !by_charges;
+                for( const tripoint_bub_ms &point : reachable ) {
+                    for( item_location &location : map_candidates ) {
+                        const bool vehicle_location = location.where_recursive() ==
+                                                      item_location::type::vehicle;
+                        if( location.pos_bub( here ) == point &&
+                            vehicle_location == vehicle_first ) {
+                            add_candidate( location );
+                        }
+                    }
+                    if( by_charges && remaining > 0 ) {
+                        add_vehicle_preview_source( point, selection.comp.type, remaining,
+                                                    sources );
+                    }
+                    for( item_location &location : map_candidates ) {
+                        const bool vehicle_location = location.where_recursive() ==
+                                                      item_location::type::vehicle;
+                        if( location.pos_bub( here ) == point &&
+                            vehicle_location != vehicle_first ) {
+                            add_candidate( location );
+                        }
+                    }
+                }
+            }
+            if( selection.use_from & usage_from::player && remaining > 0 ) {
+                comp_selection < item_comp > player_selection = selection;
+                player_selection.use_from = usage_from::player;
+                std::vector < item_location > player_candidates = preview_source_locations(
+                        *this, player_selection, filter, preferred, radius );
+                for( item_location &location : player_candidates ) {
+                    add_candidate( location );
+                }
+            }
+        }
+        if( remaining > 0 ) {
+            return std::nullopt;
+        }
+    }
+
+    item_components preview;
+    for( crafting_component_preview &source : sources ) {
+        preview.add( source.snapshot );
+    }
+    return preview;
+}
+
+std::list < item > Character::consume_items( const comp_selection < item_comp > &is, int batch,
+        const std::function < bool( const item & ) > &filter, bool select_ind, bool disable_preference )
+{
+    map &m = get_map();
+    std::list < item > ret;
+
+    if( has_trait( trait_DEBUG_HS ) ) {
+        return ret;
+    }
+    // populate a grid of spots that can be reached
+    const std::vector < tripoint_bub_ms > &reachable_pts = m.reachable_item_points( pos_bub(),
+        pickup_range, 1, 100 );
+    return consume_items( m, is, batch, filter, reachable_pts, select_ind, disable_preference );
+}
+
+std::list < item > Character::consume_items( map &m, const comp_selection < item_comp > &is,
+        int batch,
+        const std::function < bool( const item & ) > &filter,
+        const std::vector < tripoint_bub_ms > &reachable_pts,
+        bool select_ind, bool disable_preference )
+{
+    // Selection stores itype_id, and consumption re-resolves it. So a free instance
+    // could be cleared and a reserved one destroyed in its place.
+    std::function < bool( const item & ) > unreserved = [&filter]( const item & it ) {
+        return filter( it ) && unreserved_filter( it );
+    };
+    std::function < bool( const item & ) > active_preferred_filter = [this,
+        &unreserved]( const item & it ) {
+        return unreserved( it ) && is_preferred_component( it, *this );
+    };
+    std::function < bool( const item & ) > preferred_filter = disable_preference ? unreserved :
+        active_preferred_filter;
+    const std::function < bool( const item & ) > map_filter =
+    [this, &unreserved]( const item & candidate ) {
+        return candidate.is_owned_by( *this, true ) && unreserved( candidate );
+    };
+    const std::function < bool( const item & ) > map_preferred_filter =
+    [this, &preferred_filter]( const item & candidate ) {
+        return candidate.is_owned_by( *this, true ) && preferred_filter( candidate );
+    };
+
+    std::list < item > ret;
+
+    if( has_trait( trait_DEBUG_HS ) ) {
+        return ret;
+    }
+
+    item_comp selected_comp = is.comp;
+
+    const bool by_charges = item::count_by_charges( selected_comp.type ) && selected_comp.count > 0;
+    // Count given to use_amount/use_charges, changed by those functions!
+    int real_count = ( selected_comp.count > 0 ) ? selected_comp.count * batch : std::abs(
+                         selected_comp.count );
+
+    // First try to get everything from the map, then (remaining amount) from player in two passes, first using preferred items and then remainder ones.
+    if( is.use_from & usage_from::map ) {
+        if( by_charges ) {
+            std::list < item > tmp = m.use_charges( reachable_pts, selected_comp.type, real_count,
+                                                    map_preferred_filter );
+            ret.splice( ret.end(), tmp );
+        } else {
+            std::list < item > tmp = m.use_amount( reachable_pts, selected_comp.type, real_count,
+                                                   map_preferred_filter, select_ind );
+            remove_ammo( tmp, *this );
+            ret.splice( ret.end(), tmp );
+        }
+    }
+
+    if( is.use_from & usage_from::player ) {
+        if( by_charges ) {
+            std::list < item > tmp = use_charges( selected_comp.type, real_count, preferred_filter );
+            for( const item &it : tmp ) {
+                real_count -= it.charges;  // The use_charges operation above doesn't deduct what's been used...
+            }
+            ret.splice( ret.end(), tmp );
+        } else {
+            std::list < item > tmp = use_amount( selected_comp.type, real_count, preferred_filter, select_ind );
+            real_count -= tmp.size();  // The use_amount operation above doesn't deduct what's been used...
+            remove_ammo( tmp, *this );
+            ret.splice( ret.end(), tmp );
+        }
+    }
+
+    if( real_count > 0 ) {
+        if( is.use_from & usage_from::map ) {
+            if( by_charges ) {
+                std::list < item > tmp = m.use_charges( reachable_pts, selected_comp.type, real_count,
+                                                        map_filter );
+                ret.splice( ret.end(), tmp );
+            } else {
+                std::list < item > tmp = m.use_amount( reachable_pts, selected_comp.type, real_count, map_filter,
+                                                       select_ind );
+                remove_ammo( tmp, *this );
+                ret.splice( ret.end(), tmp );
+            }
+        }
+        if( is.use_from & usage_from::player ) {
+            if( by_charges ) {
+                std::list < item > tmp = use_charges( selected_comp.type, real_count, filter );
+                // The use_charges operation above doesn't deduct what's been used, but we're not going to use real_count again.
+                ret.splice( ret.end(), tmp );
+            } else {
+                std::list < item > tmp = use_amount( selected_comp.type, real_count, filter, select_ind );
+                // The use_amount operation above doesn't deduct what's been used, but we're not going to use real_count again.
+                remove_ammo( tmp, *this );
+                ret.splice( ret.end(), tmp );
+            }
+        }
+    }
+
+    // Merge charges for items that stack with each other
+    if( by_charges && ret.size() > 1 ) {
+        for( auto outer = std::begin( ret ); outer != std::end( ret ); ++outer ) {
+            for( auto inner = std::next( outer ); inner != std::end( ret ); ) {
+                if( outer->merge_charges( *inner ) ) {
+                    inner = ret.erase( inner );
+                } else {
+                    ++inner;
+                }
+            }
+        }
+    }
+    for( item &it : ret ) {
+        // leave battery/liquids/gases in their containers, spill out solids
+        if( !it.contains_no_solids() ) {
+            it.spill_contents( *this );
+        }
+        // todo: make a proper solution that overflows with the proper item_location
+        it.overflow( m, pos_bub( m ) );
+    }
+    empty_buckets( *this );
+    return ret;
+}
+
+/* This call is in-efficient when doing it for multiple items with the same map inventory.
+In that case, consider using select_item_component with 1 pre-created map inventory, and then passing the results
+to consume_items */
+std::list < item > Character::consume_items( const std::vector < item_comp > &components, int batch,
+        const std::function < bool( const item & ) > &filter,
+        const std::function < bool( const itype_id & ) > &select_ind,
+        const bool can_cancel, const bool disable_preference )
+{
+    temp_crafting_inventory map_inv;
+    map_inv.form_from_map( pos_bub(), pickup_range, this );
+    comp_selection < item_comp > sel = select_item_component( components, batch, map_inv, can_cancel,
+        filter );
+    return consume_items( sel, batch, filter, select_ind( sel.comp.type ), disable_preference );
+}
+
+bool Character::consume_software_container( const itype_id &software_id )
+{
+    for( item_location it : all_items_loc() ) {
+        if( !it.get_item() ) {
+            continue;
+        }
+        if( it.get_item()->is_estorage() ) {
+            for( const item *soft : it.get_item()->softwares() ) {
+                if( soft->typeId() == software_id ) {
+                    it.remove_item();
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}

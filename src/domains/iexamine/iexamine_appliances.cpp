@@ -1,0 +1,444 @@
+#include <cata_scope_helpers.h>
+#include <item_uid.h>
+#include <ret_val.h>
+#include <safe_reference.h>
+#include <tool_activity_target.h>
+#include <type_id.h>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <functional>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <utility>
+
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "ammo.h"
+#include "arc_furnace.h"
+#include "autoclave.h"
+#include "avatar.h"
+#include "basecamp.h"
+#include "bionic_activation.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "charcoal_kiln.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "color.h"
+#include "condition.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "craft_command.h"
+#include "craft_reservation.h"
+#include "crafting.h"
+#include "crafting_enums.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "deployed_furniture.h"
+#include "dialogue.h"
+#include "dialogue_helpers.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "farming.h"
+#include "fermentation_vessel.h"
+#include "field_type.h"
+#include "finite_water.h"
+#include "fireplace.h"
+#include "flag.h"
+#include "flat_set.h" // IWYU pragma: keep
+#include "fungal_effects.h"
+#include "furniture_reload.h"
+#include "game.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "handle_liquid.h"
+#include "harvest.h"
+#include "iexamine.h"
+#include "input_context.h"
+#include "input_enums.h"
+#include "input_popup.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_consumption.h"
+#include "item_location.h"
+#include "item_source.h"
+#include "item_unload.h"
+#include "itype.h"
+#include "tool_activity_target.h"
+#include "terrain_examine.h"
+#include "iuse.h"
+#include "iuse_actor.h"
+#include "keg.h"
+#include "liquid_transfer.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic_teleporter_list.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "mill.h"
+#include "mission_companion.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "npc_class.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "point.h"
+#include "recipe.h"
+#include "requirements.h"
+#include "rng.h"
+#include "safecracking.h"
+#include "smoking_rack.h"
+#include "sounds.h"
+#include "stook.h"
+#include "string_formatter.h"
+#include "talker.h"  // IWYU pragma: keep
+#include "temp_crafting_inventory.h"
+#include "tileray.h"
+#include "timed_event.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "try_parse_integer.h"
+#include "ui_manager.h"
+#include "uilist.h"
+#include "uistate.h"
+#include "units.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "vertical_movement.h"
+#include "visitable.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "weather.h"
+#include "weather_type.h"
+
+#include "domains/iexamine/iexamine_internal.h"
+
+static const furn_str_id furn_f_arcfurnace_empty( "f_arcfurnace_empty" );
+static const furn_str_id furn_f_arcfurnace_full( "f_arcfurnace_full" );
+static const itype_id itype_chem_carbide( "chem_carbide" );
+static const itype_id itype_unfinished_cac2( "unfinished_cac2" );
+static const material_id material_cac2powder( "cac2powder" );
+static const skill_id skill_fabrication( "fabrication" );
+
+using ccb::internal::iexamine_split::pick_firestarter_and_fire;
+
+// Highly modified fermenting vat functions
+void iexamine::kiln_empty( Character &you, const tripoint_bub_ms &examp )
+{
+    if( !charcoal_kiln::prepare( you, get_map(), examp ) ) {
+        return;
+    }
+
+    pick_firestarter_and_fire( you, examp, firestarter_actor::start_type::KILN );
+}
+
+void iexamine::kiln_full( Character &you, const tripoint_bub_ms &examp )
+{
+    map &here = get_map();
+    if( you.is_avatar() && cata_mp::client_kiln_command(
+            charcoal_kiln::capture( you, here, examp, charcoal_kiln::operation::inspect ) ) ) {
+        return;
+    }
+    charcoal_kiln::inspect( you, here, examp );
+}
+
+//arc furnance start
+void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
+{
+    map &here = get_map();
+    const furn_id &cur_arcfurnace_type = here.furn( examp );
+    furn_id next_arcfurnace_type = furn_str_id::NULL_ID();
+    if( cur_arcfurnace_type == furn_f_arcfurnace_empty ) {
+        next_arcfurnace_type = furn_f_arcfurnace_full;
+    } else {
+        debugmsg( "Examined furniture has action arcfurnace_empty, but is of type %s",
+                  cur_arcfurnace_type.id().c_str() );
+        return;
+    }
+
+    static const std::set<material_id> arcfurnaceable{ material_cac2powder };
+    bool fuel_present = false;
+    map_stack items = here.i_at( examp );
+    for( const item &i : items ) {
+        if( i.typeId() == itype_chem_carbide ) {
+            add_msg( _( "This furnace already contains calcium carbide." ) );
+            add_msg( _( "Remove it before activating the arc furnace again." ) );
+            return;
+        } else if( i.made_of_any( arcfurnaceable ) ) {
+            fuel_present = true;
+        } else {
+            add_msg( m_bad, _( "This furnace contains %s, which can't be made into calcium carbide!" ),
+                     i.tname( 1, false ) );
+            return;
+        }
+    }
+
+    if( !fuel_present ) {
+        add_msg( _( "This furnace is empty.  Fill it with powdered coke and lime mix, and try again." ) );
+        return;
+    }
+
+    ///\EFFECT_FABRICATION decreases loss when firing a furnace
+    const float skill = you.get_skill_level( skill_fabrication );
+    int loss = 60 - 2 *
+               skill; // Inefficiency is still fine, coal and limestone is abundant
+
+    // Burn stuff that should get charred, leave out the rest
+    units::volume total_volume = 0_ml;
+    for( const item &i : items ) {
+        total_volume += i.volume();
+    }
+
+    const itype *char_type = item::find_type( itype_unfinished_cac2 );
+    int char_charges = char_type->charges_per_volume( ( 100 - loss ) * total_volume / 100 );
+    if( char_charges < 1 ) {
+        add_msg( _( "The batch in this furnace is too small to yield usable calcium carbide." ) );
+        return;
+    }
+    //arc furnaces require a huge amount of current, so 1 full storage battery would work as a stand in
+    if( you.available_ups() < 1250_kJ ) {
+        add_msg( _( "This furnace is ready to be turned on, but you lack a UPS with sufficient power." ) );
+        return;
+    } else {
+        add_msg( _( "This furnace contains %s %s of material, and is ready to be turned on." ),
+                 format_volume( total_volume ), volume_units_abbr() );
+        const std::string prompt_msg = _( "Turn on the furnace?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::arcfurnace_turn_on", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            return;
+        }
+    }
+
+    you.consume_ups( 1250_kJ );
+    here.i_clear( examp );
+    here.furn_set( examp, next_arcfurnace_type );
+    item result( itype_unfinished_cac2, calendar::turn );
+    result.charges = char_charges;
+    here.add_item( examp, result );
+    add_msg( _( "You turn on the furnace." ) );
+}
+
+void iexamine::arcfurnace_full( Character &you, const tripoint_bub_ms &examp )
+{
+    map &here = get_map();
+    arc_furnace::completion choice;
+    if( arc_furnace::inspect( you, here, examp, choice ) &&
+        ( !you.is_avatar() || !cata_mp::client_finish_arc_furnace( choice ) ) ) {
+        arc_furnace::finish( you, here, choice );
+    }
+}
+
+static void examine_stook( Character &who, const tripoint_bub_ms &tile, stook::operation action )
+{
+    map &here = get_map();
+    const auto choice = stook::inspect( who, here, tile, action );
+    if( !choice ) {
+        return;
+    }
+    const character_action_guard lifetime( who );
+    const auto context = here.get_context_reference();
+    if( action == stook::operation::stand ) {
+        const std::string prompt_msg = _( "Stand the grain up to dry?" );
+        const std::optional<bool> ans = who.is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iexamine::stook_stand", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !who.query_yn( prompt_msg ) ) {
+            return;
+        }
+    }
+    if( lifetime && context && who.pos_abs() == choice->origin &&
+        ( !who.is_avatar() || !cata_mp::client_stook_command( *choice ) ) ) {
+        stook::execute( who, here, *choice );
+    }
+}
+
+void iexamine::stook_empty( Character &you, const tripoint_bub_ms &examp )
+{
+    examine_stook( you, examp, stook::operation::stand );
+}
+
+void iexamine::stook_full( Character &you, const tripoint_bub_ms &examp )
+{
+    examine_stook( you, examp, stook::operation::harvest );
+}
+
+static void examine_autoclave( Character &who, const tripoint_bub_ms &tile,
+                               autoclave::operation action )
+{
+    map &here = get_map();
+    auto choice = autoclave::inspect( who, here, tile, action );
+    if( !choice ) {
+        return;
+    }
+    if( action == autoclave::operation::start && !autoclave::confirm_start( who, *choice ) ) {
+        return;
+    }
+    if( !who.is_avatar() || !cata_mp::client_autoclave_command( *choice ) ) {
+        autoclave::execute( who, here, *choice );
+    }
+}
+
+void iexamine::autoclave_empty( Character &you, const tripoint_bub_ms &examp )
+{
+    examine_autoclave( you, examp, autoclave::operation::start );
+}
+
+void iexamine::autoclave_full( Character &you, const tripoint_bub_ms &examp )
+{
+    examine_autoclave( you, examp, autoclave::operation::finish );
+}
+
+void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
+{
+    map &here = get_map();
+    const character_action_guard lifetime( you );
+    const auto context = here.get_context_reference();
+    fireplace_selection choice{ fireplace_action::light_with_tool, you.pos_abs(),
+                                tool_activity_target::capture( here, here.get_abs( examp ) ),
+                                std::nullopt, std::nullopt };
+    const bool burning = here.get_field( examp, fd_fire ) != nullptr;
+    const bool hot = here.has_nearby_fire( examp, 0 );
+    const bool can_pack = item::type_is_defined( here.furn( examp )->deployed_item );
+    const item_location tool = hot ? item_location() : find_fireplace_firestarter( you, here, examp );
+    const std::string menu_title = _( "Select an action" );
+    const bool has_items = here.has_items( examp );
+    const bool can_bionic = !hot && can_light_fireplace_with_bionic( you );
+    const bool can_quench = hot && burning && has_fireplace_quencher( you, here, examp );
+    const std::string opt_get = _( "Get items" );
+    const std::string opt_fire = tool ? _( "Start a fire" ) :
+                                 _( "Start a fire… you'll need a fire source." );
+    const std::string opt_bionic = _( "Use a CBM to start a fire" );
+    const std::string opt_extinguish = can_quench ? _( "Extinguish fire" ) :
+                                       _( "Extinguish fire (bashing item required)" );
+    const std::string opt_pack = can_pack ?
+                                 string_format( _( "Take down the %s" ), here.furnname( examp ) ) :
+                                 std::string();
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        if( has_items ) {
+            options.push_back( { 0, "get_items", opt_get, true } );
+        }
+        if( !hot ) {
+            options.push_back( { 1, "start_fire", opt_fire, !!tool } );
+            if( can_bionic ) {
+                options.push_back( { 2, "bionic_fire", opt_bionic, true } );
+            }
+        } else if( burning ) {
+            options.push_back( { 4, "extinguish", opt_extinguish, can_quench } );
+        }
+        if( can_pack ) {
+            options.push_back( { 3, "take_down", opt_pack, true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::fireplace", menu_title, options, true ) ) {
+            for( const ccb::core::ui_prompt_option &opt : options ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist menu;
+        menu.text = menu_title;
+        if( has_items ) {
+            menu.addentry( 0, true, 'g', opt_get );
+        }
+        if( !hot ) {
+            menu.addentry( 1, !!tool, 'f', opt_fire );
+            if( can_bionic ) {
+                menu.addentry( 2, true, 'b', opt_bionic );
+            }
+        } else if( burning ) {
+            menu.addentry( 4, can_quench, 'e', opt_extinguish );
+        }
+        if( can_pack ) {
+            menu.addentry( 3, true, 't', "%s", opt_pack );
+        }
+        menu.query();
+        ret = menu.ret;
+    }
+    if( !lifetime || !context || you.pos_abs() != choice.origin || !choice.target.matches( here ) ) {
+        return;
+    }
+    switch( ret ) {
+        case 0:
+            none( you, examp );
+            g->pickup( examp );
+            return;
+        case 1:
+            if( !query_fireplace_ignition( you, here, tool, choice ) ) {
+                return;
+            }
+            break;
+        case 2:
+            choice.action = fireplace_action::light_with_bionic;
+            break;
+        case 3: {
+            const bool burning_now = here.get_field( examp, fd_fire ) != nullptr;
+            if( burning_now ) {
+                const std::string prompt_msg = string_format(
+                                                   _( "Really take down the %s while it's on fire?" ),
+                                                   here.furnname( examp ) );
+                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iexamine::fireplace_teardown_burning", prompt_msg );
+                if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+                    return;
+                }
+            }
+            const deployed_furniture_selection teardown{ choice.origin, choice.target.position,
+                    choice.target.furniture, burning_now };
+            if( lifetime && context && can_take_down_deployed_furniture( you, here, teardown ) &&
+                ( !you.is_avatar() || !cata_mp::client_take_down_furniture( teardown ) ) ) {
+                take_down_deployed_furniture( you, here, teardown );
+            }
+            return;
+        }
+        case 4:
+            choice.action = fireplace_action::extinguish;
+            break;
+        default:
+            none( you, examp );
+            return;
+    }
+    if( !you.is_avatar() || !cata_mp::client_fireplace_selection( choice ) ) {
+        execute_fireplace_selection( you, here, choice, activity_execution::local );
+    }
+}

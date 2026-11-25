@@ -1,0 +1,569 @@
+#include "construction.h"
+
+#include <translation.h>
+#include <type_id.h>
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <queue>
+#include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "character_action_guard.h"
+#include "avatar.h"
+#include "build_reqs.h"
+#include "calendar.h"
+#include "cata_scope_helpers.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "color.h"
+#include "construction_category.h"
+#include "construction_group.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "craft_reservation.h"
+#include "crafting.h"
+#include "creature.h"
+#include "debug.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "finite_water.h"
+#include "flag.h"
+#include "flexbuffer_json.h"
+#include "game.h"
+#include "game_constants.h"
+#include "generic_factory.h"
+#include "input.h"
+#include "input_context.h"
+#include "input_popup.h"
+#include "item.h"
+#include "item_group.h"
+#include "iteminfo_query.h"
+#include "iuse.h"
+#include "lua_platform_content.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapdata.h"
+#include "memory_fast.h"
+#include "messages.h"
+#include "mp_client_conn.h"
+#include "mp_inventory_activity.h"
+#include "mtype.h"
+#include "north_america_soil.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "panels.h"
+#include "player_activity.h"
+#include "point.h"
+#include "requirements.h"
+#include "rng.h"
+#include "skill.h"
+#include "temp_crafting_inventory.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "translation_cache.h"
+#include "translations.h"
+#include "trap.h"
+#include "ui_manager.h"
+#include "uilist.h"
+#include "uistate.h"
+#include "units.h"
+#include "veh_appliance.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "visitable.h"
+#include "vpart_position.h"
+
+
+#include "domains/crafting/crafting_internal.h"
+
+static const construction_category_id construction_category_APPLIANCE( "APPLIANCE" );
+static const construction_str_id construction_constr_veh( "constr_veh" );
+static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
+static const morale_type morale_gravedigger( "morale_gravedigger" );
+static const ter_str_id ter_t_lava( "t_lava" );
+static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
+static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
+
+namespace construct = ccb::internal::crafting_split::construct;
+using ccb::internal::crafting_split::has_pre_terrain;
+using ccb::internal::crafting_split::can_construct;
+
+bool player_can_build( Character &you, const temp_crafting_inventory &inv, const construction &con,
+                       const bool can_construct_skip )
+{
+    if( you.has_trait( trait_DEBUG_HS ) ) {
+        return true;
+    }
+
+    if( !you.meets_skill_requirements( con ) ) {
+        return false;
+    }
+
+    // check for construction spot can be skipped by using can_construct_skip
+    return con.requirements->can_make_with_inventory( &you, inv, is_crafting_component, 1,
+            craft_flags::none, false ) &&
+           ( can_construct_skip || can_construct( con ) );
+}
+
+bool can_construct( const construction &con, const tripoint_bub_ms &p )
+{
+    const map &here = get_map();
+    // Both lock kinds: a craft's own tile and any tile supplying it a provider.
+    const tripoint_abs_ms abs_p = here.get_abs( p );
+    if( get_craft_reservations().craft_site_reserved( abs_p ) ||
+        get_craft_reservations().provider_tile_reserved( abs_p ) ) {
+        return false;
+    }
+    const furn_id &f = here.furn( p );
+    const ter_id &t = here.ter( p );
+    // pre-functions
+    if( !std::all_of( con.pre_specials.begin(), con.pre_specials.end(), [&p]( const auto & fn ) {
+    return fn( p );
+    } ) ) {
+        return false;
+    }
+    if( !has_pre_terrain( con, p ) || // terrain type
+        !has_pre_flags( con, f, t ) ) { // flags
+        return false;
+    }
+    if( !con.post_terrain.empty() ) { // make sure the construction would actually do something
+        if( con.post_is_furniture ) {
+            return f != furn_id( con.post_terrain );
+        } else {
+            return t != ter_id( con.post_terrain );
+        }
+    }
+    return true;
+}
+
+bool construction_accessible( Character &who, const construction &con,
+                              const tripoint_abs_ms &position )
+{
+    return get_map().inbounds( position ) && position.z() == who.posz() &&
+           position != who.pos_abs() && square_dist( position, who.pos_abs() ) <= 1 &&
+           !who.is_dead_state() && !who.cant_do_mounted( false ) &&
+           ( who.has_trait( trait_DEBUG_HS ) ||
+             ( who.meets_skill_requirements( con ) &&
+               ( con.dark_craftable || who.fine_detail_vision_mod() <= 4 ) ) );
+}
+
+bool construction_selection::valid( Character &who ) const
+{
+    if( !id.is_valid() || !construction_accessible( who, id.obj(), position ) ) {
+        return false;
+    }
+    map &here = get_map();
+    const tripoint_bub_ms at = here.get_bub( position );
+    if( here.partial_con_at( at ) || !can_construct( id.obj(), at ) ) {
+        return false;
+    }
+    if( who.has_trait( trait_DEBUG_HS ) ) {
+        return components.empty() && tools.empty();
+    }
+    auto selected_components = components;
+    auto selected_tools = tools;
+    return validate_requirement_selection( who, *id->requirements,
+                                           selected_components, selected_tools );
+}
+
+std::optional<construction_selection> construction_selection::prepare( Character &who,
+        const construction &con, const tripoint_abs_ms &position, bool automatic )
+{
+    construction_selection selected;
+    selected.id = con.id;
+    selected.position = position;
+    if( !construction_accessible( who, con, position ) ||
+        get_map().partial_con_at( get_map().get_bub( position ) ) ||
+        !can_construct( con, get_map().get_bub( position ) ) ) {
+        return std::nullopt;
+    }
+    if( !who.has_trait( trait_DEBUG_HS ) ) {
+        if( !con.requirements->can_make_with_inventory( &who, who.crafting_inventory(),
+                is_crafting_component, 1, craft_flags::none, false ) ) {
+            return std::nullopt;
+        }
+        temp_crafting_inventory nearby;
+        nearby.form_from_map( who.pos_bub(), pickup_range, &who );
+        for( const auto &group : con.requirements->get_components() ) {
+            auto choice = who.select_item_component( group, 1, nearby, true, is_crafting_component,
+                true, false, nullptr, automatic );
+            if( choice.use_from == usage_from::cancel ) {
+                return std::nullopt;
+            }
+            selected.components.push_back( choice );
+        }
+        for( const auto &group : con.requirements->get_tools() ) {
+            auto choice = who.select_tool_component( group, 1, nearby, true, true, false,
+            []( int charges ) {
+                return charges;
+            }, automatic );
+            if( choice.use_from == usage_from::cancel ) {
+                return std::nullopt;
+            }
+            selected.tools.push_back( choice );
+        }
+    }
+    return selected.valid( who ) ? std::make_optional( selected ) : std::nullopt;
+}
+
+std::optional<construction_selection> construction_selection::from_selection(
+    Character &who, const JsonObject &data )
+{
+    construction_selection selected;
+    data.read( "construction", selected.id, true );
+    data.read( "position", selected.position, true );
+    data.read( "components", selected.components, true );
+    data.read( "tools", selected.tools, true );
+    if( !selected.valid( who ) ) {
+        return std::nullopt;
+    }
+    if( !who.has_trait( trait_DEBUG_HS ) ) {
+        // Restore native component properties; only identity/count/source came
+        // from the request, never recoverability or requirement policy.
+        if( !validate_requirement_selection( who, *selected.id->requirements,
+                                             selected.components, selected.tools ) ) {
+            return std::nullopt;
+        }
+    }
+    return selected;
+}
+
+void construction_selection::serialize( JsonOut &out ) const
+{
+    out.start_object();
+    out.member( "construction", id );
+    out.member( "position", position );
+    out.member( "components", components );
+    out.member( "tools", tools );
+    out.end_object();
+}
+
+bool construction_selection::start( Character &who, bool server_owned ) const
+{
+    // Zone work replaces its real parent through assign_activity, which keeps
+    // that parent's origin and progress in the backlog. Other activities must
+    // still finish or be canceled before starting a construction.
+    if( ( who.activity &&
+          !dynamic_cast<const multi_build_construction_activity_actor *>( who.activity.actor.get() ) ) ||
+        !valid( who ) ) {
+        return false;
+    }
+    partial_con site;
+    site.id = id.id();
+    if( who.has_trait( trait_DEBUG_HS ) ) {
+        for( const auto &group : id->requirements->get_components() ) {
+            site.components.emplace_back( group.front().type );
+        }
+    } else {
+        for( const auto &selected : components ) {
+            auto consumed = who.consume_items( selected, 1, is_crafting_component );
+            site.components.splice( site.components.end(), consumed );
+        }
+    }
+    map &here = get_map();
+    here.partial_con_set( here.get_bub( position ), site );
+    for( const auto &selected : tools ) {
+        who.consume_tools( selected, 1 );
+    }
+    who.invalidate_crafting_inventory();
+    who.invalidate_weight_carried_cache();
+    who.assign_activity( build_construction_activity_actor( position, server_owned ? &who : nullptr ) );
+    return true;
+}
+
+bool build_construction_activity_actor::need_choice( const std::string &key,
+        const std::string &message, bool text )
+{
+    if( answers.count( key ) ) {
+        return false;
+    }
+    decision = key;
+    prompt = message;
+    text_choice = text;
+    return true;
+}
+
+bool build_construction_activity_actor::confirmed( const std::string &key ) const
+{
+    const auto answer = answers.find( key );
+    return answer != answers.end() && answer->second == "yes";
+}
+
+bool build_construction_activity_actor::prepare_owned_turn( Character &who )
+{
+    if( !server_owned || view_only || who.getID() != owner_id || site_uid <= 0 ||
+        !construction_type.is_valid() ||
+        !construction_accessible( who, construction_type.obj(), construction_location ) ) {
+        return false;
+    }
+    map &here = get_map();
+    const tripoint_bub_ms at = here.get_bub( construction_location );
+    const partial_con *site = here.partial_con_at( at );
+    if( !site || site->uid != site_uid || site->id != construction_type.id() ) {
+        return false;
+    }
+    const auto &built = construction_type.obj();
+    if( !decision.empty() ) {
+        return true;
+    }
+    if( site->counter == 0 && built.do_turn_special == &construct::do_turn_deconstruct &&
+        get_option<bool>( "QUERY_DECONSTRUCT" ) ) {
+        std::string detail;
+        if( here.has_furn( at ) ) {
+            const auto &f = here.furn( at ).obj();
+            if( f.deconstruct && !f.base_item.is_null() ) {
+                detail = f.deconstruct->potential_deconstruct_items( f );
+            }
+        } else {
+            const auto &t = here.ter( at ).obj();
+            if( t.deconstruct && !t.base_item.is_null() ) {
+                detail = t.deconstruct->potential_deconstruct_items( t );
+            }
+        }
+        if( !detail.empty() && need_choice( "deconstruct",
+                                            string_format( _( "%s\nConfirm deconstruct?" ), detail ) ) ) {
+            return true;
+        }
+    }
+    if( site->counter < 10000000 && built.do_turn_special == &construct::do_turn_exhume &&
+        !who.has_morale( morale_gravedigger ) && who.has_trait( trait_SPIRITUAL ) &&
+        !who.has_flag( json_flag_PSYCHOPATH ) &&
+        need_choice( "exhume", _( "Would you really touch the sacred resting place of the dead?" ) ) ) {
+        return true;
+    }
+    if( site->counter >= 10000000 ) {
+        for( const auto special : built.post_specials ) {
+            if( special == &construct::done_vehicle &&
+                need_choice( "vehicle_name", _( "Enter new vehicle name:" ), true ) ) {
+                return true;
+            }
+            if( special == &construct::done_wiring &&
+                need_choice( "reveal_wiring", _( "Also reveal all nearby wirings?" ) ) ) {
+                return true;
+            }
+            if( ( special == &construct::done_dig_stair || special == &construct::done_mine_downstair ) &&
+                here.ter( at + tripoint::below ) == ter_t_lava &&
+                need_choice( "dig_lava", _( "The rock feels much warmer than normal.  Proceed?" ) ) ) {
+                return true;
+            }
+        }
+    }
+    return true;
+}
+
+bool build_construction_activity_actor::apply_owned_choice( Character &who, const JsonObject &data )
+{
+    if( !prepare_owned_turn( who ) || decision.empty() || data.get_string( "decision" ) != decision ) {
+        return false;
+    }
+    const std::string answer = text_choice ? data.get_string( "text" ) :
+                               data.get_bool( "answer" ) ? "yes" : "no";
+    if( answer.size() > 256 ) {
+        return false;
+    }
+    answers[decision] = answer;
+    decision.clear();
+    prompt.clear();
+    text_choice = false;
+    return true;
+}
+
+void build_construction_activity_actor::complete_construction( player_activity &act,
+        Character &you )
+{
+    map &here = get_map();
+    const tripoint_bub_ms terp = here.get_bub( construction_location );
+    partial_con *pc = here.partial_con_at( terp );
+    if( !pc ) {
+        debugmsg( "No partial construction found at activity placement in complete_construction()" );
+        if( you.is_npc() ) {
+            npc &guy = dynamic_cast<npc & >( you );
+            guy.current_activity_id = activity_id::NULL_ID();
+            guy.revert_after_activity();
+            guy.set_moves( 0 );
+        }
+        return;
+    }
+    const ::construction &built = pc->id.obj();
+    const bool owned = server_owned;
+    const auto choices = answers;
+    const auto award_xp = [&]( Character & practicer ) {
+        for( const auto &pr : built.required_skills ) {
+            practicer.practice( pr.first, static_cast<int>( ( 10 + 15 * pr.second ) *
+                ( 1 + built.time / 180000.0 ) ),
+                                static_cast<int>( pr.second * 1.25 ) );
+        }
+    };
+
+    award_xp( you );
+    // Other friendly Characters gain exp from assisting or watching...
+    // TODO: Characters watching other Characters do stuff and learning from it
+    if( you.is_avatar() || owned ) {
+        for( Character *elem : you.get_crafting_helpers() ) {
+            if( elem->meets_skill_requirements( built ) ) {
+                add_msg( m_info, _( "%s assists you with the work…" ), elem->get_name() );
+            } else {
+                //NPC near you isn't skilled enough to help
+                add_msg( m_info, _( "%s watches you work…" ), elem->get_name() );
+            }
+
+            award_xp( *elem );
+        }
+    }
+
+    // partial_con contains components for vehicle and appliance construction
+    // it's removal is handled in done_appliance() / done_vehicle
+    if( pc->id->category != construction_category_APPLIANCE &&
+        pc->id->id != construction_constr_veh ) {
+        here.partial_con_remove( terp );
+    }
+
+    // Some constructions are allowed to have items left on the tile.
+    if( built.post_flags.count( "keep_items" ) == 0 ) {
+        // Move any items that have found their way onto the construction site.
+        std::vector<tripoint_bub_ms> dump_spots;
+        for( const tripoint_bub_ms &pt : here.points_in_radius( terp, 1 ) ) {
+            if( here.can_put_items( pt ) && pt != terp ) {
+                dump_spots.push_back( pt );
+            }
+        }
+        if( !dump_spots.empty() ) {
+            tripoint_bub_ms dump_spot = random_entry( dump_spots );
+            map_stack items = here.i_at( terp );
+            for( map_stack::iterator it = items.begin(); it != items.end(); ) {
+                here.add_item_or_charges( dump_spot, *it );
+                it = items.erase( it );
+            }
+        } else {
+            debugmsg( "No space to displace items from construction finishing" );
+        }
+    }
+    // Make the terrain change
+    if( !built.post_terrain.empty() ) {
+        if( built.post_is_furniture ) {
+            here.furn_set( terp, furn_str_id( built.post_terrain ) );
+        } else {
+            here.ter_set( terp, ter_str_id( built.post_terrain ) );
+        }
+    }
+
+    // Spawn byproducts
+    if( built.byproduct_item_group ) {
+        here.spawn_items( you.pos_bub(), item_group::items_from( *built.byproduct_item_group,
+                calendar::turn ) );
+    }
+
+    add_msg( m_info, _( "%s finished construction: %s." ), you.disp_name( false, true ),
+             built.group->name() );
+    // clear the activity
+    act.set_to_null();
+    you.recoil = MAX_RECOIL;
+
+    // This comes after clearing the activity, in case the function interrupts
+    // activities
+    for( const auto &special : built.post_specials ) {
+        const auto answer = [&]( const std::string & key ) -> std::optional<bool> {
+            const auto found = choices.find( key );
+            return owned && found != choices.end() ?
+                                            std::make_optional( found->second == "yes" ) : std::nullopt;
+        };
+        if( owned && special == &construct::done_vehicle ) {
+            const auto name = choices.find( "vehicle_name" );
+            construct::complete_vehicle( terp, name == choices.end() ? std::string() : name->second );
+        } else if( owned && special == &construct::done_wiring ) {
+            construct::complete_wiring( terp, you, answer( "reveal_wiring" ) );
+        } else if( owned && ( special == &construct::done_dig_stair ||
+                              special == &construct::done_mine_downstair ) ) {
+            construct::complete_digormine_stair( terp, special == &construct::done_dig_stair,
+                                                 you, answer( "dig_lava" ) );
+        } else {
+            special( terp, you );
+        }
+    }
+    // player_activity resumes the saved parent for both local and remote players.
+    // Recreating it here would discard the personal-zone origin and scan progress.
+}
+
+void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
+{
+    map &here = get_map();
+    if( partial_con *const pc = here.partial_con_at( examp ) ) {
+        if( you.fine_detail_vision_mod() > 4 &&
+            !you.has_trait( trait_DEBUG_HS ) ) {
+            add_msg( m_info, _( "It is too dark to construct right now." ) );
+            return;
+        }
+        const construction &built = pc->id.obj();
+        // windows.h defines IGNORE; use lower-case local enumerators.
+        enum options {
+            resume,
+            cancel,
+            ignore,
+        };
+        //~ $1 - task name, $2 - percentage complete
+        const std::string menu_text = string_format( _( "%1$s    %2$d%% complete" ),
+            built.group->name(), pc->counter / 100000 );
+        int select_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> prompt_options = {
+                { resume, "resume", string_format( _( "Resume %s" ), built.group->name() ), true },
+                { cancel, "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
+                { ignore, "ignore", _( "Ignore" ), true }
+            };
+            const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                                  "construction::partial_con", menu_text, prompt_options, true );
+            if( chosen.has_value() && *chosen >= resume && *chosen <= ignore ) {
+                select_ret = *chosen;
+            }
+        } else {
+            uilist selectmenu;
+            selectmenu.text = menu_text;
+            selectmenu.addentry( resume, true, MENU_AUTOASSIGN,
+                                 _( "Resume %s" ), built.group->name() );
+            selectmenu.addentry( cancel, true, MENU_AUTOASSIGN,
+                                 _( "Cancel %s" ), built.group->name() );
+            selectmenu.addentry( ignore, true, MENU_AUTOASSIGN, _( "Ignore" ) );
+            selectmenu.query();
+            select_ret = selectmenu.ret;
+        }
+
+        if( cata_mp::is_client_mode() && you.is_avatar() &&
+            ( select_ret == resume || select_ret == cancel ) ) {
+            cata_mp::client_change_construction( here.get_abs( examp ), pc->uid,
+                                                 select_ret == cancel );
+            return;
+        }
+        switch( select_ret ) {
+            case resume: {
+                you.assign_activity( build_construction_activity_actor( here.get_abs( examp ) ) );
+                return;
+            }
+
+            case cancel: {
+                for( const item &it : pc->components ) {
+                    here.add_item_or_charges( you.pos_bub(), it );
+                }
+                here.partial_con_remove( examp );
+                return;
+            }
+
+            case ignore:
+                [[fallthrough]];
+            default:
+                return;
+        }
+    }
+}
