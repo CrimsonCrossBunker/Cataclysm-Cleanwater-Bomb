@@ -12,6 +12,7 @@
 #include "map_memory.h"
 #include "point.h"
 #include "type_id.h"
+#include "units_utility.h"
 
 void mm_submap::serialize( JsonOut &jsout ) const
 {

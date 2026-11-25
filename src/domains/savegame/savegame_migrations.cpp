@@ -11,6 +11,8 @@
 
 #include "debug.h"
 #include "field_type.h"
+#include "generic_factory.h"
+#include "itype.h"
 #include "json.h"
 #include "mapdata.h"
 #include "trap.h"

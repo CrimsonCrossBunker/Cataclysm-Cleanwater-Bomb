@@ -16,6 +16,7 @@
 #include "item_contents.h"
 #include "json.h"
 #include "point.h"
+#include "requirements.h"
 #include "type_id.h"
 #include "units.h"
 #include "weather.h"
@@ -252,3 +253,22 @@ void load_legacy_character_body_parts( Character &who, const JsonObject &data )
 }
 
 } // namespace ccb::internal::savegame_split
+
+void serialize( const item_comp &value, JsonOut &jsout )
+{
+    jsout.start_object();
+
+    jsout.member( "type", value.type );
+    jsout.member( "count", value.count );
+    jsout.member( "recoverable", value.recoverable );
+
+    jsout.end_object();
+}
+
+void deserialize( item_comp &value, const JsonObject &jo )
+{
+    jo.allow_omitted_members();
+    jo.read( "type", value.type );
+    jo.read( "count", value.count );
+    jo.read( "recoverable", value.recoverable );
+}

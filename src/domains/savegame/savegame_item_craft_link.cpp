@@ -1,3 +1,5 @@
+#include "domains/savegame/savegame_internal.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>

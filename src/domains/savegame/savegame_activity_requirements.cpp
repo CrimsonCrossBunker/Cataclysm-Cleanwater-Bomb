@@ -1,3 +1,5 @@
+#include "domains/savegame/savegame_internal.h"
+
 #include <climits>
 #include <set>
 #include <string>
@@ -174,17 +176,6 @@ void player_activity::deserialize( const JsonObject &data )
 
 }
 
-static void serialize( const item_comp &value, JsonOut &jsout )
-{
-    jsout.start_object();
-
-    jsout.member( "type", value.type );
-    jsout.member( "count", value.count );
-    jsout.member( "recoverable", value.recoverable );
-
-    jsout.end_object();
-}
-
 static void serialize( const tool_comp &value, JsonOut &jsout )
 {
     jsout.start_object();
@@ -194,14 +185,6 @@ static void serialize( const tool_comp &value, JsonOut &jsout )
     jsout.member( "recoverable", value.recoverable );
 
     jsout.end_object();
-}
-
-static void deserialize( item_comp &value, const JsonObject &jo )
-{
-    jo.allow_omitted_members();
-    jo.read( "type", value.type );
-    jo.read( "count", value.count );
-    jo.read( "recoverable", value.recoverable );
 }
 
 static void deserialize( tool_comp &value, const JsonObject &jo )

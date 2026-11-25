@@ -13,9 +13,14 @@
 
 class Character;
 class JsonObject;
+class JsonOut;
 class item;
 struct basecamp_platform_recipe_escrow_item;
 struct basecamp_platform_task;
+struct item_comp;
+
+void serialize( const item_comp &value, JsonOut &jsout );
+void deserialize( item_comp &value, const JsonObject &jo );
 
 namespace ccb::internal::savegame_split
 {
