@@ -1,0 +1,360 @@
+#include "item_sub_internal.h"
+
+using namespace ccb::internal::item_sub_split;
+
+// Cache for can_craft in final_info.
+static std::unordered_map<const recipe *, bool> can_craft_recipe_cache;
+static time_point cache_valid_turn;
+// Craftability changes within a turn, which the turn stamp alone cannot see.
+static uint64_t cache_valid_reservation_generation = 0;
+
+static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &crafting_inv )
+{
+    const uint64_t reservation_generation = get_craft_reservations().generation();
+    if( cache_valid_turn != calendar::turn ||
+        cache_valid_reservation_generation != reservation_generation ) {
+        cache_valid_turn = calendar::turn;
+        cache_valid_reservation_generation = reservation_generation;
+        can_craft_recipe_cache.clear();
+    }
+    if( can_craft_recipe_cache.count( r ) > 0 ) {
+        return can_craft_recipe_cache.at( r );
+    }
+    can_craft_recipe_cache[r] = r->deduped_requirements().can_make_with_inventory(
+                                    &get_player_character(), crafting_inv,
+                                    r->get_component_filter(), 1, craft_flags::stop_on_failure );
+    return can_craft_recipe_cache.at( r );
+}
+
+void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                       bool /* debug */ ) const
+{
+    if( is_null() ) {
+        return;
+    }
+
+    avatar &player_character = get_avatar();
+
+    if( has_flag( flag_LEAK_DAM ) && has_flag( flag_RADIOACTIVE ) && damage() > 0
+        && parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_DAMAGED ) ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* The casing of this item has <neutral>cracked</neutral>, "
+                              "revealing an <info>ominous green glow</info>." ) );
+    }
+
+    if( has_flag( flag_LEAK_ALWAYS ) && has_flag( flag_RADIOACTIVE ) &&
+        parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_ALWAYS ) ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* This object is <neutral>surrounded</neutral> by a "
+                              "<info>sickly green glow</info>." ) );
+    }
+
+    if( type->milling_data && !type->milling_data->into_.is_null() ) {
+        if( parts->test( iteminfo_parts::DESCRIPTION_MILLEABLE ) ) {
+
+            const islot_milling &mdata = *type->milling_data;
+            const recipe rec = *mdata.recipe_;
+
+            if( rec.is_null() ) {
+                debugmsg( _( "Failed to find milling recipe for %s." ),
+                          this->tname( 1, false ) );
+            } else {
+                const int product_size = rec.makes_amount();
+                const requirement_data::alter_item_comp_vector &components =
+                    rec.simple_requirements().get_components();
+                int lot_size = 0;
+
+                // Making the assumption that milling only uses a single type of input product. Support for mixed products would require additional logic.
+                // We also make the assumption that this is the only relevant input, so if lubricants etc. was to be added more logic would be needed.
+                for( const std::vector<item_comp> &component : components ) {
+                    for( const item_comp &comp : component ) {
+                        if( comp.type == this->typeId() ) {
+                            lot_size = comp.count;
+                            break;
+                        }
+                    }
+
+                    if( lot_size > 0 ) {
+                        break;
+                    }
+                }
+
+                if( lot_size == 0 ) {
+                    debugmsg( _( "Failed to find milling recipe for %s. It can't be milled." ),
+                              this->display_name().c_str() );
+                } else {
+                    std::string rate_info = string_format(
+                                                _( "* <neutral>%d %s</neutral> can be turned into <neutral>%d %s</neutral>." ),
+                                                lot_size,
+                                                type->nname( lot_size ), product_size,
+                                                mdata.into_->nname( product_size ) );
+
+                    info.emplace_back( "DESCRIPTION",
+                                       string_format( _( "* This item can be <info>milled</info>." ) ) );
+                    info.emplace_back( "DESCRIPTION", rate_info );
+                }
+            }
+        }
+    }
+
+    if( is_brewable() ) {
+        const item &brewed = *this;
+        if( parts->test( iteminfo_parts::DESCRIPTION_BREWABLE_DURATION ) ) {
+            const time_duration btime = brewed.brewing_time();
+            int btime_i = to_days<int>( btime );
+            if( btime <= 2_days ) {
+                btime_i = to_hours<int>( btime );
+                info.emplace_back( "DESCRIPTION",
+                                   string_format( n_gettext( "* Once set in a vat, this "
+                                           "will ferment in around %d hour.",
+                                           "* Once set in a vat, this will ferment in "
+                                           "around %d hours.", btime_i ), btime_i ) );
+            } else {
+                info.emplace_back( "DESCRIPTION",
+                                   string_format( n_gettext( "* Once set in a vat, this "
+                                           "will ferment in around %d day.",
+                                           "* Once set in a vat, this will ferment in "
+                                           "around %d days.", btime_i ), btime_i ) );
+            }
+        }
+        if( parts->test( iteminfo_parts::DESCRIPTION_BREWABLE_PRODUCTS ) ) {
+            for( const std::pair<const std::pair<itype_id, std::string>, int> &res :
+                 brewed.brewing_results() ) {
+                info.emplace_back( "DESCRIPTION",
+                                   string_format( _( "* Fermenting this will produce "
+                                                     "<neutral>%s</neutral>." ),
+                                                  res.first.first->nname( res.second ) ) );
+            }
+        }
+    }
+
+    if( is_compostable() ) {
+        const item &composted = *this;
+        if( parts->test( iteminfo_parts::DESCRIPTION_COMPOSTABLE_DURATION ) ) {
+            const time_duration btime = composted.composting_time();
+            int btime_i = to_days<int>( btime );
+            if( btime <= 2_days ) {
+                btime_i = to_hours<int>( btime );
+                info.emplace_back( "DESCRIPTION",
+                                   string_format( n_gettext( "* Once set in an anaerobic digester, this "
+                                           "will ferment in around %d hour.",
+                                           "* Once set in an anaerobic digester, this will ferment in "
+                                           "around %d hours.", btime_i ), btime_i ) );
+            } else {
+                info.emplace_back( "DESCRIPTION",
+                                   string_format( n_gettext( "* Once set in an anaerobic digester, this "
+                                           "will ferment in around %d day.",
+                                           "* Once set in an anaerobic digester, this will ferment in "
+                                           "around %d days.", btime_i ), btime_i ) );
+            }
+        }
+        if( parts->test( iteminfo_parts::DESCRIPTION_COMPOSTABLE_PRODUCTS ) ) {
+            for( const std::pair<const std::pair<itype_id, std::string>, int> &res :
+                 composted.composting_results() ) {
+                info.emplace_back( "DESCRIPTION",
+                                   string_format( _( "* Fermenting this will produce "
+                                                     "<neutral>%s</neutral>." ),
+                                                  res.first.first->nname( res.second ) ) );
+            }
+        }
+    }
+
+    if( parts->test( iteminfo_parts::DESCRIPTION_FAULTS ) ) {
+        for( const fault_id &e : faults ) {
+            //~ %1$s is the name of a fault and %2$s is the description of the fault
+            info.emplace_back( "DESCRIPTION", string_format( _( "* <%3$s>%1$s</%3$s>.  %2$s" ),
+                    e.obj().name(), get_fault_description( e ), e.obj().color() ) );
+        }
+    }
+
+    // Does the item fit into any armor?
+    std::vector<std::reference_wrapper<const item>> armor_containers;
+    auto /*std::vector<item>::const_iterator*/ [begin, end] =
+        item_controller->get_armor_containers( volume() );
+    for( std::vector<item>::const_iterator iter = begin; iter != end; ++iter ) {
+        if( iter->can_contain_directly( *this ).success() ) {
+            armor_containers.emplace_back( *iter );
+        }
+    }
+
+    if( !armor_containers.empty() && parts->test( iteminfo_parts::DESCRIPTION_ARMOR_CONTAINERS ) ) {
+        insert_separation_line( info );
+        const bool too_many_items = armor_containers.size() > 100;
+        std::vector<std::string> armor_containers_str;
+        for( const item &it : armor_containers ) {
+            // This sorts the green worn items in front of others, as '<' sorts before 'a', 'B' etc.
+            if( player_character.is_wearing( it.type->get_id() ) ) {
+                armor_containers_str.emplace_back( string_format( "<good>%s</good>", it.type->nname( 1 ) ) );
+            } else if( !too_many_items ) {
+                armor_containers_str.emplace_back( it.type->nname( 1 ) );
+            }
+        }
+        const int unworn_items = armor_containers.size() - armor_containers_str.size();
+        if( too_many_items && armor_containers_str.empty() ) {
+            info.emplace_back( "DESCRIPTION",
+                               string_format( _( "<bold>Can be stored in %d unworn wearables.</bold>" ), unworn_items ) );
+        } else if( too_many_items && unworn_items > 0 ) {
+            info.emplace_back( "DESCRIPTION",
+                               string_format( _( "<bold>Can be stored in (worn)</bold>: %s.  And %d unworn wearables." ),
+                                              enumerate_lcsorted_with_limit( armor_containers_str, 30 ), unworn_items ) );
+        } else {
+            info.emplace_back( "DESCRIPTION",
+                               string_format( _( "<bold>Can be stored in (wearables)</bold>: %s." ),
+                                              enumerate_lcsorted_with_limit( armor_containers_str, 30 ) ) );
+        }
+    }
+
+    if( parts->test( iteminfo_parts::DESCRIPTION_ACTIVATABLE_TRANSFORMATION ) ) {
+        insert_separation_line( info );
+        for( const auto &u : type->use_methods ) {
+            const delayed_transform_iuse *tt = dynamic_cast<const delayed_transform_iuse *>
+                                               ( u.second.get_actor_ptr() );
+            if( tt == nullptr ) {
+                continue;
+            }
+            const int time_to_do = tt->time_to_do( *this );
+            if( time_to_do <= 0 ) {
+                info.emplace_back( "DESCRIPTION",
+                                   _( "It's done and <info>can be activated</info>." ) );
+            } else {
+                const std::string time = to_string_clipped( time_duration::from_turns( time_to_do ) );
+                info.emplace_back( "DESCRIPTION",
+                                   string_format( _( "It will be done in %s." ),
+                                                  time.c_str() ) );
+            }
+        }
+    }
+
+    auto const item_note = item_vars.find( "item_note" );
+
+    if( item_note != item_vars.end() && parts->test( iteminfo_parts::DESCRIPTION_NOTES ) ) {
+        insert_separation_line( info );
+        std::string ntext;
+        auto const item_note_tool = item_vars.find( "item_note_tool" );
+        const use_function *use_func =
+            item_note_tool != item_vars.end() ?
+            item_controller->find_template(
+                itype_id( item_note_tool->second.str() ) )->get_use( "inscribe" ) :
+            nullptr;
+        const inscribe_actor *use_actor =
+            use_func ? dynamic_cast<const inscribe_actor *>( use_func->get_actor_ptr() ) : nullptr;
+        if( use_actor ) {
+            //~ %1$s: gerund (e.g. carved), %2$s: item name, %3$s: inscription text
+            ntext = string_format( pgettext( "carving", "%1$s on the %2$s is: %3$s" ),
+                                   use_actor->gerund, tname(), item_note->second.str() );
+        } else {
+            //~ %1$s: inscription text
+            ntext = string_format( pgettext( "carving", "Note: %1$s" ), item_note->second.str() );
+        }
+        info.emplace_back( "DESCRIPTION", ntext );
+    }
+
+    // Price and barter value
+    const int price_preapoc = price( false ) * batch;
+    const int price_postapoc = price( true ) * batch;
+    if( parts->test( iteminfo_parts::BASE_PRICE ) ) {
+        insert_separation_line( info );
+        info.emplace_back( "BASE", _( "Price: " ), _( "$<num>" ),
+                           iteminfo::is_decimal | iteminfo::no_newline,
+                           static_cast<double>( price_preapoc ) / 100 );
+    }
+    if( parts->test( iteminfo_parts::BASE_BARTER ) ) {
+        const std::string space = "  ";
+        info.emplace_back( "BASE", space + _( "Barter value: " ), _( "$<num>" ),
+                           iteminfo::is_decimal,
+                           static_cast<double>( price_postapoc ) / 100 );
+    }
+
+    // Recipes using this item as an ingredient
+    if( parts->test( iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES ) ) {
+        // with the inventory display allowing you to select items, showing the things you could make with contained items could be confusing.
+        const itype_id &tid = typeId();
+        const temp_crafting_inventory &crafting_inv = player_character.crafting_inventory();
+        const recipe_subset &available_recipe_subset = player_character.get_group_available_recipes();
+        const std::set<const recipe *> &item_recipes = available_recipe_subset.of_component( tid );
+
+        insert_separation_line( info );
+        if( item_recipes.empty() ) {
+            info.emplace_back( "DESCRIPTION", _( "You know of nothing you could craft with it." ) );
+        } else {
+            std::vector<std::string> crafts;
+            scoped_provider_quality_cache qualities( get_player_character().crafting_inventory() );
+            crafts.reserve( item_recipes.size() );
+            for( const recipe *r : item_recipes ) {
+                const bool can_make = can_craft_recipe( r, crafting_inv );
+                // Endarken recipes that can't be crafted with the survivor's inventory
+                const std::string name = r->result_name( /* decorated = */ true );
+                crafts.emplace_back( can_make ? name : string_format( "<dark>%s</dark>", name ) );
+            }
+            const std::string recipes = enumerate_lcsorted_with_limit( crafts, 15 );
+            info.emplace_back( " DESCRIPTION", string_format( _( "You could use it to craft: %s" ), recipes ) );
+        }
+    }
+
+    if( is_armor() ) {
+        const ret_val<void> can_wear = player_character.can_wear( *this, true );
+        if( !can_wear.success() ) {
+            insert_separation_line( info );
+            // can_wear returns a translated string
+            info.emplace_back( "DESCRIPTION", string_format( "<bad>%s</bad>", can_wear.str() ) );
+        }
+    }
+
+    // Vehicle parts or appliances using this item as a component
+    if( parts->test( iteminfo_parts::DESCRIPTION_VEHICLE_PARTS ) ) {
+        const itype_id tid = typeId();
+        std::vector<vpart_info> vparts;
+
+        for( const vpart_info &vpi : vehicles::parts::get_all() ) {
+            if( vpi.base_item == tid ) {
+                vparts.push_back( vpi );
+            }
+        }
+
+        const auto print_parts = [&info, &player_character](
+                                     const std::vector<vpart_info> &vparts,
+                                     std::string_view install_where,
+                                     const std::function<bool( const vpart_info & )> &predicate
+        ) {
+            std::vector<std::string> result_parts;
+            for( const vpart_info &vp : vparts ) {
+                const bool is_duplicate = std::any_of( result_parts.begin(), result_parts.end(),
+                [name = vp.name()]( const std::string & r ) {
+                    return r == name;
+                } );
+
+                if( is_duplicate || !predicate( vp ) ) {
+                    continue; // skip part variants, they have same part names
+                }
+
+                const bool can_install = player_character.meets_skill_requirements( vp.install_skills );
+                const std::string name = vp.name();
+
+                // Endarken parts that can't be installed with the character's skills
+                result_parts.emplace_back( can_install ? name : string_format( "<dark>%s</dark>", name ) );
+            }
+
+            if( result_parts.empty() ) {
+                return;
+            }
+
+            const std::string installable_parts = enumerate_lcsorted_with_limit( result_parts, 15 );
+
+            insert_separation_line( info );
+            info.emplace_back( " DESCRIPTION", string_format( install_where, installable_parts ) );
+        };
+
+        print_parts( vparts, _( "You could install it in a vehicle: %s" ),
+        []( const vpart_info & vp ) {
+            return !vp.has_flag( vpart_bitflags::VPFLAG_APPLIANCE ) &&
+                   !vp.has_flag( "NO_INSTALL_HIDDEN" ) &&
+                   !vp.has_flag( "NO_INSTALL_PLAYER" );
+        } );
+
+        print_parts( vparts, _( "You could install it as an appliance: %s" ),
+        []( const vpart_info & vp ) {
+            return vp.has_flag( vpart_bitflags::VPFLAG_APPLIANCE );
+        } );
+    }
+}
+
