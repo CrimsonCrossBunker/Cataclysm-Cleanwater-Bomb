@@ -715,7 +715,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2216
+          "line": 591
         },
         "direct_roots": [
           "ComputerAccessContext",
@@ -728,7 +728,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/lua_platform_runtime_hooks.cpp",
-          "line": 2155
+          "line": 28
         },
         "direct_roots": []
       },
@@ -943,7 +943,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/lua_platform_content_worldgen.cpp",
-          "line": 2432
+          "line": 444
         },
         "direct_roots": [
           "CityDefinition",
@@ -975,7 +975,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/lua_platform_world_content.cpp",
-          "line": 1843
+          "line": 18
         },
         "direct_roots": [
           "FactionDefinition",
@@ -1180,7 +1180,7 @@
         "callee": "platform_v1.content_transaction.install_lua_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2219
+          "line": 594
         },
         "surfaces": [
           "platform_v1"
@@ -1191,7 +1191,7 @@
         "callee": "platform_v1.install_runtime_callback_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2257
+          "line": 632
         },
         "surfaces": [
           "platform_v1"
@@ -1202,7 +1202,7 @@
         "callee": "platform_v1.install_runtime_dialogue_presentation_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2255
+          "line": 630
         },
         "surfaces": [
           "platform_v1"
@@ -1213,7 +1213,7 @@
         "callee": "platform_v1.install_runtime_state_task_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2259
+          "line": 634
         },
         "surfaces": [
           "platform_v1"
@@ -1290,7 +1290,7 @@
         "callee": "shared.install_value_type_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2547
+          "line": 695
         },
         "surfaces": [
           "platform_v1"
@@ -1301,7 +1301,7 @@
         "callee": "shared.install_game_handle_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2550
+          "line": 698
         },
         "surfaces": [
           "platform_v1"
@@ -1312,7 +1312,7 @@
         "callee": "shared.install_mission_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3133
+          "line": 734
         },
         "surfaces": [
           "platform_v1"
@@ -1323,7 +1323,7 @@
         "callee": "shared.install_horde_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3135
+          "line": 736
         },
         "surfaces": [
           "platform_v1"
@@ -1334,7 +1334,7 @@
         "callee": "shared.install_script_mapgen_context_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2220
+          "line": 595
         },
         "surfaces": [
           "platform_v1"
@@ -1345,7 +1345,7 @@
         "callee": "shared.install_mapgen_service_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 2539
+          "line": 693
         },
         "surfaces": [
           "platform_v1"
@@ -1356,7 +1356,7 @@
         "callee": "shared.install_trade_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3129
+          "line": 730
         },
         "surfaces": [
           "platform_v1"
@@ -1367,7 +1367,7 @@
         "callee": "shared.install_zone_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3199
+          "line": 744
         },
         "surfaces": [
           "platform_v1"
@@ -1378,7 +1378,7 @@
         "callee": "shared.install_camp_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3232
+          "line": 751
         },
         "surfaces": [
           "platform_v1"
@@ -1389,7 +1389,7 @@
         "callee": "shared.install_overmap_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3368
+          "line": 760
         },
         "surfaces": [
           "platform_v1"
@@ -1400,7 +1400,7 @@
         "callee": "shared.install_map_api",
         "source": {
           "path": "src/lua_platform_runtime_services.cpp",
-          "line": 3139
+          "line": 740
         },
         "surfaces": [
           "platform_v1"
@@ -4620,7 +4620,7 @@
       "registration_name": "CityDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2630,
+        "line": 642,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -4662,7 +4662,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2633
+                "line": 645
               }
             ]
           },
@@ -4679,7 +4679,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2632
+                "line": 644
               }
             ]
           },
@@ -4696,7 +4696,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2634
+                "line": 646
               }
             ]
           },
@@ -4713,7 +4713,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1686
+                "line": 298
               }
             ]
           },
@@ -4730,7 +4730,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1687
+                "line": 299
               }
             ]
           },
@@ -4747,7 +4747,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2635
+                "line": 647
               }
             ]
           },
@@ -4765,7 +4765,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2641
+                "line": 653
               }
             ]
           },
@@ -4783,7 +4783,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2637
+                "line": 649
               }
             ]
           },
@@ -4800,7 +4800,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2636
+                "line": 648
               }
             ]
           }
@@ -5077,7 +5077,7 @@
       "registration_name": "ComputerAccessContext",
       "registration": {
         "path": "src/lua_platform_runtime_services.cpp",
-        "line": 2237,
+        "line": 612,
         "installer": "platform_v1.install_runtime_api",
         "namespace": "ccb"
       },
@@ -5115,7 +5115,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2242
+                "line": 617
               }
             ]
           },
@@ -5133,7 +5133,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2246
+                "line": 621
               }
             ]
           },
@@ -5150,7 +5150,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2250
+                "line": 625
               }
             ]
           },
@@ -5167,7 +5167,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2252
+                "line": 627
               }
             ]
           },
@@ -5184,7 +5184,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2239
+                "line": 614
               }
             ]
           },
@@ -5202,7 +5202,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2248
+                "line": 623
               }
             ]
           },
@@ -5220,7 +5220,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2240
+                "line": 615
               }
             ]
           },
@@ -5237,7 +5237,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2251
+                "line": 626
               }
             ]
           },
@@ -5254,7 +5254,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2254
+                "line": 629
               }
             ]
           },
@@ -5272,7 +5272,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2244
+                "line": 619
               }
             ]
           },
@@ -5289,7 +5289,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2253
+                "line": 628
               }
             ]
           }
@@ -6043,7 +6043,7 @@
       "registration_name": "DimensionDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2606,
+        "line": 618,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -6085,7 +6085,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2608
+                "line": 620
               }
             ]
           },
@@ -6102,7 +6102,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1491
+                "line": 245
               }
             ]
           },
@@ -6119,7 +6119,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1492
+                "line": 246
               }
             ]
           },
@@ -6136,7 +6136,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2609
+                "line": 621
               }
             ]
           }
@@ -6150,7 +6150,7 @@
       "registration_name": "DimensionRegionLayoutDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2601,
+        "line": 613,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -6192,7 +6192,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2604
+                "line": 616
               }
             ]
           },
@@ -6209,7 +6209,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2603
+                "line": 615
               }
             ]
           },
@@ -6226,7 +6226,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1507
+                "line": 253
               }
             ]
           },
@@ -6243,7 +6243,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1508
+                "line": 254
               }
             ]
           },
@@ -6260,7 +6260,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2605
+                "line": 617
               }
             ]
           }
@@ -8066,7 +8066,7 @@
       "registration_name": "FactionDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1854,
+        "line": 29,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -8105,7 +8105,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1855
+                "line": 30
               }
             ]
           }
@@ -8119,7 +8119,7 @@
       "registration_name": "FactionMissionDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2645,
+        "line": 657,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -8161,7 +8161,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2654
+                "line": 666
               }
             ]
           },
@@ -8178,7 +8178,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2662
+                "line": 674
               }
             ]
           },
@@ -8195,7 +8195,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2659
+                "line": 671
               }
             ]
           },
@@ -8212,7 +8212,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2649
+                "line": 661
               }
             ]
           },
@@ -8229,7 +8229,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2650
+                "line": 662
               }
             ]
           },
@@ -8246,7 +8246,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2652
+                "line": 664
               }
             ]
           },
@@ -8263,7 +8263,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2661
+                "line": 673
               }
             ]
           },
@@ -8280,7 +8280,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2663
+                "line": 675
               }
             ]
           },
@@ -8297,7 +8297,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2664
+                "line": 676
               }
             ]
           },
@@ -8314,7 +8314,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2647
+                "line": 659
               }
             ]
           },
@@ -8331,7 +8331,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2657
+                "line": 669
               }
             ]
           },
@@ -8348,7 +8348,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2660
+                "line": 672
               }
             ]
           },
@@ -8365,7 +8365,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2658
+                "line": 670
               }
             ]
           },
@@ -8382,7 +8382,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2648
+                "line": 660
               }
             ]
           },
@@ -8399,7 +8399,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1785
+                "line": 315
               }
             ]
           },
@@ -8416,7 +8416,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1786
+                "line": 316
               }
             ]
           },
@@ -8433,7 +8433,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2656
+                "line": 668
               }
             ]
           },
@@ -8450,7 +8450,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2653
+                "line": 665
               }
             ]
           },
@@ -8467,7 +8467,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2651
+                "line": 663
               }
             ]
           },
@@ -8484,7 +8484,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2655
+                "line": 667
               }
             ]
           }
@@ -9042,7 +9042,7 @@
       "registration_name": "ForestBiomeComponentDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2623,
+        "line": 635,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -9084,7 +9084,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2629
+                "line": 641
               }
             ]
           },
@@ -9101,7 +9101,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2626
+                "line": 638
               }
             ]
           },
@@ -9118,7 +9118,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2625
+                "line": 637
               }
             ]
           },
@@ -9135,7 +9135,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1635
+                "line": 286
               }
             ]
           },
@@ -9152,7 +9152,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1636
+                "line": 287
               }
             ]
           },
@@ -9169,7 +9169,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2627
+                "line": 639
               }
             ]
           },
@@ -9186,7 +9186,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2628
+                "line": 640
               }
             ]
           }
@@ -9200,7 +9200,7 @@
       "registration_name": "ForestBiomeMapgenDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2685,
+        "line": 697,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -9242,7 +9242,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2696
+                "line": 708
               }
             ]
           },
@@ -9259,7 +9259,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2701
+                "line": 713
               }
             ]
           },
@@ -9276,7 +9276,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2693
+                "line": 705
               }
             ]
           },
@@ -9293,7 +9293,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2705
+                "line": 717
               }
             ]
           },
@@ -9310,7 +9310,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2695
+                "line": 707
               }
             ]
           },
@@ -9327,7 +9327,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2697
+                "line": 709
               }
             ]
           },
@@ -9345,7 +9345,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2698
+                "line": 710
               }
             ]
           },
@@ -9362,7 +9362,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2687
+                "line": 699
               }
             ]
           },
@@ -9379,7 +9379,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2689
+                "line": 701
               }
             ]
           },
@@ -9396,7 +9396,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2690
+                "line": 702
               }
             ]
           },
@@ -9413,7 +9413,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2691
+                "line": 703
               }
             ]
           },
@@ -9430,7 +9430,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2104
+                "line": 368
               }
             ]
           },
@@ -9447,7 +9447,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2105
+                "line": 369
               }
             ]
           },
@@ -9464,7 +9464,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2688
+                "line": 700
               }
             ]
           },
@@ -9481,7 +9481,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2692
+                "line": 704
               }
             ]
           },
@@ -9499,7 +9499,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2702
+                "line": 714
               }
             ]
           },
@@ -9516,7 +9516,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2694
+                "line": 706
               }
             ]
           }
@@ -12603,7 +12603,7 @@
       "registration_name": "ItemUseContext",
       "registration": {
         "path": "src/lua_platform_runtime_services.cpp",
-        "line": 2222,
+        "line": 597,
         "installer": "platform_v1.install_runtime_api",
         "namespace": "ccb"
       },
@@ -12647,7 +12647,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2230
+                "line": 605
               }
             ]
           },
@@ -12665,7 +12665,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2235
+                "line": 610
               }
             ]
           },
@@ -12682,7 +12682,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2234
+                "line": 609
               }
             ]
           },
@@ -12699,7 +12699,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2226
+                "line": 601
               }
             ]
           },
@@ -12716,7 +12716,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2231
+                "line": 606
               }
             ]
           },
@@ -12733,7 +12733,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2229
+                "line": 604
               }
             ]
           },
@@ -12750,7 +12750,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2233
+                "line": 608
               }
             ]
           },
@@ -12767,7 +12767,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2224
+                "line": 599
               }
             ]
           },
@@ -12784,7 +12784,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 368
+                "line": 101
               }
             ]
           },
@@ -12801,7 +12801,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 362
+                "line": 95
               }
             ]
           },
@@ -12818,7 +12818,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 358
+                "line": 91
               }
             ]
           },
@@ -12835,7 +12835,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 357
+                "line": 90
               }
             ]
           },
@@ -12852,7 +12852,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 366
+                "line": 99
               }
             ]
           },
@@ -12869,7 +12869,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 360
+                "line": 93
               }
             ]
           },
@@ -12886,7 +12886,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 359
+                "line": 92
               }
             ]
           },
@@ -12903,7 +12903,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 370
+                "line": 103
               }
             ]
           },
@@ -12920,7 +12920,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 364
+                "line": 97
               }
             ]
           },
@@ -12937,7 +12937,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 367
+                "line": 100
               }
             ]
           },
@@ -12954,7 +12954,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2228
+                "line": 603
               }
             ]
           },
@@ -12971,7 +12971,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2232
+                "line": 607
               }
             ]
           },
@@ -12988,7 +12988,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2225
+                "line": 600
               }
             ]
           },
@@ -13005,7 +13005,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_runtime_services.cpp",
-                "line": 2227
+                "line": 602
               }
             ]
           }
@@ -18013,7 +18013,7 @@
       "registration_name": "NpcClassDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1856,
+        "line": 31,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18052,7 +18052,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1857
+                "line": 32
               }
             ]
           }
@@ -18066,7 +18066,7 @@
       "registration_name": "NpcDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1858,
+        "line": 33,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18105,7 +18105,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1859
+                "line": 34
               }
             ]
           }
@@ -18184,7 +18184,7 @@
       "registration_name": "OmtPlaceholderDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2610,
+        "line": 622,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18226,7 +18226,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2613
+                "line": 625
               }
             ]
           },
@@ -18243,7 +18243,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2612
+                "line": 624
               }
             ]
           },
@@ -18260,7 +18260,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1538
+                "line": 263
               }
             ]
           },
@@ -18277,7 +18277,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1539
+                "line": 264
               }
             ]
           }
@@ -18291,7 +18291,7 @@
       "registration_name": "OptionSliderDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2593,
+        "line": 605,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18333,7 +18333,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2597
+                "line": 609
               }
             ]
           },
@@ -18350,7 +18350,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2598
+                "line": 610
               }
             ]
           },
@@ -18367,7 +18367,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2595
+                "line": 607
               }
             ]
           },
@@ -18384,7 +18384,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2600
+                "line": 612
               }
             ]
           },
@@ -18401,7 +18401,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2599
+                "line": 611
               }
             ]
           },
@@ -18418,7 +18418,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2596
+                "line": 608
               }
             ]
           },
@@ -18435,7 +18435,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1427
+                "line": 233
               }
             ]
           },
@@ -18452,7 +18452,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1428
+                "line": 234
               }
             ]
           }
@@ -18891,7 +18891,7 @@
       "registration_name": "OvermapSpecialDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1862,
+        "line": 37,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18930,7 +18930,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1863
+                "line": 38
               }
             ]
           }
@@ -18944,7 +18944,7 @@
       "registration_name": "OvermapTerrainDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1860,
+        "line": 35,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18983,7 +18983,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1861
+                "line": 36
               }
             ]
           }
@@ -22636,7 +22636,7 @@
       "registration_name": "RegionSettingsCityDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2665,
+        "line": 677,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -22678,7 +22678,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2677
+                "line": 689
               }
             ]
           },
@@ -22695,7 +22695,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2683
+                "line": 695
               }
             ]
           },
@@ -22712,7 +22712,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2680
+                "line": 692
               }
             ]
           },
@@ -22729,7 +22729,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2669
+                "line": 681
               }
             ]
           },
@@ -22746,7 +22746,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2670
+                "line": 682
               }
             ]
           },
@@ -22763,7 +22763,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2676
+                "line": 688
               }
             ]
           },
@@ -22780,7 +22780,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2678
+                "line": 690
               }
             ]
           },
@@ -22797,7 +22797,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2667
+                "line": 679
               }
             ]
           },
@@ -22814,7 +22814,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2668
+                "line": 680
               }
             ]
           },
@@ -22831,7 +22831,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2675
+                "line": 687
               }
             ]
           },
@@ -22848,7 +22848,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1940
+                "line": 346
               }
             ]
           },
@@ -22865,7 +22865,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1941
+                "line": 347
               }
             ]
           },
@@ -22882,7 +22882,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2682
+                "line": 694
               }
             ]
           },
@@ -22899,7 +22899,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2673
+                "line": 685
               }
             ]
           },
@@ -22916,7 +22916,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2674
+                "line": 686
               }
             ]
           },
@@ -22933,7 +22933,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2684
+                "line": 696
               }
             ]
           },
@@ -22950,7 +22950,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2679
+                "line": 691
               }
             ]
           },
@@ -22967,7 +22967,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2671
+                "line": 683
               }
             ]
           },
@@ -22984,7 +22984,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2672
+                "line": 684
               }
             ]
           },
@@ -23001,7 +23001,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2681
+                "line": 693
               }
             ]
           }
@@ -23015,7 +23015,7 @@
       "registration_name": "RegionSettingsDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2556,
+        "line": 568,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -23057,7 +23057,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2564
+                "line": 576
               }
             ]
           },
@@ -23074,7 +23074,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2560
+                "line": 572
               }
             ]
           },
@@ -23091,7 +23091,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2559
+                "line": 571
               }
             ]
           },
@@ -23108,7 +23108,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2562
+                "line": 574
               }
             ]
           },
@@ -23125,7 +23125,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2563
+                "line": 575
               }
             ]
           },
@@ -23142,7 +23142,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2565
+                "line": 577
               }
             ]
           },
@@ -23159,7 +23159,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2566
+                "line": 578
               }
             ]
           },
@@ -23176,7 +23176,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2568
+                "line": 580
               }
             ]
           },
@@ -23193,7 +23193,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2561
+                "line": 573
               }
             ]
           },
@@ -23210,7 +23210,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2572
+                "line": 584
               }
             ]
           },
@@ -23227,7 +23227,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2558
+                "line": 570
               }
             ]
           },
@@ -23244,7 +23244,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2582
+                "line": 594
               }
             ]
           },
@@ -23261,7 +23261,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2580
+                "line": 592
               }
             ]
           },
@@ -23278,7 +23278,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2570
+                "line": 582
               }
             ]
           },
@@ -23295,7 +23295,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2574
+                "line": 586
               }
             ]
           },
@@ -23312,7 +23312,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2591
+                "line": 603
               }
             ]
           },
@@ -23329,7 +23329,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1201
+                "line": 195
               }
             ]
           },
@@ -23346,7 +23346,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1202
+                "line": 196
               }
             ]
           },
@@ -23363,7 +23363,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2590
+                "line": 602
               }
             ]
           },
@@ -23380,7 +23380,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2571
+                "line": 583
               }
             ]
           },
@@ -23397,7 +23397,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2586
+                "line": 598
               }
             ]
           },
@@ -23414,7 +23414,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2587
+                "line": 599
               }
             ]
           },
@@ -23431,7 +23431,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2585
+                "line": 597
               }
             ]
           },
@@ -23448,7 +23448,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2589
+                "line": 601
               }
             ]
           },
@@ -23465,7 +23465,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2584
+                "line": 596
               }
             ]
           },
@@ -23482,7 +23482,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2579
+                "line": 591
               }
             ]
           },
@@ -23499,7 +23499,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2573
+                "line": 585
               }
             ]
           },
@@ -23516,7 +23516,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2569
+                "line": 581
               }
             ]
           },
@@ -23533,7 +23533,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2577
+                "line": 589
               }
             ]
           },
@@ -23550,7 +23550,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2578
+                "line": 590
               }
             ]
           },
@@ -23567,7 +23567,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2575
+                "line": 587
               }
             ]
           },
@@ -23584,7 +23584,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2576
+                "line": 588
               }
             ]
           },
@@ -23601,7 +23601,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2592
+                "line": 604
               }
             ]
           },
@@ -23618,7 +23618,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2567
+                "line": 579
               }
             ]
           }
@@ -23632,7 +23632,7 @@
       "registration_name": "RegionSettingsForestDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2466,
+        "line": 478,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -23674,7 +23674,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2481
+                "line": 493
               }
             ]
           },
@@ -23691,7 +23691,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2480
+                "line": 492
               }
             ]
           },
@@ -23708,7 +23708,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2468
+                "line": 480
               }
             ]
           },
@@ -23725,7 +23725,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 630
+                "line": 84
               }
             ]
           },
@@ -23742,7 +23742,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 631
+                "line": 85
               }
             ]
           },
@@ -23759,7 +23759,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2469
+                "line": 481
               }
             ]
           },
@@ -23776,7 +23776,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2470
+                "line": 482
               }
             ]
           },
@@ -23793,7 +23793,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2472
+                "line": 484
               }
             ]
           },
@@ -23810,7 +23810,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2474
+                "line": 486
               }
             ]
           },
@@ -23827,7 +23827,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2478
+                "line": 490
               }
             ]
           },
@@ -23844,7 +23844,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2476
+                "line": 488
               }
             ]
           }
@@ -23858,7 +23858,7 @@
       "registration_name": "RegionSettingsForestMapgenDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2493,
+        "line": 505,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -23900,7 +23900,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2496
+                "line": 508
               }
             ]
           },
@@ -23917,7 +23917,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2497
+                "line": 509
               }
             ]
           },
@@ -23934,7 +23934,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2495
+                "line": 507
               }
             ]
           },
@@ -23951,7 +23951,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 785
+                "line": 114
               }
             ]
           },
@@ -23968,7 +23968,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 786
+                "line": 115
               }
             ]
           }
@@ -23982,7 +23982,7 @@
       "registration_name": "RegionSettingsForestTrailDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2509,
+        "line": 521,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -24024,7 +24024,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2523
+                "line": 535
               }
             ]
           },
@@ -24041,7 +24041,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2513
+                "line": 525
               }
             ]
           },
@@ -24058,7 +24058,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2512
+                "line": 524
               }
             ]
           },
@@ -24075,7 +24075,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2511
+                "line": 523
               }
             ]
           },
@@ -24092,7 +24092,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2514
+                "line": 526
               }
             ]
           },
@@ -24109,7 +24109,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 935
+                "line": 144
               }
             ]
           },
@@ -24126,7 +24126,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 936
+                "line": 145
               }
             ]
           },
@@ -24143,7 +24143,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2516
+                "line": 528
               }
             ]
           },
@@ -24160,7 +24160,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2515
+                "line": 527
               }
             ]
           },
@@ -24177,7 +24177,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2517
+                "line": 529
               }
             ]
           },
@@ -24194,7 +24194,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2522
+                "line": 534
               }
             ]
           },
@@ -24211,7 +24211,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2519
+                "line": 531
               }
             ]
           },
@@ -24228,7 +24228,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2520
+                "line": 532
               }
             ]
           }
@@ -24242,7 +24242,7 @@
       "registration_name": "RegionSettingsHighwayDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2524,
+        "line": 536,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -24284,7 +24284,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2553
+                "line": 565
               }
             ]
           },
@@ -24301,7 +24301,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2540
+                "line": 552
               }
             ]
           },
@@ -24318,7 +24318,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2541
+                "line": 553
               }
             ]
           },
@@ -24335,7 +24335,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2545
+                "line": 557
               }
             ]
           },
@@ -24352,7 +24352,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2548
+                "line": 560
               }
             ]
           },
@@ -24369,7 +24369,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2543
+                "line": 555
               }
             ]
           },
@@ -24386,7 +24386,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2550
+                "line": 562
               }
             ]
           },
@@ -24403,7 +24403,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2546
+                "line": 558
               }
             ]
           },
@@ -24420,7 +24420,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2551
+                "line": 563
               }
             ]
           },
@@ -24437,7 +24437,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2526
+                "line": 538
               }
             ]
           },
@@ -24454,7 +24454,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2555
+                "line": 567
               }
             ]
           },
@@ -24471,7 +24471,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1037
+                "line": 162
               }
             ]
           },
@@ -24488,7 +24488,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1038
+                "line": 163
               }
             ]
           },
@@ -24505,7 +24505,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2529
+                "line": 541
               }
             ]
           },
@@ -24522,7 +24522,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2530
+                "line": 542
               }
             ]
           },
@@ -24539,7 +24539,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2554
+                "line": 566
               }
             ]
           },
@@ -24556,7 +24556,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2536
+                "line": 548
               }
             ]
           },
@@ -24573,7 +24573,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2537
+                "line": 549
               }
             ]
           },
@@ -24590,7 +24590,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2532
+                "line": 544
               }
             ]
           },
@@ -24607,7 +24607,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2539
+                "line": 551
               }
             ]
           },
@@ -24624,7 +24624,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2533
+                "line": 545
               }
             ]
           },
@@ -24641,7 +24641,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2534
+                "line": 546
               }
             ]
           },
@@ -24658,7 +24658,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2528
+                "line": 540
               }
             ]
           },
@@ -24675,7 +24675,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2552
+                "line": 564
               }
             ]
           },
@@ -24692,7 +24692,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2527
+                "line": 539
               }
             ]
           }
@@ -24706,7 +24706,7 @@
       "registration_name": "RegionSettingsLakeDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2442,
+        "line": 454,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -24748,7 +24748,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2452
+                "line": 464
               }
             ]
           },
@@ -24765,7 +24765,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2444
+                "line": 456
               }
             ]
           },
@@ -24782,7 +24782,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2451
+                "line": 463
               }
             ]
           },
@@ -24799,7 +24799,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2448
+                "line": 460
               }
             ]
           },
@@ -24816,7 +24816,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2447
+                "line": 459
               }
             ]
           },
@@ -24833,7 +24833,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2446
+                "line": 458
               }
             ]
           },
@@ -24850,7 +24850,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 395
+                "line": 45
               }
             ]
           },
@@ -24867,7 +24867,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 396
+                "line": 46
               }
             ]
           },
@@ -24884,7 +24884,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2445
+                "line": 457
               }
             ]
           },
@@ -24901,7 +24901,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2454
+                "line": 466
               }
             ]
           },
@@ -24918,7 +24918,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2453
+                "line": 465
               }
             ]
           },
@@ -24935,7 +24935,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2450
+                "line": 462
               }
             ]
           },
@@ -24952,7 +24952,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2449
+                "line": 461
               }
             ]
           }
@@ -24966,7 +24966,7 @@
       "registration_name": "RegionSettingsMapExtrasDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2498,
+        "line": 510,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -25008,7 +25008,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2501
+                "line": 513
               }
             ]
           },
@@ -25025,7 +25025,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2502
+                "line": 514
               }
             ]
           },
@@ -25042,7 +25042,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2500
+                "line": 512
               }
             ]
           },
@@ -25059,7 +25059,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 832
+                "line": 124
               }
             ]
           },
@@ -25076,7 +25076,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 833
+                "line": 125
               }
             ]
           }
@@ -25090,7 +25090,7 @@
       "registration_name": "RegionSettingsOceanDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2455,
+        "line": 467,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -25132,7 +25132,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2457
+                "line": 469
               }
             ]
           },
@@ -25149,7 +25149,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 532
+                "line": 68
               }
             ]
           },
@@ -25166,7 +25166,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 533
+                "line": 69
               }
             ]
           },
@@ -25183,7 +25183,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2458
+                "line": 470
               }
             ]
           },
@@ -25200,7 +25200,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2460
+                "line": 472
               }
             ]
           },
@@ -25217,7 +25217,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2459
+                "line": 471
               }
             ]
           },
@@ -25234,7 +25234,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2462
+                "line": 474
               }
             ]
           },
@@ -25251,7 +25251,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2461
+                "line": 473
               }
             ]
           },
@@ -25268,7 +25268,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2464
+                "line": 476
               }
             ]
           },
@@ -25285,7 +25285,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2463
+                "line": 475
               }
             ]
           },
@@ -25302,7 +25302,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2465
+                "line": 477
               }
             ]
           }
@@ -25316,7 +25316,7 @@
       "registration_name": "RegionSettingsRavineDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2435,
+        "line": 447,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -25358,7 +25358,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2437
+                "line": 449
               }
             ]
           },
@@ -25375,7 +25375,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 340
+                "line": 33
               }
             ]
           },
@@ -25392,7 +25392,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 341
+                "line": 34
               }
             ]
           },
@@ -25409,7 +25409,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2438
+                "line": 450
               }
             ]
           },
@@ -25426,7 +25426,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2441
+                "line": 453
               }
             ]
           },
@@ -25443,7 +25443,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2439
+                "line": 451
               }
             ]
           },
@@ -25460,7 +25460,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2440
+                "line": 452
               }
             ]
           }
@@ -25474,7 +25474,7 @@
       "registration_name": "RegionSettingsRiverDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2483,
+        "line": 495,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -25516,7 +25516,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2485
+                "line": 497
               }
             ]
           },
@@ -25533,7 +25533,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 723
+                "line": 101
               }
             ]
           },
@@ -25550,7 +25550,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 724
+                "line": 102
               }
             ]
           },
@@ -25567,7 +25567,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2488
+                "line": 500
               }
             ]
           },
@@ -25584,7 +25584,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2489
+                "line": 501
               }
             ]
           },
@@ -25601,7 +25601,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2491
+                "line": 503
               }
             ]
           },
@@ -25618,7 +25618,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2487
+                "line": 499
               }
             ]
           },
@@ -25635,7 +25635,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2486
+                "line": 498
               }
             ]
           }
@@ -25649,7 +25649,7 @@
       "registration_name": "RegionSettingsTerrainFurnitureDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2503,
+        "line": 515,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -25691,7 +25691,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2505
+                "line": 517
               }
             ]
           },
@@ -25708,7 +25708,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 878
+                "line": 134
               }
             ]
           },
@@ -25725,7 +25725,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 879
+                "line": 135
               }
             ]
           },
@@ -25742,7 +25742,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2508
+                "line": 520
               }
             ]
           },
@@ -25759,7 +25759,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2506
+                "line": 518
               }
             ]
           }
@@ -25773,7 +25773,7 @@
       "registration_name": "RegionTerrainFurnitureDefinition",
       "registration": {
         "path": "src/lua_platform_content_worldgen.cpp",
-        "line": 2614,
+        "line": 626,
         "installer": "platform_v1.worldgen_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -25815,7 +25815,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2618
+                "line": 630
               }
             ]
           },
@@ -25832,7 +25832,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2616
+                "line": 628
               }
             ]
           },
@@ -25849,7 +25849,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1575
+                "line": 272
               }
             ]
           },
@@ -25866,7 +25866,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 1576
+                "line": 273
               }
             ]
           },
@@ -25883,7 +25883,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2621
+                "line": 633
               }
             ]
           },
@@ -25900,7 +25900,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2619
+                "line": 631
               }
             ]
           },
@@ -25917,7 +25917,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2622
+                "line": 634
               }
             ]
           },
@@ -25934,7 +25934,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2620
+                "line": 632
               }
             ]
           },
@@ -25951,7 +25951,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_worldgen.cpp",
-                "line": 2617
+                "line": 629
               }
             ]
           }
@@ -32685,7 +32685,7 @@
       "registration_name": "VehicleDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1866,
+        "line": 41,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -32724,7 +32724,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1867
+                "line": 42
               }
             ]
           }
@@ -32933,7 +32933,7 @@
       "registration_name": "VehiclePartDefinition",
       "registration": {
         "path": "src/lua_platform_world_content.cpp",
-        "line": 1864,
+        "line": 39,
         "installer": "platform_v1.world_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -32972,7 +32972,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_world_content.cpp",
-                "line": 1865
+                "line": 40
               }
             ]
           }
