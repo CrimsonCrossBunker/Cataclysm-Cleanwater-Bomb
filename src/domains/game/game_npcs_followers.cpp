@@ -1,0 +1,651 @@
+#define MP_ENABLED
+#include "domains/game/game_internal.h"
+#include "game.h"
+
+#include <algorithm>
+#include <cmath>
+#include <list>
+#include <numeric>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "auto_pickup.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "basecamp.h"
+#include "butchery.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "clzones.h"
+#include "computer.h"
+#include "condition.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "creature_tracker.h"
+#include "cuboid_rectangle.h"
+#include "current_map.h"
+#include "damage.h"
+#include "debug.h"
+#include "debug_capture.h"
+#include "dialogue.h"
+#include "editmap.h"
+#include "enums.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "flexbuffer_json-inl.h"
+#include "gates.h"
+#include "iexamine.h"
+#include "inventory.h"
+#include "item.h"
+#include "kill_tracker.h"
+#include "item_activation.h"
+#include "item_category.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_search.h"
+#include "item_stack.h"
+#include "item_wakeup.h"
+#include "itype.h"
+#include "iuse.h"
+#include "iuse_actor.h"
+#include "json.h"
+#include "level_cache.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_loader.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_selector.h"
+#include "map_viewpoint.h"
+#include "mapbuffer.h"
+#include "messages.h"
+#include "mission.h"
+#include "mod_manager.h"
+#include "monexamine.h"
+#include "monster.h"
+#include "monstergenerator.h"
+#include "mp_inventory_activity.h"
+#include "mp_world_session.h"
+#include "mtype.h"
+#include "npc.h"
+#include "npc_lifetime.h"
+#include "npctrade.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "panels.h"
+#include "pathfinding.h"
+#include "pickup.h"
+#include "player_activity.h"
+#include "power_network.h"
+#include "profession.h"
+#include "recipe.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "scenario.h"
+#include "scent_map.h"
+#include "sounds.h"
+#include "start_location.h"
+#include "string_formatter.h"
+#include "string_input_popup.h"
+#include "surroundings_menu.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "tool_activity_target.h"
+#include "translations.h"
+#include "trap.h"
+#include "uistate.h"
+#include "veh_appliance.h"
+#include "veh_interact.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "vertical_movement.h"
+#include "viewer.h"
+#include "visitable.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "walking.h"
+#include "weakpoint.h"
+#include "weather.h"
+#include "zzip.h"
+#ifdef MP_ENABLED
+    #include "mp_gamestate.h"
+    #include "mp_melee.h"
+    #include "mp_unload.h"
+    #include "mp_equipment.h"
+#endif
+
+static const efftype_id effect_fake_common_cold( "fake_common_cold" );
+static const efftype_id effect_fake_flu( "fake_flu" );
+static const efftype_id effect_ridden( "ridden" );
+static const efftype_id effect_riding( "riding" );
+static const faction_id faction_no_faction( "no_faction" );
+static const faction_id faction_your_followers( "your_followers" );
+static const npc_class_id NC_DOCTOR( "NC_DOCTOR" );
+static const trait_id trait_NPC_STARTING_NPC( "NPC_STARTING_NPC" );
+static const trait_id trait_NPC_STATIC_NPC( "NPC_STATIC_NPC" );
+
+//Make any nearby overmap npcs active, and put them in the right location.
+void game::load_npcs()
+{
+    map &here = get_map();
+    activate_npcs( here, overmap_buffer.get_npcs_near_player( HALF_MAPSIZE - 1 ) );
+    npcs_dirty = false;
+}
+
+void game::load_npcs( map *here )
+{
+    const int radius = here->getmapsize() / 2;
+    const tripoint_abs_sm center = here->get_abs_sub() + point_rel_sm( radius, radius );
+    const swap_map context( *here );
+    activate_npcs( *here, overmap_buffer.get_npcs_near( center, radius ) );
+    if( here == &reality_bubble() ) {
+        npcs_dirty = false;
+    }
+}
+
+void game::unload_creatures_outside_resident_maps()
+{
+    map &primary = reality_bubble();
+    const cata_mp::world_session &session = multiplayer_session();
+    for( auto it = critter_tracker->active_npc.begin(); it != critter_tracker->active_npc.end(); ) {
+        npc &actor = **it;
+        if( actor.has_native_player_control() || session.loaded_map_at( primary, actor.pos_abs_sm() ) ) {
+            ++it;
+        } else {
+            actor.on_unload();
+            it = critter_tracker->active_npc.erase( it );
+        }
+    }
+    for( monster &actor : all_monsters() ) {
+        if( !session.loaded_map_at( primary, actor.pos_abs_sm() ) ) {
+            despawn_monster( actor );
+        }
+    }
+    critter_tracker->invalidate_reachability_cache();
+}
+
+void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &nearby )
+{
+    std::vector<shared_ptr_fast<npc>> just_added;
+    for( const auto &temp : nearby ) {
+        const tripoint_abs_sm sm_loc = temp->pos_abs_sm();
+        // Placement may find a nearby alternative. Only start it in a
+        // loaded submap of the view that activated this NPC.
+        if( !here.has_loaded_submap( sm_loc ) || temp->has_companion_mission() ) {
+            continue;
+        }
+        const character_id &id = temp->getID();
+        const auto found = std::find_if( critter_tracker->active_npc.begin(),
+                                         critter_tracker->active_npc.end(),
+        [id]( const shared_ptr_fast<npc> &n ) {
+            return n->getID() == id;
+        } );
+        if( found != critter_tracker->active_npc.end() || temp->is_active() ) {
+            continue;
+        }
+
+        add_msg_debug( debugmode::DF_NPC, "game::load_npcs: Spawning static NPC, %s %s",
+                       here.get_abs_sub().to_string_writable(), sm_loc.to_string_writable() );
+        temp->place_on_map( &here );
+        if( !here.has_loaded_submap( temp->pos_abs_sm() ) ) {
+            continue;
+        }
+        // In the rare case the npc was marked for death while
+        // it was on the overmap. Kill it.
+        if( temp->marked_for_death ) {
+            temp->die( &here, nullptr );
+        } else {
+            critter_tracker->active_npc.push_back( temp );
+            just_added.push_back( temp );
+        }
+    }
+
+    for( const auto &npc : just_added ) {
+        npc->on_load( &here );
+    }
+}
+
+void game::on_witness_theft( const item &target )
+{
+    on_witness_theft( target, get_player_character() );
+}
+
+void game::on_witness_theft( const item &target, Character &p )
+{
+    const map &here = get_map();
+    std::vector<npc *> witnesses;
+    for( npc &elem : g->all_npcs() ) {
+        if( rl_dist( elem.pos_bub(), p.pos_bub() ) < MAX_VIEW_DISTANCE &&
+            elem.sees( here, p ) &&
+            target.is_owned_by( elem ) ) {
+            witnesses.push_back( &elem );
+        }
+    }
+    for( npc *elem : witnesses ) {
+        elem->say( "<witnessed_thievery>", 7 );
+    }
+    if( !witnesses.empty() ) {
+        if( p.add_faction_warning( target.get_owner() ) ||
+            target.get_owner() == faction_no_faction ) {
+            for( npc *elem : witnesses ) {
+                elem->make_angry();
+            }
+        }
+    }
+}
+
+void game::unload_npcs()
+{
+    for( const auto &npc : critter_tracker->active_npc ) {
+        npc->on_unload();
+    }
+
+    critter_tracker->clear_npcs();
+}
+
+void game::remove_npc( character_id const &id )
+{
+    std::list<shared_ptr_fast<npc>> &active_npc = critter_tracker->active_npc;
+    auto const it = std::find_if( active_npc.begin(), active_npc.end(),
+    [id]( shared_ptr_fast<npc> const & n ) {
+        return n->getID() == id;
+    } );
+    if( it != active_npc.end() ) {
+        get_avatar().get_mon_visible().remove_npc( it->get() );
+        retire_npc_lifetime( **it );
+        active_npc.erase( it );
+    }
+}
+
+void game::reload_npcs()
+{
+    // TODO: Make it not invoke the "on_unload" command for the NPCs that will be loaded anyway
+    // and not invoke "on_load" for those NPCs that avoided unloading this way.
+    unload_npcs();
+    load_npcs();
+}
+
+const kill_statistics &game::get_kill_tracker() const
+{
+    return u.get_kill_statistics();
+}
+
+void game::create_starting_npcs()
+{
+    //We don't want more than one starting npc per starting location
+    const int radius = 1;
+    if( !overmap_buffer.get_npcs_near_player( radius ).empty() ) {
+        return; //There is already an NPC in this starting location
+    }
+
+    shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+    tmp->normalize();
+    tmp->randomize( one_in( 2 ) ? NC_DOCTOR : npc_class_id::NULL_ID() );
+    // hardcoded, consistent NPC position
+    // start_loc::place_player relies on this and must be updated if this is changed
+    tmp->spawn_at_precise( u.pos_abs() + point::north_west );
+    overmap_buffer.insert_npc( tmp );
+    tmp->form_opinion( u );
+    tmp->set_attitude( NPCATT_NULL );
+    //This sets the NPC mission. This NPC remains in the starting location.
+    tmp->mission = NPC_MISSION_SHELTER;
+    tmp->chatbin.first_topic = "TALK_SHELTER";
+    tmp->toggle_trait( trait_NPC_STARTING_NPC );
+    tmp->set_fac( faction_no_faction );
+    //One random starting NPC mission
+    tmp->add_new_mission( mission::reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
+            tmp->getID() ) );
+    cata::lua_platform::dispatch_native_npc_spawn( *tmp, "starting" );
+}
+npc *game::find_npc( character_id id )
+{
+    return overmap_buffer.find_npc( id ).get();
+}
+
+npc *game::find_npc_by_unique_id( const std::string &unique_id )
+{
+    return overmap_buffer.find_npc_by_unique_id( unique_id ).get();
+}
+
+void game::add_npc_follower( const character_id &id )
+{
+    u.follower_ids.insert( id );
+}
+
+void game::remove_npc_follower( const character_id &id )
+{
+    u.follower_ids.erase( id );
+}
+
+static void update_faction_api( npc *guy )
+{
+    if( guy->get_faction_ver() < 2 ) {
+        guy->set_fac( faction_your_followers );
+        guy->set_faction_ver( 2 );
+    }
+}
+
+void game::validate_linked_vehicles()
+{
+    map &here = get_map();
+
+    for( wrapped_vehicle &veh : here.get_vehicles() ) {
+        vehicle *v = veh.v;
+        if( v->tow_data.other_towing_point != tripoint_bub_ms::zero ) {
+            vehicle *other_v = veh_pointer_or_null( here.veh_at( v->tow_data.other_towing_point ) );
+            if( other_v ) {
+                // the other vehicle is towing us.
+                v->tow_data.set_towing( other_v, v );
+                v->tow_data.other_towing_point = tripoint_bub_ms::zero;
+            }
+        }
+    }
+}
+
+void game::validate_mounted_npcs()
+{
+    for( monster &m : all_monsters() ) {
+        if( m.has_effect( effect_ridden ) && m.mounted_player_id.is_valid() ) {
+            Character *mounted_pl = g->critter_by_id<Character>( m.mounted_player_id );
+            if( !mounted_pl ) {
+                // Target no longer valid.
+                m.mounted_player_id = character_id();
+                m.remove_effect( effect_ridden );
+                continue;
+            }
+            mounted_pl->mounted_creature = shared_from( m );
+            mounted_pl->setpos( m.pos_abs() );
+            mounted_pl->add_effect( effect_riding, 1_turns, true );
+            m.mounted_player = mounted_pl;
+        }
+    }
+}
+
+void game::validate_npc_followers()
+{
+    // Make sure visible followers are in the list.
+    const std::vector<npc *> visible_followers = get_npcs_if( [&]( const npc & guy ) {
+        return guy.is_player_ally();
+    } );
+    for( npc *guy : visible_followers ) {
+        update_faction_api( guy );
+        add_npc_follower( guy->getID() );
+    }
+    // Make sure overmapbuffered NPC followers are in the list.
+    for( const auto &temp_guy : overmap_buffer.get_npcs_near_player( 300 ) ) {
+        npc *guy = temp_guy.get();
+        if( guy->is_player_ally() ) {
+            update_faction_api( guy );
+            add_npc_follower( guy->getID() );
+        }
+    }
+    // Make sure that serialized player followers sync up with game list
+    for( const character_id &temp_id : u.follower_ids ) {
+        add_npc_follower( temp_id );
+    }
+}
+
+void game::validate_camps()
+{
+    map &here = get_map();
+
+    basecamp camp = here.hoist_submap_camp( u.pos_bub() );
+    if( camp.is_valid() ) {
+        overmap_buffer.add_camp( camp );
+        here.remove_submap_camp( u.pos_bub() );
+    } else if( camp.camp_omt_pos() != tripoint_abs_omt() ) {
+        std::string camp_name = _( "Faction Camp" );
+        camp.set_name( camp_name );
+        overmap_buffer.add_camp( camp );
+        here.remove_submap_camp( u.pos_bub() );
+    }
+}
+
+std::set<character_id> game::get_follower_list()
+{
+    return get_avatar().get_followers();
+}
+void game::reset_npc_dispositions()
+{
+    for( character_id elem : get_follower_list() ) {
+        shared_ptr_fast<npc> npc_to_get = overmap_buffer.find_npc( elem );
+        if( !npc_to_get )  {
+            continue;
+        }
+        npc *npc_to_add = npc_to_get.get();
+        npc_to_add->chatbin.clear_all();
+        npc_to_add->mission = NPC_MISSION_NULL;
+        npc_to_add->set_attitude( NPCATT_NULL );
+        npc_to_add->op_of_u = npc_opinion();
+        npc_to_add->set_fac( faction_no_faction );
+        npc_to_add->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC,
+                npc_to_add->pos_abs_omt(),
+                npc_to_add->getID() ) );
+
+    }
+
+}
+void game::disp_NPC_epilogues()
+{
+    // TODO: This search needs to be expanded to all NPCs
+    for( character_id elem : get_follower_list() ) {
+        shared_ptr_fast<npc> guy = overmap_buffer.find_npc( elem );
+        if( !guy ) {
+            continue;
+        }
+        const auto new_win = []() {
+            return catacurses::newwin( FULL_SCREEN_HEIGHT, FULL_SCREEN_WIDTH,
+                                       point( std::max( 0, ( TERMX - FULL_SCREEN_WIDTH ) / 2 ),
+                                              std::max( 0, ( TERMY - FULL_SCREEN_HEIGHT ) / 2 ) ) );
+        };
+        scrollable_text( new_win, guy->disp_name(), guy->get_epilogue() );
+    }
+}
+
+void game::display_faction_epilogues()
+{
+    for( const auto &elem : faction_manager_ptr->all() ) {
+        if( elem.second.known_by_u ) {
+            const std::vector<std::string> epilogue = elem.second.epilogue();
+            if( !epilogue.empty() ) {
+                const auto new_win = []() {
+                    return catacurses::newwin( FULL_SCREEN_HEIGHT, FULL_SCREEN_WIDTH,
+                                               point( std::max( 0, ( TERMX - FULL_SCREEN_WIDTH ) / 2 ),
+                                                      std::max( 0, ( TERMY - FULL_SCREEN_HEIGHT ) / 2 ) ) );
+                };
+                scrollable_text( new_win, elem.second.get_name(),
+                                 std::accumulate( epilogue.begin() + 1, epilogue.end(), epilogue.front(),
+                []( std::string lhs, const std::string & rhs ) -> std::string {
+                    return std::move( lhs ) + "\n" + rhs;
+                } ) );
+            }
+        }
+    }
+}
+bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &npc_class,
+                      std::string &unique_id,
+                      std::vector<trait_id> &traits, std::optional<time_duration> lifespan )
+{
+    if( !unique_id.empty() && g->unique_npc_exists( unique_id ) ) {
+        add_msg_debug( debugmode::DF_NPC, "NPC with unique id %s already exists.", unique_id );
+        return false;
+    }
+    shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+    tmp->normalize();
+    tmp->load_npc_template( npc_class );
+    tmp->spawn_at_precise( get_map().get_abs( p ) );
+    if( !get_creature_tracker().creature_at( p, true ) ) {
+        overmap_buffer.insert_npc( tmp );
+        for( const trait_id &new_trait : traits ) {
+            tmp->set_mutation( new_trait );
+        }
+        if( !unique_id.empty() ) {
+            tmp->set_unique_id( unique_id );
+        }
+        if( lifespan.has_value() ) {
+            tmp->set_summon_time( lifespan.value() );
+        }
+        load_npcs();
+        cata::lua_platform::dispatch_native_npc_spawn(
+            *tmp, "summon" );
+        return true;
+    } else {
+        return false;
+    }
+}
+namespace
+{
+faction *forbidden_local_faction( Character &who, bool public_goods )
+{
+    if( !get_option<bool>( "FACTION_TERRITORY_CHECKS" ) ) {
+        return nullptr;
+    }
+    const auto camp = overmap_buffer.find_camp( who.pos_abs_omt().xy() );
+    if( !camp ) {
+        return nullptr;
+    }
+    basecamp &base = **camp;
+    if( ( base.get_owner()->limited_area_claim && who.pos_abs_omt() != base.camp_omt_pos() ) ||
+        base.allowed_access_by( who, public_goods ) || base.get_owner()->likes_u < -10 ) {
+        return nullptr;
+    }
+    return g->faction_manager_ptr->get( base.get_owner() );
+}
+} // namespace
+
+std::string game::local_faction_action_warning( Character &who, bool public_goods ) const
+{
+    const faction *owner = forbidden_local_faction( who, public_goods );
+    return owner ? string_format(
+               _( "You're in the territory of %s, they probably won't appreciate your actions.  Continue anyway?" ),
+               owner->get_name() ) : std::string();
+}
+
+bool game::warn_character_maybe_anger_local_faction( Character &who, bool really_bad_offense,
+        bool public_goods, std::optional<bool> consent ) const
+{
+    faction *owner = forbidden_local_faction( who, public_goods );
+    if( !owner ) {
+        return true;
+    }
+    if( !( consent ? *consent : ccb::internal::game_split::character_confirm_yn_or_headless( who,
+            "game::warn_local_faction",
+            local_faction_action_warning( who, public_goods ) ) ) ) {
+        return false;
+    }
+    owner->likes_u -= really_bad_offense ? 20 : 5;
+    owner->trusts_u -= really_bad_offense ? 20 : 5;
+    owner->respects_u -= really_bad_offense ? 20 : 5;
+    return true;
+}
+
+bool game::warn_player_maybe_anger_local_faction( bool really_bad_offense,
+        bool asking_for_public_goods ) const
+{
+    return warn_character_maybe_anger_local_faction( get_player_character(), really_bad_offense,
+            asking_for_public_goods, std::nullopt );
+}
+void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
+{
+    if( !ignore_spawn_timers_and_rates && !calendar::once_every( 1_hours ) ) {
+        return;
+    }
+    // Create a new NPC?
+
+    const double spawn_time = overmap_buffer.get_settings( u.pos_abs_omt() ).npc_spawn_time *
+                              get_option<float>( "NPC_SPAWNTIME" ) / 4.0;
+    if( !ignore_spawn_timers_and_rates && spawn_time == 0.0 ) {
+        return;
+    }
+
+    // spawn algorithm is a chance per hour, but the config is specified in average days
+    // actual chance per hour is (100 / 24 ) / days
+    static constexpr double days_to_rate_factor = 100.0 / 24;
+    double spawn_rate = days_to_rate_factor / spawn_time;
+    static constexpr int radius_spawn_range = 90;
+    std::vector<shared_ptr_fast<npc>> npcs = overmap_buffer.get_npcs_near_player( radius_spawn_range );
+    size_t npc_num = npcs.size();
+    for( auto &npc : npcs ) {
+        if( npc->has_trait( trait_NPC_STATIC_NPC ) || npc->has_trait( trait_NPC_STARTING_NPC ) ) {
+            npc_num--;
+        }
+    }
+
+    if( npc_num > 0 ) {
+        // 100%, 80%, 64%, 52%, 41%, 33%...
+        spawn_rate *= std::pow( 0.8f, npc_num );
+    }
+
+    if( !ignore_spawn_timers_and_rates && !x_in_y( spawn_rate, 100 ) ) {
+        return;
+    }
+    bool spawn_allowed = false;
+    tripoint_abs_omt spawn_point;
+    int counter = 0;
+    while( !spawn_allowed ) {
+        if( counter >= 10 ) {
+            return;
+        }
+        const tripoint_abs_omt u_omt = u.pos_abs_omt();
+        spawn_point = u_omt + point( rng( -radius_spawn_range, radius_spawn_range ),
+                                     rng( -radius_spawn_range, radius_spawn_range ) );
+        // Only spawn random NPCs on z-level 0
+        spawn_point.z() = 0;
+        const oter_id oter = overmap_buffer.ter( spawn_point );
+        // shouldn't spawn on bodies of water.
+        if( !is_water_body( oter ) ) {
+            spawn_allowed = true;
+        }
+        counter += 1;
+    }
+    shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
+    tmp->normalize();
+    tmp->randomize();
+
+    if( one_in( 100 ) ) {
+        // Same chances and duration of flu vs. cold as for the player.
+        if( one_in( 6 ) ) {
+            tmp->add_effect( effect_fake_flu, rng( 3_days, 10_days ) );
+        } else {
+            tmp->add_effect( effect_fake_common_cold, rng( 1_days, 14_days ) );
+        }
+    }
+
+    std::string new_fac_id = "solo_";
+    new_fac_id += tmp->name;
+    new_fac_id += std::to_string( tmp->getID().get_value() );
+    // create a new "lone wolf" faction for this one NPC
+    faction *new_solo_fac = faction_manager_ptr->add_new_faction( tmp->name, faction_id( new_fac_id ),
+        faction_no_faction );
+    tmp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
+    // adds the npc to the correct overmap.
+    tmp->spawn_at_omt( spawn_point );
+    overmap_buffer.insert_npc( tmp );
+    tmp->form_opinion( u );
+    tmp->mission = NPC_MISSION_NULL;
+    tmp->long_term_goal_action();
+    tmp->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC, tmp->pos_abs_omt(),
+            tmp->getID() ) );
+    // This will make the new NPC active- if its nearby to the player
+    load_npcs();
+    cata::lua_platform::dispatch_native_npc_spawn( *tmp, "random" );
+}

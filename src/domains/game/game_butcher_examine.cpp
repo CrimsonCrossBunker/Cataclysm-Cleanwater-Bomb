@@ -1,0 +1,792 @@
+#define MP_ENABLED
+#include "domains/game/game_internal.h"
+#include "game.h"
+
+#include <algorithm>
+#include <climits>
+#include <cmath>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "activity_item_handling.h"
+#include "auto_pickup.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "basecamp.h"
+#include "butchery.h"
+#include "butchery_requirements.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "clzones.h"
+#include "computer.h"
+#include "condition.h"
+#include "construction.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "damage.h"
+#include "debug.h"
+#include "debug_capture.h"
+#include "editmap.h"
+#include "effect_on_condition.h"
+#include "enums.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "field_type.h"
+#include "flag.h"
+#include "flexbuffer_json-inl.h"
+#include "game_inventory.h"
+#include "gates.h"
+#include "iexamine.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_activation.h"
+#include "item_category.h"
+#include "item_contents.h"
+#include "item_disposition.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_search.h"
+#include "item_stack.h"
+#include "item_wakeup.h"
+#include "itype.h"
+#include "iuse.h"
+#include "iuse_actor.h"
+#include "json.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_selector.h"
+#include "map_viewpoint.h"
+#include "mapbuffer.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "mission.h"
+#include "monster.h"
+#include "monstergenerator.h"
+#include "mp_inventory_activity.h"
+#include "mp_world_session.h"
+#include "mtype.h"
+#include "npc.h"
+#include "npctrade.h"
+#include "omdata.h"
+#include "options.h"
+#include "overmap_ui.h"
+#include "path_info.h"
+#include "pathfinding.h"
+#include "pickup.h"
+#include "popup.h"
+#include "profession.h"
+#include "proficiency.h"
+#include "recipe.h"
+#include "recipe_dictionary.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "scent_map.h"
+#include "sounds.h"
+#include "start_location.h"
+#include "string_formatter.h"
+#include "surroundings_menu.h"
+#include "talker.h"
+#include "temp_crafting_inventory.h"
+#include "tool_activity_target.h"
+#include "translations.h"
+#include "trap.h"
+#include "uilist.h"
+#include "uistate.h"
+#include "units.h"
+#include "veh_appliance.h"
+#include "veh_interact.h"
+#include "vehicle.h"
+#include "vehicle_control.h"
+#include "vertical_movement.h"
+#include "viewer.h"
+#include "visitable.h"
+#include "vpart_position.h"
+#include "walking.h"
+#include "weakpoint.h"
+#include "weather.h"
+#ifdef MP_ENABLED
+    #include "mp_gamestate.h"
+    #include "mp_melee.h"
+    #include "mp_unload.h"
+    #include "mp_equipment.h"
+#endif
+
+static const damage_type_id damage_acid( "acid" );
+static const damage_type_id damage_bash( "bash" );
+static const damage_type_id damage_cut( "cut" );
+static const damage_type_id damage_stab( "stab" );
+static const itype_id itype_disassembly( "disassembly" );
+static const quality_id qual_BUTCHER( "BUTCHER" );
+static const quality_id qual_CUT_FINE( "CUT_FINE" );
+static const quality_id qual_PRY( "PRY" );
+static const skill_id skill_firstaid( "firstaid" );
+static const skill_id skill_survival( "survival" );
+static const skill_id skill_swimming( "swimming" );
+
+static std::optional<input_event> get_initial_hotkey( const size_t menu_index )
+{
+    return menu_index == 0
+           ? hotkey_for_action( ACTION_BUTCHER, /*maximum_modifier_count=*/1 )
+           : std::nullopt;
+}
+
+// Returns a vector of pairs.
+//    Pair.first is the iterator to the first item with a unique tname.
+//    Pair.second is the number of equivalent items per unique tname
+// There are options for optimization here, but the function is hit infrequently
+// enough that optimizing now is not a useful time expenditure.
+static std::vector<std::pair<map_stack::iterator, int>> generate_butcher_stack_display(
+    const std::vector<map_stack::iterator> &its )
+{
+    std::vector<std::pair<map_stack::iterator, int>> result;
+    std::vector<std::string> result_strings;
+    result.reserve( its.size() );
+    result_strings.reserve( its.size() );
+
+    for( const map_stack::iterator &it : its ) {
+        const std::string tname = it->tname();
+        size_t s = 0;
+        // Search for the index with a string equivalent to tname
+        for( ; s < result_strings.size(); ++s ) {
+            if( result_strings[s] == tname ) {
+                break;
+            }
+        }
+        // If none is found, this is a unique tname so we need to add
+        // the tname to string vector, and make an empty result pair.
+        // Has the side effect of making 's' a valid index
+        if( s == result_strings.size() ) {
+            // make a new entry
+            result.emplace_back( it, 0 );
+            // Also push new entry string
+            result_strings.push_back( tname );
+        }
+        result[s].second += it->count_by_charges() ? it->charges : 1;
+    }
+
+    return result;
+}
+
+namespace
+{
+struct butcher_menu_entry {
+    int retval = 0;
+    int char_hotkey = -1;
+    std::optional<input_event> opt_hotkey;
+    std::string label;
+    std::string col;
+};
+} // namespace
+
+// Corpses are always individual items
+// Just add them individually to the menu
+static void add_corpses( std::vector<butcher_menu_entry> &entries,
+                         const std::vector<map_stack::iterator> &its,
+                         size_t &menu_index )
+{
+    std::optional<input_event> hotkey = get_initial_hotkey( menu_index );
+
+    for( const map_stack::iterator &it : its ) {
+        entries.push_back( { static_cast<int>( menu_index++ ), -1, hotkey, it->get_mtype()->nname(), std::string() } );
+        hotkey = std::nullopt;
+    }
+}
+
+// Salvagables stack so we need to pass in a stack vector rather than an item index vector
+static void add_salvagables( std::vector<butcher_menu_entry> &entries,
+                             const std::vector<std::pair<map_stack::iterator, int>> &stacks,
+                             size_t &menu_index, const salvage_actor &salvage_iuse )
+{
+    if( !stacks.empty() ) {
+        std::optional<input_event> hotkey = get_initial_hotkey( menu_index );
+
+        for( const auto &stack : stacks ) {
+            const item &it = *stack.first;
+
+            //~ Name and number of items listed for cutting up
+            const std::string &msg = string_format( pgettext( "butchery menu", "Cut up %s (%d)" ),
+                                                    it.tname(), stack.second );
+            entries.push_back( {
+                static_cast<int>( menu_index++ ), -1, hotkey, msg,
+                to_string_clipped( time_duration::from_turns( salvage_iuse.time_to_cut_up( it ) / 100 ) )
+            } );
+            hotkey = std::nullopt;
+        }
+    }
+}
+
+// Disassemblables stack so we need to pass in a stack vector rather than an item index vector
+static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
+                                 const std::vector<std::pair<map_stack::iterator, int>> &stacks, size_t &menu_index )
+{
+    if( !stacks.empty() ) {
+        std::optional<input_event> hotkey = get_initial_hotkey( menu_index );
+
+        for( const auto &stack : stacks ) {
+            const item &it = *stack.first;
+
+            //~ Name, number of items and time to complete disassembling
+            const std::string &msg = string_format( pgettext( "butchery menu", "Disassemble %s (%d)" ),
+                                                    it.tname(), stack.second );
+            recipe uncraft_recipe;
+            if( it.typeId() == itype_disassembly ) {
+                uncraft_recipe = it.get_making();
+            } else {
+                uncraft_recipe = recipe_dictionary::get_uncraft( it.typeId() );
+            }
+            entries.push_back( {
+                static_cast<int>( menu_index++ ), -1, hotkey, msg,
+                to_string_clipped( uncraft_recipe.time_to_craft( get_player_character(),
+                {}, recipe_time_flag::ignore_proficiencies ) )
+            } );
+            hotkey = std::nullopt;
+        }
+    }
+}
+
+void game::butcher( const std::optional<tripoint_bub_ms> &p )
+{
+    map &here = get_map();
+
+    static const std::string salvage_string = "salvage";
+    if( u.controlling_vehicle ) {
+        add_msg( m_info, _( "You can't butcher while driving!" ) );
+        return;
+    }
+
+    const tripoint_bub_ms pos = p.value_or( u.pos_bub() );
+
+    const int factor = u.max_quality( qual_BUTCHER, pickup_range );
+    const int factorD = u.max_quality( qual_CUT_FINE, pickup_range );
+    const std::string no_knife_msg = _( "You don't have a butchering tool." );
+    const std::string no_corpse_msg = _( "There are no corpses here to butcher." );
+
+    //You can't butcher on sealed terrain- you have to smash/shovel/etc it open first
+    if( here.has_flag( ter_furn_flag::TFLAG_SEALED, pos ) ) {
+        if( here.sees_some_items( pos, u ) ) {
+            add_msg( m_info, _( "You can't access the items here." ) );
+        } else if( factor > INT_MIN || factorD > INT_MIN ) {
+            add_msg( m_info, no_corpse_msg );
+        } else {
+            add_msg( m_info, no_knife_msg );
+        }
+        return;
+    }
+
+    const item *first_item_without_tools = nullptr;
+    // Indices of relevant items
+    std::vector<map_stack::iterator> corpses;
+    std::vector<map_stack::iterator> disassembles;
+    std::vector<map_stack::iterator> salvageables;
+    map_stack items = here.i_at( pos );
+    const temp_crafting_inventory &crafting_inv = u.crafting_inventory();
+
+    // TODO: Properly handle different material whitelists
+    // TODO: Improve quality of this section
+    auto salvage_filter = []( const item & it ) {
+        const item *usable = it.get_usable_item( salvage_string );
+        return usable != nullptr;
+    };
+
+    std::vector< item * > salvage_tools = u.items_with( salvage_filter );
+    item_location salvage_source;
+    const salvage_actor *salvage_iuse = nullptr;
+    if( !salvage_tools.empty() ) {
+        item *usable = salvage_tools.front()->get_usable_item( salvage_string );
+        salvage_source = locate_cutting_tool( u, *usable );
+        salvage_iuse = dynamic_cast<const salvage_actor *>(
+                           usable->get_use( salvage_string )->get_actor_ptr() );
+    }
+
+    // Reserve capacity for each to hold entire item set if necessary to prevent
+    // reallocations later on
+    corpses.reserve( items.size() );
+    salvageables.reserve( items.size() );
+    disassembles.reserve( items.size() );
+
+    // Split into corpses, disassemble-able, and salvageable items
+    // It's not much additional work to just generate a corpse list and
+    // clear it later, but does make the splitting process nicer.
+    for( map_stack::iterator it = items.begin(); it != items.end(); ++it ) {
+        if( it->is_corpse() ) {
+            corpses.push_back( it );
+        } else {
+            if( salvage_source && salvage_iuse && salvage_iuse->valid_to_cut_up( nullptr, *it ) ) {
+                salvageables.push_back( it );
+            }
+            if( u.can_disassemble( *it, crafting_inv ).success() ) {
+                disassembles.push_back( it );
+            } else if( !first_item_without_tools ) {
+                first_item_without_tools = &*it;
+            }
+        }
+    }
+
+    // Clear corpses if butcher and dissect factors are INT_MIN
+    if( factor == INT_MIN && factorD == INT_MIN ) {
+        corpses.clear();
+    }
+
+    if( corpses.empty() && disassembles.empty() && salvageables.empty() ) {
+        if( factor > INT_MIN || factorD > INT_MIN ) {
+            add_msg( m_info, no_corpse_msg );
+        } else {
+            add_msg( m_info, no_knife_msg );
+        }
+
+        if( first_item_without_tools ) {
+            add_msg( m_info, _( "You don't have the necessary tools to disassemble any items here." ) );
+            // Just for the "You need x to disassemble y" messages
+            const auto ret = u.can_disassemble( *first_item_without_tools, crafting_inv );
+            if( !ret.success() ) {
+                add_msg( m_info, "%s", ret.c_str() );
+            }
+        }
+        return;
+    }
+
+    Creature *hostile_critter = is_hostile_very_close( true );
+    if( hostile_critter != nullptr ) {
+        if( !ccb::internal::game_split::confirm_yn_or_headless( "game::butcher_hostile",
+                string_format( _( "You see %s nearby!  Start butchering anyway?" ),
+                               hostile_critter->disp_name() ) ) ) {
+            return;
+        }
+    }
+
+    // Magic indices for special butcher options
+    const int MAX_ITEM = max_item_in_square;
+    const int MULTISALVAGE = MAX_ITEM + 1;
+    const int MULTIBUTCHER = MAX_ITEM + 2;
+    const int MULTIDISASSEMBLE_ONE = MAX_ITEM + 3;
+    const int MULTIDISASSEMBLE_ALL = MAX_ITEM + 4;
+    const int NUM_BUTCHER_ACTIONS = MAX_ITEM + 5;
+    // What are we butchering (i.e.. which vector to pick indices from)
+    enum {
+        BUTCHER_CORPSE,
+        BUTCHER_DISASSEMBLE,
+        BUTCHER_SALVAGE,
+        BUTCHER_OTHER // For multisalvage etc.
+    } butcher_select = BUTCHER_CORPSE;
+    // Index to std::vector of iterators...
+    int indexer_index = 0;
+
+    // Generate the indexed stacks so we can display them nicely
+    const auto disassembly_stacks = generate_butcher_stack_display( disassembles );
+    const auto salvage_stacks = generate_butcher_stack_display( salvageables );
+    // Always ask before cutting up/disassembly, but not before butchery
+    size_t ret = 0;
+    if( !corpses.empty() || !disassembles.empty() || !salvageables.empty() ) {
+        const std::string title = _( "Choose corpse to butcher / item to disassemble" );
+        std::vector<butcher_menu_entry> entries;
+
+        size_t i = 0;
+        // Add corpses, disassembleables, and salvagables to the UI
+        add_corpses( entries, corpses, i );
+        add_disassemblables( entries, disassembly_stacks, i );
+        if( salvage_iuse && !salvageables.empty() ) {
+            add_salvagables( entries, salvage_stacks, i, *salvage_iuse );
+        }
+
+        if( corpses.size() > 1 ) {
+            entries.push_back( { MULTIBUTCHER, 'b', std::nullopt, _( "Butcher everything" ), std::string() } );
+        }
+
+        if( disassembly_stacks.size() > 1 || ( disassembly_stacks.size() == 1 &&
+                                               disassembly_stacks.front().second > 1 ) ) {
+            int time_to_disassemble_once = 0;
+            int time_to_disassemble_recursive = 0;
+            for( const auto &stack : disassembly_stacks ) {
+                recipe uncraft_recipe;
+                if( stack.first->typeId() == itype_disassembly ) {
+                    uncraft_recipe = stack.first->get_making();
+                } else {
+                    uncraft_recipe = recipe_dictionary::get_uncraft( stack.first->typeId() );
+                }
+
+                const int time = uncraft_recipe.time_to_craft_moves(
+                                     get_player_character(), {}, recipe_time_flag::ignore_proficiencies );
+                time_to_disassemble_once += time * stack.second;
+                if( stack.first->typeId() == itype_disassembly ) {
+                    item test( uncraft_recipe.result(), calendar::turn, 1 );
+                    time_to_disassemble_recursive += test.get_recursive_disassemble_moves(
+                                                         get_player_character() ) * stack.second;
+                } else {
+                    time_to_disassemble_recursive += stack.first->get_recursive_disassemble_moves(
+                                                         get_player_character() ) * stack.second;
+                }
+
+            }
+
+            entries.push_back( {
+                MULTIDISASSEMBLE_ONE, 'D', std::nullopt, _( "Disassemble everything once" ),
+                to_string_clipped( time_duration::from_moves( time_to_disassemble_once ) )
+            } );
+            entries.push_back( {
+                MULTIDISASSEMBLE_ALL, 'd', std::nullopt, _( "Disassemble everything recursively" ),
+                to_string_clipped( time_duration::from_moves( time_to_disassemble_recursive ) )
+            } );
+        }
+        if( salvage_iuse && salvageables.size() > 1 ) {
+            int time_to_salvage = 0;
+            for( const auto &stack : salvage_stacks ) {
+                time_to_salvage += salvage_iuse->time_to_cut_up( *stack.first ) * stack.second;
+            }
+
+            entries.push_back( {
+                MULTISALVAGE, 'z', std::nullopt, _( "Cut up everything" ),
+                to_string_clipped( time_duration::from_moves( time_to_salvage ) )
+            } );
+        }
+
+        int chosen_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( entries.size() );
+            for( const butcher_menu_entry &entry : entries ) {
+                options.push_back( {
+                    entry.retval, std::to_string( entry.retval ), entry.label, true
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "game::butcher", title, options, true ) ) {
+                if( ccb::internal::game_split::is_valid_headless_choice( options, *chosen ) ) {
+                    chosen_ret = *chosen;
+                }
+            }
+        } else {
+            uilist kmenu;
+            kmenu.text = title;
+            for( const butcher_menu_entry &entry : entries ) {
+                if( entry.char_hotkey >= 0 ) {
+                    if( entry.col.empty() ) {
+                        kmenu.addentry( entry.retval, true, entry.char_hotkey, entry.label );
+                    } else {
+                        kmenu.addentry_col( entry.retval, true, entry.char_hotkey, entry.label, entry.col );
+                    }
+                } else if( entry.col.empty() ) {
+                    kmenu.addentry( entry.retval, true, entry.opt_hotkey, entry.label );
+                } else {
+                    kmenu.addentry_col( entry.retval, true, entry.opt_hotkey, entry.label, entry.col );
+                }
+            }
+            kmenu.query();
+            chosen_ret = kmenu.ret;
+        }
+
+        if( chosen_ret < 0 || chosen_ret >= NUM_BUTCHER_ACTIONS ) {
+            return;
+        }
+
+        ret = static_cast<size_t>( chosen_ret );
+        if( ret >= static_cast<size_t>( MULTISALVAGE ) &&
+            ret < static_cast<size_t>( NUM_BUTCHER_ACTIONS ) ) {
+            butcher_select = BUTCHER_OTHER;
+            indexer_index = ret;
+        } else if( ret < corpses.size() ) {
+            butcher_select = BUTCHER_CORPSE;
+            indexer_index = ret;
+        } else if( ret < corpses.size() + disassembly_stacks.size() ) {
+            butcher_select = BUTCHER_DISASSEMBLE;
+            indexer_index = ret - corpses.size();
+        } else if( ret < corpses.size() + disassembly_stacks.size() + salvage_stacks.size() ) {
+            butcher_select = BUTCHER_SALVAGE;
+            indexer_index = ret - corpses.size() - disassembly_stacks.size();
+        } else {
+            debugmsg( "Invalid butchery index: %d", ret );
+            return;
+        }
+    }
+
+    if( !u.has_morale_to_craft() ) {
+        if( butcher_select == BUTCHER_CORPSE || indexer_index == MULTIBUTCHER ) {
+            add_msg( m_info,
+                     _( "You are not in the mood and the prospect of guts and blood on your hands convinces you to turn away." ) );
+        } else {
+            add_msg( m_info,
+                     _( "You are not in the mood and the prospect of work stops you before you begin." ) );
+        }
+        return;
+    }
+    const std::vector<Character *> helpers = u.get_crafting_helpers();
+    for( std::size_t i = 0; i < helpers.size() && i < 3; i++ ) {
+        add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
+    }
+    const auto butcher_selected = [&]( const std::vector<item_location> &targets,
+    butcher_type action ) {
+        std::vector<butchery_selection> selected;
+        if( query_butchery_selection( u, targets, action, selected ) &&
+            !cata_mp::client_start_butchery( selected ) ) {
+            start_owned_butchery( u, selected );
+        }
+    };
+    const auto salvage_selected = [&]( const std::vector<item_location> &targets, bool bulk ) {
+        if( !salvage_iuse || !salvage_source ) {
+            return;
+        }
+        item_activation_choices choices;
+        if( !salvage_iuse->confirm_salvage_choices( u, *salvage_source, targets, bulk, choices ) ||
+            !salvage_source ) {
+            return;
+        }
+        std::string method = "salvage";
+        if( !cata_mp::client_activate_item( salvage_source, method, std::nullopt, &choices ) ) {
+            u.invoke_item( salvage_source.get_item(), method, u.pos_bub(), u.get_moves(), &choices );
+        }
+    };
+    switch( butcher_select ) {
+        case BUTCHER_OTHER:
+            if( indexer_index == MULTISALVAGE ) {
+                std::vector<item_location> targets;
+                targets.reserve( salvageables.size() );
+                for( const map_stack::iterator &target : salvageables ) {
+                    targets.emplace_back( map_cursor( pos ), &*target );
+                }
+                salvage_selected( targets, true );
+            } else if( indexer_index == MULTIBUTCHER ) {
+                const std::optional<butcher_type> bt = butcher_submenu( corpses );
+                if( bt.has_value() ) {
+                    std::vector<item_location> targets;
+                    targets.reserve( corpses.size() );
+                    for( const map_stack::iterator &it : corpses ) {
+                        targets.emplace_back( map_cursor( pos ), &*it );
+                    }
+                    butcher_selected( targets, *bt );
+                }
+            } else if( indexer_index == MULTIDISASSEMBLE_ONE ) {
+                u.disassemble_all( true );
+            } else if( indexer_index == MULTIDISASSEMBLE_ALL ) {
+                u.disassemble_all( false );
+            } else {
+                debugmsg( "Invalid butchery type: %d", indexer_index );
+                return;
+            }
+            break;
+        case BUTCHER_CORPSE: {
+            const std::optional<butcher_type> bt = butcher_submenu( corpses, indexer_index );
+            if( bt.has_value() ) {
+                item_location corpse_loc( map_cursor( pos ), &*corpses[indexer_index] );
+                butcher_selected( { corpse_loc }, *bt );
+            }
+        }
+        break;
+        case BUTCHER_DISASSEMBLE: {
+            // Pick index of first item in the disassembly stack
+            item *const target = &*disassembly_stacks[indexer_index].first;
+            u.disassemble( item_location( map_cursor( pos ), target ), true );
+        }
+        break;
+        case BUTCHER_SALVAGE: {
+            // Pick the first original item in the selected display stack.
+            item *const target = &*salvage_stacks[indexer_index].first;
+            salvage_selected( { item_location( map_cursor( pos ), target ) }, false );
+        }
+        break;
+    }
+}
+pulp_data game::calculate_character_ability_to_pulp( const Character &you )
+{
+    pulp_data pd{};
+
+    double pulp_power_bash = 1;
+
+    // the idea was that roll_damage() gonna handle melee skills, but it doesn't care for skill, apparently?
+    const std::pair<float, item> pair_bash = you.get_best_weapon_by_damage_type( damage_bash );
+    pulp_power_bash = pair_bash.first;
+    pd.bash_tool = item::nname( pair_bash.second.typeId() );
+
+    if( pair_bash.second.has_flag( flag_MESSY ) || pair_bash.first > 40 ) {
+        pd.mess_radius = 2;
+    }
+
+    // bash is good, but the rest physical damages can be useful also
+    damage_instance di;
+    you.roll_damage( damage_cut, false, di, true, pair_bash.second, attack_vector_id::NULL_ID(),
+                     sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
+
+    you.roll_damage( damage_stab, false, di, true, pair_bash.second, attack_vector_id::NULL_ID(),
+                     sub_bodypart_str_id::NULL_ID(), 1.f, 0.f );
+
+    for( const damage_unit &du : di ) {
+        // potentially move it to json, if someone find necrotic mace +3 should pulp faster for some reason
+        if( du.type == damage_cut ) {
+            pulp_power_bash += du.amount / 3;
+        } else if( du.type == damage_stab ) {
+            pulp_power_bash += du.amount / 6;
+        }
+    }
+
+    const double weight_factor = units::to_kilogram( you.get_weight() ) / 10;
+    const double athletic_factor = std::min( 9.0f, you.get_skill_level( skill_swimming ) + 3 );
+    const int strength_factor = you.get_str() / 2;
+    // stomp deliver about 5000-13000 N of force, beginner boxer deal 2500 N of force in it's punch
+    // ballpark of 13 damage for untrained human vs 30+ for highly trained person of average weight
+    const double pulp_power_stomps = athletic_factor + weight_factor + strength_factor;
+
+    // if no tool is bashy enough, use only stomps
+    // if stomps are too weak, use only bash
+    // if roughly same, use both
+    float bash_factor = 0.0;
+    if( pulp_power_bash < pulp_power_stomps * 0.5 ) {
+        bash_factor = pulp_power_stomps;
+        pd.stomps_only = true;
+    } else if( pulp_power_stomps < pulp_power_bash * 0.5 ) {
+        bash_factor = pulp_power_bash;
+        pd.weapon_only = true;
+    } else {
+        bash_factor = std::max( pulp_power_stomps, pulp_power_bash );
+    }
+
+    add_msg_debug( debugmode::DF_ACTIVITY,
+                   "you: %s\nbash weapon: %s\nfinal pulp_power_bash: %s\npulp_power_stomps: %s\n",
+                   you.name.c_str(), pair_bash.second.type->id.c_str(), pair_bash.first, pulp_power_bash,
+                   pulp_power_stomps, bash_factor );
+
+    bash_factor = std::pow( bash_factor, 1.8f );
+
+    const item &best_cut = you.best_item_with_quality( qual_BUTCHER );
+    if( best_cut.get_quality( qual_BUTCHER ) > 5 ) {
+        pd.can_cut_precisely = true;
+        pd.cut_tool = item::nname( best_cut.typeId() );
+    }
+
+    const item &best_pry = you.best_item_with_quality( qual_PRY );
+    if( best_pry.get_quality( qual_PRY ) > 0 ) {
+        pd.can_pry_armor = true;
+        pd.pry_tool = item::nname( best_pry.typeId() );
+    }
+
+    add_msg_debug( debugmode::DF_ACTIVITY,
+                   "final bash factor: %s, butcher tool name: %s, prying tool name (if used): %s",
+                   bash_factor, pd.cut_tool, pd.pry_tool );
+
+    const float skill_factor = std::sqrt( 2 + std::max(
+            you.get_skill_level( skill_survival ),
+            you.get_skill_level( skill_firstaid ) ) );
+
+    pd.nominal_pulp_power = bash_factor * skill_factor * ( pd.can_cut_precisely ? 1 : 0.85 );
+
+    add_msg_debug( debugmode::DF_ACTIVITY, "final pulp_power: %s", pd.nominal_pulp_power );
+
+    // since we are trying to depict pulping as more involved than you Isaac Clarke the corpse 100% of time,
+    // we would assume there is some time between attacks, where you try to reach some sweet spot,
+    // cut the part with a knife, or plain rest because you are not athletic enough
+    // REGEN_RATE + 1 purely to prevent you regening all of your stamina in the process + apply muscle strain when it be implemented
+    pd.pulp_effort = get_option<float>( "PLAYER_BASE_STAMINA_REGEN_RATE" ) + 1;
+
+    return pd;
+}
+
+pulp_data game::calculate_pulpability( const Character &you, const mtype &corpse_mtype )
+{
+    pulp_data pd = calculate_character_ability_to_pulp( you );
+
+    return calculate_pulpability( you, corpse_mtype, pd );
+}
+
+pulp_data game::calculate_pulpability( const Character &you, const mtype &corpse_mtype,
+                                       pulp_data pd )
+{
+    // potentially make a new var and stash all this calculations in corpse
+
+    double pow_factor;
+    if( corpse_mtype.size == creature_size::huge ) {
+        pow_factor = 1.2;
+    } else if( corpse_mtype.size == creature_size::large ) {
+        pow_factor = 1.1;
+    } else {
+        pow_factor = 1;
+    }
+
+    float corpse_volume = units::to_liter( corpse_mtype.volume );
+    // in seconds
+    int time_to_pulp = std::max( 1.0, ( std::pow( corpse_volume,
+        pow_factor ) * 100 ) / pd.nominal_pulp_power );
+    // in seconds also
+    // 30 seconds for human body volume of 62.5L, scale from this
+    int min_time_to_pulp = std::max( 1.0, 10 * corpse_volume / 62.5 );
+
+    // you have a hard time pulling armor to reach important parts of this monster
+    if( corpse_mtype.has_flag( mon_flag_PULP_PRYING ) ) {
+        if( pd.can_pry_armor ) {
+            time_to_pulp *= 1.25;
+        } else {
+            time_to_pulp *= 1.7;
+        }
+    }
+
+    // Adjust pulp_power to match the time taken.
+    pd.pulp_power = ( std::pow( corpse_volume, pow_factor ) * 100 ) / time_to_pulp;
+
+    // +25% to pulp time if char knows no weakpoints of monster
+    // -25% if knows all of them
+    if( !corpse_mtype.families.families.empty() ) {
+        float wp_known = 0;
+        for( const weakpoint_family &wf : corpse_mtype.families.families ) {
+            if( you.has_proficiency( wf.proficiency ) ) {
+                ++wp_known;
+            } else if( !pd.unknown_prof.has_value() ) {
+                pd.unknown_prof = wf.proficiency;
+            }
+        }
+        // We're not adjusting pulp_power here, so no proficiency will result in more
+        // splatter and full proficiency will result in less, as no needless bashes
+        // resulting in splatter are made.
+        time_to_pulp *= 1.25 - 0.5 * wp_known / corpse_mtype.families.families.size();
+    }
+
+    if( time_to_pulp < min_time_to_pulp ) {
+        pd.time_to_pulp = min_time_to_pulp;
+        // Reducing the power to match the time in order to get the same amount of splatter.
+        pd.pulp_power = pd.time_to_pulp / ( std::pow( corpse_volume, pow_factor ) * 100 );
+    } else {
+        pd.time_to_pulp = time_to_pulp;
+    }
+
+    return pd;
+}
+
+bool game::can_pulp_corpse( const Character &you, const mtype &corpse_mtype )
+{
+    pulp_data pd = calculate_pulpability( you, corpse_mtype );
+
+    return can_pulp_corpse( pd );
+}
+
+bool game::can_pulp_corpse( const pulp_data &pd )
+{
+    // if pulping is longer than an hour, this is a hard no
+    return pd.time_to_pulp < 3600;
+}
+
+bool game::can_pulp_acid_corpse( const Character &you, const mtype &corpse_mtype )
+{
+    if( you.is_avatar() && !get_option<bool>( "ACID_DANGER_WARNING" ) ) {
+        return true;
+    }
+    const bool acid_immune = you.is_immune_damage( damage_acid ) ||
+                             you.is_immune_field( fd_acid );
+    // this corpse is acid, and you are not immune to it
+    const bool acid_corpse = corpse_mtype.bloodType().obj().has_acid && !acid_immune;
+
+    if( acid_corpse ) {
+        return false;
+    }
+
+    return true;
+}
