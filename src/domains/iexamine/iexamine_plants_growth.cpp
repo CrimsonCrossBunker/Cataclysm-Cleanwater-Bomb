@@ -265,7 +265,7 @@ void iexamine::set_plant_effective_growth_time( item &seed, time_duration effect
 void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
-    if( !reachable_crop( you, here, examp ) ) {
+    if( !ccb::internal::iexamine_split::reachable_crop( you, here, examp ) ) {
         return;
     }
     const character_action_guard lifetime( you );

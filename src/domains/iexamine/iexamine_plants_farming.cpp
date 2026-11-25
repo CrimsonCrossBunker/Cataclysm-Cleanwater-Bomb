@@ -163,6 +163,7 @@ static const trait_id trait_M_FERTILE( "M_FERTILE" );
 static const trait_id trait_M_SPORES( "M_SPORES" );
 static const trait_id trait_THRESH_MYCUS( "THRESH_MYCUS" );
 
+using ccb::internal::iexamine_split::reachable_crop;
 using ccb::internal::iexamine_split::submit_farming_choice;
 
 /**
@@ -349,14 +350,14 @@ std::list<item> iexamine::get_harvest_items( const itype &type, const int plant_
     return result;
 }
 
-namespace
+namespace ccb::internal::iexamine_split
 {
 bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &position )
 {
     return !cata_mp::is_client_mode() && !who.is_dead_state() && here.inbounds( position ) &&
            position.z() == who.pos_bub().z() && rl_dist( who.pos_bub(), position ) <= 1;
 }
-} // namespace
+} // namespace ccb::internal::iexamine_split
 
 // Cleaning up plants that have decayed and overgrown.
 void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )

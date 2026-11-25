@@ -141,8 +141,8 @@ static bool is_valid_study_book( const item_location &book, const Character &you
     return you.get_book_reader( *book, reasons ) != nullptr;
 }
 
-item_location find_study_book_in( item_location location, const Character &you,
-                                  const std::set<skill_id> *skills, bool ignore_darkness = false )
+static item_location find_study_book_in( item_location location, const Character &you,
+        const std::set<skill_id> *skills, bool ignore_darkness = false )
 {
     if( !location || activity_handlers::activity_item_reserved_for_other( *location, you ) ) {
         return {};

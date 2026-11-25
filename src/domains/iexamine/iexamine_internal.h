@@ -26,6 +26,7 @@ void submit_terrain_examine( Character &who, map &here,
                              const terrain_examine_selection &choice );
 void submit_safe_interaction( Character &who, map &here, const safe_interaction &choice );
 void submit_farming_choice( Character &who, const farming_command &command );
+bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &position );
 bool query_pick( Character &who, const tripoint_bub_ms &target );
 
 void add_firestarter( item *it, std::multimap<int, safe_reference<item>> &firestarters,
