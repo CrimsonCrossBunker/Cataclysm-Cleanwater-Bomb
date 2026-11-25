@@ -2,6 +2,8 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "output.h"
+
 namespace cata::lua_platform::rt_core_detail
 {
 

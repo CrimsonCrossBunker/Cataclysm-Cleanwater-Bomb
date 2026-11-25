@@ -9,6 +9,10 @@
 #include <type_traits>
 #include <utility>
 
+#include "map_accessories.h"
+#include "martialarts.h"
+#include "regional_settings.h"
+
 namespace cata::lua_platform
 {
 
