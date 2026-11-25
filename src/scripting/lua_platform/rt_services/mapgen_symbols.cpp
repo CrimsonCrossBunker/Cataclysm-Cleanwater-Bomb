@@ -20,7 +20,7 @@ void apply_platform_mapgen_symbol(
     runtime &owner,
     const std::shared_ptr<cata::lua_platform::script_mapgen_context> &context,
     const sol::object &source, const int x, const int y,
-    const std::string &glyph, const std::size_t depth = 0 )
+    const std::string &glyph, const std::size_t depth )
 {
     if( depth >= 16 ) {
         throw std::runtime_error( "mapgen symbol descriptor nesting limit reached" );

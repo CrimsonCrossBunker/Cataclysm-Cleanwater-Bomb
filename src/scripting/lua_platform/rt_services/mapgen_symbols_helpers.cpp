@@ -147,9 +147,9 @@ void invoke_platform_mapgen_callback(
     // NOLINTNEXTLINE(performance-unnecessary-value-param)
     runtime &owner, sol::protected_function callback,
     const std::shared_ptr<cata::lua_platform::script_mapgen_context> &context,
-    const std::optional<int> x = std::nullopt,
-    const std::optional<int> y = std::nullopt,
-    const std::string &glyph = {} )
+    const std::optional<int> x,
+    const std::optional<int> y,
+    const std::string &glyph )
 {
     if( owner.callback_depth >= 16 ) {
         throw std::runtime_error( "mapgen callback recursion limit reached" );
@@ -172,7 +172,7 @@ sol::object platform_mapgen_field(
 
 std::string platform_mapgen_string(
     const sol::table &descriptor, const std::string_view name,
-    const std::string &fallback = {} )
+    const std::string &fallback )
 {
     const sol::object value = platform_mapgen_field( descriptor, name );
     if( !value.valid() || value.get_type() == sol::type::nil ) {

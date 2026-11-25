@@ -20,6 +20,8 @@
 
 #include "coordinates.h"
 #include "enums.h"
+#include "lua_platform_bindings_coords.h"
+#include "lua_platform_bindings_values.h"
 #include "lua_platform_sol.h"
 
 class Character;
@@ -171,6 +173,10 @@ void apply_platform_mapgen_symbol(
     const std::shared_ptr<script_mapgen_context> &context,
     const sol::object &source, int x, int y,
     const std::string &glyph, std::size_t depth = 0 );
+void apply_platform_declarative_mapgen(
+    const std::shared_ptr<runtime> &owner,
+    const runtime::declarative_mapgen_definition &definition,
+    mapgendata &data );
 bool dispatch_platform_mapgen_phase( mapgendata &data, bool primary );
 
 void install_services_core( sol::state &lua, sol::table &services,

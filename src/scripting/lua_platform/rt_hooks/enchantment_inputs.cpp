@@ -25,7 +25,7 @@ sol::table enchantment_handler_payload( runtime &owner,
                                         const std::string_view enchantment,
                                         const std::string_view scope,
                                         const std::string_view target,
-                                        const std::string_view part, const bool include_handles = true )
+                                        const std::string_view part, const bool include_handles )
 {
     const const_talker *speaker = include_handles && dialogue.has_alpha ?
                                   dialogue.const_actor( false ) : nullptr;

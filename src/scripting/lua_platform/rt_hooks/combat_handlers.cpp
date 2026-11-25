@@ -5,6 +5,7 @@
 #include "effect.h"
 #include "effect_source.h"
 #include "mounted_charge.h"
+#include "move_mode.h"
 #include "weakpoint.h"
 
 static const damage_type_id damage_bash( "bash" );

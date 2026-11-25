@@ -43,8 +43,8 @@ void validate_platform_mapgen_descriptor_keys(
 
 std::vector<std::string> platform_mapgen_string_array(
     const sol::object &source, const std::string_view label,
-    const std::size_t maximum, const bool allow_string = false,
-    const bool sort_values = true )
+    const std::size_t maximum, const bool allow_string,
+    const bool sort_values )
 {
     if( !source.valid() || source.get_type() == sol::type::nil ) {
         return {};
@@ -92,7 +92,7 @@ std::vector<std::string> platform_mapgen_string_array(
     return result;
 }
 
-std::map<std::string, sol::object> platform_mapgen_symbol_map(
+static std::map<std::string, sol::object> platform_mapgen_symbol_map(
     const sol::object &source, const std::string_view label )
 {
     if( !source.valid() || source.get_type() == sol::type::nil ) {
@@ -125,7 +125,7 @@ std::map<std::string, sol::object> platform_mapgen_symbol_map(
     return result;
 }
 
-std::uint64_t next_platform_mapgen_registration_id( runtime &owner )
+static std::uint64_t next_platform_mapgen_registration_id( runtime &owner )
 {
     if( owner.next_mapgen_registration_id == 0 ) {
         throw std::runtime_error( "ccb.services.mapgen registration id space is exhausted" );

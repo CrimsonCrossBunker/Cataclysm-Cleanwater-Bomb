@@ -4,6 +4,7 @@
 
 #include "event_bus.h"
 #include "event_subscriber.h"
+#include "lua_platform_loader.h"
 
 namespace cata::lua_platform::detail
 {

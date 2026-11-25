@@ -2,6 +2,8 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "item_category.h"
+#include "itype.h"
 #include "magic.h"
 
 namespace cata::lua_platform

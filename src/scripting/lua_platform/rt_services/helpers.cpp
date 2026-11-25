@@ -22,6 +22,7 @@
 #include "lua_platform_handle.h"
 #include "lua_platform_values.h"
 #include "math_parser_diag_value.h"
+#include "npc.h"
 #include "output.h"
 #include "talker.h"
 #include "translation.h"
@@ -85,7 +86,7 @@ std::size_t require_dense_array( const sol::table &values,
 }
 
 std::uint64_t fnv1a( const std::string_view value,
-                     std::uint64_t state = 1469598103934665603ULL )
+                     std::uint64_t state )
 {
     for( const unsigned char byte : value ) {
         state ^= byte;

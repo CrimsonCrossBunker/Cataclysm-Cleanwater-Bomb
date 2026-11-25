@@ -59,6 +59,7 @@
 #include "lua_platform_world_info.h"
 #include "lua_platform_world_services.h"
 #include "lua_platform_zones.h"
+#include "map_selector.h"
 #include "messages.h"
 #include "safe_reference.h"
 #include "scripting/lua_platform/rt_services/impl.h"

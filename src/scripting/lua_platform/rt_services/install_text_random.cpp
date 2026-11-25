@@ -18,14 +18,18 @@
 #include <vector>
 
 #include "avatar.h"
+#include "bionics.h"
 #include "character.h"
 #include "creature.h"
 #include "dialogue.h"
 #include "global_vars.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_values.h"
+#include "magic.h"
 #include "map.h"
 #include "messages.h"
+#include "mutation.h"
+#include "npc.h"
 #include "rng.h"
 #include "talker.h"
 #include "text_snippets.h"
