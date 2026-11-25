@@ -1,0 +1,427 @@
+#define MP_ENABLED
+#include "npc_internal.h"
+#ifdef MP_ENABLED
+    #include "mp_gamestate.h"
+#endif
+
+static const efftype_id effect_sleep( "sleep" );
+static const mfaction_str_id monfaction_bee( "bee" );
+static const mfaction_str_id monfaction_human( "human" );
+static const mfaction_str_id monfaction_player( "player" );
+static const trait_id trait_BEE( "BEE" );
+static const trait_id trait_NO_BASH( "NO_BASH" );
+
+void npc::say( const std::string &line, const sounds::sound_t spriority ) const
+{
+#ifdef MP_ENABLED
+    if( cata_mp::is_remote_player( getID() ) ) {
+        return;
+    }
+#endif
+
+    std::string formatted_line = line;
+    Character &player_character = get_player_character();
+    parse_tags( formatted_line, player_character, *this );
+    if( is_mute() ) {
+        return;
+    }
+
+    if( player_character.is_deaf() && !player_character.is_blind() ) {
+        add_msg_if_player_sees( *this, m_warning, _( "%1$s says something but you can't hear it!" ),
+                                get_name() );
+    }
+    if( player_character.is_mute() ) {
+        add_msg_if_player_sees( *this, m_warning, _( "%1$s says something but you can't reply to it!" ),
+                                get_name() );
+    }
+    // Hallucinations don't make noise when they speak
+    if( is_hallucination() ) {
+        add_msg( _( "%1$s saying \"%2$s\"" ), get_name(), formatted_line );
+        return;
+    }
+
+    std::string sound = string_format( _( "%1$s saying \"%2$s\"" ), get_name(), formatted_line );
+
+    // Sound happens even if we can't hear it
+    if( spriority == sounds::sound_t::order || spriority == sounds::sound_t::alert ) {
+        sounds::sound( pos_bub(), get_shout_volume(), spriority, sound, false, "speech",
+                       male ? "NPC_m" : "NPC_f" );
+    } else {
+        // Always shouting when in danger or short time since being in danger
+        sounds::sound( pos_bub(), danger_assessment() > NPC_DANGER_VERY_LOW ?
+                       get_shout_volume() : indoor_voice(),
+                       sounds::sound_t::speech,
+                       sound, false, "speech",
+                       male ? "NPC_m_loud" : "NPC_f_loud" );
+    }
+}
+
+int npc::indoor_voice() const
+{
+    const map &here = get_map();
+
+    const int max_volume = get_shout_volume();
+    const int min_volume = 1;
+    // Actual hearing distance is incredibly dependent on ambient noise and our noise propagation model is... rather binary
+    // But we'll assume people normally want to project their voice about 6 meters away.
+    int wanted_volume = 6;
+    Character &player = get_player_character();
+    const int distance_to_player = rl_dist( pos_abs(), player.pos_abs() );
+    if( is_following() || is_ally( player ) ) {
+        wanted_volume = distance_to_player;
+    } else if( is_enemy() && sees( here, player ) ) {
+        // Battle cry! Bandits have no concept of indoor voice, even when not threatened.
+        wanted_volume = max_volume;
+    }
+    // Possible fallthrough: neutral or unaware enemy NPCs talk at default wanted_volume
+
+    // Don't wake up friends when using our indoor voice
+    for( const auto &bunk_buddy : get_cached_friends() ) {
+        Character *char_buddy = nullptr;
+        if( auto buddy = bunk_buddy.lock() ) {
+            char_buddy = dynamic_cast<Character *>( buddy.get() );
+        }
+        if( !char_buddy ) {
+            continue;
+        }
+        if( char_buddy->has_effect( effect_sleep ) ) {
+            int distance_to_sleeper = rl_dist( pos_bub(), char_buddy->pos_bub() );
+            if( wanted_volume >= distance_to_sleeper ) {
+                // Speak just quietly enough to not disturb anyone
+                wanted_volume = distance_to_sleeper - 1;
+            }
+        }
+    }
+
+    return std::clamp( wanted_volume, min_volume, max_volume );
+}
+
+void npc::add_msg_if_player( const std::string &msg ) const
+{
+    add_msg_if_player( m_neutral, msg );
+}
+
+void npc::add_msg_if_player( const game_message_params &params, const std::string &msg ) const
+{
+    cata_mp::queue_player_feedback( *this, params, msg );
+}
+
+void npc::add_msg_if_npc( const std::string &msg ) const
+{
+    add_msg( replace_with_npc_name( msg ) );
+}
+
+void npc::add_msg_player_or_npc( const std::string &player_msg,
+                                 const std::string &npc_msg ) const
+{
+    add_msg_player_or_npc( m_neutral, player_msg, npc_msg );
+}
+
+void npc::add_msg_if_npc( const game_message_params &params, const std::string &msg ) const
+{
+    add_msg( params, replace_with_npc_name( msg ) );
+}
+
+void npc::add_msg_player_or_npc( const game_message_params &params,
+                                 const std::string &player_msg,
+                                 const std::string &npc_msg ) const
+{
+    const auto owner = cata_mp::queue_player_feedback( *this, params, player_msg );
+    if( get_player_view().sees( get_map(), *this ) ) {
+        Messages::add_observer_msg( params, replace_with_npc_name( npc_msg ), owner );
+    }
+}
+
+void npc::add_msg_player_or_say( const std::string &player_msg,
+                                 const std::string &npc_speech ) const
+{
+    add_msg_player_or_say( m_neutral, player_msg, npc_speech );
+}
+
+void npc::add_msg_player_or_say( const game_message_params &params,
+                                 const std::string &player_msg, const std::string &npc_speech ) const
+{
+    if( !cata_mp::queue_player_feedback( *this, params, player_msg ) ) {
+        say( npc_speech );
+    }
+}
+
+float npc::speed_rating() const
+{
+    float ret = get_speed() / 100.0f;
+    ret *= 100.0f / run_cost( 100, false );
+
+    return ret;
+}
+
+void npc::process_turn()
+{
+    const bool player_controlled = is_player_controlled();
+    Character::process_turn();
+
+    if( player_controlled ) {
+        // The native NPC representation does not grant a controlled player
+        // free stamina or autonomous follower-opinion updates.
+        return;
+    }
+
+    // NPCs shouldn't be using stamina, but if they have, set it back to max
+    // If the stamina is higher than the max (Languorous), set it back to max
+#ifdef MP_ENABLED
+    if( !cata_mp::is_remote_player( getID() ) &&
+        calendar::once_every( 1_minutes ) && get_stamina() != get_stamina_max() ) {
+#else
+    if( calendar::once_every( 1_minutes ) && get_stamina() != get_stamina_max() ) {
+#endif
+        set_stamina( get_stamina_max() );
+    }
+
+#ifdef MP_ENABLED
+    if( !cata_mp::is_remote_player( getID() ) &&
+        is_player_ally() && calendar::once_every( 1_hours ) &&
+#else
+    if( is_player_ally() && calendar::once_every( 1_hours ) &&
+#endif
+        get_hunger() < 200 && get_thirst() < 100 && op_of_u.trust < 5 ) {
+        // Friends who are well fed will like you more
+        // 24 checks per day, best case chance at trust 0 is 1 in 48 for +1 trust per 2 days
+        float trust_chance = 5 - op_of_u.trust;
+        // Penalize for bad impression
+        // TODO: Penalize for traits and actions (especially murder, unless NPC is psycho)
+        int op_penalty = std::max( 0, op_of_u.anger ) +
+                         std::max( 0, -op_of_u.value ) +
+                         std::max( 0, op_of_u.fear );
+        // Being barely hungry and thirsty, not in pain and not wounded means good care
+        int state_penalty = get_hunger() + get_thirst() + ( 100 - hp_percentage() ) + get_pain();
+        if( x_in_y( trust_chance, 240 + 10 * op_penalty + state_penalty ) ) {
+            op_of_u.trust++;
+        }
+
+        // TODO: Similar checks for fear and anger
+    }
+
+    // TODO: Add decreasing trust/value/etc. here when player doesn't provide food
+    // TODO: Make NPCs leave the player if there's a path out of map and player is sleeping/unseen/etc.
+}
+
+const pathfinding_settings &npc::get_pathfinding_settings() const
+{
+    return get_pathfinding_settings( false );
+}
+
+const pathfinding_settings &npc::get_pathfinding_settings( bool no_bashing ) const
+{
+    path_settings->bash_strength = !no_bashing ? smash_ability() : std::map<damage_type_id, int>();
+    if( has_trait( trait_NO_BASH ) ) {
+        path_settings->bash_strength = {};
+    }
+    // TODO: Extract climb skill
+    const int climb = std::min( 20, get_dex() );
+    if( climb > 1 ) {
+        // Success is !one_in(dex), so 0%, 50%, 66%, 75%...
+        // Penalty for failure chance is 1/success = 1/(1-failure) = 1/(1-(1/dex)) = dex/(dex-1)
+        path_settings->climb_cost = ( 10 - climb / 5.0f ) * climb / ( climb - 1 );
+    } else {
+        // Climbing at this dexterity will always fail
+        path_settings->climb_cost = 0;
+    }
+
+    return *path_settings;
+}
+
+std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
+{
+    return [this]( const tripoint_bub_ms & p ) {
+        if( get_creature_tracker().creature_at( p ) ) {
+            return true;
+        }
+        map &here = get_map();
+        if( rules.has_flag( ally_rule::avoid_doors ) && here.open_door( *this, p, true, true ) ) {
+            return true;
+        }
+        if( rules.has_flag( ally_rule::avoid_locks ) &&
+            doors::can_unlock_door( here, *this, p ) ) {
+            return true;
+        }
+        if( here.is_open_air( p ) ) {
+            return true;
+        }
+        if( rules.has_flag( ally_rule::hold_the_line ) &&
+            rl_dist( p, get_avatar().pos_bub() ) == 1 &&
+            ( here.close_door( p, true, true ) ||
+              ( here.move_cost( p ) > 2  &&
+                // Ignore if target location is on same vehicle as the avatar occupies
+                !( here.veh_at( p ).has_value() && here.veh_at( get_avatar().pos_abs() ) &&
+                   here.veh_at( p ).value().vehicle().pos_abs() == here.veh_at(
+                       get_avatar().pos_abs() ).value().vehicle().pos_abs() ) ) ) ) {
+            return true;
+        }
+        if( sees_dangerous_field( p ) ) {
+            return true;
+        }
+        // pathfinder prices bashing itself. guarding only movement functions would
+        // repath into the same wall every turn.
+        if( craft_reservation::bashing_would_break_reservation( here, *this, p ) ) {
+            return true;
+        }
+        return false;
+    };
+}
+
+mfaction_id npc::get_monster_faction() const
+{
+    if( my_fac ) {
+        if( my_fac->mon_faction.is_valid() ) {
+            return my_fac->mon_faction;
+        }
+    }
+
+    // legacy checks
+    if( is_player_ally() ) {
+        return monfaction_player.id();
+    }
+
+    if( has_trait( trait_BEE ) ) {
+        return monfaction_bee.id();
+    }
+
+    return monfaction_human.id();
+}
+
+npc_follower_rules::npc_follower_rules()
+{
+    engagement = combat_engagement::CLOSE;
+    aim = aim_rule::WHEN_CONVENIENT;
+    overrides = ally_rule::DEFAULT;
+    override_enable = ally_rule::DEFAULT;
+
+    set_flag( ally_rule::use_guns );
+    clear_flag( ally_rule::use_grenades );
+    clear_flag( ally_rule::use_silent );
+    set_flag( ally_rule::avoid_friendly_fire );
+
+    set_flag( ally_rule::allow_pick_up );
+    set_flag( ally_rule::share_supplies );
+    clear_flag( ally_rule::allow_bash );
+    set_flag( ally_rule::allow_sleep );
+    set_flag( ally_rule::allow_complain );
+    set_flag( ally_rule::allow_pulp );
+    set_flag( ally_rule::close_doors );
+    set_flag( ally_rule::follow_close );
+    clear_flag( ally_rule::avoid_doors );
+    clear_flag( ally_rule::hold_the_line );
+    set_flag( ally_rule::ignore_noise );
+    clear_flag( ally_rule::forbid_engage );
+    clear_flag( ally_rule::follow_distance_2 );
+}
+
+bool npc_follower_rules::has_flag( ally_rule test, bool check_override ) const
+{
+    if( check_override && ( static_cast<int>( test ) & static_cast<int>( override_enable ) ) ) {
+        // if the override is set and false, return false
+        if( static_cast<int>( test ) & ~static_cast<int>( overrides ) ) {
+            return false;
+            // if the override is set and true, return true
+        } else if( static_cast<int>( test ) & static_cast<int>( overrides ) ) {
+            return true;
+        }
+    }
+    return static_cast<int>( test ) & static_cast<int>( flags );
+}
+
+void npc_follower_rules::set_flag( ally_rule setit )
+{
+    flags = static_cast<ally_rule>( static_cast<int>( flags ) | static_cast<int>( setit ) );
+}
+
+void npc_follower_rules::clear_flag( ally_rule clearit )
+{
+    flags = static_cast<ally_rule>( static_cast<int>( flags ) & ~static_cast<int>( clearit ) );
+}
+
+void npc_follower_rules::toggle_flag( ally_rule toggle )
+{
+    if( has_flag( toggle ) ) {
+        clear_flag( toggle );
+    } else {
+        set_flag( toggle );
+    }
+}
+
+void npc_follower_rules::set_specific_override_state( ally_rule rule, bool state )
+{
+    if( state ) {
+        set_override( rule );
+    } else {
+        clear_override( rule );
+    }
+    enable_override( rule );
+}
+
+void npc_follower_rules::toggle_specific_override_state( ally_rule rule, bool state )
+{
+    if( has_override_enable( rule ) && has_override( rule ) == state ) {
+        clear_override( rule );
+        disable_override( rule );
+    } else {
+        set_specific_override_state( rule, state );
+    }
+}
+
+bool npc_follower_rules::has_override_enable( ally_rule test ) const
+{
+    return static_cast<int>( test ) & static_cast<int>( override_enable );
+}
+
+void npc_follower_rules::enable_override( ally_rule setit )
+{
+    override_enable = static_cast<ally_rule>( static_cast<int>( override_enable ) |
+        static_cast<int>( setit ) );
+}
+
+void npc_follower_rules::disable_override( ally_rule clearit )
+{
+    override_enable = static_cast<ally_rule>( static_cast<int>( override_enable ) &
+        ~static_cast<int>( clearit ) );
+}
+
+bool npc_follower_rules::has_override( ally_rule test ) const
+{
+    return static_cast<int>( test ) & static_cast<int>( overrides );
+}
+
+void npc_follower_rules::set_override( ally_rule setit )
+{
+    overrides = static_cast<ally_rule>( static_cast<int>( overrides ) | static_cast<int>( setit ) );
+}
+
+void npc_follower_rules::clear_override( ally_rule clearit )
+{
+    overrides = static_cast<ally_rule>( static_cast<int>( overrides ) &
+                                        ~static_cast<int>( clearit ) );
+}
+
+void npc_follower_rules::set_danger_overrides()
+{
+    overrides = ally_rule::DEFAULT;
+    override_enable = ally_rule::DEFAULT;
+    set_override( ally_rule::follow_close );
+    set_override( ally_rule::avoid_doors );
+    set_override( ally_rule::hold_the_line );
+    enable_override( ally_rule::follow_close );
+    enable_override( ally_rule::allow_sleep );
+    enable_override( ally_rule::close_doors );
+    enable_override( ally_rule::avoid_doors );
+    enable_override( ally_rule::hold_the_line );
+}
+
+void npc_follower_rules::clear_overrides()
+{
+    overrides = ally_rule::DEFAULT;
+    override_enable = ally_rule::DEFAULT;
+}
+
+void npc_follower_rules::clear_flags()
+{
+    flags = ally_rule::DEFAULT;
+}

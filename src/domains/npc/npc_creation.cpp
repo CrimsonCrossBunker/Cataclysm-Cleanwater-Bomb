@@ -1,0 +1,537 @@
+#include "npc_internal.h"
+
+static const faction_id faction_no_faction( "no_faction" );
+static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );
+static const itype_id itype_molotov( "molotov" );
+static const npc_class_id NC_ARSONIST( "NC_ARSONIST" );
+static const npc_class_id NC_BOUNTY_HUNTER( "NC_BOUNTY_HUNTER" );
+static const npc_class_id NC_COWBOY( "NC_COWBOY" );
+static const npc_class_id NC_EVAC_SHOPKEEP( "NC_EVAC_SHOPKEEP" );
+static const npc_class_id NC_NONE( "NC_NONE" );
+static const npc_class_id NC_NONE_HARDENED( "NC_NONE_HARDENED" );
+
+static void starting_clothes( npc &who, const npc_class_id &type, bool male );
+static void starting_inv( npc &who, const npc_class_id &type );
+static void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier );
+
+void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
+{
+    if( !getID().is_valid() ) {
+        setID( g->assign_npc_id() );
+    }
+    if( type.is_null() || type == NC_NONE ) {
+        Character::randomize( false );
+        starting_inv_passtime();
+        return;
+    }
+
+    set_wielded_item( item( itype_id::NULL_ID(), calendar::turn_zero ) );
+    inv->clear();
+    randomize_personality();
+    moves = 100;
+    mission = NPC_MISSION_NULL;
+    male = one_in( 2 );
+    pick_name();
+    randomize_height();
+    set_base_age( rng( NPC_RAND_AGE_MIN, NPC_RAND_AGE_MAX ) );
+    int str_base = dice( 4, 3 );
+    int dex_base = dice( 4, 3 );
+    int int_base = dice( 4, 3 );
+    int per_base = dice( 4, 3 );
+
+    if( tem_id.is_valid() ) {
+        const npc_template &tem = tem_id.obj();
+        if( tem.personality.has_value() ) {
+            personality.aggression = tem.personality->aggression;
+            personality.bravery = tem.personality->bravery;
+            personality.collector = tem.personality->collector;
+            personality.altruism = tem.personality->altruism;
+        }
+        if( tem.str.has_value() ) {
+            str_base = tem.str.value();
+        }
+        if( tem.dex.has_value() ) {
+            dex_base = tem.dex.value();
+        }
+        if( tem.intl.has_value() ) {
+            int_base = tem.intl.value();
+        }
+        if( tem.per.has_value() ) {
+            per_base = tem.per.value();
+        }
+        if( tem.height.has_value() ) {
+            set_base_height( tem.height.value() );
+        }
+        if( tem.age.has_value() ) {
+            set_base_age( tem.age.value() );
+        }
+    }
+
+    if( !type.is_valid() ) {
+        debugmsg( "Invalid NPC class %s", type.c_str() );
+        myclass = npc_class_id::NULL_ID();
+    } else {
+        myclass = type;
+    }
+
+    set_str_base( str_base + myclass->roll_strength() );
+    set_dex_base( dex_base + myclass->roll_dexterity() );
+    set_int_base( int_base + myclass->roll_intelligence() );
+    set_per_base( per_base + myclass->roll_perception() );
+
+    personality.aggression += myclass->roll_aggression();
+    personality.bravery += myclass->roll_bravery();
+    personality.collector += myclass->roll_collector();
+    personality.altruism += myclass->roll_altruism();
+
+    personality.aggression = std::clamp<int8_t>( personality.aggression,
+        NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+    personality.bravery = std::clamp<int8_t>( personality.bravery,
+        NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+    personality.collector = std::clamp<int8_t>( personality.collector,
+        NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+    personality.altruism = std::clamp<int8_t>( personality.altruism,
+        NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+
+    for( Skill &skill : Skill::skills ) {
+        int level = myclass->roll_skill( skill.ident() );
+
+        set_skill_level( skill.ident(), level );
+    }
+
+    catchup_skills();
+    set_body();
+    recalc_hp();
+    int days_since_cata = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
+    double time_influence = days_since_cata >= 180 ? 3.0 : 6.0 - 3.0 * days_since_cata / 180.0;
+    double weight_percent = std::clamp<double>( chi_squared_roll( time_influence ) / 5.0,
+        0.2, 5.0 );
+    set_stored_kcal( weight_percent * get_healthy_kcal() );
+    if( !needs_food() ) {
+        set_stored_kcal( get_healthy_kcal() );
+    }
+    starting_weapon( myclass );
+    starting_clothes( *this, myclass, male );
+    starting_inv( *this, myclass );
+    has_new_items = true;
+    clear_mutations();
+
+    // Add fixed traits
+    for( const trait_and_var &cur : trait_group::traits_from( myclass->traits ) ) {
+        const trait_id &tid = cur.trait;
+        const std::string &var = cur.variant;
+        set_mutation( tid, tid->variant( var ) );
+    }
+
+    // Add personality traits
+    generate_personality_traits();
+
+    // Run mutation rounds
+    for( const auto &mr : myclass->mutation_rounds ) {
+        int rounds = mr.second.roll();
+        for( int i = 0; i < rounds; ++i ) {
+            mutate_category( mr.first );
+        }
+    }
+    // Add bionics
+    for( const auto &bl : myclass->bionic_list ) {
+        int chance = bl.second;
+        if( rng( 0, 100 ) <= chance ) {
+            add_bionic( bl.first );
+        }
+    }
+    // Add proficiencies
+    for( const proficiency_id &prof : myclass->_starting_proficiencies ) {
+        add_proficiency( prof, false, true );
+    }
+    if( myclass->is_common() ) {
+        add_default_background();
+        set_skills_from_hobbies( true ); // Only trains skills that are still at 0 at this point
+        set_proficiencies_from_hobbies();
+        set_recipes_from_hobbies();
+        set_bionics_from_hobbies(); // Just in case, for mods
+    }
+
+    // Add martial arts
+    learn_ma_styles_from_traits();
+    // Add spells for magiclysm mod
+    for( const std::pair<const spell_id, int> &spell_pair : myclass->_starting_spells ) {
+        this->magic->learn_spell( spell_pair.first, *this, true );
+        spell &sp = this->magic->get_spell( spell_pair.first );
+        while( sp.get_level() < spell_pair.second && !sp.is_max_level( *this ) ) {
+            sp.gain_level( *this );
+        }
+    }
+
+    // Add eocs
+    effect_on_conditions::load_new_character( *this );
+}
+
+void npc::catchup_skills()
+{
+    const int cataclysm_days = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
+    const int level_cap = get_option<int>( "EXTRA_NPC_SKILL_LEVEL_CAP" );
+    const SkillLevelMap &skills_map = get_all_skills();
+    // Exp actually multiplied by 100 in Character::practice
+    const int min_exp = get_option<int>( "MIN_CATCHUP_EXP_PER_POST_CATA_DAY" );
+    const int max_exp = get_option<int>( "MAX_CATCHUP_EXP_PER_POST_CATA_DAY" );
+
+    for( int i = 0; i < cataclysm_days; i++ ) {
+        const int npc_exp_gained = rng( min_exp, max_exp );
+        const std::pair<const skill_id, SkillLevel> &pair = random_entry( skills_map );
+
+        // This resets focus to equilibrium before every practice, so NPCs with bonus learning/focus
+        // will have that reflected by the *actual* gained exp.
+        mod_focus( calc_focus_equilibrium( true ) - get_focus() );
+
+        practice( pair.first, npc_exp_gained, level_cap, false, true );
+    }
+}
+
+void npc::clear_personality_traits()
+{
+    for( const trait_id &trait : get_functioning_mutations() ) {
+        if( trait.obj().personality_score ) {
+            unset_mutation( trait );
+        }
+    }
+}
+
+void npc::generate_personality_traits()
+{
+    npc_personality &ur = personality;
+    for( const mutation_branch &mdata : mutation_branch::get_all() ) {
+        if( mdata.personality_score ) {
+            const auto &required = mdata.personality_score;
+            // This looks intimidating, but it's really just a bounds check, repeated for every personality score.
+            if( ( required->min_aggression <= ur.aggression && ur.aggression <= required->max_aggression ) &&
+                ( required->min_bravery <= ur.bravery && ur.bravery <= required->max_bravery ) &&
+                ( required->min_collector <= ur.collector && ur.collector <= required->max_collector ) &&
+                ( required->min_altruism <= ur.altruism && ur.altruism <= required->max_altruism ) ) {
+                set_mutation( mdata.id );
+            } else if( has_trait( mdata.id ) ) {
+                unset_mutation( mdata.id );
+            }
+        }
+    }
+}
+
+void npc::randomize_personality()
+{
+    personality.aggression = rng( NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+    personality.bravery = rng( -3, NPC_PERSONALITY_MAX );
+    personality.collector = rng( -1, NPC_PERSONALITY_MAX );
+    // Normal distribution. Mean = 0, stddev = 3, clamp at NPC_PERSONALITY_MIN and NPC_PERSONALITY_MAX. Rounded to return integer value.
+    personality.altruism = std::round( std::clamp( normal_roll( 0, 3 ),
+        static_cast<double>( NPC_PERSONALITY_MIN ), static_cast<double>( NPC_PERSONALITY_MAX ) ) );
+}
+
+void npc::learn_ma_styles_from_traits()
+{
+    for( const trait_id &iter : get_functioning_mutations() ) {
+        if( !iter->initial_ma_styles.empty() ) {
+            std::vector<matype_id> shuffled_trait_styles = iter->initial_ma_styles;
+            std::shuffle( shuffled_trait_styles.begin(), shuffled_trait_styles.end(), rng_get_engine() );
+
+            for( const matype_id &style : shuffled_trait_styles ) {
+                if( !martial_arts_data->has_martialart( style ) ) {
+                    martial_arts_data->learn_style( style, false );
+                    break;
+                }
+            }
+        }
+    }
+}
+
+void npc::randomize_from_faction( faction *fac )
+{
+    // Personality = aggression, bravery, altruism, collector
+    set_fac( fac->id );
+    randomize( npc_class_id::NULL_ID() );
+}
+
+void npc::set_fac( const faction_id &id )
+{
+    if( my_fac ) {
+        my_fac->remove_member( getID() );
+    }
+    my_fac = g->faction_manager_ptr->get( id );
+    if( my_fac ) {
+        if( !is_fake() && !is_hallucination() ) {
+            my_fac->add_to_membership( getID(), disp_name(), known_to_u );
+        }
+        fac_id = my_fac->id;
+    } else {
+        return;
+    }
+    apply_ownership_to_inv();
+}
+
+void npc::apply_ownership_to_inv()
+{
+    for( item *&e : inv_dump() ) {
+        e->set_owner( *this );
+    }
+}
+
+faction_id npc::get_fac_id() const
+{
+    return fac_id;
+}
+
+faction *npc::get_faction() const
+{
+    if( !my_fac ) {
+        return g->faction_manager_ptr->get( faction_no_faction );
+    }
+    return my_fac;
+}
+
+// item id from "<class-name>_<what>_<gender>" or from "npc_<what>_<gender>"
+static item get_clothing_item( const npc_class_id &type, const std::string &what, bool male )
+{
+    item result;
+    //Check if class has gendered clothing
+    //Then check if it has an ungendered version
+    //Only if all that fails, grab from the default class.
+    if( male ) {
+        result = ccb::internal::npc_split::random_item_from( type, what + "_male",
+            item_group_id::NULL_ID() );
+    } else {
+        result = ccb::internal::npc_split::random_item_from( type, what + "_female",
+            item_group_id::NULL_ID() );
+    }
+    if( result.is_null() ) {
+        if( male ) {
+            result = ccb::internal::npc_split::random_item_from( type, what,
+                item_group_id( "npc_" + what + "_male" ) );
+        } else {
+            result = ccb::internal::npc_split::random_item_from( type, what,
+                item_group_id( "npc_" + what + "_female" ) );
+        }
+    }
+
+    return result;
+}
+
+void starting_clothes( npc &who, const npc_class_id &type, bool male )
+{
+    std::vector<item> ret;
+    if( item_group::group_is_defined( type->worn_override ) ) {
+        ret = item_group::items_from( type->worn_override );
+    } else {
+        ret.reserve( 18 );
+        ret.push_back( get_clothing_item( type, "pants", male ) );
+        ret.push_back( get_clothing_item( type, "shirt", male ) );
+        ret.push_back( get_clothing_item( type, "underwear_top", male ) );
+        ret.push_back( get_clothing_item( type, "underwear_bottom", male ) );
+        ret.push_back( get_clothing_item( type, "underwear_feet", male ) );
+        ret.push_back( get_clothing_item( type, "shoes", male ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "gloves" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "coat" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "vest" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "masks" ) );
+        // Why is the alternative group not named "npc_glasses" but "npc_eyes"?
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "glasses",
+                Item_spawn_data_npc_eyes ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "hat" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "scarf" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "storage" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "holster" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "belt" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "wrist" ) );
+        ret.push_back( ccb::internal::npc_split::random_item_from( type, "extra" ) );
+    }
+
+    who.worn.on_takeoff( who );
+    who.clear_worn();
+    for( item &it : ret ) {
+        if( it.has_flag( flag_VARSIZE ) ) {
+            it.set_flag( flag_FIT );
+        }
+        if( who.can_wear( it ).success() ) {
+            it.on_wear( who );
+            who.worn.wear_item( who, it, false, false, true, true );
+            it.set_owner( who );
+        }
+    }
+}
+
+void starting_inv( npc &who, const npc_class_id &type )
+{
+    std::list<item> res;
+    who.inv->clear();
+    if( item_group::group_is_defined( type->carry_override ) ) {
+        *who.inv += item_group::items_from( type->carry_override );
+        return;
+    }
+
+    // TODO: Move to npc_class
+    // NC_COWBOY and NC_BOUNTY_HUNTER get double
+    int multiplier = ( type == NC_COWBOY || type == NC_BOUNTY_HUNTER ) ? 2 : 1;
+    starting_inv_ammo( who, res, multiplier );
+
+    if( type == NC_ARSONIST ) {
+        res.emplace_back( itype_molotov );
+    }
+
+    int qty = ( type == NC_EVAC_SHOPKEEP ) ? 5 : 2;
+    qty = rng( qty, qty * 3 );
+
+    while( qty-- != 0 ) {
+        item tmp = ccb::internal::npc_split::random_item_from( type, "misc" ).in_its_container();
+        if( !tmp.is_null() ) {
+            if( !one_in( 3 ) && tmp.has_flag( flag_VARSIZE ) ) {
+                tmp.set_flag( flag_FIT );
+            }
+            if( who.can_pickVolume( tmp ) ) {
+                res.push_back( tmp );
+            }
+        }
+    }
+
+    res.erase( std::remove_if( res.begin(), res.end(), [&]( const item & e ) {
+        return e.has_flag( flag_TRADER_AVOID );
+    } ), res.end() );
+    for( item &it : res ) {
+        it.set_owner( who );
+    }
+    *who.inv += res;
+}
+
+/**
+Give npc ammo for ranged weapon
+@param res - list of items to return
+@param multiplier - magazine/ammo quantity multiplier
+*/
+void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier )
+{
+    // If wielding a gun, get some additional ammo for it
+    const item_location weapon = who.get_wielded_item();
+    int ammo_quantity;
+    item ammo = item();
+    ammo_quantity = rng( 1, 2 ) * multiplier;
+    if( weapon && weapon->is_gun() ) {
+        const std::vector<itype_id> well_defaults = weapon->magazines_default();
+        std::vector<itype_id> non_null_defaults;
+        for( const itype_id &mag_id : well_defaults ) {
+            if( !mag_id.is_null() ) {
+                non_null_defaults.push_back( mag_id );
+            }
+        }
+        if( !non_null_defaults.empty() ) {
+            // One filled mag per well, cycling until count met or no carry space.
+            for( int i = 0; i < ammo_quantity; ++i ) {
+                ammo = item( non_null_defaults[i % non_null_defaults.size()] );
+                ammo.ammo_set( ammo.ammo_default() );
+                if( !who.can_stash( ammo ) ) {
+                    break;
+                }
+                res.push_back( ammo );
+            }
+        } else if( !weapon->ammo_default().is_null() ) {
+            ammo = item( weapon->ammo_default() );
+            while( ammo_quantity-- != 0 && who.can_stash( ammo ) ) {
+                res.push_back( ammo );
+            }
+        }
+    }
+}
+
+void npc::starting_inv_passtime()
+{
+    static int max_time = to_days<int>( 180_days );
+    auto found_good_item = []( int day ) {
+        return ( x_in_y( day, max_time ) ? NC_NONE_HARDENED : NC_NONE );
+    };
+
+    std::map<const bodypart_id, int> starting_coverage;
+    for( const bodypart_id &part : get_all_body_parts() ) {
+        starting_coverage.emplace( part, worn.get_coverage( part ) );
+    }
+
+    int days_since_cata = std::min( to_days<int>( calendar::turn - calendar::start_of_cataclysm ),
+                                    max_time );
+    //give storage item if too little volume
+    if( worn.volume_capacity() < 10000_ml ) {
+        item storage = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
+            "storage" );
+        starting_inv_wear_item( this, storage );
+    }
+    //damage worn starting equipment
+    starting_inv_damage_worn( days_since_cata );
+    //replace equipment for basic coverage
+    for( const bodypart_id &part : get_all_body_parts() ) {
+        int cov = worn.get_coverage( part );
+        if( cov < starting_coverage[part] || cov == 0 ) {
+            item clothing = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
+                io::enum_to_string( part->primary_limb_type() ) );
+            if( one_in( 2 ) ) {
+                clothing.inc_damage(); //lightly used equipment
+            }
+            starting_inv_wear_item( this, clothing );
+        }
+    }
+    //if no weapon on person, give one based on best weapon skill
+    npc_class_id found_weapon_quality = found_good_item( days_since_cata );
+    bool found_great_weapon = found_weapon_quality == NC_NONE_HARDENED;
+    std::vector<item_location> items = all_items_loc();
+    bool has_ranged_weapon = false;
+    bool has_melee_weapon = false;
+    for( const item_location &i : items ) {
+        if( i->is_melee() && !i->is_armor() ) {
+            //if a great weapon was selected, poor weapons don't count
+            if( !found_great_weapon || i->base_damage_melee().total_damage() >= MELEE_STAT * 2 ) {
+                has_melee_weapon = true;
+            }
+            break;
+        } else if( i->is_gun() ) {
+            has_ranged_weapon = true;
+            break;
+        }
+    }
+    if( !has_melee_weapon && !has_ranged_weapon ) {
+        starting_weapon( found_weapon_quality );
+        //additional ammo guaranteed if given a weapon
+        std::list<item> res;
+        starting_inv_ammo( *this, res, 1 );
+        for( item &ammo : res ) {
+            try_add( ammo, nullptr, nullptr, false );
+        }
+    }
+
+    //extra items if storage allows
+    int items_added = 0;
+    int items_limit = 2 + rng_normal( 4 * ( static_cast<double>( std::min( days_since_cata,
+        max_time ) ) / static_cast<double>( max_time ) ) );
+    if( one_in( 16 ) ) {
+        items_limit += rng( 8, 12 );
+    } else if( one_in( 16 ) ) {
+        items_limit = rng( 1, 2 );
+    }
+    do {
+        item next_to_add = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
+            "extra" );
+        if( can_stash( next_to_add ) ) {
+            if( !next_to_add.has_flag( flag_TRADER_AVOID ) ) {
+                next_to_add.set_owner( *this );
+                try_add( next_to_add, nullptr, nullptr, false );
+            }
+        } else {
+            break;
+        }
+        items_added++;
+    } while( items_added <= items_limit );
+}
+
+void npc::starting_inv_wear_item( npc *who, item &it )
+{
+    if( it.has_flag( flag_VARSIZE ) ) {
+        it.set_flag( flag_FIT );
+    }
+    if( who->can_wear( it ).success() ) {
+        it.on_wear( *who );
+        who->worn.wear_item( *who, it, false, false );
+        it.set_owner( *who );
+    }
+}

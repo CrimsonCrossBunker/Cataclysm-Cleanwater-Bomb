@@ -1,0 +1,467 @@
+#define MP_ENABLED
+
+#include "game.h"
+
+#include "combat_internal.h"
+
+#include <coordinates.h>
+#include <creature.h>
+#include <enums.h>
+#include <item_location.h>
+#include <item_source.h>
+#include <map_scale_constants.h>
+#include <memory_fast.h>
+#include <pimpl.h>
+#include <safe_reference.h>
+#include <type_id.h>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <initializer_list>
+#include <list>
+#include <map>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "advanced_inv.h"
+#include "android_ui_mode.h" // IWYU pragma: keep
+#include "auto_note.h"
+#include "auto_pickup.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bodygraph.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "catacharset.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "clzones.h"
+#include "color.h"
+#include "construction.h"
+#include "core/ui_prompt_hook.h"
+#include "creature_tracker.h"
+#include "debug.h"
+#include "debug_menu.h"
+#include "diary.h"
+#include "distraction_manager.h"
+#include "do_turn.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "flag.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "gamemode.h"
+#include "grab.h"
+#include "gun_mode.h"
+#include "hauling.h"
+#include "help.h"
+#include "input_context.h"
+#include "input_enums.h"
+#include "input_popup.h"
+#include "inventory_ui.h"
+#include "item.h"
+#include "itype.h"
+#include "iuse.h"
+#include "level_cache.h"
+#include "live_view.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "magic_type.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "mapdata.h"
+#include "melee.h"
+#include "mapsharing.h"
+#include "math_parser_diag_value.h"
+#include "mdarray.h"
+#include "messages.h"
+#include "monster.h"
+#include "move_mode.h"
+#include "mp_inventory_activity.h"
+#include "mp_world_session.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "options.h"
+#include "output.h"
+#include "overmap_ui.h"
+#include "panels.h"
+#include "pathfinding.h"
+#include "player_activity.h"
+#include "ret_val.h"
+#include "point.h"
+#include "popup.h"
+#include "profiling.h"
+#include "radio_car_control.h"
+#include "ranged.h"
+#include "rng.h"
+#include "safemode_ui.h"
+#include "vehicle_control.h"
+#include "vertical_movement.h"
+#include "walking.h"
+#include "sleep.h"
+#include "sling.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "timed_event.h"
+#include "translation.h"
+#include "translations.h"
+#include "ui_manager.h"
+#include "uilist.h"
+#include "uistate.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "weather_type.h"
+#include "worldfactory.h"
+
+#include "mp_client_conn.h"
+#include "mp_equipment.h"
+#include "mp_gamestate.h"
+#include "mp_melee.h"
+#include "npc.h"
+
+enum class direction : unsigned int;
+
+static const gun_mode_id gun_mode_AUTO( "AUTO" );
+static const gun_mode_id gun_mode_BURST( "BURST" );
+
+namespace ccb::internal::combat_split
+{
+
+std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id &act,
+        avatar &player_character, item_location weapon, map &here )
+{
+    switch( act ) {
+        case ACTION_USE: {
+            // Shell-users are presumed to be able to mess with their inventories, etc
+            // while in the shell.  Eating, gear-changing, and item use are OK.
+#ifdef MP_ENABLED
+            const int pre_use_moves = player_character.get_moves();
+#endif
+            avatar_action::use_item( player_character );
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_use_moves );
+#endif
+            break;
+        }
+
+        case ACTION_USE_WIELDED: {
+#ifdef MP_ENABLED
+            const int pre_use_moves = player_character.get_moves();
+#endif
+            player_character.use_wielded();
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_use_moves );
+#endif
+            break;
+        }
+
+        case ACTION_WEAR:
+            action_wear();
+            break;
+
+        case ACTION_TAKE_OFF:
+            action_takeoff();
+            break;
+
+        case ACTION_EAT:
+            if( !avatar_action::eat_here( player_character ) ) {
+                avatar_action::eat_or_use( player_character, game_menus::inv::consume() );
+            }
+            break;
+
+        case ACTION_READ:
+            // Shell-users are presumed to have the book just at an opening and read it that way
+            action_read();
+            break;
+
+        case ACTION_WIELD: {
+            item_location loc = game_menus::inv::wield();
+            if( loc ) {
+#ifdef MP_ENABLED
+                if( cata_mp::is_client_mode() ) {
+                    cata_mp::client_select_equipment( "wield", loc );
+                    break;
+                }
+#endif
+                player_character.wield( loc );
+#ifdef MP_ENABLED
+                cata_mp::mp_client_post_action();
+#endif
+            }
+            break;
+        }
+
+#ifdef MP_ENABLED
+        case ACTION_PASS_ITEM:
+            cata_mp::mp_handle_pass_item();
+            break;
+
+        case ACTION_HIGH_FIVE:
+            cata_mp::mp_high_five();
+            break;
+
+        case ACTION_COOP_CHAT:
+            cata_mp::mp_open_chat();
+            break;
+
+        case ACTION_COOP_SESSION:
+            cata_mp::mp_open_session_menu();
+            return false;
+#endif
+
+        case ACTION_PICK_STYLE:
+            player_character.martial_arts_data->pick_style( player_character );
+            break;
+
+        case ACTION_ACTIVE_TECHNIQUE:
+            avatar_action::active_technique( player_character, here );
+            break;
+
+        case ACTION_RELOAD_ITEM: {
+#ifdef MP_ENABLED
+            const int pre_reload_moves = player_character.get_moves();
+#endif
+            g_inst.reload_item();
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_reload_moves );
+#endif
+            break;
+        }
+
+        case ACTION_RELOAD_WEAPON: {
+#ifdef MP_ENABLED
+            const int pre_reload_moves = player_character.get_moves();
+#endif
+            g_inst.reload_weapon();
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_reload_moves );
+#endif
+            break;
+        }
+
+        case ACTION_RELOAD_WIELDED: {
+#ifdef MP_ENABLED
+            const int pre_reload_moves = player_character.get_moves();
+#endif
+            g_inst.reload_wielded();
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_reload_moves );
+#endif
+            break;
+        }
+
+        case ACTION_UNLOAD: {
+#ifdef MP_ENABLED
+            const int pre_unload_moves = player_character.get_moves();
+#endif
+            avatar_action::unload( player_character );
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_unload_moves );
+#endif
+            break;
+        }
+
+        case ACTION_MEND: {
+#ifdef MP_ENABLED
+            const int pre_mend_moves = player_character.get_moves();
+#endif
+            avatar_action::mend( player_character, item_location() );
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_mend_moves );
+#endif
+            break;
+        }
+
+        case ACTION_THROW: {
+#ifdef MP_ENABLED
+            const int pre_throw_moves = player_character.get_moves();
+#endif
+            item_location loc;
+            avatar_action::plthrow( player_character, loc );
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_throw_moves );
+#endif
+            break;
+        }
+
+        case ACTION_THROW_WIELDED: {
+#ifdef MP_ENABLED
+            const int pre_throw_moves = player_character.get_moves();
+#endif
+            avatar_action::plthrow_wielded( player_character );
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_throw_moves );
+#endif
+            break;
+        }
+
+        case ACTION_FIRE:
+        case ACTION_FIRE_SWEEP: {
+#ifdef MP_ENABLED
+            const int pre_fire_moves = player_character.get_moves();
+#endif
+            action_fire( act == ACTION_FIRE_SWEEP );
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_fire_moves );
+#endif
+            break;
+        }
+
+        case ACTION_CAST_SPELL: {
+#ifdef MP_ENABLED
+            const int pre_cast_moves = player_character.get_moves();
+#endif
+            action_cast_spell();
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_cast_moves );
+#endif
+            break;
+        }
+
+        case ACTION_RECAST_SPELL: {
+#ifdef MP_ENABLED
+            const int pre_cast_moves = player_character.get_moves();
+#endif
+            action_cast_spell( true );
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_cast_moves );
+#endif
+            break;
+        }
+
+        case ACTION_FIRE_BURST: {
+#ifdef MP_ENABLED
+            const int pre_burst_moves = player_character.get_moves();
+#endif
+            if( weapon ) {
+                if( weapon->gun_set_mode( gun_mode_BURST ) || weapon->gun_set_mode( gun_mode_AUTO ) ) {
+                    avatar_action::fire_wielded_weapon( player_character );
+                }
+            }
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_burst_moves );
+#endif
+            break;
+        }
+
+        case ACTION_SELECT_FIRE_MODE:
+            if( weapon && weapon->is_gun() && !weapon->is_gunmod() ) {
+                if( weapon->gun_all_modes().size() > 1 ) {
+                    weapon->gun_cycle_mode();
+                } else {
+                    add_msg( m_info, _( "Your %s has only one firing mode." ), weapon->tname() );
+                }
+            }
+            break;
+
+        case ACTION_SELECT_DEFAULT_AMMO:
+            if( weapon && weapon->is_gun() && !weapon->is_gunmod() ) {
+                if( weapon->has_flag( flag_RELOAD_ONE ) ||
+                    weapon->has_flag( flag_RELOAD_AND_SHOOT ) ) {
+                    item::reload_option opt = player_character.select_ammo( weapon, false );
+                    if( !opt ) {
+                        break;
+                    } else if( player_character.ammo_location && opt.ammo == player_character.ammo_location ) {
+                        player_character.add_msg_if_player( _( "Cleared ammo preferences for %s." ), weapon->tname() );
+                        player_character.ammo_location = item_location();
+                    } else if( player_character.has_item( *opt.ammo ) ) {
+                        player_character.add_msg_if_player( _( "Selected %s as default ammo for %s." ), opt.ammo->tname(),
+                                                            weapon->tname() );
+                        player_character.ammo_location = opt.ammo;
+                    } else {
+                        player_character.add_msg_if_player(
+                            _( "You need to keep that ammo on you to select it as default ammo." ) );
+                    }
+                }
+            }
+            break;
+
+        case ACTION_INSERT_ITEM: {
+#ifdef MP_ENABLED
+            const int pre_insert_moves = player_character.get_moves();
+#endif
+            g_inst.insert_item();
+#ifdef MP_ENABLED
+            cata_mp::mp_client_post_action( pre_insert_moves );
+#endif
+            break;
+        }
+        case ACTION_BIONICS:
+            player_character.power_bionics();
+            break;
+        case ACTION_MUTATIONS:
+            player_character.power_mutations();
+            break;
+
+        case ACTION_SORT_ARMOR:
+            player_character.worn.sort_armor( player_character );
+            break;
+
+        case ACTION_WAIT:
+            action_wait();
+            break;
+
+        case ACTION_CRAFT:
+            player_character.craft();
+            break;
+
+        case ACTION_RECRAFT:
+            player_character.recraft();
+            break;
+
+        case ACTION_LONGCRAFT:
+            player_character.long_craft();
+            break;
+
+        case ACTION_DISASSEMBLE:
+            if( player_character.controlling_vehicle ) {
+                add_msg( m_info, _( "You can't disassemble items while driving." ) );
+            } else {
+                player_character.disassemble();
+            }
+            break;
+
+        case ACTION_CONSTRUCT:
+            if( player_character.in_vehicle ) {
+                add_msg( m_info, _( "You can't construct while in a vehicle." ) );
+            } else {
+                construction_menu( false );
+            }
+            break;
+
+        case ACTION_SLEEP:
+            action_sleep();
+            break;
+
+        case ACTION_VEHICLE_TURNING_ASSIST:
+            g_inst.vehicle_turning_assist();
+            break;
+
+        case ACTION_VEHICLE_GUIDANCE:
+            g_inst.vehicle_guidance = !g_inst.vehicle_guidance;
+            add_msg( m_info, g_inst.vehicle_guidance ? _( "Driving guidance ON." ) :
+                     _( "Driving guidance OFF." ) );
+            break;
+
+        case ACTION_CONTROL_VEHICLE:
+            return std::nullopt;
+        default:
+            return std::nullopt;
+    }
+    return true;
+}
+
+} // namespace ccb::internal::combat_split
