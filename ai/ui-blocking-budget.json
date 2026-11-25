@@ -9,8 +9,8 @@
     "src/input_popup.cpp"
   ],
   "totals": {
-    "legacy_calls": 232,
-    "headless_guards": 354
+    "legacy_calls": 466,
+    "headless_guards": 704
   },
   "files": {
     "src/activities/p1_aim_ranged.cpp": {
@@ -161,13 +161,41 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/auto_pickup.cpp": {
+      "max_legacy_calls": 5,
+      "min_headless_guards": 13
+    },
     "src/avatar.cpp": {
       "max_legacy_calls": 8,
       "min_headless_guards": 12
     },
+    "src/avatar_action.cpp": {
+      "max_legacy_calls": 6,
+      "min_headless_guards": 10
+    },
+    "src/basecamp.cpp": {
+      "max_legacy_calls": 3,
+      "min_headless_guards": 3
+    },
+    "src/bionics.cpp": {
+      "max_legacy_calls": 6,
+      "min_headless_guards": 8
+    },
     "src/character.cpp": {
       "max_legacy_calls": 4,
       "min_headless_guards": 7
+    },
+    "src/clzones.cpp": {
+      "max_legacy_calls": 6,
+      "min_headless_guards": 10
+    },
+    "src/computer_session.cpp": {
+      "max_legacy_calls": 9,
+      "min_headless_guards": 13
+    },
+    "src/construction.cpp": {
+      "max_legacy_calls": 6,
+      "min_headless_guards": 11
     },
     "src/crafting.cpp": {
       "max_legacy_calls": 17,
@@ -177,6 +205,10 @@
       "max_legacy_calls": 4,
       "min_headless_guards": 5
     },
+    "src/faction_camp.cpp": {
+      "max_legacy_calls": 12,
+      "min_headless_guards": 18
+    },
     "src/game.cpp": {
       "max_legacy_calls": 16,
       "min_headless_guards": 33
@@ -184,6 +216,10 @@
     "src/handle_action.cpp": {
       "max_legacy_calls": 18,
       "min_headless_guards": 29
+    },
+    "src/iexamine.cpp": {
+      "max_legacy_calls": 122,
+      "min_headless_guards": 162
     },
     "src/item_contents.cpp": {
       "max_legacy_calls": 28,
@@ -197,6 +233,18 @@
       "max_legacy_calls": 25,
       "min_headless_guards": 39
     },
+    "src/lua_platform_interaction.cpp": {
+      "max_legacy_calls": 7,
+      "min_headless_guards": 17
+    },
+    "src/lua_platform_runtime_dialogue.cpp": {
+      "max_legacy_calls": 7,
+      "min_headless_guards": 10
+    },
+    "src/magic.cpp": {
+      "max_legacy_calls": 8,
+      "min_headless_guards": 9
+    },
     "src/map.cpp": {
       "max_legacy_calls": 1,
       "min_headless_guards": 2
@@ -204,6 +252,22 @@
     "src/melee.cpp": {
       "max_legacy_calls": 2,
       "min_headless_guards": 3
+    },
+    "src/mission_companion.cpp": {
+      "max_legacy_calls": 4,
+      "min_headless_guards": 8
+    },
+    "src/monexamine.cpp": {
+      "max_legacy_calls": 5,
+      "min_headless_guards": 8
+    },
+    "src/mp_gamestate.cpp": {
+      "max_legacy_calls": 11,
+      "min_headless_guards": 19
+    },
+    "src/mp_inventory_activity.cpp": {
+      "max_legacy_calls": 17,
+      "min_headless_guards": 31
     },
     "src/npctalk.cpp": {
       "max_legacy_calls": 14,
