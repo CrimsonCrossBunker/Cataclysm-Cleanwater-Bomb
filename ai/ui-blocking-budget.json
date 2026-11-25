@@ -1437,6 +1437,30 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/missions/mission_comp_combat.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/missions/mission_comp_dispatch.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/missions/mission_comp_fields.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/missions/mission_comp_outpost.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/missions/mission_comp_returns.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/missions/mission_helpers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/multiplayer/mp_gamestate_client_actions.cpp": {
       "max_legacy_calls": 1,
       "min_headless_guards": 1

@@ -105,3 +105,20 @@ add_executable(ui_prompt_hook_test
     "${CCB_ROOT}/src/core/ui_prompt_hook.cpp")
 target_include_directories(ui_prompt_hook_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME ui_prompt_hook COMMAND ui_prompt_hook_test)
+
+add_executable(zeus_inspect_test
+    zeus_inspect_test.cpp
+    "${CCB_ROOT}/src/sim/inspect/inspector.cpp"
+    "${CCB_ROOT}/src/sim/control/controller_state.cpp")
+target_include_directories(zeus_inspect_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME zeus_inspect COMMAND zeus_inspect_test)
+
+add_executable(zeus_world_edit_test
+    zeus_world_edit_test.cpp
+    "${CCB_ROOT}/src/sim/inspect/inspector.cpp"
+    "${CCB_ROOT}/src/sim/world/undo_stack.cpp"
+    "${CCB_ROOT}/src/sim/world/blueprint.cpp"
+    "${CCB_ROOT}/src/sim/world/zeus_executor.cpp"
+    "${CCB_ROOT}/src/sim/control/controller_state.cpp")
+target_include_directories(zeus_world_edit_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME zeus_world_edit COMMAND zeus_world_edit_test)
