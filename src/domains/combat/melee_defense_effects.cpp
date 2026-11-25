@@ -1,0 +1,661 @@
+#include "melee.h"
+
+#include "combat_internal.h"
+
+#include <mounted_charge.h>
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <functional>
+#include <initializer_list>
+#include <limits>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "activity_actor_definitions.h"
+#include "anatomy.h"
+#include "avatar.h"
+#include "bionics.h"
+#include "body_part_set.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_scope_helpers.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "character_attire.h"
+#include "character_id.h"
+#include "character_martial_arts.h"
+#include "color.h"
+#include "coordinates.h"
+#include "core/ui_prompt_hook.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "game_inventory.h"
+#include "item.h"
+#include "item_components.h"
+#include "item_contents.h"
+#include "item_group.h"
+#include "item_location.h"
+#include "itype.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "messages.h"
+#include "monattack.h"
+#include "monster.h"
+#include "move_mode.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "pocket_type.h"
+#include "point.h"
+#include "popup.h"
+#include "proficiency.h"
+#include "projectile.h"
+#include "ret_val.h"
+#include "riding_config.h"
+#include "rng.h"
+#include "sounds.h"
+#include "string_formatter.h"
+#include "subbodypart.h"
+#include "translation.h"
+#include "translations.h"
+#include "type_id.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "vehicle.h"
+#include "vpart_position.h"
+#include "weakpoint.h"
+#include "weighted_list.h"
+
+static const bionic_id bio_cqb( "bio_cqb" );
+static const bionic_id bio_heat_absorb( "bio_heat_absorb" );
+static const bionic_id bio_shock( "bio_shock" );
+static const damage_type_id damage_bash( "bash" );
+static const damage_type_id damage_cold( "cold" );
+static const damage_type_id damage_cut( "cut" );
+static const damage_type_id damage_electric( "electric" );
+static const damage_type_id damage_heat( "heat" );
+static const efftype_id effect_fearparalyze( "fearparalyze" );
+static const efftype_id effect_narcosis( "narcosis" );
+static const efftype_id effect_winded( "winded" );
+static const json_character_flag json_flag_BLOCK_HUGE_ATTACKS( "BLOCK_HUGE_ATTACKS" );
+static const limb_score_id limb_score_block( "block" );
+static const limb_score_id limb_score_reaction( "reaction" );
+static const matec_id WBLOCK_1( "WBLOCK_1" );
+static const matec_id WBLOCK_2( "WBLOCK_2" );
+static const matec_id WBLOCK_3( "WBLOCK_3" );
+static const material_id material_glass( "glass" );
+static const skill_id skill_melee( "melee" );
+static const skill_id skill_unarmed( "unarmed" );
+static const trait_id trait_ARM_TENTACLES( "ARM_TENTACLES" );
+static const trait_id trait_ARM_TENTACLES_4( "ARM_TENTACLES_4" );
+static const trait_id trait_ARM_TENTACLES_8( "ARM_TENTACLES_8" );
+static const trait_id trait_CLAWS_TENTACLE( "CLAWS_TENTACLE" );
+static const std::string player_base_stamina_burn_rate( "PLAYER_BASE_STAMINA_BURN_RATE" );
+
+using ccb::internal::combat_split::player_hit_message;
+
+int melee::blocking_ability( const item &shield )
+{
+    int block_bonus = 0;
+    if( shield.has_technique( WBLOCK_3 ) ) {
+        block_bonus = 10;
+    } else if( shield.has_technique( WBLOCK_2 ) ) {
+        block_bonus = 6;
+    } else if( shield.has_technique( WBLOCK_1 ) ) {
+        block_bonus = 4;
+    } else if( shield.has_flag( flag_BLOCK_WHILE_WORN ) ) {
+        block_bonus = 2;
+    }
+    return block_bonus;
+}
+
+item_location Character::best_shield()
+{
+    // Note: wielded weapon, not one used for attacks
+    int best_value = melee::blocking_ability( weapon );
+    // "BLOCK_WHILE_WORN" without a blocking tech need to be worn for the bonus
+    best_value = best_value == 2 ? 0 : best_value;
+    item_location best = best_value > 0 ? get_wielded_item() : item_location();
+    item *best_worn = worn.best_shield();
+    if( best_worn && melee::blocking_ability( *best_worn ) >= best_value ) {
+        best = item_location( *this, best_worn );
+    }
+
+    return best;
+}
+
+bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instance &dam )
+{
+
+    // Shouldn't block if player is asleep or winded
+    if( in_sleep_state() || has_effect( effect_narcosis ) ||
+        has_effect( effect_winded ) || has_effect( effect_fearparalyze ) || is_driving() ) {
+        return false;
+    }
+
+    // fire martial arts on-getting-hit-triggered effects
+    // these fire even if the attack is blocked (you still got hit)
+    martial_arts_data->ma_ongethit_effects( *this );
+
+    magic->break_channeling( *this );
+
+    if( blocks_left < 1 ) {
+        return false;
+    }
+
+    // Now that blocks cost stamina, break out if stamina is too low
+    // TODO: More complicated calculation. Dodge checks your dodge chance
+    // which is affected by stamina, pain, and so on and when it hits
+    // zero, that's when you get the message that you can't dodge, but
+    // currently none of that affects blocking
+    if( get_stamina() < 2000 ) {
+        add_msg_if_player( m_warning,
+                           _( "You're close to exhaustion and cannot block effectively." ) );
+        return false;
+    }
+
+    // Can't block attacks from attackers two sizes greater than you
+    if( ( get_size() + 1 < source->get_size() ) && !has_flag( json_flag_BLOCK_HUGE_ATTACKS ) ) {
+        return false;
+    }
+
+    // Melee skill and reaction score governs if you can react in time
+    // Skill of 5 without relevant encumbrance guarantees a block attempt
+    float melee_skill = has_active_bionic( bio_cqb ) ? 5 : get_skill_level( skill_melee );
+    if( !x_in_y( melee_skill * 20.0 * get_limb_score( limb_score_reaction ), 100 ) ) {
+        add_msg_debug( debugmode::DF_MELEE, "Block roll failed" );
+        return false;
+    }
+
+    blocks_left--;
+
+    // This bonus absorbs damage from incoming attacks before they land,
+    // but it still counts as a block even if it absorbs all the damage.
+    float total_phys_block = mabuff_block_bonus();
+
+    // Extract this to make it easier to implement shields/multiwield later
+    item_location shield = best_shield();
+
+    // Check if we are going to block with an item. This could
+    // be worn equipment with the BLOCK_WHILE_WORN flag.
+    const bool has_shield = !!shield;
+    bool worn_shield = has_shield && shield->has_flag( flag_BLOCK_WHILE_WORN );
+
+    bool conductive_shield = false;
+    bool unarmed = !is_armed();
+    bool force_unarmed = martial_arts_data->is_force_unarmed();
+    bool allow_weapon_blocking = martial_arts_data->can_weapon_block();
+    bool armed_body_block = weapon.has_flag( flag_ALLOWS_BODY_BLOCK );
+
+    // boolean check if blocking is being done with unarmed or not
+    const bool item_blocking = allow_weapon_blocking && has_shield && !unarmed && !armed_body_block;
+
+    bool arm_block = false;
+    bool leg_block = false;
+    bool nonstandard_block = false;
+
+    int unarmed_skill = round( get_skill_level( skill_unarmed ) );
+
+    int block_score = 1;
+
+    if( has_shield ) {
+        block_bonus = melee::blocking_ability( *shield );
+        conductive_shield = shield->conductive();
+    }
+
+    /** @ARM_STR increases attack blocking effectiveness with a limb or worn/wielded item */
+    /** @EFFECT_UNARMED increases attack blocking effectiveness with a limb or worn item */
+    if( unarmed || force_unarmed || worn_shield || armed_body_block || ( has_shield &&
+            !allow_weapon_blocking ) ) {
+        arm_block = martial_arts_data->can_arm_block( *this );
+        leg_block = martial_arts_data->can_leg_block( *this );
+        nonstandard_block = martial_arts_data->can_nonstandard_block( *this );
+        if( arm_block || leg_block || nonstandard_block ) {
+            // block_bonus for limb blocks will be added when the limb is decided
+            block_score = get_arm_str() + unarmed_skill;
+        } else {
+            // We don't have a shield or a technique. How are we blocking?
+            return false;
+        }
+        // Do we block with a weapon? Worn shields are already filtered out
+        // And weapon blocks are preferred by best_shield
+    } else if( has_shield ) {
+        block_score = get_arm_str() + block_bonus + melee_skill;
+    } else {
+        // Can't block with limbs or items (do not block)
+        return false;
+    }
+
+    // add martial arts block effectiveness bonus
+    block_score += mabuff_block_effectiveness_bonus();
+
+    // weapon blocks are preferred to limb blocks
+    std::string thing_blocked_with;
+    // Do we block with a weapon? Handle melee wear but leave bp the same
+    if( !( unarmed || force_unarmed || worn_shield || armed_body_block ) && allow_weapon_blocking ) {
+        thing_blocked_with = shield->tname();
+        // TODO: Change this depending on damage blocked
+        float wear_modifier = 0.5f;
+        if( source != nullptr && source->is_hallucination() ) {
+            wear_modifier = 0.0f;
+        }
+
+        handle_melee_wear( shield, wear_modifier );
+    }  else {
+        // Select part to block with, preferring worn blocking armor if applicable
+        bp_hit = select_blocking_part( arm_block, leg_block, nonstandard_block );
+        block_score *= get_part( bp_hit )->get_limb_score( *this, limb_score_block );
+        add_msg_debug( debugmode::DF_MELEE, "Block score after multiplier %d", block_score );
+        if( worn_shield && shield->covers( bp_hit ) ) {
+            thing_blocked_with = shield->tname();
+
+            if( source != nullptr && !source->is_hallucination() ) {
+                for( damage_unit &du : dam.damage_units ) {
+                    shield->damage_armor_durability( du, du, bp_hit, calculate_by_enchantment( 1,
+                            enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ),
+                                                     this );
+                }
+            }
+
+            block_score += block_bonus;
+
+        } else {
+            thing_blocked_with = body_part_name( bp_hit );
+        }
+    }
+
+    // Map block_score to the logistic curve for a number between 1 and 0.
+    // Basic beginner character (str 8, skill 0, basic weapon)
+    // Will have a score around 10 and block about %15 of incoming damage.
+    // More proficient melee character (str 10, skill 4, wbock_2 weapon)
+    // will have a score of 20 and block about 45% of damage.
+    // A highly expert character (str 14, skill 8 wblock_2)
+    // will have a score in the high 20s and will block about 80% of damage.
+    // As the block score approaches 40, damage making it through will dwindle
+    // to nothing, at which point we're relying on attackers hitting enough to drain blocks.
+    const float physical_block_multiplier = logarithmic_range( 0, 40, block_score );
+
+    add_msg_debug( debugmode::DF_MELEE, "Physical block multiplier %.1f", physical_block_multiplier );
+    float total_damage = 0.0f;
+    float damage_blocked = 0.0f;
+
+    for( damage_unit &elem : dam.damage_units ) {
+        total_damage += elem.amount;
+
+        // block physical damage "normally"
+        if( elem.type->physical && elem.type->melee_only ) {
+            // use up our flat block bonus first
+            float block_amount = std::min( total_phys_block, elem.amount );
+            total_phys_block -= block_amount;
+            elem.amount -= block_amount;
+            damage_blocked += block_amount;
+
+            if( elem.amount <= std::numeric_limits<float>::epsilon() ) {
+                continue;
+            }
+
+            float previous_amount = elem.amount;
+            elem.amount *= physical_block_multiplier;
+            damage_blocked += previous_amount - elem.amount;
+        }
+
+        else if( !elem.type->physical && !elem.type->no_resist ) {
+            // electrical damage deals full damage if unarmed OR wielding a conductive weapon
+            // non-electrical "elemental" damage types do their full damage if unarmed,
+            // but severely mitigated damage if not
+            bool can_block = elem.type == damage_electric ? !conductive_shield : true;
+            // Unarmed weapons won't block those
+            if( item_blocking && can_block ) {
+                float previous_amount = elem.amount;
+                elem.amount /= 5;
+                damage_blocked += previous_amount - elem.amount;
+            }
+        }
+    }
+
+    std::string damage_blocked_description;
+    // good/bad/ugly add_msg color code?
+    // none, hardly any, a little, some, most, all
+    float blocked_ratio = 0.0f;
+    if( total_damage > std::numeric_limits<float>::epsilon() ) {
+        blocked_ratio = ( total_damage - damage_blocked ) / total_damage;
+    }
+    if( blocked_ratio < std::numeric_limits<float>::epsilon() ) {
+        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
+        damage_blocked_description = _( "all" );
+    } else if( blocked_ratio < 0.2 ) {
+        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
+        damage_blocked_description = _( "nearly all" );
+    } else if( blocked_ratio < 0.4 ) {
+        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
+        damage_blocked_description = _( "most" );
+    } else if( blocked_ratio < 0.6 ) {
+        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
+        damage_blocked_description = _( "a lot" );
+    } else if( blocked_ratio < 0.8 ) {
+        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
+        damage_blocked_description = _( "some" );
+    } else if( blocked_ratio > std::numeric_limits<float>::epsilon() ) {
+        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
+        damage_blocked_description = _( "a little" );
+    } else {
+        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
+        damage_blocked_description = _( "none" );
+    }
+    add_msg_player_or_npc( _( "You block %1$s of the damage with your %2$s!" ),
+                           _( "<npcname> blocks %1$s of the damage with their %2$s!" ),
+                           damage_blocked_description, thing_blocked_with );
+    add_msg_debug( debugmode::DF_MELEE, "Blocked damage %.1f / %.1f", total_damage, damage_blocked );
+
+    // stamina cost for blocking, based on dodge
+    // TODO: account for enemy melee scale, add diminishing returns.
+    const int base_burn_rate = get_option<int>( player_base_stamina_burn_rate );
+    const float block_skill_modifier = ( 20.0f - get_skill_level( skill_melee ) ) / 20.0f;
+    const float block_stamina_cost = static_cast<float>( base_burn_rate )  * 6.0f *
+                                     block_skill_modifier;
+    burn_energy_legs( -block_stamina_cost );
+    set_activity_level( EXTRA_EXERCISE );
+    add_msg_debug( debugmode::DF_MELEE, "Blocking stamina cost %.1f", block_stamina_cost );
+
+    // fire martial arts block-triggered effects
+    martial_arts_data->ma_onblock_effects( *this );
+    cata::lua_platform::dispatch_native_hook(
+    "on_creature_blocked", {
+        { "creature", static_cast<const Character *>( this ) },
+        { "source", static_cast<const Creature *>( source ) },
+        { "damage_blocked", static_cast<double>( damage_blocked ) }
+    } );
+
+    // Check if we have any block counters
+    matec_id tec = std::get<0>( pick_technique( *source, shield, false, false, true ) );
+
+    if( tec != tec_none && !is_dead_state() ) {
+        int twenty_percent = std::round( ( 20 * weapon.type->mat_portion_total ) / 100.0f );
+        if( get_stamina() < get_stamina_max() / 3 ) {
+            add_msg( m_bad, _( "You try to counterattack, but you are too exhausted!" ) );
+        } else if( weapon.made_of( material_glass ) > twenty_percent ) {
+            add_msg( m_bad, _( "The item you are wielding is too fragile to counterattack with!" ) );
+        } else {
+            melee_attack( *source, false, tec );
+        }
+    }
+
+    return true;
+}
+
+void Character::perform_special_attacks( Creature &t, dealt_damage_instance &dealt_dam )
+{
+    std::vector<special_attack> special_attacks = mutation_attacks( t );
+
+    bool practiced = false;
+    for( const special_attack &att : special_attacks ) {
+        if( t.is_dead_state() ) {
+            break;
+        }
+        //TODO: Add flags to distinct mutation attack that can be triggered by reach attack (or just use ranged_mutation to fire fake gun.)
+        if( !is_adjacent( &t, true ) ) {
+            break;
+        }
+
+        // TODO: Make this hit roll use unarmed skill, not weapon skill + weapon to_hit
+        int hit_spread = t.deal_melee_attack( this, hit_roll() * 0.8 );
+        if( hit_spread >= 0 ) {
+            weakpoint_attack attack;
+            t.deal_melee_hit( this, hit_spread, false, att.damage, dealt_dam, attack );
+            if( !practiced ) {
+                // Practice unarmed, at most once per combo
+                practiced = true;
+                practice( skill_unarmed, rng( 0, 10 ) );
+            }
+        }
+        int dam = dealt_dam.total_damage();
+        if( dam > 0 ) {
+            player_hit_message( this, att.text, t, dam );
+        }
+    }
+}
+
+std::string Character::melee_special_effects( Creature &t, damage_instance &d, item &weap )
+{
+    std::string dump;
+
+    std::string target = t.disp_name();
+
+    if( has_active_bionic( bio_shock ) && get_power_level() >= bio_shock->power_trigger &&
+        ( weap.is_null() || weap.conductive() || weapon.conductive() ) ) {
+        mod_power_level( -bio_shock->power_trigger );
+        d.add_damage( damage_electric, rng( 2, 10 ) );
+
+        if( is_avatar() ) {
+            dump += string_format( _( "You shock %s!" ), target ) + "\n";
+        } else {
+            add_msg_if_npc( _( "<npcname> shocks %s!" ), target );
+        }
+    }
+
+    if( has_active_bionic( bio_heat_absorb ) && weap.is_null() && t.is_warm() ) {
+        mod_power_level( bio_heat_absorb->power_trigger );
+        d.add_damage( damage_cold, 3 );
+        if( is_avatar() ) {
+            dump += string_format( _( "You drain %s's body heat." ), target ) + "\n";
+        } else {
+            add_msg_if_npc( _( "<npcname> drains %s's body heat!" ), target );
+        }
+    }
+
+    if( weap.has_flag( flag_FLAMING ) ) {
+        d.add_damage( damage_heat, rng( 1, 8 ) );
+
+        if( is_avatar() ) {
+            dump += string_format( _( "You burn %s." ), target ) + "\n";
+        } else {
+            add_msg_player_or_npc( _( "<npcname> burns %s." ), target );
+        }
+    }
+
+    //Hurting the wielder from poorly-chosen weapons
+    if( weap.has_flag( flag_HURT_WHEN_WIELDED ) && x_in_y( 2, 3 ) ) {
+        add_msg_if_player( m_bad, _( "The %s cuts your hand!" ), weap.tname() );
+        damage_instance di = damage_instance();
+        di.add_damage( damage_cut, weap.damage_melee( damage_cut ) );
+        deal_damage( nullptr, bodypart_id( "hand_r" ), di );
+        if( weap.is_two_handed( *this ) ) { // Hurt left hand too, if it was big
+            deal_damage( nullptr, bodypart_id( "hand_l" ), di );
+        }
+    }
+
+    // Glass weapons shatter sometimes
+    const int glass_portion = weap.made_of( material_glass );
+    float glass_fraction = glass_portion / static_cast<float>( weap.type->mat_portion_total );
+    if( std::isnan( glass_fraction ) || glass_fraction > 1.f ) {
+        glass_fraction = 0.f;
+    }
+    // only consider portion of weapon made of glass
+    const int vol = weap.volume() * glass_fraction / 250_ml;
+    if( glass_portion &&
+        /** @ARM_STR increases chance of breaking glass weapons (NEGATIVE) */
+        rng_float( 0.0f, vol + 8 ) < vol + get_arm_str() ) {
+        if( is_avatar() ) {
+            dump += string_format( _( "Your %s shatters!" ), weap.tname() ) + "\n";
+        } else {
+            add_msg_player_or_npc( m_bad, _( "Your %s shatters!" ),
+                                   _( "<npcname>'s %s shatters!" ),
+                                   weap.tname() );
+        }
+
+        sounds::sound( pos_bub(), 16, sounds::sound_t::combat, "Crack!", true, "smash_success",
+                       "smash_glass_contents" );
+        // Dump its contents on the ground
+        weap.spill_contents( pos_bub() );
+        // Take damage
+        damage_instance di = damage_instance();
+        di.add_damage( damage_cut, std::clamp( rng( 0, vol * 2 ), 0, 7 ) );
+        deal_damage( nullptr, bodypart_id( "arm_r" ), di );
+        if( weap.is_two_handed( *this ) ) { // Hurt left arm too, if it was big
+            //redeclare shatter_dam because deal_damage mutates it
+            deal_damage( nullptr, bodypart_id( "arm_l" ), di );
+        }
+        d.add_damage( damage_cut, rng( 0, 5 + static_cast<int>( vol * 1.5 ) ) ); // Hurt the monster extra
+        remove_weapon();
+    }
+
+    // on-hit effects for martial arts
+    martial_arts_data->ma_onhit_effects( *this );
+
+    return dump;
+}
+
+static damage_instance hardcoded_mutation_attack( const Character &u, const trait_id &id )
+{
+    if( id == trait_ARM_TENTACLES || id == trait_ARM_TENTACLES_4 || id == trait_ARM_TENTACLES_8 ) {
+        int num_attacks = 1;
+        if( id == trait_ARM_TENTACLES_4 ) {
+            num_attacks = 3;
+        } else if( id == trait_ARM_TENTACLES_8 ) {
+            num_attacks = 7;
+        }
+        // Note: we're counting arms, so we want wielded item here, not weapon used for attack
+        if( ( u.get_wielded_item() && u.get_wielded_item()->is_two_handed( u ) ) ||
+            !u.has_two_arms_lifting() || u.worn_with_flag( flag_RESTRICT_HANDS ) ) {
+            num_attacks--;
+        }
+
+        if( num_attacks <= 0 ) {
+            return damage_instance();
+        }
+
+        const bool rake = u.has_trait( trait_CLAWS_TENTACLE );
+
+        /** @EFFECT_STR increases damage with ARM_TENTACLES* */
+        damage_instance ret;
+        if( rake ) {
+            ret.add_damage( damage_cut, u.get_str() / 2.0f + 1.0f, 0, 1.0f, num_attacks );
+        } else {
+            ret.add_damage( damage_bash, u.get_str() / 3.0f + 1.0f, 0, 1.0f, num_attacks );
+        }
+
+        return ret;
+    }
+
+    debugmsg( "Invalid hardcoded mutation id: %s", id.c_str() );
+    return damage_instance();
+}
+
+std::vector<special_attack> Character::mutation_attacks( Creature &t ) const
+{
+    std::vector<special_attack> ret;
+
+    std::string target = t.disp_name();
+
+    const body_part_set usable_body_parts = exclusive_flag_coverage( flag_ALLOWS_NATURAL_ATTACKS );
+    const int unarmed = get_skill_level( skill_unarmed );
+
+    for( const trait_id &pr : get_functioning_mutations() ) {
+        const mutation_branch &branch = pr.obj();
+        for( const mut_attack &mut_atk : branch.attacks_granted ) {
+            // Covered body part
+            if( !mut_atk.bp.is_empty() && !usable_body_parts.test( mut_atk.bp ) ) {
+                continue;
+            }
+
+            /** @EFFECT_UNARMED increases chance of attacking with mutated body parts */
+            /** @EFFECT_DEX increases chance of attacking with mutated body parts */
+
+            // Calculate actor ability value to be compared against mutation attack difficulty and add debug message
+            const int proc_value = get_dex() + unarmed;
+            add_msg_debug( debugmode::DF_MELEE, "%s proc chance: %d in %d", pr.c_str(), proc_value,
+                           mut_atk.chance );
+            // If the mutation attack fails to proc, bail out
+            if( !x_in_y( proc_value, mut_atk.chance ) ) {
+                continue;
+            }
+
+            // If player has any blocker, bail out
+            if( std::any_of( mut_atk.blocker_mutations.begin(), mut_atk.blocker_mutations.end(),
+            [this]( const trait_id & blocker ) {
+            return has_trait( blocker );
+            } ) ) {
+                add_msg_debug( debugmode::DF_MELEE, "%s not procing: blocked", pr.c_str() );
+                continue;
+            }
+
+            // Player must have all needed traits
+            if( !std::all_of( mut_atk.required_mutations.begin(), mut_atk.required_mutations.end(),
+            [this]( const trait_id & need ) {
+            return has_trait( need );
+            } ) ) {
+                add_msg_debug( debugmode::DF_MELEE, "%s not procing: unmet req", pr.c_str() );
+                continue;
+            }
+
+            special_attack tmp;
+            // Ugly special case: player's strings have only 1 variable, NPC have 2
+            // Can't use <npcname> here
+            // TODO: Fix
+            if( is_avatar() ) {
+                tmp.text = string_format( mut_atk.attack_text_u.translated(), target );
+            } else {
+                tmp.text = string_format( mut_atk.attack_text_npc.translated(), get_name(), target );
+            }
+
+            // Attack starts here
+            if( mut_atk.hardcoded_effect ) {
+                tmp.damage = hardcoded_mutation_attack( *this, pr );
+            } else {
+                damage_instance dam = mut_atk.base_damage;
+                damage_instance scaled = mut_atk.strength_damage;
+                scaled.mult_damage( std::min<float>( 15.0f, get_str() ), true );
+                dam.add( scaled );
+
+                tmp.damage = dam;
+            }
+
+            if( tmp.damage.total_damage() > 0.0f ) {
+                ret.emplace_back( tmp );
+            } else {
+                add_msg_debug( debugmode::DF_MELEE, "%s not procing: zero damage", pr.c_str() );
+            }
+        }
+    }
+
+    return ret;
+}
+
