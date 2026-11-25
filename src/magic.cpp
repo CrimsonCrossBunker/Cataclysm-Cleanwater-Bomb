@@ -292,6 +292,14 @@ class spellcasting_callback : public uilist_callback
 
 const std::set<int> spellcasting_callback::reserved_invlets { 'I', '=', '*' };
 
+namespace ccb::internal::magic_split
+{
+const std::set<int> &reserved_spell_invlets()
+{
+    return spellcasting_callback::reserved_invlets;
+}
+} // namespace ccb::internal::magic_split
+
 void spellcasting_callback::display_spell_info( size_t index )
 {
     const spell &sp = *known_spells[ index ];
@@ -640,7 +648,7 @@ static void draw_spellbook_info( const spell_type &sp )
 
     const ccb::internal::magic_split::spellbook_effect_labels labels =
         ccb::internal::magic_split::build_spellbook_effect_labels( sp, fake_spell, d );
-    const std::string &damage_string = labels.damage_string;
+    std::string damage_string = labels.damage_string;
     const std::string &aoe_string = labels.aoe_string;
     const bool has_damage_type = labels.has_damage_type;
     if( has_damage_type ) {

@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_DOMAINS_SYSTEMS_SYSTEMS_INTERNAL_H
 #define CATA_SRC_DOMAINS_SYSTEMS_SYSTEMS_INTERNAL_H
 
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -255,6 +256,7 @@ struct minmax_row_strings {
 minmax_row_strings build_minmax_row_strings( const dialogue &d, const dbl_or_var &min_d,
         const dbl_or_var &inc_d, const dbl_or_var &max_d, minmax_row_type type,
         bool check_minmax, bool absolute, const spell_type *sp );
+const std::set<int> &reserved_spell_invlets();
 } // namespace ccb::internal::magic_split
 
 #endif // CATA_SRC_DOMAINS_SYSTEMS_SYSTEMS_INTERNAL_H

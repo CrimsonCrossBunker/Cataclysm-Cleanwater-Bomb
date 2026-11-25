@@ -272,7 +272,7 @@ int known_magic::get_invlet( const spell_id &sp )
         if( invlets_to_spells.count( invlet ) ) {
             continue;
         }
-        if( spellcasting_callback::reserved_invlets.count( invlet ) ) {
+        if( ccb::internal::magic_split::reserved_spell_invlets().count( invlet ) ) {
             continue;
         }
         if( action_bound_to_key( ctxt, ch ) != "ERROR" ) {
@@ -371,7 +371,7 @@ void spell_events::notify( const cata::event &e )
         case event_type::player_levels_spell: {
             spell_id sid = e.get<spell_id>( "spell" );
             int slvl = e.get<int>( "new_level" );
-            spell_type spell_cast = spell_factory.obj( sid );
+            spell_type spell_cast = sid.obj();
             for( std::map<std::string, int>::iterator it = spell_cast.learn_spells.begin();
                  it != spell_cast.learn_spells.end(); ++it ) {
                 int learn_at_level = it->second;
@@ -380,7 +380,7 @@ void spell_events::notify( const cata::event &e )
                     get_player_character().magic->can_learn_spell( get_player_character(), spell_id( learn_spell_id ),
                             true ) ) {
                     get_player_character().magic->learn_spell( learn_spell_id, get_player_character(), true );
-                    spell_type spell_learned = spell_factory.obj( spell_id( learn_spell_id ) );
+                    spell_type spell_learned = spell_id( learn_spell_id ).obj();
                     add_msg(
                         _( "Your experience and knowledge in creating and manipulating magical energies to cast %s have opened your eyes to new possibilities, you can now cast %s." ),
                         spell_cast.name,
