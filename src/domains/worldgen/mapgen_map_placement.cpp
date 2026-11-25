@@ -1,0 +1,531 @@
+#include "domains/worldgen/mapgen_internal.h"
+
+#include <algorithm>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <tuple>
+#include <vector>
+
+#include "calendar.h"
+#include "character_id.h"
+#include "computer.h"
+#include "coordinates.h"
+#include "debug.h"
+#include "enums.h"
+#include "game.h"
+#include "item.h"
+#include "item_group.h"
+#include "itype.h"
+#include "level_cache.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "mapdata.h"
+#include "mongroup.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "overmap.h"
+#include "overmapbuffer.h"
+#include "pocket_type.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "string_formatter.h"
+#include "submap.h"
+#include "units.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vpart_position.h"
+
+#define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
+
+static const furn_str_id furn_f_toilet( "f_toilet" );
+static const furn_str_id furn_f_vending_c( "f_vending_c" );
+static const furn_str_id furn_f_vending_c_networked( "f_vending_c_networked" );
+static const furn_str_id furn_f_vending_c_off( "f_vending_c_off" );
+static const furn_str_id furn_f_vending_reinforced( "f_vending_reinforced" );
+static const furn_str_id furn_f_vending_reinforced_networked( "f_vending_reinforced_networked" );
+static const furn_str_id furn_f_vending_reinforced_off( "f_vending_reinforced_off" );
+static const itype_id itype_glass_shard( "glass_shard" );
+static const itype_id itype_water( "water" );
+static const trait_id trait_NPC_STATIC_NPC( "NPC_STATIC_NPC" );
+static const vpart_location_id vpart_location_structure( "structure" );
+static const vproto_id vehicle_prototype_shopping_cart( "shopping_cart" );
+
+void map::place_spawns( const mongroup_id &group, const int chance,
+                        const point_bub_ms &p1, const point_bub_ms &p2, const int z_level, const float density,
+                        const bool individual, const bool friendly, const std::optional<std::string> &name,
+                        const int mission_id )
+{
+    if( !group.is_valid() ) {
+        tripoint_abs_omt omt = project_to<coords::omt>( get_abs_sub() );
+        omt.z() = z_level;
+        const oter_id &oid = overmap_buffer.ter( omt );
+        debugmsg( "place_spawns: invalid mongroup '%s', om_terrain = '%s' (%s)", group.c_str(),
+                  oid.id().c_str(), oid->get_mapgen_id().c_str() );
+        return;
+    }
+
+    if( !one_in( chance ) ) {
+        return;
+    }
+
+    float spawn_density = 1.0f;
+    if( MonsterGroupManager::is_animal( group ) ) {
+        spawn_density = get_option<float>( "SPAWN_ANIMAL_DENSITY" );
+    } else {
+        spawn_density = get_option<float>( "SPAWN_DENSITY" );
+    }
+
+    float multiplier = density * spawn_density;
+    float thenum = individual ? 1 : ( multiplier * rng_float( 10.0f, 50.0f ) );
+    int num = roll_remainder( thenum );
+
+    while( num > 0 ) {
+        int tries = 10;
+        point_bub_ms p;
+
+        do {
+            p = { rng( p1.x(), p2.x() ), rng( p1.y(), p2.y() ) };
+            tries--;
+        } while( impassable( p ) && tries > 0 );
+
+        std::vector<MonsterGroupResult> spawn_details =
+            MonsterGroupManager::GetResultFromGroup( group, &num );
+        for( const MonsterGroupResult &mgr : spawn_details ) {
+            add_spawn( mgr.id, mgr.pack_size, { p, abs_sub.z() },
+                       friendly, -1, mission_id, name, mgr.data );
+        }
+    }
+}
+
+void map::place_gas_pump( const tripoint_bub_ms &p, int charges, const itype_id &fuel_type )
+{
+    item fuel( fuel_type, calendar::start_of_cataclysm );
+    fuel.charges = charges;
+    add_item( p, fuel );
+    ter_set( p, ter_id( fuel.fuel_pump_terrain() ) );
+}
+
+void map::place_gas_pump( const tripoint_bub_ms &p, int charges )
+{
+    place_gas_pump( p, charges,
+                    one_in( 4 ) ? ccb::internal::mapgen_split::itype_diesel :
+                    ccb::internal::mapgen_split::itype_gasoline );
+}
+
+void map::place_toilet( const tripoint_bub_ms &p, int charges )
+{
+    item water( itype_water, calendar::start_of_cataclysm );
+    water.charges = charges;
+    add_item( p, water );
+    furn_set( p, furn_f_toilet );
+}
+
+void map::place_vending( const tripoint_bub_ms &p, const item_group_id &type, bool reinforced,
+                         bool lootable, bool powered, bool networked )
+{
+    if( !powered ) {
+        if( reinforced ) {
+            furn_set( p, furn_f_vending_reinforced_off );
+        } else {
+            furn_set( p, furn_f_vending_c_off );
+        }
+    } else {
+        if( reinforced ) {
+            if( networked ) {
+                furn_set( p, furn_f_vending_reinforced_networked );
+            } else {
+                furn_set( p, furn_f_vending_reinforced );
+            }
+        } else {
+            if( networked ) {
+                furn_set( p, furn_f_vending_c_networked );
+            } else {
+                furn_set( p, furn_f_vending_c );
+            }
+        }
+    }
+    if( lootable &&
+        !one_in( std::max( to_days<int>( calendar::turn - calendar::start_of_cataclysm ), 0 ) + 4 ) ) {
+        bash( p, 9999 );
+        for( const tripoint_bub_ms &loc : points_in_radius( p, 1 ) ) {
+            if( one_in( 4 ) ) {
+                spawn_item( loc, itype_glass_shard, rng( 1, 25 ) );
+            }
+        }
+    } else {
+        place_items( type, 100, p, p, false, calendar::start_of_cataclysm );
+    }
+}
+
+character_id map::place_npc( const point_bub_ms &p, const string_id<npc_template> &type )
+{
+    shared_ptr_fast<npc> temp = make_shared_fast<npc>();
+    temp->normalize();
+    temp->load_npc_template( type );
+    temp->spawn_at_precise( get_abs( { p, abs_sub.z() } ) );
+    temp->toggle_trait( trait_NPC_STATIC_NPC );
+    overmap_buffer.insert_npc( temp );
+    return temp->getID();
+}
+
+void map::apply_faction_ownership( const point_bub_ms &p1, const point_bub_ms &p2,
+                                   const faction_id &id )
+{
+    for( const tripoint_bub_ms &p : points_in_rectangle( tripoint_bub_ms( p1, abs_sub.z() ),
+            tripoint_bub_ms( p2, abs_sub.z() ) ) ) {
+        map_stack items = i_at( p.xy() );
+        for( item &elem : items ) {
+            elem.set_owner( id );
+        }
+        vehicle *source_veh = veh_pointer_or_null( veh_at( p ) );
+        if( source_veh ) {
+            if( !source_veh->has_owner() ) {
+                source_veh->set_owner( id );
+            }
+        }
+    }
+}
+
+std::vector<item *> map::place_items(
+    const item_group_id &group_id, const int chance, const tripoint_bub_ms &p1,
+    const tripoint_bub_ms &p2, const bool ongrass, const time_point &turn, const int magazine,
+    const int ammo, const std::string &faction )
+{
+    std::vector<item *> res;
+
+    if( chance > 100 || chance <= 0 ) {
+        debugmsg( "map::place_items() called with an invalid chance (%d)", chance );
+        return res;
+    }
+    if( !item_group::group_is_defined( group_id ) ) {
+        const tripoint_abs_omt omt = project_to<coords::omt>( get_abs_sub() );
+        const oter_id &oid = overmap_buffer.ter( omt );
+        debugmsg( "place_items: invalid item group '%s', om_terrain = '%s' (%s)",
+                  group_id.c_str(), oid.id().c_str(), oid->get_mapgen_id().c_str() );
+        return res;
+    }
+
+    const float spawn_rate = std::max( get_option<float>( "ITEM_SPAWNRATE" ), 1.0f );
+    const int spawn_count = roll_remainder( chance * spawn_rate / 100.0f );
+    for( int i = 0; i < spawn_count; i++ ) {
+        int tries = 0;
+        auto is_valid_terrain = [this, ongrass]( const tripoint_bub_ms & p ) {
+            const ter_t &terrain = ter( p ).obj();
+            return terrain.movecost == 0 &&
+                   !terrain.has_flag( ter_furn_flag::TFLAG_PLACE_ITEM ) &&
+                   !ongrass &&
+                   !terrain.has_flag( ter_furn_flag::TFLAG_FLAT );
+        };
+
+        tripoint_bub_ms p;
+        do {
+            p.x() = rng( p1.x(), p2.x() );
+            p.y() = rng( p1.y(), p2.y() );
+            p.z() = rng( p1.z(), p2.z() );
+            tries++;
+        } while( is_valid_terrain( p ) && tries < 20 );
+        if( tries < 20 ) {
+            auto add_res_itm = [this, &p, &res]( const item & itm ) {
+                item &it = add_item_or_charges( p, itm );
+                if( !it.is_null() ) {
+                    res.push_back( &it );
+                }
+            };
+
+            for( const item &itm : item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate ) ) {
+                const float item_cat_spawn_rate = std::max( 0.0f, item_category_spawn_rate( itm ) );
+                if( item_cat_spawn_rate == 0.0f ) {
+                    continue;
+                } else if( item_cat_spawn_rate < 1.0f ) {
+                    if( rng_float( 0.0f, 1.0f ) <= item_cat_spawn_rate ) {
+                        add_res_itm( itm );
+                    }
+                } else {
+                    add_res_itm( itm );
+
+                    if( item_cat_spawn_rate > 1.0f ) {
+                        Item_list extra_spawn = item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate );
+                        extra_spawn.erase( std::remove_if( extra_spawn.begin(), extra_spawn.end(), [&itm]( item & it ) {
+                            return it.get_category_of_contents() != itm.get_category_of_contents();
+                        } ), extra_spawn.end() );
+
+                        for( int j = 0; j < item_cat_spawn_rate; j++ ) {
+                            for( const item &it : extra_spawn ) {
+                                if( rng( 1, 100 ) <= chance ) {
+                                    add_res_itm( it );
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for( item *e : res ) {
+        if( e->is_tool() || e->is_gun() || e->is_magazine() ) {
+            const std::vector<itype_id> well_defaults = e->magazines_default();
+            const bool is_multi_well = well_defaults.size() > 1;
+            bool roll_mag = rng( 0, 99 ) < magazine && !e->magazine_integral();
+            if( !is_multi_well ) {
+                roll_mag = roll_mag && !e->magazine_current();
+            }
+            const bool roll_ammo = rng( 0, 99 ) < ammo;
+            if( is_multi_well ) {
+                e->dress_magazine_wells( roll_mag, roll_ammo );
+            } else {
+                if( roll_mag && e->magazine_default() ) {
+                    e->put_in( item( e->magazine_default(), e->birthday() ), pocket_type::MAGAZINE_WELL );
+                }
+                if( roll_ammo && e->ammo_default() && e->ammo_remaining() == 0 ) {
+                    e->ammo_set( e->ammo_default() );
+                }
+            }
+        }
+
+        e->randomize_rot();
+        e->preserve_location( project_to<coords::ms>( get_abs_sub() ) );
+        e->set_owner( faction_id( faction ) );
+    }
+    return res;
+}
+
+std::vector<item *> map::put_items_from_loc( const item_group_id &group_id,
+        const tripoint_bub_ms &p,
+        const time_point &turn )
+{
+    const std::vector<item> items =
+        item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate );
+    return spawn_items( p, items );
+}
+
+void map::add_spawn( const MonsterGroupResult &spawn_details, const tripoint_bub_ms &p )
+{
+    add_spawn( spawn_details.id, spawn_details.pack_size, p, false, -1, -1, std::nullopt,
+               spawn_details.data );
+}
+
+void map::add_spawn( const mtype_id &type, int count, const tripoint_bub_ms &p, bool friendly,
+                     int faction_id, int mission_id, const std::optional<std::string> &name )
+{
+    add_spawn( type, count, p, friendly, faction_id, mission_id, name, spawn_data() );
+}
+
+void map::add_spawn(
+    const mtype_id &type, int count, const tripoint_bub_ms &p, bool friendly, int faction_id,
+    int mission_id, const std::optional<std::string> &name, const spawn_data &data )
+{
+    if( p.x() < 0 || p.x() >= SEEX * my_MAPSIZE || p.y() < 0 || p.y() >= SEEY * my_MAPSIZE ) {
+        debugmsg( "Out of bounds add_spawn(%s, %d, %d, %d)", type.c_str(), count, p.x(), p.y() );
+        return;
+    }
+    point_sm_ms offset;
+    submap *place_on_submap = get_submap_at( p, offset );
+    if( place_on_submap == nullptr ) {
+        debugmsg( "Tried to add spawn at (%d,%d) but the submap is not loaded", offset.x(), offset.y() );
+        return;
+    }
+
+    if( !place_on_submap ) {
+        debugmsg( "centadodecamonant doesn't exist in grid; within add_spawn(%s, %d, %d, %d, %d)",
+                  type.c_str(), count, p.x(), p.y(), p.z() );
+        return;
+    }
+    if( MonsterGroupManager::monster_is_blacklisted( type ) ) {
+        return;
+    }
+    place_on_submap->spawns.emplace_back( type, count, offset, faction_id, mission_id, friendly, name,
+                                          data );
+}
+
+vehicle *map::add_vehicle( const vproto_id &type, const tripoint_bub_ms &p,
+                           const units::angle &dir,
+                           const int veh_fuel, veh_spawn_status init_veh_status, const bool merge_wrecks,
+                           const bool force_status )
+{
+    if( !type.is_valid() ) {
+        debugmsg( "Nonexistent vehicle type: \"%s\"", type.c_str() );
+        return nullptr;
+    }
+    if( !inbounds( p ) ) {
+        dbg( D_WARNING ) << string_format( "Out of bounds add_vehicle t=%s d=%f p=%d,%d,%d",
+                                           type.c_str(), to_degrees( dir ), p.x(), p.y(), p.z() );
+        return nullptr;
+    }
+
+    std::unique_ptr<vehicle> veh = std::make_unique<vehicle>( type );
+    tripoint_bub_ms p_ms( p );
+    tripoint_bub_sm quotient;
+    point_sm_ms remainder;
+    std::tie( quotient, remainder ) = coords::project_remain<coords::sm>( p_ms );
+    veh->sm_pos = abs_sub.xy() + rebase_rel( quotient );
+    veh->pos = remainder;
+    veh->init_state( *this, veh_fuel, init_veh_status, force_status );
+    veh->place_spawn_items( *this );
+    veh->face.init( dir );
+    veh->turn_dir = dir;
+    veh->precalc_mounts( 0, dir, point_rel_ms::zero );
+
+    std::unique_ptr<vehicle> placed_vehicle_up =
+        add_vehicle_to_map( std::move( veh ), merge_wrecks );
+    vehicle *placed_vehicle = placed_vehicle_up.get();
+
+    if( placed_vehicle != nullptr ) {
+        submap *place_on_submap = get_submap_at_grid( placed_vehicle->sm_pos - abs_sub.xy() );
+        if( place_on_submap == nullptr ) {
+            debugmsg( "Tried to add vehicle at %s but the submap is not loaded",
+                      placed_vehicle->sm_pos.to_string() );
+            return placed_vehicle;
+        }
+        place_on_submap->ensure_nonuniform();
+        place_on_submap->vehicles.push_back( std::move( placed_vehicle_up ) );
+        invalidate_max_populated_zlev( p.z() );
+
+        level_cache &ch = get_cache( placed_vehicle->sm_pos.z() );
+        ch.vehicle_list.insert( placed_vehicle );
+        add_vehicle_to_cache( placed_vehicle );
+
+        rebuild_vehicle_level_caches();
+        set_pathfinding_cache_dirty( p.z() );
+        placed_vehicle->place_zones( *this );
+    }
+    return placed_vehicle;
+}
+
+std::unique_ptr<vehicle> map::add_vehicle_to_map(
+    std::unique_ptr<vehicle> veh_to_add, const bool merge_wrecks )
+{
+    std::vector<int> frame_indices = veh_to_add->all_parts_at_location( vpart_location_structure );
+    const bool can_float = size( veh_to_add->get_avail_parts( "FLOATS" ) ) > 2;
+    bool needs_smashing = false;
+
+    for( std::vector<int>::const_iterator part = frame_indices.begin();
+         part != frame_indices.end(); part++ ) {
+        const tripoint_bub_ms p = veh_to_add->bub_part_pos( *this, *part );
+
+        if( veh_to_add->part( *part ).is_fake ) {
+            continue;
+        }
+        if( has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p ) && !can_float ) {
+            return nullptr;
+        }
+
+        if( veh_to_add->type == vehicle_prototype_shopping_cart ) {
+            if( veh_at( p ) || impassable( p ) ) {
+                return nullptr;
+            }
+        }
+
+        vehicle *const first_veh = veh_pointer_or_null( veh_at( p ) );
+        if( first_veh != nullptr && first_veh->type != vehicle_prototype_shopping_cart ) {
+            if( !merge_wrecks ) {
+                return nullptr;
+            }
+
+            if( frame_indices.size() + first_veh->all_parts_at_location( vpart_location_structure ).size() >
+                200 ) {
+                return nullptr;
+            }
+
+            std::unique_ptr<RemovePartHandler> handler_ptr;
+            bool did_merge = false;
+            for( const tripoint_abs_ms &map_pos : first_veh->get_points( true ) ) {
+                std::vector<vehicle_part *> parts_to_move = veh_to_add->get_parts_at( map_pos, "",
+                    part_status_flag::any );
+                if( !parts_to_move.empty() ) {
+                    std::vector<vehicle_part *> first_veh_parts = first_veh->get_parts_at( map_pos, "",
+                        part_status_flag::any );
+                    if( first_veh_parts.empty() || first_veh_parts.front()->is_fake ) {
+                        continue;
+                    }
+                    if( !inbounds( map_pos ) ) {
+                        debugmsg( "Existing vehicle %s (%s; origin %s; rot %g) and "
+                                  "new vehicle %s (%s; origin %s; rot %g) "
+                                  "out of map bounds at %s",
+                                  first_veh->name, first_veh->type.str(),
+                                  first_veh->pos_abs().to_string(),
+                                  to_degrees( first_veh->turn_dir ),
+                                  veh_to_add->name, veh_to_add->type.str(),
+                                  veh_to_add->pos_abs().to_string(),
+                                  to_degrees( veh_to_add->turn_dir ),
+                                  get_bub( map_pos ).to_string() );
+                    }
+                    did_merge = true;
+                    const point_rel_ms target_point = first_veh_parts.front()->mount;
+                    const point_rel_ms source_point = parts_to_move.front()->mount;
+                    for( const vehicle_part *vp : parts_to_move ) {
+                        const vpart_info &vpi = vp->info();
+                        const ret_val<void> valid_mount = first_veh->can_mount( target_point, vpi );
+                        if( valid_mount.success() ) {
+                            first_veh->install_part( *this, target_point, vehicle_part( *vp ) );
+                        }
+                    }
+
+                    if( !handler_ptr ) {
+                        if( !g || &reality_bubble() != this ) {
+                            handler_ptr = std::make_unique<MapgenRemovePartHandler>( *this );
+                        }
+                    }
+                    std::vector<int> parts_in_square = veh_to_add->parts_at_relative( source_point, true );
+                    std::set<int> parts_to_check;
+                    for( int index = parts_in_square.size() - 1; index >= 0; index-- ) {
+                        vehicle_part &vp = veh_to_add->part( parts_in_square[index] );
+                        if( handler_ptr ) {
+                            veh_to_add->remove_part( vp, *handler_ptr );
+                        } else {
+                            veh_to_add->remove_part( vp );
+                        }
+                        parts_to_check.insert( parts_in_square[index] );
+                    }
+                    veh_to_add->find_and_split_vehicles( *this, parts_to_check );
+                }
+            }
+
+            if( did_merge ) {
+                first_veh->smash( *this );
+                std::unique_ptr<vehicle> new_veh = add_vehicle_to_map( std::move( veh_to_add ), true );
+                if( new_veh != nullptr ) {
+                    new_veh->smash( *this );
+                    return new_veh;
+                }
+                return nullptr;
+            }
+        } else if( impassable( p ) ) {
+            if( !merge_wrecks ) {
+                return nullptr;
+            }
+
+            destroy( p, true );
+
+            if( impassable( p ) ) {
+                return nullptr;
+            }
+
+            needs_smashing = true;
+        }
+    }
+
+    if( needs_smashing ) {
+        veh_to_add->smash( *this );
+    }
+
+    veh_to_add->refresh();
+    return veh_to_add;
+}
+
+computer *map::add_computer( const tripoint_bub_ms &p, const std::string &name, int security )
+{
+    furn_set( p, ccb::internal::mapgen_split::furn_f_console );
+    point_sm_ms l;
+    submap *const place_on_submap = get_submap_at( p, l );
+    if( place_on_submap == nullptr ) {
+        debugmsg( "Tried to add computer at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        static computer null_computer = computer( name, security, *this, p );
+        return &null_computer;
+    }
+    place_on_submap->set_computer( l, computer( name, security, *this, p ) );
+    return place_on_submap->get_computer( l );
+}
