@@ -1,0 +1,6 @@
+# Strict L1 promoted directories (monotonic append-only per R-Plan v2 §3.2).
+# A domain or activities/ is added here once all UI, mp_*, and lua_platform*
+# upward dependencies are eliminated.
+core
+protocol
+sim

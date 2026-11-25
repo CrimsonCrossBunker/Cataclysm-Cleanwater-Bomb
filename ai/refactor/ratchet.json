@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "baseline": {
+    "function_metrics_mode": "libclang",
+    "metrics": {
+      "G1": 5592,
+      "G2": 1057,
+      "G3": 887,
+      "G4": 5059,
+      "U1": 983,
+      "U2": 733,
+      "U3": 1523,
+      "T1": 658,
+      "T2": 1123,
+      "T3_item_methods": 851,
+      "T3_item_forbidden_methods": 91,
+      "T3_dispatch_chains": 4,
+      "F1": 156,
+      "F2": 515,
+      "S1": 1394,
+      "S2": 128,
+      "S3": 27,
+      "H1_total": 2561,
+      "D1": 125,
+      "D2": 102,
+      "D3": 86,
+      "D4": 5,
+      "D5": 65,
+      "B1": 2,
+      "B2": 0,
+      "Q4_lua_classes": 1387,
+      "Q4_lua_functions": 1804
+    },
+    "details": {
+      "H1_per_header": {
+        "character.h": 595,
+        "map.h": 593,
+        "item.h": 574,
+        "vehicle.h": 367,
+        "npc.h": 432
+      },
+      "root_forbidden_ui_and_lua": 109,
+      "domains_lua_platform_includes": 294
+    }
+  },
+  "phase_thresholds": {
+    "0": {
+      "description": "P0: compile_commands + baseline + existing boundary/ui/lua gates",
+      "Q4_lua_classes_min": 1387,
+      "Q4_lua_functions_min": 1804
+    },
+    "1": {
+      "description": "P1: D1=0, D2=0, D5=0, root_forbidden_ui_and_lua=0, H1<=70% baseline",
+      "D1": 0,
+      "D2": 0,
+      "D5": 0,
+      "root_forbidden_ui_and_lua": 0,
+      "H1_max_per_header": {
+        "character.h": 416,
+        "map.h": 415,
+        "item.h": 401,
+        "vehicle.h": 256,
+        "npc.h": 302
+      }
+    },
+    "2": {
+      "description": "P2: l1-promoted-domains.txt established; zero regressions",
+      "require_l1_domains": [
+        "core",
+        "protocol",
+        "sim"
+      ]
+    },
+    "3": {
+      "description": "P3: D3=0, D4=0, U1=0, U2=0, U3=0, G1<=85% baseline",
+      "D3": 0,
+      "D4": 0,
+      "U1": 0,
+      "U2": 0,
+      "U3": 0,
+      "G1": 4753
+    },
+    "4": {
+      "description": "P4: T1=0, T2<=40% baseline, T3=done, core headers <=800/600",
+      "T1": 0,
+      "T2": 449,
+      "T3_item_methods": 150,
+      "T3_item_forbidden_methods": 0,
+      "T3_dispatch_chains": 0,
+      "phase4_header_limits": {
+        "src/character.h": 800,
+        "src/item.h": 800,
+        "src/map.h": 800,
+        "src/vehicle.h": 800,
+        "src/game.h": 600
+      }
+    },
+    "5": {
+      "description": "P5: F1=0, F2<=40, T2<=15% baseline, domains lua_platform*=0",
+      "F1": 0,
+      "F2": 40,
+      "T2": 168,
+      "domains_lua_platform_includes": 0
+    },
+    "6": {
+      "description": "P6: G1=G2=G3=G4=0, 100% domains & activities promoted to L1",
+      "G1": 0,
+      "G2": 0,
+      "G3": 0,
+      "G4": 0,
+      "require_all_l1_promoted": true
+    },
+    "7": {
+      "description": "P7 / Final: All R-Plan v2 \u00a72.2 hard targets",
+      "final": true
+    }
+  },
+  "last": {
+    "function_metrics_mode": "libclang",
+    "metrics": {
+      "G1": 5592,
+      "G2": 1057,
+      "G3": 887,
+      "G4": 5059,
+      "U1": 983,
+      "U2": 733,
+      "U3": 1523,
+      "T1": 658,
+      "T2": 1123,
+      "T3_item_methods": 851,
+      "T3_item_forbidden_methods": 91,
+      "T3_dispatch_chains": 4,
+      "F1": 156,
+      "F2": 515,
+      "S1": 1394,
+      "S2": 128,
+      "S3": 27,
+      "H1_total": 2561,
+      "D1": 125,
+      "D2": 102,
+      "D3": 86,
+      "D4": 5,
+      "D5": 65,
+      "B1": 2,
+      "B2": 0,
+      "Q4_lua_classes": 1387,
+      "Q4_lua_functions": 1804
+    },
+    "details": {
+      "H1_per_header": {
+        "character.h": 595,
+        "map.h": 593,
+        "item.h": 574,
+        "vehicle.h": 367,
+        "npc.h": 432
+      },
+      "root_forbidden_ui_and_lua": 109,
+      "domains_lua_platform_includes": 294
+    }
+  }
+}

@@ -112,6 +112,17 @@ entries:
     command: python3 tools/agent/check_ui_blocking.py --check && python3 -m unittest discover -s tools/agent -p 'test_ui_blocking.py'
     workdir: .
     cost: fast
+  - id: refactor-completion
+    paths:
+      - src/
+      - ai/refactor/
+      - tools/agent/function_metrics.py
+      - tools/agent/test_function_metrics.py
+      - tools/agent/check_refactor_completion.py
+      - tools/agent/test_check_refactor_completion.py
+    command: python3 tools/agent/check_refactor_completion.py --wp
+    workdir: .
+    cost: fast
   - id: cpp-tests
     paths: [src/, tests/]
     command: make -j2 tests && ./tests/cata_test

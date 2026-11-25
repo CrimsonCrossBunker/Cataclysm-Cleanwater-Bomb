@@ -113,3 +113,14 @@ entries:
       - Scope drift to declared source paths and preserve permanent moved stubs.
     upstream_differences:
       - CCB-Docs explains CCB contracts and never overrides upstream or CCB source.
+  - id: refactor-completion
+    keywords: [refactor, ratchet, metrics, completion, phase, 重构, 棘轮, 指标]
+    paths: [ai/refactor/, tools/agent/check_refactor_completion.py, tools/agent/function_metrics.py, src/]
+    project_ids: [engine, developer-tools]
+    documentation_ids: [architecture.project-map]
+    source_symbols: []
+    validation_ids: [refactor-completion, arch-boundaries, ui-blocking-audit, agent-context]
+    compatibility:
+      - Run check_refactor_completion.py --wp before closing any R-Plan v2 work package; never regress ratcheted metrics.
+    upstream_differences:
+      - R-Plan v2 refactoring architecture and metrics are CCB-specific.
