@@ -1,0 +1,339 @@
+#include "map_internal.h"
+
+static const efftype_id effect_gliding( "gliding" );
+static const flag_id json_flag_AVATAR_ONLY( "AVATAR_ONLY" );
+static const flag_id json_flag_PROXIMITY( "PROXIMITY" );
+static const flag_id json_flag_UNDODGEABLE( "UNDODGEABLE" );
+
+
+bool map::can_see_trap_at( const tripoint_bub_ms &p, const Character &c ) const
+{
+    return tr_at( p ).can_see( p, c );
+}
+
+
+const trap &map::tr_at( const tripoint_abs_ms &p ) const
+{
+    return tr_at( get_bub( p ) );
+}
+
+
+const trap &map::tr_at( const tripoint_bub_ms &p ) const
+{
+    if( !inbounds( p ) ) {
+        return tr_null.obj();
+    }
+
+    point_sm_ms l;
+    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get trap at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return tr_null.obj();
+    }
+
+    const trap_id &builtin_trap = current_submap->get_ter( l )->trap;
+    if( builtin_trap != tr_null ) {
+        return *builtin_trap;
+    }
+
+    return current_submap->get_trap( l ).obj();
+}
+
+
+partial_con *map::partial_con_at( const tripoint_bub_ms &p )
+{
+    if( !inbounds( p ) ) {
+        return nullptr;
+    }
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get construction at %s but the submap is not loaded", l.to_string() );
+        return nullptr;
+    }
+    auto it = current_submap->partial_constructions.find( tripoint_sm_ms( l, p.z() ) );
+    if( it != current_submap->partial_constructions.end() ) {
+        return &it->second;
+    }
+    return nullptr;
+}
+
+
+void map::partial_con_remove( const tripoint_bub_ms &p )
+{
+    partial_con_remove_impl( p );
+    memory_cache_dec_set_dirty( p, true );
+    set_draw_points_cache_dirty();
+    avatar &player_character = get_avatar();
+    if( player_character.sees( *this, p ) ) {
+        player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
+    }
+}
+
+
+void map::partial_con_remove_no_vision_for_testing( const tripoint_bub_ms &p )
+{
+    partial_con_remove_impl( p );
+}
+
+
+void map::partial_con_remove_impl( const tripoint_bub_ms &p )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to remove construction at %s but the submap is not loaded", l.to_string() );
+        return;
+    }
+    current_submap->partial_constructions.erase( tripoint_sm_ms( l, p.z() ) );
+}
+
+
+void map::partial_con_set( const tripoint_bub_ms &p, const partial_con &con )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to set construction at %s but the submap is not loaded", l.to_string() );
+        return;
+    }
+    const auto inserted = current_submap->partial_constructions.emplace( tripoint_sm_ms( l, p.z() ),
+        con );
+    if( !inserted.second ) {
+        debugmsg( "set partial con on top of terrain which already has a partial con" );
+    } else if( inserted.first->second.uid <= 0 ) {
+        inserted.first->second.uid = g->assign_construction_uid();
+    } else {
+        g->observe_construction_uid( inserted.first->second.uid );
+    }
+    set_draw_points_cache_dirty();
+}
+
+
+void map::trap_set( const tripoint_bub_ms &p, const trap_id &type )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to set trap at %s but the submap is not loaded", l.to_string() );
+        return;
+    }
+    const ter_t &ter = current_submap->get_ter( l ).obj();
+    if( ter.trap != tr_null ) {
+        debugmsg( "set trap %s (%s) at %s on top of terrain %s (%s) which already has a "
+                  "built-in trap", type.id().str(), type->name(), p.to_string(),
+                  ter.id.str(), ter.name() );
+        return;
+    }
+
+    memory_cache_dec_set_dirty( p, true );
+    set_draw_points_cache_dirty();
+    avatar &player_character = get_avatar();
+    if( player_character.sees( *this, p ) ) {
+        player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
+    }
+    // If there was already a trap here, remove it.
+    if( current_submap->get_trap( l ) != tr_null ) {
+        remove_trap( p );
+    }
+
+    current_submap->set_trap( l, type );
+    visit_tile_views( p, [&]( map & view, const tripoint_bub_ms & local ) {
+        view.refresh_trap_cache( local, tr_null, type );
+    } );
+}
+
+
+void map::remove_trap( const tripoint_bub_ms &p )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to remove trap at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return;
+    }
+
+    trap_id tid = current_submap->get_trap( l );
+    if( tid != tr_null ) {
+        if( g != nullptr && this == &reality_bubble() ) {
+            memory_cache_dec_set_dirty( p, true );
+            set_draw_points_cache_dirty();
+            avatar &player_character = get_avatar();
+            if( player_character.sees( *this,  p ) ) {
+                player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
+            }
+            player_character.add_known_trap( p, tr_null.obj() );
+        }
+
+        current_submap->set_trap( l, tr_null );
+        const trap_id builtin = current_submap->get_ter( l )->trap;
+        visit_tile_views( p, [&]( map & view, const tripoint_bub_ms & local ) {
+            view.refresh_trap_cache( local, tid, builtin );
+        } );
+        // If this tile is a phased terrain placeholder (PHASE_BACK), restore
+        // the original terrain stored for this tile when removing the trap.
+        if( ter( p )->has_flag( "PHASE_BACK" ) ) {
+            if( has_original_terrain_at( p ) ) {
+                const ter_id orig = get_original_terrain_at( p );
+                ter_set( p, orig );
+            } else {
+                ter_set( p, ter( p ).obj().bash->ter_set );
+            }
+        }
+    }
+}
+
+
+void map::refresh_trap_cache( const tripoint_bub_ms &p, const trap_id &old_trap,
+                              const trap_id &new_trap )
+{
+    if( old_trap != tr_null && old_trap != new_trap ) {
+        ccb::internal::map_split::update_tile_index( traplocs[old_trap.to_i()], p, false );
+    }
+    if( new_trap != tr_null ) {
+        ccb::internal::map_split::update_tile_index( traplocs[new_trap.to_i()], p, true );
+    }
+    set_pathfinding_cache_dirty( p );
+    memory_cache_dec_set_dirty( p, true );
+    set_draw_points_cache_dirty();
+}
+
+
+void map::clear_traps()
+{
+    for( submap *&smap : grid ) {
+        for( int x = 0; x < SEEX; x++ ) {
+            for( int y = 0; y < SEEY; y++ ) {
+                const point_sm_ms p( x, y );
+                smap->set_trap( p, tr_null );
+            }
+        }
+    }
+
+    // Forget about all trap locations.
+    for( auto &i : traplocs ) {
+        i.clear();
+    }
+}
+
+
+const std::vector<tripoint_bub_ms> &map::trap_locations( const trap_id &type ) const
+{
+    return traplocs[type.to_i()];
+}
+
+
+void map::creature_on_trap( Creature &c, const bool may_avoid ) const
+{
+    // gliding or boarded in a vehicle means the player is above the trap
+    // like a flying monster and can never trigger the trap.
+    const Character *const you = c.as_character();
+    if( you != nullptr && ( you->in_vehicle || you->has_effect( effect_gliding ) ) ) {
+        return;
+    }
+
+    tripoint_bub_ms pos = c.pos_bub();
+    // proximity traps
+    std::vector<tripoint_bub_ms> tr_proximity;
+    // find proximity traps in adjacent tiles
+    for( int x = pos.x() - 1; x <= pos.x() + 1; x++ ) {
+        for( int y = pos.y() - 1; y <= pos.y() + 1; y++ ) {
+            if( x == pos.x() && y == pos.y() ) {
+                continue;
+            }
+            const tripoint_bub_ms loc{ x, y, pos.z()};
+            const trap *trap_here = &tr_at( loc );
+            if( trap_here->has_flag( json_flag_PROXIMITY ) ) {
+                tr_proximity.push_back( loc );
+            }
+        }
+    }
+    // first trigger proximity traps
+    for( tripoint_bub_ms &loc : tr_proximity ) {
+        maybe_trigger_prox_trap( loc, c, may_avoid );
+    }
+    // then traps we stepped on
+    maybe_trigger_trap( pos, c, may_avoid );
+}
+
+
+
+void map::maybe_trigger_prox_trap( const tripoint_bub_ms &pos, Creature &c,
+                                   const bool may_avoid ) const
+{
+    const trap &tr = tr_at( pos );
+    if( tr.is_null() ) {
+        return;
+    }
+
+    //Don't trigger benign traps like cots and funnels
+    if( tr.is_benign() ) {
+        return;
+    }
+
+    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.is_avatar() ) {
+        return;
+    }
+
+    if( !tr.has_flag( json_flag_UNDODGEABLE ) && may_avoid && c.avoid_trap( pos, tr ) ) {
+        Character *const pl = c.as_character();
+        if( !tr.is_always_invisible() && pl && !pl->knows_trap( pos ) ) {
+            pl->add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
+            pl->add_known_trap( pos, tr );
+        }
+        return;
+    }
+
+    if( !tr.is_always_invisible() && tr.has_trigger_msg() ) {
+        c.add_msg_player_or_npc( m_bad, tr.get_trigger_message_u(), tr.get_trigger_message_npc(),
+                                 tr.name() );
+    }
+    tr.trigger( pos, c );
+}
+
+
+void map::maybe_trigger_trap( const tripoint_bub_ms &pos, Creature &c, const bool may_avoid ) const
+{
+    const trap &tr = tr_at( pos );
+    if( tr.is_null() ) {
+        return;
+    }
+
+    //Don't trigger benign traps like cots and funnels
+    if( tr.is_benign() ) {
+        return;
+    }
+
+    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.is_avatar() ) {
+        return;
+    }
+
+    if( !tr.has_flag( json_flag_UNDODGEABLE ) && may_avoid && c.avoid_trap( pos, tr ) ) {
+        Character *const pl = c.as_character();
+        if( !tr.is_always_invisible() && pl && !pl->knows_trap( pos ) ) {
+            pl->add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
+            pl->add_known_trap( pos, tr );
+        }
+        return;
+    }
+
+    if( !tr.is_always_invisible() && tr.has_trigger_msg() ) {
+        c.add_msg_player_or_npc( m_bad, tr.get_trigger_message_u(), tr.get_trigger_message_npc(),
+                                 tr.name() );
+    }
+    tr.trigger( c.pos_bub(), c );
+}

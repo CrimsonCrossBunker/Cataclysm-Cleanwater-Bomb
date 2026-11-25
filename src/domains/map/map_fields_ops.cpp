@@ -1,0 +1,405 @@
+#include "map_internal.h"
+
+static field              nulfield;          // Returned when &field_at() is asked for an OOB value
+
+
+/*
+ * Get wrapper for all fields at xyz
+ */
+const field &map::field_at( const tripoint_bub_ms &p ) const
+{
+    if( !inbounds( p ) ) {
+        nulfield = field();
+        return nulfield;
+    }
+
+    point_sm_ms l;
+    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get field at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        nulfield = field();
+        return nulfield;
+    }
+
+    return current_submap->get_field( l );
+}
+
+
+/*
+ * As above, except not const
+ */
+field &map::field_at( const tripoint_bub_ms &p )
+{
+    if( !inbounds( p ) ) {
+        nulfield = field();
+        return nulfield;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get field at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(), p.z() );
+        nulfield = field();
+        return nulfield;
+    }
+
+    return current_submap->get_field( l );
+}
+
+
+time_duration map::mod_field_age( const tripoint_bub_ms &p, const field_type_id &type,
+                                  const time_duration &offset )
+{
+    return set_field_age( p, type, offset, true );
+}
+
+
+int map::mod_field_intensity( const tripoint_bub_ms &p, const field_type_id &type,
+                              const int offset )
+{
+    return set_field_intensity( p, type, offset, true );
+}
+
+
+time_duration map::set_field_age( const tripoint_bub_ms &p, const field_type_id &type,
+                                  const time_duration &age, const bool isoffset )
+{
+    if( field_entry *const field_ptr = get_field( p, type ) ) {
+        return field_ptr->set_field_age( ( isoffset ? field_ptr->get_field_age() : 0_turns ) + age );
+    }
+    return -1_turns;
+}
+
+
+/*
+ * set intensity of field type at point, creating if not present, removing if intensity is 0
+ * returns resulting intensity, or 0 for not present
+ */
+int map::set_field_intensity( const tripoint_bub_ms &p, const field_type_id &type,
+                              const int new_intensity,
+                              bool isoffset )
+{
+    field_entry *field_ptr = get_field( p, type );
+    if( field_ptr != nullptr ) {
+        int adj = ( isoffset && field_ptr->is_field_alive() ?
+                    field_ptr->get_field_intensity() : 0 ) + new_intensity;
+        on_field_modified( p, *type );
+        field_ptr->set_field_intensity( adj );
+        return adj;
+    } else if( new_intensity > 0 ) {
+        return add_field( p, type, new_intensity ) ? new_intensity : 0;
+    }
+
+    return 0;
+}
+
+
+time_duration map::get_field_age( const tripoint_bub_ms &p, const field_type_id &type ) const
+{
+    const field_entry *field_ptr = field_at( p ).find_field( type );
+    return field_ptr == nullptr ? -1_turns : field_ptr->get_field_age();
+}
+
+
+int map::get_field_intensity( const tripoint_bub_ms &p, const field_type_id &type ) const
+{
+    const field_entry *field_ptr = get_field( p, type );
+    return field_ptr == nullptr ? 0 : field_ptr->get_field_intensity();
+}
+
+
+bool map::has_field_at( const tripoint_bub_ms &p, bool check_bounds ) const
+{
+    if( ( check_bounds && !inbounds( p ) ) || ( !zlevels && p.z() != abs_sub.z() ) ) {
+        return false;
+    }
+    const submap *const sm = unsafe_get_submap_at( p );
+    return sm && sm->field_count > 0;
+}
+
+
+bool map::has_field_at( const tripoint_bub_ms &p, const field_type_id &type ) const
+{
+    return get_field( p, type ) != nullptr;
+}
+
+
+template<typename Map>
+cata::copy_const<Map, field_entry> *map::get_field_helper(
+    Map &m, const tripoint_bub_ms &p, const field_type_id &type )
+{
+    if( !m.inbounds( p ) || ( !m.zlevels && p.z() != m.abs_sub.z() ) ) {
+        return nullptr;
+    }
+
+    point_sm_ms l;
+    auto *const current_submap = m.unsafe_get_submap_at( tripoint_bub_ms( p ), l );
+    if( !current_submap || current_submap->field_count <= 0 ) {
+        return nullptr;
+    }
+
+    return current_submap->get_field( l ).find_field( type );
+}
+
+
+field_entry *map::get_field( const tripoint_bub_ms &p, const field_type_id &type )
+{
+    return get_field_helper( *this, p, type );
+}
+
+
+const field_entry *map::get_field( const tripoint_bub_ms &p, const field_type_id &type ) const
+{
+    return get_field_helper( *this, p, type );
+}
+
+
+std::optional<field_entry> map::get_impassable_field_at( const tripoint_bub_ms &p )
+{
+    std::optional<field_entry> potential_field;
+    for( auto &pr : field_at( p ) ) {
+        field_entry &fd = pr.second;
+        if( fd.get_intensity_level().move_cost < 0 ) {
+            return fd;
+        }
+    }
+    return potential_field;
+}
+
+
+bool map::impassable_field_at( const tripoint_bub_ms &p )
+{
+    for( auto &pr : field_at( p ) ) {
+        field_entry &fd = pr.second;
+        if( fd.get_intensity_level().move_cost < 0 ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
+std::vector<field_type_id> map::get_impassable_field_type_ids_at( const tripoint_bub_ms &p )
+{
+    std::vector<field_type_id> fields;
+    for( auto &fa : field_at( p ) ) {
+        if( fa.second.get_intensity_level().move_cost < 0 ) {
+            fields.emplace_back( fa.first );
+        }
+    }
+    return fields;
+}
+
+
+bool map::dangerous_field_at( const tripoint_bub_ms &p )
+{
+    for( auto &pr : field_at( p ) ) {
+        field_entry &fd = pr.second;
+        if( fd.is_dangerous() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
+bool map::mopsafe_field_at( const tripoint_bub_ms &p )
+{
+    for( const std::pair<const int_id<field_type>, field_entry> &pr : field_at( p ) ) {
+        const field_entry &fd = pr.second;
+        if( !fd.is_mopsafe() ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+
+bool map::add_field( const tripoint_bub_ms &p, const field_type_id &type_id, int intensity,
+                     const time_duration &age, bool hit_player, effect_source source )
+{
+    if( !inbounds( p ) ) {
+        return false;
+    }
+
+    if( !type_id ) {
+        return false;
+    }
+
+    // Don't spawn non-gaseous fields on open air
+    if( has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) && type_id.obj().phase != phase_id::GAS ) {
+        return false;
+    }
+
+    // Don't spawn liquid fields on water tiles
+    if( has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) && type_id.obj().phase == phase_id::LIQUID ) {
+        return false;
+    }
+
+    // Hacky way to force electricity fields to become unlit electricity fields
+    const field_type_id &converted_type_id = ( type_id == fd_electricity ||
+        type_id == fd_electricity_unlit ) ? get_applicable_electricity_field( p ) : type_id;
+    const field_type &fd_type = *converted_type_id;
+
+    intensity = std::min( intensity, fd_type.get_max_intensity() );
+    if( intensity <= 0 ) {
+        return false;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to add field at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return false;
+    }
+    current_submap->ensure_nonuniform();
+    invalidate_max_populated_zlev( p.z() );
+
+    if( current_submap->get_field( l ).add_field( converted_type_id, intensity, age, source ) ) {
+        ++current_submap->field_count;
+    }
+
+    if( hit_player ) {
+        Character &player_character = get_player_character();
+        if( g != nullptr && this == &reality_bubble() && p == player_character.pos_bub() ) {
+            //Hit the player with the field if it spawned on top of them.
+            creature_in_field( player_character );
+        }
+    }
+
+    on_field_modified( p, fd_type );
+
+    return true;
+}
+
+
+void map::remove_field( const tripoint_bub_ms &p, const field_type_id &field_to_remove )
+{
+    set_field_intensity( p, field_to_remove, 0 );
+}
+
+
+void map::delete_field( const tripoint_bub_ms &p, const field_type_id &field_to_remove )
+{
+    if( !has_loaded_submap( p ) ) {
+        return;
+    }
+    submap *current_submap = this->unsafe_get_submap_at( p );
+    field &curfield = this->get_field( p );
+
+    // when displayed_field_type == fd_null it means that `curfield` has no fields inside
+    // avoids instantiating (relatively) expensive map iterator
+    if( !curfield.displayed_field_type() ) {
+        return;
+    }
+
+    for( auto it = curfield.begin(); it != curfield.end(); it++ ) {
+        if( it->second.get_field_type() == field_to_remove ) {
+            --current_submap->field_count;
+            curfield.remove_field( it );
+            on_field_modified( p, *field_to_remove );
+            break;
+        }
+    }
+}
+
+
+void map::clear_fields( const tripoint_bub_ms &p )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( !current_submap ) {
+        return;
+    }
+    for( const auto &entry : current_submap->get_field( l ) ) {
+        on_field_modified( p, *entry.second.get_field_type() );
+    }
+    current_submap->clear_fields( l );
+}
+
+
+void map::on_field_modified( const tripoint_bub_ms &p, const field_type &fd_type )
+{
+    visit_tile_views( p, [&]( map & view, const tripoint_bub_ms & local ) {
+        view.invalidate_max_populated_zlev( local.z() );
+        view.set_lightmap_cache_dirty( local.z() );
+
+        if( fd_type.dirty_transparency_cache || !fd_type.is_transparent() ) {
+            view.set_transparency_cache_dirty( local, true );
+            view.set_seen_cache_dirty( local );
+        }
+
+        if( fd_type.is_dangerous() ) {
+            view.set_pathfinding_cache_dirty( local );
+        }
+    } );
+
+    // Ensure blood type fields don't hang in the air
+    if( zlevels && fd_type.accelerated_decay ) {
+        support_dirty( p );
+    }
+}
+
+
+void map::add_splatter( const field_type_id &type, const tripoint_bub_ms &where, int intensity )
+{
+    if( intensity <= 0 ) {
+        return;
+    }
+    if( type.obj().is_splattering ) {
+        if( const optional_vpart_position vp = veh_at( where ) ) {
+            vehicle *const veh = &vp->vehicle();
+            // Might be -1 if all the vehicle's parts at where are marked for removal
+            const int part = veh->part_displayed_at( vp->mount_pos3(), true );
+            if( part != -1 ) {
+                veh->part( part ).blood += 200 * std::min( intensity, 3 ) / 3;
+                return;
+            }
+        }
+    }
+    mod_field_intensity( where, type, intensity );
+}
+
+
+void map::add_splatter_trail( const field_type_id &type, const tripoint_bub_ms &from,
+                              const tripoint_bub_ms &to )
+{
+    if( !type.id() ) {
+        return;
+    }
+    const auto trail = line_to( from, to );
+    int remainder = trail.size();
+    for( const tripoint_bub_ms &elem : trail ) {
+        add_splatter( type, elem );
+        remainder--;
+        if( impassable( elem ) ) { // Blood splatters stop at walls.
+            add_splatter( type, elem, remainder );
+            return;
+        }
+    }
+}
+
+
+void map::add_splash( const field_type_id &type, const tripoint_bub_ms &center, int radius,
+                      int intensity )
+{
+    if( !type.id() ) {
+        return;
+    }
+    // TODO: use Bresenham here and take obstacles into account
+    for( const tripoint_bub_ms &pnt : points_in_radius( center, radius ) ) {
+        if( trig_dist( pnt, center ) <= radius && !one_in( intensity ) ) {
+            add_splatter( type, pnt );
+        }
+    }
+}
+
+
+field &map::get_field( const tripoint_bub_ms &p )
+{
+    return field_at( p );
+}

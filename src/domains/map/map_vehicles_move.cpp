@@ -1,0 +1,653 @@
+#define MP_ENABLED
+#include "map_internal.h"
+#include "mp_gamestate.h"
+#include "ui_manager.h"
+
+static const damage_type_id damage_bash( "bash" );
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_grass( "t_grass" );
+
+
+void map::resolve_off_map_grid_generation( const map_simulation_regions *regions,
+        std::unordered_set<vehicle *> &resolved )
+{
+    const int minz = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
+    const int maxz = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+
+    // Build set of in-bubble vehicles for fast membership check
+    std::unordered_set<vehicle *> in_bubble;
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        const level_cache *cache = get_cache_lazy( zlev );
+        if( !cache ) {
+            continue;
+        }
+        in_bubble.insert( cache->vehicle_list.begin(), cache->vehicle_list.end() );
+    }
+
+    power_network_manager &pnm = g->power_networks();
+    const auto is_loaded = [&]( vehicle * veh ) {
+        return regions ? regions->owner_at( veh->sm_pos ) != nullptr : in_bubble.count( veh ) != 0;
+    };
+
+    std::vector<vehicle *> ordered_in_bubble( in_bubble.begin(), in_bubble.end() );
+    std::sort( ordered_in_bubble.begin(), ordered_in_bubble.end(),
+    []( const vehicle * a, const vehicle * b ) {
+        return a->pos_abs() < b->pos_abs();
+    } );
+    for( vehicle *veh : ordered_in_bubble ) {
+        if( resolved.count( veh ) ) {
+            continue;
+        }
+        std::map<vehicle *, float> grid = veh->search_connected_vehicles( *this );
+        bool has_off_map_renewables = false;
+        for( const auto &[grid_veh, loss] : grid ) {
+            resolved.insert( grid_veh );
+            if( !is_loaded( grid_veh ) &&
+                ( !grid_veh->solar_panels.empty() ||
+                  !grid_veh->wind_turbines.empty() ||
+                  !grid_veh->water_wheels.empty() ) ) {
+                has_off_map_renewables = true;
+            }
+        }
+
+        // Record every grid in the power network manager
+        pnm.add_grid( veh, grid );
+
+        if( !has_off_map_renewables ) {
+            continue;
+        }
+        // Process each off-map source individually so charge_battery()
+        // computes the correct cable loss path from that source.
+        for( const auto &[grid_veh, loss] : grid ) {
+            if( is_loaded( grid_veh ) ) {
+                continue;
+            }
+            int energy = grid_veh->catchup_off_map_renewables( calendar::turn );
+            if( energy > 0 ) {
+                grid_veh->charge_battery( *this, energy );
+            }
+        }
+    }
+}
+
+
+void map::resolve_appliance_grid_power( std::unordered_set<vehicle *> &resolved )
+{
+    const int minz = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
+    const int maxz = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        const level_cache *cache = get_cache_lazy( zlev );
+        if( !cache ) {
+            continue;
+        }
+        for( vehicle *veh : cache->vehicle_list ) {
+            if( !veh->is_appliance() ) {
+                continue;
+            }
+            if( resolved.count( veh ) ) {
+                continue;
+            }
+            bool has_power_disabled = false;
+            for( const vpart_reference &vp : veh->get_all_parts() ) {
+                if( vp.part().power_disabled ) {
+                    has_power_disabled = true;
+                    break;
+                }
+            }
+            if( !has_power_disabled ) {
+                continue;
+            }
+            // found a candidate -- resolve its entire grid
+            std::map<vehicle *, float> grid = veh->search_connected_vehicles( *this );
+            int total_charge = 0;
+            for( const auto &[grid_veh, loss] : grid ) {
+                total_charge += grid_veh->battery_power_level().first;
+            }
+            if( total_charge > 0 ) {
+                for( const auto &[grid_veh, loss] : grid ) {
+                    if( !grid_veh->is_appliance() ) {
+                        continue;
+                    }
+                    for( const vpart_reference &vp : grid_veh->get_all_parts() ) {
+                        vehicle_part &pt = vp.part();
+                        if( !pt.power_disabled ) {
+                            continue;
+                        }
+                        if( pt.is_unavailable() ) {
+                            pt.power_disabled = false;
+                            continue;
+                        }
+                        if( pt.enabled ) {
+                            // user re-enabled it manually, just clear the flag
+                            pt.power_disabled = false;
+                            continue;
+                        }
+                        pt.enabled = true;
+                        pt.power_disabled = false;
+                    }
+                }
+            }
+            for( const auto &[grid_veh, loss] : grid ) {
+                resolved.insert( grid_veh );
+            }
+        }
+    }
+}
+
+
+void map::vehmove()
+{
+    CATA_PROFILE_SCOPE();
+    move_vehicles( nullptr );
+    idle_vehicles( nullptr, nullptr );
+    std::unordered_set<vehicle *> resolved;
+    power_network_manager &power = g->power_networks();
+    power.begin_rebuild();
+    resolve_off_map_grid_generation( nullptr, resolved );
+    power.finish_rebuild();
+    resolved.clear();
+    resolve_appliance_grid_power( resolved );
+    zone_manager::get_manager().cache_vzones( this );
+}
+
+
+void map::vehmove( const std::vector<std::reference_wrapper<map>> &views,
+                   const map_simulation_regions &regions )
+{
+    CATA_PROFILE_SCOPE();
+    std::unordered_set<int64_t> advanced;
+    for( map &view : views ) {
+        const swap_map context( view );
+        view.move_vehicles( &advanced );
+    }
+    std::vector<safe_reference<vehicle>> dirty;
+    for( map &view : views ) {
+        for( vehicle *veh : view.dirty_vehicle_list ) {
+            dirty.push_back( veh->get_safe_reference() );
+        }
+        view.dirty_vehicle_list.clear();
+    }
+    std::unordered_set<vehicle *> cleaned;
+    const auto &session = g->multiplayer_session();
+    for( const auto &candidate : dirty ) {
+        if( vehicle *const veh = candidate.get(); veh && cleaned.insert( veh ).second ) {
+            if( map *const owner = session.loaded_map_at( *this, veh->sm_pos ) ) {
+                const swap_map context( *owner );
+                veh->part_removal_cleanup( *owner );
+            }
+        }
+    }
+    advanced.clear();
+    for( map &view : views ) {
+        const swap_map context( view );
+        view.idle_vehicles( &advanced, &regions );
+    }
+    std::unordered_set<vehicle *> resolved;
+    power_network_manager &power = g->power_networks();
+    power.begin_rebuild();
+    for( map &view : views ) {
+        const swap_map context( view );
+        view.resolve_off_map_grid_generation( &regions, resolved );
+    }
+    power.finish_rebuild();
+    resolved.clear();
+    for( map &view : views ) {
+        const swap_map context( view );
+        view.resolve_appliance_grid_power( resolved );
+    }
+    zone_manager::get_manager().cache_vzones( this );
+}
+
+
+void map::move_vehicles( std::unordered_set<int64_t> *advanced )
+{
+    // give vehicles movement points
+    std::vector<safe_reference<vehicle>> vehicle_list;
+    std::unordered_set<int64_t> assigned;
+    const int minz = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
+    const int maxz = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    std::vector<safe_reference<vehicle>> candidates;
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        level_cache *cache_lazy = get_cache_lazy( zlev );
+        if( !cache_lazy ) {
+            continue;
+        }
+        for( vehicle *veh : cache_lazy->vehicle_list ) {
+            candidates.push_back( veh->get_safe_reference() );
+        }
+    }
+    for( const safe_reference<vehicle> &candidate : candidates ) {
+        vehicle *const veh = candidate.get();
+        if( !veh ) {
+            continue;
+        }
+        if( advanced ) {
+            veh->ensure_uid();
+            if( !advanced->insert( veh->uid().get_value() ).second ) {
+                continue;
+            }
+            assigned.insert( veh->uid().get_value() );
+        }
+        if( veh->is_following ) {
+            veh->autopilot_follow( *this );
+        } else if( veh->is_patrolling ) {
+            veh->autopilot_patrol( this );
+        }
+        if( candidate ) {
+            veh->gain_moves( *this );
+        }
+        if( candidate ) {
+            veh->slow_leak( *this );
+        }
+    }
+    for( const safe_reference<vehicle> &candidate : candidates ) {
+        if( vehicle *const veh = candidate.get();
+            veh && ( !advanced || assigned.count( veh->uid().get_value() ) > 0 ) ) {
+            vehicle_list.push_back( candidate );
+        }
+    }
+
+    // 15 equals 3 >50mph vehicles, or up to 15 slow (1 square move) ones
+    // But 15 is too low for V12 death-bikes, let's put 100 here
+    for( int count = 0; count < 100; count++ ) {
+        if( !vehproceed( vehicle_list, advanced ? &assigned : nullptr ) ) {
+            break;
+        }
+#ifdef MP_ENABLED
+        cata_mp::host_broadcast_vehicle_step();
+#endif
+    }
+    if( !advanced ) {
+        clean_vehicle_parts( vehicle_list );
+    }
+}
+
+
+void map::clean_vehicle_parts( const std::vector<safe_reference<vehicle>> &vehicles )
+{
+    // Cleanup may destroy a vehicle and mutate the dirty set.
+    auto temp = dirty_vehicle_list;
+    for( vehicle * const &elem : temp ) {
+        auto same_ptr = [ elem ]( const safe_reference<vehicle> &tgt ) {
+            return elem == tgt.get();
+        };
+        if( dirty_vehicle_list.count( elem ) &&
+            std::find_if( vehicles.begin(), vehicles.end(), same_ptr ) != vehicles.end() ) {
+            dirty_vehicle_list.erase( elem );
+            elem->part_removal_cleanup( *this );
+        }
+    }
+    dirty_vehicle_list.clear();
+}
+
+
+void map::idle_vehicles( std::unordered_set<int64_t> *advanced,
+                         const map_simulation_regions *regions )
+{
+    const int minz = zlevels ? -OVERMAP_DEPTH : abs_sub.z();
+    const int maxz = zlevels ? OVERMAP_HEIGHT : abs_sub.z();
+    std::map<vehicle *, bool> vehs; // value true means in on map
+    std::unordered_set<vehicle *> connected_vehs;
+    for( int zlev = minz; zlev <= maxz; ++zlev ) {
+        const level_cache *cache = get_cache_lazy( zlev );
+        if( !cache ) {
+            continue;
+        }
+        for( vehicle *veh : cache->vehicle_list ) {
+            if( regions && !regions->owns( *this, veh->sm_pos ) ) {
+                continue;
+            }
+            vehs[veh] = true; // force on map vehicles to true
+            veh->get_connected_vehicles( *this, connected_vehs );
+        }
+    }
+    std::vector<vehicle *> ordered_connected( connected_vehs.begin(), connected_vehs.end() );
+    std::sort( ordered_connected.begin(), ordered_connected.end(),
+    []( const vehicle * a, const vehicle * b ) {
+        return a->pos_abs() < b->pos_abs();
+    } );
+    for( vehicle *connected_veh : ordered_connected ) {
+        if( !regions || !regions->owner_at( connected_veh->sm_pos ) ) {
+            vehs.emplace( connected_veh, false ); // add with 'false' if does not exist (off map)
+        }
+    }
+    for( const std::pair<vehicle *const, bool> &veh_pair : vehs ) {
+        if( advanced ) {
+            veh_pair.first->ensure_uid();
+            if( !advanced->insert( veh_pair.first->uid().get_value() ).second ) {
+                continue;
+            }
+        }
+        veh_pair.first->process_effects();
+        veh_pair.first->recalculate_enchantment_cache();
+        veh_pair.first->idle( *this, /* on_map = */ veh_pair.second );
+    }
+}
+
+
+bool map::vehproceed( std::vector<safe_reference<vehicle>> &vehicle_list,
+                      const std::unordered_set<int64_t> *assigned )
+{
+    safe_reference<vehicle> *cur_veh = nullptr;
+    float max_of_turn = 0.0f;
+    // First horizontal movement
+    for( auto &candidate : vehicle_list ) {
+        if( candidate && candidate->of_turn > max_of_turn ) {
+            cur_veh = &candidate;
+            max_of_turn = candidate->of_turn;
+        }
+    }
+
+    // Then vertical-only movement
+    if( cur_veh == nullptr ) {
+        for( auto &candidate : vehicle_list ) {
+            if( candidate && ( candidate->is_falling ||
+                               ( candidate->is_aircraft( *this ) && candidate->get_z_change() != 0 ) ) ) {
+                cur_veh = &candidate;
+                break;
+            }
+        }
+    }
+
+    if( cur_veh == nullptr ) {
+        return false;
+    }
+
+    vehicle *const moved = ( *cur_veh )->act_on_map( *this );
+    if( moved ) {
+        *cur_veh = moved->get_safe_reference();
+    } else {
+        vehicle_list.clear();
+        for( const wrapped_vehicle &entry : get_vehicles() ) {
+            if( !assigned || assigned->count( entry.v->uid().get_value() ) > 0 ) {
+                vehicle_list.push_back( entry.v->get_safe_reference() );
+            }
+        }
+    }
+
+    return true;
+}
+
+
+// TODO: Make reality bubble independent.
+static bool sees_veh( const Creature &c, vehicle &veh, bool force_recalc )
+{
+    const map &here = get_map();
+
+    const std::set<tripoint_abs_ms> &veh_points = veh.get_points( force_recalc );
+    return std::any_of( veh_points.begin(), veh_points.end(), [&c,
+    &here]( const tripoint_abs_ms & pt ) {
+        return c.sees( here, here.get_bub( pt ) );
+    } );
+}
+
+
+vehicle *map::move_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const tileray &facing )
+{
+    if( dp == tripoint_rel_ms::zero ) {
+        debugmsg( "Empty displacement vector" );
+        return &veh;
+    } else if( std::abs( dp.x() ) > 1 || std::abs( dp.y() ) > 1 || std::abs( dp.z() ) > 1 ) {
+        debugmsg( "Invalid displacement vector: %d, %d, %d", dp.x(), dp.y(), dp.z() );
+        return &veh;
+    }
+    // Split the movement into horizontal and vertical for easier processing
+    if( dp.xy() != point_rel_ms::zero && dp.z() != 0 ) {
+        vehicle *const new_pointer = move_vehicle( veh, tripoint_rel_ms( dp.xy(), 0 ), facing );
+        if( !new_pointer ) {
+            return nullptr;
+        }
+
+        vehicle *const result = move_vehicle( *new_pointer, tripoint_rel_ms( 0, 0, dp.z() ), facing );
+        if( !result ) {
+            return nullptr;
+        }
+
+        result->is_falling = false;
+        return result;
+    }
+    const bool vertical = dp.z() != 0;
+    // Ensured by the splitting above
+    cata_assert( vertical == ( dp.xy() == point_rel_ms::zero ) );
+
+    const int target_z = dp.z() + veh.sm_pos.z();
+    // limit vehicles to at most OVERMAP_HEIGHT - 1; this mitigates getting to zlevel 10 easily
+    // and causing `get_cache_ref( zlev + 1 );` call in map::build_sunlight_cache overflowing
+    if( target_z < -OVERMAP_DEPTH || target_z > OVERMAP_HEIGHT - 1 ) {
+        return &veh;
+    }
+
+    veh.precalc_mounts( 1, veh.skidding ? veh.turn_dir : facing.dir(), veh.pivot_point( *this ) );
+
+    // cancel out any movement of the vehicle due only to a change in pivot
+    tripoint_rel_ms dp1 = dp - veh.pivot_displacement();
+
+    int impulse = 0;
+
+    std::vector<veh_collision> collisions;
+
+    // Find collisions
+    // Velocity of car before collision
+    // Split into vertical and horizontal movement
+    const int &coll_velocity = vertical ? veh.vertical_velocity : veh.velocity;
+    const int velocity_before = coll_velocity;
+    if( velocity_before == 0 && !veh.is_aircraft( *this ) && !veh.is_flying_in_air() ) {
+        debugmsg( "%s tried to move %s with no velocity",
+                  veh.name, vertical ? "vertically" : "horizontally" );
+        return &veh;
+    }
+
+    bool veh_veh_coll_flag = false;
+    // Try to collide multiple times
+    size_t collision_attempts = 10;
+    do {
+        collisions.clear();
+        veh.collision( *this, collisions, dp1, false );
+#ifdef MP_ENABLED
+        if( cata_mp::is_hosting() && !collisions.empty() ) {
+            for( const veh_collision &c : collisions ) {
+                cata_mp::mp_log( "[veh-coll] veh=" + veh.name +
+                                 " type=" + std::to_string( static_cast<int>( c.type ) ) +
+                                 " imp=" + std::to_string( c.imp ) +
+                                 " target=" + c.target_name +
+                                 " dp=" + std::to_string( dp1.x() ) + "," + std::to_string( dp1.y() ) );
+            }
+        }
+#endif
+
+        // Vehicle collisions
+        std::map<vehicle *, std::vector<veh_collision> > veh_collisions;
+        for( veh_collision &coll : collisions ) {
+            if( coll.type != veh_coll_veh ) {
+                continue;
+            }
+
+            veh_veh_coll_flag = true;
+            // Only collide with each vehicle once
+            veh_collisions[static_cast<vehicle *>( coll.target )].push_back( coll );
+        }
+
+        for( auto &pair : veh_collisions ) {
+            impulse += vehicle_vehicle_collision( veh, *pair.first, pair.second );
+        }
+
+        // Non-vehicle collisions
+        for( const veh_collision &coll : collisions ) {
+            if( coll.type == veh_coll_veh ) {
+                continue;
+            }
+            int part_num = veh.get_non_fake_part( coll.part );
+
+            const point_rel_ms &collision_point = veh.part( coll.part ).mount;
+            const int coll_dmg = coll.imp;
+
+            // Shock damage, if the target part is a rotor treat as an aimed hit.
+            // don't try to deal damage to invalid part (probably removed or destroyed)
+            if( part_num != -1 ) {
+                if( veh.part( part_num ).info().has_flag( VPFLAG_ROTOR ) ) {
+                    veh.damage( *this, part_num, coll_dmg, damage_bash, true );
+                } else {
+                    impulse += coll_dmg;
+                    veh.damage( *this, part_num, coll_dmg, damage_bash );
+                    veh.damage_all( *this, coll_dmg / 2, coll_dmg, damage_bash, collision_point );
+                }
+            }
+        }
+
+        // prevent vehicle bouncing after the first collision
+        if( vertical && velocity_before < 0 && coll_velocity > 0 ) {
+            veh.vertical_velocity = 0; // also affects `coll_velocity` and thus exits the loop
+        }
+
+    } while( collision_attempts-- > 0 && coll_velocity != 0 &&
+             sgn( coll_velocity ) == sgn( velocity_before ) &&
+             !collisions.empty() && !veh_veh_coll_flag );
+
+    const int velocity_after = coll_velocity;
+    bool can_move = velocity_after != 0 && sgn( velocity_after ) == sgn( velocity_before );
+    if( dp.z() != 0 && veh.is_aircraft( *this ) ) {
+        can_move = true;
+    }
+    if( vertical ) {
+        veh.check_falling_or_floating(); // fix for vehicle falling into floor
+    }
+    units::angle coll_turn = 0_degrees;
+    if( impulse > 0 ) {
+        coll_turn = shake_vehicle( veh, velocity_before, facing.dir() );
+        veh.stop_autodriving();
+        const int volume = std::min<int>( 100, std::sqrt( impulse ) );
+        // TODO: Center the sound at weighted (by impulse) average of collisions
+        sounds::sound( veh.pos_bub( *this ), volume, sounds::sound_t::combat, _( "crash!" ),
+                       false, "smash_success", "hit_vehicle" );
+    }
+
+    if( veh_veh_coll_flag ) {
+        // Break here to let the hit vehicle move away
+        return nullptr;
+    }
+
+    // If not enough wheels, mess up the ground a bit.
+    if( !vertical && !veh.valid_wheel_config( *this ) && !( veh.is_watercraft() &&
+            veh.can_float( *this ) ) &&
+        !veh.is_flying_in_air() && dp.z() == 0 ) {
+        veh.velocity -= std::clamp( veh.velocity, -2000, 2000 ); // extra drag
+        for( const tripoint_abs_ms &p : veh.get_points() ) {
+            const tripoint_bub_ms pos = get_bub( p );
+            const ter_id &pter = ter( pos );
+            const ter_id base = north_america::canonical_soil( pter );
+            if( base == ter_t_grass || base == ter_t_dirt ) {
+                ter_set( pos, north_america::tilled_soil( pter ) );
+            }
+        }
+    }
+
+    const units::angle last_turn_dec = 1_degrees;
+    if( veh.last_turn < 0_degrees ) {
+        veh.last_turn += last_turn_dec;
+        if( veh.last_turn > -last_turn_dec ) {
+            veh.last_turn = 0_degrees;
+        }
+    } else if( veh.last_turn > 0_degrees ) {
+        veh.last_turn -= last_turn_dec;
+        if( veh.last_turn < last_turn_dec ) {
+            veh.last_turn = 0_degrees;
+        }
+    }
+
+    Character &player_character = get_player_character();
+    const bool seen = sees_veh( player_character, veh, false );
+
+    if( can_move || ( vertical && veh.is_falling ) ) {
+        // Accept new direction
+        if( veh.skidding ) {
+            veh.face.init( veh.turn_dir );
+        } else {
+            veh.face = facing;
+        }
+
+        veh.move = facing;
+        if( coll_turn != 0_degrees ) {
+            veh.skidding = true;
+            veh.turn( coll_turn );
+        }
+        const auto moving_vehicle = veh.get_safe_reference();
+        const auto movement_context = get_context_reference();
+        const tripoint_abs_ms movement_origin = veh.pos_abs();
+        veh.on_move( *this );
+        if( !movement_context || !moving_vehicle ) {
+            return nullptr;
+        }
+        if( veh.pos_abs() != movement_origin ) {
+            return &veh;
+        }
+        // Actually change position
+        displace_vehicle( veh, dp1 );
+        level_vehicle( veh );
+    } else if( !vertical ) {
+        veh.stop( *this );
+    }
+    veh.check_falling_or_floating();
+    // If the PC is in the currently moved vehicle, adjust the
+    //  view offset.
+    if( player_character.controlling_vehicle &&
+        veh_pointer_or_null( veh_at( player_character.pos_bub() ) ) == &veh ) {
+        g->calc_driving_offset( &veh );
+        if( veh.skidding && can_move ) {
+            // TODO: Make skid recovery in air hard
+            veh.possibly_recover_from_skid();
+        }
+    }
+    // Now we're gonna handle traps we're standing on (if we're still moving).
+    if( !vertical && can_move ) {
+        const auto wheel_indices = veh.wheelcache; // Don't use a reference here, it causes a crash.
+
+        // Values to deal with crushing items.
+        // The math needs to be floating-point to work, so the values might as well be.
+        const float vehicle_grounded_wheel_area = static_cast<int>( vehicle_wheel_traction( veh, true ) );
+        const float weight_to_damage_factor = 0.05f; // Nobody likes a magic number.
+        const float vehicle_mass_kg = to_kilogram( veh.total_mass( *this ) );
+
+        for( const int vp_wheel_idx : wheel_indices ) {
+            vehicle_part &vp_wheel = veh.part( vp_wheel_idx );
+            const tripoint_bub_ms wheel_p = veh.bub_part_pos( *this, vp_wheel );
+            if( one_in( 2 ) && displace_water( wheel_p ) ) {
+                sounds::sound( wheel_p, 4, sounds::sound_t::movement, _( "splash!" ), false,
+                               "environment", "splash" );
+            }
+
+            veh.handle_trap( this, wheel_p, vp_wheel );
+            // dont use vp_wheel or vp_wheel_idx below this - handle_trap might've removed it from parts
+
+            if( has_items( wheel_p ) && !has_flag( ter_furn_flag::TFLAG_SEALED, wheel_p ) &&
+                !has_flag( ter_furn_flag::TFLAG_DEEP_WATER, wheel_p ) ) {
+                // Damage is calculated based on the weight of the vehicle,
+                // The area of it's wheels, and the area of the wheel running over the items.
+                // This number is multiplied by weight_to_damage_factor to get reasonable results, damage-wise.
+                const int wheel_damage = vp_wheel.contact_area() / vehicle_grounded_wheel_area *
+                                         vehicle_mass_kg * weight_to_damage_factor;
+
+                //~ %1$s: vehicle name
+                smash_items( wheel_p, wheel_damage, string_format( _( "weight of %1$s" ), veh.disp_name() ),
+                             &vp_wheel, &veh );
+            }
+        }
+    }
+    if( veh.is_towing() ) {
+        veh.do_towing_move( *this );
+        // veh.do_towing_move() may cancel towing, so we need to recheck is_towing here
+        if( veh.is_towing() && veh.tow_data.get_towed()->tow_cable_too_far() ) {
+            add_msg( m_info, _( "A towing cable snaps off of %s." ),
+                     veh.tow_data.get_towed()->disp_name() );
+            veh.tow_data.get_towed()->invalidate_towing( *this, true );
+        }
+    }
+    // Redraw scene, but only if the player is not engaged in an activity and
+    // the vehicle was seen before or after the move.
+    if( !player_character.activity && ( seen || sees_veh( player_character, veh, true ) ) ) {
+        g->invalidate_main_ui_adaptor();
+        ui_manager::redraw_invalidated();
+        handle_key_blocking_activity();
+    }
+    return &veh;
+}

@@ -1,0 +1,357 @@
+#include "map_internal.h"
+
+static const efftype_id effect_incorporeal( "incorporeal" );
+static const json_character_flag
+json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS( "TEMPORARY_SHAPESHIFT_NO_HANDS" );
+
+
+bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool inside,
+                     const bool check_only )
+{
+    if( u.has_effect( effect_incorporeal ) || impassable_field_at( p ) ||
+        u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) ) {
+        return false;
+    }
+
+    const ter_t &ter = this->ter( p ).obj();
+    const furn_t &furn = this->furn( p ).obj();
+    if( ter.open ) {
+        if( has_flag( ter_furn_flag::TFLAG_OPENCLOSE_INSIDE, p ) && !inside ) {
+            return false;
+        }
+
+        if( !check_only ) {
+            sounds::sound( p, 6, sounds::sound_t::movement, _( "swish" ), true,
+                           "open_door", ter.id.str() );
+            ter_set( p, ter.open );
+
+            if( u.is_avatar() && u.as_avatar()->schizo_symptoms( 50 ) &&
+                !ter.has_flag( ter_furn_flag::TFLAG_TRANSPARENT ) ) {
+                tripoint_bub_ms mp = p + point_rel_ms( -2 * u.pos_bub().xy().raw() ) + tripoint_rel_ms{ 2 * p.x(), 2 * p.y(), p.z() };
+                g->spawn_hallucination( mp );
+            }
+        }
+
+        return true;
+    } else if( furn.open ) {
+        if( has_flag( ter_furn_flag::TFLAG_OPENCLOSE_INSIDE, p ) && !inside ) {
+            return false;
+        }
+
+        if( !check_only ) {
+            sounds::sound( p, 6, sounds::sound_t::movement, _( "swish" ), true,
+                           "open_door", furn.id.str() );
+            furn_set( p, furn.open );
+        }
+
+        return true;
+    } else if( const optional_vpart_position vp = veh_at( p ) ) {
+        const optional_vpart_position creature_veh = veh_at( u.pos_bub() );
+        const bool creature_outside = !creature_veh.has_value() ||
+                                      &creature_veh->vehicle() != &veh_at( p )->vehicle();
+
+        const int openable = vp->vehicle().next_part_to_open( vp->part_index(), creature_outside );
+        if( openable >= 0 ) {
+            if( !check_only ) {
+                if( ( u.is_npc() || u.is_avatar() ) &&
+                    !vp->vehicle().handle_potential_theft( *u.as_character() ) ) {
+                    return false;
+                }
+                vp->vehicle().open_all_at( *this, openable );
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    return false;
+}
+
+
+bool map::close_door( const tripoint_bub_ms &p, const bool inside, const bool check_only )
+{
+    if( has_flag( ter_furn_flag::TFLAG_OPENCLOSE_INSIDE, p ) && !inside ) {
+        return false;
+    }
+
+    const ter_t &ter = this->ter( p ).obj();
+    const furn_t &furn = this->furn( p ).obj();
+    if( ter.close && !furn.id ) {
+        if( !check_only ) {
+            sounds::sound( p, 10, sounds::sound_t::movement, _( "swish" ), true,
+                           "close_door", ter.id.str() );
+            ter_set( p, ter.close );
+        }
+        return true;
+    } else if( furn.close ) {
+        if( !check_only ) {
+            sounds::sound( p, 10, sounds::sound_t::movement, _( "swish" ), true,
+                           "close_door", furn.id.str() );
+            furn_set( p, furn.close );
+        }
+        return true;
+    }
+    return false;
+}
+
+
+std::string map::get_signage( const tripoint_bub_ms &p ) const
+{
+    if( !inbounds( p ) ) {
+        return "";
+    }
+
+    point_sm_ms l;
+    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get signage at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return std::string();
+    }
+
+    return current_submap->get_signage( l );
+}
+
+
+void map::set_signage( const tripoint_bub_ms &p, const std::string &message )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried set signage at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return;
+    }
+
+    current_submap->set_signage( l, message );
+}
+
+
+void map::delete_signage( const tripoint_bub_ms &p )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to delete signage at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return;
+    }
+
+    current_submap->delete_signage( l );
+}
+
+
+int map::get_radiation( const tripoint_bub_ms &p ) const
+{
+    if( !inbounds( p ) ) {
+        return 0;
+    }
+
+    point_sm_ms l;
+    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get radiation at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return 0;
+    }
+
+    return current_submap->get_radiation( l );
+}
+
+
+void map::set_radiation( const tripoint_bub_ms &p, const int value )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to set radiation at (%d,%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return;
+    }
+
+    current_submap->set_radiation( l, value );
+}
+
+
+void map::adjust_radiation( const tripoint_bub_ms &p, const int delta )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to adjust radiation at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return;
+    }
+
+    int current_radiation = current_submap->get_radiation( l );
+    current_submap->set_radiation( l, current_radiation + delta );
+}
+
+
+units::temperature_delta map::get_temperature_mod( const tripoint_bub_ms &p ) const
+{
+    if( !inbounds( p ) ) {
+        return units::from_kelvin_delta( 0 );
+    }
+
+    const submap *const current_submap = unsafe_get_submap_at( p );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get temperature at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(),
+                  p.z() );
+        return units::from_kelvin_delta( 0 );
+    }
+
+    return current_submap->get_temperature_mod();
+}
+
+
+void map::set_temperature_mod( const tripoint_bub_ms &p,
+                               units::temperature_delta new_temperature_mod )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+    submap *const current_submap = unsafe_get_submap_at( p );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to set temperature at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(),
+                  p.z() );
+        return;
+    }
+
+    current_submap->set_temperature_mod( new_temperature_mod );
+}
+
+
+computer *map::computer_at( const tripoint_bub_ms &p )
+{
+    if( !inbounds( p ) ) {
+        return nullptr;
+    }
+
+    point_sm_ms l;
+    submap *const sm = unsafe_get_submap_at( p, l );
+    if( sm == nullptr ) {
+        debugmsg( "Tried to get computer at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return nullptr;
+    }
+    return sm->get_computer( l );
+}
+
+
+void map::remove_submap_camp( const tripoint_bub_ms &p )
+{
+    submap *const current_submap = get_submap_at( p );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to remove camp at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(), p.z() );
+        return;
+    }
+    current_submap->camp.reset();
+}
+
+
+basecamp map::hoist_submap_camp( const tripoint_bub_ms &p )
+{
+    submap *const current_submap = get_submap_at( p );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to hoist camp at (%d,%d,%d) but the submap is not loaded", p.x(), p.y(), p.z() );
+        return basecamp();
+    }
+    basecamp *pcamp = current_submap->camp.get();
+    return pcamp ? *pcamp : basecamp();
+}
+
+
+void map::add_camp( const tripoint_abs_omt &omt_pos, const std::string &name, bool need_validate )
+{
+    basecamp temp_camp = basecamp( name, omt_pos );
+    overmap_buffer.add_camp( temp_camp );
+    get_player_character().camps.insert( omt_pos );
+    // Mapgen-spawned camps never need or want to validate, since they'll always be on newly generated OMTs
+    if( need_validate ) {
+        g->validate_camps();
+    }
+}
+
+
+void map::update_submaps_with_active_items()
+{
+    std::move( submaps_with_active_items_dirty.begin(), submaps_with_active_items_dirty.end(),
+               std::inserter( submaps_with_active_items, submaps_with_active_items.begin() ) );
+    submaps_with_active_items_dirty.clear();
+}
+
+
+void map::set_graffiti( const tripoint_bub_ms &p, const std::string &contents )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to set graffiti at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return;
+    }
+    current_submap->set_graffiti( l, contents );
+    set_draw_points_cache_dirty();
+}
+
+
+void map::delete_graffiti( const tripoint_bub_ms &p )
+{
+    if( !inbounds( p ) ) {
+        return;
+    }
+    point_sm_ms l;
+    submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to delete graffiti at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return;
+    }
+    current_submap->delete_graffiti( l );
+    set_draw_points_cache_dirty();
+}
+
+
+const std::string &map::graffiti_at( const tripoint_bub_ms &p ) const
+{
+    if( !inbounds( p ) ) {
+        static const std::string empty_string;
+        return empty_string;
+    }
+    point_sm_ms l;
+    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get graffiti at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        static const std::string empty_string;
+        return empty_string;
+    }
+    return current_submap->get_graffiti( l );
+}
+
+
+bool map::has_graffiti_at( const tripoint_bub_ms &p ) const
+{
+    if( !inbounds( p ) ) {
+        return false;
+    }
+    point_sm_ms l;
+    const submap *const current_submap = unsafe_get_submap_at( p, l );
+    if( current_submap == nullptr ) {
+        debugmsg( "Tried to get graffiti at (%d,%d) but the submap is not loaded", l.x(), l.y() );
+        return false;
+    }
+    return current_submap->has_graffiti( l );
+}

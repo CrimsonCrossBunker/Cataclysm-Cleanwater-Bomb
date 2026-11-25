@@ -1,0 +1,554 @@
+#include "map_internal.h"
+
+static const damage_type_id damage_bash( "bash" );
+static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );
+static const material_id material_glass( "glass" );
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_open_air( "t_open_air" );
+
+
+// Check if there is supporting furniture cardinally adjacent to the bashed furniture
+// For example, a washing machine behind the bashed door
+static bool furn_is_supported( const map &m, const tripoint_bub_ms &p )
+{
+    static constexpr std::array<int8_t, 4> cx = { 0, -1, 0, 1 };
+    static constexpr std::array<int8_t, 4> cy = { -1,  0, 1, 0 };
+
+    for( int i = 0; i < 4; i++ ) {
+        const point_bub_ms adj( p.xy() + point( cx[i], cy[i] ) );
+        if( m.has_furn( tripoint_bub_ms( adj, p.z() ) ) &&
+            m.furn( tripoint_bub_ms( adj, p.z() ) ).obj().has_flag( ter_furn_flag::TFLAG_BLOCKSDOOR ) ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
+void map::bash_ter_furn( const tripoint_bub_ms &p, bash_params &params, bool repair_missing_ground )
+{
+    int sound_volume = 0;
+    std::string soundfxid;
+    std::string soundfxvariant;
+    const ter_t &terid = ter( p ).obj();
+    const furn_t &furnid = furn( p ).obj();
+    bool smash_furn = false;
+    bool smash_ter = false;
+    std::optional<map_common_bash_info> bash;
+    map_ter_bash_info ter_bash;
+    map_furn_bash_info furn_bash;
+
+    tripoint_bub_ms below = p + tripoint_rel_ms::below;
+    ter_str_id below_tile_roof = ter_t_dirt;
+    bool roof_of_below_tile = false;
+
+    if( zlevels ) {
+        below_tile_roof = get_roof( below, false );
+        roof_of_below_tile = ( terid.id.id() == below_tile_roof.id() );
+    }
+
+    bool success = false;
+
+    if( has_furn( p ) && furnid.bash ) {
+        furn_bash = *furnid.bash;
+        bash = static_cast<map_common_bash_info &>( furn_bash );
+        smash_furn = true;
+    } else if( ter( p ).obj().bash ) {
+        ter_bash = *ter( p ).obj().bash;
+        bash = static_cast<map_common_bash_info &>( ter_bash );
+        smash_ter = true;
+    }
+
+    // Floor bashing check
+    // Only allow bashing floors when we want to bash floors and we're in z-level mode
+    // Unless we're destroying, then it gets a little weird
+    if( smash_ter && bash->bash_below && ( !zlevels || !params.bash_floor ) ) {
+        if( !params.destroy ) { // NOLINT(bugprone-branch-clone)
+            smash_ter = false;
+            bash.reset();
+        } else if( !ter_bash.ter_set && zlevels ) {
+            // HACK: A hack for destroy && !bash_floor
+            // We have to check what would we create and cancel if it is what we have now
+            if( roof_of_below_tile ) {
+                smash_ter = false;
+                bash.reset();
+            }
+        } else if( !ter_bash.ter_set && north_america::canonical_soil( ter( p ) ) == ter_t_dirt ) {
+            // As above, except for no-z-levels case
+            smash_ter = false;
+            bash.reset();
+        }
+    }
+
+    if( has_flag( ter_furn_flag::TFLAG_ALARMED, p ) ) {
+        sounds::sound( p, 40, sounds::sound_t::alarm, _( "an alarm go off!" ),
+                       false, "environment", "alarm" );
+    }
+
+    if( !bash || ( bash->destroy_only && !params.destroy ) ) {
+        // Nothing bashable here
+        if( impassable( p ) ) {
+            if( !params.silent ) {
+                sounds::sound( p, 18, sounds::sound_t::combat, _( "thump!" ),
+                               false, "smash_fail", "default" );
+            }
+
+            params.did_bash = true;
+            params.bashed_solid = true;
+        }
+
+        return;
+    }
+
+    bool blocked = false;
+    bool supported = false;
+    int sound_vol = bash->sound_vol;
+    int sound_fail_vol = bash->sound_fail_vol;
+    if( !params.destroy ) {
+        blocked = ( bash->str_min_blocked != -1 || bash->str_max_blocked != -1 ) &&
+                  furn_is_supported( *this, p );
+
+        if( bash->str_min_supported != -1 || bash->str_max_supported != -1 ) {
+            tripoint_bub_ms below = p + tripoint_rel_ms::below;
+            if( !zlevels || has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, below ) ) {
+                supported = true;
+            }
+        }
+        // Semi-persistant map damage. Increment by one for each bash over smin
+        // Gradually makes hard bashes easier
+        int damage = get_map_damage( tripoint_bub_ms( p ) );
+        int damage_dealt = bash->damage_to( params.strength, supported, blocked );
+        add_msg_debug( debugmode::DF_MAP,
+                       "Smash: damage is %d + %d, hp: %d)",
+                       damage_dealt, damage, bash->hp( supported, blocked ) );
+        if( damage_dealt + damage >= bash->hp( supported, blocked ) ) {
+            damage = 0;
+            success = true;
+        } else if( damage_dealt > 0 ) {
+            damage += damage_dealt;
+            params.can_bash = true;
+        }
+        set_map_damage( p, damage );
+    }
+
+    if( smash_furn ) {
+        soundfxvariant = furnid.id.str();
+    } else {
+        soundfxvariant = terid.id.str();
+    }
+
+    if( !params.destroy && !success ) {
+        if( sound_fail_vol == -1 ) {
+            sound_volume = 12;
+        } else {
+            sound_volume = sound_fail_vol;
+        }
+
+        params.did_bash = true;
+        if( !params.silent ) {
+            sounds::sound( p, sound_volume, sounds::sound_t::combat, bash->sound_fail, false,
+                           "smash_fail", soundfxvariant );
+        }
+
+        // add here because early return, otherwise they're added at the end
+        if( !bash->hit_field.first.is_null() ) {
+            add_field( p, bash->hit_field.first, bash->hit_field.second );
+        }
+
+        return;
+    }
+
+    // Clear out any partially grown seeds
+    if( has_flag_ter_or_furn( ter_furn_flag::TFLAG_PLANT, p ) ) {
+        i_clear( p );
+    }
+
+    if( ( ( smash_furn && has_flag_furn( ter_furn_flag::TFLAG_FUNGUS, p ) ) ||
+          ( smash_ter && has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, p ) ) ) &&
+        field_at( p ).find_field( fd_fire ) == nullptr ) {
+        fungal_effects().create_spores( p );
+    }
+
+    if( params.destroy ) {
+        sound_volume = bash->str_min * 2;
+    } else {
+        if( sound_vol == -1 ) {
+            sound_volume = std::min<int>( bash->str_min * 1.5, bash->str_max );
+        } else {
+            sound_volume = sound_vol;
+        }
+    }
+
+    soundfxid = "smash_success";
+    const translation &sound = bash->sound;
+    // Set this now in case the ter_set below changes this
+    const bool will_collapse = smash_ter &&
+                               has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p ) && !has_flag( ter_furn_flag::TFLAG_INDOORS, p );
+    const bool tent = smash_furn && !bash->tent_centers.empty();
+    bool set_to_air = false;
+    bool phased = false;
+
+    // Special code to collapse the tent if destroyed
+    if( tent ) {
+        // Get ids of possible centers
+        std::set<furn_id> centers;
+        for( const auto &cur_id : bash->tent_centers ) {
+            if( cur_id.is_valid() ) {
+                centers.insert( cur_id );
+            }
+        }
+
+        std::optional<std::pair<tripoint_bub_ms, furn_id>> tentp;
+
+        // Find the center of the tent
+        // First check if we're not currently bashing the center
+        if( centers.count( furn( p ) ) > 0 ) {
+            tentp.emplace( p, furn( p ) );
+        } else {
+            for( const tripoint_bub_ms &pt : points_in_radius( p, bash->collapse_radius ) ) {
+                const furn_id &f_at = furn( pt );
+                // Check if we found the center of the current tent
+                if( centers.count( f_at ) > 0 ) {
+                    tentp.emplace( pt, f_at );
+                    break;
+                }
+            }
+        }
+        // Didn't find any tent center, wreck the current tile
+        if( !tentp ) {
+            if( bash ) {
+                if( smash_ter ) {
+                    drop_bash_results( terid, p );
+                } else {
+                    drop_bash_results( furnid, p );
+                }
+                spawn_items( p, item_group::items_from( bash->drop_group, calendar::turn ) );
+                furn_set( p, furn_bash.furn_set );
+            }
+        } else {
+            // Take the tent down
+            const std::optional<map_furn_bash_info> &tent_bash = tentp->second.obj().bash;
+            const int rad = tent_bash ? tent_bash->collapse_radius : 0;
+            for( const tripoint_bub_ms &pt : points_in_radius( tentp->first, rad ) ) {
+                const furn_id &frn = furn( pt );
+                if( frn == furn_str_id::NULL_ID() ) {
+                    continue;
+                }
+                const std::optional<map_furn_bash_info> &tent_recur_bash = frn.obj().bash;
+                // Check if we share a center type and thus a "tent type"
+                if( tent_recur_bash ) {
+                    for( const auto &cur_id : tent_recur_bash->tent_centers ) {
+                        if( centers.count( cur_id.id() ) > 0 ) {
+                            // Found same center, wreck current tile
+                            spawn_items( p, item_group::items_from( tent_recur_bash->drop_group, calendar::turn ) );
+                            furn_set( pt, tent_recur_bash->furn_set );
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        soundfxvariant = "smash_cloth";
+    } else if( smash_furn ) {
+        furn_set( p, furn_bash.furn_set );
+        for( item &it : i_at( p ) ) {
+            it.on_drop( p, *this );
+        }
+        // HACK: Hack alert.
+        // Signs have cosmetics associated with them on the submap since
+        // furniture can't store dynamic data to disk. To prevent writing
+        // mysteriously appearing for a sign later built here, remove the
+        // writing from the submap.
+        delete_signage( p );
+    } else if( !smash_ter ) {
+        // Handle error earlier so that we can assume smash_ter is true below
+        debugmsg( "terrain %s does not have bash.ter_set set!",
+                  ter( p ).obj().id.c_str() );
+    } else if( has_original_terrain_at( p ) && ter( p )->has_flag( "PHASE_BACK" ) ) {
+        const ter_id orig = get_original_terrain_at( p );
+        ter_set( p, orig );
+        phased = true;
+    } else if( params.bashing_from_above && ter_bash.ter_set_bashed_from_above ) {
+        // If this terrain is being bashed from above and this terrain
+        // has a valid post-destroy bashed-from-above terrain, set it
+        ter_set( p, ter_bash.ter_set_bashed_from_above );
+    } else if( ter_bash.ter_set && !roof_of_below_tile ) {
+        // If the terrain has a valid post-destroy terrain, set it
+        ter_set( p, ter_bash.ter_set );
+    } else {
+        const ter_t &ter_below = ter( below ).obj();
+        if( bash->bash_below && ter_below.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) ) {
+            // When bashing the tile below, don't allow bashing the floor
+            bash_params params_below = params; // Make a copy
+            params_below.bashing_from_above = true;
+            //the roof tile will be destroyed, so the below tile should also be destroyed
+            params_below.destroy = true;
+            bash_ter_furn( below, params_below );
+        }
+
+        set_to_air = roof_of_below_tile; //do not add the roof for the tile below if it was already removed
+        furn_set( p, furn_str_id::NULL_ID() );
+        if( repair_missing_ground && ter_below.has_flag( "NATURAL_UNDERGROUND" ) ) {
+            ter_set( p, ter_below.roof );
+        } else {
+            ter_set( p, ter_t_open_air );
+        }
+    }
+
+    if( !tent ) {
+        if( smash_ter ) {
+            drop_bash_results( terid, p );
+        } else {
+            drop_bash_results( furnid, p );
+        }
+    }
+    //regenerates roofs for tiles that should be walkable from above
+    if( zlevels && smash_ter && !set_to_air && ter( p )->has_flag( "EMPTY_SPACE" ) &&
+        ter( below )->has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) && !phased ) {
+        const ter_str_id roof = get_roof( below, params.bash_floor && ter( below ).obj().movecost != 0 );
+        ter_set( p, roof );
+    }
+
+    if( bash->explosive > 0 ) {
+        explosion_handler::explosion( nullptr, p, bash->explosive, 0.8, false );
+    }
+
+    if( will_collapse && !has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p ) ) {
+        collapse_at( tripoint_bub_ms( p ), params.silent, true, bash->explosive > 0 );
+    }
+
+    if( !bash->hit_field.first.is_null() ) {
+        add_field( p, bash->hit_field.first, bash->hit_field.second );
+    }
+    if( !bash->destroyed_field.first.is_null() ) {
+        add_field( p, bash->destroyed_field.first, bash->destroyed_field.second );
+    }
+
+    params.did_bash = true;
+    params.success |= success; // Not always true, so that we can tell when to stop destroying
+    params.bashed_solid = true;
+    if( !sound.empty() && !params.silent ) {
+        sounds::sound( p, sound_volume, sounds::sound_t::combat, sound, false,
+                       soundfxid, soundfxvariant );
+    }
+}
+
+
+bash_params map::bash( const tripoint_bub_ms &p, const int str,
+                       bool silent, bool destroy, bool bash_floor,
+                       const vehicle *bashing_vehicle, bool repair_missing_ground )
+{
+    // Temporary map is bound to a const reference for the call duration; bash returns by value.
+    // NOLINTNEXTLINE(clang-analyzer-core.StackAddressEscape)
+    return bash( p, {{{damage_bash, str}}}, silent, destroy, bash_floor, bashing_vehicle,
+    repair_missing_ground );
+}
+
+bash_params map::bash( const tripoint_bub_ms &p, const std::map<damage_type_id, int> &str,
+                       bool silent, bool destroy, bool bash_floor,
+                       const vehicle *bashing_vehicle, bool repair_missing_ground )
+{
+    bash_params bsh{
+        str, silent, destroy, bash_floor, static_cast<float>( rng_float( 0, 1.0f ) ), false, false, false, false
+    };
+    if( !inbounds( p ) ) {
+        return bsh;
+    }
+
+    bool bashed_sealed = false;
+    if( has_flag( ter_furn_flag::TFLAG_SEALED, p ) ) {
+        bash_ter_furn( p, bsh, repair_missing_ground );
+        bashed_sealed = true;
+    }
+
+    bash_field( p, bsh );
+
+    // Don't bash items inside terrain/furniture with SEALED flag
+    if( !bashed_sealed ) {
+        bash_items( p, bsh );
+    }
+    // Don't bash the vehicle doing the bashing
+    const vehicle *veh = veh_pointer_or_null( veh_at( p ) );
+    if( veh != nullptr && veh != bashing_vehicle ) {
+        bash_vehicle( p, bsh );
+    }
+
+    // If we still didn't bash anything solid (a vehicle) or a tile with SEALED flag, bash ter/furn
+    if( !bsh.bashed_solid && !bashed_sealed ) {
+        bash_ter_furn( p, bsh, repair_missing_ground );
+    }
+
+    // If the bash operation modified the tile (solid) then treat it as a
+    // deliberate map modification and clear any recorded original terrain
+    // to avoid incorrect phase-change reversion.
+    if( bsh.did_bash && bsh.bashed_solid ) {
+        clear_original_terrain_at( p );
+    }
+
+    return bsh;
+}
+
+
+void map::bash_items( const tripoint_bub_ms &p, bash_params &params )
+{
+    if( !has_items( p ) || has_flag_ter_or_furn( ter_furn_flag::TFLAG_PLANT, p ) ) {
+        return;
+    }
+
+    std::vector<item> smashed_contents;
+    map_stack bashed_items = i_at( p );
+    bool smashed_glass = false;
+    for( auto bashed_item = bashed_items.begin(); bashed_item != bashed_items.end(); ) {
+        // the check for active suppresses Molotovs smashing themselves with their own explosion
+        int glass_portion = bashed_item->made_of( material_glass );
+        float glass_fraction = glass_portion / static_cast<float>( bashed_item->type->mat_portion_total );
+        if( glass_portion && !bashed_item->active && rng_float( 0.0f, 1.0f ) < glass_fraction * 0.5f ) {
+            params.did_bash = true;
+            smashed_glass = true;
+            for( const item *bashed_content : bashed_item->all_items_top() ) {
+                smashed_contents.emplace_back( *bashed_content );
+            }
+            bashed_item = bashed_items.erase( bashed_item );
+        } else {
+            ++bashed_item;
+        }
+    }
+    // Now plunk in the contents of the smashed items.
+    spawn_items( p, smashed_contents );
+
+    // Add a glass sound even when something else also breaks
+    if( smashed_glass && !params.silent ) {
+        sounds::sound( p, 12, sounds::sound_t::combat, _( "glass shattering." ), false,
+                       "smash_success", "smash_glass_contents" );
+    }
+}
+
+
+void map::bash_vehicle( const tripoint_bub_ms &p, bash_params &params )
+{
+    // Smash vehicle if present
+    if( const optional_vpart_position vp = veh_at( p ) ) {
+        for( const std::pair<const damage_type_id, int> &dam : params.strength ) {
+            vp->vehicle().damage( *this, vp->part_index(), dam.second, dam.first );
+        }
+        if( !params.silent ) {
+            sounds::sound( p, 18, sounds::sound_t::combat, _( "crash!" ), false,
+                           "smash_success", "hit_vehicle" );
+        }
+
+        params.did_bash = true;
+        params.success = true;
+        params.bashed_solid = true;
+    }
+}
+
+
+void map::bash_field( const tripoint_bub_ms &p, bash_params &params )
+{
+    std::vector<field_type_id> to_remove;
+    for( const std::pair<const field_type_id, field_entry> &fd : field_at( p ) ) {
+        if( fd.first->bash_info && !fd.first->indestructible ) {
+            params.did_bash = true;
+            params.bashed_solid = true; // To prevent bashing furniture/vehicles
+            to_remove.push_back( fd.first );
+        }
+    }
+    for( field_type_id fd : to_remove ) {
+        remove_field( p, fd );
+        // A zero-intensity entry remains in the field container until field
+        // processing runs.  That stale entry would intercept an immediate
+        // follow-up bash (for example, cutting a no-stump tree through webs),
+        // so erase a successfully bashed field synchronously.
+        delete_field( p, fd );
+    }
+}
+
+
+void map::drop_bash_results( const map_data_common_t &ter_furn, const tripoint_bub_ms &p )
+{
+    auto spawn_items_or_charges = []( map & here, const tripoint_bub_ms & p, const itype_id it,
+    const int qty ) {
+        // there seems to be some way to replace it with add_item_or_charges()
+        // but it results in charges spawned in dumb ways, so i dropped it
+        if( it->count_by_charges() ) {
+            here.spawn_item( p, it, 1, qty );
+        } else {
+            here.spawn_item( p, it, qty );
+        }
+    };
+
+    auto drop_components_or_subcomponents = [spawn_items_or_charges](
+    const std::vector<std::pair<itype_id, int>> &it_qty_v, const tripoint_bub_ms & p )->void {
+
+        map &here = get_map();
+
+        if( it_qty_v.empty() )
+        {
+            return;
+        }
+
+        add_msg_debug( debugmode::DF_MAP, "drop_bash_results():" );
+
+        for( const std::pair<itype_id, int> &it_qty : it_qty_v )
+        {
+            const std::vector<item_comp> sub_uncraft_components = item( it_qty.first ).get_uncraft_components();
+
+            if( sub_uncraft_components.empty() ) {
+                // if no subcomponents, just straight drop 100% of item count
+                spawn_items_or_charges( here, p, it_qty.first->id, it_qty.second );
+                add_msg_debug( debugmode::DF_MAP, "type 1, plain item: %s, %s pcs.",
+                               it_qty.first->id.c_str(), it_qty.second );
+            } else {
+                // if subcomponents, drop a bit of subcomponents and a bit of components
+                const float broken_qty = rng_float( 0.1f, 0.4f );
+                for( const item_comp &sub_comp : sub_uncraft_components ) {
+                    const int qty_or_charges_comp =  sub_comp.count * std::round( it_qty.second * broken_qty );
+                    spawn_items_or_charges( here, p, sub_comp.type, qty_or_charges_comp );
+                    add_msg_debug( debugmode::DF_MAP, "type 2, subcomponent: %s, %s pcs.",
+                                   sub_comp.type->id.c_str(), qty_or_charges_comp );
+                }
+                const int qty_or_charges = std::round( it_qty.second * ( 1 - broken_qty ) );
+                spawn_items_or_charges( here, p, it_qty.first->id, qty_or_charges );
+                add_msg_debug( debugmode::DF_MAP, "type 3, component: %s, %s pcs.",
+                               it_qty.first->id.c_str(), qty_or_charges ) ;
+            }
+        }
+    };
+
+    // todo: do the same component recursive loop for generic salvaging
+    if( !ter_furn.base_item.is_null() ) {
+        // if has underlying item, take it's uncraft components as bash result
+
+        std::vector<std::pair<itype_id, int>> it_qty_v;
+        it_qty_v.reserve( ter_furn.get_uncraft_components().size() );
+        for( const item_comp &comp : ter_furn.get_uncraft_components() ) {
+            it_qty_v.emplace_back( comp.type, comp.count );
+        }
+        drop_components_or_subcomponents( it_qty_v, p );
+    } else {
+        if( ter_furn.bash_info().has_value() ) {
+            if( ter_furn.bash_info().value().drop_group == Item_spawn_data_EMPTY_GROUP
+                && ter_furn.deconstruct_info().has_value()
+                && ter_furn.deconstruct_info().value().drop_group != Item_spawn_data_EMPTY_GROUP ) {
+                // if drop_group is not defined manually, and we have deconstruct group
+                // then pick deconstruct group as a base, break it a bit, and then drop it.
+
+                const std::map<const itype *, std::pair<int, int>> every_item = item_group::spawn_data_from_group(
+                        ter_furn.deconstruct_info().value().drop_group )->every_item_min_max();
+                std::vector<std::pair<itype_id, int>> it_qty_v;
+
+                it_qty_v.reserve( every_item.size() );
+                for( const std::pair<const itype *, std::pair<int, int>> item_instance : every_item ) {
+                    it_qty_v.emplace_back( item_instance.first->id, rng( item_instance.second.first,
+                            item_instance.second.second ) );
+                }
+                drop_components_or_subcomponents( it_qty_v, p );
+            } else {
+                map &here = get_map();
+                here.spawn_items( p, item_group::items_from( ter_furn.bash_info().value().drop_group,
+                        calendar::turn ) );
+            }
+        }
+    }
+}
