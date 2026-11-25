@@ -1,0 +1,675 @@
+#include <activity_tracker.h>
+#include <body_part_set.h>
+#include <bodypart.h>
+#include <character_id.h>
+#include <compatibility.h>
+#include <craft_command.h>
+#include <creature.h>
+#include <damage.h>
+#include <flat_set.h>
+#include <global_vars.h>
+#include <grab.h>
+#include <item.h>
+#include <item_source.h>
+#include <kill_statistics.h>
+#include <lua_platform_state.h>
+#include <memory_fast.h>
+#include <pimpl.h>
+#include <player_activity.h>
+#include <pocket_type.h>
+#include <point.h>
+#include <ranged.h>
+#include <safe_reference.h>
+#include <sleep.h>
+#include <subbodypart.h>
+#include <tool_activity_target.h>
+#include <type_id.h>
+#include <visitable.h>
+#include <weighted_list.h>
+
+#include "character.h"
+#include "character_action_guard.h"
+#include "item_activation.h"
+#include "item_consumption.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+#include "addiction.h"
+#include "anatomy.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bonuses.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "clone_ptr.h"
+#include "color.h"
+#include "combat_training.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "display.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "gunmod_ui.h"
+#include "inventory.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_reload.h"
+#include "item_repair.h"
+#include "item_stack.h"
+#include "itype.h"
+#include "iuse_actor.h"
+#include "lightmap.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "memorial_logger.h"
+#include "messages.h"
+#include "monster.h"
+#include "morale.h"
+#include "mp_client_conn.h"
+#include "mp_gamestate.h"
+#include "mp_inventory_activity.h"
+#include "move_mode.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overlay_ordering.h"
+#include "overmap_types.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "profession.h"
+#include "proficiency.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "riding_config.h"
+#include "rng.h"
+#include "scent_map.h"
+#include "skill.h"
+#include "sounds.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "submap.h"  // IWYU pragma: keep
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "worldfactory.h"
+
+
+static const efftype_id effect_incorporeal( "incorporeal" );
+
+std::vector<item_location> Character::nearby( const
+        std::function<bool( const item *, const item * )> &func, int radius ) const
+{
+    map &here = get_map();
+    std::vector<item_location> res;
+
+    visit_items( [&]( const item * e, const item * parent ) {
+        if( func( e, parent ) ) {
+            res.emplace_back( const_cast<Character &>( *this ), const_cast<item *>( e ) );
+        }
+        return VisitResponse::NEXT;
+    } );
+
+    for( const map_cursor &cur : map_selector( pos_bub( here ), radius ) ) {
+        cur.visit_items( [&]( const item * e, const item * parent ) {
+            if( func( e, parent ) ) {
+                res.emplace_back( cur, const_cast<item *>( e ) );
+            }
+            return VisitResponse::NEXT;
+        } );
+    }
+
+    for( const vehicle_cursor &cur : vehicle_selector( here, pos_bub( here ), radius ) ) {
+        cur.visit_items( [&]( const item * e, const item * parent ) {
+            if( func( e, parent ) ) {
+                res.emplace_back( cur, const_cast<item *>( e ) );
+            }
+            return VisitResponse::NEXT;
+        } );
+    }
+
+    return res;
+}
+
+
+bool Character::can_use( const item &it, const item &context ) const
+{
+    if( has_effect( effect_incorporeal ) ) {
+        add_msg_player_or_npc( m_bad, _( "You can't use anything while incorporeal." ),
+                               _( "<npcname> can't use anything while incorporeal." ) );
+        return false;
+    }
+    const item &ctx = !context.is_null() ? context : it;
+
+    if( !meets_requirements( it, ctx ) ) {
+        const std::string unmet( enumerate_unmet_requirements( it, ctx ) );
+
+        if( &it == &ctx ) {
+            //~ %1$s - list of unmet requirements, %2$s - item name.
+            add_msg_player_or_npc( m_bad, _( "You need at least %1$s to use this %2$s." ),
+                                   _( "<npcname> needs at least %1$s to use this %2$s." ),
+                                   unmet, it.tname() );
+        } else {
+            //~ %1$s - list of unmet requirements, %2$s - item name, %3$s - indirect item name.
+            add_msg_player_or_npc( m_bad, _( "You need at least %1$s to use this %2$s with your %3$s." ),
+                                   _( "<npcname> needs at least %1$s to use this %2$s with their %3$s." ),
+                                   unmet, it.tname(), ctx.tname() );
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+std::string Character::enumerate_unmet_requirements( const item &it, const item &context ) const
+{
+    std::vector<std::string> unmet_reqs;
+
+    const auto check_req = [ &unmet_reqs ]( const std::string & name, int cur, int req ) {
+        if( cur < req ) {
+            unmet_reqs.push_back( string_format( "%s %d", name, req ) );
+        }
+    };
+
+    check_req( _( "strength" ),     get_str(), it.get_min_str() );
+    check_req( _( "dexterity" ),    get_dex(), it.type->min_dex );
+    check_req( _( "intelligence" ), get_int(), it.type->min_int );
+    check_req( _( "perception" ),   get_per(), it.type->min_per );
+
+    for( const auto &elem : it.type->min_skills ) {
+        check_req( context.contextualize_skill( elem.first )->name(),
+                   static_cast<int>( get_skill_level( elem.first, context ) ),
+                   elem.second );
+    }
+
+    return enumerate_as_string( unmet_reqs );
+}
+
+bool Character::meets_stat_requirements( const item &it ) const
+{
+    return get_str() >= it.get_min_str() &&
+           get_dex() >= it.type->min_dex &&
+           get_int() >= it.type->min_int &&
+           get_per() >= it.type->min_per;
+}
+
+bool Character::meets_requirements( const item &it, const item &context ) const
+{
+    const item &ctx = !context.is_null() ? context : it;
+    return meets_stat_requirements( it ) && meets_skill_requirements( it.type->min_skills, ctx );
+}
+
+bool Character::pour_into( item_location &container, item &liquid, bool ignore_settings,
+                           bool silent )
+{
+    if( !liquid.made_of( phase_id::LIQUID ) || liquid.charges <= 0 ) {
+        return false;
+    }
+    rem_cap_return err = rem_cap_return::SUCCESS;
+    int max_remaining_capacity = container->get_remaining_capacity_for_liquid( liquid, *this, &err );
+    // amount of liquid that can be inserted
+    int amount = container->all_pockets_rigid() ? max_remaining_capacity :
+                 std::min( max_remaining_capacity, container.max_charges_by_parent_recursive( liquid ).value() );
+
+    const bool desired_liquid_is_in = container->has_item_with( [&liquid]( const item & it ) {
+        return it.typeId() == liquid.typeId();
+    } );
+
+    if( err == rem_cap_return::NO_SPACE && desired_liquid_is_in ) {
+        add_msg_if_player( _( "You filled %1$s to the brim with %2$s." ), container->tname(),
+                           liquid.tname() );
+        return false;
+    }
+
+    switch( err ) {
+        case rem_cap_return::CANNOT_REFILL:
+            add_msg_if_player( m_bad, _( "That %s cannot be refilled." ), container->tname() );
+            return false;
+        case rem_cap_return::BUCKET_FAIL:
+            add_msg_if_player( m_bad, _( "That %s must be on the ground or held to hold contents!" ),
+                               container->tname() );
+            return false;
+        case rem_cap_return::ANOTHER_LIQUID_INSIDE:
+            add_msg_if_player( m_bad, _( "That %1$s won't hold %2$s." ),
+                               container->tname(), liquid.tname() );
+            return false;
+        case rem_cap_return::NO_SPACE:
+            add_msg_if_player( m_bad, _( "Your %1$s can't hold any more %2$s." ),
+                               container->tname(), liquid.tname() );
+            return false;
+        case rem_cap_return::NO_SPACE_IN_PARENT:
+            add_msg_if_player( m_bad, _( "That %s doesn't have room to expand." ),
+                               container->tname() );
+            return false;
+        default:
+            break;
+    }
+
+    if( amount <= 0 ) {
+        add_msg_if_player( _( "The %1$s can't expand to fit any more %2$s." ), container->tname(),
+                           liquid.tname() );
+        return false;
+    }
+
+    // get_remaining_capacity_for_liquid doesn't consider the current amount of liquid
+    if( liquid.count_by_charges() ) {
+        amount = std::min( amount, liquid.charges );
+    }
+
+    // Capacity and refill permission were checked for this container, not its contents.
+    const int transferred = container->fill_with( liquid, amount, false, false, ignore_settings,
+        /*into_bottom=*/false, /*allow_nested=*/false );
+    if( transferred <= 0 ) {
+        return false;
+    }
+
+    if( !silent ) {
+        add_msg_if_player( _( "You pour %1$s into the %2$s." ), liquid.tname(), container->tname() );
+    }
+
+    liquid.charges -= transferred;
+    inv->unsort();
+
+    if( liquid.charges > 0 && !silent ) {
+        add_msg_if_player( _( "There's some left over!" ) );
+    }
+
+    invalidate_weight_carried_cache();
+
+    return true;
+}
+
+bool Character::pour_into( const vpart_reference &vp, item &liquid ) const
+{
+    if( !vp.part().fill_with( liquid ) ) {
+        return false;
+    }
+
+    //~ $1 - vehicle name, $2 - part name, $3 - liquid type
+    add_msg_if_player( _( "You refill the %1$s's %2$s with %3$s." ),
+                       vp.vehicle().name, vp.part().name(), liquid.type_name() );
+
+    if( liquid.charges > 0 ) {
+        add_msg_if_player( _( "There's some left over!" ) );
+    }
+    return true;
+}
+
+bool Character::invoke_item( item *used )
+{
+    return invoke_item( used, pos_bub() );
+}
+
+bool Character::invoke_item( item *used, const tripoint_bub_ms &pt,
+                             int pre_obtain_moves )
+{
+    const character_action_guard lifetime( *this );
+    if( !lifetime || used == nullptr ||
+        !cata::lua_platform::has_platform_item_use_handler( used->typeId().str() ) ) {
+        return false;
+    }
+    const std::optional < int > result =
+        cata::lua_platform::invoke_platform_item_use_handler(
+            this, *used, &get_map(), pt );
+    if( !lifetime ) {
+        return false;
+    }
+    if( !result ) {
+        if( pre_obtain_moves >= 0 ) {
+            set_moves( pre_obtain_moves );
+        }
+        return false;
+    }
+    return true;
+}
+
+bool Character::invoke_item( item *used, const std::string &method )
+{
+    return invoke_item( used, method, pos_bub() );
+}
+
+bool Character::invoke_item( item *used, const std::string &method, const tripoint_bub_ms &pt,
+                             int pre_obtain_moves )
+{
+    return invoke_item( used, method, pt, pre_obtain_moves, nullptr );
+}
+
+bool Character::invoke_item( item *used, const std::string &method, const tripoint_bub_ms &pt,
+                             int pre_obtain_moves, const item_activation_choices *choices )
+{
+    if( method.empty() ) {
+        return choices && !choices->empty() ? false : invoke_item( used, pt, pre_obtain_moves );
+    }
+    const character_action_guard lifetime( *this );
+    if( !lifetime || !used ||
+        ( ( choices || activity.execution() == activity_execution::authoritative ) &&
+          !valid_item_activation_choices( *used, method,
+                                          choices ? *choices : item_activation_choices{} ) ) ) {
+        return false;
+    }
+
+    if( used->is_broken() ) {
+        add_msg_if_player( m_bad, _( "Your %s was broken and won't turn on." ), used->tname() );
+        return false;
+    }
+    if( !used->ammo_sufficient( this, method ) ) {
+        std::string it_name = used->tname();
+        if( used->uses_firing_requirements() ) {
+            const std::string req = used->format_consumption_requirements( method );
+            add_msg_if_player( m_info, _( "Your %s needs: %s." ), it_name, req );
+        } else {
+            int ammo_req = used->ammo_required();
+            if( used->has_flag( flag_USE_UPS ) ) {
+                add_msg_if_player( m_info,
+                                   n_gettext( "Your %s needs %d charge from some UPS.",
+                                              "Your %s needs %d charges from some UPS.",
+                                              ammo_req ),
+                                   it_name, ammo_req );
+            } else if( used->has_flag( flag_USES_BIONIC_POWER ) ) {
+                add_msg_if_player( m_info,
+                                   n_gettext( "Your %s needs %d kJ of bionic power.",
+                                              "Your %s needs %d kJ of bionic power.",
+                                              ammo_req ),
+                                   it_name, ammo_req );
+            } else {
+                int ammo_rem = used->ammo_remaining( );
+                add_msg_if_player( m_info,
+                                   n_gettext( "Your %s has %d charge, but needs %d.",
+                                              "Your %s has %d charges, but needs %d.",
+                                              ammo_rem ),
+                                   it_name, ammo_rem, ammo_req );
+            }
+        }
+        set_moves( pre_obtain_moves );
+        return false;
+    }
+
+    item *actually_used = used->get_usable_item( method );
+    if( actually_used == nullptr ) {
+        debugmsg( "Tried to invoke a method %s on item %s, which doesn't have this method",
+                  method.c_str(), used->tname() );
+        set_moves( pre_obtain_moves );
+        return false;
+    }
+    const auto used_reference = actually_used->get_safe_reference();
+    const itype_id used_type = actually_used->typeId();
+    const auto context = get_map().get_context_reference();
+    const std::uint64_t activity_generation = activity.identity_generation();
+    std::optional < int > charges_used = actually_used->type->invoke( this, *actually_used,
+        &get_map(), pt, method, choices );
+    if( !lifetime || !context ) {
+        return false;
+    }
+    if( !charges_used.has_value() ) {
+        if( activity.identity_generation() == activity_generation ) {
+            set_moves( pre_obtain_moves );
+        }
+        return false;
+    }
+
+    // Item-use callbacks may retire, move, or transform the cutter. Settle only
+    // the original tool, never a replacement occupying its old inventory slot.
+    actually_used = used_reference.get();
+    if( charges_used.value() == 0 || !actually_used ||
+        ( ( method == "salvage" || method == "LUMBER" ) && actually_used->typeId() != used_type ) ) {
+        return false;
+    }
+    actually_used->activation_consume( charges_used.value(), pt, this );
+
+    if( actually_used->has_flag( flag_SINGLE_USE ) || actually_used->is_bionic() ) {
+        // For a stackable (count_by_charges) single-use item, only one unit of
+        // the stack is spent per activation. Removing the whole item object
+        // would destroy the entire stack rather than the single item used.
+        if( actually_used->count_by_charges() && actually_used->charges > 1 ) {
+            actually_used->charges -= 1;
+        } else {
+            i_rem( actually_used );
+        }
+        return true;
+    }
+
+    return false;
+}
+
+bool Character::consume_charges( item &used, int qty )
+{
+    if( qty < 0 ) {
+        debugmsg( "Tried to consume negative charges" );
+        return false;
+    }
+
+    if( qty == 0 ) {
+        return false;
+    }
+
+    if( !used.is_tool() && !used.is_food() && !used.is_medication() ) {
+        debugmsg( "Tried to consume charges for non-tool, non-food, non-med item" );
+        return false;
+    }
+
+    if( used.uses_firing_requirements() ) {
+        debugmsg( "consume_charges called on multimag tool %s; caller must use "
+                  "consume_tool_uses instead", used.tname() );
+        return false;
+    }
+
+    // Consume comestibles destroying them if no charges remain
+    if( used.is_food() || used.is_medication() ) {
+        used.charges -= qty;
+        if( used.charges <= 0 ) {
+            i_rem( &used );
+            return true;
+        }
+        return false;
+    }
+
+    if( used.is_tool() && !used.needs_charges_to_use() ) {
+        // A stackable (count_by_charges) tool consumes `qty` units from the
+        // stack per use; removing the whole item object here would destroy the
+        // entire stack instead. Mirror the comestible branch above.
+        if( used.count_by_charges() && used.charges > qty ) {
+            used.charges -= qty;
+            return false;
+        }
+        if( has_item( used ) ) {
+            i_rem( &used );
+        } else {
+            map_stack items = get_map().i_at( pos_bub() );
+            for( item_stack::iterator iter = items.begin(); iter != items.end(); iter++ ) {
+                if( &( *iter ) == &used ) {
+                    iter = items.erase( iter );
+                    break;
+                }
+            }
+        }
+        return true;
+    }
+
+    used.ammo_consume( qty, pos_bub(), this );
+    return false;
+}
+
+void Character::use_wielded()
+{
+    if( avatar *you = as_avatar() ) {
+        item_location source = get_wielded_item();
+        if( source && source->is_gun() && !source->is_gunmod() ) {
+            avatar_action::use_item( *you, source );
+            return;
+        }
+    }
+    if( is_avatar() && cata_mp::is_client_mode() ) {
+        item_location source = get_wielded_item();
+        std::string method;
+        if( source && cata_mp::client_activate_item( source, method ) ) {
+            return;
+        }
+        use( source, -1, method );
+        return;
+    }
+    use( -1 );
+}
+
+void Character::use( int inventory_position )
+{
+    item &used = i_at( inventory_position );
+    item_location loc = item_location( *this, &used );
+
+    use( loc );
+}
+
+void Character::use( item_location loc, int pre_obtain_moves, std::string const &method )
+{
+    map &here = get_map();
+
+    if( has_effect( effect_incorporeal ) ) {
+        add_msg_if_player( m_bad, _( "You can't use anything while incorporeal." ) );
+        return;
+    }
+
+    // if -1 is passed in we don't want to change moves at all
+    if( pre_obtain_moves == -1 ) {
+        pre_obtain_moves = get_moves();
+    }
+    if( !loc ) {
+        add_msg( m_info, _( "You don't have that item." ) );
+        set_moves( pre_obtain_moves );
+        return;
+    }
+
+    item &used = *loc;
+    last_item = used.typeId();
+
+    if( is_avatar() && used.is_gun() && !used.is_gunmod() && method.empty() &&
+        !used.type->has_use() && !used.has_relic_activation() ) {
+        const int menu_moves = get_moves();
+        gunmod_ui::show( *this, loc );
+        if( !activity && get_moves() == menu_moves ) {
+            set_moves( pre_obtain_moves );
+        }
+        return;
+    }
+
+    if( used.is_tool() ) {
+        if( !used.type->has_use() ) {
+            add_msg_if_player( _( "You can't do anything interesting with your %s." ), used.tname() );
+            set_moves( pre_obtain_moves );
+            return;
+        }
+        invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
+
+    } else if( used.type->can_use( "PETFOOD" ) ) { // NOLINT(bugprone-branch-clone)
+        invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
+
+    } else if( !used.is_craft() && ( used.is_medication() || ( !used.type->has_use() &&
+            used.is_food() ) ) ) {
+
+        if( used.is_medication() && !can_use_heal_item( used ) ) {
+            add_msg_if_player( m_bad, _( "Your biology is not compatible with that healing item." ) );
+            set_moves( pre_obtain_moves );
+            return;
+        }
+
+        if( avatar *u = as_avatar() ) {
+            if( !cata_mp::is_client_mode() && !u->will_eat( used, true ).success() ) {
+                set_moves( pre_obtain_moves );
+                return;
+            }
+            start_item_consumption( *u, loc );
+        } else  {
+            const time_duration &consume_time = get_consume_time( used );
+            mod_moves( -to_moves < int > ( consume_time ) );
+            consume( loc );
+        }
+    } else if( used.is_book() ) {
+        // TODO: Handle this with dynamic dispatch.
+        if( avatar *u = as_avatar() ) {
+            if( loc.is_efile() ) {
+                u->read( loc, loc.parent_item() );
+            } else {
+                u->read( loc );
+            }
+        }
+    } else if( used.type->has_use() ) {
+        invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
+    } else if( used.has_flag( flag_SPLINT ) ) {
+        ret_val < void > need_splint = can_wear( *loc );
+        if( need_splint.success() ) {
+            wear_item( used );
+            loc.remove_item();
+        } else {
+            add_msg( m_info, need_splint.str() );
+        }
+    } else if( used.is_relic() ) {
+        invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
+    } else {
+        if( !is_armed() ) {
+            add_msg( m_info, _( "You are not wielding anything you could use." ) );
+        } else {
+            add_msg( m_info, _( "You can't do anything interesting with your %s." ), used.tname() );
+        }
+        set_moves( pre_obtain_moves );
+    }
+}

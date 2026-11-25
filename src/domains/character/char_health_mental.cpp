@@ -1,0 +1,533 @@
+#include "character.h"
+
+#include <algorithm>
+#include <climits>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <functional>
+#include <limits>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_handlers.h"
+#include "activity_tracker.h"
+#include "addiction.h"
+#include "bionics.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "cata_utility.h"
+#include "lua_platform_hooks.h"
+#include "character_attire.h"
+#include "character_action_guard.h"
+#include "color.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "damage.h"
+#include "debug.h"
+#include "disease.h"
+#include "effect.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "field_type.h"
+#include "flag.h"
+#include "fungal_effects.h"
+#include "game.h"
+#include "game_constants.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_location.h"
+#include "itype.h"
+#include "line.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "mapdata.h"
+#include "math_parser_diag_value.h"
+#include "messages.h"
+#include "mission.h"
+#include "monster.h"
+#include "morale.h"
+#include "move_mode.h"
+#include "mutation.h"
+#include "npc.h"
+#include "options.h"
+#include "output.h"
+#include "pimpl.h"
+#include "player_activity.h"
+#include "point.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "skill.h"
+#include "sleep.h"
+#include "sounds.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "text_snippets.h"
+#include "translation.h"
+#include "translations.h"
+#include "type_id.h"
+#include "uistate.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "vehicle.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "weather_type.h"
+#include "weighted_list.h"
+#include "wound.h"
+
+
+static const activity_id ACT_READ( "ACT_READ" );
+static const addiction_id addiction_cannabis( "cannabis" );
+static const efftype_id effect_chafing( "chafing" );
+static const efftype_id effect_dulled_senses( "dulled_senses" );
+static const efftype_id effect_heightened_senses( "heightened_senses" );
+static const efftype_id effect_took_thorazine( "took_thorazine" );
+static const json_character_flag json_flag_CANNIBAL( "CANNIBAL" );
+static const json_character_flag json_flag_INSENSITIVITY( "INSENSITIVITY" );
+static const json_character_flag json_flag_NUMB( "NUMB" );
+static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
+static const json_character_flag json_flag_SAPIOVORE( "SAPIOVORE" );
+static const json_character_flag json_flag_SPIRITUAL( "SPIRITUAL" );
+static const morale_type morale_killed_innocent( "morale_killed_innocent" );
+static const morale_type morale_killer_has_killed( "morale_killer_has_killed" );
+static const morale_type morale_pyromania_nofire( "morale_pyromania_nofire" );
+static const morale_type morale_pyromania_startfire( "morale_pyromania_startfire" );
+static const trait_id trait_CENOBITE( "CENOBITE" );
+static const trait_id trait_MASOCHIST( "MASOCHIST" );
+static const trait_id trait_PACIFIST( "PACIFIST" );
+static const trait_id trait_PYROMANIA( "PYROMANIA" );
+static const trait_id trait_SCHIZOPHRENIC( "SCHIZOPHRENIC" );
+
+void Character::prevent_death()
+{
+    for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
+        if( bp->is_vital ) {
+            if( get_part_hp_cur( bp ) <= 0 ) {
+                set_part_hp_cur( bp, 1 );
+            }
+        }
+    }
+    cached_dead_state.reset();
+}
+
+int Character::focus_equilibrium_sleepiness_cap( int equilibrium ) const
+{
+    if( get_sleepiness() >= sleepiness_levels::MASSIVE_SLEEPINESS && equilibrium > 20 ) {
+        return 20;
+    } else if( get_sleepiness() >= sleepiness_levels::EXHAUSTED && equilibrium > 40 ) {
+        return 40;
+    } else if( get_sleepiness() >= sleepiness_levels::DEAD_TIRED && equilibrium > 60 ) {
+        return 60;
+    } else if( get_sleepiness() >= sleepiness_levels::TIRED && equilibrium > 80 ) {
+        return 80;
+    }
+    return equilibrium;
+}
+
+int Character::calc_focus_equilibrium( bool ignore_pain ) const
+{
+    int focus_equilibrium = 100;
+
+    if( activity.id() == ACT_READ ) {
+        const item_location book = activity.targets[0];
+        if( book && book->is_book() ) {
+            const cata::value_ptr<islot_book> &bt = book->type->book;
+            // apply a penalty when we're actually learning something
+            const SkillLevel &skill_level = get_skill_level_object( bt->skill );
+            if( skill_level.can_train() && skill_level < bt->level ) {
+                focus_equilibrium -= 50;
+            }
+        }
+    }
+
+    int eff_morale = get_morale_level();
+    // Factor in perceived pain, since it's harder to rest your mind while your body hurts.
+    // Cenobites don't mind, though
+    if( !ignore_pain && !has_trait( trait_CENOBITE ) ) {
+        int perceived_pain = get_perceived_pain();
+        if( has_trait( trait_MASOCHIST ) ) {
+            if( perceived_pain > 20 ) {
+                eff_morale = eff_morale - ( perceived_pain - 20 );
+            }
+        } else {
+            eff_morale = eff_morale - perceived_pain;
+        }
+    }
+
+    if( eff_morale < -99 ) {
+        // At very low morale, focus is at it's minimum
+        focus_equilibrium = 1;
+    } else if( eff_morale <= 50 ) {
+        // At -99 to +50 morale, each point of morale gives or takes 1 point of focus
+        focus_equilibrium += eff_morale;
+    } else {
+        /* Above 50 morale, we apply strong diminishing returns.
+        * Each block of 50 takes twice as many morale points as the previous one:
+        * 150 focus at 50 morale (as before)
+        * 200 focus at 150 morale (100 more morale)
+        * 250 focus at 350 morale (200 more morale)
+        * ...
+        * Cap out at 400% focus gain with 3,150+ morale, mostly as a sanity check.
+        */
+
+        int block_multiplier = 1;
+        int morale_left = eff_morale;
+        while( focus_equilibrium < 400 ) {
+            if( morale_left > 50 * block_multiplier ) {
+                // We can afford the entire block.  Get it and continue.
+                morale_left -= 50 * block_multiplier;
+                focus_equilibrium += 50;
+                block_multiplier *= 2;
+            } else {
+                // We can't afford the entire block.  Each block_multiplier morale
+                // points give 1 focus, and then we're done.
+                focus_equilibrium += morale_left / block_multiplier;
+                break;
+            }
+        }
+    }
+
+    // This should be redundant, but just in case...
+    if( focus_equilibrium < 1 ) {
+        focus_equilibrium = 1;
+    } else if( focus_equilibrium > 400 ) {
+        focus_equilibrium = 400;
+    }
+    return focus_equilibrium;
+}
+
+int Character::calc_focus_change() const
+{
+    return focus_equilibrium_sleepiness_cap( calc_focus_equilibrium() ) - get_focus();
+}
+
+void Character::update_mental_focus()
+{
+    // calc_focus_change() returns percentile focus, applying it directly
+    // to focus pool is an implicit / 100.
+    int focus_change = calc_focus_change();
+    if( focus_change > 0 ) {
+        // Base focus regen multiplier is 1.0.  Both add and multiply stack on top of that.
+        const double multiplier =
+            ( 1.0 + enchantment_cache->get_value_add( enchant_vals::mod::FOCUS_REGEN ) ) *
+            ( 1.0 + enchantment_cache->get_value_multiply( enchant_vals::mod::FOCUS_REGEN ) );
+
+        // Low sensitivity dulls focus recovery down to -25%, high sensitivity up to +25%.
+        double sens_mod = 1.0;
+        const int s = get_sensitive();
+        if( s < 75 ) {
+            sens_mod -= std::min( 0.25, 0.25 * std::log( 1.0 + ( 75.0 - s ) / 75.0 ) /
+                                  std::log( 2.0 ) );
+        } else if( s > 125 ) {
+            sens_mod += std::min( 0.25, 0.25 * std::log( s / 125.0 ) / std::log( 4.0 ) );
+        }
+
+        focus_change = static_cast<int>( focus_change * multiplier * sens_mod );
+    }
+    focus_pool += 10 * focus_change;
+}
+
+void Character::calc_discomfort()
+{
+    // clear all instances of discomfort
+    remove_effect( effect_chafing );
+    for( const bodypart_id &bp : worn.where_discomfort( *this ) ) {
+        if( bp->feels_discomfort ) {
+            add_effect( effect_chafing, 1_turns, bp, true, 1 );
+        }
+    }
+}
+
+void Character::apply_murder_penalties( Creature *victim )
+{
+    Character &player_character = get_player_character();
+    // Currently no support for handling anyone else's murdering
+    cata_assert( this == &player_character );
+    if( !victim || !victim->is_dead_state() || victim->get_killer() != &player_character ) {
+        return; // Nothing to do here
+    }
+    if( player_character.has_trait( trait_PACIFIST ) ) {
+        add_msg( _( "A cold shock of guilt washes over you." ) );
+        player_character.add_morale( morale_killer_has_killed, -15, 0, 1_days, 1_hours );
+    }
+    if( victim->as_monster() || ( victim->as_npc() && victim->as_npc()->hit_by_player ) ) {
+        if( victim->as_npc() && victim->as_npc()->hit_by_player ) {
+            player_character.record_mental_metric_guilt_kill();
+        }
+        int morale_effect = -90;
+        // Just because you like eating people doesn't mean you love killing innocents
+        if( player_character.has_flag( json_flag_CANNIBAL ) && morale_effect < 0 ) {
+            morale_effect = std::min( 0, morale_effect + 50 );
+        } // Pacifists double dip on penalties if they kill an innocent
+        if( player_character.has_trait( trait_PACIFIST ) ) {
+            morale_effect -= 15;
+        }
+        if( player_character.has_flag( json_flag_PSYCHOPATH ) ||
+            player_character.has_flag( json_flag_SAPIOVORE ) ||
+            player_character.has_flag( json_flag_NUMB ) ||
+            player_character.has_flag( json_flag_INSENSITIVITY ) ) {
+            morale_effect = 0;
+        } // only god can juge me
+        if( player_character.has_flag( json_flag_SPIRITUAL ) &&
+            !player_character.has_flag( json_flag_PSYCHOPATH ) &&
+            !player_character.has_flag( json_flag_SAPIOVORE ) &&
+            !player_character.has_flag( json_flag_NUMB ) &&
+            !player_character.has_flag( json_flag_INSENSITIVITY ) ) {
+            add_msg( _( "You feel ashamed of your actions." ) );
+            morale_effect -= 10;
+        }
+        cata_assert( morale_effect <= 0 );
+        if( morale_effect == 0 ) {
+            // No morale effect
+        } else if( morale_effect <= -50 ) {
+            player_character.add_morale( morale_killed_innocent, morale_effect, 0, 10_days, 5_days );
+        } else if( morale_effect > -50 && morale_effect < 0 ) {
+            player_character.add_morale( morale_killed_innocent, morale_effect, 0, 7_days, 5_days );
+        }
+    }
+}
+
+void Character::update_sensitive()
+{
+    const int gap = get_sensitive_mod_total() - sensitive;
+    if( gap == 0 ) {
+        return;
+    }
+
+    double rate = 0.05; // fraction of the remaining gap closed per 1 minute
+    rate = enchantment_cache->modify_value( enchant_vals::mod::SENSITIVE_RATE, rate );
+    if( gap > 0 ) {
+        rate = enchantment_cache->modify_value( enchant_vals::mod::SENSITIVE_RATE_UP, rate );
+        // Sensitivity rebounds faster during cannabis withdrawal (receptor upregulation).
+        for( const addiction &add : addictions ) {
+            if( add.type == addiction_cannabis && add.sated < 0_turns &&
+                add.intensity >= MIN_ADDICTION_LEVEL ) {
+                rate *= 2;
+                break;
+            }
+        }
+    } else {
+        rate = enchantment_cache->modify_value( enchant_vals::mod::SENSITIVE_RATE_DOWN, rate );
+    }
+
+    int change = roll_remainder( gap * rate );
+    if( change == 0 || ( gap > 0 ) != ( change > 0 ) ) {
+        change = gap > 0 ? 1 : -1;
+    }
+    mod_sensitive( change );
+}
+
+void Character::update_sensitive_per_effects()
+{
+    const int s = get_sensitive();
+
+    const int want_dulled = s < 50 ? 2 : ( s < 75 ? 1 : 0 );
+    if( want_dulled == 0 ) {
+        remove_effect( effect_dulled_senses );
+    } else {
+        if( !has_effect( effect_dulled_senses ) ) {
+            add_effect( effect_dulled_senses, 1_minutes, bodypart_str_id::NULL_ID(), true,
+                        want_dulled );
+        }
+        effect &eff = get_effect( effect_dulled_senses );
+        if( eff.get_int_dur_factor() > 0_turns ) {
+            eff.set_duration( eff.get_int_dur_factor() * want_dulled );
+        }
+    }
+
+    const int want_heightened = s > 400 ? 2 : ( s > 200 ? 1 : 0 );
+    if( want_heightened == 0 ) {
+        remove_effect( effect_heightened_senses );
+    } else {
+        if( !has_effect( effect_heightened_senses ) ) {
+            add_effect( effect_heightened_senses, 1_minutes, bodypart_str_id::NULL_ID(), true,
+                        want_heightened );
+        }
+        effect &eff = get_effect( effect_heightened_senses );
+        if( eff.get_int_dur_factor() > 0_turns ) {
+            eff.set_duration( eff.get_int_dur_factor() * want_heightened );
+        }
+    }
+}
+
+int Character::get_stim() const
+{
+    return stim;
+}
+
+void Character::set_stim( int new_stim )
+{
+    stim = new_stim;
+}
+
+void Character::mod_stim( int mod )
+{
+    stim += mod;
+}
+
+void Character::set_sensitive( int nsensitive )
+{
+    nsensitive = clamp( nsensitive, 0, INT_MAX );
+    if( sensitive != nsensitive ) {
+        sensitive = nsensitive;
+        on_stat_change( "sensitive", sensitive );
+    }
+}
+
+void Character::mod_sensitive( int mod )
+{
+    const long long next = static_cast<long long>( sensitive ) + mod;
+    set_sensitive( static_cast<int>( clamp( next, 0LL, static_cast<long long>( INT_MAX ) ) ) );
+}
+
+int Character::get_sensitive() const
+{
+    return sensitive;
+}
+
+void Character::set_sensitive_mod( int nsensitive_mod )
+{
+    nsensitive_mod = clamp( nsensitive_mod, 0, 500 );
+    if( sensitive_mod != nsensitive_mod ) {
+        sensitive_mod = nsensitive_mod;
+        on_stat_change( "sensitive_mod", sensitive_mod );
+    }
+}
+
+void Character::mod_sensitive_mod( int mod )
+{
+    const long long next = static_cast<long long>( sensitive_mod ) + mod;
+    set_sensitive_mod( static_cast<int>( clamp( next, 0LL, 500LL ) ) );
+}
+
+int Character::get_sensitive_mod() const
+{
+    return sensitive_mod;
+}
+
+int Character::get_sensitive_mod_total() const
+{
+    const double base = 100.0;
+
+    // Stimulants raise equilibrium sensitivity, depressants lower it.
+    double stim_effect = 25.0 * std::copysign( std::log( 1.0 + std::abs( stim ) / 25.0 ),
+        stim );
+
+    // Painkillers dull sensitivity, saturating at -15 around 200 pkill.
+    double pkill_effect = -std::min( 15.0, 18.0 * std::log( 1.0 + get_painkiller() / 150.0 ) );
+
+    // When both dull sensitivity, only half of the weaker effect stacks.
+    if( stim_effect < 0 && pkill_effect < 0 ) {
+        const double stronger = std::max( stim_effect, pkill_effect );
+        const double weaker = std::min( stim_effect, pkill_effect );
+        stim_effect = stronger;
+        pkill_effect = weaker / 2;
+    }
+
+    // Sleep deprivation dulls sensitivity, saturating at -10.
+    const double sleep_effect = -10.0 * std::min( 1.0, std::log( 1.0 + get_sleep_deprivation() /
+        1000.0 ) / std::log( 21.0 ) );
+
+    double total = sensitive_mod + stim_effect + pkill_effect + sleep_effect;
+
+    // Enchantment multipliers scale the deviation from baseline; additions apply after.
+    total += ( total - base ) * enchantment_cache->get_value_multiply(
+                 enchant_vals::mod::SENSITIVE_MOD );
+    total += enchantment_cache->get_value_add( enchant_vals::mod::SENSITIVE_MOD );
+
+    return clamp( static_cast<int>( std::round( total ) ), 0, 500 );
+}
+
+int Character::get_effective_focus() const
+{
+    int effective_focus = get_focus();
+    effective_focus = enchantment_cache->modify_value( enchant_vals::mod::LEARNING_FOCUS,
+        effective_focus );
+    effective_focus *= 1.0 + ( 0.01f * ( get_int() -
+                                         get_option<int>( "INT_BASED_LEARNING_BASE_VALUE" ) ) *
+                               get_option<int>( "INT_BASED_LEARNING_FOCUS_ADJUSTMENT" ) );
+    return std::max( effective_focus, 1 );
+}
+
+float Character::adjust_for_focus( float amount ) const
+{
+    return amount * ( get_effective_focus() / 100.0f );
+}
+
+
+bool Character::has_unfulfilled_pyromania() const
+{
+    return has_trait( trait_PYROMANIA ) && !has_morale( morale_pyromania_startfire );
+}
+
+void Character::fulfill_pyromania( int bonus, int max_bonus,
+                                   const time_duration &duration, const time_duration &decay_start )
+{
+    add_morale( morale_pyromania_startfire, bonus, max_bonus, duration, decay_start );
+    rem_morale( morale_pyromania_nofire );
+}
+
+void Character::fulfill_pyromania_msg( const std::string &message, int bonus, int max_bonus,
+                                       const time_duration &duration, const time_duration &decay_start )
+{
+    add_msg_if_player( m_good, message );
+    fulfill_pyromania( bonus, max_bonus, duration, decay_start );
+}
+
+void Character::fulfill_pyromania_msg_std( const std::string &target_name, int bonus, int max_bonus,
+        const time_duration &duration, const time_duration &decay_start )
+{
+    if( target_name.empty() ) {
+        fulfill_pyromania_msg( _( "You feel a surge of euphoria as flames burst out!" ), bonus, max_bonus,
+                               duration, decay_start );
+    } else {
+        fulfill_pyromania_msg( string_format( _( "You feel a surge of euphoria as flame engulfs %s!" ),
+                                              target_name ), bonus, max_bonus, duration, decay_start );
+    }
+}
+
+bool Character::fulfill_pyromania_sees( const map &here, const Creature &target,
+                                        int bonus, int max_bonus,
+                                        const time_duration &duration, const time_duration &decay_start )
+{
+    if( sees( here, target ) ) {
+        fulfill_pyromania_msg_std( target.get_name(), bonus, max_bonus, duration, decay_start );
+        return true;
+    }
+    return false;
+}
+
+bool Character::fulfill_pyromania_sees( const map &here, const tripoint_bub_ms &target,
+                                        const std::string &target_str, bool std_msg, int bonus, int max_bonus,
+                                        const time_duration &duration, const time_duration &decay_start )
+{
+    if( sees( here, target ) ) {
+        if( std_msg ) {
+            fulfill_pyromania_msg_std( target_str, bonus, max_bonus, duration, decay_start );
+        } else {
+            fulfill_pyromania_msg( target_str, bonus, max_bonus, duration, decay_start );
+        }
+        return true;
+    }
+    return false;
+}
+
+bool Character::schizo_symptoms( int chance ) const
+{
+    return has_trait( trait_SCHIZOPHRENIC ) && !has_effect( effect_took_thorazine ) && one_in( chance );
+}

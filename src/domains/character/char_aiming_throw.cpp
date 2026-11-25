@@ -1,0 +1,685 @@
+#include "domains/character/character_internal.h"
+#include <activity_tracker.h>
+#include <body_part_set.h>
+#include <bodypart.h>
+#include <character_id.h>
+#include <compatibility.h>
+#include <craft_command.h>
+#include <creature.h>
+#include <damage.h>
+#include <flat_set.h>
+#include <global_vars.h>
+#include <grab.h>
+#include <item.h>
+#include <item_source.h>
+#include <kill_statistics.h>
+#include <lua_platform_state.h>
+#include <memory_fast.h>
+#include <pimpl.h>
+#include <player_activity.h>
+#include <pocket_type.h>
+#include <point.h>
+#include <ranged.h>
+#include <safe_reference.h>
+#include <sleep.h>
+#include <subbodypart.h>
+#include <tool_activity_target.h>
+#include <type_id.h>
+#include <visitable.h>
+#include <weighted_list.h>
+
+#include "character.h"
+#include "character_action_guard.h"
+#include "item_activation.h"
+#include "item_consumption.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+#include "addiction.h"
+#include "anatomy.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bonuses.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "clone_ptr.h"
+#include "color.h"
+#include "combat_training.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "display.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "inventory.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_reload.h"
+#include "item_repair.h"
+#include "item_stack.h"
+#include "itype.h"
+#include "iuse_actor.h"
+#include "lightmap.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "memorial_logger.h"
+#include "messages.h"
+#include "monster.h"
+#include "morale.h"
+#include "move_mode.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overlay_ordering.h"
+#include "overmap_types.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "profession.h"
+#include "proficiency.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "riding_config.h"
+#include "rng.h"
+#include "scent_map.h"
+#include "skill.h"
+#include "sounds.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "submap.h"  // IWYU pragma: keep
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "worldfactory.h"
+
+
+static const bionic_id fcl_bio_railgun( "fcl_bio_railgun" );
+static const character_modifier_id character_modifier_aim_speed_dex_mod( "aim_speed_dex_mod" );
+static const character_modifier_id character_modifier_aim_speed_mod( "aim_speed_mod" );
+static const character_modifier_id character_modifier_aim_speed_skill_mod( "aim_speed_skill_mod" );
+static const character_modifier_id
+character_modifier_ranged_dispersion_vision_mod( "ranged_dispersion_vision_mod" );
+static const limb_score_id limb_score_manip( "manip" );
+static const limb_score_id limb_score_vision( "vision" );
+static const material_id material_budget_steel( "budget_steel" );
+static const material_id material_budget_steel_chain( "budget_steel_chain" );
+static const material_id material_ch_steel( "ch_steel" );
+static const material_id material_ch_steel_chain( "ch_steel_chain" );
+static const material_id material_copper_nickel( "copper_nickel" );
+static const material_id material_hc_steel( "hc_steel" );
+static const material_id material_hc_steel_chain( "hc_steel_chain" );
+static const material_id material_iron( "iron" );
+static const material_id material_lc_steel( "lc_steel" );
+static const material_id material_lc_steel_chain( "lc_steel_chain" );
+static const material_id material_mc_steel( "mc_steel" );
+static const material_id material_mc_steel_chain( "mc_steel_chain" );
+static const material_id material_qt_steel( "qt_steel" );
+static const material_id material_qt_steel_chain( "qt_steel_chain" );
+static const material_id material_steel( "steel" );
+static const mod_id MOD_INFORMATION_catalegacy_future( "catalegacy_future" );
+static const skill_id skill_archery( "archery" );
+static const skill_id skill_pistol( "pistol" );
+static const skill_id skill_throw( "throw" );
+static const std::set<material_id> ferric = { material_iron, material_steel, material_budget_steel, material_ch_steel, material_hc_steel, material_lc_steel, material_mc_steel, material_qt_steel, material_budget_steel_chain, material_ch_steel_chain, material_hc_steel_chain, material_lc_steel_chain, material_mc_steel_chain, material_qt_steel_chain, material_copper_nickel };
+
+static bool fcl_mod_is_active()
+{
+    return world_generator && world_generator->active_world &&
+           std::find( world_generator->active_world->active_mod_order.begin(),
+                      world_generator->active_world->active_mod_order.end(),
+                      MOD_INFORMATION_catalegacy_future ) !=
+           world_generator->active_world->active_mod_order.end();
+}
+
+
+int Character::effective_dispersion( int dispersion, bool zoom ) const
+{
+    return get_character_parallax( zoom ) + dispersion;
+}
+
+double Character::dispersion_variance() const
+{
+    double ability = static_cast<double>( get_per() ) *
+                     ( ( get_limb_score( limb_score_manip ) +
+                         get_limb_score( limb_score_vision ) ) / 2.0 );
+    ability = std::clamp( ability, 0.01, 20.0 );
+    double low;
+    if( ability <= 10.0 ) {
+        low = -20.0 + ability;
+    } else {
+        low = -10.0 + ( ability - 10.0 ) * 0.5;
+    }
+    const double high = 5.0 + 5 * std::log( 1.0 + 0.1 * ability );
+    const double variance = rng_float( low, high );
+    add_msg_debug( debugmode::DF_RANGED, "Semi-random variance adds %1f dispersion.", variance );
+    return variance;
+}
+
+int Character::get_character_parallax( bool zoom ) const
+{
+    /** @EFFECT_PER penalizes sight dispersion when low. */
+    int character_parallax = zoom ? static_cast<int>( ranged_per_mod() * 0.25 ) : ranged_per_mod();
+    character_parallax += get_modifier( character_modifier_ranged_dispersion_vision_mod );
+
+    return std::max( static_cast<int>( std::round( character_parallax ) ), 0 );
+}
+
+static double modified_sight_speed( double aim_speed_modifier, double effective_sight_dispersion,
+                                    double recoil )
+{
+    if( recoil <= effective_sight_dispersion ) {
+        return 0;
+    }
+    // When recoil tends to effective_sight_dispersion, the aiming speed bonus will tend to 0
+    // When recoil > 3 * effective_sight_dispersion + 1, attenuation_factor = 1
+    // use 3 * effective_sight_dispersion + 1 instead of 3 * effective_sight_dispersion to avoid min=max
+    if( effective_sight_dispersion < 0 ) {
+        return 0;
+    }
+    double attenuation_factor = 1 - logarithmic_range( effective_sight_dispersion,
+        3 * effective_sight_dispersion + 1, recoil );
+
+    return ( 10.0 + aim_speed_modifier ) * attenuation_factor;
+}
+
+int Character::point_shooting_limit( const item &gun )const
+{
+    // This value is not affected by PER, because the accuracy of aim shooting depends more on muscle memory and skill
+    skill_id gun_skill = gun.gun_skill();
+    if( gun_skill == skill_archery ) {
+        return 30 + 220 / ( 1 + std::min( get_skill_level( gun_skill ), static_cast<float>( MAX_SKILL ) ) );
+    } else {
+        return 200 - 10 * std::min( get_skill_level( gun_skill ), static_cast<float>( MAX_SKILL ) );
+    }
+}
+
+aim_mods_cache Character::gen_aim_mods_cache( const item &gun )const
+{
+    parallax_cache parallaxes{ get_character_parallax( true ), get_character_parallax( false ) };
+    return { get_modifier( character_modifier_aim_speed_skill_mod, gun.gun_skill() ), get_modifier( character_modifier_aim_speed_dex_mod ), get_modifier( character_modifier_aim_speed_mod ), most_accurate_aiming_method_limit( gun ), aim_factor_from_volume( gun ), aim_factor_from_length( gun ), parallaxes };
+}
+
+double Character::fastest_aiming_method_speed( const item &gun, double recoil,
+        const Target_attributes &target_attributes,
+        const parallax_cache &parallaxes ) const
+{
+    // Get fastest aiming method that can be used to improve aim further below @ref recoil.
+
+    skill_id gun_skill = gun.gun_skill();
+    // aim with instinct (point shooting)
+
+    // When it is a negative number, the effect of reducing the aiming speed is very significant.
+    // When it is a positive number, a large value is needed to significantly increase the aiming speed
+    double point_shooting_speed_modifier = 0;
+    if( gun_skill == skill_pistol ) {
+        point_shooting_speed_modifier = 10 + 4 * get_skill_level( gun_skill );
+    } else {
+        point_shooting_speed_modifier = get_skill_level( gun_skill );
+    }
+
+    double aim_speed_modifier = modified_sight_speed( point_shooting_speed_modifier,
+        point_shooting_limit( gun ), recoil );
+    // aim with iron sight
+    if( !gun.has_flag( flag_DISABLE_SIGHTS ) ) {
+        const int iron_sight_FOV = 480;
+        int effective_iron_sight_dispersion = effective_dispersion( gun.type->gun->sight_dispersion );
+        double iron_sight_speed = modified_sight_speed( 0, effective_iron_sight_dispersion, recoil );
+        if( effective_iron_sight_dispersion < recoil && iron_sight_speed > aim_speed_modifier &&
+            recoil <= iron_sight_FOV ) {
+            aim_speed_modifier = iron_sight_speed;
+        }
+    }
+
+    // aim with other sights
+
+    // to check whether laser sights are available
+    const int base_distance = 10;
+    const float light_limit = 120.0f;
+    bool laser_light_available = target_attributes.range <= ( base_distance + get_per() ) * std::max(
+                                     1.0f - target_attributes.light / light_limit, 0.0f ) && target_attributes.visible;
+
+    for( const item *e : gun.gunmods() ) {
+        const islot_gunmod &mod = *e->type->gunmod;
+        if( mod.sight_dispersion < 0 || mod.field_of_view <= 0 ) {
+            continue; // skip gunmods which don't provide a sight
+        }
+        if( e->has_flag( flag_LASER_SIGHT ) && !laser_light_available ) {
+            continue;
+        }
+
+        int parallax = e->has_flag( flag_ZOOM ) ? parallaxes.parallax_with_zoom :
+                       parallaxes.parallax_without_zoom;
+
+        // Manual expansion of effective_dispersion() for performance.
+        double e_effective_dispersion = parallax + mod.sight_dispersion;
+
+        // The character can hardly get the aiming speed bonus from a non-magnifier sight when aiming at a target that is too far or too small
+        double effective_aim_speed_modifier = 4 * parallax >
+                                              target_attributes.size_in_moa ? std::min( 0.0, mod.aim_speed_modifier ) : mod.aim_speed_modifier;
+        if( e_effective_dispersion < recoil && recoil <= mod.field_of_view ) {
+            double e_speed = recoil < mod.field_of_view ? modified_sight_speed( effective_aim_speed_modifier,
+                e_effective_dispersion, recoil ) : 0;
+            if( e_speed > aim_speed_modifier ) {
+                aim_speed_modifier = e_speed;
+            }
+        }
+
+    }
+    return aim_speed_modifier;
+}
+
+int Character::most_accurate_aiming_method_limit( const item &gun ) const
+{
+    if( !gun.is_gun() ) {
+        return 0;
+    }
+
+    int limit = point_shooting_limit( gun );
+
+    if( !gun.has_flag( flag_DISABLE_SIGHTS ) ) {
+        int iron_sight_limit = effective_dispersion( gun.type->gun->sight_dispersion );
+        if( limit > iron_sight_limit ) {
+            limit = iron_sight_limit;
+        }
+    }
+
+    for( const item *e : gun.gunmods() ) {
+        const islot_gunmod &mod = *e->type->gunmod;
+        if( mod.field_of_view > 0 && mod.sight_dispersion >= 0 ) {
+            limit = std::min( limit, effective_dispersion( mod.sight_dispersion, e->has_flag( flag_ZOOM ) ) );
+        }
+    }
+
+    return limit;
+}
+
+double Character::aim_factor_from_volume( const item &gun ) const
+{
+    skill_id gun_skill = gun.gun_skill();
+    double wielded_volume = gun.volume() / 1_ml;
+    // this is only here for mod support
+    if( gun.has_flag( flag_COLLAPSIBLE_STOCK ) ) {
+        // use the unfolded volume
+        wielded_volume += gun.collapsed_volume_delta() / 1_ml;
+    }
+
+    double factor = gun_skill == skill_pistol ? 4 : 1;
+    double min_volume_without_debuff =  800;
+    if( wielded_volume > min_volume_without_debuff ) {
+        factor *= std::pow( min_volume_without_debuff / wielded_volume, 0.333333 );
+    }
+
+    return std::max( factor, 0.2 ) ;
+}
+
+double Character::aim_factor_from_length( const item &gun ) const
+{
+    tripoint_bub_ms cur_pos = pos_bub();
+    bool nw_to_se = ccb::internal::character_split::is_obstacle( cur_pos + tripoint::south_east ) &&
+                    ccb::internal::character_split::is_obstacle( cur_pos + tripoint::north_west );
+    bool w_to_e = ccb::internal::character_split::is_obstacle( cur_pos + tripoint::west ) &&
+                  ccb::internal::character_split::is_obstacle( cur_pos + tripoint::east );
+    bool sw_to_ne = ccb::internal::character_split::is_obstacle( cur_pos + tripoint::south_west ) &&
+                    ccb::internal::character_split::is_obstacle( cur_pos + tripoint::north_east );
+    bool n_to_s = ccb::internal::character_split::is_obstacle( cur_pos + tripoint::north ) &&
+                  ccb::internal::character_split::is_obstacle( cur_pos + tripoint::south );
+    double wielded_length = gun.length() / 1_mm;
+    double factor = 1.0;
+
+    if( nw_to_se || w_to_e || sw_to_ne || n_to_s ) {
+        factor = 1.0 - static_cast<float>( ( wielded_length - 300 ) / 1000 );
+        factor =  std::min( factor, 1.0 );
+    }
+    return std::max( factor, 0.2 ) ;
+}
+
+double Character::aim_per_move( const item &gun, double recoil,
+                                const Target_attributes &target_attributes,
+                                const aim_mods_cache &aim_cache ) const
+{
+    if( !gun.is_gun() ) {
+        return 0.0;
+    }
+    const double sight_speed_modifier = fastest_aiming_method_speed( gun, recoil, target_attributes,
+        aim_cache.parallaxes );
+    const int limit = aim_cache.limit;
+    if( sight_speed_modifier == INT_MIN ) {
+        // No suitable sights (already at maximum aim).
+        return 0;
+    }
+
+    // Overall strategy for determining aim speed is to sum the factors that contribute to it,
+    // then scale that speed by current recoil level.
+    // Player capabilities make aiming faster, and aim speed slows down as it approaches 0.
+    // Base speed is non-zero to prevent extreme rate changes as aim speed approaches 0.
+    double aim_speed = 10.0;
+
+    const skill_id gun_skill = gun.gun_skill();
+
+    aim_speed += sight_speed_modifier;
+
+    // Ranges [-1.5 - 3.5] for archery Ranges [0 - 2.5] for others
+    aim_speed += aim_cache.aim_speed_skill_mod;
+
+    /** @EFFECT_DEX increases aiming speed */
+    // every DEX increases 0.5 aim_speed
+    aim_speed += aim_cache.aim_speed_dex_mod;
+
+    aim_speed *= aim_cache.aim_speed_mod;
+
+    // finally multiply everything by a harsh function that is eliminated by 7.5 gunskill
+    aim_speed /= std::max( 1.0, 2.5 - 0.2 * get_skill_level( gun_skill ) );
+    // Use a milder attenuation function to replace the previous logarithmic attenuation function when recoil is closed to 0.
+    aim_speed *= std::max( recoil / MAX_RECOIL, 1 - logarithmic_range( 0, MAX_RECOIL, recoil ) );
+
+    // add 4 max aim speed per skill up to 5 skill, then 1 per skill for skill 5-10
+    const double base_aim_speed_cap = 5.0
+                                      + 1.0 * get_skill_level( gun_skill )
+                                      + std::max( 10.0, 3.0 * get_skill_level( gun_skill ) );
+
+    // This upper limit usually only affects the first half of the aiming process
+    // Pistols have a much higher aiming speed limit
+    aim_speed = std::min( aim_speed, base_aim_speed_cap * aim_cache.aim_factor_from_volume );
+
+    // When the character is in an open area, it will not be affected by the length of the weapon.
+    // This upper limit usually only affects the first half of the aiming process
+    // Weapons shorter than carbine are usually not affected by it
+    aim_speed = std::min( aim_speed, base_aim_speed_cap * aim_cache.aim_factor_from_length );
+
+    // Just a raw scaling factor.
+    aim_speed *= 2.75;
+
+    // Minimum improvement is 0.01MoA.  This is just to prevent data anomalies
+    aim_speed = std::max( aim_speed, MIN_RECOIL_IMPROVEMENT );
+
+    // Never improve by more than the currently used sights permit.
+    aim_speed = std::min( aim_speed, recoil - limit );
+
+    return calculate_by_enchantment( aim_speed, enchant_vals::mod::AIMING_SPEED );
+}
+
+
+
+int Character::throw_range( const item &it ) const
+{
+    if( it.is_null() ) {
+        return -1;
+    }
+
+    item tmp = it;
+
+    if( tmp.count_by_charges() && tmp.charges > 1 ) {
+        tmp.charges = 1;
+    }
+
+    int ench_bonus = enchantment_cache->get_value_add( enchant_vals::mod::THROW_STR );
+    int str = get_arm_str() + ench_bonus;
+    int attr_int = get_int();
+
+    const bool do_railgun = is_fcl_railgun_throw( tmp );
+
+    /** @ARM_STR determines maximum weight that can be thrown */
+    const float weight_mult = do_railgun ? 1.0f : throw_weight_multiplier( tmp );
+    const units::mass effective_weight = tmp.weight() * weight_mult;
+    if( ( effective_weight / 113_gram ) > str * 15 )  {
+        return 0;
+    }
+    // Increases as weight decreases until 150 g, then decreases again
+    /** @ARM_STR increases throwing range, vs item weight (high or low) */
+    std::optional<int> throw_assist = std::nullopt;
+    if( is_mounted() ) {
+        auto *mons = mounted_creature.get();
+        if( mons->mech_str_addition() != 0 ) {
+            throw_assist = mons->mech_str_addition();
+        }
+        str = throw_assist ? *throw_assist : str;
+    }
+    // Skill and high dexterity reduce the range penalty for very light items.
+    float light_item_coeff = 1.0f + 0.1f * get_skill_level( skill_throw );
+    const int dex = get_dex();
+    if( dex > 8 ) {
+        light_item_coeff += 0.08f * dex;
+    }
+
+    int ret;
+    if( effective_weight >= 150_gram ) {
+        ret = ( str * 10 ) / ( effective_weight / 113_gram );
+    } else {
+        int light_penalty = 10 - static_cast<int>( effective_weight / 15_gram );
+        light_penalty = std::max( 1, static_cast<int>( light_penalty / light_item_coeff ) );
+        ret = ( str * 10 ) / light_penalty;
+    }
+    ret -= tmp.volume() / 1_liter;
+
+    if( ret < 1 ) {
+        ret = 1;
+    }
+
+    // Cap at triple of our strength + skill.
+    const int range_cap = round( str * 3 + get_skill_level( skill_throw ) + ench_bonus );
+    if( ret > range_cap ) {
+        ret = range_cap;
+    }
+
+    // When using bionic railgun, it is not considered a normal throw; a special algorithm is employed.
+    if( do_railgun ) {
+        int ench_range = enchantment_cache->get_value_add( enchant_vals::mod::RANGE );
+        double ench_range_mult = 1.0 + enchantment_cache->get_value_multiply( enchant_vals::mod::RANGE );
+        const int railgun_range_cap_max = round( ( attr_int * 3 + get_skill_level(
+                skill_throw ) + ench_range ) * ench_range_mult + 10 );
+        if( effective_weight >= 150_gram ) {
+            ret = ( static_cast<double>( attr_int * 20 ) /
+                    static_cast<double>( effective_weight / 113_gram ) + ench_range ) * ench_range_mult + 5;
+        } else if( effective_weight >= 20_gram ) {
+            int light_penalty = 10 - static_cast<int>( effective_weight / 15_gram );
+            light_penalty = std::max( 1, static_cast<int>( light_penalty / light_item_coeff ) );
+            ret = ( static_cast<double>( attr_int * 20 ) /
+                    static_cast<double>( light_penalty ) + ench_range ) * ench_range_mult + 10;
+        } else {
+            ret = railgun_range_cap_max;
+        }
+        ret -= tmp.volume() / 1_liter;
+        if( ret > railgun_range_cap_max ) {
+            ret = railgun_range_cap_max;
+        }
+    }
+
+    float range_multiplier = 3.0f;
+    if( do_railgun ) {
+        const item_location wielded = get_wielded_item();
+        const bool has_railgun_throw_multiplier = fcl_mod_is_active() &&
+            flag_RAILGUN_THROW_MULTIPLIER.is_valid();
+        if( has_railgun_throw_multiplier && wielded &&
+            wielded->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) &&
+            wielded->type->throw_correction ) {
+            range_multiplier *= wielded->type->throw_correction->range_multiplier;
+        }
+        if( wielded && wielded->is_gun() ) {
+            for( const item *mod : wielded->gunmods() ) {
+                if( has_railgun_throw_multiplier &&
+                    mod->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) &&
+                    mod->type->gunmod->throw_correction ) {
+                    range_multiplier *= mod->type->gunmod->throw_correction->range_multiplier;
+                }
+            }
+        }
+    } else {
+        range_multiplier = throw_range_multiplier( tmp );
+    }
+    ret = static_cast<int>( std::round( ret * range_multiplier ) );
+
+    if( ret < 1 ) {
+        return 1;
+    }
+
+    return ret;
+}
+
+// Combines a wielded item's own throwing correction with the multiplicative and
+// additive bonuses of compatible installed gunmods:
+// final = base * product( mod multipliers ) + sum( mod adds ).
+static float throw_bonus_with_mods( const Character &thrower, const item &thrown,
+                                    float throw_correction_data::*mult,
+                                    float islot_gunmod::*add, bool lower_is_better )
+{
+    const item_location wielded = thrower.get_wielded_item();
+    const float skill = thrower.get_skill_level( skill_throw );
+    const bool has_railgun_throw_multiplier = fcl_mod_is_active() &&
+        flag_RAILGUN_THROW_MULTIPLIER.is_valid();
+    float base = 1.0f;
+    if( wielded &&
+        !( has_railgun_throw_multiplier &&
+           wielded->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) ) &&
+        wielded->type->throw_correction &&
+        wielded->type->throw_correction->applies_to( thrown ) ) {
+        const throw_correction_data &correction = *wielded->type->throw_correction;
+        base = correction.skill_adjusted_bonus( correction.*mult, skill, lower_is_better );
+    }
+    float mult_total = 1.0f;
+    float add_total = 0.0f;
+    if( wielded && wielded->is_gun() ) {
+        for( const item *mod : wielded->gunmods() ) {
+            if( has_railgun_throw_multiplier &&
+                mod->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) ) {
+                continue;
+            }
+            const islot_gunmod &slot = *mod->type->gunmod;
+            if( slot.throw_correction && slot.throw_correction->applies_to( thrown ) ) {
+                const throw_correction_data &correction = *slot.throw_correction;
+                mult_total *= correction.skill_adjusted_bonus( correction.*mult, skill, lower_is_better );
+                add_total += correction.skill_adjusted_bonus( slot.*add, skill, lower_is_better, 0.0f );
+            }
+        }
+    }
+    return base * mult_total + add_total;
+}
+
+bool Character::is_fcl_railgun_throw( const item &thrown ) const
+{
+    if( !fcl_mod_is_active() || !has_active_bionic( fcl_bio_railgun ) ||
+        !thrown.made_of_any( ferric ) ) {
+        return false;
+    }
+    return !is_mounted() || mounted_creature->mech_str_addition() == 0;
+}
+
+float Character::throw_damage_multiplier( const item &thrown ) const
+{
+    return throw_bonus_with_mods( *this, thrown,
+                                  &throw_correction_data::damage_multiplier,
+                                  &islot_gunmod::throw_damage_add, false );
+}
+
+float Character::throw_range_multiplier( const item &thrown ) const
+{
+    return throw_bonus_with_mods( *this, thrown,
+                                  &throw_correction_data::range_multiplier,
+                                  &islot_gunmod::throw_range_add, false );
+}
+
+float Character::throw_stamina_multiplier( const item &thrown ) const
+{
+    return throw_bonus_with_mods( *this, thrown,
+                                  &throw_correction_data::stamina_multiplier,
+                                  &islot_gunmod::throw_stamina_add, true );
+}
+
+float Character::throw_dispersion_multiplier( const item &thrown ) const
+{
+    return throw_bonus_with_mods( *this, thrown,
+                                  &throw_correction_data::dispersion_multiplier,
+                                  &islot_gunmod::throw_dispersion_add, true );
+}
+
+float Character::throw_speed_multiplier( const item &thrown ) const
+{
+    return throw_bonus_with_mods( *this, thrown,
+                                  &throw_correction_data::speed_multiplier,
+                                  &islot_gunmod::throw_speed_add, true );
+}
+
+float Character::throw_weight_multiplier( const item &thrown, bool for_damage ) const
+{
+    return throw_bonus_with_mods( *this, thrown,
+                                  &throw_correction_data::weight_multiplier,
+                                  &islot_gunmod::throw_weight_add, !for_damage );
+}
+
+
+
+double Character::recoil_vehicle() const
+{
+    // TODO: vary penalty dependent upon vehicle part on which player is boarded
+
+    if( in_vehicle ) {
+        if( const optional_vpart_position vp = get_map().veh_at( pos_bub() ) ) {
+            return static_cast < double >( std::abs( vp->vehicle().velocity ) ) * 3 / 100;
+        }
+    }
+    return 0;
+}
+
+double Character::recoil_total() const
+{
+    return recoil + recoil_vehicle();
+}

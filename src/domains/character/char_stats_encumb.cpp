@@ -1,0 +1,729 @@
+#include <activity_tracker.h>
+#include <body_part_set.h>
+#include <bodypart.h>
+#include <character_id.h>
+#include <compatibility.h>
+#include <craft_command.h>
+#include <creature.h>
+#include <damage.h>
+#include <flat_set.h>
+#include <global_vars.h>
+#include <grab.h>
+#include <item.h>
+#include <item_source.h>
+#include <kill_statistics.h>
+#include <lua_platform_state.h>
+#include <memory_fast.h>
+#include <pimpl.h>
+#include <player_activity.h>
+#include <pocket_type.h>
+#include <point.h>
+#include <ranged.h>
+#include <safe_reference.h>
+#include <sleep.h>
+#include <subbodypart.h>
+#include <tool_activity_target.h>
+#include <type_id.h>
+#include <visitable.h>
+#include <weighted_list.h>
+
+#include "character.h"
+#include "character_action_guard.h"
+#include "item_activation.h"
+#include "item_consumption.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+#include "addiction.h"
+#include "anatomy.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bonuses.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "clone_ptr.h"
+#include "color.h"
+#include "combat_training.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "display.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "inventory.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_reload.h"
+#include "item_repair.h"
+#include "item_stack.h"
+#include "itype.h"
+#include "iuse_actor.h"
+#include "lightmap.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "memorial_logger.h"
+#include "messages.h"
+#include "monster.h"
+#include "morale.h"
+#include "move_mode.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overlay_ordering.h"
+#include "overmap_types.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "profession.h"
+#include "proficiency.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "riding_config.h"
+#include "rng.h"
+#include "scent_map.h"
+#include "skill.h"
+#include "sounds.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "submap.h"  // IWYU pragma: keep
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "worldfactory.h"
+
+
+static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
+static const character_modifier_id character_modifier_limb_str_mod( "limb_str_mod" );
+static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
+static const json_character_flag json_flag_STEADY( "STEADY" );
+static const limb_score_id limb_score_vision( "vision" );
+static const proficiency_id proficiency_prof_spotting( "prof_spotting" );
+static const quality_id qual_LIFT( "LIFT" );
+static const skill_id skill_dodge( "dodge" );
+static const trait_id trait_SUNLIGHT_DEPENDENT( "SUNLIGHT_DEPENDENT" );
+
+void Character::tally_organic_size()
+{
+    float ret = 0.0;
+    for( const bodypart_id &part : get_all_body_parts() ) {
+        if( !part->has_flag( json_flag_BIONIC_LIMB ) ) {
+            ret += part->hit_size;
+        }
+    }
+    cached_organic_size = ret / 100.0f;
+    //return creature_anatomy->get_organic_size_sum() / 100.0f;
+}
+
+float Character::get_cached_organic_size() const
+{
+    return cached_organic_size;
+}
+
+units::volume Character::get_total_volume() const
+{
+    item_location wep = get_wielded_item();
+    units::volume wep_volume = wep ? wep->volume() : 0_ml;
+    return get_base_volume() + volume_carried() + wep_volume;
+}
+
+units::volume Character::get_base_volume() const
+{
+    // The formula used here to calculate base volume for a human body is
+    //     BV = W / BD
+    // Where:
+    // * BV is the body volume in liters
+    // * W  is the weight in kilograms
+    // * BD is the body density (kg/L), estimated using the Brozek formula:
+    //     BD = 1.097 – 0.00046971 * W + 0.00000056 * W^2 – 0.00012828 * H
+    // See
+    //   https://en.wikipedia.org/wiki/Body_fat_percentage
+    //   https://calculator.academy/body-volume-calculator/
+    const int your_height = height();
+    const double your_weight = units::to_kilogram( bodyweight() );
+    const double your_density = 1.097 - 0.00046971 * your_weight
+                                + 0.00000056 * std::pow( your_weight, 2 )
+                                - 0.00012828 * your_height;
+    units::volume your_base_volume = units::from_liter( your_weight / your_density );
+    return your_base_volume;
+}
+
+units::mass Character::best_nearby_lifting_assist() const
+{
+    return best_nearby_lifting_assist( this->pos_bub() );
+}
+
+units::mass Character::best_nearby_lifting_assist( const tripoint_bub_ms &world_pos ) const
+{
+    map &here = get_map();
+    int mech_lift = 0;
+    if( is_mounted() ) {
+        auto *mons = mounted_creature.get();
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+            mech_lift = mons->mech_str_addition() + 10;
+        }
+    }
+    int lift_quality = std::max( { this->max_quality( qual_LIFT ), mech_lift,
+                                   map_selector( this->pos_bub(), pickup_range ).max_quality( qual_LIFT ),
+                                   vehicle_selector( here, world_pos, 4, true, true ).max_quality( qual_LIFT )
+                                 } );
+    return lifting_quality_to_mass( lift_quality );
+}
+
+units::mass Character::weight_capacity() const
+{
+    // Get base capacity from creature,
+    // then apply enchantment.
+    units::mass ret = Creature::weight_capacity();
+    // Not using get_str() so pain and other temporary effects won't decrease carrying capacity;
+    // transiently reducing carry weight is unlikely to have any play impact besides being very annoying.
+    /** @EFFECT_STR increases carrying capacity */
+    ret += ( get_str_base() + get_str_bonus() ) * 4_kilogram;
+
+    ret = enchantment_cache->modify_value( enchant_vals::mod::CARRY_WEIGHT, ret );
+
+    if( ret < 0_gram ) {
+        ret = 0_gram;
+    }
+    if( is_mounted() ) {
+        auto *mons = mounted_creature.get();
+        // the mech has an effective strength for other purposes, like hitting.
+        // but for lifting, its effective strength is even higher, due to its sturdy construction, leverage,
+        // and being built entirely for that purpose with hydraulics etc.
+        ret = mons->mech_str_addition() == 0 ? ret : ( mons->mech_str_addition() + 10 ) * 4_kilogram;
+    }
+    return ret;
+}
+
+units::mass Character::max_pickup_capacity() const
+{
+    return weight_capacity() * 4;
+}
+
+units::mass Character::get_weight() const
+{
+    units::mass ret = 0_gram;
+    units::mass wornWeight = worn.weight();
+
+    ret += bodyweight();       // The base weight of the player's body
+    ret += inv->weight();           // Weight of the stored inventory
+    ret += wornWeight;             // Weight of worn items
+    ret += weapon.weight();        // Weight of wielded item
+    ret += bionics_weight();       // Weight of installed bionics
+    return enchantment_cache->modify_value( enchant_vals::mod::TOTAL_WEIGHT, ret );
+}
+
+units::mass Character::bodyweight_with_bionic() const
+{
+    units::mass ret = 0_gram;
+
+    ret += bodyweight();       // The base weight of the player's body
+    ret += bionics_weight();       // Weight of installed bionics
+    return enchantment_cache->modify_value( enchant_vals::mod::TOTAL_WEIGHT, ret );
+}
+
+int Character::avg_encumb_of_limb_type( bp_type part_type ) const
+{
+    float limb_encumb = 0.0f;
+    int num_limbs = 0;
+    for( const bodypart_id &part : get_all_body_parts_of_type( part_type,
+            get_body_part_flags::primary_type ) ) {
+        limb_encumb += encumb( part );
+        num_limbs++;
+    }
+    if( num_limbs == 0 ) {
+        return 0;
+    }
+    limb_encumb /= num_limbs;
+    return std::round( limb_encumb );
+}
+
+int Character::encumb( const bodypart_id &bp ) const
+{
+    if( !has_part( bp, body_part_filter::equivalent ) ) {
+        debugmsg( "INFO: Tried to check encumbrance of a bodypart that does not exist." );
+        return 0;
+    }
+    return get_part_encumbrance( bp );
+}
+
+void Character::apply_mut_encumbrance( std::map<bodypart_id, encumbrance_data> &vals ) const
+{
+    const std::vector<trait_id> all_muts = get_functioning_mutations();
+    std::map<bodypart_str_id, float> total_enc;
+
+    // Lower penalty for bps covered only by XL or unrestricted armor
+    // Initialized on demand for performance reasons:
+    // (calculation is costly, most of players and npcs are don't have encumbering mutations)
+
+    for( const trait_id &mut : all_muts ) {
+        for( const std::pair<const bodypart_str_id, int> &enc : mut->encumbrance_always ) {
+            total_enc[enc.first] += enc.second;
+        }
+        for( const std::pair<const bodypart_str_id, int> &enc : mut->encumbrance_covered ) {
+            if( wearing_fitting_on( enc.first ) ) {
+                total_enc[enc.first] += enc.second;
+            }
+        }
+    }
+
+    for( const trait_id &mut : all_muts ) {
+        for( const std::pair<const bodypart_str_id, float> &enc : mut->encumbrance_multiplier_always ) {
+            if( total_enc[enc.first] > 0 ) {
+                total_enc[enc.first] *= enc.second;
+            }
+        }
+    }
+
+    for( const std::pair<const bodypart_str_id, float> &enc : total_enc ) {
+        vals[enc.first.id()].encumbrance += enc.second;
+    }
+}
+
+void Character::mut_cbm_encumb( std::map<bodypart_id, encumbrance_data> &vals ) const
+{
+    for( const bionic_id &bid : get_bionics() ) {
+        for( const std::pair<const bodypart_str_id, int> &element : bid->encumbrance ) {
+            vals[element.first.id()].encumbrance += element.second;
+        }
+    }
+
+    if( has_active_bionic( bio_shock_absorber ) ) {
+        for( std::pair<const bodypart_id, encumbrance_data> &val : vals ) {
+            val.second.encumbrance += 3; // Slight encumbrance to all parts except eyes
+        }
+        vals[body_part_eyes].encumbrance -= 3;
+    }
+
+    apply_mut_encumbrance( vals );
+}
+
+void Character::calc_bmi_encumb( std::map<bodypart_id, encumbrance_data> &vals ) const
+{
+    for( const std::pair<const bodypart_str_id, bodypart> &elem : get_body() ) {
+        int penalty = std::floor( elem.second.get_bmi_encumbrance_scalar() * std::max( 0.0f,
+            get_bmi_fat() - static_cast<float>( elem.second.get_bmi_encumbrance_threshold() ) ) );
+        if( !needs_food() ) {
+            penalty = 0;
+        }
+        vals[elem.first.id()].encumbrance += penalty;
+    }
+}
+
+
+/*
+ * Innate stats getters
+ */
+
+// get_stat() always gets total (current) value, NEVER just the base
+// get_stat_bonus() is always just the bonus amount
+int Character::get_str() const
+{
+    return std::min( character_max_str, std::max( 0, get_str_base() + get_str_bonus() ) );
+}
+int Character::get_dex() const
+{
+    return std::min( character_max_dex, std::max( 0, get_dex_base() + get_dex_bonus() ) );
+}
+int Character::get_per() const
+{
+    return std::min( character_max_per, std::max( 0, get_per_base() + get_per_bonus() ) );
+}
+int Character::get_int() const
+{
+    return std::min( character_max_int, std::max( 0, get_int_base() + get_int_bonus() ) );
+}
+
+int Character::get_str_base() const
+{
+    return std::min( character_max_str, str_max );
+}
+int Character::get_dex_base() const
+{
+    return std::min( character_max_dex, dex_max );
+}
+int Character::get_per_base() const
+{
+    return std::min( character_max_per, per_max );
+}
+int Character::get_int_base() const
+{
+    return std::min( character_max_int, int_max );
+}
+
+int Character::get_str_bonus() const
+{
+    return str_bonus;
+}
+int Character::get_dex_bonus() const
+{
+    return dex_bonus;
+}
+int Character::get_per_bonus() const
+{
+    return per_bonus;
+}
+int Character::get_int_bonus() const
+{
+    return int_bonus;
+}
+
+int Character::get_primary_stat_value( const scaling_stat stat ) const
+{
+    switch( stat ) {
+        case STAT_STR:
+            return get_str();
+        case STAT_DEX:
+            return get_dex();
+        case STAT_INT:
+            return get_int();
+        case STAT_PER:
+            return get_per();
+        default:
+            cata_fatal( "Invalid primary character stat" );
+    }
+}
+
+int Character::get_enchantment_speed_bonus() const
+{
+    return enchantment_speed_bonus;
+}
+
+int Character::get_speed() const
+{
+    if( has_flag( json_flag_STEADY ) ) {
+        return get_speed_base() + std::max( 0, get_speed_bonus() );
+    }
+    return Creature::get_speed();
+}
+
+int Character::get_arm_str() const
+{
+    return get_str() * get_modifier( character_modifier_limb_str_mod );
+}
+
+int Character::get_eff_per() const
+{
+    return ( Character::get_per() + int( Character::has_proficiency(
+            proficiency_prof_spotting ) ) *
+             Character::get_per_base() ) * get_limb_score( limb_score_vision ) ;
+}
+
+int Character::ranged_dex_mod() const
+{
+    ///\EFFECT_DEX <20 increases ranged penalty
+    return std::max( ( 20.0 - get_dex() ) * 0.35, 0.0 );
+}
+
+int Character::ranged_per_mod() const
+{
+    ///\EFFECT_PER <20 increases ranged aiming penalty.
+    return std::max( ( 20.0 - get_per() ) * 0.8, 0.0 );
+}
+
+/*
+ * Innate stats setters
+ */
+
+void Character::set_str_bonus( int nstr )
+{
+    str_bonus = nstr;
+}
+void Character::set_dex_bonus( int ndex )
+{
+    dex_bonus = ndex;
+}
+void Character::set_per_bonus( int nper )
+{
+    per_bonus = nper;
+}
+void Character::set_int_bonus( int nint )
+{
+    int_bonus = nint;
+}
+void Character::mod_str_bonus( int nstr )
+{
+    str_bonus += nstr;
+}
+void Character::mod_dex_bonus( int ndex )
+{
+    dex_bonus += ndex;
+}
+void Character::mod_per_bonus( int nper )
+{
+    per_bonus += nper;
+}
+void Character::mod_int_bonus( int nint )
+{
+    int_bonus += nint;
+}
+
+void Character::set_str_base( int nstr )
+{
+    str_max = std::min( std::max( 0, nstr ), character_max_str );
+}
+
+void Character::set_dex_base( int ndex )
+{
+    dex_max = std::min( std::max( 0, ndex ), character_max_dex );
+}
+
+void Character::set_per_base( int nper )
+{
+    per_max = std::min( std::max( 0, nper ), character_max_per );
+}
+
+void Character::set_int_base( int nint )
+{
+    int_max = std::min( std::max( 0, nint ), character_max_int );
+}
+
+namespace io
+{
+template<>
+std::string enum_to_string<character_stat>( character_stat data )
+{
+    switch( data ) {
+        // *INDENT-OFF*
+    case character_stat::STRENGTH:     return "STR";
+    case character_stat::DEXTERITY:    return "DEX";
+    case character_stat::INTELLIGENCE: return "INT";
+    case character_stat::PERCEPTION:   return "PER";
+
+        // *INDENT-ON*
+        case character_stat::DUMMY_STAT:
+            break;
+    }
+    cata_fatal( "Invalid character_stat" );
+}
+std::string enum_to_full_string( character_stat data )
+{
+    switch( data ) {
+        // *INDENT-OFF*
+    case character_stat::STRENGTH:     return "strength";
+    case character_stat::DEXTERITY:    return "dexterity";
+    case character_stat::INTELLIGENCE: return "intelligence";
+    case character_stat::PERCEPTION:   return "perception";
+
+        // *INDENT-ON*
+        case character_stat::DUMMY_STAT:
+            break;
+    }
+    cata_fatal( "Invalid character_stat" );
+}
+} // namespace io
+
+std::string Character::activity_level_str( float level ) const
+{
+    for( const std::pair<const float, std::string> &member : activity_levels_str_map ) {
+        if( level <= member.first ) {
+            return member.second;
+        }
+    }
+    return ( --activity_levels_str_map.end() )->second;
+}
+
+void Character::reset_bonuses()
+{
+    // Reset all bonuses to 0 and multipliers to 1.0
+    set_str_bonus( 0 );
+    set_dex_bonus( 0 );
+    set_per_bonus( 0 );
+    set_int_bonus( 0 );
+
+    Creature::reset_bonuses();
+}
+
+float Character::instantaneous_activity_level() const
+{
+    return activity_history.instantaneous_activity_level();
+}
+
+int Character::activity_level_index() const
+{
+    // Activity levels are 1, 2, 4, 6, 8, 10
+    // So we can easily cut them in half and round down for an index
+    return std::floor( instantaneous_activity_level() / 2 );
+}
+
+float Character::activity_level() const
+{
+    float max = maximum_exertion_level();
+    float attempted_level = activity_history.activity( in_sleep_state() );
+    return std::min( max, attempted_level );
+}
+
+float Character::get_dodge_base() const
+{
+    /** @EFFECT_DEX increases dodge base */
+    /** @EFFECT_DODGE increases dodge_base */
+    return get_dex() / 2.0f + get_skill_level( skill_dodge );
+}
+float Character::get_hit_base() const
+{
+    /** @EFFECT_DEX increases hit base, slightly */
+    return get_dex() / 4.0f;
+}
+
+void Character::set_activity_level( float new_level )
+{
+    if( new_level <= NO_EXERCISE && in_sleep_state() ) {
+        new_level = std::min( new_level, SLEEP_EXERCISE );
+    }
+
+    activity_history.log_activity( new_level );
+}
+
+void Character::reset_activity_level()
+{
+    activity_history.reset_activity_level();
+}
+
+std::string Character::activity_level_str() const
+{
+    return activity_history.activity_level_str();
+}
+
+std::string get_stat_name( character_stat Stat )
+{
+    switch( Stat ) {
+        // *INDENT-OFF*
+    case character_stat::STRENGTH:     return pgettext( "strength stat", "STR" );
+    case character_stat::DEXTERITY:    return pgettext( "dexterity stat", "DEX" );
+    case character_stat::INTELLIGENCE: return pgettext( "intelligence stat", "INT" );
+    case character_stat::PERCEPTION:   return pgettext( "perception stat", "PER" );
+        // *INDENT-ON*
+        default:
+            break;
+    }
+    return pgettext( "fake stat there's an error", "ERR" );
+}
+
+
+std::vector < speed_bonus_effect > Character::get_speed_bonus_effects() const
+{
+    return speed_bonus_effects;
+}
+
+void Character::mod_speed_bonus( int nspeed, const std::string &desc )
+{
+    if( nspeed != 0 ) {
+        speed_bonus_effect effect { desc, nspeed };
+        speed_bonus_effects.push_back( effect );
+        speed_bonus += nspeed;
+    }
+}
+
+void Character::recalc_speed_bonus()
+{
+    speed_bonus_effects.clear();
+    // Minus some for weight...
+    int carry_penalty = 0;
+    units::mass weight_cap = weight_capacity();
+    if( weight_cap < 1_milligram ) {
+        weight_cap = 1_milligram; //Prevent Clang warning about divide by zero
+    }
+    if( weight_carried() > weight_cap ) {
+        carry_penalty = 25 * ( weight_carried() - weight_cap ) / weight_cap;
+    }
+    mod_speed_bonus( -carry_penalty, _( "Weight Carried" ) );
+
+    mod_speed_bonus( -get_pain_penalty().speed, _( "Pain" ) );
+
+    if( get_thirst() > 40 ) {
+        mod_speed_bonus( thirst_speed_penalty( get_thirst() ), _( "Thirst" ) );
+    }
+    // when underweight, you get slower. cumulative with hunger
+    mod_speed_bonus( kcal_speed_penalty(), _( "Underweight" ) );
+
+    for( const auto &maps : *effects ) {
+        for( const auto &i : maps.second ) {
+            bool reduced = resists_effect( i.second );
+            //TODO try disp_short_desc() or disp_short_desc(true) if disp_name doesn't work well
+            mod_speed_bonus( i.second.get_mod( "SPEED", reduced ), i.second.disp_name() );
+        }
+    }
+
+    // add martial arts speed bonus
+    mod_speed_bonus( mabuff_speed_bonus(), _( "Martial Art" ) );
+
+    // Not sure why Sunlight Dependent is here, but OK
+    // Ectothermic/COLDBLOOD4 is intended to buff folks in the Summer
+    // Threshold-crossing has its charms ;-)
+    if( g != nullptr ) {
+        if( has_trait( trait_SUNLIGHT_DEPENDENT ) && !g->is_in_sunlight( pos_bub() ) ) {
+            //FIXME get trait name directly
+            mod_speed_bonus( -( g->light_level( posz() ) >= 12 ? 5 : 10 ), _( "Sunlight Dependent" ) );
+        }
+    }
+    const int prev_speed_bonus = get_speed_bonus();
+    const int speed_bonus_with_enchant = std::round( enchantment_cache->modify_value(
+            enchant_vals::mod::SPEED,
+            get_speed() ) - get_speed_base() );
+    enchantment_speed_bonus = speed_bonus_with_enchant - prev_speed_bonus;
+    mod_speed_bonus( enchantment_speed_bonus, _( "Bio/Mut/Etc Effects" ) );
+    // Speed cannot be less than 25% of base speed, so minimal speed bonus is -75% base speed.
+    const int min_speed_bonus = static_cast < int >( -0.75 * get_speed_base() );
+    if( get_speed_bonus() < min_speed_bonus ) {
+        mod_speed_bonus( min_speed_bonus - get_speed_bonus(), _( "Penalty Cap" ) );
+    }
+}

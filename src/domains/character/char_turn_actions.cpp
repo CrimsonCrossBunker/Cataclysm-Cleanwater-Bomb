@@ -1,0 +1,718 @@
+#define MP_ENABLED
+#include <activity_tracker.h>
+#include <body_part_set.h>
+#include <bodypart.h>
+#include <character_id.h>
+#include <compatibility.h>
+#include <craft_command.h>
+#include <creature.h>
+#include <damage.h>
+#include <flat_set.h>
+#include <global_vars.h>
+#include <grab.h>
+#include <item.h>
+#include <item_source.h>
+#include <kill_statistics.h>
+#include <lua_platform_state.h>
+#include <memory_fast.h>
+#include <pimpl.h>
+#include <player_activity.h>
+#include <pocket_type.h>
+#include <point.h>
+#include <ranged.h>
+#include <safe_reference.h>
+#include <sleep.h>
+#include <subbodypart.h>
+#include <tool_activity_target.h>
+#include <type_id.h>
+#include <visitable.h>
+#include <weighted_list.h>
+
+#include "character.h"
+#include "character_action_guard.h"
+#include "item_activation.h"
+#include "item_consumption.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+#include "addiction.h"
+#include "anatomy.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bonuses.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "clone_ptr.h"
+#include "color.h"
+#include "combat_training.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "display.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "inventory.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_reload.h"
+#include "item_repair.h"
+#include "item_stack.h"
+#include "itype.h"
+#include "iuse_actor.h"
+#include "lightmap.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "memorial_logger.h"
+#include "messages.h"
+#include "monster.h"
+#include "morale.h"
+#ifdef MP_ENABLED
+    #include "mp_client_conn.h"
+    #include "mp_gamestate.h"
+    #include "mp_inventory_activity.h"
+#endif
+#include "move_mode.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overlay_ordering.h"
+#include "overmap_types.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "profession.h"
+#include "proficiency.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "riding_config.h"
+#include "rng.h"
+#include "scent_map.h"
+#include "skill.h"
+#include "sounds.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "submap.h"  // IWYU pragma: keep
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "worldfactory.h"
+
+
+static const efftype_id effect_bleed( "bleed" );
+static const efftype_id effect_downed( "downed" );
+static const efftype_id effect_masked_scent( "masked_scent" );
+static const efftype_id effect_narcosis( "narcosis" );
+static const efftype_id effect_onfire( "onfire" );
+static const efftype_id effect_ridden( "ridden" );
+static const efftype_id effect_sleep( "sleep" );
+static const itype_id itype_foodperson_mask( "foodperson_mask" );
+static const itype_id itype_foodperson_mask_on( "foodperson_mask_on" );
+static const json_character_flag json_flag_PRED4( "PRED4" );
+static const limb_score_id limb_score_breathing( "breathing" );
+static const proficiency_id proficiency_prof_wound_care( "prof_wound_care" );
+static const skill_id skill_driving( "driving" );
+static const trait_id trait_GILLS( "GILLS" );
+static const trait_id trait_GILLS_CEPH( "GILLS_CEPH" );
+static const trait_id trait_NOMAD( "NOMAD" );
+static const trait_id trait_NOMAD2( "NOMAD2" );
+static const trait_id trait_NOMAD3( "NOMAD3" );
+static const trait_id trait_PACIFIST( "PACIFIST" );
+static const trait_id trait_PROF_FOODP( "PROF_FOODP" );
+static const trait_id trait_SAVANT( "SAVANT" );
+static const trait_id trait_SHOUT2( "SHOUT2" );
+static const trait_id trait_SHOUT3( "SHOUT3" );
+
+void Character::action_taken()
+{
+    nv_cached = false;
+}
+
+void Character::process_turn()
+{
+    map &here = get_map();
+    // Has to happen before reset_stats
+    clear_miss_reasons();
+    migrate_items_to_storage( false );
+
+    for( bionic &i : *my_bionics ) {
+        if( i.incapacitated_time > 0_turns ) {
+            i.incapacitated_time -= 1_turns;
+            if( i.incapacitated_time == 0_turns ) {
+                add_msg_if_player( m_bad, _( "Your %s bionic comes back online." ), i.info().name );
+            }
+        }
+    }
+
+    for( const trait_id &mut : get_functioning_mutations() ) {
+        mutation_reflex_trigger( mut );
+    }
+
+    //Creature::process_turn() cannot be used directly here because Character::speed has not yet been calculated
+    Creature::process_turn_no_moves();
+
+    // If we're actively handling something we can't just drop it on the ground
+    // in the middle of handling it
+    if( activity.targets.empty() && activity.do_drop_invalid_inventory() ) {
+        drop_invalid_inventory();
+    }
+    if( leak_level_dirty ) {
+        calculate_leak_level();
+    }
+    process_items( &here );
+    leak_items();
+    // Didn't just pick something up
+    last_item = itype_id::NULL_ID();
+
+    cache_visit_items_with( "is_relic", &item::is_relic, [this]( item_location & it ) {
+        it->process_relic( this, pos_bub() );
+    } );
+
+    suffer();
+    recalc_speed_bonus();
+    //
+    if( !has_effect( effect_ridden ) ) {
+        moves += get_speed();
+    }
+    // NPCs currently don't make any use of their scent, pointless to calculate it
+    // TODO: make use of NPC scent.
+    if( !is_npc() ) {
+        if( !has_effect( effect_masked_scent ) ) {
+            restore_scent();
+        }
+        const int mask_intensity = get_effect_int( effect_masked_scent );
+
+        // Set our scent towards the norm
+        int norm_scent = 500;
+        int temp_norm_scent = INT_MIN;
+        bool found_intensity = false;
+        for( const trait_id &mut : get_functioning_mutations() ) {
+            const std::optional<int> &scent_intensity = mut->scent_intensity;
+            if( scent_intensity ) {
+                found_intensity = true;
+                temp_norm_scent = std::max( temp_norm_scent, *scent_intensity );
+            }
+        }
+        if( found_intensity ) {
+            norm_scent = temp_norm_scent;
+        }
+
+        norm_scent = enchantment_cache->modify_value( enchant_vals::mod::SCENT_MASK, norm_scent );
+        //mask from scent altering items;
+        norm_scent += mask_intensity;
+
+        // Scent increases fast at first, and slows down as it approaches normal levels.
+        // Estimate it will take about norm_scent * 2 turns to go from 0 - norm_scent / 2
+        // Without smelly trait this is about 1.5 hrs. Slows down significantly after that.
+        if( scent < rng( 0, norm_scent ) ) {
+            scent++;
+        }
+
+        // Unusually high scent decreases steadily until it reaches normal levels.
+        if( scent > norm_scent ) {
+            scent--;
+        }
+    }
+
+    update_wounds( 1_turns );
+
+    // We can dodge again! Assuming we can actually move...
+    if( in_sleep_state() ) {
+        blocks_left = 0;
+        set_dodges_left( 0 );
+        set_free_dodges_left( 0 );
+    } else if( moves > 0 ) {
+        blocks_left = get_num_blocks();
+        set_dodges_left( get_num_dodges() );
+        set_free_dodges_left( get_num_free_dodges() );
+    }
+
+    // auto-learning. This is here because skill-increases happens all over the place:
+    // SkillLevel::readBook (has no connection to the skill or the player),
+    // player::read, player::practice, ...
+    // Check for spontaneous discovery of martial art styles
+    for( auto &style : autolearn_martialart_types() ) {
+        const matype_id &ma( style );
+
+        if( !martial_arts_data->has_martialart( ma ) && can_autolearn( ma ) ) {
+            martial_arts_data->add_martialart( ma );
+            add_msg_if_player( m_info, _( "You have learned a new style: %s!" ), ma.obj().name );
+        }
+    }
+
+    // Update time spent conscious in this overmap tile for the Nomad traits.
+    if( !is_npc() && ( has_trait( trait_NOMAD ) || has_trait( trait_NOMAD2 ) ||
+                       has_trait( trait_NOMAD3 ) ) &&
+        !has_effect( effect_sleep ) && !has_effect( effect_narcosis ) ) {
+        const tripoint_abs_omt ompos = pos_abs_omt();
+        const point_abs_omt pos = ompos.xy();
+        if( overmap_time.find( pos ) == overmap_time.end() ) {
+            overmap_time[pos] = 1_turns;
+        } else {
+            overmap_time[pos] += 1_turns;
+        }
+    }
+    // Decay time spent in other overmap tiles.
+    if( !is_npc() && calendar::once_every( 1_hours ) ) {
+        const tripoint_abs_omt ompos = pos_abs_omt();
+        const time_point now = calendar::turn;
+        time_duration decay_time = 0_days;
+        if( has_trait( trait_NOMAD ) ) {
+            decay_time = 7_days;
+        } else if( has_trait( trait_NOMAD2 ) ) {
+            decay_time = 14_days;
+        } else if( has_trait( trait_NOMAD3 ) ) {
+            decay_time = 28_days;
+        }
+        auto it = overmap_time.begin();
+        while( it != overmap_time.end() ) {
+            if( it->first == ompos.xy() ) {
+                ++it;
+                continue;
+            }
+            // Find the amount of time passed since the player touched any of the overmap tile's submaps.
+            const tripoint_abs_omt tpt( it->first, 0 );
+            const time_point last_touched = overmap_buffer.scent_at( tpt ).creation_time;
+            const time_duration since_visit = now - last_touched;
+            // If the player has spent little time in this overmap tile, let it decay after just an hour instead of the usual extended decay time.
+            const time_duration modified_decay_time = it->second > 5_minutes ? decay_time : 1_hours;
+            if( since_visit > modified_decay_time ) {
+                // Reduce the tracked time spent in this overmap tile.
+                const time_duration decay_amount = std::min( since_visit - modified_decay_time, 1_hours );
+                const time_duration updated_value = it->second - decay_amount;
+                if( updated_value <= 0_turns ) {
+                    // We can stop tracking this tile if there's no longer any time recorded there.
+                    it = overmap_time.erase( it );
+                    continue;
+                } else {
+                    it->second = updated_value;
+                }
+            }
+            ++it;
+        }
+    }
+    effect_on_conditions::process_effect_on_conditions( *this );
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::runtime_process_character_recurring( *this );
+#endif
+}
+
+bool Character::practice_combat( const skill_id &id, int amount, double training_level )
+{
+    const double multiplier = combat_training_multiplier( get_skill_level( id ), training_level );
+    return practice( id, roll_remainder( amount * multiplier ), MAX_SKILL );
+}
+
+bool Character::practice( const skill_id &id, int amount, int cap, bool suppress_warning,
+                          bool allow_multilevel )
+{
+    SkillLevel &level = get_skill_level_object( id );
+    const Skill &skill = id.obj();
+    if( !level.can_train() || in_sleep_state() ||
+        ( static_cast<int>( get_skill_level( id ) ) >= MAX_SKILL ) ) {
+        // Do not practice if: cannot train, asleep, or at effective skill cap
+        // Leaving as a skill method rather than global for possible future skill cap setting
+        return false;
+    }
+
+    // Your ability to "catch up" skill experience to knowledge is mostly a function of intelligence,
+    // but perception also plays a role, representing both memory/attentiveness and catching on to how
+    // the two apply to each other.
+    float catchup_modifier = 1.0f + ( 2.0f * get_int() + get_per() ) / 24.0f; // 2 for an average person
+    catchup_modifier = calculate_by_enchantment( catchup_modifier,
+        enchant_vals::mod::THEORETICAL_SKILL_CATCHUP_BONUS );
+    float knowledge_modifier = 1.0f + get_int() /
+                               40.0f; // 1.2 for an average person, always a bit higher than base amount
+
+    const auto highest_skill = [&]() {
+        std::pair<skill_id, int> result( skill_id::NULL_ID(), -1 );
+        for( const auto &pair : *_skills ) {
+            const SkillLevel &lobj = pair.second;
+            if( lobj.level() > result.second ) {
+                result = std::make_pair( pair.first, lobj.level() );
+            }
+        }
+        return result.first;
+    };
+
+    const bool isSavant = has_trait( trait_SAVANT );
+    const skill_id savantSkill = isSavant ? highest_skill() : skill_id::NULL_ID();
+
+    amount = adjust_for_focus( std::min( 1000, amount ) ) * 100.0f;
+
+    if( has_trait( trait_PACIFIST ) && skill.is_combat_skill() ) {
+        amount /= 3.0f;
+    }
+
+    catchup_modifier = enchantment_cache->modify_value( enchant_vals::mod::COMBAT_CATCHUP,
+        catchup_modifier );
+
+    if( isSavant && id != savantSkill ) {
+        amount *= 0.5f;
+    }
+
+    if( amount > 0 &&
+        static_cast<int>( get_skill_level( id ) ) > cap ) { //blunt grinding cap implementation for crafting
+        amount = 0;
+        if( !suppress_warning ) {
+            handle_skill_warning( id, false );
+        }
+    }
+    bool level_up = false;
+    // NOTE: Normally always training, this training toggle is just retained for tests
+    if( amount > 0 && level.isTraining() ) {
+        int old_practical_level = static_cast<int>( get_skill_level( id ) );
+        int old_theoretical_level = get_knowledge_level( id );
+        get_skill_level_object( id ).train( amount, catchup_modifier, knowledge_modifier,
+                                            allow_multilevel );
+        int new_practical_level = static_cast<int>( get_skill_level( id ) );
+        int new_theoretical_level = get_knowledge_level( id );
+        std::string skill_name = skill.name();
+        if( new_practical_level > old_practical_level ) {
+            get_event_bus().send<event_type::gains_skill_level>( getID(), id, new_practical_level );
+        }
+        if( is_avatar() && new_practical_level > old_practical_level ) {
+            add_msg( m_good, _( "Your practical skill in %s has increased to %d!" ), skill_name,
+                     new_practical_level );
+            level_up = true;
+        }
+        if( is_avatar() && new_theoretical_level > old_theoretical_level ) {
+            add_msg( m_good, _( "Your theoretical understanding of %s has increased to %d!" ), skill_name,
+                     new_theoretical_level );
+        }
+        if( is_avatar() && new_practical_level > cap ) {
+            //inform player immediately that the current recipe can't be used to train further
+            add_msg( m_info, _( "You feel that %s tasks of this level are becoming trivial." ),
+                     skill_name );
+        }
+
+        // Apex Predators don't think about much other than killing.
+        // They don't lose Focus when practicing combat skills.
+        const bool predator_training_combat = has_flag( json_flag_PRED4 ) && skill.is_combat_skill();
+        if( skill.training_consumes_focus() && !predator_training_combat ) {
+            // Base reduction on the larger of 1% of total, or practice amount.
+            // The latter kicks in when long actions like crafting
+            // apply many turns of gains at once.
+            double focus_drain = std::max( focus_pool / 100, amount );
+
+            // Low sensitivity speeds focus burnout by up to +50%,
+            // high sensitivity slows it down to -50%.
+            const int s = get_sensitive();
+            if( s < 50 ) {
+                focus_drain *= 1.0 + std::min( 0.5, ( 50 - s ) * 0.01 );
+            } else if( s > 200 ) {
+                focus_drain *= 1.0 - std::min( 0.5, ( s - 200 ) * 0.001 );
+            }
+
+            // The purpose of having this squared is that it makes focus drain dramatically slower
+            // as it approaches zero. As such, the square function would not be used if the drain is
+            // larger or equal to 1000 to avoid the runaway, and the original drain gets applied instead.
+            if( focus_drain >= 1000 ) {
+                focus_pool -= static_cast<int>( focus_drain );
+            } else {
+                focus_pool -= static_cast<int>( ( focus_drain * focus_drain ) / 1000 );
+            }
+        }
+        focus_pool = std::max( focus_pool, 0 );
+    }
+
+    get_skill_level_object( id ).practice();
+    return level_up;
+}
+
+
+int Character::get_shout_volume() const
+{
+    int base = 10;
+    int shout_multiplier = 2;
+    int shout_multiplier_latter = 1;
+    int str = get_str();
+
+    base = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE, base );
+    shout_multiplier = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
+        shout_multiplier );
+    shout_multiplier_latter = enchantment_cache->modify_value( enchant_vals::mod::SHOUT_NOISE_STR_MULT,
+        shout_multiplier_latter );
+
+    // You can't shout without your face
+    if( has_trait( trait_PROF_FOODP ) && !( is_wearing( itype_foodperson_mask ) ||
+                                            is_wearing( itype_foodperson_mask_on ) ) ) {
+        base = 0;
+        shout_multiplier = 0;
+        shout_multiplier_latter = 0;
+    }
+
+    // Masks and such dampen the sound
+    // Balanced around whisper for wearing bondage mask
+    // and noise ~= 10 (door smashing) for wearing dust mask for character with strength = 8
+    /** @EFFECT_STR increases shouting volume */
+    int noise = ( base + str > 8 ? 8 * shout_multiplier + ( str - 8 ) * shout_multiplier_latter : str *
+                  shout_multiplier ) * get_limb_score( limb_score_breathing );
+
+    // Minimum noise volume possible after all reductions.
+    // Volume 1 can't be heard even by player
+    constexpr int minimum_noise = 2;
+
+    if( noise <= base ) {
+        noise = std::max( minimum_noise, noise );
+    }
+
+    // Screaming underwater is not good for oxygen and harder to do overall
+    if( underwater ) {
+        noise = std::max( minimum_noise, noise / 2 );
+    }
+    return noise;
+}
+
+void Character::shout( std::string msg, bool order )
+{
+    int base = 10;
+    std::string shout;
+
+    // You can't shout without your face
+    if( has_trait( trait_PROF_FOODP ) && !( is_wearing( itype_foodperson_mask ) ||
+                                            is_wearing( itype_foodperson_mask_on ) ) ) {
+        add_msg_if_player( m_warning, _( "You try to shout, but you have no face!" ) );
+        return;
+    }
+
+    // Mutations make shouting louder, they also define the default message
+    if( has_trait( trait_SHOUT3 ) ) {
+        base = 20;
+        if( msg.empty() ) {
+            msg = is_avatar() ? _( "yourself let out a piercing howl!" ) : _( "a piercing howl!" );
+            shout = "howl";
+        }
+    } else if( has_trait( trait_SHOUT2 ) ) {
+        base = 15;
+        if( msg.empty() ) {
+            msg = is_avatar() ? _( "yourself scream loudly!" ) : _( "a loud scream!" );
+            shout = "scream";
+        }
+    }
+
+    if( msg.empty() ) {
+        msg = is_avatar() ? _( "yourself shout loudly!" ) : _( "a loud shout!" );
+        shout = "default";
+    }
+    int noise = get_shout_volume();
+
+    // Minimum noise volume possible after all reductions.
+    // Volume 1 can't be heard even by player
+    constexpr int minimum_noise = 2;
+
+    if( noise <= base ) {
+        msg = to_lower_case( msg );
+    }
+
+    // Screaming underwater is not good for oxygen and harder to do overall
+    if( underwater ) {
+        if( !has_trait( trait_GILLS ) && !has_trait( trait_GILLS_CEPH ) ) {
+            mod_stat( "oxygen", -noise );
+        }
+    }
+
+    // TODO: indistinct noise descriptions should be handled in the sounds code
+    if( noise <= minimum_noise ) {
+        add_msg_if_player( m_warning,
+                           _( "The sound of your voice is almost completely muffled!" ) );
+        msg = is_avatar() ? _( "your muffled shout" ) : _( "an indistinct voice" );
+    } else if( get_limb_score( limb_score_breathing ) < 0.5f ) {
+        // The shout's volume is 1/2 or lower of what it would be without the penalty
+        add_msg_if_player( m_warning, _( "The sound of your voice is significantly muffled!" ) );
+    }
+
+    sounds::sound( pos_bub(), noise, order ? sounds::sound_t::order : sounds::sound_t::alert, msg,
+                   false,
+                   "shout", shout );
+}
+
+void Character::signal_nemesis()
+{
+#ifdef MP_ENABLED
+    if( cata_mp::is_client_mode() ) {
+        return;
+    }
+#endif
+    const tripoint_abs_omt ompos = pos_abs_omt();
+    const tripoint_abs_sm smpos = project_to < coords::sm > ( ompos );
+    overmap_buffer.signal_nemesis( smpos, getID() );
+}
+
+
+void Character::pause()
+{
+    set_moves( 0 );
+    recoil = MAX_RECOIL;
+    map &here = get_map();
+
+    // effects of being partially/fully underwater
+    if( !in_vehicle && !here.has_flag_furn( "BRIDGE", pos_bub( ) ) ) {
+        if( underwater ) {
+            // TODO: gain "swimming" proficiency but not "athletics" skill
+            drench( 100, get_drenching_body_parts(), false );
+        } else if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, pos_bub() ) ) {
+            // TODO: gain "swimming" proficiency but not "athletics" skill
+            // Same as above, except no head/eyes/mouth
+            drench( 100, get_drenching_body_parts( false ), false );
+        } else if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos_bub() ) ) {
+            drench( 80, get_drenching_body_parts( false, false ),
+                    false );
+        }
+    }
+
+    // Try to put out clothing/hair fire
+    if( has_effect( effect_onfire ) ) {
+        time_duration total_removed = 0_turns;
+        time_duration total_left = 0_turns;
+        bool on_ground = is_prone();
+        for( const bodypart_id &bp : get_all_body_parts() ) {
+            effect &eff = get_effect( effect_onfire, bp );
+            if( eff.is_null() ) {
+                continue;
+            }
+
+            // TODO: Tools and skills
+            total_left += eff.get_duration();
+            // Being on the ground will smother the fire much faster because you can roll
+            const time_duration dur_removed = on_ground ? eff.get_duration() / 2 + 2_turns : 1_turns;
+            eff.mod_duration( -dur_removed );
+            total_removed += dur_removed;
+        }
+
+        // Don't drop on the ground when the ground is on fire
+        if( total_left > 1_minutes && !is_dangerous_fields( here.field_at( pos_bub() ) ) ) {
+            add_effect( effect_downed, 2_turns, false, 0, true );
+            add_msg_player_or_npc( m_warning,
+                                   _( "You roll on the ground, trying to smother the fire!" ),
+                                   _( "<npcname> rolls on the ground!" ) );
+        } else if( total_removed > 0_turns ) {
+            add_msg_player_or_npc( m_warning,
+                                   _( "You attempt to put out the fire on you!" ),
+                                   _( "<npcname> attempts to put out the fire on them!" ) );
+        }
+    }
+
+    // put pressure on bleeding wound, prioritizing most severe bleeding that you can compress
+    if( !controlling_vehicle && !is_armed() && has_effect( effect_bleed ) ) {
+        int max = 0;
+        bodypart_id bp_id = most_staunchable_bp( max );
+
+        // Don't warn about encumbrance if your arms are broken
+        int num_broken_arms = get_num_broken_body_parts_of_type( bp_type::arm );
+        if( num_broken_arms ) {
+            add_msg_player_or_npc( m_warning,
+                                   _( "Your broken limb significantly hampers your efforts to put pressure on a bleeding wound!" ),
+                                   _( "<npcname>'s broken limb significantly hampers their effort to put pressure on a bleeding wound!" ) );
+        } else if( max < 10 ) {
+            add_msg_player_or_npc( m_warning,
+                                   _( "Your hands are too encumbered to effectively put pressure on a bleeding wound!" ),
+                                   _( "<npcname>'s hands are too encumbered to effectively put pressure on a bleeding wound!" ) );
+        }
+
+        if( bp_id == bodypart_str_id::NULL_ID() ) {
+            // We're bleeding, but couldn't find any bp we can staunch
+            add_msg_player_or_npc( m_warning,
+                                   _( "Your bleeding is beyond staunching barehanded!  Bandaging it or using a tourniquet might help." ),
+                                   _( "<npcname>'s bleeding is beyond staunching barehanded!" ) );
+        } else {
+            // 5 - 20 sec per turn (with standard hands)
+            time_duration benefit = 5_turns + 1_turns * max;
+            effect &e = get_effect( effect_bleed, bp_id );
+            e.mod_duration( - benefit );
+            add_msg_player_or_npc( m_warning,
+                                   _( "You put pressure on the bleeding wound…" ),
+                                   _( "<npcname> puts pressure on the bleeding wound…" ) );
+            practice_proficiency( proficiency_prof_wound_care, 1_turns );
+        }
+    }
+    // on-pause effects for martial arts
+    martial_arts_data->ma_onpause_effects( *this );
+    magic->channel_magic( *this );
+
+    if( is_npc() ) {
+        // The stuff below doesn't apply to NPCs
+        // search_surroundings should eventually do, though
+        return;
+    }
+
+    if( in_vehicle && one_in( 8 ) ) {
+        VehicleList vehs = here.get_vehicles();
+        vehicle *veh = nullptr;
+        for( wrapped_vehicle &v : vehs ) {
+            veh = v.v;
+            if( veh && veh->is_moving() && veh->player_in_control( here, *this ) ) {
+                double exp_temp = 1 + veh->total_mass( here ) / 400.0_kilogram +
+                                  std::abs( veh->velocity / 3200.0 );
+                int experience = static_cast < int >( exp_temp );
+                if( exp_temp - experience > 0 && x_in_y( exp_temp - experience, 1.0 ) ) {
+                    experience++;
+                }
+                practice( skill_driving, experience );
+                break;
+            }
+        }
+    }
+
+    search_surroundings();
+    wait_effects();
+}

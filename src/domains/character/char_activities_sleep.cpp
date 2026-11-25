@@ -1,0 +1,740 @@
+#define MP_ENABLED
+#include <activity_tracker.h>
+#include <body_part_set.h>
+#include <bodypart.h>
+#include <character_id.h>
+#include <compatibility.h>
+#include <craft_command.h>
+#include <creature.h>
+#include <damage.h>
+#include <flat_set.h>
+#include <global_vars.h>
+#include <grab.h>
+#include <item.h>
+#include <item_source.h>
+#include <kill_statistics.h>
+#include <lua_platform_state.h>
+#include <memory_fast.h>
+#include <pimpl.h>
+#include <player_activity.h>
+#include <pocket_type.h>
+#include <point.h>
+#include <ranged.h>
+#include <safe_reference.h>
+#include <sleep.h>
+#include <subbodypart.h>
+#include <tool_activity_target.h>
+#include <type_id.h>
+#include <visitable.h>
+#include <weighted_list.h>
+
+#include "character.h"
+#include "character_action_guard.h"
+#include "item_activation.h"
+#include "item_consumption.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+#include "addiction.h"
+#include "anatomy.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bonuses.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "clone_ptr.h"
+#include "color.h"
+#include "combat_training.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "display.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "inventory.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_reload.h"
+#include "item_repair.h"
+#include "item_stack.h"
+#include "itype.h"
+#include "iuse_actor.h"
+#include "lightmap.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "memorial_logger.h"
+#include "messages.h"
+#include "monster.h"
+#include "morale.h"
+#ifdef MP_ENABLED
+    #include "mp_client_conn.h"
+    #include "mp_gamestate.h"
+    #include "mp_inventory_activity.h"
+#endif
+#include "move_mode.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overlay_ordering.h"
+#include "overmap_types.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "profession.h"
+#include "proficiency.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "riding_config.h"
+#include "rng.h"
+#include "scent_map.h"
+#include "skill.h"
+#include "sounds.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "submap.h"  // IWYU pragma: keep
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "worldfactory.h"
+
+
+static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
+static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
+static const activity_id ACT_FISH( "ACT_FISH" );
+static const activity_id ACT_GAME( "ACT_GAME" );
+static const activity_id ACT_HAND_CRANK( "ACT_HAND_CRANK" );
+static const activity_id ACT_HEATING( "ACT_HEATING" );
+static const activity_id ACT_MEDITATE( "ACT_MEDITATE" );
+static const activity_id ACT_MOVE_ITEMS( "ACT_MOVE_ITEMS" );
+static const activity_id ACT_OPERATION( "ACT_OPERATION" );
+static const activity_id ACT_READ( "ACT_READ" );
+static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
+static const activity_id ACT_SOCIALIZE( "ACT_SOCIALIZE" );
+static const activity_id ACT_STUDY_SPELL( "ACT_STUDY_SPELL" );
+static const activity_id ACT_TREE_COMMUNION( "ACT_TREE_COMMUNION" );
+static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
+static const activity_id ACT_VIBE( "ACT_VIBE" );
+static const activity_id ACT_WAIT( "ACT_WAIT" );
+static const activity_id ACT_WAIT_FOLLOWERS( "ACT_WAIT_FOLLOWERS" );
+static const activity_id ACT_WAIT_NPC( "ACT_WAIT_NPC" );
+static const activity_id ACT_WAIT_STAMINA( "ACT_WAIT_STAMINA" );
+static const addiction_id addiction_cannabis( "cannabis" );
+static const addiction_id addiction_sleeping_pill( "sleeping pill" );
+static const bionic_id bio_sleep_shutdown( "bio_sleep_shutdown" );
+static const bionic_id bio_soporific( "bio_soporific" );
+static const efftype_id effect_melatonin( "melatonin" );
+static const efftype_id effect_melatonin_sleep( "melatonin_sleep" );
+static const efftype_id effect_sleep( "sleep" );
+static const efftype_id effect_sleep_deprived( "sleep_deprived" );
+static const efftype_id effect_weed_high( "weed_high" );
+static const json_character_flag json_flag_CANNOT_CHANGE_TEMPERATURE( "CANNOT_CHANGE_TEMPERATURE" );
+static const json_character_flag json_flag_CANNOT_SLEEP( "CANNOT_SLEEP" );
+static const trait_id trait_DOWN( "DOWN" );
+static const trait_id trait_HIBERNATE( "HIBERNATE" );
+static const trait_id trait_INSOMNIA( "INSOMNIA" );
+
+void Character::cancel_stashed_activity()
+{
+    stashed_outbounds_activity = player_activity();
+    stashed_outbounds_backlog = player_activity();
+}
+
+player_activity Character::get_stashed_activity() const
+{
+    return stashed_outbounds_activity;
+}
+
+void Character::set_stashed_activity( const player_activity &act, const player_activity &act_back )
+{
+    stashed_outbounds_activity = act;
+    stashed_outbounds_backlog = act_back;
+}
+
+bool Character::has_stashed_activity() const
+{
+    return static_cast<bool>( stashed_outbounds_activity );
+}
+
+void Character::assign_stashed_activity()
+{
+    activity = stashed_outbounds_activity;
+    backlog.push_front( stashed_outbounds_backlog );
+    cancel_stashed_activity();
+}
+
+bool Character::check_outbounds_activity( const player_activity &act, bool check_only )
+{
+    map &here = get_map();
+    if( ( act.placement != tripoint_abs_ms() && act.placement != player_activity::invalid_place &&
+          !here.inbounds( here.get_bub( act.placement ) ) ) || ( !act.coords.empty() &&
+                  !here.inbounds( here.get_bub( act.coords.back() ) ) ) ) {
+        if( is_npc() && !check_only ) {
+            // stash activity for when reloaded.
+            stashed_outbounds_activity = act;
+            if( !backlog.empty() ) {
+                stashed_outbounds_backlog = backlog.front();
+            }
+            activity = player_activity();
+        }
+        add_msg_debug( debugmode::DF_CHARACTER,
+                       "npc %s at pos %s, activity target is not inbounds at %s therefore "
+                       "activity was stashed",
+                       disp_name(), pos_bub().to_string_writable(),
+                       act.placement.to_string_writable() );
+        return true;
+    }
+    return false;
+}
+
+void Character::set_destination_activity( const player_activity &new_destination_activity )
+{
+    destination_activity = new_destination_activity;
+}
+
+void Character::clear_destination_activity()
+{
+    destination_activity = player_activity();
+}
+
+player_activity Character::get_destination_activity() const
+{
+    return destination_activity;
+}
+
+const player_activity &Character::peek_destination_activity() const
+{
+    return destination_activity;
+}
+
+void Character::temp_equalizer( const bodypart_id &bp1, const bodypart_id &bp2 )
+{
+    if( has_flag( json_flag_CANNOT_CHANGE_TEMPERATURE ) ) {
+        return;
+    }
+    // Body heat is moved around.
+    // Shift in one direction only, will be shifted in the other direction separately.
+    const units::temperature_delta diff = ( get_part_temp_cur( bp2 ) - get_part_temp_cur( bp1 ) ) *
+                                          0.0001; // If bp1 is warmer, it will lose heat
+    mod_part_temp_cur( bp1, diff );
+}
+
+
+
+void Character::assign_activity( const activity_id &type, int moves, int index, int pos,
+                                 const std::string &name )
+{
+    // This is not a perfect safety net, but I don't know of another way to get all activity actors and what activity_ids might be associated with them.
+    for( const auto &actor_ptr : activity_actors::deserialize_functions ) {
+        // Liquid transfers and repair retain actorless activities for legacy callers and saves.
+        if( actor_ptr.first == type && type != ACT_FILL_LIQUID &&
+            type != ACT_REPAIR_ITEM ) {
+            debugmsg( "Tried to assign generic activity %s to activity that has an actor!", type.c_str() );
+            return;
+        }
+    }
+    assign_activity( player_activity( type, moves, index, pos, name ) );
+}
+
+void Character::assign_activity( const activity_actor &actor )
+{
+    player_activity act( actor );
+    if( act.is_multi_type() ) {
+        act.auto_resume = true;
+    }
+    assign_activity( act );
+}
+
+void Character::assign_activity( const player_activity &act )
+{
+    const character_action_guard lifetime( *this );
+    if( !lifetime ) {
+        return;
+    }
+    const bool authoritative = activity.execution() == activity_execution::authoritative ||
+                               act.execution() == activity_execution::authoritative;
+    bool resuming = false;
+    if( !backlog.empty() && backlog.front().can_resume_with( act, *this ) ) {
+        resuming = true;
+        add_msg_if_player( _( "You resume your task." ) );
+        activity = backlog.front();
+        backlog.pop_front();
+        const std::uint64_t identity = activity.identity_generation();
+        activity.set_resume_values( act, *this );
+        if( !lifetime || activity.identity_generation() != identity ) {
+            return;
+        }
+    } else {
+        if( activity ) {
+            backlog.push_front( activity );
+            if( backlog.size() > 100 ) {
+                debugmsg( "activity backlog exceeded 100, likely an infinite loop" );
+            }
+        }
+
+        activity = act;
+    }
+
+    if( authoritative && activity.execution() != activity_execution::presentation ) {
+        activity.set_execution( activity_execution::authoritative );
+    }
+    const std::uint64_t identity = activity.identity_generation();
+    activity.start_or_resume( *this, resuming );
+    if( !lifetime || activity.identity_generation() != identity ) {
+        return;
+    }
+
+#ifdef MP_ENABLED
+    if( is_avatar() && cata_mp::is_client_mode() && activity ) {
+        cata_mp::set_client_turn_activity( activity.id().str() );
+        cata_mp::client_send_activity_start( activity.id().str() );
+    }
+#endif
+
+    if( is_npc() && activity ) {
+        cancel_stashed_activity();
+        npc *guy = dynamic_cast < npc * >( this );
+        guy->set_attitude( NPCATT_ACTIVITY );
+        guy->set_mission( NPC_MISSION_ACTIVITY );
+        guy->current_activity_id = activity.id();
+    }
+}
+
+bool Character::has_activity( const activity_id &type ) const
+{
+    return activity.id() == type;
+}
+
+bool Character::has_activity( const std::vector < activity_id > &types ) const
+{
+    return std::find( types.begin(), types.end(), activity.id() ) != types.end();
+}
+
+void Character::cancel_activity()
+{
+    const character_action_guard lifetime( *this, true );
+    const std::uint64_t identity = activity.identity_generation();
+    activity.canceled( *this );
+    if( !lifetime || ( activity && activity.identity_generation() != identity ) ) {
+        return;
+    }
+    if( has_activity( ACT_MOVE_ITEMS ) && is_hauling() ) {
+        stop_hauling();
+    }
+    // Clear any backlog items that aren't auto-resume.
+    for( auto backlog_item = backlog.begin(); backlog_item != backlog.end(); ) {
+        if( backlog_item->auto_resume ) {
+            backlog_item++;
+        } else {
+            backlog_item = backlog.erase( backlog_item );
+        }
+    }
+
+    // act wait stamina interrupts an ongoing activity.
+    // and automatically puts auto_resume = true on it
+    // we don't want that to persist if there is another interruption.
+    // and player moves elsewhere.
+    if( has_activity( ACT_WAIT_STAMINA ) && !backlog.empty() &&
+        backlog.front().auto_resume ) {
+        backlog.front().auto_resume = false;
+    }
+    if( activity && activity.can_resume() ) {
+        activity.allow_distractions();
+        // Don't auto-resume after explicit cancellation.  The stamina
+        // "continue after a break" path uses assign_activity() (not
+        // cancel_activity) to push to backlog, so this is safe.
+        activity.auto_resume = false;
+        backlog.push_front( activity );
+    } else if( !backlog.empty() && backlog.front().auto_resume ) {
+        // Activity can't resume (can_resume=false) so no guard entry
+        // was pushed.  Clear auto_resume on the front backlog item to
+        // prevent resume_backlog_activity() from immediately restoring
+        // a parent multi-zone activity.
+        backlog.front().auto_resume = false;
+    }
+    sfx::end_activity_sounds(); // kill activity sounds when canceled
+    activity = player_activity();
+}
+
+void Character::resume_backlog_activity()
+{
+    if( !backlog.empty() && backlog.front().auto_resume ) {
+        activity = backlog.front();
+        if( !activity.is_multi_type() ) {
+            activity.auto_resume = false;
+        }
+        activity.allow_distractions();
+        backlog.pop_front();
+    }
+}
+
+void Character::process_activity()
+{
+    const character_action_guard lifetime( *this );
+    while( lifetime && get_moves() > 0 && activity ) {
+        activity.do_turn( *this );
+    }
+}
+
+void Character::fall_asleep()
+{
+    // Communicate to the player that he is using items on the floor
+    std::string item_name = is_snuggling();
+    if( item_name == "many" ) {
+        if( one_in( 15 ) ) {
+            add_msg_if_player( _( "You nestle into your pile of clothes for warmth." ) );
+        } else {
+            add_msg_if_player( _( "You use your pile of clothes for warmth." ) );
+        }
+    } else if( item_name != "nothing" ) {
+        if( one_in( 15 ) ) {
+            add_msg_if_player( _( "You snuggle your %s to keep warm." ), item_name );
+        } else {
+            add_msg_if_player( _( "You use your %s to keep warm." ), item_name );
+        }
+    }
+
+    get_comfort_at( pos_bub() ).add_sleep_msgs( *this );
+
+    if( has_bionic( bio_sleep_shutdown ) ) {
+        add_msg_if_player( _( "Sleep Mode activated.  Disabling sensory response." ) );
+    }
+    if( has_active_mutation( trait_HIBERNATE ) &&
+        get_kcal_percent() > 0.8f ) {
+        if( is_avatar() ) {
+            get_memorial().add( pgettext( "memorial_male", "Entered hibernation." ),
+                                pgettext( "memorial_female", "Entered hibernation." ) );
+        }
+        // some days worth of round-the-clock Snooze.  Cata seasons default to 91 days.
+        fall_asleep( 10_days );
+        // If you're not sleepinessd enough for 10 days, you won't sleep the whole thing.
+        // In practice, the sleepiness from filling the tank from (no msg) to Time For Bed
+        // will last about 8 days.
+    } else {
+        /* Fall asleep for a max of 12 hours by default. This time can be longer if we have
+        a mutation like Sleepy. We will automatically wake up when we're no longer tired,
+        so shorter naps are already handled. */
+        time_duration sleep_duration = 12_hours;
+        if( has_effect( effect_melatonin ) ) {
+            sleep_duration = 14_hours;  // Artificial sleep hormone boost allows you to sleep longer
+        }
+        fall_asleep( sleep_duration );
+    }
+}
+
+void Character::fall_asleep( const time_duration &duration )
+{
+    const character_action_guard lifetime( *this );
+    if( activity ) {
+        if( activity.id() == ACT_TRY_SLEEP ) {
+            activity.set_to_null();
+        } else {
+            cancel_activity();
+        }
+    }
+    if( !lifetime || activity ) {
+        return;
+    }
+    if( has_flag( json_flag_CANNOT_SLEEP ) ) {
+        add_msg_if_player( m_info, _( "You cannot sleep!" ) );
+        cancel_activity();
+    } else {
+        // Remember eligibility even if sleep debt falls below the threshold during the nap.
+        if( has_effect( effect_melatonin ) &&
+            ( get_sleep_deprivation() >= SLEEP_DEPRIVATION_HARMLESS ||
+              has_effect( effect_sleep_deprived ) ) ) {
+            add_effect( effect_melatonin_sleep, 30_minutes );
+        } else if( has_effect( effect_melatonin_sleep ) ) {
+            get_effect( effect_melatonin_sleep ).set_duration( 0_turns );
+        }
+        if( !lifetime ) {
+            return;
+        }
+        add_effect( effect_sleep, duration );
+        if( lifetime ) {
+            if( !has_effect( effect_sleep ) && has_effect( effect_melatonin_sleep ) ) {
+                get_effect( effect_melatonin_sleep ).set_duration( 0_turns );
+            }
+            get_event_bus().send < event_type::character_falls_asleep > ( getID(),
+                    to_seconds < int > ( duration ) );
+        }
+    }
+}
+
+std::map < bodypart_id, int > Character::bonus_item_warmth() const
+{
+    const int pocket_warmth = worn.pocket_warmth();
+    const int hood_warmth = worn.hood_warmth();
+    const int collar_warmth = worn.collar_warmth();
+
+    std::map < bodypart_id, int > ret;
+    for( const bodypart_id &bp : get_all_body_parts() ) {
+        ret.emplace( bp, 0 );
+
+        if( ( bp == body_part_hand_l || bp == body_part_hand_r ) && can_use_pockets() ) {
+            ret[bp] += pocket_warmth;
+        }
+
+        if( bp == body_part_head && can_use_hood() ) {
+            ret[bp] += hood_warmth;
+        }
+
+        if( bp == body_part_mouth && can_use_collar() ) {
+            ret[bp] += collar_warmth;
+        }
+    }
+
+    return ret;
+}
+
+bool Character::can_use_floor_warmth() const
+{
+    return in_sleep_state() ||
+           has_activity( ACT_WAIT ) ||
+           has_activity( ACT_WAIT_FOLLOWERS ) ||
+           has_activity( ACT_WAIT_NPC ) ||
+           has_activity( ACT_WAIT_STAMINA ) ||
+           has_activity( ACT_AUTODRIVE ) ||
+           has_activity( ACT_READ ) ||
+           has_activity( ACT_SOCIALIZE ) ||
+           has_activity( ACT_MEDITATE ) ||
+           has_activity( ACT_FISH ) ||
+           has_activity( ACT_GAME ) ||
+           has_activity( ACT_HAND_CRANK ) ||
+           has_activity( ACT_HEATING ) ||
+           has_activity( ACT_VIBE ) ||
+           has_activity( ACT_TRY_SLEEP ) ||
+           has_activity( ACT_OPERATION ) ||
+           has_activity( ACT_TREE_COMMUNION ) ||
+           has_activity( ACT_STUDY_SPELL );
+}
+
+units::temperature_delta Character::floor_bedding_warmth( const tripoint_bub_ms &pos )
+{
+    map &here = get_map();
+    const trap &trap_at_pos = here.tr_at( pos );
+    const ter_id &ter_at_pos = here.ter( pos );
+    const furn_id &furn_at_pos = here.furn( pos );
+
+    const optional_vpart_position vp = here.veh_at( pos );
+    const std::optional < vpart_reference > boardable = vp.part_with_feature( "BOARDABLE", true );
+    // Search the floor for bedding
+    if( furn_at_pos != furn_str_id::NULL_ID() ) {
+        return furn_at_pos.obj().floor_bedding_warmth;
+    } else if( !trap_at_pos.is_null() ) {
+        return trap_at_pos.floor_bedding_warmth;
+    } else if( boardable ) {
+        return boardable->info().floor_bedding_warmth;
+    } else {
+        return ter_at_pos.obj().floor_bedding_warmth - 4_C_delta;
+    }
+}
+
+units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &pos )
+{
+    units::temperature_delta item_warmth = 0_C_delta;
+
+    const auto warm = [&item_warmth]( const auto & stack ) {
+        for( const item &elem : stack ) {
+            if( !elem.is_armor() ) {
+                continue;
+            }
+            // Items that are big enough and covers the torso are used to keep warm.
+            // Smaller items don't do as good a job
+            if( elem.volume() > 250_ml &&
+                ( elem.covers( body_part_torso ) || elem.covers( body_part_leg_l ) ||
+                  elem.covers( body_part_leg_r ) ) ) {
+                item_warmth += 0.12_C_delta * elem.get_warmth() * ( elem.volume() / 2500_ml );
+            }
+        }
+    };
+
+    map &here = get_map();
+
+    if( const optional_vpart_position veh_here = here.veh_at( pos ) ) {
+        if( const std::optional < vpart_reference > ovp = veh_here.cargo() ) {
+            warm( ovp->items() );
+        }
+    } else {
+        warm( here.i_at( pos ) );
+    }
+    return item_warmth;
+}
+
+units::temperature_delta Character::floor_warmth( const tripoint_bub_ms &pos ) const
+{
+    const units::temperature_delta item_warmth = floor_item_warmth( pos );
+    units::temperature_delta bedding_warmth = floor_bedding_warmth( pos );
+
+    // If the PC has fur, etc, that will apply too
+    const units::temperature_delta floor_mut_warmth = enchantment_cache->modify_value(
+            enchant_vals::mod::BODYTEMP_SLEEP, units::from_kelvin_delta( 0.0f ) );
+    // DOWN does not provide floor insulation, though.
+    // Better-than-light fur or being in one's shell does.
+    if( ( !has_trait( trait_DOWN ) ) && ( floor_mut_warmth >= 2_C_delta ) ) {
+        bedding_warmth = std::max( 0_C_delta, bedding_warmth );
+    }
+    return item_warmth + bedding_warmth + floor_mut_warmth;
+}
+
+units::temperature_delta Character::bodytemp_modifier_traits( bool overheated ) const
+{
+    units::temperature_delta mod = 0_C_delta;
+    for( const trait_id &iter : get_functioning_mutations() ) {
+        mod += overheated ? iter->bodytemp_min : iter->bodytemp_max;
+    }
+    return mod;
+}
+
+bool Character::in_sleep_state() const
+{
+    return Creature::in_sleep_state() || activity.id() == ACT_TRY_SLEEP;
+}
+
+bool Character::can_sleep()
+{
+
+    if( has_flag( json_flag_CANNOT_SLEEP ) ) {
+        // Sleep ain't happening
+        return false;
+    }
+
+    // Since there's a bit of randomness to falling asleep, we want to
+    // prevent exploiting this if can_sleep() gets called over and over.
+    // Only actually check if we can fall asleep no more frequently than
+    // every 30 minutes.  We're assuming that if we return true, we'll
+    // immediately be falling asleep after that.
+    //
+    // Also if player debug menu'd time backwards this breaks, just do the
+    // check anyway, this will reset the timer if 'dur' is negative.
+    const time_point now = calendar::turn;
+    const time_duration dur = now - last_sleep_check;
+    if( dur >= 0_turns && dur < 30_minutes ) {
+        return false;
+    }
+    last_sleep_check = now;
+
+    int sleepy = get_comfort_at( pos_bub() ).comfort;
+    if( has_addiction( addiction_sleeping_pill ) ) {
+        sleepy -= 4;
+    }
+    if( addiction_level( addiction_cannabis ) > 5 && !has_effect( effect_weed_high ) ) {
+        sleepy -= 1;
+    }
+    sleepy = enchantment_cache->modify_value( enchant_vals::mod::SLEEPY, sleepy );
+    int sleepiness_for_sleep = get_sleepiness();
+    if( has_effect( effect_melatonin ) &&
+        ( get_sleep_deprivation() >= SLEEP_DEPRIVATION_HARMLESS ||
+          has_effect( effect_sleep_deprived ) ) ) {
+        sleepiness_for_sleep = std::max( sleepiness_for_sleep, sleepiness_levels::TIRED + 1 );
+    }
+    if( sleepiness_for_sleep < sleepiness_levels::TIRED + 1 ) {
+        sleepy -= int( ( sleepiness_levels::TIRED + 1 - sleepiness_for_sleep ) / 4 );
+    } else {
+        sleepy += int( ( sleepiness_for_sleep - sleepiness_levels::TIRED + 1 ) / 16 );
+    }
+    const int current_stim = get_stim();
+    if( current_stim > 0 || !has_trait( trait_INSOMNIA ) ) {
+        sleepy -= 2 * current_stim;
+    } else {
+        // Make it harder for insomniac to get around the trait
+        sleepy -= current_stim;
+    }
+
+    sleepy += rng( -8, 8 );
+    bool result = sleepy > 0;
+
+    if( has_active_bionic( bio_soporific ) ) {
+        if( bio_soporific_powered_at_last_sleep_check && !has_power() ) {
+            add_msg_if_player( m_bad, _( "Your soporific inducer runs out of power!" ) );
+        } else if( !bio_soporific_powered_at_last_sleep_check && has_power() ) {
+            add_msg_if_player( m_good, _( "Your soporific inducer starts back up." ) );
+        }
+        bio_soporific_powered_at_last_sleep_check = has_power();
+    }
+
+    return result;
+}
+
+const comfort_data &Character::get_comfort_data_for( const tripoint_bub_ms &p ) const
+{
+    const comfort_data *worst = nullptr;
+    for( const trait_id trait : get_functioning_mutations() ) {
+        for( const comfort_data &data : trait->comfort ) {
+            if( data.are_conditions_true( *this, p ) ) {
+                if( worst == nullptr || worst->base_comfort > data.base_comfort ) {
+                    worst = &data;
+                }
+                break;
+            }
+        }
+    }
+    return worst == nullptr ? comfort_data::human() : *worst;
+}
+
+const comfort_data::response &Character::get_comfort_at( const tripoint_bub_ms &p )
+{
+    if( comfort_cache.last_time == calendar::turn && comfort_cache.last_position == p ) {
+        return comfort_cache;
+    }
+    return comfort_cache = get_comfort_data_for( p ).get_comfort_at( p );
+}

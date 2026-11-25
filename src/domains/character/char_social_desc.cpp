@@ -1,0 +1,586 @@
+#define MP_ENABLED
+#include <activity_tracker.h>
+#include <body_part_set.h>
+#include <bodypart.h>
+#include <character_id.h>
+#include <compatibility.h>
+#include <craft_command.h>
+#include <creature.h>
+#include <damage.h>
+#include <flat_set.h>
+#include <global_vars.h>
+#include <grab.h>
+#include <item.h>
+#include <item_source.h>
+#include <kill_statistics.h>
+#include <lua_platform_state.h>
+#include <memory_fast.h>
+#include <pimpl.h>
+#include <player_activity.h>
+#include <pocket_type.h>
+#include <point.h>
+#include <ranged.h>
+#include <safe_reference.h>
+#include <sleep.h>
+#include <subbodypart.h>
+#include <tool_activity_target.h>
+#include <type_id.h>
+#include <visitable.h>
+#include <weighted_list.h>
+
+#include "character.h"
+#include "character_action_guard.h"
+#include "item_activation.h"
+#include "item_consumption.h"
+
+#include <algorithm>
+#include <array>
+#include <climits>
+#include <cmath>
+#include <cstddef>
+#include <cstdlib>
+#include <functional>
+#include <iterator>
+#include <memory>
+#include <numeric>
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "action.h"
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+#include "addiction.h"
+#include "anatomy.h"
+#include "avatar.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bonuses.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_utility.h"
+#include "catacharset.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "city.h"
+#include "clone_ptr.h"
+#include "color.h"
+#include "combat_training.h"
+#include "coordinates.h"
+#include "craft_reservation.h"
+#include "creature_tracker.h"
+#include "current_map.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "display.h"
+#include "effect.h"
+#include "effect_on_condition.h"
+#include "effect_source.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "faction.h"
+#include "fault.h"
+#include "field.h"
+#include "field_type.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "inventory.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_reload.h"
+#include "item_repair.h"
+#include "item_stack.h"
+#include "itype.h"
+#include "iuse_actor.h"
+#include "lightmap.h"
+#include "line.h"
+#include "lua_platform_hooks.h"
+#include "lua_platform_runtime.h"
+#include "magic.h"
+#include "magic_enchantment.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_scale_constants.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "martialarts.h"
+#include "math_defines.h"
+#include "math_parser_diag_value.h"
+#include "memorial_logger.h"
+#include "messages.h"
+#include "monster.h"
+#include "morale.h"
+#ifdef MP_ENABLED
+    #include "mp_client_conn.h"
+    #include "mp_gamestate.h"
+    #include "mp_inventory_activity.h"
+#endif
+#include "move_mode.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "npc.h"
+#include "omdata.h"
+#include "options.h"
+#include "output.h"
+#include "overlay_ordering.h"
+#include "overmap_types.h"
+#include "overmapbuffer.h"
+#include "pathfinding.h"
+#include "profession.h"
+#include "proficiency.h"
+#include "recipe_dictionary.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "riding_config.h"
+#include "rng.h"
+#include "scent_map.h"
+#include "skill.h"
+#include "sounds.h"
+#include "stomach.h"
+#include "string_formatter.h"
+#include "submap.h"  // IWYU pragma: keep
+#include "temp_crafting_inventory.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "veh_type.h"
+#include "vehicle.h"
+#include "vehicle_selector.h"
+#include "viewer.h"
+#include "vitamin.h"
+#include "vpart_position.h"
+#include "weather.h"
+#include "worldfactory.h"
+
+
+std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() const
+{
+    std::vector<std::pair<std::string, std::string>> rval;
+    std::multimap<int, std::pair<std::string, std::string>> mutation_sorting;
+    int order;
+    std::string overlay_id;
+    std::string variant;
+    // first get effects
+    if( show_creature_overlay_icons ) {
+        for( const auto &eff_pr : *effects ) {
+            rval.emplace_back( "effect_" + eff_pr.first.str(), "" );
+        }
+    }
+
+    // then get mutations
+    for( const auto &mut : cached_mutations ) {
+        if( mut.second.corrupted > 0 || !mut.second.show_sprite ) {
+            continue;
+        }
+        overlay_id = ( mut.second.powered ? "active_" : "" ) + mut.first.str();
+        if( mut.second.variant != nullptr ) {
+            variant = mut.second.variant->id;
+        }
+        order = get_overlay_order_of_mutation( overlay_id );
+        mutation_sorting.emplace( order, std::pair<std::string, std::string> { overlay_id, variant } );
+    }
+
+    // then get bionics
+    for( const bionic &bio : *my_bionics ) {
+        if( !bio.show_sprite ) {
+            continue;
+        }
+        overlay_id = ( bio.powered ? "active_" : "" ) + bio.id.str();
+        order = get_overlay_order_of_mutation( overlay_id );
+        mutation_sorting.emplace( order, std::pair<std::string, std::string> { overlay_id, "" } );
+    }
+
+    for( auto &mutorder : mutation_sorting ) {
+        rval.emplace_back( "mutation_" + mutorder.second.first, mutorder.second.second );
+    }
+
+    // next clothing
+    worn.get_overlay_ids( rval );
+
+    // last weapon
+    // TODO: might there be clothing that covers the weapon?
+    if( is_armed() ) {
+        const std::string variant = weapon.has_itype_variant() ? weapon.itype_variant().id : "";
+        rval.emplace_back( "wielded_" + weapon.typeId().str(), variant );
+    }
+
+    if( !is_walking() && show_creature_overlay_icons ) {
+        rval.emplace_back( move_mode.str(), "" );
+    }
+
+    return rval;
+}
+
+std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids_when_override_look()
+const
+{
+    std::vector<std::pair<std::string, std::string>> rval;
+    if( !show_creature_overlay_icons ) {
+        return rval;
+    }
+    // first get effects
+    for( const auto &eff_pr : *effects ) {
+        rval.emplace_back( "effect_" + eff_pr.first.str(), "" );
+    }
+    // then move_move sign
+    if( !is_walking() ) {
+        rval.emplace_back( move_mode.str(), "" );
+    }
+    return rval;
+}
+
+
+
+const profession *Character::get_profession() const
+{
+    return prof;
+}
+
+std::set<const profession *> Character::get_hobbies() const
+{
+    return hobbies;
+}
+
+
+
+std::vector<std::string> Character::extended_description() const
+{
+    std::vector<std::string> tmp;
+    std::string name_str = colorize( get_name(), basic_symbol_color() );
+    if( is_avatar() ) {
+        // <bad>This is me, <player_name>.</bad>
+        tmp.emplace_back( string_format( _( "This is you - %s." ), name_str ) );
+    } else {
+        tmp.emplace_back( string_format( _( "This is %s." ), name_str ) );
+    }
+
+    tmp.emplace_back( "--" );
+
+    const std::vector<bodypart_id> &bps = get_all_body_parts( get_body_part_flags::only_main );
+    // Find length of bp names, to align
+    // accumulate looks weird here, any better function?
+    int longest = std::accumulate( bps.begin(), bps.end(), 0,
+    []( int m, bodypart_id bp ) {
+        return std::max( m, utf8_width( body_part_name_as_heading( bp, 1 ) ) );
+    } );
+
+    // This is a stripped-down version of the body_window function
+    // This should be extracted into a separate function later on
+    for( const bodypart_id &bp : bps ) {
+        const std::string &bp_heading = body_part_name_as_heading( bp, 1 );
+
+        const nc_color state_col = display::limb_color( *this, bp, true, true, true );
+        nc_color name_color = state_col;
+        std::pair<std::string, nc_color> hp_bar = get_hp_bar( get_part_hp_cur( bp ), get_part_hp_max( bp ),
+            false );
+        std::pair<std::string, nc_color> hp_numbers =
+        { " " + std::to_string( get_part_hp_cur( bp ) ) + "/" + std::to_string( get_part_hp_max( bp ) ), c_white };
+
+        std::string bp_stat = colorize( left_justify( bp_heading, longest ), name_color );
+        if( debug_mode ) {
+            bp_stat += colorize( hp_numbers.first, hp_numbers.second );
+        } else {
+            // Trailing bars. UGLY!
+            // TODO: Integrate into get_hp_bar somehow
+            bp_stat += colorize( hp_bar.first, hp_bar.second );
+            bp_stat += colorize( std::string( 5 - utf8_width( hp_bar.first ), '.' ), c_white );
+        }
+        tmp.emplace_back( bp_stat );
+    }
+
+    tmp.emplace_back( "--" );
+    std::string wielding;
+    if( weapon.is_null() ) {
+        wielding = _( "Nothing" );
+    } else {
+        wielding = weapon.tname();
+    }
+
+    tmp.emplace_back( string_format( _( "Wielding: %s" ), colorize( wielding, c_red ) ) );
+    std::string wearing = _( "Wearing:" ) + std::string( " " );
+
+    const std::list<item_location> visible_worn_items = get_visible_worn_items();
+    std::string worn_string = enumerate_as_string( visible_worn_items.begin(), visible_worn_items.end(),
+    []( const item_location & it ) {
+        return it.get_item()->tname();
+    } );
+    wearing += !worn_string.empty() ? worn_string : _( "Nothing" );
+    tmp.emplace_back( wearing );
+
+    int visibility_cap = get_player_character().get_mutation_visibility_cap( this );
+    const std::string trait_str = visible_mutations( visibility_cap );
+    if( !trait_str.empty() ) {
+        tmp.emplace_back( string_format( _( "Traits: %s" ), trait_str ) );
+    }
+
+    std::vector<std::string> ret;
+    ret.reserve( tmp.size() );
+    for( const std::string &s : tmp ) {
+        ret.emplace_back( replace_colors( s ) );
+    }
+
+    return ret;
+}
+
+social_modifiers Character::get_mutation_bionic_social_mods() const
+{
+    social_modifiers mods;
+    for( const trait_id &mut : get_functioning_mutations() ) {
+        mods += mut->social_mods;
+    }
+    for( const bionic &bio : *my_bionics ) {
+        mods += bio.info().social_mods;
+    }
+    return mods;
+}
+
+
+
+faction_id Character::get_faction_id() const
+{
+    const faction *fac = get_faction();
+    return fac == nullptr ? faction_id() : fac->id;
+}
+
+void Character::set_fac_id( const std::string &my_fac_id )
+{
+    fac_id = faction_id( my_fac_id );
+}
+
+
+
+bool Character::is_visible_in_range( const Creature &critter, const int range ) const
+{
+    const map &here = get_map();
+
+    return sees( here, critter ) && rl_dist( pos_abs(), critter.pos_abs() ) <= range;
+}
+
+std::vector < Creature * > Character::get_visible_creatures( const int range ) const
+{
+    const map &here = get_map();
+    const tripoint_abs_ms origin = here.get_abs( here.observer_position( *this ) );
+
+    return g->get_creatures_if( [this, range, &here, origin]( const Creature & critter ) -> bool {
+        return this != &critter && origin != critter.pos_abs() &&
+                rl_dist( origin, critter.pos_abs() ) <= range && sees( here, critter );
+    } );
+}
+
+std::vector < vehicle * > Character::get_visible_vehicles( const int range ) const
+{
+    const map &here = get_map();
+    const tripoint_abs_ms origin = here.get_abs( here.observer_position( *this ) );
+
+    return g->get_vehicles_if( [this, range, &here, origin]( const vehicle & veh ) -> bool {
+        return rl_dist( origin, veh.pos_abs() ) <= range && sees( here, veh.pos_bub( here ) );
+    } );
+}
+
+std::vector < Creature * > Character::get_targetable_creatures( const int range, bool melee ) const
+{
+    map &here = get_map();
+    const tripoint_abs_ms origin = here.get_abs( here.observer_position( *this ) );
+    return g->get_creatures_if( [this, range, melee, &here,
+    origin]( const Creature & critter ) -> bool {
+        //the call to map.sees is to make sure that even if we can see it through walls
+        //via a mutation or cbm we only attack targets with a line of sight
+        bool can_see = ( ( sees( here, critter ) || sees_with_specials( critter ) ) && !here.find_clear_path( here.get_bub( origin ), critter.pos_bub( here ), true ).empty( ) );
+        if( can_see && melee )  //handles the case where we can see something with glass in the way for melee attacks
+        {
+            std::vector < tripoint_bub_ms > path = here.find_clear_path( here.get_bub( origin ),
+                critter.pos_bub( here ) );
+            for( const tripoint_bub_ms &point : path ) {
+                if( here.impassable( point ) &&
+                    !( weapon.has_flag( flag_SPEAR ) && // Fences etc. Spears can stab through those
+                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE,
+                                      point ) ) ) { //this mirrors melee.cpp function reach_attack
+                    can_see = false;
+                    break;
+                }
+            }
+        }
+        bool in_range = std::round( rl_dist_exact( origin, critter.pos_abs() ) ) <= range;
+        if( melee && !can_reach_attack( critter ) )
+        {
+            in_range = false;
+        }
+        bool valid_target = this != &critter && origin != critter.pos_abs() &&
+#ifdef MP_ENABLED
+                            attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
+                            !( critter.as_npc() && cata_mp::is_partner_npc( critter.as_npc()->getID() ) );
+#else
+                            attitude_to( critter ) != Creature::Attitude::FRIENDLY;
+#endif
+        return valid_target && in_range && can_see;
+    } );
+}
+
+int Character::get_mutation_visibility_cap( const Character *observed ) const
+{
+    // as of now, visibility of mutations is between 0 and 10
+    // 10 perception and 10 distance would see all mutations - cap 0
+    // 10 perception and 30 distance - cap 5, some mutations visible
+    // 3 perception and 3 distance would see all mutations - cap 0
+    // 3 perception and 15 distance - cap 5, some mutations visible
+    // 3 perception and 20 distance would be barely able to discern huge antlers on a person - cap 10
+    const int dist = rl_dist( pos_bub(), observed->pos_bub() );
+    int visibility_cap;
+    if( get_per() <= 1 ) {
+        visibility_cap = INT_MAX;
+    } else {
+        visibility_cap = std::round( dist * dist / 20.0 / ( get_per() - 1 ) );
+    }
+    return visibility_cap;
+}
+
+std::vector < Creature * > Character::get_hostile_creatures( int range ) const
+{
+    const map &here = get_map();
+
+    return g->get_creatures_if( [this, range, &here]( const Creature & critter ) -> bool {
+        // Fixes circular distance range for ranged attacks
+        float dist_to_creature = std::round( rl_dist_exact( pos_abs(), critter.pos_abs() ) );
+        return this != &critter && pos_abs() != critter.pos_abs() &&
+                dist_to_creature <= range && critter.attitude_to( *this ) == Creature::Attitude::HOSTILE
+                && sees( here, critter );
+    } );
+}
+
+
+
+std::vector < std::string > Character::short_description_parts() const
+{
+    std::vector < std::string > result;
+
+    if( is_armed() ) {
+        result.push_back( _( "Wielding: " ) + weapon.tname() );
+    }
+    const std::list < item_location > visible_worn_items = get_visible_worn_items();
+    const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
+        visible_worn_items.end(),
+    []( const item_location & it ) {
+        return it.get_item()->tname();
+    } );
+    if( !worn_str.empty() ) {
+        result.push_back( _( "Wearing: " ) + worn_str );
+    }
+    const int visibility_cap = 0; // no cap
+    const std::string trait_str = visible_mutations( visibility_cap );
+    if( !trait_str.empty() ) {
+        result.push_back( _( "Traits: " ) + trait_str );
+    }
+    return result;
+}
+
+std::string Character::short_description() const
+{
+    return string_join( short_description_parts(), ";   " );
+}
+
+
+
+Creature::Attitude Character::attitude_to( const Creature &other ) const
+{
+    const monster *m = dynamic_cast < const monster * >( &other );
+    if( m != nullptr ) {
+        if( m->friendly != 0 ) {
+            return Attitude::FRIENDLY;
+        }
+        switch( m->attitude( const_cast < Character * >( this ) ) ) {
+            // player probably does not want to harm them, but doesn't care much at all.
+            case MATT_FOLLOW:
+            case MATT_FPASSIVE:
+            case MATT_IGNORE:
+            case MATT_FLEE:
+                return Attitude::NEUTRAL;
+            // player does not want to harm those.
+            case MATT_FRIEND:
+                return Attitude::FRIENDLY;
+            case MATT_ATTACK:
+                return Attitude::HOSTILE;
+            case MATT_NULL:
+            case NUM_MONSTER_ATTITUDES:
+                break;
+        }
+
+        return Attitude::NEUTRAL;
+    }
+
+    const npc *p = dynamic_cast < const npc * >( &other );
+    if( p != nullptr ) {
+        if( p->is_enemy() ) {
+            return Attitude::HOSTILE;
+        } else if( p->is_player_ally() ) {
+            return Attitude::FRIENDLY;
+        } else {
+            return Attitude::NEUTRAL;
+        }
+    } else if( &other == this ) {
+        return Attitude::FRIENDLY;
+    }
+
+    return Attitude::NEUTRAL;
+}
+
+npc_attitude Character::get_attitude() const
+{
+    return NPCATT_NULL;
+}
+
+
+
+bool Character::add_faction_warning( const faction_id &id ) const
+{
+    const auto it = warning_record.find( id );
+    if( it != warning_record.end() ) {
+        it->second.first += 1;
+        if( it->second.second - calendar::turn > 5_minutes ) {
+            it->second.first -= 1;
+        }
+        it->second.second = calendar::turn;
+        if( it->second.first > 3 ) {
+            return true;
+        }
+    } else {
+        warning_record[id] = std::make_pair( 1, calendar::turn );
+    }
+    faction *fac = g->faction_manager_ptr->get( id );
+    if( fac != nullptr && is_avatar() && !fac->lone_wolf_faction ) {
+        fac->likes_u -= 1;
+        fac->respects_u -= 1;
+        fac->trusts_u -= 1;
+    }
+    return false;
+}
+
+int Character::current_warnings_fac( const faction_id &id )
+{
+    const auto it = warning_record.find( id );
+    if( it != warning_record.end() ) {
+        if( it->second.second - calendar::turn > 5_minutes ) {
+            it->second.first = std::max( 0,
+                                         it->second.first - 1 );
+        }
+        return it->second.first;
+    }
+    return 0;
+}
+
+bool Character::beyond_final_warning( const faction_id &id )
+{
+    const auto it = warning_record.find( id );
+    if( it != warning_record.end() ) {
+        if( it->second.second - calendar::turn > 5_minutes ) {
+            it->second.first = std::max( 0,
+                                         it->second.first - 1 );
+        }
+        return it->second.first > 3;
+    }
+    return false;
+}

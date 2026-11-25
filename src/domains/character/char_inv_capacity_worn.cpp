@@ -1,0 +1,598 @@
+#include <algorithm>
+#include <climits>
+#include <cstddef>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <ostream>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "activity_actor_definitions.h"
+#include "activity_handlers.h"
+#include "bionics.h"
+#include "body_part_set.h"
+#include "bodypart.h"
+#include "cached_options.h"
+#include "calendar.h"
+#include "cata_scope_helpers.h"
+#include "catacharset.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "item_source.h"
+#include "item_move.h"
+#include "craft_reservation.h"
+#include "crafting.h"
+#include "character_attire.h"
+#include "character_martial_arts.h"
+#include "color.h"
+#include "coordinates.h"
+#include "debug.h"
+#include "effect.h"
+#include "enums.h"
+#include "event.h"
+#include "event_bus.h"
+#include "flag.h"
+#include "game.h"
+#include "game_constants.h"
+#include "gun_mode.h"
+#include "handle_liquid.h"
+#include "inventory.h"
+#include "item.h"
+#include "item_disposition.h"
+#include "item_uid.h"
+#include "item_contents.h"
+#include "item_location.h"
+#include "item_pocket.h"
+#include "item_stack.h"
+#include "item_tname.h"
+#include "item_unload.h"
+#include "json.h"
+#include "itype.h"
+#include "iuse.h"
+#include "iuse_actor.h"
+#include "line.h"
+#include "map.h"
+#include "map_iterator.h"
+#include "map_selector.h"
+#include "mapdata.h"
+#include "messages.h"
+#include "monster.h"
+#include "morale.h"
+#include "mtype.h"
+#include "mutation.h"
+#include "overmapbuffer.h"
+#include "pickup.h"
+#include "pimpl.h"
+#include "pocket_type.h"
+#include "profession.h"
+#include "requirements.h"
+#include "ret_val.h"
+#include "rng.h"
+#include "string_formatter.h"
+#include "subbodypart.h"
+#include "translation.h"
+#include "translations.h"
+#include "trap.h"
+#include "type_id.h"
+#include "units.h"
+#include "value_ptr.h"
+#include "vehicle.h"
+#include "visitable.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+
+
+static const itype_id itype_pickaxe( "pickaxe" );
+static const itype_id itype_shovel( "shovel" );
+static const json_character_flag json_flag_ALARMCLOCK( "ALARMCLOCK" );
+static const json_character_flag json_flag_WATCH( "WATCH" );
+static const trait_id trait_BURROW( "BURROW" );
+static const trait_id trait_BURROWLARGE( "BURROWLARGE" );
+
+bool Character::has_alarm_clock() const
+{
+    map &here = get_map();
+    if( cache_has_item_with_flag( flag_ALARMCLOCK, true ) ) {
+        return true;
+    }
+    const optional_vpart_position &vp = here.veh_at( pos_bub() );
+    return ( vp && !empty( vp->vehicle().get_avail_parts( "ALARMCLOCK" ) ) ) ||
+           has_flag( json_flag_ALARMCLOCK );
+}
+
+bool Character::has_watch() const
+{
+    map &here = get_map();
+    if( cache_has_item_with_flag( flag_WATCH, true ) ) {
+        return true;
+    }
+    const optional_vpart_position &vp = here.veh_at( pos_bub() );
+    return ( vp && !empty( vp->vehicle().get_avail_parts( "WATCH" ) ) ) ||
+           has_flag( json_flag_WATCH );
+}
+
+bool Character::can_stash( const item &it, bool ignore_pkt_settings )
+{
+    return best_pocket( it, nullptr, ignore_pkt_settings ).second != nullptr;
+}
+
+bool Character::can_stash( const item &it, int &copies_remaining, bool ignore_pkt_settings )
+{
+    bool stashed_any = false;
+
+    for( item_location loc : top_items_loc() ) {
+        if( loc->can_contain( it, copies_remaining, false, false, ignore_pkt_settings ).success() ) {
+            stashed_any = true;
+        }
+        if( copies_remaining <= 0 ) {
+            return stashed_any;
+        }
+    }
+    return stashed_any;
+}
+
+bool Character::can_stash_partial( const item &it, int &copies_remaining, bool ignore_pkt_settings )
+{
+    item copy = it;
+    if( it.count_by_charges() ) {
+        copy.charges = 1;
+    }
+
+    return can_stash( copy, copies_remaining, ignore_pkt_settings );
+}
+
+bool Character::can_stash_partial( const item &it, bool ignore_pkt_settings )
+{
+    item copy = it;
+    if( it.count_by_charges() ) {
+        copy.charges = 1;
+    }
+
+    return can_stash( copy, ignore_pkt_settings );
+}
+
+void Character::flag_encumbrance()
+{
+    check_encumbrance = true;
+}
+
+void Character::check_item_encumbrance_flag()
+{
+    if( worn.check_item_encumbrance_flag( check_encumbrance ) ) {
+        calc_encumbrance();
+    }
+}
+
+bool Character::natural_attack_restricted_on( const bodypart_id &bp ) const
+{
+    return worn.natural_attack_restricted_on( bp );
+}
+
+bool Character::natural_attack_restricted_on( const sub_bodypart_id &bp ) const
+{
+    return worn.natural_attack_restricted_on( bp );
+}
+
+std::vector<const item *> Character::get_pseudo_items() const
+{
+    if( !pseudo_items_valid ) {
+        pseudo_items.clear();
+
+        for( const bionic &bio : *my_bionics ) {
+            std::vector<const item *> pseudos = bio.get_available_pseudo_items();
+            for( const item *pseudo : pseudos ) {
+                pseudo_items.push_back( pseudo );
+            }
+        }
+
+        pseudo_items_valid = true;
+    }
+    return pseudo_items;
+}
+
+std::vector<item> Character::crafting_pseudo_items() const
+{
+    const std::vector<const item *> pseudo_items = get_pseudo_items();
+    std::vector<item> ret;
+    ret.reserve( pseudo_items.size() + 2 );
+    for( const item *pseudo : pseudo_items ) {
+        ret.push_back( *pseudo );
+    }
+    if( has_trait( trait_BURROW ) || has_trait( trait_BURROWLARGE ) ) {
+        ret.emplace_back( itype_pickaxe, calendar::turn );
+        ret.emplace_back( itype_shovel, calendar::turn );
+    }
+    return ret;
+}
+
+std::vector<intrinsic_quality_source> Character::intrinsic_quality_sources(
+    const quality_id &qual, int level ) const
+{
+    std::vector<intrinsic_quality_source> ret;
+
+    for( const bionic &bio : *my_bionics ) {
+        int index = 0;
+        // What the bionic actually exposes, which is what a crafting inventory would hold.
+        // The weapon has its own arm below, where the direct route reaches it whether or
+        // not the bionic is on.
+        for( const item *pseudo : bio.get_available_pseudo_items( false ) ) {
+            // Crafter-aware, or a charged quality resolves through the avatar.
+            const int supplied = provider_quality_level( *pseudo, qual, this,
+                false );
+            if( supplied >= level ) {
+                intrinsic_quality_source src;
+                src.owner = intrinsic_quality_source::owner_kind::bionic;
+                src.bio_uid = bio.get_uid();
+                src.slot = intrinsic_quality_source::slot_kind::pseudo;
+                src.slot_index = index;
+                src.level = supplied;
+                ret.push_back( src );
+            }
+            ++index;
+        }
+        const item weapon = bio.get_weapon();
+        if( !weapon.is_null() ) {
+            const int supplied = provider_quality_level( weapon, qual, this,
+                false );
+            if( supplied >= level ) {
+                intrinsic_quality_source src;
+                src.owner = intrinsic_quality_source::owner_kind::bionic;
+                src.bio_uid = bio.get_uid();
+                src.slot = intrinsic_quality_source::slot_kind::bionic_weapon;
+                src.level = supplied;
+                ret.push_back( src );
+            }
+        }
+    }
+
+    if( has_trait( trait_BURROW ) || has_trait( trait_BURROWLARGE ) ) {
+        int index = 0;
+        for( const itype_id &dig : {
+                 itype_pickaxe, itype_shovel
+             } ) {
+            const int supplied = provider_quality_level(
+                                     item( dig, calendar::turn ), qual, this, false );
+            if( supplied >= level ) {
+                intrinsic_quality_source src;
+                src.owner = intrinsic_quality_source::owner_kind::mutation;
+                // One logical pair however many digging traits are present, matching the
+                // single pair crafting_pseudo_items exposes; with both traits the
+                // attribution is deliberately the first one.
+                src.mut = has_trait( trait_BURROW ) ? trait_BURROW : trait_BURROWLARGE;
+                src.slot = intrinsic_quality_source::slot_kind::trait_item;
+                src.slot_index = index;
+                src.level = supplied;
+                ret.push_back( src );
+            }
+            ++index;
+        }
+    }
+
+    for( const trait_id &mut : get_functioning_mutations() ) {
+        const auto &q = mut->provided_qualities.find( qual );
+        if( q != mut->provided_qualities.end() && q->second >= level ) {
+            intrinsic_quality_source src;
+            src.owner = intrinsic_quality_source::owner_kind::mutation;
+            src.mut = mut;
+            src.slot = intrinsic_quality_source::slot_kind::itemless;
+            src.level = q->second;
+            ret.push_back( src );
+        }
+    }
+
+    for( const bodypart_id &bp : get_all_body_parts() ) {
+        for( const bp_qualities_provided &bp_q : bp->qualities ) {
+            if( bp_q.quality == qual && bp_q.level >= level &&
+                float( get_part_hp_cur( bp ) ) / float( get_part_hp_max( bp ) ) >=
+                bp_q.disable_percent ) {
+                intrinsic_quality_source src;
+                src.owner = intrinsic_quality_source::owner_kind::body_part;
+                src.bp = bp.id();
+                src.slot = intrinsic_quality_source::slot_kind::itemless;
+                src.level = bp_q.level;
+                ret.push_back( src );
+            }
+        }
+    }
+
+    return ret;
+}
+
+std::list<item> Character::remove_worn_items_with( const std::function<bool( item & )> &filter )
+{
+    invalidate_inventory_validity_cache();
+    invalidate_leak_level_cache();
+    return worn.remove_worn_items_with( filter, *this );
+}
+
+void Character::clear_worn()
+{
+    worn.worn.clear();
+    inv_search_caches.clear();
+}
+
+std::list<item *> Character::get_dependent_worn_items( const item &it )
+{
+    std::list<item *> dependent;
+
+    if( is_worn( it ) ) {
+        worn.add_dependent_item( dependent, it );
+    }
+
+    return dependent;
+}
+
+void Character::remove_mission_items( int mission_id )
+{
+    if( mission_id == -1 ) {
+        return;
+    }
+    remove_items_with( has_mission_item_filter { mission_id } );
+}
+
+units::mass Character::weight_carried() const
+{
+    if( cached_weight_carried ) {
+        return *cached_weight_carried;
+    }
+    cached_weight_carried = weight_carried_with_tweaks( item_tweaks() );
+    return *cached_weight_carried;
+}
+
+void Character::invalidate_weight_carried_cache()
+{
+    cached_weight_carried = std::nullopt;
+}
+
+units::mass Character::weight_carried_with_tweaks( const std::vector<std::pair<item_location, int>>
+        &locations ) const
+{
+    std::map<const item *, int> dropping;
+    for( const std::pair<item_location, int> &location_pair : locations ) {
+        dropping.emplace( location_pair.first.get_item(), location_pair.second );
+    }
+    return weight_carried_with_tweaks( item_tweaks( { dropping } ) );
+}
+
+units::mass Character::weight_carried_with_tweaks( const item_tweaks &tweaks ) const
+{
+    const std::map<const item *, int> empty;
+    const std::map<const item *, int> &without = tweaks.without_items ? *tweaks.without_items :
+        empty;
+
+    // Worn items
+    units::mass ret = worn.weight_carried_with_tweaks( without );
+
+    // Wielded item
+    units::mass weaponweight = 0_gram;
+    if( !without.count( &weapon ) ) {
+        weaponweight += weapon.weight();
+        for( const item *i : weapon.all_items_ptr( pocket_type::CONTAINER ) ) {
+            if( i->count_by_charges() ) {
+                weaponweight -= get_selected_stack_weight( i, without );
+            } else if( without.count( i ) ) {
+                weaponweight -= i->weight();
+            }
+        }
+    } else if( weapon.count_by_charges() ) {
+        weaponweight += weapon.weight() - get_selected_stack_weight( &weapon, without );
+    }
+
+    // Exclude wielded item if using lifting tool
+    if( ( weaponweight + ret <= weight_capacity() ) || ( g->new_game ||
+            best_nearby_lifting_assist() < weaponweight ) ) {
+        ret += weaponweight;
+        using_lifting_assist = false;
+    } else {
+        using_lifting_assist = true;
+    }
+
+    return ret;
+}
+
+bool Character::can_pickVolume( const item &it, bool, const item *avoid,
+                                const bool ignore_pkt_settings ) const
+{
+    if( ( avoid == nullptr || &weapon != avoid ) &&
+        weapon.can_contain( it, false, false, ignore_pkt_settings ).success() ) {
+        return true;
+    }
+    if( worn.can_pickVolume( it, ignore_pkt_settings ) ) {
+        return true;
+    }
+    return false;
+}
+
+bool Character::can_pickVolume_partial( const item &it, bool, const item *avoid,
+                                        const bool ignore_pkt_settings, const bool ignore_non_container_pocket ) const
+{
+    item copy = it;
+    if( it.count_by_charges() ) {
+        copy.charges = 1;
+    }
+
+    if( ( avoid == nullptr || &weapon != avoid ) &&
+        weapon.can_contain( copy, false, false, ignore_pkt_settings, ignore_non_container_pocket
+                          ).success() ) {
+        return true;
+    }
+
+    return worn.can_pickVolume( copy, ignore_pkt_settings, ignore_non_container_pocket );
+}
+
+bool Character::can_pickWeight( const item &it, bool safe ) const
+{
+    if( !safe ) {
+        return ( weight_carried() + it.weight() <= max_pickup_capacity() );
+    } else {
+        return ( weight_carried() + it.weight() <= weight_capacity() );
+    }
+}
+
+bool Character::can_pickWeight_partial( const item &it, bool safe ) const
+{
+    item copy = it;
+    if( it.count_by_charges() ) {
+        copy.charges = 1;
+    }
+
+    return can_pickWeight( copy, safe );
+}
+
+bool Character::has_worn_module_with_flag( const flag_id &f )
+{
+    std::vector<item_location> flag_items = cache_get_items_with( f );
+    bool has_flag = std::any_of( flag_items.begin(), flag_items.end(),
+    [this]( item_location & i ) {
+        return is_worn_module( *i );
+    } );
+    return has_flag;
+}
+
+void Character::calc_encumbrance()
+{
+    calc_encumbrance( item() );
+}
+
+void Character::calc_encumbrance( const item &new_item )
+{
+    std::map<bodypart_id, encumbrance_data> enc;
+    worn.item_encumb( enc, new_item, *this );
+    mut_cbm_encumb( enc );
+    calc_bmi_encumb( enc );
+
+    for( const std::pair<const bodypart_id, encumbrance_data> &elem : enc ) {
+        set_part_encumbrance_data( elem.first, elem.second );
+    }
+
+}
+
+void layer_details::reset()
+{
+    *this = layer_details();
+}
+
+// The stacking penalty applies by doubling the encumbrance of
+// each item except the highest encumbrance one.
+// So we add them together and then subtract out the highest.
+int layer_details::layer( const int encumbrance, bool conflicts )
+{
+    /*
+     * We should only get to this point with an encumbrance value of 0
+     * if the item is 'semitangible'. A normal item has a minimum of
+     * 2 encumbrance for layer penalty purposes.
+     * ( even if normally its encumbrance is 0 )
+     */
+    if( encumbrance == 0 ) {
+        return total; // skip over the other logic because this item doesn't count
+    }
+
+    // if this layer has conflicting pieces then add that information
+    if( conflicts ) {
+        is_conflicting = true;
+    }
+
+    pieces.push_back( encumbrance );
+
+    int current = total;
+    if( encumbrance > max ) {
+        total += max;   // *now* the old max is counted, just ignore the new max
+        max = encumbrance;
+    } else {
+        total += encumbrance;
+    }
+    return total - current;
+}
+
+body_part_set Character::exclusive_flag_coverage( const flag_id &flag ) const
+{
+    body_part_set ret;
+    ret.fill( get_all_body_parts() );
+    return worn.exclusive_flag_coverage( ret, flag );
+}
+
+bool Character::has_mission_item( int mission_id ) const
+{
+    return mission_id != -1 && has_item_with( has_mission_item_filter{ mission_id } );
+}
+
+bool Character::covered_with_flag( const flag_id &f, const body_part_set &parts ) const
+{
+    if( parts.none() ) {
+        return true;
+    }
+
+    return worn.covered_with_flag( f, parts );
+}
+
+bool Character::is_waterproof( const body_part_set &parts ) const
+{
+    return covered_with_flag( flag_WATERPROOF, parts );
+}
+
+units::volume Character::free_space( const std::function<bool( const item_pocket & )>
+                                     &include_pocket,
+                                     const std::function<bool( const item_pocket & )> &check_pocket_tree ) const
+{
+    units::volume expansion =
+        0_ml; // discarded, currently don't care if the character's held item would need to get bigger
+    return weapon.get_remaining_volume_recursive( include_pocket, check_pocket_tree, expansion )
+           + worn.remaining_volume_recursive( include_pocket, check_pocket_tree );
+}
+
+units::mass Character::free_weight_capacity() const
+{
+    units::mass weight_capacity = 0_gram;
+    weight_capacity += weapon.get_remaining_weight_capacity();
+    weight_capacity += worn.free_weight_capacity();
+    return weight_capacity;
+}
+
+units::volume Character::volume_capacity( const std::function<bool( const item_pocket & )>
+        &include_pocket ) const
+{
+    units::volume volume_capacity = 0_ml;
+    volume_capacity += weapon.get_volume_capacity( include_pocket );
+    volume_capacity += worn.volume_capacity( include_pocket );
+    return volume_capacity;
+}
+
+units::volume Character::volume_capacity_recursive(
+    const std::function<bool( const item_pocket & )> &include_pocket,
+    const std::function<bool( const item_pocket & )> &check_pocket_tree ) const
+{
+    units::volume volume_capacity = 0_ml;
+    // discard, currently don't care if inventory has to grow in overall volume
+    units::volume expansion = 0_ml;
+    volume_capacity += weapon.get_volume_capacity_recursive( include_pocket,
+        check_pocket_tree,
+        expansion
+                                                           );
+    for( const item &it : worn.worn ) {
+        volume_capacity += it.get_volume_capacity_recursive( include_pocket,
+            check_pocket_tree,
+            expansion
+                                                           );
+    }
+    return volume_capacity;
+}
+
+units::volume Character::volume_carried() const
+{
+    units::volume volume = 0_ml;
+    volume += weapon.volume();
+    for( const item &it : worn.worn ) {
+        volume += it.volume();
+    }
+    return volume;
+}
