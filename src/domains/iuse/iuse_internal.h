@@ -57,6 +57,8 @@ std::string colorized_feature_description_at( const tripoint_bub_ms &center_poin
         const units::volume &min_visible_volume );
 std::string colorized_item_name( const item &item );
 std::string colorized_item_description( const item &item );
+item get_top_item_at_point( const tripoint_bub_ms &point,
+                            const units::volume &min_visible_volume );
 std::string effects_description_for_creature( Creature *creature, std::string &pose,
         const std::string &pronoun_gender );
 object_names_collection enumerate_objects_around_point( const tripoint_bub_ms &point,

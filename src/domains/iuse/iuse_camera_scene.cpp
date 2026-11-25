@@ -186,6 +186,17 @@ static const efftype_id effect_stunned( "stunned" );
 static const efftype_id effect_tied( "tied" );
 static const efftype_id effect_webbed( "webbed" );
 
+static const ter_str_id ter_t_grave( "t_grave" );
+static const ter_str_id ter_t_grave_new( "t_grave_new" );
+static const ter_str_id ter_t_pit( "t_pit" );
+static const ter_str_id ter_t_pit_corpsed( "t_pit_corpsed" );
+static const ter_str_id ter_t_pit_covered( "t_pit_covered" );
+static const ter_str_id ter_t_pit_glass( "t_pit_glass" );
+static const ter_str_id ter_t_pit_shallow( "t_pit_shallow" );
+static const ter_str_id ter_t_pit_spiked( "t_pit_spiked" );
+static const ter_str_id ter_t_pit_spiked_covered( "t_pit_spiked_covered" );
+static const ter_str_id ter_t_utility_light( "t_utility_light" );
+
 namespace ccb::internal::iuse_split
 {
 static const std::vector<std::string> camera_ter_whitelist_flags = {
@@ -248,8 +259,8 @@ std::string colorized_item_description( const item &item )
     return item.info( dummy, &query, 1 );
 }
 
-static item get_top_item_at_point( const tripoint_bub_ms &point,
-                                   const units::volume &min_visible_volume )
+item get_top_item_at_point( const tripoint_bub_ms &point,
+                            const units::volume &min_visible_volume )
 {
     map_stack items = get_map().i_at( point );
     // iterate from topmost item down to ground
