@@ -11,12 +11,11 @@
 
 static const std::string vehicle_part_service_status = "vehicle_part_service_status";
 
-npc *pick_follower();
-
 using ccb::internal::dialogue_split::execute_vehicle_part_install_service;
 using ccb::internal::dialogue_split::execute_vehicle_part_remove_service;
 using ccb::internal::dialogue_split::execute_vehicle_part_repair_service;
 using ccb::internal::dialogue_split::marked_vehicle_part_repair_target;
+using ccb::internal::dialogue_split::pick_follower_npc;
 using ccb::internal::dialogue_split::vehicle_part_install_candidate;
 using ccb::internal::dialogue_split::vehicle_part_repair_is_selectable;
 

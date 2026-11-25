@@ -26,8 +26,10 @@ using ccb::internal::dialogue_split::choose_vehicle_part_direction_prompt;
 using ccb::internal::dialogue_split::choose_vehicle_part_source_prompt;
 using ccb::internal::dialogue_split::choose_vehicle_part_variant_prompt;
 using ccb::internal::dialogue_split::confirm_yn_or_headless_funcs;
+using ccb::internal::dialogue_split::marked_vehicle_part_repair_target;
 using ccb::internal::dialogue_split::notify_or_popup_funcs;
 using ccb::internal::dialogue_split::vehicle_part_install_candidate;
+using ccb::internal::dialogue_split::vehicle_part_repair_is_selectable;
 
 static void clear_vehicle_full_repair_quote( npc &p )
 {
@@ -473,8 +475,8 @@ void execute_vehicle_part_repair_service( map &here, npc &p, avatar &player_char
         p.set_value( vehicle_part_service_status, "payment_cancelled" );
         return;
     }
-    const bool order_valid = marked_vehicle_part_repair_target( here ) == veh &&
-                             vehicle_service_state_snapshot( veh ) == vehicle_snapshot &&
+    const bool order_valid = marked_vehicle_part_repair_target( here ) == &veh &&
+                             talk_function::vehicle_service_state_snapshot( veh ) == vehicle_snapshot &&
                              part_index < veh.part_count() &&
                              vehicle_part_repair_is_selectable( veh.part( part_index ) ) &&
                              vehicle_part_repair_service_cost( veh.part( part_index ),
@@ -544,8 +546,8 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
         p.set_value( vehicle_part_service_status, "payment_cancelled" );
         return;
     }
-    const bool order_valid = marked_vehicle_part_repair_target( here ) == veh &&
-                             vehicle_service_state_snapshot( veh ) == vehicle_snapshot &&
+    const bool order_valid = marked_vehicle_part_repair_target( here ) == &veh &&
+                             talk_function::vehicle_service_state_snapshot( veh ) == vehicle_snapshot &&
                              part_index < veh.part_count() &&
                              !veh_interact::service_removal_denial( veh, part_index ) &&
                              vehicle_service_output_is_valid( here, p, *output );
@@ -691,10 +693,10 @@ void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_cha
         return candidate.location && candidate.location->typeId() == part.base_item;
     } );
     const bool order_valid = valid_sources &&
-                             marked_vehicle_part_repair_target( here ) == veh &&
-                             vehicle_service_state_snapshot( veh ) == vehicle_snapshot &&
+                             marked_vehicle_part_repair_target( here ) == &veh &&
+                             talk_function::vehicle_service_state_snapshot( veh ) == vehicle_snapshot &&
                              vehicle_part_install_service_activity_actor::can_install_order(
-                                 here, veh, selection->part_id, entries );
+                                 here, veh, part_id, entries );
     if( !order_valid ) {
         if( total_cost > 0 ) {
             p.op_of_u.owed += total_cost;
@@ -715,7 +717,7 @@ void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_cha
     }
     player_character.assign_activity( vehicle_part_install_service_activity_actor(
                                           total_time, p.getID(), veh.pos_abs(), vehicle_snapshot,
-                                          selection->part_id, std::move( entries ),
+                                          part_id, std::move( entries ),
                                           *variant, *direction, disable_flyable ) );
     p.add_effect( effect_currently_busy, total_time );
     p.set_value( vehicle_part_service_status, "installing" );

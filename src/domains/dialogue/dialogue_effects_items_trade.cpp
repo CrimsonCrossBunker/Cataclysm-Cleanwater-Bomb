@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "game_inventory.h"
 
 static const flag_id json_flag_NO_UNLOAD( "NO_UNLOAD" );
 

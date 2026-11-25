@@ -543,7 +543,7 @@ talk_effect_fun_t::func f_fill_stomach( const JsonObject &jo, std::string_view m
 }
 
 talk_effect_fun_t::func f_marlossify( bool is_npc,
-                                      const std::optional < var_info > &target_var = std::nullopt )
+                                      const std::optional < var_info > &target_var )
 {
     return [is_npc, target_var]( dialogue & d ) {
         map &here = get_map();

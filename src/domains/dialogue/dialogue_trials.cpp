@@ -2,6 +2,9 @@
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
+static const skill_id skill_speech( "speech" );
+static const trait_id trait_DEBUG_MIND_CONTROL( "DEBUG_MIND_CONTROL" );
+
 namespace ccb::internal::dialogue_split
 {
 
@@ -152,8 +155,8 @@ void map_add_item( item &it, tripoint_abs_ms target_pos )
 void receive_item( const itype_id &item_id, int count, const itype_id &container_id,
                    const dialogue &d, bool suppress_message,
                    const std::vector < std::string > &flags,
-                   bool add_talker = true,
-                   const tripoint_abs_ms &p = tripoint_abs_ms::zero, bool force_equip = false )
+                   bool add_talker,
+                   const tripoint_abs_ms &p, bool force_equip )
 {
     item new_item = item( item_id, calendar::turn );
     if( new_item.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
@@ -216,8 +219,8 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
 }
 
 void receive_item_group( const item_group_id &group_id, const dialogue &d, bool suppress_message,
-                         const std::vector < std::string > &flags, bool add_talker = true,
-                         const tripoint_abs_ms &p = tripoint_abs_ms::zero, bool force_equip = false )
+                         const std::vector < std::string > &flags, bool add_talker,
+                         const tripoint_abs_ms &p, bool force_equip )
 {
     item_group::ItemList new_items;
     new_items = item_group::items_from( group_id, calendar::turn );
@@ -374,13 +377,16 @@ int npc_trading::cash_to_favor( const npc &, int cash )
     return roll_remainder( scaled_mission_val );
 }
 
-static int parse_mod( const_dialogue const &d, const std::string &attribute, const int factor )
+namespace ccb::internal::dialogue_split
+{
+int parse_mod( const_dialogue const &d, const std::string &attribute, const int factor )
 {
     const int alpha_mod = d.const_actor( true )->parse_mod( attribute, factor );
     const int beta_mod = d.const_actor( false )->parse_mod( attribute, factor );
     add_msg_debug( debugmode::DF_NPC, "Parsed %d and %d", alpha_mod, beta_mod );
     return alpha_mod + beta_mod;
 }
+} // namespace ccb::internal::dialogue_split
 
 int talk_trial::calc_chance( const_dialogue const &d ) const
 {
@@ -422,7 +428,8 @@ int talk_trial::calc_chance( const_dialogue const &d ) const
     }
     add_msg_debug( debugmode::DF_NPC, "\nBase trial chance %d", chance );
     for( const auto &this_mod : modifiers ) {
-        const int trial_mod_int = parse_mod( d, this_mod.first, this_mod.second );
+        const int trial_mod_int = ccb::internal::dialogue_split::parse_mod(
+                                      d, this_mod.first, this_mod.second );
         chance += trial_mod_int;
         // Extra spaces at start for legibility.
         add_msg_debug( debugmode::DF_NPC, "    %s modified trial chance by %d, now %d",

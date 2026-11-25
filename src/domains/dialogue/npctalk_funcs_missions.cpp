@@ -291,8 +291,48 @@ bool fail_mission_for_character( npc &p, Character &u, mission *miss, dialogue *
     return true;
 }
 
+bool reward_mission_for_character( npc &p, Character &u, mission *miss,
+                                   dialogue *conversation = nullptr, bool require_trade = false )
+{
+    const character_action_guard u_guard( u );
+    const character_action_guard p_guard( p );
+    if( !u_guard || !p_guard ||
+        !is_assigned_chatbin_mission_for( p, u.getID(), miss ) ||
+        miss->has_failed() || ( miss->generic_reward_claimed() && !require_trade ) ) {
+        return false;
+    }
+    const mission_selection_identity identity = identify_mission( miss );
+    const scoped_mission_operation_guard op_guard( identity );
+    if( !op_guard ) {
+        return false;
+    }
+    const bool claimed = miss->generic_reward_claimed();
+    const int64_t balance = static_cast<int64_t>( std::as_const( p ).opinion_of( u.getID() ).owed ) +
+                            ( claimed ? 0 : miss->get_value() );
+    if( balance < std::numeric_limits<int>::min() || balance > std::numeric_limits<int>::max() ) {
+        return false;
+    }
+    if( &u != &get_avatar() ) {
+        const bool opening = conversation && u.has_native_player_control() &&
+                             conversation->request_remote_trade( { _( "Reward" ), false } );
+        if( require_trade && !opening ) {
+            return false;
+        }
+    }
+    if( !claimed ) {
+        miss->commit_generic_reward_claim();
+        p.opinion_of( u.getID() ).owed = static_cast<int>( balance );
+    }
+    if( &u == &get_avatar() ) {
+        npc_trading::trade( p, 0, _( "Reward" ) );
+    }
+    return true;
+}
+
+} // namespace
+
 bool clear_mission_for_character( npc &p, Character &u, mission *miss, dialogue *d,
-                                  bool update_legacy_selection = true )
+                                  bool update_legacy_selection )
 {
     const character_action_guard u_guard( u );
     const character_action_guard p_guard( p );
@@ -353,44 +393,6 @@ bool clear_mission_for_character( npc &p, Character &u, mission *miss, dialogue 
     return true;
 }
 
-bool reward_mission_for_character( npc &p, Character &u, mission *miss,
-                                   dialogue *conversation = nullptr, bool require_trade = false )
-{
-    const character_action_guard u_guard( u );
-    const character_action_guard p_guard( p );
-    if( !u_guard || !p_guard ||
-        !is_assigned_chatbin_mission_for( p, u.getID(), miss ) ||
-        miss->has_failed() || ( miss->generic_reward_claimed() && !require_trade ) ) {
-        return false;
-    }
-    const mission_selection_identity identity = identify_mission( miss );
-    const scoped_mission_operation_guard op_guard( identity );
-    if( !op_guard ) {
-        return false;
-    }
-    const bool claimed = miss->generic_reward_claimed();
-    const int64_t balance = static_cast<int64_t>( std::as_const( p ).opinion_of( u.getID() ).owed ) +
-                            ( claimed ? 0 : miss->get_value() );
-    if( balance < std::numeric_limits<int>::min() || balance > std::numeric_limits<int>::max() ) {
-        return false;
-    }
-    if( &u != &get_avatar() ) {
-        const bool opening = conversation && u.has_native_player_control() &&
-                             conversation->request_remote_trade( { _( "Reward" ), false } );
-        if( require_trade && !opening ) {
-            return false;
-        }
-    }
-    if( !claimed ) {
-        miss->commit_generic_reward_claim();
-        p.opinion_of( u.getID() ).owed = static_cast<int>( balance );
-    }
-    if( &u == &get_avatar() ) {
-        npc_trading::trade( p, 0, _( "Reward" ) );
-    }
-    return true;
-}
-
 talk_function::teach_domain selected_training_domain( const dialogue &conversation, const npc &p )
 {
     talk_function::teach_domain domain;
@@ -408,8 +410,6 @@ talk_function::teach_domain selected_training_domain( const dialogue &conversati
     }
     return domain;
 }
-
-} // namespace
 
 void assign_selected_mission( dialogue &d )
 {

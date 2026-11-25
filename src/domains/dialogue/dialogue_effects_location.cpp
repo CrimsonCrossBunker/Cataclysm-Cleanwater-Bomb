@@ -300,7 +300,8 @@ talk_effect_fun_t::func f_query_tile( const JsonObject &jo, std::string_view mem
         }
 
 
-        loc = prompt_query_tile( type, center, message, range.evaluate( d ), z_level, d.get_callstack() );
+        loc = prompt_query_tile( ch && ch->as_avatar(), type, center, message,
+                                 range.evaluate( d ), z_level );
 
         if( loc.has_value() ) {
             tripoint_abs_ms pos_global = here.get_abs( *loc );

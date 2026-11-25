@@ -156,6 +156,7 @@
 #include "text_snippets.h"
 #include "tileray.h"
 #include "timed_event.h"
+#include "trade_ui.h"
 #include "translation.h"
 #include "translation_gendered.h"
 #include "translations.h"
@@ -173,11 +174,6 @@
 #include "vpart_range.h"
 #include "weather.h"
 #include "weighted_list.h"
-
-namespace trade_ui
-{
-struct item_locations_t;
-} // namespace trade_ui
 
 // NOLINTNEXTLINE(misc-use-internal-linkage): extern template instantiation of non-anon-ns template
 extern template struct value_or_var<diag_value, eoc_math, string_mutator<translation>>;
@@ -356,8 +352,13 @@ std::string bye_message( const npc *npc_actor );
 int topic_category( const talk_topic &the_topic );
 const talk_topic &special_talk( const std::string &action );
 int total_price( const_talker const &seller, const itype_id &item_type );
+int parse_mod( const_dialogue const &d, const std::string &attribute, int factor );
 talk_topic load_inline_topic( const JsonObject &jo, std::string_view src );
+void translate_linked_items( visitable &items, const tripoint_rel_ms &offset );
 void translate_submap_linked_items( submap &sm, const tripoint_rel_ms &offset );
+talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_params,
+        std::vector<str_or_var> update_ids, std::optional<var_info> target_var,
+        duration_or_var dov_time_in_future, str_or_var key );
 void map_add_item( item &it, tripoint_abs_ms target_pos );
 void receive_item( const itype_id &item_id, int count, const itype_id &container_id,
                    const dialogue &d, bool suppress_message,
@@ -397,7 +398,7 @@ bool confirm_yn_or_headless_dialogue( const std::string &source, const std::stri
 int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_id> &final_bp,
                           bool allow_cancel );
 std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
-        const tripoint_bub_ms &center, const std::string &message, int range, bool z_level );
+        tripoint_bub_ms center, const std::string &message, int range, bool z_level );
 std::optional<tripoint_abs_omt> prompt_query_omt( bool is_avatar, const std::string &message,
         const tripoint_abs_omt &target_pos, int distance );
 std::optional<std::string> prompt_set_string_var( const string_var_input_params &params );
@@ -590,7 +591,7 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
 talk_effect_fun_t::func f_take_control_menu();
 talk_effect_fun_t::func f_make_radio_representative( bool is_beta );
 talk_effect_fun_t::func f_sound_effect( const JsonObject &jo, std::string_view member,
-                                        std::string_view, bool is_npc );
+                                        std::string_view );
 talk_effect_fun_t::func f_give_achievment( const JsonObject &jo, std::string_view member,
         std::string_view );
 talk_effect_fun_t::func f_signal_hordes( const JsonObject &jo, std::string_view member,
@@ -740,5 +741,12 @@ talk_effect_fun_t::func f_trigger_event( const JsonObject &jo, std::string_view 
 } // namespace talk_effect_fun
 
 } // namespace ccb::internal::dialogue_split
+
+namespace mission_dialogue
+{
+bool clear_mission_for_character( npc &p, Character &u, mission *miss, dialogue *d,
+                                  bool update_legacy_selection = true );
+talk_function::teach_domain selected_training_domain( const dialogue &conversation, const npc &p );
+} // namespace mission_dialogue
 
 #endif // CATA_SRC_DOMAINS_DIALOGUE_DIALOGUE_INTERNAL_H

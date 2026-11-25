@@ -3,6 +3,8 @@
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 static const efftype_id effect_narcosis( "narcosis" );
 static const skill_id skill_firstaid( "firstaid" );
+static const trait_id trait_DEBUG_MIND_CONTROL( "DEBUG_MIND_CONTROL" );
+static const trait_id trait_PROF_CHURL( "PROF_CHURL" );
 
 using namespace ccb::internal::dialogue_split;
 

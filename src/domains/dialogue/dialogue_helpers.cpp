@@ -532,9 +532,7 @@ std::unique_ptr < talker > get_talker( dialogue const &d, std::optional < str_or
     return {};
 }
 
-} // namespace ccb::internal::dialogue_split
-
-static void translate_linked_items( visitable &items, const tripoint_rel_ms &offset )
+void translate_linked_items( visitable &items, const tripoint_rel_ms &offset )
 {
     items.visit_items( [&]( item * it, item * ) {
         if( it->has_link_data() && !it->has_no_links() &&
@@ -547,17 +545,19 @@ static void translate_linked_items( visitable &items, const tripoint_rel_ms &off
     } );
 }
 
+} // namespace ccb::internal::dialogue_split
+
 void translate_vehicle_linked_items( vehicle &veh, const tripoint_rel_ms &offset )
 {
     for( const vpart_reference &vpr : veh.get_all_parts() ) {
         for( item &it : veh.get_items( veh.part( vpr.part_index() ) ) ) {
-            translate_linked_items( it, offset );
+            ccb::internal::dialogue_split::translate_linked_items( it, offset );
         }
     }
     for( const rider_data &rider : veh.get_riders() ) {
         if( rider.psg != nullptr ) {
             if( Character *character = rider.psg->as_character() ) {
-                translate_linked_items( *character, offset );
+                ccb::internal::dialogue_split::translate_linked_items( *character, offset );
             }
         }
     }

@@ -1,6 +1,8 @@
 #include "domains/dialogue/dialogue_internal.h"
 
 #include "core/ui_prompt_hook.h"
+#include "game_inventory.h"
+#include "input_popup.h"
 #include "inventory_ui.h"
 #include "overmap_ui.h"
 #include "popup.h"
@@ -520,7 +522,7 @@ int prompt_pick_bodypart( const std::string &title, const std::vector<bodypart_i
 }
 
 std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::string &type,
-        const tripoint_bub_ms &center, const std::string &message, int range, bool z_level )
+        tripoint_bub_ms center, const std::string &message, int range, bool z_level )
 {
     std::optional<tripoint_bub_ms> loc;
     if( is_avatar && !ccb::core::has_active_ui_prompt_hook() ) {

@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "crafting_gui.h"
 
 static const trait_id trait_HALLUCINATION( "HALLUCINATION" );
 

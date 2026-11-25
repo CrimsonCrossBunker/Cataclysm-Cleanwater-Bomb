@@ -262,7 +262,9 @@ std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var it
     };
 }
 
-static talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_params,
+namespace ccb::internal::dialogue_split
+{
+talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_params,
         std::vector<str_or_var> update_ids, std::optional<var_info> target_var,
         duration_or_var dov_time_in_future, str_or_var key )
 {
@@ -298,6 +300,7 @@ static talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params 
         }
     };
 }
+} // namespace ccb::internal::dialogue_split
 
 talk_effect_fun_t::func dialogue_action::update_map( str_or_var update_id, str_or_var terrain )
 {
@@ -331,20 +334,6 @@ talk_effect_fun_t::func dialogue_action::record_turn( bool is_npc, std::string k
     return [is_npc, key = std::move( key )]( dialogue & d ) {
         d.actor( is_npc )->set_value( key, string_format( "%d", to_turn<int>( calendar::turn ) ) );
     };
-}
-
-static void expand_dialogue_variable_tags( std::string &text, const dialogue &d )
-{
-    std::unique_ptr<talker> default_talker = get_talker_for( get_player_character() );
-    talker &alpha = d.has_alpha ? *d.actor( false ) : *default_talker;
-    talker &beta = d.has_beta ? *d.actor( true ) : *default_talker;
-    parse_tags( text, alpha, beta, d );
-}
-
-static void popup_dialogue_message( const std::string &message, const PopupFlags flags )
-{
-    notify_or_popup_dialogue( "npctalk::dialogue_message", message, flags );
-    g->cancel_activity_or_ignore_query( distraction_type::eoc, "" );
 }
 
 talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var message,
