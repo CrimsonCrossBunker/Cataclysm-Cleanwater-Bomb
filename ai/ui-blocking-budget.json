@@ -325,6 +325,102 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/combat/action_combat.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/action_dispatch.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/action_menus.cpp": {
+      "max_legacy_calls": 4,
+      "min_headless_guards": 7
+    },
+    "src/domains/combat/action_mp.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/action_rest.cpp": {
+      "max_legacy_calls": 5,
+      "min_headless_guards": 10
+    },
+    "src/domains/combat/action_toggles.cpp": {
+      "max_legacy_calls": 6,
+      "min_headless_guards": 7
+    },
+    "src/domains/combat/action_world.cpp": {
+      "max_legacy_calls": 3,
+      "min_headless_guards": 5
+    },
+    "src/domains/combat/combat_helpers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/melee_attack.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 2
+    },
+    "src/domains/combat/melee_damage.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/melee_defense_effects.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/melee_eval.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/melee_reach_smash.cpp": {
+      "max_legacy_calls": 1,
+      "min_headless_guards": 1
+    },
+    "src/domains/combat/melee_technique_exec.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/melee_techniques.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/ranged_aiming.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/ranged_ballistics.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/ranged_fire_sweep.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/ranged_gun_fire.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/ranged_target_actions.cpp": {
+      "max_legacy_calls": 2,
+      "min_headless_guards": 3
+    },
+    "src/domains/combat/ranged_target_cursor.cpp": {
+      "max_legacy_calls": 3,
+      "min_headless_guards": 3
+    },
+    "src/domains/combat/ranged_target_modes.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/ranged_target_ui.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/combat/ranged_throwing.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/creatures/creature_body_parts.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -418,6 +514,98 @@
       "min_headless_guards": 0
     },
     "src/domains/creatures/monattack_special_misc.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_actions.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_chat.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effect_parse.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effects_character.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effects_eocs.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effects_items_trade.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effects_location.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effects_npc_rules.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effects_spawns_combat.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effects_vars.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_effects_world.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_helpers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_loop.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_responses.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_session.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_tags_npc.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_topics.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/dialogue_trials.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/npctalk_funcs_followers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/npctalk_funcs_missions.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/npctalk_funcs_services.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/npctalk_funcs_training.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/dialogue/npctalk_funcs_vehicles.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -634,6 +822,98 @@
       "min_headless_guards": 0
     },
     "src/domains/map/map_vision_los.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_creation.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_equipment.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_factions_status.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_helpers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_lifecycle.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_opinion.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_rules_messaging.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_template.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npc_trade.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_actions.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_combat_prep.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_combat_special.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_complain_food.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_danger_assess.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_danger_eval.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_decision.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_items.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_movement.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_needs_actions.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_needs_dispatch.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_needs_exec.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_needs_search.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/npc/npcmove_social_travel.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -914,8 +1194,8 @@
       "min_headless_guards": 0
     },
     "src/handle_action.cpp": {
-      "max_legacy_calls": 18,
-      "min_headless_guards": 29
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/iexamine.cpp": {
       "max_legacy_calls": 122,
@@ -950,8 +1230,8 @@
       "min_headless_guards": 0
     },
     "src/melee.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/mission_companion.cpp": {
       "max_legacy_calls": 4,
@@ -986,8 +1266,8 @@
       "min_headless_guards": 2
     },
     "src/ranged.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 6
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/vehicle.cpp": {
       "max_legacy_calls": 0,
