@@ -79,7 +79,7 @@ void worldgen_content_transaction::impl::validate_regions(
             throw std::runtime_error( "region settings ocean '" + definition.id +
                                       "' is registered more than once per transaction" );
         }
-        const auto valid_optional_int = [&native_int](
+        const auto valid_optional_int = [](
         const std::optional<std::int64_t> &value ) {
             return !value || native_int( *value );
         };
