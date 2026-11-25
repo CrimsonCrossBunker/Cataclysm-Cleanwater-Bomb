@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -22,8 +23,10 @@
 #include <string>
 #include <system_error>
 #include <thread>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #if defined(_WIN32)
@@ -64,12 +67,17 @@
 #include "point.h"
 #include "protocol/commands.h"
 #include "protocol/handles.h"
+#include "protocol/inspect_schema.h"
 #include "protocol/play_commands.h"
 #include "protocol/world_view.h"
+#include "protocol/zeus_commands.h"
 #include "session/command_router.h"
 #include "session/live_dialogue_session.h"
 #include "session/live_play_adapters.h"
 #include "session/live_world_adapter.h"
+#include "session/live_zeus_adapter.h"
+#include "sim/inspect/inspector.h"
+#include "sim/world/zeus_executor.h"
 #include "type_id.h"
 #include "ui_manager.h"
 #include "units.h"
@@ -1427,6 +1435,446 @@ std::string handle_prompt_control( const JsonObject &params )
     return os.str();
 }
 
+ccb::protocol::entity_kind parse_entity_kind( const std::string &kind_str )
+{
+    if( kind_str == "monster" ) {
+        return ccb::protocol::entity_kind::monster;
+    }
+    if( kind_str == "character" || kind_str == "npc" ) {
+        return ccb::protocol::entity_kind::character;
+    }
+    if( kind_str == "item" || kind_str == "item_stack" ) {
+        return ccb::protocol::entity_kind::item_stack;
+    }
+    if( kind_str == "vehicle" ) {
+        return ccb::protocol::entity_kind::vehicle;
+    }
+    if( kind_str == "terrain" ) {
+        return ccb::protocol::entity_kind::terrain;
+    }
+    if( kind_str == "furniture" ) {
+        return ccb::protocol::entity_kind::furniture;
+    }
+    if( kind_str == "field" ) {
+        return ccb::protocol::entity_kind::field;
+    }
+    if( kind_str == "trap" ) {
+        return ccb::protocol::entity_kind::trap;
+    }
+    return ccb::protocol::entity_kind::none;
+}
+
+const char *entity_kind_name( const ccb::protocol::entity_kind kind )
+{
+    switch( kind ) {
+        case ccb::protocol::entity_kind::character:
+            return "character";
+        case ccb::protocol::entity_kind::monster:
+            return "monster";
+        case ccb::protocol::entity_kind::vehicle:
+            return "vehicle";
+        case ccb::protocol::entity_kind::item_stack:
+            return "item_stack";
+        case ccb::protocol::entity_kind::terrain:
+            return "terrain";
+        case ccb::protocol::entity_kind::furniture:
+            return "furniture";
+        case ccb::protocol::entity_kind::field:
+            return "field";
+        case ccb::protocol::entity_kind::trap:
+            return "trap";
+        case ccb::protocol::entity_kind::none:
+            return "none";
+    }
+    return "none";
+}
+
+ccb::protocol::command_authority parse_zeus_authority( const std::string &auth )
+{
+    if( auth.empty() || auth == "zeus_gm" ) {
+        return ccb::protocol::command_authority::zeus_gm;
+    }
+    if( auth == "dev_mcp" ) {
+        return ccb::protocol::command_authority::dev_mcp;
+    }
+    if( auth == "player" ) {
+        return ccb::protocol::command_authority::player;
+    }
+    if( auth == "script_director" ) {
+        return ccb::protocol::command_authority::script_director;
+    }
+    throw std::runtime_error( "Unknown Zeus authority: " + auth );
+}
+
+ccb::protocol::ai_order_kind parse_ai_order_kind( const std::string &order )
+{
+    if( order.empty() || order == "idle" ) {
+        return ccb::protocol::ai_order_kind::idle;
+    }
+    if( order == "move_to" ) {
+        return ccb::protocol::ai_order_kind::move_to;
+    }
+    if( order == "patrol" ) {
+        return ccb::protocol::ai_order_kind::patrol;
+    }
+    if( order == "guard_area" ) {
+        return ccb::protocol::ai_order_kind::guard_area;
+    }
+    if( order == "attack_target" ) {
+        return ccb::protocol::ai_order_kind::attack_target;
+    }
+    throw std::runtime_error( "Unknown AI order: " + order );
+}
+
+std::uint64_t read_uint64_member( const JsonObject &obj, const char *key )
+{
+    if( !obj.has_int( key ) ) {
+        throw std::runtime_error( std::string( "Expected non-negative integer for '" ) + key + "'" );
+    }
+    return obj.get_member( key ).get_uint64();
+}
+
+ccb::protocol::world_target parse_target_from_obj( const JsonObject &obj,
+        const ccb::protocol::world_coord &base )
+{
+    std::string tkind = obj.get_string( "target_kind", "" );
+    if( tkind.empty() ) {
+        tkind = obj.get_string( "kind", "" );
+    }
+    if( tkind == "tile" || tkind == "coord" || tkind == "world_coord" ) {
+        return resolve_target_coord( obj, base );
+    }
+    if( tkind == "actor" ) {
+        const char *id_key = obj.has_member( "id" ) ? "id" : "actor_id";
+        if( !obj.has_int( id_key ) ) {
+            throw std::runtime_error( "Actor target requires integer 'id'" );
+        }
+        return ccb::protocol::actor_handle{ obj.get_int64( id_key ) };
+    }
+    if( tkind == "entity" ) {
+        const ccb::protocol::entity_kind ek = parse_entity_kind( obj.get_string( "entity_kind", "" ) );
+        if( ek == ccb::protocol::entity_kind::none ) {
+            throw std::runtime_error( "Entity target requires valid 'entity_kind'" );
+        }
+        return ccb::protocol::entity_handle{ ek, read_uint64_member( obj, "id" ), 0 };
+    }
+    if( !tkind.empty() ) {
+        const ccb::protocol::entity_kind direct_ek = parse_entity_kind( tkind );
+        if( direct_ek != ccb::protocol::entity_kind::none && obj.has_int( "id" ) ) {
+            return ccb::protocol::entity_handle{ direct_ek, read_uint64_member( obj, "id" ), 0 };
+        }
+        throw std::runtime_error( "Unknown target kind: " + tkind );
+    }
+    if( obj.has_string( "entity_kind" ) && obj.has_int( "id" ) ) {
+        const ccb::protocol::entity_kind ek = parse_entity_kind( obj.get_string( "entity_kind", "" ) );
+        if( ek == ccb::protocol::entity_kind::none ) {
+            throw std::runtime_error( "Entity target requires valid 'entity_kind'" );
+        }
+        return ccb::protocol::entity_handle{ ek, read_uint64_member( obj, "id" ), 0 };
+    }
+    if( obj.has_int( "actor_id" ) ) {
+        return ccb::protocol::actor_handle{ obj.get_int64( "actor_id" ) };
+    }
+    if( obj.has_member( "x" ) || obj.has_member( "y" ) || obj.has_member( "z" ) ||
+        obj.has_member( "dx" ) || obj.has_member( "dy" ) || obj.has_member( "dz" ) ) {
+        return resolve_target_coord( obj, base );
+    }
+    return std::monostate{};
+}
+
+ccb::protocol::world_target parse_zeus_target( const JsonObject &params,
+        const ccb::protocol::world_coord &base )
+{
+    if( params.has_object( "target" ) ) {
+        const JsonObject sub = params.get_object( "target" );
+        sub.allow_omitted_members();
+        return parse_target_from_obj( sub, base );
+    }
+    return parse_target_from_obj( params, base );
+}
+
+ccb::protocol::world_coord parse_corner_coord( const JsonObject &params, const char *obj_key,
+        const char *x_key, const char *y_key, const char *z_key,
+        const ccb::protocol::world_coord &fallback )
+{
+    if( params.has_object( obj_key ) ) {
+        const JsonObject sub = params.get_object( obj_key );
+        sub.allow_omitted_members();
+        return resolve_target_coord( sub, fallback );
+    }
+    if( params.has_member( x_key ) || params.has_member( y_key ) || params.has_member( z_key ) ) {
+        return ccb::protocol::world_coord{
+            params.get_int( x_key, fallback.x ),
+            params.get_int( y_key, fallback.y ),
+            params.get_int( z_key, fallback.z )
+        };
+    }
+    return fallback;
+}
+
+void write_property_field( JsonOut &js, const ccb::protocol::property_field &f )
+{
+    js.start_object();
+    js.member( "key", f.key );
+    js.member( "label", f.label );
+    js.member( "category", f.category );
+    std::visit( [&js]( const auto & val ) {
+        using T = std::decay_t<decltype( val )>;
+        if constexpr( std::is_same_v<T, bool> ) {
+            js.member( "type", "bool" );
+            js.member( "value", val );
+        } else if constexpr( std::is_same_v<T, std::int64_t> ) {
+            js.member( "type", "int" );
+            js.member( "value", val );
+        } else if constexpr( std::is_same_v<T, double> ) {
+            js.member( "type", "double" );
+            js.member( "value", std::isfinite( val ) ? val : 0.0 );
+        } else if constexpr( std::is_same_v<T, std::string> ) {
+            js.member( "type", "string" );
+            js.member( "value", val );
+        } else if constexpr( std::is_same_v<T, ccb::protocol::world_coord> ) {
+            js.member( "type", "world_coord" );
+            write_world_coord( js, "value", val );
+        }
+    }, f.value );
+    js.member( "read_only", f.read_only );
+    js.end_object();
+}
+
+std::string handle_zeus_inspect( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "zeus_inspect requires an active in-world game session" );
+    }
+    const std::string kind = params.get_string( "kind", "" );
+    if( kind != "tile" && kind != "entity" && kind != "actor" ) {
+        throw std::runtime_error( "zeus_inspect requires 'kind' to be 'tile', 'entity', or 'actor'" );
+    }
+
+    ccb::session::live_world_adapter world;
+    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
+    ccb::session::sync_active_controller_with_world( world );
+    const ccb::protocol::world_coord base_pos = ctrl.effective_view_center( world );
+
+    const ccb::protocol::world_target target = parse_target_from_obj( params, base_pos );
+    ccb::sim::inspect_engine engine;
+    ccb::protocol::inspect_snapshot snap;
+    const ccb::core::status st =
+        engine.read_snapshot( ccb::session::shared_live_zeus_adapter(), target, snap );
+    if( !st.ok() ) {
+        throw std::runtime_error( st.message.empty() ? "zeus_inspect failed" : st.message );
+    }
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "type_id", snap.type_id );
+    js.member( "display_name", snap.display_name );
+    js.member( "fields" );
+    js.start_array();
+    for( const ccb::protocol::property_field &f : snap.fields ) {
+        write_property_field( js, f );
+    }
+    js.end_array();
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_zeus_command( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "zeus_command requires an active in-world game session" );
+    }
+    const std::string action = params.get_string( "action", "" );
+    if( action.empty() ) {
+        throw std::runtime_error( "zeus_command requires non-empty 'action'" );
+    }
+
+    ccb::session::live_world_adapter world;
+    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
+    ccb::session::sync_active_controller_with_world( world );
+    const ccb::protocol::world_coord base_pos = ctrl.effective_view_center( world );
+
+    static std::uint64_t next_zeus_sequence = 0;
+    ccb::protocol::zeus_command_envelope env;
+    env.sequence = ++next_zeus_sequence;
+    env.authority = parse_zeus_authority( params.get_string( "authority", "zeus_gm" ) );
+
+    if( action == "spawn_entity" ) {
+        std::string kind_str = params.get_string( "kind", "" );
+        if( kind_str.empty() ) {
+            kind_str = params.get_string( "entity_kind", "monster" );
+        }
+        const ccb::protocol::entity_kind ek = parse_entity_kind( kind_str );
+        if( ek == ccb::protocol::entity_kind::none ) {
+            throw std::runtime_error( "spawn_entity requires valid 'kind'" );
+        }
+        ccb::protocol::spawn_entity_cmd cmd;
+        cmd.kind = ek;
+        cmd.type_id = params.get_string( "type_id", "" );
+        cmd.position = resolve_play_coord( params, "position", base_pos );
+        cmd.count = params.get_int( "count", 1 );
+        cmd.radius = params.get_int( "radius", 3 );
+        cmd.faction_id = params.get_string( "faction_id", "" );
+        env.payload = std::move( cmd );
+    } else if( action == "delete_entity" ) {
+        ccb::protocol::delete_entity_cmd cmd;
+        cmd.target = parse_zeus_target( params, base_pos );
+        cmd.radius = params.get_int( "radius", 0 );
+        env.payload = std::move( cmd );
+    } else if( action == "teleport_entity" ) {
+        ccb::protocol::teleport_entity_cmd cmd;
+        cmd.target = parse_zeus_target( params, base_pos );
+        cmd.destination = parse_corner_coord( params, "destination", "dest_x", "dest_y", "dest_z",
+                                              resolve_target_coord( params, base_pos ) );
+        env.payload = std::move( cmd );
+    } else if( action == "set_terrain_brush" ) {
+        ccb::protocol::set_terrain_brush_cmd cmd;
+        const ccb::protocol::world_coord default_coord = resolve_target_coord( params, base_pos );
+        cmd.min_corner = parse_corner_coord( params, "min_corner", "min_x", "min_y", "min_z",
+                                             default_coord );
+        cmd.max_corner = parse_corner_coord( params, "max_corner", "max_x", "max_y", "max_z",
+                                             cmd.min_corner );
+        cmd.terrain_id = params.get_string( "terrain_id", "" );
+        cmd.furniture_id = params.get_string( "furniture_id", "" );
+        env.payload = std::move( cmd );
+    } else if( action == "stamp_blueprint" ) {
+        ccb::protocol::stamp_blueprint_cmd cmd;
+        cmd.origin = resolve_play_coord( params, "origin", base_pos );
+        cmd.rotation_steps = params.get_int( "rotation_steps", 0 );
+        cmd.lua_source = params.get_string( "lua_source", "" );
+        env.payload = std::move( cmd );
+    } else if( action == "export_blueprint" ) {
+        ccb::protocol::export_blueprint_cmd cmd;
+        const ccb::protocol::world_coord default_coord = resolve_target_coord( params, base_pos );
+        cmd.min_corner = parse_corner_coord( params, "min_corner", "min_x", "min_y", "min_z",
+                                             default_coord );
+        cmd.max_corner = parse_corner_coord( params, "max_corner", "max_x", "max_y", "max_z",
+                                             cmd.min_corner );
+        cmd.blueprint_id = params.get_string( "blueprint_id", "zeus_blueprint" );
+        env.payload = std::move( cmd );
+    } else if( action == "set_ai_order" ) {
+        ccb::protocol::set_ai_order_cmd cmd;
+        cmd.target = parse_zeus_target( params, base_pos );
+        cmd.order = parse_ai_order_kind( params.get_string( "order", "idle" ) );
+        cmd.destination = parse_corner_coord( params, "destination", "dest_x", "dest_y", "dest_z",
+                                              resolve_target_coord( params, base_pos ) );
+        cmd.radius = params.get_int( "radius", 6 );
+        cmd.faction_id = params.get_string( "faction_id", "" );
+        env.payload = std::move( cmd );
+    } else if( action == "edit_property" ) {
+        ccb::protocol::edit_property_cmd cmd;
+        cmd.target = parse_zeus_target( params, base_pos );
+        cmd.key = params.get_string( "key", "" );
+        cmd.value_repr = params.get_string( "value_repr", "" );
+        env.payload = std::move( cmd );
+    } else if( action == "set_environment" ) {
+        ccb::protocol::set_environment_cmd cmd;
+        if( params.has_member( "turn_delta" ) && !params.has_null( "turn_delta" ) ) {
+            if( !params.has_int( "turn_delta" ) ) {
+                throw std::runtime_error( "set_environment 'turn_delta' must be an integer" );
+            }
+            cmd.turn_delta = params.get_int( "turn_delta" );
+        }
+        cmd.weather_id = params.get_string( "weather_id", "" );
+        env.payload = std::move( cmd );
+    } else if( action == "undo_edit" ) {
+        ccb::protocol::undo_edit_cmd cmd;
+        cmd.steps = params.get_int( "steps", 1 );
+        env.payload = std::move( cmd );
+    } else if( action == "redo_edit" ) {
+        ccb::protocol::redo_edit_cmd cmd;
+        cmd.steps = params.get_int( "steps", 1 );
+        env.payload = std::move( cmd );
+    } else {
+        throw std::runtime_error( "Unknown zeus_command action: " + action );
+    }
+
+    ccb::session::live_zeus_adapter &adapter = ccb::session::shared_live_zeus_adapter();
+    ccb::sim::zeus_executor &exec = ccb::session::shared_live_zeus_executor();
+    const ccb::sim::zeus_exec_result res = exec.execute( env, adapter, &adapter );
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", res.status.ok() );
+    js.member( "error", res.status.message );
+    js.member( "affected", static_cast<std::uint64_t>( res.affected ) );
+    js.member( "lua_source", res.exported_lua );
+    js.member( "spawned" );
+    js.start_array();
+    for( const ccb::protocol::entity_handle &eh : res.spawned ) {
+        js.start_object();
+        js.member( "kind", entity_kind_name( eh.kind ) );
+        js.member( "id", eh.id );
+        js.end_object();
+    }
+    js.end_array();
+    js.member( "undo_depth", static_cast<std::uint64_t>( exec.undo_depth() ) );
+    js.member( "redo_depth", static_cast<std::uint64_t>( exec.redo_depth() ) );
+    js.end_object();
+    return os.str();
+}
+
+std::string handle_world_view( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "world_view requires an active in-world game session" );
+    }
+    ccb::session::live_world_adapter world;
+    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
+    ccb::session::sync_active_controller_with_world( world );
+
+    const int radius = std::clamp( params.get_int( "radius", 6 ), 1, 20 );
+    const ccb::protocol::world_view_snapshot snap =
+        ccb::session::shared_live_zeus_adapter().capture_world_view( ctrl, radius );
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "turn", snap.turn );
+    write_world_coord( js, "origin", snap.origin );
+    js.member( "radius", snap.radius );
+    js.member( "mode",
+               snap.mode == ccb::protocol::controller_mode::zeus_observer
+               ? "zeus_observer"
+               : "attached_actor" );
+    js.member( "active_actor", snap.active_actor.value );
+    js.member( "tiles" );
+    js.start_array();
+    for( const ccb::protocol::tile_cell_view &t : snap.tiles ) {
+        js.start_object();
+        write_world_coord( js, "pos", t.pos );
+        js.member( "terrain_id", t.terrain_id );
+        js.member( "furniture_id", t.furniture_id );
+        js.member( "field_id", t.field_id );
+        js.member( "field_intensity", t.field_intensity );
+        js.member( "light_level", static_cast<int>( t.light_level ) );
+        js.member( "seen", t.seen );
+        js.end_object();
+    }
+    js.end_array();
+    js.member( "entities" );
+    js.start_array();
+    for( const ccb::protocol::dynamic_entity_view &e : snap.entities ) {
+        js.start_object();
+        js.member( "kind", entity_kind_name( e.handle.kind ) );
+        js.member( "id", e.handle.id );
+        js.member( "type_id", e.type_id );
+        js.member( "display_name", e.display_name );
+        write_world_coord( js, "pos", e.pos );
+        js.member( "hp", e.hp );
+        js.member( "hp_max", e.hp_max );
+        js.member( "faction_id", e.faction_id );
+        js.end_object();
+    }
+    js.end_array();
+    js.end_object();
+    return os.str();
+}
+
 void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
 {
     try {
@@ -1503,6 +1951,15 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
             result_json = handle_step_turn( params );
         } else if( cmd->method == "prompt_control" ) {
             result_json = handle_prompt_control( params );
+        } else if( cmd->method == "zeus_inspect" ) {
+            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            result_json = handle_zeus_inspect( params );
+        } else if( cmd->method == "zeus_command" ) {
+            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            result_json = handle_zeus_command( params );
+        } else if( cmd->method == "world_view" ) {
+            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            result_json = handle_world_view( params );
         } else {
             cmd->response_promise.set_value(
                 json_rpc_error( cmd->rpc_id_json, -32601, "Unknown method: " + cmd->method ) );

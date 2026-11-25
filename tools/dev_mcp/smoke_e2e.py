@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live 15-tool MCP stdio end-to-end smoke test against ./cataclysm."""
+"""Live 18-tool MCP stdio end-to-end smoke test against ./cataclysm."""
 
 from __future__ import annotations
 
@@ -113,17 +113,20 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
 
         tools_list = client.rpc("tools/list")
         tool_names = [t["name"] for t in tools_list["tools"]]
-        if (
-            len(tool_names) != 15
-            or "ccb_controller" not in tool_names
-            or "ccb_play_command" not in tool_names
-            or "ccb_step_turn" not in tool_names
-            or "ccb_prompt_control" not in tool_names
-        ):
+        required_tools = (
+            "ccb_controller",
+            "ccb_play_command",
+            "ccb_step_turn",
+            "ccb_prompt_control",
+            "ccb_zeus_inspect",
+            "ccb_zeus_command",
+            "ccb_world_view",
+        )
+        if len(tool_names) != 18 or any(name not in tool_names for name in required_tools):
             raise AssertionError(
-                f"Expected 15 MCP tools including ccb_controller, ccb_play_command, ccb_step_turn, and ccb_prompt_control, got {tool_names}"
+                f"Expected 18 MCP tools including {', '.join(required_tools)}, got {tool_names}"
             )
-        print(f"[1/17] tools/list ok: {len(tool_names)} tools")
+        print(f"[1/18] tools/list ok: {len(tool_names)} tools")
 
         t0 = time.time()
         launch = client.call_tool(
@@ -137,16 +140,16 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             },
         )
         info_path = launch["info_path"]
-        print(f"[2/17] ccb_launch ok in {time.time() - t0:.2f}s ({launch['host']}:{launch['port']})")
+        print(f"[2/18] ccb_launch ok in {time.time() - t0:.2f}s ({launch['host']}:{launch['port']})")
 
         conn = client.call_tool("ccb_connect", {"info_path": info_path})
         if not conn.get("ok"):
             raise AssertionError(f"ccb_connect failed: {conn}")
-        print("[3/17] ccb_connect ok")
+        print("[3/18] ccb_connect ok")
 
         screen = client.call_tool("ccb_screen_text", {})
         non_empty = [line for line in screen["lines"] if line.strip()]
-        print(f"[4/17] initial ccb_screen_text ok ({len(non_empty)} lines)")
+        print(f"[4/18] initial ccb_screen_text ok ({len(non_empty)} lines)")
 
         joined = "\n".join(non_empty)
         if "Lua" in joined or "Enter" in joined or "Space" in joined or "MOTD" not in joined:
@@ -157,15 +160,15 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         st = client.call_tool("ccb_status", {})
         if not st.get("in_world"):
             raise AssertionError(f"Failed to enter world: status={st}, nav={nav}")
-        print(f"[5/17] entered world (settled={nav['settled']}, turn={st.get('turn')})")
+        print(f"[5/18] entered world (settled={nav['settled']}, turn={st.get('turn')})")
 
         snap1 = client.call_tool("ccb_snapshot", {"radius": 8})
-        print(f"[6/17] ccb_snapshot ok (pos={snap1['player']['pos_bub']})")
+        print(f"[6/18] ccb_snapshot ok (pos={snap1['player']['pos_bub']})")
 
         step = client.call_tool("ccb_send_keys", {"keys": ["."], "wait_ms": 5000})
         if not step.get("settled"):
             raise AssertionError(f"Turn advance did not settle: {step}")
-        print("[7/17] advance turn ok")
+        print("[7/18] advance turn ok")
 
         assert client.call_tool("ccb_debug_action", {"action": "give_item", "item_id": "crowbar", "count": 1})["ok"]
         assert client.call_tool(
@@ -187,17 +190,17 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         assert client.call_tool("ccb_debug_action", {"action": "set_trait", "trait_id": "FASTHEALER", "enabled": True})["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "heal_all"})["ok"]
         assert client.call_tool("ccb_debug_action", {"action": "quicksave"})["ok"]
-        print("[8/17] all debug_action subcommands ok")
+        print("[8/18] all debug_action subcommands ok")
 
         lua_res = client.call_tool("ccb_eval_lua", {"code": "return 6 * 7"})
         if not lua_res.get("ok") or "42" not in lua_res.get("output", ""):
             raise AssertionError(f"Unexpected ccb_eval_lua result: {lua_res}")
-        print("[9/17] ccb_eval_lua ok")
+        print("[9/18] ccb_eval_lua ok")
 
         rel_res = client.call_tool("ccb_reload_lua", {})
         if not rel_res.get("ok"):
             raise AssertionError(f"Unexpected ccb_reload_lua result: {rel_res}")
-        print("[10/17] ccb_reload_lua ok")
+        print("[10/18] ccb_reload_lua ok")
 
         ctrl0 = client.call_tool("ccb_controller", {"action": "status"})
         if not ctrl0.get("ok") or ctrl0.get("mode") != "attached_actor" or ctrl0.get("primary_actor", -1) <= 0:
@@ -246,7 +249,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         restored = client.call_tool("ccb_controller", {"action": "restore_primary"})
         if restored.get("mode") != "attached_actor" or restored.get("attached_actor") != primary_id:
             raise AssertionError(f"Unexpected restore_primary result: {restored}")
-        print("[11/17] ccb_controller roundtrip ok")
+        print("[11/18] ccb_controller roundtrip ok")
 
         snap_before_play = client.call_tool("ccb_snapshot", {"radius": 8})
         pos_before_play = snap_before_play["player"]["pos_bub"]
@@ -295,7 +298,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             raise AssertionError(f"Unexpected melee_attack result: {melee_res}")
         if not any(ev.get("kind") == "melee_strike" for ev in melee_res["events"]):
             raise AssertionError(f"Expected melee_strike event: {melee_res}")
-        print("[12/17] ccb_play_command roundtrip ok")
+        print("[12/18] ccb_play_command roundtrip ok")
 
         step_res = client.call_tool("ccb_step_turn", {"turns": 3, "process_activities": True})
         if (
@@ -305,7 +308,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             or step_res.get("game_over") is not False
         ):
             raise AssertionError(f"Unexpected ccb_step_turn result: {step_res}")
-        print(f"[13/17] ccb_step_turn ok ({step_res['turn_before']} -> {step_res['turn_after']})")
+        print(f"[13/18] ccb_step_turn ok ({step_res['turn_before']} -> {step_res['turn_after']})")
 
         chef_spawn = client.call_tool(
             "ccb_debug_action",
@@ -355,7 +358,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
             )
             if not dlg_done.get("ok") or dlg_done.get("dialogue", {}).get("session_id") != 0:
                 raise AssertionError(f"Unexpected dialogue close result: {dlg_done}")
-        print(f"[14/17] live headless NPC dialogue ok (speaker={dview0['speaker_name']})")
+        print(f"[14/18] live headless NPC dialogue ok (speaker={dview0['speaker_name']})")
 
         assert client.call_tool(
             "ccb_debug_action",
@@ -370,7 +373,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         craft_step = client.call_tool("ccb_step_turn", {"turns": 2, "process_activities": True})
         if not craft_step.get("ok") or craft_step.get("turns_stepped") != 2:
             raise AssertionError(f"Unexpected post-craft step_turn result: {craft_step}")
-        print("[15/17] headless craft_recipe + step_turn ok")
+        print("[15/18] headless craft_recipe + step_turn ok")
 
         assert client.call_tool("ccb_prompt_control", {"action": "clear_audit"})["ok"]
         policy_res = client.call_tool(
@@ -392,12 +395,139 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
         audit = client.call_tool("ccb_prompt_control", {"action": "get_audit"})
         if not audit.get("ok") or not isinstance(audit.get("entries"), list) or not isinstance(audit.get("count"), int):
             raise AssertionError(f"Unexpected prompt_control get_audit result: {audit}")
-        print(f"[16/17] use_item + prompt_control audit ok (entries={audit['count']})")
+        print(f"[16/18] use_item + prompt_control audit ok (entries={audit['count']})")
+
+        zeus_rel = client.call_tool(
+            "ccb_controller",
+            {"action": "release_zeus", "dx": 2, "dy": 0, "dz": 0, "view_radius": 24},
+        )
+        if zeus_rel.get("mode") != "zeus_observer":
+            raise AssertionError(f"Unexpected release_zeus result: {zeus_rel}")
+        target_pos = zeus_rel["observer_pos"]
+
+        orig_snap = client.call_tool(
+            "ccb_zeus_inspect",
+            {"kind": "tile", "x": target_pos["x"], "y": target_pos["y"], "z": target_pos["z"]},
+        )
+        orig_fields = {f["key"]: f["value"] for f in orig_snap.get("fields", [])}
+        orig_terrain = orig_fields.get("terrain_id")
+        if not orig_snap.get("ok") or not orig_terrain:
+            raise AssertionError(f"Unexpected initial zeus_inspect tile snapshot: {orig_snap}")
+
+        brush_terrain = "t_dirt" if orig_terrain == "t_floor" else "t_floor"
+        brush_res = client.call_tool(
+            "ccb_zeus_command",
+            {
+                "action": "set_terrain_brush",
+                "min_x": target_pos["x"],
+                "min_y": target_pos["y"],
+                "min_z": target_pos["z"],
+                "max_x": target_pos["x"] + 1,
+                "max_y": target_pos["y"] + 1,
+                "max_z": target_pos["z"],
+                "terrain_id": brush_terrain,
+            },
+        )
+        if not brush_res.get("ok") or brush_res.get("affected", 0) < 1:
+            raise AssertionError(f"Unexpected set_terrain_brush result: {brush_res}")
+
+        after_brush = client.call_tool(
+            "ccb_zeus_inspect",
+            {"kind": "tile", "x": target_pos["x"], "y": target_pos["y"], "z": target_pos["z"]},
+        )
+        after_fields = {f["key"]: f["value"] for f in after_brush.get("fields", [])}
+        if after_fields.get("terrain_id") != brush_terrain:
+            raise AssertionError(f"Expected terrain_id=={brush_terrain}, got {after_brush}")
+
+        bp_export = client.call_tool(
+            "ccb_zeus_command",
+            {
+                "action": "export_blueprint",
+                "min_x": target_pos["x"],
+                "min_y": target_pos["y"],
+                "min_z": target_pos["z"],
+                "max_x": target_pos["x"] + 1,
+                "max_y": target_pos["y"] + 1,
+                "max_z": target_pos["z"],
+                "blueprint_id": "smoke_bp",
+            },
+        )
+        lua_source = bp_export.get("lua_source", "")
+        if not bp_export.get("ok") or not lua_source:
+            raise AssertionError(f"Unexpected export_blueprint result: {bp_export}")
+
+        bp_stamp = client.call_tool(
+            "ccb_zeus_command",
+            {
+                "action": "stamp_blueprint",
+                "x": target_pos["x"],
+                "y": target_pos["y"],
+                "z": target_pos["z"],
+                "rotation_steps": 1,
+                "lua_source": lua_source,
+            },
+        )
+        if not bp_stamp.get("ok"):
+            raise AssertionError(f"Unexpected stamp_blueprint result: {bp_stamp}")
+
+        undo_res = client.call_tool("ccb_zeus_command", {"action": "undo_edit", "steps": 2})
+        if not undo_res.get("ok"):
+            raise AssertionError(f"Unexpected undo_edit result: {undo_res}")
+        restored_tile = client.call_tool(
+            "ccb_zeus_inspect",
+            {"kind": "tile", "x": target_pos["x"], "y": target_pos["y"], "z": target_pos["z"]},
+        )
+        restored_fields = {f["key"]: f["value"] for f in restored_tile.get("fields", [])}
+        if restored_fields.get("terrain_id") != orig_terrain:
+            raise AssertionError(f"Expected restored terrain_id=={orig_terrain}, got {restored_tile}")
+
+        spawn_res = client.call_tool(
+            "ccb_zeus_command",
+            {
+                "action": "spawn_entity",
+                "kind": "monster",
+                "type_id": "mon_zombie",
+                "x": target_pos["x"],
+                "y": target_pos["y"],
+                "z": target_pos["z"],
+                "radius": 3,
+            },
+        )
+        spawned_list = spawn_res.get("spawned", [])
+        if not spawn_res.get("ok") or not spawned_list:
+            raise AssertionError(f"Unexpected spawn_entity result: {spawn_res}")
+
+        spawned_mon = spawned_list[0]
+        ai_res = client.call_tool(
+            "ccb_zeus_command",
+            {
+                "action": "set_ai_order",
+                "target_kind": "entity",
+                "entity_kind": spawned_mon["kind"],
+                "id": spawned_mon["id"],
+                "order": "guard_area",
+                "x": target_pos["x"],
+                "y": target_pos["y"],
+                "z": target_pos["z"],
+                "radius": 4,
+            },
+        )
+        if not ai_res.get("ok"):
+            raise AssertionError(f"Unexpected set_ai_order result: {ai_res}")
+
+        wv = client.call_tool("ccb_world_view", {"radius": 4})
+        if not wv.get("ok") or not wv.get("tiles") or not wv.get("entities"):
+            raise AssertionError(f"Unexpected ccb_world_view result: {wv}")
+
+        restored_ctrl = client.call_tool("ccb_controller", {"action": "restore_primary"})
+        if not restored_ctrl.get("ok") or restored_ctrl.get("mode") != "attached_actor":
+            raise AssertionError(f"Unexpected restore_primary result: {restored_ctrl}")
+        print(f"[17/18] live Zeus sandbox E2E ok (tiles={len(wv['tiles'])}, entities={len(wv['entities'])})")
 
         errs = client.call_tool("ccb_drain_errors", {})
         if errs.get("total_debugmsg_count", -1) != 0 or errs.get("count", -1) != 0:
             raise AssertionError(f"Unexpected debugmsg errors: {errs}")
-        print("[17/17] ccb_drain_errors ok (0 errors)")
+        print("[18/18] ccb_drain_errors ok (0 errors)")
 
         stopped = client.call_tool("ccb_stop", {})
         if not stopped.get("ok"):
@@ -413,7 +543,7 @@ def run_smoke(binary: Path, server: Path, timeout_sec: float) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run live 13-tool CCB MCP smoke test.")
+    parser = argparse.ArgumentParser(description="Run live 18-tool CCB MCP smoke test.")
     parser.add_argument("--binary", type=Path, default=resolve_default_binary())
     parser.add_argument("--server", type=Path, default=DEFAULT_SERVER)
     parser.add_argument("--timeout-sec", type=float, default=30.0)

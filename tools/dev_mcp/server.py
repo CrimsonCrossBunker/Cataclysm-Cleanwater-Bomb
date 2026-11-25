@@ -282,6 +282,116 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "ccb_zeus_inspect",
+        "description": "Inspect a tile, entity, or actor property snapshot via the live Zeus inspector.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "kind": {"type": "string", "enum": ["tile", "entity", "actor"]},
+                "entity_kind": {
+                    "type": "string",
+                    "enum": ["monster", "character", "npc", "item", "item_stack", "vehicle", "terrain", "furniture", "field", "trap"],
+                },
+                "id": {"type": "integer", "minimum": 0},
+                "x": {"type": "integer"},
+                "y": {"type": "integer"},
+                "z": {"type": "integer"},
+                "dx": {"type": "integer"},
+                "dy": {"type": "integer"},
+                "dz": {"type": "integer"},
+            },
+            "required": ["kind"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ccb_zeus_command",
+        "description": "Execute a Zeus GM sandbox command (spawn_entity, delete_entity, teleport_entity, set_terrain_brush, stamp_blueprint, export_blueprint, set_ai_order, edit_property, set_environment, undo_edit, redo_edit).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "spawn_entity",
+                        "delete_entity",
+                        "teleport_entity",
+                        "set_terrain_brush",
+                        "stamp_blueprint",
+                        "export_blueprint",
+                        "set_ai_order",
+                        "edit_property",
+                        "set_environment",
+                        "undo_edit",
+                        "redo_edit",
+                    ],
+                },
+                "authority": {
+                    "type": "string",
+                    "enum": ["zeus_gm", "dev_mcp", "player", "script_director"],
+                    "default": "zeus_gm",
+                },
+                "kind": {"type": "string"},
+                "target_kind": {"type": "string", "enum": ["tile", "entity", "actor"]},
+                "entity_kind": {"type": "string"},
+                "id": {"type": "integer", "minimum": 0},
+                "actor_id": {"type": "integer"},
+                "target": {"type": "object"},
+                "type_id": {"type": "string"},
+                "faction_id": {"type": "string"},
+                "count": {"type": "integer", "minimum": 1},
+                "radius": {"type": "integer", "minimum": 0},
+                "x": {"type": "integer"},
+                "y": {"type": "integer"},
+                "z": {"type": "integer"},
+                "dx": {"type": "integer"},
+                "dy": {"type": "integer"},
+                "dz": {"type": "integer"},
+                "position": {"type": "object"},
+                "destination": {"type": "object"},
+                "dest_x": {"type": "integer"},
+                "dest_y": {"type": "integer"},
+                "dest_z": {"type": "integer"},
+                "min_corner": {"type": "object"},
+                "max_corner": {"type": "object"},
+                "min_x": {"type": "integer"},
+                "min_y": {"type": "integer"},
+                "min_z": {"type": "integer"},
+                "max_x": {"type": "integer"},
+                "max_y": {"type": "integer"},
+                "max_z": {"type": "integer"},
+                "origin": {"type": "object"},
+                "terrain_id": {"type": "string"},
+                "furniture_id": {"type": "string"},
+                "rotation_steps": {"type": "integer"},
+                "lua_source": {"type": "string"},
+                "blueprint_id": {"type": "string"},
+                "order": {
+                    "type": "string",
+                    "enum": ["idle", "move_to", "patrol", "guard_area", "attack_target"],
+                },
+                "key": {"type": "string"},
+                "value_repr": {"type": "string"},
+                "turn_delta": {"type": "integer"},
+                "weather_id": {"type": "string"},
+                "steps": {"type": "integer", "minimum": 1},
+            },
+            "required": ["action"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "ccb_world_view",
+        "description": "Capture a bounded live world view snapshot (tiles and dynamic entities) around the active controller view center.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "radius": {"type": "integer", "default": 6, "minimum": 1, "maximum": 20},
+            },
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -597,6 +707,12 @@ class DevBridgeManager:
             return self._rpc("step_turn", arguments)
         if name == "ccb_prompt_control":
             return self._rpc("prompt_control", arguments)
+        if name == "ccb_zeus_inspect":
+            return self._rpc("zeus_inspect", arguments)
+        if name == "ccb_zeus_command":
+            return self._rpc("zeus_command", arguments)
+        if name == "ccb_world_view":
+            return self._rpc("world_view", arguments)
         raise KeyError(f"Unknown tool: {name}")
 
 
