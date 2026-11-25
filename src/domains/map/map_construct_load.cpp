@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "input.h"
 
 
 // Map stack methods.

@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "map_internal.h"
 #include "mp_gamestate.h"
 
