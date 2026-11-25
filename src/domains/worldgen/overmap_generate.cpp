@@ -1,0 +1,581 @@
+#include "domains/worldgen/overmap_internal.h"
+
+static const mongroup_id GROUP_SUBWAY_CITY( "GROUP_SUBWAY_CITY" );
+
+static const oter_str_id oter_empty_rock( "empty_rock" );
+static const oter_str_id oter_field( "field" );
+static const oter_str_id oter_forest( "forest" );
+static const oter_str_id oter_forest_thick( "forest_thick" );
+static const oter_str_id oter_forest_water( "forest_water" );
+static const oter_str_id oter_sewer_end_north( "sewer_end_north" );
+static const oter_str_id oter_sewer_isolated( "sewer_isolated" );
+static const oter_str_id oter_sewer_sub_station( "sewer_sub_station" );
+static const oter_str_id oter_solid_earth( "solid_earth" );
+static const oter_str_id oter_subway_end_north( "subway_end_north" );
+static const oter_str_id oter_subway_isolated( "subway_isolated" );
+static const oter_str_id oter_underground_sub_station( "underground_sub_station" );
+
+static const oter_type_str_id oter_type_bridge( "bridge" );
+static const oter_type_str_id oter_type_microlab_sub_connector( "microlab_sub_connector" );
+static const oter_type_str_id oter_type_railroad_bridge( "railroad_bridge" );
+static const oter_type_str_id oter_type_road_nesw_manhole( "road_nesw_manhole" );
+static const oter_type_str_id oter_type_sewer_connector( "sewer_connector" );
+static const oter_type_str_id oter_type_sub_station( "sub_station" );
+
+#define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
+
+void overmap::generate( const std::vector<const overmap *> &neighbor_overmaps,
+                        overmap_special_batch &enabled_specials )
+{
+    dbg( D_INFO ) << "overmap::generate start…";
+    const oter_id omt_outside_defined_omap = static_cast<oter_id>
+        ( get_option<std::string>( "OUTSIDE_DEFINED_OMAP_OMT" ) );
+    const std::string overmap_pregenerated_path =
+        get_option<std::string>( "OVERMAP_PREGENERATED_PATH" );
+    if( !overmap_pregenerated_path.empty() ) {
+        // HACK: For some reason gz files are automatically unpacked and renamed during Android build process
+#if defined(__ANDROID__)
+        static const std::string fname = "%s/overmap_%d_%d.omap";
+#else
+        static const std::string fname = "%s/overmap_%d_%d.omap.gz";
+#endif
+        const cata_path fpath = PATH_INFO::moddir() / string_format( fname,
+            overmap_pregenerated_path, pos().x(), pos().y() );
+        dbg( D_INFO ) << "trying" << fpath;
+        if( !read_from_file_optional_json( fpath, [this, &fpath]( const JsonValue & jv ) {
+        unserialize_omap( jv, fpath );
+        } ) ) {
+            dbg( D_INFO ) << "failed" << fpath;
+            int z = 0;
+            for( int j = 0; j < OMAPY; j++ ) {
+                // NOLINTNEXTLINE(modernize-loop-convert)
+                for( int i = 0; i < OMAPX; i++ ) {
+                    set_passable( project_combine( loc, tripoint_om_omt( i, j, z ) ),
+                                  omt_outside_defined_omap->get_type_id()->default_map_data );
+                    layer[z + OVERMAP_DEPTH].terrain[i][j] = omt_outside_defined_omap;
+                }
+            }
+        }
+    }
+
+    const bool atlas = north_america::active();
+    std::vector<north_america::terrain> atlas_water;
+    if( atlas && !place_north_american_water( atlas_water ) ) {
+        return;
+    }
+    std::vector<Highway_path> highway_paths;
+    if( !atlas ) {
+        calculate_urbanity();
+        calculate_forestosity();
+    }
+    if( settings->neighbor_connections ) {
+        populate_connections_out_from_neighbors( neighbor_overmaps );
+    }
+    if( !atlas && settings->overmap_river ) {
+        place_rivers( neighbor_overmaps );
+    }
+    if( !atlas && settings->overmap_lake ) {
+        place_lakes( neighbor_overmaps );
+    }
+    if( !atlas && settings->overmap_ocean ) {
+        place_oceans( neighbor_overmaps );
+    }
+    if( settings->overmap_forest ) {
+        place_forests();
+    }
+    if( settings->overmap_forest && settings->place_swamps ) {
+        place_swamps();
+    }
+    if( !atlas && settings->overmap_ravine ) {
+        place_ravines();
+    }
+    if( !atlas && settings->overmap_river ) {
+        // Polish rivers now so highways get the correct predecessors rather than river_center
+        polish_river( neighbor_overmaps );
+    }
+    if( settings->overmap_highway && !atlas ) {
+        highway_paths = place_highways( neighbor_overmaps );
+    }
+    const std::vector<north_america::road_cell> atlas_streets = atlas &&
+        ( settings->place_roads || settings->city_spec ) ?
+        north_america::road_network( global_base_point(), OMAPX, OMAPY ) :
+        std::vector<north_america::road_cell> {};
+    if( !atlas_streets.empty() ) {
+        place_atlas_roads( atlas_streets, atlas_water );
+    }
+    if( settings->city_spec ) {
+        place_cities();
+    }
+    if( settings->overmap_highway && !atlas ) {
+        place_highway_interchanges( highway_paths );
+    }
+    if( settings->city_spec ) {
+        build_cities();
+    }
+    if( settings->forest_trail ) {
+        place_forest_trails();
+    }
+    if( settings->place_railroads_before_roads ) {
+        if( settings->place_railroads ) {
+            place_railroads( neighbor_overmaps );
+        }
+        if( settings->place_roads ) {
+            place_roads( neighbor_overmaps, atlas_streets );
+        }
+    } else {
+        if( settings->place_roads ) {
+            place_roads( neighbor_overmaps, atlas_streets );
+        }
+        if( settings->place_railroads ) {
+            place_railroads( neighbor_overmaps );
+        }
+    }
+    if( settings->place_specials ) {
+        place_specials( enabled_specials );
+    }
+    if( settings->overmap_highway && !atlas ) {
+        finalize_highways( highway_paths );
+    }
+    if( settings->forest_trail ) {
+        place_forest_trailheads();
+    }
+    if( atlas && settings->city_spec ) {
+        // Give scenario and mission sites first choice of the space between streets.
+        const overmap_connection &local_road = *settings->overmap_connection.intra_city_road_connection;
+        build_atlas_neighborhoods( local_road, atlas_streets );
+        flood_fill_city_tiles();
+    }
+    if( settings->overmap_river ) {
+        polish_river( neighbor_overmaps ); // Polish again for placed specials
+    }
+
+    // TODO: there is no reason we can't generate the sublevels in one pass
+    //       for that matter there is no reason we can't as we add the entrance ways either
+
+    // Always need at least one sublevel, but how many more
+    int z = -1;
+    bool requires_sub = false;
+    do {
+        requires_sub = generate_sub( z );
+    } while( requires_sub && ( --z >= -OVERMAP_DEPTH ) );
+
+    // Always need at least one overlevel, but how many more
+    z = 1;
+    bool requires_over = false;
+    do {
+        requires_over = generate_over( z );
+    } while( requires_over && ( ++z <= OVERMAP_HEIGHT ) );
+
+    // Place the monsters, now that the terrain is laid out
+    place_mongroups();
+    place_radios();
+    dbg( D_INFO ) << "overmap::generate done";
+}
+
+bool overmap::generate_sub( const int z )
+{
+    cata_assert( z < 0 );
+
+    //TODO: This forces every sub level to generate, otherwise this function doesn't get called for anything below -2 currently.
+    bool requires_sub = true;
+    std::vector<point_om_omt> subway_points;
+    std::vector<point_om_omt> sewer_points;
+
+    std::vector<city> ant_points;
+    std::vector<city> goo_points;
+
+    std::unordered_map<oter_type_id, std::function<void( const tripoint_om_omt &p )>>
+    oter_above_actions = {
+        {
+            oter_type_road_nesw_manhole.id(),
+                                       [&]( const tripoint_om_omt & p )
+            {
+                ter_set( p, oter_sewer_isolated.id() );
+                sewer_points.emplace_back( p.xy() );
+            }
+        },
+    };
+
+    for( int i = 0; i < OMAPX; i++ ) {
+        for( int j = 0; j < OMAPY; j++ ) {
+            tripoint_om_omt p( i, j, z );
+            const oter_id oter_id_here = ter_unsafe( p );
+            const oter_t &oter_here = *oter_id_here;
+            const oter_id oter_above = ter_unsafe( p + tripoint::above );
+            const oter_id oter_ground = ter_unsafe( tripoint_om_omt( p.xy(), 0 ) );
+
+            if( oter_here.get_type_id() == oter_type_sewer_connector ) {
+                om_direction::type rotation = oter_here.get_dir();
+                ter_set( p, oter_sewer_end_north.id()->get_rotated( rotation ) );
+                sewer_points.emplace_back( p.xy() );
+            }
+
+            if( oter_here.get_type_id() == oter_type_microlab_sub_connector ) {
+                om_direction::type rotation = oter_here.get_dir();
+                ter_set( p, oter_subway_end_north.id()->get_rotated( rotation ) );
+                subway_points.emplace_back( p.xy() );
+            }
+
+            if( oter_ground->get_type_id() == oter_type_sub_station ) {
+                if( z == -1 ) {
+                    ter_set( p, oter_sewer_sub_station.id() );
+                    requires_sub = true;
+                    continue;
+                } else if( z == -2 ) {
+                    ter_set( p, oter_subway_isolated.id() );
+                    subway_points.emplace_back( i, j - 1 );
+                    subway_points.emplace_back( i, j );
+                    subway_points.emplace_back( i, j + 1 );
+                    continue;
+                }
+            }
+
+            auto above_action_it = oter_above_actions.find( oter_above->get_type_id().id() );
+
+            if( above_action_it != oter_above_actions.end() ) {
+                above_action_it->second( p );
+            }
+        }
+    }
+    const overmap_connection_id &overmap_connection_sewer_tunnel =
+        settings->overmap_connection.sewer_connection;
+    connect_closest_points( sewer_points, z, *overmap_connection_sewer_tunnel );
+
+    const overmap_connection_id &overmap_connection_subway_tunnel =
+        settings->overmap_connection.subway_connection;
+    connect_closest_points( subway_points, z, *overmap_connection_subway_tunnel );
+
+    for( auto &i : subway_points ) {
+        if( ( ter( tripoint_om_omt( i, z + 2 ) )->get_type_id() == oter_type_sub_station ) ) {
+            ter_set( tripoint_om_omt( i, z ), oter_underground_sub_station.id() );
+        }
+    }
+
+    for( city &i : cities ) {
+        tripoint_om_omt omt_pos( i.pos, z );
+        tripoint_om_sm sm_pos = project_to<coords::sm>( omt_pos );
+        tripoint_abs_sm abs_pos = project_combine( pos(), sm_pos );
+        // Normal subways are present at z == -2, but filtering for the terrain would be much nicer
+        if( z == -2 ) {
+            spawn_mon_group( mongroup( GROUP_SUBWAY_CITY, abs_pos, i.size * i.size * 2 ),
+                             i.size * 2 );
+        }
+    }
+
+    return requires_sub;
+}
+
+bool overmap::generate_over( const int z )
+{
+    bool requires_over = false;
+    std::vector<point_om_omt> bridge_points;
+    std::vector<point_om_omt> railroad_bridge_points;
+
+    // These are so common that it's worth checking first as int.
+    const std::set<oter_id> skip_below = {
+        oter_empty_rock.id(), oter_forest.id(), oter_field.id(),
+        oter_forest_thick.id(), oter_forest_water.id(), oter_solid_earth.id()
+    };
+
+    if( z == 1 ) {
+        for( int i = 0; i < OMAPX; i++ ) {
+            for( int j = 0; j < OMAPY; j++ ) {
+                tripoint_om_omt p( i, j, z );
+                const oter_id oter_below = ter( p + tripoint::below );
+                const oter_id oter_ground = ter( tripoint_om_omt( p.xy(), 0 ) );
+
+                // implicitly skip skip_below oter_ids
+                if( skip_below.find( oter_below ) != skip_below.end() ) {
+                    continue;
+                }
+
+                if( oter_ground->get_type_id() == oter_type_bridge ) {
+                    ter_set( p, oter_id( "bridge_road" + oter_get_rotation_string( oter_ground ) ) );
+                    bridge_points.push_back( p.xy() );
+                    tripoint_om_omt support_point = p + tripoint::below;
+                    int support_z = 0;
+                    // place the rest of the support columns
+                    while( ter( support_point ) -> is_water() && --support_z >= -OVERMAP_DEPTH ) {
+                        ter_set( support_point, oter_id( "bridge" + oter_get_rotation_string( oter_ground ) ) );
+                        support_point += tripoint::below;
+                    }
+                }
+                if( oter_ground->get_type_id() == oter_type_railroad_bridge ) {
+                    ter_set( p, oter_id( "railroad_bridge_overpass" + oter_get_rotation_string( oter_ground ) ) );
+                    railroad_bridge_points.push_back( p.xy() );
+                }
+            }
+        }
+    }
+
+    generate_bridgeheads( bridge_points, oter_type_bridge,
+                          "bridgehead_ground", "bridgehead_ramp" );
+    generate_bridgeheads( railroad_bridge_points, oter_type_railroad_bridge,
+                          "railroad_bridgehead_ground", "railroad_bridgehead_ramp" );
+
+    return requires_over;
+}
+
+void overmap::generate_bridgeheads( const std::vector<point_om_omt> &bridge_points,
+                                    const oter_type_str_id bridge_type,
+                                    const std::string &bridgehead_ground,
+                                    const std::string &bridgehead_ramp )
+{
+    std::vector<std::pair<point_om_omt, std::string>> bridgehead_points;
+    for( const point_om_omt &bp : bridge_points ) {
+        //const oter_id oter_ground = ter( tripoint_om_omt( bp, 0 ) );
+        const oter_id oter_ground_north = ter( tripoint_om_omt( bp, 0 ) + tripoint::north );
+        const oter_id oter_ground_south = ter( tripoint_om_omt( bp, 0 ) + tripoint::south );
+        const oter_id oter_ground_east = ter( tripoint_om_omt( bp, 0 ) + tripoint::east );
+        const oter_id oter_ground_west = ter( tripoint_om_omt( bp, 0 ) + tripoint::west );
+        const bool is_bridge_north = ( oter_ground_north->get_type_id() == bridge_type )
+                                     && ( oter_get_rotation( oter_ground_north ) % 2 == 0 );
+        const bool is_bridge_south = ( oter_ground_south->get_type_id() == bridge_type )
+                                     && ( oter_get_rotation( oter_ground_south ) % 2 == 0 );
+        const bool is_bridge_east = ( oter_ground_east->get_type_id() == bridge_type )
+                                    && ( oter_get_rotation( oter_ground_east ) % 2 == 1 );
+        const bool is_bridge_west = ( oter_ground_west->get_type_id() == bridge_type )
+                                    && ( oter_get_rotation( oter_ground_west ) % 2 == 1 );
+
+        if( is_bridge_north ^ is_bridge_south || is_bridge_east ^ is_bridge_west ) {
+            std::string ramp_facing;
+            if( is_bridge_north ) {
+                ramp_facing = "_south";
+            } else if( is_bridge_south ) {
+                ramp_facing = "_north";
+            } else if( is_bridge_east ) {
+                ramp_facing = "_west";
+            } else {
+                ramp_facing = "_east";
+            }
+            bridgehead_points.emplace_back( bp, ramp_facing );
+        }
+    }
+    for( const std::pair<point_om_omt, std::string> &bhp : bridgehead_points ) {
+        tripoint_om_omt p( bhp.first, 0 );
+        ter_set( p, oter_id( bridgehead_ground + bhp.second ) );
+        ter_set( p + tripoint::above, oter_id( bridgehead_ramp + bhp.second ) );
+    }
+}
+
+void overmap::populate_connections_out_from_neighbors( const std::vector<const overmap *>
+        &neighbor_overmaps )
+{
+    const auto populate_for_side =
+        [&]( const overmap * adjacent,
+             const std::function<bool( const tripoint_om_omt & )> &should_include,
+    const std::function<tripoint_om_omt( const tripoint_om_omt & )> &build_point ) {
+        if( adjacent == nullptr ) {
+            return;
+        }
+
+        for( const std::pair<const string_id<overmap_connection>, std::vector<tripoint_om_omt >> &kv :
+             adjacent->connections_out ) {
+            std::vector<tripoint_om_omt> &out = connections_out[kv.first];
+            const auto adjacent_out = adjacent->connections_out.find( kv.first );
+            if( adjacent_out != adjacent->connections_out.end() ) {
+                for( const tripoint_om_omt &p : adjacent_out->second ) {
+                    if( should_include( p ) ) {
+                        out.push_back( build_point( p ) );
+                    }
+                }
+            }
+        }
+    };
+
+    populate_for_side( neighbor_overmaps[static_cast<int>( om_direction::type::north )], [](
+    const tripoint_om_omt & p ) {
+        return p.y() == OMAPY - 1;
+    }, []( const tripoint_om_omt & p ) {
+        return tripoint_om_omt( p.x(), 0, p.z() );
+    } );
+    populate_for_side( neighbor_overmaps[static_cast<int>( om_direction::type::west )], [](
+    const tripoint_om_omt & p ) {
+        return p.x() == OMAPX - 1;
+    }, []( const tripoint_om_omt & p ) {
+        return tripoint_om_omt( 0, p.y(), p.z() );
+    } );
+    populate_for_side( neighbor_overmaps[static_cast<int>( om_direction::type::south )], [](
+    const tripoint_om_omt & p ) {
+        return p.y() == 0;
+    }, []( const tripoint_om_omt & p ) {
+        return tripoint_om_omt( p.x(), OMAPY - 1, p.z() );
+    } );
+    populate_for_side( neighbor_overmaps[static_cast<int>( om_direction::type::east )], [](
+    const tripoint_om_omt & p ) {
+        return p.x() == 0;
+    }, []( const tripoint_om_omt & p ) {
+        return tripoint_om_omt( OMAPX - 1, p.y(), p.z() );
+    } );
+}
+
+std::vector<tripoint_om_omt> overmap::get_neighbor_border( const point_rel_om &direction, int z,
+        int distance_corner )
+{
+    const int OMAPX_edge = OMAPX - 1;
+    const int OMAPY_edge = OMAPY - 1;
+
+    tripoint_om_omt edges( direction.x() >= 0 ? 0 : OMAPX_edge, direction.y() >= 0 ? 0 : OMAPY_edge,
+                           0 );
+    bool iterx = direction.x() == 0;
+    int corner_upper = iterx ? OMAPX_edge - distance_corner : OMAPY_edge - distance_corner;
+
+    return iterx ?
+           line_to( tripoint_om_omt( distance_corner, edges.y(), 0 ), tripoint_om_omt( corner_upper, edges.y(),
+                   z ) ) :
+           line_to( tripoint_om_omt( edges.x(), distance_corner, 0 ), tripoint_om_omt( edges.x(), corner_upper,
+                   z ) );
+}
+
+std::vector<tripoint_om_omt> overmap::get_border( const point_rel_om &direction, int z,
+        int distance_corner )
+{
+    point_rel_om flip_direction( -direction.x(), -direction.y() );
+    return get_neighbor_border( flip_direction, z, distance_corner );
+}
+
+std::vector<tripoint_om_omt> overmap::get_border( const om_direction::type direction, int z,
+        int distance_corner )
+{
+    return get_border( point_rel_om( four_adjacent_offsets[static_cast<int>( direction )] ), z,
+                       distance_corner );
+}
+
+void overmap::calculate_forestosity()
+{
+    if( !settings->overmap_forest ) {
+        forest_size_adjust = 0;
+        forestosity = 0;
+        return;
+    }
+    const region_settings_forest &settings_forest = settings->get_settings_forest();
+    float northern_forest_increase = settings_forest.forest_increase[static_cast<int>
+        ( om_direction::type::north )];
+    float eastern_forest_increase = settings_forest.forest_increase[static_cast<int>
+        ( om_direction::type::east )];
+    float western_forest_increase = settings_forest.forest_increase[static_cast<int>
+        ( om_direction::type::west )];
+    float southern_forest_increase = settings_forest.forest_increase[static_cast<int>
+        ( om_direction::type::south )];
+    const point_abs_om this_om = pos();
+    if( western_forest_increase != 0 && this_om.x() < 0 ) {
+        forest_size_adjust -= this_om.x() * western_forest_increase;
+    }
+    if( northern_forest_increase != 0 && this_om.y() < 0 ) {
+        forest_size_adjust -= this_om.y() * northern_forest_increase;
+    }
+    if( eastern_forest_increase != 0 && this_om.x() > 0 ) {
+        forest_size_adjust += this_om.x() * eastern_forest_increase;
+    }
+    if( southern_forest_increase != 0 && this_om.y() > 0 ) {
+        forest_size_adjust += this_om.y() * southern_forest_increase;
+    }
+    forestosity = forest_size_adjust * 25.0f;
+    //debugmsg( "forestosity = %1.2f at OM %i, %i", forestosity, this_om.x(), this_om.y() );
+    // make sure forest size never totally overwhelms the map
+    forest_size_adjust = std::min<float>( forest_size_adjust,
+                                          settings_forest.max_forest - settings_forest.noise_threshold_forest );
+}
+
+void overmap::calculate_urbanity()
+{
+    int op_city_size = settings->get_settings_city().city_size;
+    if( op_city_size <= 0 ) {
+        return;
+    }
+    int northern_urban_increase = settings->urban_increase[static_cast<int>
+        ( om_direction::type::north )];
+    int eastern_urban_increase = settings->urban_increase[static_cast<int>( om_direction::type::east )];
+    int western_urban_increase = settings->urban_increase[static_cast<int>( om_direction::type::west )];
+    int southern_urban_increase = settings->urban_increase[static_cast<int>
+        ( om_direction::type::south )];
+    if( northern_urban_increase == 0 && eastern_urban_increase == 0 && western_urban_increase == 0 &&
+        southern_urban_increase == 0 ) {
+        return;
+    }
+    float urbanity_adj = 0.0f;
+
+    const point_abs_om this_om = pos();
+    if( northern_urban_increase != 0 && this_om.y() < 0 ) {
+        urbanity_adj -= this_om.y() * northern_urban_increase / 10.0f;
+        // add some falloff to the sides, keeping cities larger but breaking up the megacity a bit.
+        // Doesn't apply if we expect megacity in those directions as well.
+        if( this_om.x() < 0 && western_urban_increase == 0 ) {
+            urbanity_adj /=  std::max( this_om.x() / -2.0f, 1.0f );
+        }
+        if( this_om.x() > 0 && eastern_urban_increase == 0 ) {
+            urbanity_adj /=  std::max( this_om.x() / 2.0f, 1.0f );
+        }
+    }
+    if( eastern_urban_increase != 0 && this_om.x() > 0 ) {
+        urbanity_adj += this_om.x() * eastern_urban_increase / 10.0f;
+        if( this_om.y() < 0 && northern_urban_increase == 0 ) {
+            urbanity_adj /=  std::max( this_om.y() / -2.0f, 1.0f );
+        }
+        if( this_om.y() > 0 && southern_urban_increase == 0 ) {
+            urbanity_adj /= std::max( this_om.y() / 2.0f, 1.0f );
+        }
+    }
+    if( western_urban_increase != 0 && this_om.x() < 0 ) {
+        urbanity_adj -= this_om.x() * western_urban_increase / 10.0f;
+        if( this_om.y() < 0 && northern_urban_increase == 0 ) {
+            urbanity_adj /=  std::max( this_om.y() / -2.0f, 1.0f );
+        }
+        if( this_om.y() > 0 && southern_urban_increase == 0 ) {
+            urbanity_adj /=  std::max( this_om.y() / 2.0f, 1.0f );
+        }
+    }
+    if( southern_urban_increase != 0 && this_om.y() > 0 ) {
+        urbanity_adj += this_om.y() * southern_urban_increase / 10.0f;
+        if( this_om.x() < 0 && western_urban_increase == 0 ) {
+            urbanity_adj /=  std::max( this_om.x() / -2.0f, 1.0f );
+        }
+        if( this_om.x() > 0 && eastern_urban_increase == 0 ) {
+            urbanity_adj /=  std::max( this_om.x() / 2.0f, 1.0f );
+        }
+    }
+    urbanity = static_cast<int>( urbanity_adj );
+    //debugmsg( "urbanity = %i at OM %i, %i", urbanity, this_om.x(), this_om.y() );
+}
+
+void overmap::polish_river( const std::vector<const overmap *> &neighbor_overmaps )
+{
+    for( int x = 0; x < OMAPX; x++ ) {
+        for( int y = 0; y < OMAPY; y++ ) {
+            build_river_shores( neighbor_overmaps, { x, y, 0 } );
+        }
+    }
+}
+
+void overmap::place_radios()
+{
+    auto strength = []() {
+        return rng( RADIO_MIN_STRENGTH, RADIO_MAX_STRENGTH );
+    };
+    std::string message;
+    for( int i = 0; i < OMAPX; i++ ) {
+        for( int j = 0; j < OMAPY; j++ ) {
+            tripoint_om_omt pos_omt( i, j, 0 );
+            point_om_sm pos_sm = project_to<coords::sm>( pos_omt.xy() );
+            // Since location have id such as "radio_tower_1_north", we must check the beginning of the id
+            if( is_ot_match( "radio_tower", ter( pos_omt ), ot_match_type::prefix ) ) {
+                if( one_in( 3 ) ) {
+                    radios.emplace_back( pos_sm, strength(), "", radio_type::WEATHER_RADIO );
+                } else {
+                    message = SNIPPET.expand( SNIPPET.random_from_category( "radio_archive" ).value_or(
+                                                  translation() ).translated() );
+                    radios.emplace_back( pos_sm, strength(), message );
+                }
+            } else if( is_ot_match( "lmoe", ter( pos_omt ), ot_match_type::prefix ) ) {
+                message = string_format( _( "This is automated emergency shelter beacon %d%d."
+                                            "  Supplies, amenities and shelter are stocked." ), i, j );
+                radios.emplace_back( pos_sm, strength() / 2, message );
+            } else if( is_ot_match( "fema_entrance", ter( pos_omt ), ot_match_type::prefix ) ) {
+                message = string_format( _( "This is FEMA camp %d%d."
+                                            "  Supplies are limited, please bring supplemental food, water, and bedding."
+                                            "  This is FEMA camp %d%d.  A designated long-term emergency shelter." ), i, j, i, j );
+                radios.emplace_back( pos_sm, strength(), message );
+            }
+        }
+    }
+}

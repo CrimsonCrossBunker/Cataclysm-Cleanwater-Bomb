@@ -1,0 +1,581 @@
+#include "domains/savegame/savegame_internal.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "avatar.h"
+#include "calendar.h"
+#include "character_id.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "damage.h"
+#include "debug.h"
+#include "dialogue.h"
+#include "effect.h"
+#include "faction.h"
+#include "game.h"
+#include "item.h"
+#include "itype.h"
+#include "json.h"
+#include "map.h"
+#include "mattack_common.h"
+#include "memory_fast.h"
+#include "mission.h"
+#include "monster.h"
+#include "morale.h"
+#include "mtype.h"
+#include "pimpl.h"
+#include "point.h"
+#include "talker.h"
+#include "type_id.h"
+#include "units.h"
+#include "units_utility.h"
+#include "value_ptr.h"
+
+static const damage_type_id damage_bash( "bash" );
+static const damage_type_id damage_bullet( "bullet" );
+static const damage_type_id damage_cut( "cut" );
+
+static const mfaction_str_id monfaction_factionless( "factionless" );
+
+static const mtype_id mon_breather( "mon_breather" );
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+///// monster.h
+
+// TEMPORARY until 0.G
+void monster::deserialize( const JsonObject &data, const tripoint_abs_sm &submap_loc )
+{
+    data.allow_omitted_members();
+    load( data, submap_loc );
+}
+
+void monster::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+    load( data );
+}
+
+// TEMPORARY until 0.G
+void monster::load( const JsonObject &data, const tripoint_abs_sm &submap_loc )
+{
+    load( data );
+    if( !data.has_member( "location" ) ) {
+        // When loading an older save in which the monster's absolute location is not serialized
+        // and the monster is not in the current map, the submap location inferred by load()
+        // will be wrong. Use the supplied argument to fix it.
+        const tripoint_abs_ms old_loc = pos_abs();
+        point_abs_sm wrong_submap;
+        tripoint_sm_ms_ib local_pos;
+        std::tie( wrong_submap, local_pos ) = project_remain<coords::sm>( pos_abs() );
+        set_pos_abs_only( project_combine( submap_loc.xy(), local_pos ) );
+        // adjust other relative coordinates that would be subject to the same error
+        wander_pos = wander_pos - old_loc + pos_abs();
+        if( goal ) {
+            *goal = *goal - old_loc + pos_abs();
+        }
+    }
+}
+
+void monster::load( const JsonObject &data )
+{
+    Creature::load( data );
+
+    int64_t loaded_uid = 0;
+    if( data.read( "uid", loaded_uid ) ) {
+        uid_.deserialize( loaded_uid );
+        if( g ) {
+            g->observe_monster_uid( uid_.get_value() );
+        }
+    }
+
+    // TEMPORARY until 0.G
+    if( !data.has_member( "location" ) ) {
+        set_pos_abs_only( get_map().get_abs( ccb::internal::savegame_split::read_legacy_creature_pos(
+                data ) ) );
+        tripoint_bub_ms wand;
+        data.read( "wandx", wand.x() );
+        data.read( "wandy", wand.y() );
+        data.read( "wandz", wand.z() );
+        wander_pos = get_map().get_abs( wand );
+        tripoint_rel_ms destination;
+        data.read( "destination", destination );
+        if( destination != tripoint_rel_ms::zero ) {
+            goal = pos_abs() + destination;
+        }
+    }
+
+    const mtype_id montype( data.get_string( "typeid", "invalid*type" ) );
+    if( montype.is_valid() ) {
+        type = &montype.obj();
+    } else { // type is invalid (monster deleted from data - replace with something neutral)
+        type = &mon_breather.obj();
+        DebugLog( D_WARNING, DC_ALL ) << "mtype '" << montype.str() << "' is invalid, set to mon_breather";
+    }
+
+    data.read( "unique_name", unique_name );
+    data.read( "nickname", nickname );
+    data.read( "goal", goal );
+    data.read( "provocative_sound", provocative_sound );
+    data.read( "wandf", wandf );
+    data.read( "wander_pos", wander_pos );
+    if( data.has_int( "next_patrol_point" ) ) {
+        data.read( "next_patrol_point", next_patrol_point );
+        data.read( "patrol_route", patrol_route );
+    }
+    if( data.has_object( "tied_item" ) ) {
+        JsonValue tied_item_json = data.get_member( "tied_item" );
+        item newitem;
+        newitem.deserialize( tied_item_json );
+        tied_item = cata::make_value<item>( newitem );
+    }
+    if( data.has_object( "tack_item" ) ) {
+        JsonValue tack_item_json = data.get_member( "tack_item" );
+        item newitem;
+        newitem.deserialize( tack_item_json );
+        tack_item = cata::make_value<item>( newitem );
+    }
+    if( data.has_object( "armor_item" ) ) {
+        JsonValue armor_item_json = data.get_member( "armor_item" );
+        item newitem;
+        newitem.deserialize( armor_item_json );
+        armor_item = cata::make_value<item>( newitem );
+    }
+    if( data.has_object( "storage_item" ) ) {
+        JsonValue storage_item_json = data.get_member( "storage_item" );
+        item newitem;
+        newitem.deserialize( storage_item_json );
+        storage_item = cata::make_value<item>( newitem );
+    }
+    if( data.has_object( "battery_item" ) ) {
+        JsonValue battery_item_json = data.get_member( "battery_item" );
+        item newitem;
+        newitem.deserialize( battery_item_json );
+        battery_item = cata::make_value<item>( newitem );
+    }
+    data.read( "hp", hp );
+
+    // sp_timeout indicates an old save, prior to the special_attacks refactor
+    if( data.has_array( "sp_timeout" ) ) {
+        JsonArray parray = data.get_array( "sp_timeout" );
+        size_t index = 0;
+        int ptimeout = 0;
+        while( parray.has_more() && index < type->special_attacks_names.size() ) {
+            if( parray.read_next( ptimeout ) ) {
+                // assume timeouts saved in same order as current monsters.json listing
+                const std::string &aname = type->special_attacks_names[index++];
+                auto &entry = special_attacks[aname];
+                if( ptimeout >= 0 ) {
+                    entry.cooldown = ptimeout;
+                } else { // -1 means disabled, unclear what <-1 values mean in old saves
+                    dialogue d( get_talker_for( this ), get_talker_for( get_avatar() ) );
+                    entry.cooldown = type->special_attacks.at( aname )->cooldown.evaluate( d );
+                    entry.enabled = false;
+                }
+            }
+        }
+    }
+
+    // special_attacks indicates a save after the special_attacks refactor
+    if( data.has_object( "special_attacks" ) ) {
+        for( const JsonMember member : data.get_object( "special_attacks" ) ) {
+            JsonObject saobject = member.get_object();
+            saobject.allow_omitted_members();
+            auto &entry = special_attacks[member.name()];
+            entry.cooldown = saobject.get_int( "cooldown" );
+            entry.enabled = saobject.get_bool( "enabled" );
+        }
+    }
+
+    // make sure the loaded monster has every special attack its type says it should have
+    for( const auto &sa : type->special_attacks ) {
+        const std::string &aname = sa.first;
+        if( special_attacks.find( aname ) == special_attacks.end() ) {
+            auto &entry = special_attacks[aname];
+            dialogue d( get_talker_for( this ), get_talker_for( get_avatar() ) );
+            entry.cooldown = rng( 0, sa.second->cooldown.evaluate( d ) );
+        }
+    }
+
+    data.read( "friendly", friendly );
+    if( data.has_member( "mission_ids" ) ) {
+        data.read( "mission_ids", mission_ids );
+    } else if( data.has_member( "mission_id" ) ) {
+        const int mission_id = data.get_int( "mission_id" );
+        if( mission_id > 0 ) {
+            mission_ids = { mission_id };
+        } else {
+            mission_ids.clear();
+        }
+    }
+    data.read( "mission_fused", mission_fused );
+    data.read( "no_extra_death_drops", no_extra_death_drops );
+    data.read( "dead", dead );
+    data.read( "anger", anger );
+    data.read( "morale", morale );
+    data.read( "hallucination", hallucination );
+    data.read( "aggro_character", aggro_character );
+    data.read( "fish_population", fish_population );
+    //for older saves convert summon time limit to lifespan end
+    std::optional<time_duration> summon_time_limit;
+    data.read( "summon_time_limit", summon_time_limit );
+    if( summon_time_limit ) {
+        set_summon_time( *summon_time_limit );
+    }
+
+    upgrades = data.get_bool( "upgrades", type->upgrades );
+    upgrade_time = data.get_int( "upgrade_time", -1 );
+
+    reproduces = data.get_bool( "reproduces", type->reproduces );
+    baby_timer.reset();
+    data.read( "baby_timer", baby_timer );
+    if( baby_timer && *baby_timer == calendar::before_time_starts ) {
+        baby_timer.reset();
+    } else if( reproduces && type->baby_timer && !baby_timer ) {  // Remove after 0.I
+        baby_timer.emplace( calendar::turn + *type->baby_timer );
+    }
+
+    biosignatures = data.get_bool( "biosignatures", type->biosignatures );
+    biosig_timer = time_point( data.get_int( "biosig_timer", -1 ) );
+
+    data.read( "udder_timer", udder_timer );
+    data.read( "times_combatted_player", times_combatted_player );
+
+    horde_attraction = static_cast<monster_horde_attraction>( data.get_int( "horde_attraction", 0 ) );
+
+    data.read( "inv", inv );
+    if( data.has_array( "pet_equipment" ) ) {
+        JsonArray equipment_entries = data.get_array( "pet_equipment" );
+        while( equipment_entries.has_more() ) {
+            JsonObject entry = equipment_entries.next_object();
+            const pet_slot_id slot( entry.get_string( "slot" ) );
+            item equipment;
+            equipment.deserialize( entry.get_member( "item" ) );
+            if( !slot.is_valid() || !equip_pet_equipment( slot, equipment ) ) {
+                // Preserve equipment from removed or incompatible mods instead of deleting it.
+                inv.push_back( std::move( equipment ) );
+            }
+        }
+    }
+    data.read( "dissectable_inv", dissectable_inv );
+    data.read( "dragged_foe_id", dragged_foe_id );
+
+    data.read( "ammo", ammo );
+
+    const mfaction_str_id mfac( data.get_string( "faction", "invalid*faction" ) );
+    if( mfac.is_valid() ) {
+        faction = mfac;
+    } else {
+        faction = monfaction_factionless;
+        DebugLog( D_WARNING, DC_ALL ) << "mfaction " << mfac.str() << "' is invalid, set to factionless";
+    }
+
+    data.read( "mounted_player_id", mounted_player_id );
+    data.read( "path", path );
+
+    data.read( "grabbed_limbs", grabbed_limbs );
+
+    ensure_uid();
+}
+
+/*
+ * Save, json ed; serialization that won't break as easily. In theory.
+ */
+void monster::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    // This must be after the json object has been started, so any super class
+    // puts their data into the same json object.
+    store( json );
+    json.end_object();
+}
+
+void monster::store( JsonOut &json ) const
+{
+    Creature::store( json );
+    json.member( "uid", uid_ );
+    json.member( "typeid", type->id );
+    json.member( "unique_name", unique_name );
+    json.member( "nickname", nickname );
+    json.member( "goal", goal );
+    json.member( "wander_pos", wander_pos );
+    json.member( "wandf", wandf );
+    json.member( "provocative_sound", provocative_sound );
+    if( !patrol_route.empty() ) {
+        json.member( "patrol_route", patrol_route );
+        json.member( "next_patrol_point", next_patrol_point );
+    }
+    json.member( "hp", hp );
+    json.member( "special_attacks", special_attacks );
+    json.member( "friendly", friendly );
+    json.member( "fish_population", fish_population );
+    json.member( "faction", faction.id().str() );
+    json.member( "mission_ids", mission_ids );
+    json.member( "mission_fused", mission_fused );
+    json.member( "no_extra_death_drops", no_extra_death_drops );
+    json.member( "dead", dead );
+    json.member( "anger", anger );
+    json.member( "morale", morale );
+    json.member( "hallucination", hallucination );
+    json.member( "aggro_character", aggro_character );
+    if( tied_item ) {
+        json.member( "tied_item", *tied_item );
+    }
+    if( tack_item ) {
+        json.member( "tack_item", *tack_item );
+    }
+    if( armor_item ) {
+        json.member( "armor_item", *armor_item );
+    }
+    if( storage_item ) {
+        json.member( "storage_item", *storage_item );
+    }
+    if( !custom_pet_equipment.empty() ) {
+        json.member( "pet_equipment" );
+        json.start_array();
+        for( const auto &[slot, equipment] : custom_pet_equipment ) {
+            if( equipment ) {
+                json.start_object();
+                json.member( "slot", slot.str() );
+                json.member( "item", *equipment );
+                json.end_object();
+            }
+        }
+        json.end_array();
+    }
+    if( battery_item ) {
+        json.member( "battery_item", *battery_item );
+    }
+    json.member( "ammo", ammo );
+    json.member( "underwater", underwater );
+    json.member( "upgrades", upgrades );
+    json.member( "upgrade_time", upgrade_time );
+    json.member( "reproduces", reproduces );
+    json.member( "baby_timer", baby_timer );
+    json.member( "biosignatures", biosignatures );
+    json.member( "biosig_timer", biosig_timer );
+    json.member( "udder_timer", udder_timer );
+    json.member( "times_combatted_player", times_combatted_player );
+
+    if( horde_attraction > MHA_NULL && horde_attraction < NUM_MONSTER_HORDE_ATTRACTION ) {
+        json.member( "horde_attraction", horde_attraction );
+    }
+    json.member( "inv", inv );
+    json.member( "dissectable_inv", dissectable_inv );
+
+    json.member( "dragged_foe_id", dragged_foe_id );
+    // storing the rider
+    json.member( "mounted_player_id", mounted_player_id );
+
+    // store grabbed limbs
+    json.member( "grabbed_limbs", grabbed_limbs );
+}
+
+void mon_special_attack::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "cooldown", cooldown );
+    json.member( "enabled", enabled );
+    json.end_object();
+}
+
+void Creature::store( JsonOut &jsout ) const
+{
+    jsout.member( "location", location );
+
+    jsout.member( "moves", moves );
+    jsout.member( "pain", pain );
+
+    // killer is not stored, it's temporary anyway, any creature that has a non-null
+    // killer is dead (as per definition) and should not be stored.
+
+    jsout.member( "effects", *effects );
+
+    jsout.member( "damage_over_time_map", damage_over_time_map );
+    jsout.member( "values", values );
+
+    jsout.member( "blocks_left", num_blocks );
+    jsout.member( "dodges_left", num_dodges );
+    jsout.member( "num_blocks_bonus", num_blocks_bonus );
+    jsout.member( "num_dodges_bonus", num_dodges_bonus );
+
+    jsout.member( "armor_bonus", armor_bonus );
+
+    jsout.member( "speed", speed_base );
+
+    jsout.member( "speed_bonus", speed_bonus );
+    jsout.member( "dodge_bonus", dodge_bonus );
+    jsout.member( "block_bonus", block_bonus );
+    jsout.member( "hit_bonus", hit_bonus );
+    jsout.member( "bash_bonus", bash_bonus );
+    jsout.member( "cut_bonus", cut_bonus );
+
+    jsout.member( "bash_mult", bash_mult );
+    jsout.member( "cut_mult", cut_mult );
+    jsout.member( "melee_quiet", melee_quiet );
+
+    jsout.member( "throw_resist", throw_resist );
+
+    jsout.member( "archery_aim_counter", archery_aim_counter );
+
+    jsout.member( "last_updated", last_updated );
+
+    jsout.member( "body", body );
+    jsout.member( "lifespan_end", lifespan_end );
+    // fake is not stored, it's temporary anyway, only used to fire with a gun.
+}
+
+void Creature::load( const JsonObject &jsin )
+{
+    jsin.allow_omitted_members();
+    jsin.read( "location", location );
+    jsin.read( "moves", moves );
+    jsin.read( "pain", pain );
+
+    killer = nullptr; // see Creature::load
+
+    // TEMPORARY until 0.F
+    if( savegame_loading_version < 31 ) {
+        if( jsin.has_object( "effects" ) ) {
+            // Because JSON requires string keys we need to convert back to our bp keys
+            std::unordered_map<std::string, std::unordered_map<std::string, effect>> tmp_map;
+            jsin.read( "effects", tmp_map );
+            int key_num = 0;
+            for( const auto &maps : tmp_map ) {
+                const efftype_id id( maps.first );
+                if( !id.is_valid() ) {
+                    debugmsg( "Invalid effect: %s", id.c_str() );
+                    continue;
+                }
+                for( const auto &i : maps.second ) {
+                    if( !( std::istringstream( i.first ) >> key_num ) ) {
+                        key_num = 0;
+                    }
+                    const bodypart_str_id &bp = convert_bp( static_cast<body_part>( key_num ) );
+                    const effect &e = i.second;
+
+                    ( *effects )[id][bp] = e;
+                    on_effect_int_change( id, e.get_intensity(), bp );
+                }
+            }
+        }
+    } else {
+        jsin.read( "effects", *effects );
+    }
+
+    migrate_effects();
+
+    // u/npc variables
+    jsin.read( "values", values );
+    // potentially migrate some values
+    for( std::pair<std::string, std::string> migration : get_globals().migrations ) {
+        if( values.count( migration.first ) != 0 ) {
+            auto extracted = values.extract( migration.first );
+            extracted.key() = migration.second;
+            values.insert( std::move( extracted ) );
+        }
+    }
+
+    game::legacy_migrate_npctalk_var_prefix( values );
+
+    jsin.read( "damage_over_time_map", damage_over_time_map );
+
+    // FIXME? dodges_left and blocks_left (members of Character, not Creature!) are not stored or read
+    jsin.read( "blocks_left", num_blocks );
+    jsin.read( "dodges_left", num_dodges );
+    jsin.read( "num_blocks_bonus", num_blocks_bonus );
+    jsin.read( "num_dodges_bonus", num_dodges_bonus );
+
+    if( jsin.has_object( "armor_bonus" ) ) {
+        jsin.read( "armor_bonus", armor_bonus );
+    } else {
+        // Legacy load conversion, remove after 0.H releases
+        float bash_bonus = 0;
+        float cut_bonus = 0;
+        float bullet_bonus = 0;
+        jsin.read( "armor_bash_bonus", bash_bonus );
+        jsin.read( "armor_cut_bonus", cut_bonus );
+        jsin.read( "armor_bullet_bonus", bullet_bonus );
+        armor_bonus.clear();
+        armor_bonus.emplace( damage_bash, bash_bonus );
+        armor_bonus.emplace( damage_cut, cut_bonus );
+        armor_bonus.emplace( damage_bullet, bullet_bonus );
+    }
+
+    jsin.read( "speed", speed_base );
+
+    jsin.read( "speed_bonus", speed_bonus );
+    jsin.read( "dodge_bonus", dodge_bonus );
+    jsin.read( "block_bonus", block_bonus );
+    jsin.read( "hit_bonus", hit_bonus );
+    jsin.read( "bash_bonus", bash_bonus );
+    jsin.read( "cut_bonus", cut_bonus );
+
+    jsin.read( "bash_mult", bash_mult );
+    jsin.read( "cut_mult", cut_mult );
+    jsin.read( "melee_quiet", melee_quiet );
+
+    jsin.read( "throw_resist", throw_resist );
+
+    jsin.read( "archery_aim_counter", archery_aim_counter );
+
+    if( !jsin.read( "last_updated", last_updated ) ) {
+        last_updated = calendar::turn;
+    }
+
+    jsin.read( "underwater", underwater );
+
+    jsin.read( "body", body );
+
+    fake = false; // see Creature::load
+    jsin.read( "lifespan_end", lifespan_end );
+    on_stat_change( "pain", pain );
+}
+
+void player_morale::morale_point::deserialize( const JsonObject &jo )
+{
+    jo.allow_omitted_members();
+    jo.read( "type", type );
+    itype_id tmpitype;
+    if( jo.read( "item_type", tmpitype ) && item::type_is_defined( tmpitype ) ) {
+        item_type = item::find_type( tmpitype );
+    }
+    jo.read( "bonus", bonus );
+    jo.read( "duration", duration );
+    jo.read( "decay_start", decay_start );
+    jo.read( "age", age );
+}
+
+void player_morale::morale_point::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "type", type );
+    if( item_type != nullptr ) {
+        // TODO: refactor player_morale to not require this hack
+        json.member( "item_type", item_type->get_id() );
+    }
+    json.member( "bonus", bonus );
+    json.member( "duration", duration );
+    json.member( "decay_start", decay_start );
+    json.member( "age", age );
+    json.end_object();
+}
+
+void player_morale::store( JsonOut &jsout ) const
+{
+    jsout.member( "morale", points );
+}
+
+void player_morale::load( const JsonObject &jsin )
+{
+    jsin.allow_omitted_members();
+    jsin.read( "morale", points );
+    invalidate();
+}
