@@ -59,17 +59,12 @@ class mp_apply_step
 
 // Core session, logging, and presentation helpers (defined in mp_helpers.cpp).
 cata_mp::world_session &mp_session();
-void mp_log_host( const std::string &msg );
-void mp_log_client( const std::string &msg );
 npc *mp_loaded_actor( cata_mp::actor_binding &binding );
 npc *mp_remote_actor( cata_mp::remote_player_session &recipient );
 map &remote_actor_map( const cata_mp::remote_player_session &recipient, const npc &actor );
 map &recipient_map( cata_mp::remote_player_session &recipient );
 const cata_mp::peer_observation &mp_partner_observation( character_id target = character_id() );
 npc *mp_host_view_actor();
-cata_mp::client_connection *current_client_connection();
-std::shared_ptr<cata_mp::server> get_active_server();
-cata_mp::event_queue &get_mp_queue();
 int64_t mp_mono_ms();
 std::pair<int, int> mp_worst_limb_hp( const Character &c );
 const cata_mp::peek_authorization *active_peek( cata_mp::remote_player_session &recipient );

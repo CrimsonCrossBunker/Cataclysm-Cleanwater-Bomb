@@ -26,6 +26,8 @@
 #include "json_loader.h"
 #include "map.h"
 #include "messages.h"
+#include "mp_log.h"
+#include "mp_queue.h"
 #include "npc.h"
 #include "player_activity.h"
 #include "translations.h"
@@ -156,16 +158,6 @@ cata_mp::world_session &mp_session()
     return g->multiplayer_session();
 }
 
-void mp_log_host( const std::string &msg )
-{
-    mp_log_impl( msg, log_role::host );
-}
-
-void mp_log_client( const std::string &msg )
-{
-    mp_log_impl( msg, log_role::client );
-}
-
 npc *mp_loaded_actor( cata_mp::actor_binding &binding )
 {
     npc *actor = binding.retained( g->npc_lifetimes() );
@@ -225,21 +217,6 @@ const cata_mp::peer_observation &mp_partner_observation( character_id target )
 npc *mp_host_view_actor()
 {
     return mp_loaded_actor( mp_session().client_host_actor );
-}
-
-cata_mp::client_connection *current_client_connection()
-{
-    return g ? &mp_session().client : nullptr;
-}
-
-std::shared_ptr<cata_mp::server> get_active_server()
-{
-    return g ? mp_session().hosting.active_server() : nullptr;
-}
-
-cata_mp::event_queue &get_mp_queue()
-{
-    return mp_session().hosting.events();
 }
 
 int64_t mp_mono_ms()
@@ -415,7 +392,7 @@ void mp_handle_chat_msg( const std::string &msg )
         }
         mp_chat_display( from, text, from_host );
         if( cata_mp::is_hosting() ) {
-            if( const auto srv = get_active_server() ) {
+            if( const auto srv = cata_mp::get_active_server() ) {
                 srv->post_broadcast( msg + "\n" );
             }
         }
@@ -428,6 +405,31 @@ void mp_handle_chat_msg( const std::string &msg )
 
 namespace cata_mp
 {
+
+void mp_log_host( const std::string &msg )
+{
+    mp_log_impl( msg, log_role::host );
+}
+
+void mp_log_client( const std::string &msg )
+{
+    mp_log_impl( msg, log_role::client );
+}
+
+client_connection *current_client_connection()
+{
+    return g ? &ccb::internal::mp_split::mp_session().client : nullptr;
+}
+
+std::shared_ptr<server> get_active_server()
+{
+    return g ? ccb::internal::mp_split::mp_session().hosting.active_server() : nullptr;
+}
+
+event_queue &get_mp_queue()
+{
+    return ccb::internal::mp_split::mp_session().hosting.events();
+}
 
 void mp_log( const std::string &msg )
 {
@@ -467,7 +469,7 @@ bool is_session_active()
 
 bool is_hosting()
 {
-    return ccb::internal::mp_split::get_active_server() != nullptr;
+    return cata_mp::get_active_server() != nullptr;
 }
 
 void host_queue_sfx( const std::string &id, const std::string &variant, int vol )
