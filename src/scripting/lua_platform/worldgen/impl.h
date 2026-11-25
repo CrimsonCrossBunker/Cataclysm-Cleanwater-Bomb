@@ -105,16 +105,15 @@ struct worldgen_content_transaction::impl {
         std::optional<region_settings_city>>> region_settings_city_undo;
     std::vector<std::pair<forest_biome_mapgen_id,
         std::optional<forest_biome_mapgen>>> forest_biome_mapgen_undo;
-};
 
-void validate_regions( const worldgen_validation_index &index,
-                       bool check_engine_state,
-                       worldgen_validate_state &state ) const;
-void validate_world( const worldgen_validation_index &index,
-                     bool check_engine_state,
-                     const worldgen_validate_state &state ) const;
-void apply_regions();
-void apply_world();
+    void validate_regions( const worldgen_validation_index &index,
+                           bool check_engine_state,
+                           worldgen_validate_state &state ) const;
+    void validate_world( const worldgen_validation_index &index,
+                         bool check_engine_state,
+                         const worldgen_validate_state &state ) const;
+    void apply_regions();
+    void apply_world();
 };
 
 } // namespace cata::lua_platform

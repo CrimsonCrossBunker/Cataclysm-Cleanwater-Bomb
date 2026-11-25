@@ -39,16 +39,16 @@ std::set<std::string> read_string_set( const sol::optional<sol::table> &source,
 std::vector<std::string> read_string_vector( const sol::optional<sol::table> &source,
         const char *description );
 void require_known_table_keys( const sol::table &source,
-                               std::initializer_list<const char *> allowed,
-                               const char *description );
+                               const std::set<std::string> &allowed,
+                               std::string_view description );
 price_rule_data read_price_rule( const sol::table &rule );
 authored_text read_authored_text( const sol::table &source, const std::string &field,
-                                  const authored_text &fallback );
+                                  const authored_text &fallback = {} );
 std::optional<authored_text> read_optional_authored_text( const sol::table &source,
         const std::string &field );
 std::array<int, 3> read_point( const sol::table &source, const char *description );
 interval_data read_interval( const sol::optional<sol::table> &source,
-                             const interval_data &fallback,
+                             interval_data fallback,
                              const char *description );
 integer_distribution_data read_integer_distribution( const sol::object &source,
         const char *description );
@@ -56,12 +56,12 @@ int_distribution make_integer_distribution( const integer_distribution_data &sou
 cube_direction read_cube_direction( const std::string &value );
 om_direction::type read_rotation( const std::string &value );
 distribution_data read_distribution_object( const sol::object &source,
-        const char *description );
+        std::size_t depth = 0 );
 distribution_data read_distribution_member( const sol::table &source,
-        const char *key,
-        const distribution_data &fallback );
+        const char *key );
 distribution make_distribution( const distribution_data &source );
 
+template<typename Definition>
 void require_definition_id( const Definition &definition, const char *kind )
 {
     if( definition.id.empty() || definition.id.size() > 256 ||
@@ -142,8 +142,8 @@ void hash_definition( std::uint64_t &state, const overmap_special_data &value );
 void hash_vpart_requirement( std::uint64_t &state, const vpart_requirement_data &value );
 
 
-void hash_optional_strings( std::uint64_t &state,
-                            const std::optional<std::set<std::string>> &value )
+inline void hash_optional_strings( std::uint64_t &state,
+                                   const std::optional<std::set<std::string>> &value )
 {
     hash_part( state, value ? "present" : "absent" );
     if( value ) {

@@ -10,9 +10,9 @@ namespace cata::lua_platform
 #define WG_T( H, D, K ) using self_t = H; using data_t = D; static constexpr const char *kind_name = K;
 #define WG_ID std::string id() const { return read_handle_id( token, *definition, kind_name ); }
 #define WG_SET( M, T ) self_t &M( T v ) { return set_handle_field( *this, &data_t::M, v ); }
-#define WG_C1( M, FN, A1 ) self_t &M( A1 a1 ) { FN( token, *definition, a1 ); return *this; }
-#define WG_C2( M, FN, A1, A2 ) self_t &M( A1 a1, A2 a2 ) { FN( token, *definition, a1, a2 ); return *this; }
-#define WG_C3( M, FN, A1, A2, A3 ) self_t &M( A1 a1, A2 a2, A3 a3 ) { FN( token, *definition, a1, a2, a3 ); return *this; }
+#define WG_C1( M, FN, A1 ) self_t &M( A1 a1 ) { worldgen_detail::FN( token, *definition, a1 ); return *this; }
+#define WG_C2( M, FN, A1, A2 ) self_t &M( A1 a1, A2 a2 ) { worldgen_detail::FN( token, *definition, a1, a2 ); return *this; }
+#define WG_C3( M, FN, A1, A2, A3 ) self_t &M( A1 a1, A2 a2, A3 a3 ) { worldgen_detail::FN( token, *definition, a1, a2, a3 ); return *this; }
 #define WG_LKT( M, F, E ) self_t &M( const std::string &v ) { lake_ter( token, *definition, &data_t::F, E, v ); return *this; }
 #define WG_OCE( M ) self_t &M( const sol::object &v ) { ocean_start_edge( token, *definition, &data_t::M, #M, v ); return *this; }
 #define WG_FOF( M, E ) self_t &M( double v ) { forest_finite_threshold( token, *definition, &data_t::M, E, v ); return *this; }

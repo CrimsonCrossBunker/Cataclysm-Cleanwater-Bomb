@@ -56,7 +56,7 @@ price_rule_data read_price_rule( const sol::table &rule )
 }
 
 authored_text read_authored_text( const sol::table &source, const std::string &field,
-                                  const authored_text &fallback = {} )
+                                  const authored_text &fallback )
 {
     return detail::read_singular_text_or( source.raw_get<sol::object>( field ), fallback,
                                           field );
