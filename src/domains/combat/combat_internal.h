@@ -421,7 +421,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
         avatar &player_character );
 // Returns std::nullopt if not handled by combat/inventory helper.
 std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id &act,
-        avatar &player_character, const item_location &weapon, map &here );
+        avatar &player_character, item_location weapon, map &here );
 // Returns std::nullopt if not handled by toggles/misc helper.
 std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_id &act,
         avatar &player_character, map &here );

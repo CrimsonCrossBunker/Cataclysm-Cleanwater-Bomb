@@ -29,6 +29,7 @@
 #include "map.h"
 #include "martialarts.h"
 #include "messages.h"
+#include "move_mode.h"
 #include "output.h"
 #include "point.h"
 #include "riding_config.h"

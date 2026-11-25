@@ -210,13 +210,13 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
     const bool in_shell = player_character.has_active_mutation( trait_SHELL2 )
                           || player_character.has_active_mutation( trait_SHELL3 );
 
-    const std::map<action_id, std::string> actions_disabled_mounted = actions_disabled_mounted();
-    const std::map<action_id, std::string> actions_disabled_in_shell = actions_disabled_in_shell();
-    const std::map<action_id, std::string> actions_disabled_while_handless_shapeshifted =
+    const std::map<action_id, std::string> &disabled_mounted = actions_disabled_mounted();
+    const std::map<action_id, std::string> &disabled_in_shell = actions_disabled_in_shell();
+    const std::map<action_id, std::string> &disabled_while_handless_shapeshifted =
         actions_disabled_in_handless_temporary_shapeshift();
 
-    if( in_shell && actions_disabled_in_shell.count( act ) > 0 ) {
-        add_msg( m_info, actions_disabled_in_shell.at( act ) );
+    if( in_shell && disabled_in_shell.count( act ) > 0 ) {
+        add_msg( m_info, disabled_in_shell.at( act ) );
         return true;
     }
 
@@ -226,19 +226,19 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
     }
 
     if( u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) &&
-        actions_disabled_while_handless_shapeshifted.count( act ) > 0 ) {
+        disabled_while_handless_shapeshifted.count( act ) > 0 ) {
         add_msg( m_info, _( "You can't do that while shapeshifted." ) );
         return true;
     }
 
-    if( player_character.is_mounted() && actions_disabled_mounted.count( act ) > 0 ) {
-        add_msg( m_info, actions_disabled_mounted.at( act ) );
+    if( player_character.is_mounted() && disabled_mounted.count( act ) > 0 ) {
+        add_msg( m_info, disabled_mounted.at( act ) );
         return true;
     }
 
-    const std::vector<action_id> actions_move_mode = actions_move_mode();
-    const bool is_actions_move_mode = std::find( actions_move_mode.begin(),
-        actions_move_mode.end(), act ) != actions_move_mode.end();
+    const std::vector<action_id> &move_mode_actions = actions_move_mode();
+    const bool is_actions_move_mode = std::find( move_mode_actions.begin(),
+        move_mode_actions.end(), act ) != move_mode_actions.end();
     // Are we performing an action that is not a move mode action?
     int desired_move_mode_cost = 0;
     if( player_character.is_waiting_to_change_mode_mode() && !is_actions_move_mode ) {

@@ -149,7 +149,7 @@ void action_pldrive( point_rel_ms d )
     action_pldrive( tripoint_rel_ms( d, 0 ) );
 }
 
-void action_close( const std::optional<tripoint_bub_ms> &p = std::nullopt )
+void action_close( const std::optional<tripoint_bub_ms> &p )
 {
     map &here = get_map();
 
@@ -190,7 +190,7 @@ void action_auto_features_warn()
 
 // Collect UI choices without changing the world. Local and remote players use
 // the same native operation; remote clients wait for its authoritative result.
-void action_grab( const std::optional<tripoint_bub_ms> &p = std::nullopt )
+void action_grab( const std::optional<tripoint_bub_ms> &p )
 {
     avatar &who = get_avatar();
     std::optional<tripoint_bub_ms> target = p;
@@ -367,7 +367,7 @@ void action_haul_toggle()
     execute_hauling( who, get_map(), choice );
 }
 
-void action_smash( const std::optional<tripoint_bub_ms> &p = std::nullopt )
+void action_smash( const std::optional<tripoint_bub_ms> &p )
 {
     const bool allow_floor_bash = debug_mode && !cata_mp::is_client_mode();
     std::optional<tripoint_bub_ms> smashp_ = p;

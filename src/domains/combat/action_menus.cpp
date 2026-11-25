@@ -249,7 +249,7 @@ static void reach_attack( avatar &you )
 namespace ccb::internal::combat_split
 {
 
-void action_fire( bool sweeping = false )
+void action_fire( bool sweeping )
 {
     avatar &you = get_avatar();
     map &here = get_map();
@@ -435,7 +435,7 @@ void action_open_movement_mode_menu()
     }
 }
 
-void action_cast_spell( bool recast_spell = false )
+void action_cast_spell( bool recast_spell )
 {
     if( cata_mp::client_query_spellbook( recast_spell ) ) {
         return;

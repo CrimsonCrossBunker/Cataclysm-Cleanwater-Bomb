@@ -141,7 +141,7 @@ namespace ccb::internal::combat_split
 {
 
 std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id &act,
-        avatar &player_character, const item_location &weapon, map &here )
+        avatar &player_character, item_location weapon, map &here )
 {
     switch( act ) {
         case ACTION_USE: {

@@ -210,7 +210,7 @@ void register_deathcam_actions( input_context &ctxt )
 
 void advance_sct_animations( map &here, creature_tracker &creatures, avatar &u )
 {
-    invalidate_main_ui_adaptor();
+    g->invalidate_main_ui_adaptor();
 
     SCT.advanceAllSteps();
 
@@ -416,7 +416,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                     return true;
                 }
             }
-            const auto hazards = get_dangerous_tile( player_character, target_pos );
+            const auto hazards = g_inst.get_dangerous_tile( player_character, target_pos );
             if( hazards.size() == 1 && hazards.front() == "ledge" ) {
                 cata_mp::client_query_ledge_move( here.get_abs( target_pos ) );
                 return true;

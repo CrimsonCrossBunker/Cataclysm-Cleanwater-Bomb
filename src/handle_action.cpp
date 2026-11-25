@@ -25,6 +25,7 @@
 #include "creature_tracker.h"
 #include "cursesdef.h"
 #include "debug.h"
+#include "do_turn.h"
 #include "game_constants.h"
 #include "game_ui.h"
 #include "gamemode.h"

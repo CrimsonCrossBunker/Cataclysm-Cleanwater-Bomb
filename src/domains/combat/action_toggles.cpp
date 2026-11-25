@@ -381,7 +381,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
         case ACTION_QUICKSAVE:
             g_inst.quicksave();
 #ifdef MP_ENABLED
-            cata_mp::mp_after_g_inst.quicksave();
+            cata_mp::mp_after_quicksave();
 #endif
             return false;
 
@@ -405,7 +405,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             if( !here.is_outside( player_character.pos_bub() ) ) {
                 uistate.overmap_visible_weather = false;
             }
-            if( g_inst.you_know_where_you_are() ) {
+            if( you_know_where_you_are() ) {
                 ui::omap::display();
             } else {
                 add_msg( m_info, _( "You have no idea where you are." ) );

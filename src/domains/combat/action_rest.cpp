@@ -1,5 +1,3 @@
-#define MP_ENABLED
-
 #include "game.h"
 
 #include "combat_internal.h"
