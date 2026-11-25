@@ -17,6 +17,7 @@
 #include "coordinates.h"
 #include "core/ui_prompt_hook.h"
 #include "cursesdef.h"
+#include "faction.h"
 #include "faction_camp.h"
 #include "game.h"
 #include "input_context.h"
