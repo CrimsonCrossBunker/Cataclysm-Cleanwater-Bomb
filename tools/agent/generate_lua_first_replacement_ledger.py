@@ -748,7 +748,7 @@ IMPLEMENTED_JSON = {
         "target": "content.recipe-categories",
         "evidence": [
             "src/lua_platform_runtime.cpp",
-            "src/crafting_gui.cpp",
+            "src/legacy_frontends/crafting_gui.cpp",
             "data/lua/types/ccb_platform_v1.d.lua",
             "tests/lua_platform_test.cpp",
             "tools/migrate_lua_first.py",
@@ -1136,7 +1136,7 @@ BOUNDED_IMPLEMENTED_JSON = {
         "evidence": [
             "src/lua_platform_runtime.cpp",
             "src/lua_platform_content.h",
-            "src/options.cpp",
+            "src/legacy_frontends/options.cpp",
             "src/options.h",
             "data/lua/types/ccb_platform_v1.d.lua",
             "tests/lua_platform_test.cpp",

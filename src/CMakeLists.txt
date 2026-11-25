@@ -74,7 +74,7 @@ endif()
 if (NOT WARN_STALE_DATA)
     set_source_files_properties(
         ${CMAKE_CURRENT_SOURCE_DIR}/flexbuffer_cache.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/options.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/options.cpp
         PROPERTIES COMPILE_DEFINITIONS NO_STALE_DATA_WARN
     )
 endif()

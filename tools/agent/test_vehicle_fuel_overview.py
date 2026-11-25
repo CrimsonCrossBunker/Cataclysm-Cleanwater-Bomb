@@ -12,7 +12,8 @@ ROOT = Path(__file__).resolve().parents[2]
 class VehicleFuelOverviewTest(unittest.TestCase):
     def test_empty_and_loaded_magazine_fuel(self):
         source = Path(os.environ.get(
-            "CCB_VEH_INTERACT_SOURCE", ROOT / "src/veh_interact.cpp"))
+            "CCB_VEH_INTERACT_SOURCE",
+            ROOT / "src/legacy_frontends/veh_interact.cpp"))
         code = source.read_text()
         start = code.index("auto no_tank_details =")
         end = code.index("\n            };", start) + len("\n            };")

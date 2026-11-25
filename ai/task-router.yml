@@ -82,7 +82,7 @@ entries:
       - Shared ancestry does not make newer upstream behaviour authoritative for CCB.
   - id: save-compatibility
     keywords: [save, load, serialization, migration, world, 存档, 加载, 序列化, 迁移]
-    paths: [src/savegame.cpp, src/savegame_json.cpp, src/savegame_legacy.cpp, src/worldfactory.cpp]
+    paths: [src/savegame.cpp, src/savegame_json.cpp, src/savegame_legacy.cpp, src/legacy_frontends/worldfactory.cpp]
     project_ids: [engine, tests]
     documentation_ids: [compatibility.save]
     source_symbols: []
