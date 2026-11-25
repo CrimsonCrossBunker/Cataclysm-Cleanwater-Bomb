@@ -10,12 +10,15 @@
 #include <type_id.h>
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include "activity_actor_definitions.h"
 #include "avatar.h"
@@ -27,6 +30,7 @@
 #include "color.h"
 #include "construction.h"
 #include "construction_group.h"
+#include "core/ui_prompt_hook.h"
 #include "debug.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
@@ -108,6 +112,27 @@ static const std::unordered_map< std::string, zone_type_id> legacy_zone_types = 
     {"zone_strip", zone_type_STRIP_CORPSES},
     {"zone_unload_all", zone_type_UNLOAD_ALL}
 };
+
+namespace
+{
+
+bool confirm_yn_or_headless( const char *source, const std::string &msg )
+{
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+        return *ans;
+    }
+    return query_yn( "%s", msg );
+}
+
+void notify_popup_or_headless( const char *source, const std::string &msg )
+{
+    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+        return;
+    }
+    popup( "%s", msg );
+}
+
+} // namespace
 
 zone_manager::zone_manager()
 {
@@ -314,12 +339,23 @@ blueprint_options::query_con_result blueprint_options::query_con()
 
 ignorable_options::query_ignorable_result ignorable_options::query_ignorable()
 {
-    ignore_contents = query_yn( _( "Ignore items in this area when sorting?" ) );
+    ignore_contents = confirm_yn_or_headless(
+                          "clzones::query_ignorable",
+                          _( "Ignore items in this area when sorting?" ) );
     return changed;
 }
 
 loot_options::query_loot_result loot_options::query_loot()
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<std::string> input = ccb::core::try_headless_text_input(
+                "clzones::query_loot", _( "Filter:" ), mark );
+        if( !input.has_value() ) {
+            return canceled;
+        }
+        mark = *input;
+        return changed;
+    }
     string_input_popup_imgui input_popup( 55, mark );
     input_popup.set_label( _( "Filter:" ) );
     input_popup.set_description( item_filter_rule_string( item_filter_type::FILTER ) + "\n\n",
@@ -331,15 +367,33 @@ loot_options::query_loot_result loot_options::query_loot()
 
 unload_options::query_unload_result unload_options::query_unload()
 {
-    molle = query_yn( _( "Detach MOLLE attached pouches?" ) );
-    mods = query_yn(
+    molle = confirm_yn_or_headless(
+                "clzones::unload_molle",
+                _( "Detach MOLLE attached pouches?" ) );
+    mods = confirm_yn_or_headless(
+               "clzones::unload_mods",
                _( "Detach mods from weapons?  (Be careful as you may not have the skills to reattach them)" ) );
-    sparse_only = query_yn( string_format(
-                                _( "Avoid unloading items stacks (not charges) greater than a certain amount?  (Amount defined in next window)" ) ) );
+    sparse_only = confirm_yn_or_headless(
+                      "clzones::unload_sparse",
+                      _( "Avoid unloading items stacks (not charges) greater than a certain amount?  (Amount defined in next window)" ) );
     if( sparse_only ) {
         int threshold = 20;
-        if( query_int( threshold, true,
-                       _( "What is the maximum stack size to unload?" ) ) ) {
+        const std::string threshold_msg = _( "What is the maximum stack size to unload?" );
+        bool got_threshold = false;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::optional<double> val = ccb::core::try_headless_number_input(
+                                                  "clzones::unload_sparse_threshold",
+                                                  threshold_msg,
+                                                  static_cast<double>( threshold ) );
+            if( val.has_value() && std::isfinite( *val ) &&
+                *val >= static_cast<double>( INT_MIN ) && *val <= static_cast<double>( INT_MAX ) ) {
+                threshold = static_cast<int>( *val );
+                got_threshold = true;
+            }
+        } else {
+            got_threshold = query_int( threshold, true, "%s", threshold_msg );
+        }
+        if( got_threshold ) {
             if( sparse_threshold < 1 ) {
                 sparse_threshold = 1;
             } else {
@@ -349,7 +403,8 @@ unload_options::query_unload_result unload_options::query_unload()
             return canceled;
         }
     }
-    always_unload = query_yn(
+    always_unload = confirm_yn_or_headless(
+                        "clzones::unload_always",
                         _( "Always unload?  (Unload even if the container has a valid sorting location)" ) );
     return changed;
 }
@@ -358,7 +413,7 @@ plot_options::query_seed_result plot_options::query_seed()
 {
     Character &player_character = get_player_character();
     std::vector<item_location> seed_inv = player_character.cache_get_items_with( "is_seed",
-                                          &item::is_seed );
+        &item::is_seed );
     zone_manager &mgr = zone_manager::get_manager();
     map &here = get_map();
     const std::unordered_set<tripoint_abs_ms> zone_src_set =
@@ -522,7 +577,7 @@ std::string unload_options::get_zone_name_suggestion() const
 std::vector<std::pair<std::string, std::string>> blueprint_options::get_descriptions() const
 {
     std::vector<std::pair<std::string, std::string>> options =
-                std::vector<std::pair<std::string, std::string>>();
+        std::vector<std::pair<std::string, std::string>>();
     options.emplace_back( _( "Construct: " ),
                           group ? group->name() : _( "No Construction" ) );
 
@@ -724,6 +779,10 @@ void study_zone_options::set_skill_preferences( const Character &who,
 
 std::optional<std::string> zone_manager::query_name( const std::string &default_name ) const
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        return ccb::core::try_headless_text_input(
+                   "clzones::query_name", _( "Zone name:" ), default_name );
+    }
     string_input_popup_imgui popup( 55, default_name );
     popup.set_label( _( "Zone name:" ) );
     std::string text = popup.query();
@@ -758,22 +817,44 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
         return localized_compare( lhs.second.name(), rhs.second.name() );
     } );
 
-    uilist as_m;
-    as_m.desc_enabled = true;
-    as_m.title = _( "Select zone type:" );
+    int selected_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( types_vec.size() );
+        for( size_t i = 0; i < types_vec.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                types_vec[i].first.str(),
+                types_vec[i].second.name(),
+                true
+            } );
+        }
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "clzones::query_type", _( "Select zone type:" ), options, true );
+        if( !chosen.has_value() || *chosen < 0 ||
+            static_cast<size_t>( *chosen ) >= types_vec.size() ) {
+            return {};
+        }
+        selected_ret = *chosen;
+    } else {
+        uilist as_m;
+        as_m.desc_enabled = true;
+        as_m.title = _( "Select zone type:" );
 
-    size_t i = 0;
-    for( const auto &pair : types_vec ) {
-        const zone_type &type = pair.second;
+        size_t i = 0;
+        for( const auto &pair : types_vec ) {
+            const zone_type &type = pair.second;
 
-        as_m.addentry_desc( i++, true, MENU_AUTOASSIGN, type.name(), wrap60( type.desc() ) );
+            as_m.addentry_desc( i++, true, MENU_AUTOASSIGN, type.name(), wrap60( type.desc() ) );
+        }
+
+        as_m.query();
+        selected_ret = as_m.ret;
     }
-
-    as_m.query();
-    if( as_m.ret < 0 ) {
+    if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= types_vec.size() ) {
         return {};
     }
-    size_t index = as_m.ret;
+    size_t index = selected_ret;
 
     auto iter = types_vec.begin();
     std::advance( iter, index );
@@ -940,9 +1021,9 @@ static std::pair<tripoint_abs_ms, tripoint_abs_ms> get_corners( tripoint_abs_ms 
         tripoint_abs_ms b )
 {
     const tripoint_abs_ms start = tripoint_abs_ms( std::min( a.x(), b.x() ), std::min( a.y(), b.y() ),
-                                  std::min( a.z(), b.z() ) );
+        std::min( a.z(), b.z() ) );
     const tripoint_abs_ms end = tripoint_abs_ms( std::max( a.x(), b.x() ), std::max( a.y(), b.y() ),
-                                std::max( a.z(), b.z() ) );
+        std::max( a.z(), b.z() ) );
     return { start, end };
 }
 
@@ -952,7 +1033,9 @@ void zone_data::refresh_display() const
         return;
     }
     if( this->is_vehicle ) {
-        popup( colorize( _( "Zones tied to vehicles cannot be displayed" ), c_magenta ) );
+        notify_popup_or_headless(
+            "clzones::refresh_display_vehicle",
+            colorize( _( "Zones tied to vehicles cannot be displayed" ), c_magenta ) );
         return;
     }
 
@@ -960,18 +1043,18 @@ void zone_data::refresh_display() const
     tinymap &update_tmap = *p_update_tmap;
 
     std::pair<tripoint_abs_ms, tripoint_abs_ms> bounds = get_corners( get_start_point(),
-            get_end_point() );
+        get_end_point() );
     const tripoint_abs_ms start = bounds.first;
     const tripoint_abs_ms end = bounds.second;
 
     const tripoint_abs_omt omt_start_pos = coords::project_to<coords::omt>( start );
     const tripoint_abs_omt omt_end_pos = coords::project_to<coords::omt>( end );
     const tripoint_omt_ms start_remainder = tripoint_omt_ms( ( get_start_point() - coords::project_to
-                                            < coords::ms >
-                                            ( omt_start_pos ) ).raw() );
+        < coords::ms >
+        ( omt_start_pos ) ).raw() );
     const tripoint_omt_ms end_remainder = tripoint_omt_ms( ( get_end_point() - coords::project_to
-                                          < coords::ms >
-                                          ( omt_end_pos ) ).raw() );
+        < coords::ms >
+        ( omt_end_pos ) ).raw() );
 
     zone_type_id type = this->get_type();
 
@@ -1013,7 +1096,9 @@ void zone_data::refresh_display() const
 void zone_data::toggle_display()
 {
     if( this->is_vehicle ) {
-        popup( colorize( _( "Zones tied to vehicles cannot be displayed" ), c_magenta ) );
+        notify_popup_or_headless(
+            "clzones::toggle_display_vehicle",
+            colorize( _( "Zones tied to vehicles cannot be displayed" ), c_magenta ) );
         return;
     }
 
@@ -1045,12 +1130,12 @@ void zone_data::toggle_display()
                 const point_abs_ms candidate_stop = zone.get().get_end_point().xy();
 
                 const point_abs_ms candidate_start = { std::min( candidate_begin.x(),
-                                                       candidate_stop.x() ),
+                    candidate_stop.x() ),
                                                        std::min( candidate_begin.y(), candidate_stop.y() )
                                                      };
 
                 const point_abs_ms candidate_end = { std::max( candidate_begin.x(),
-                                                     candidate_stop.x() ),
+                    candidate_stop.x() ),
                                                      std::max( candidate_begin.y(), candidate_stop.y() )
                                                    };
 
@@ -1302,7 +1387,7 @@ std::unordered_set<tripoint_bub_ms> zone_manager::get_point_set_loot( const trip
             const auto bounds = zone.query_bounds( *query );
             const auto offset = []( int value, int64_t amount ) {
                 return static_cast<int>( std::clamp<int64_t>( static_cast<int64_t>( value ) + amount,
-                                         INT_MIN, INT_MAX ) );
+                    INT_MIN, INT_MAX ) );
             };
             const tripoint_abs_ms low( std::max( bounds.first.x(), offset( where.x(), -int64_t( radius ) ) ),
                                        std::max( bounds.first.y(), offset( where.y(), -int64_t( radius ) ) ),
@@ -1567,7 +1652,7 @@ bool zone_manager::custom_loot_has( const tripoint_abs_ms &where, const item *it
                                                    check_it->typeId() ) ||
                   ( check_it != it &&
                     item_group::group_contains_item( item_group_id( filter_string ),
-                            it->typeId() ) );
+                        it->typeId() ) );
         }
         if( memo ) {
             memo->emplace( zone, has );
@@ -1590,7 +1675,7 @@ std::unordered_set<tripoint_abs_ms> zone_manager::get_near( const zone_type_id &
         // global avatar cache or expanding a distant personal rectangle.
         const auto offset = []( int value, int64_t amount ) {
             return static_cast<int>( std::clamp<int64_t>( static_cast<int64_t>( value ) + amount,
-                                     INT_MIN, INT_MAX ) );
+                INT_MIN, INT_MAX ) );
         };
         for( const zone_data &zone : zones ) {
             if( zone.get_type() != type || zone.get_faction() != fac ||
@@ -1901,11 +1986,15 @@ zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
         if( vp && vp->vehicle().get_owner() == fac && vp.cargo() ) {
             // TODO:Allow for loot zones on vehicles to be larger than 1x1
             if( start == end &&
-                ( silent || query_yn( _( "Bind this zone to the cargo part here?" ) ) ) ) {
+                ( silent || confirm_yn_or_headless(
+                      "clzones::bind_vehicle_cargo",
+                      _( "Bind this zone to the cargo part here?" ) ) ) ) {
                 // TODO: refactor zone options for proper validation code
                 if( !silent &&
                     ( type == zone_type_FARM_PLOT || type == zone_type_CONSTRUCTION_BLUEPRINT ) ) {
-                    popup( _( "You cannot add that type of zone to a vehicle." ), PF_NONE );
+                    notify_popup_or_headless(
+                        "clzones::invalid_vehicle_zone",
+                        _( "You cannot add that type of zone to a vehicle." ) );
                     return nullptr;
                 }
 
@@ -2010,7 +2099,9 @@ void zone_manager::swap( zone_data &a, zone_data &b )
     if( a.get_is_vehicle() || b.get_is_vehicle() ) {
         //Current swap mechanic will change which vehicle the zone is on
         // TODO: track and update vehicle zone priorities?
-        popup( _( "You cannot change the order of vehicle loot zones." ), PF_NONE );
+        notify_popup_or_headless(
+            "clzones::swap_vehicle_zone",
+            _( "You cannot change the order of vehicle loot zones." ) );
         return;
     }
     std::swap( a, b );
@@ -2037,12 +2128,12 @@ void _rotate_zone( map &target_map, zone_data &zone, int turns )
         point_bub_ms z_l_end = z_end.xy().rotate( turns, dim );
         tripoint_abs_ms first =
             target_map.get_abs( tripoint_bub_ms( std::min( z_l_start.x(), z_l_end.x() ),
-                                std::min( z_l_start.y(), z_l_end.y() ),
-                                z_start.z() ) );
+                std::min( z_l_start.y(), z_l_end.y() ),
+                z_start.z() ) );
         tripoint_abs_ms second =
             target_map.get_abs( tripoint_bub_ms( std::max( z_l_start.x(), z_l_end.x() ),
-                                std::max( z_l_start.y(), z_l_end.y() ),
-                                z_end.z() ) );
+                std::max( z_l_start.y(), z_l_end.y() ),
+                z_end.z() ) );
         zone.set_position( std::make_pair( first, second ), false, true, false, true );
     }
 }
@@ -2370,7 +2461,7 @@ bool zone_manager::zone_edited( zone_data &zone )
     }
 
     const std::optional<vehicle_zone_locator> maybe_locator = make_vehicle_zone_locator( zone,
-            &get_map() );
+        &get_map() );
     if( !maybe_locator || find_vehicle_zone( *maybe_locator ) == nullptr ) {
         debugmsg( "Could not snapshot vehicle zone before editing" );
         return false;

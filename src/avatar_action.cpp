@@ -15,6 +15,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <set>
 #include <string>
@@ -32,6 +33,7 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "color.h"
+#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
@@ -139,6 +141,30 @@ static const trait_id trait_SHELL3( "SHELL3" );
 
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "
 
+namespace
+{
+
+bool confirm_yn_or_headless( const char *source, const std::string &msg )
+{
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+        return *ans;
+    }
+    return query_yn( "%s", msg );
+}
+
+bool character_confirm_yn_or_headless( const Character &who, const char *source,
+                                       const std::string &msg )
+{
+    if( who.is_avatar() ) {
+        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
+            return *ans;
+        }
+    }
+    return who.query_yn( msg );
+}
+
+} // namespace
+
 static bool check_water_affect_items( avatar &you )
 {
     if( you.has_effect( effect_stunned ) || you.has_effect( effect_psi_stunned ) ) {
@@ -164,46 +190,87 @@ static bool check_water_affect_items( avatar &you )
     }
 
     if( dissolved.empty() && destroyed.empty() && wet.empty() ) {
-        return query_yn( _( "Dive into the water?" ) );
+        return confirm_yn_or_headless( "avatar_action::check_water_affect_items",
+                                       _( "Dive into the water?" ) );
     }
 
-    uilist menu;
-    menu.title = _( "Diving will destroy the following items.  Proceed?" );
-    menu.text = _( "These items are not inside a waterproof container." );
-
-    menu.addentry( 0, true, 'N', _( "No" ) );
-    menu.addentry( 1, true, 'Y', _( "Yes" ) );
-
-    auto add_header = [&menu]( const std::string & str ) {
-        menu.addentry( -1, false, -1, "" );
-        uilist_entry header( -1, false, -1, str, c_yellow, c_yellow );
-        header.force_color = true;
-        menu.entries.push_back( header );
-    };
-
-    if( !dissolved.empty() ) {
-        add_header( _( "Will be dissolved:" ) );
-        for( item_location &it : dissolved ) {
-            menu.addentry( -1, false, -1, it->display_name() );
+    int menu_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "NO", _( "No" ), true },
+            { 1, "YES", _( "Yes" ), true }
+        };
+        auto add_header_opt = [&options]( const std::string & str ) {
+            options.push_back( { -1, "", "", false } );
+            options.push_back( { -1, "", str, false } );
+        };
+        if( !dissolved.empty() ) {
+            add_header_opt( _( "Will be dissolved:" ) );
+            for( item_location &it : dissolved ) {
+                options.push_back( { -1, "", it->display_name(), false } );
+            }
         }
-    }
-
-    if( !destroyed.empty() ) {
-        add_header( _( "Will be destroyed:" ) );
-        for( item_location &it : destroyed ) {
-            menu.addentry( -1, false, -1, it->display_name() );
+        if( !destroyed.empty() ) {
+            add_header_opt( _( "Will be destroyed:" ) );
+            for( item_location &it : destroyed ) {
+                options.push_back( { -1, "", it->display_name(), false } );
+            }
         }
-    }
-
-    if( !wet.empty() ) {
-        add_header( _( "Will get wet:" ) );
-        for( item_location &it : wet ) {
-            menu.addentry( -1, false, -1, it->display_name() );
+        if( !wet.empty() ) {
+            add_header_opt( _( "Will get wet:" ) );
+            for( item_location &it : wet ) {
+                options.push_back( { -1, "", it->display_name(), false } );
+            }
         }
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "avatar_action::check_water_affect_items_items",
+                                              _( "Diving will destroy the following items.  Proceed?" ),
+                                              options,
+                                              true );
+        if( chosen.has_value() && ( *chosen == 0 || *chosen == 1 ) ) {
+            menu_ret = *chosen;
+        }
+    } else {
+        uilist menu;
+        menu.title = _( "Diving will destroy the following items.  Proceed?" );
+        menu.text = _( "These items are not inside a waterproof container." );
+
+        menu.addentry( 0, true, 'N', _( "No" ) );
+        menu.addentry( 1, true, 'Y', _( "Yes" ) );
+
+        auto add_header = [&menu]( const std::string & str ) {
+            menu.addentry( -1, false, -1, "" );
+            uilist_entry header( -1, false, -1, str, c_yellow, c_yellow );
+            header.force_color = true;
+            menu.entries.push_back( header );
+        };
+
+        if( !dissolved.empty() ) {
+            add_header( _( "Will be dissolved:" ) );
+            for( item_location &it : dissolved ) {
+                menu.addentry( -1, false, -1, it->display_name() );
+            }
+        }
+
+        if( !destroyed.empty() ) {
+            add_header( _( "Will be destroyed:" ) );
+            for( item_location &it : destroyed ) {
+                menu.addentry( -1, false, -1, it->display_name() );
+            }
+        }
+
+        if( !wet.empty() ) {
+            add_header( _( "Will get wet:" ) );
+            for( item_location &it : wet ) {
+                menu.addentry( -1, false, -1, it->display_name() );
+            }
+        }
+
+        menu.query();
+        menu_ret = menu.ret;
     }
 
-    menu.query();
-    if( menu.ret != 1 ) {
+    if( menu_ret != 1 ) {
         you.add_msg_if_player( _( "You back away from the water." ) );
         return false;
     }
@@ -223,15 +290,30 @@ bool avatar_action::confirm_non_hostile_melee_attack( avatar &you, const monster
                             : input_context::allow_all_keys;
 
     while( uistate.distraction_non_hostile_melee ) {
+        const std::string prompt_msg = string_format(
+                                           force_uc && !is_keycode_mode_supported() ?
+                                           pgettext( "non_hostile_melee_query",
+                                               "<color_light_red>Really attack the non-hostile %s?  (Case Sensitive)</color>" ) :
+                                           pgettext( "non_hostile_melee_query",
+                                               "<color_light_red>Really attack the non-hostile %s?</color>" ),
+                                           critter.name() );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { 0, "YES", _( "Yes" ), true },
+                { 1, "NO", _( "No" ), true },
+                { 2, "MANAGER", _( "Distraction manager" ), true }
+            };
+            const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                                  "avatar_action::confirm_non_hostile_melee_attack",
+                                                  prompt_msg,
+                                                  options,
+                                                  true );
+            return chosen.has_value() && *chosen == 0;
+        }
         const std::string action = query_popup()
                                    .preferred_keyboard_mode( keyboard_mode::keycode )
                                    .context( "CANCEL_ACTIVITY_OR_IGNORE_QUERY" )
-                                   .message( force_uc && !is_keycode_mode_supported() ?
-                                             pgettext( "non_hostile_melee_query",
-                                                     "<color_light_red>Really attack the non-hostile %s?  (Case Sensitive)</color>" ) :
-                                             pgettext( "non_hostile_melee_query",
-                                                     "<color_light_red>Really attack the non-hostile %s?</color>" ),
-                                             critter.name() )
+                                   .message( "%s", prompt_msg )
                                    .option( "YES", allow_key )
                                    .option( "NO", allow_key )
                                    .option( "MANAGER", allow_key )
@@ -297,9 +379,10 @@ std::optional<walk_move_choices> avatar_action::query_walk( avatar &you, map &m,
         }
         const int64_t identity = vp->vehicle().uid().get_value();
         const std::string owner = vp->vehicle().get_owner_name();
-        if( !you.query_yn(
-                _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                owner ) ||
+        const std::string theft_msg = string_format(
+                                          _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                          owner );
+        if( !character_confirm_yn_or_headless( you, "avatar_action::query_walk_theft", theft_msg ) ||
             !unchanged() ) {
             return std::nullopt;
         }
@@ -314,7 +397,8 @@ std::optional<walk_move_choices> avatar_action::query_walk( avatar &you, map &m,
     const bool dive_from_vehicle = from && std::abs( from->vehicle().velocity ) > 100 &&
                                    !m.veh_at( destination );
     if( dive_from_vehicle ) {
-        choices.allow_dismount = you.query_yn( _( "Dive from moving vehicle?" ) );
+        choices.allow_dismount = character_confirm_yn_or_headless(
+                                     you, "avatar_action::query_walk_dismount", _( "Dive from moving vehicle?" ) );
         if( !choices.allow_dismount || !unchanged() ) {
             return std::nullopt;
         }
@@ -711,7 +795,7 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
     if( veh0 != nullptr && std::abs( veh0->velocity ) > 100 ) {
         if( veh1 == nullptr ) {
             if( choices ? choices->allow_dismount && choices->confirms( m.get_abs( dest_loc ) ) : local_input &&
-                query_yn( _( "Dive from moving vehicle?" ) ) ) {
+                confirm_yn_or_headless( "avatar_action::move_dismount", _( "Dive from moving vehicle?" ) ) ) {
                 if( at_origin() ) {
                     g->moving_vehicle_dismount( you, dest_loc );
                 }
@@ -840,7 +924,7 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
         return false;
     }
     if( g->phasing_move_enchant( you, dest_loc, you.calculate_by_enchantment( 0,
-                                 enchant_vals::mod::PHASE_DISTANCE ) ) ) {
+            enchant_vals::mod::PHASE_DISTANCE ) ) ) {
         return true;
     }
     if( !at_origin() ) {
@@ -1085,7 +1169,7 @@ void avatar_action::autoattack( avatar &you, map &m )
     }
     const item_location weapon = you.get_wielded_item();
     int reach = weapon ? weapon->reach_range( you ).first : std::max( 1,
-                static_cast<int>( you.calculate_by_enchantment( 1, enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
+        static_cast<int>( you.calculate_by_enchantment( 1, enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
     std::vector<Creature *> critters = you.get_targetable_creatures( reach, true );
     critters.erase( std::remove_if( critters.begin(), critters.end(), [&you,
     reach]( const Creature * c ) {
@@ -1148,41 +1232,72 @@ void avatar_action::active_technique( avatar &you, map &m )
         return;
     }
 
-    uilist menu;
-    menu.title = _( "Use which active technique?" );
-    menu.input_category = "ACTIVE_TECHNIQUE_MENU";
-    menu.desc_enabled = true;
-    menu.hilight_disabled = true;
-    for( size_t i = 0; i < available.size(); ++i ) {
-        const matec_id technique = available[i];
-        const ret_val<void> status = you.active_technique_availability( technique );
-        const bool enabled = status.success() && ( technique != tec_mounted_charge ||
-                             ( !cata_mp::is_client_mode() && mounted_charge_available( you ) ) );
-        const std::string state = status.success() ? _( "Ready" ) : status.str();
-        const std::string description = technique->get_description() + "\n" + state;
-        menu.addentry_desc( i, enabled, MENU_AUTOASSIGN,
-                            technique->name.translated() + "  [" + state + "]", description );
-    }
-    for( size_t i = 0; i < available.size(); ++i ) {
-        if( available[i]->grapple_action.empty() ) {
-            continue;
+    int selected_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( available.size() );
+        for( size_t i = 0; i < available.size(); ++i ) {
+            const matec_id technique = available[i];
+            const ret_val<void> status = you.active_technique_availability( technique );
+            bool enabled = status.success() && ( technique != tec_mounted_charge ||
+                                                 ( !cata_mp::is_client_mode() && mounted_charge_available( you ) ) );
+            const std::string state = status.success() ? _( "Ready" ) : status.str();
+            if( !available[i]->grapple_action.empty() ) {
+                enabled = enabled && available[i]->activation_allowed( you, "start" );
+            }
+            options.push_back( {
+                static_cast<int>( i ),
+                technique.str(),
+                technique->name.translated() + "  [" + state + "]",
+                enabled
+            } );
         }
-        uilist_entry &entry = menu.entries[i];
-        entry.enabled = entry.enabled && available[i]->activation_allowed( you, "start" );
-        if( you.has_effect( available[i]->grapple_cooldown_effect() ) ) {
-            const effect &cooldown = you.get_effect( available[i]->grapple_cooldown_effect() );
-            entry.desc += string_format( _( "\nRecovering: %s remaining.\n" ),
-                                         to_string( cooldown.get_duration() ) );
+        const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                              "avatar_action::use_active_technique",
+                                              _( "Use which active technique?" ),
+                                              options,
+                                              true );
+        if( !chosen.has_value() || *chosen < 0 ||
+            static_cast<size_t>( *chosen ) >= options.size() ||
+            !options[static_cast<size_t>( *chosen )].enabled ) {
+            return;
         }
+        selected_ret = *chosen;
+    } else {
+        uilist menu;
+        menu.title = _( "Use which active technique?" );
+        menu.input_category = "ACTIVE_TECHNIQUE_MENU";
+        menu.desc_enabled = true;
+        menu.hilight_disabled = true;
+        for( size_t i = 0; i < available.size(); ++i ) {
+            const matec_id technique = available[i];
+            const ret_val<void> status = you.active_technique_availability( technique );
+            const bool enabled = status.success() && ( technique != tec_mounted_charge ||
+                ( !cata_mp::is_client_mode() && mounted_charge_available( you ) ) );
+            const std::string state = status.success() ? _( "Ready" ) : status.str();
+            const std::string description = technique->get_description() + "\n" + state;
+            menu.addentry_desc( i, enabled, MENU_AUTOASSIGN,
+                                technique->name.translated() + "  [" + state + "]", description );
+        }
+        for( size_t i = 0; i < available.size(); ++i ) {
+            if( available[i]->grapple_action.empty() ) {
+                continue;
+            }
+            uilist_entry &entry = menu.entries[i];
+            entry.enabled = entry.enabled && available[i]->activation_allowed( you, "start" );
+            if( you.has_effect( available[i]->grapple_cooldown_effect() ) ) {
+                const effect &cooldown = you.get_effect( available[i]->grapple_cooldown_effect() );
+                entry.desc += string_format( _( "\nRecovering: %s remaining.\n" ),
+                                             to_string( cooldown.get_duration() ) );
+            }
+        }
+        menu.query( true, 50, true );
+        selected_ret = menu.ret;
     }
-    menu.query( true, 50, true );
-    if( menu.ret < 0 ) {
+    if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= available.size() ) {
         return;
     }
-    if( static_cast<size_t>( menu.ret ) >= available.size() ) {
-        return;
-    }
-    const matec_id technique = available[menu.ret];
+    const matec_id technique = available[selected_ret];
     if( technique == tec_mounted_charge ) {
         mounted_charge( you );
         return;
@@ -1197,8 +1312,8 @@ void avatar_action::active_technique( avatar &you, map &m )
             return you.can_use_active_technique_at( position, technique );
         };
         const std::optional<tripoint_bub_ms> position = choose_adjacent_highlight(
-                    m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
-                    eligible_position, false, false );
+                m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
+                eligible_position, false, false );
         if( position && eligible_position( *position ) &&
             you.try_break_relax_gas( _( "Your willpower asserts itself, and so do you!" ),
                                      _( "You're too pacified to strike anything." ) ) &&
@@ -1229,7 +1344,7 @@ void avatar_action::active_technique( avatar &you, map &m )
     std::optional<tripoint_bub_ms> target_pos;
     if( you.active_technique_range( technique ) > 1 ) {
         const target_handler::trajectory trajectory = target_handler::mode_select_only(
-                    you, you.active_technique_range( technique ) );
+                you, you.active_technique_range( technique ) );
         if( !trajectory.empty() ) {
             target_pos = trajectory.back();
         }
@@ -1252,8 +1367,10 @@ void avatar_action::active_technique( avatar &you, map &m )
     }
     if( const npc *const person = target->as_npc();
         person && !person->is_enemy() &&
-        !query_yn( _( "Really use %1$s on the non-hostile %2$s?" ),
-                   technique->name.translated(), person->disp_name() ) ) {
+        !confirm_yn_or_headless(
+            "avatar_action::use_active_technique_npc",
+            string_format( _( "Really use %1$s on the non-hostile %2$s?" ),
+                           technique->name.translated(), person->disp_name() ) ) ) {
         return;
     }
     if( cata_mp::is_client_mode() ) {
@@ -1302,8 +1419,8 @@ void avatar_action::mounted_charge( avatar &you )
     }
 
     you.assign_activity( mounted_charge_activity_actor( here.get_abs( destination ),
-                         you.mounted_creature->uid().get_value(), weapon->uid().get_value(), you.pos_abs(),
-                         weapon->typeId() ) );
+            you.mounted_creature->uid().get_value(), weapon->uid().get_value(), you.pos_abs(),
+            weapon->typeId() ) );
 }
 
 // TODO: Move data/functions related to targeting out of game class
@@ -1529,7 +1646,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
         const int z_range = peek && intent.blind_from && peek->origin == intent.origin &&
                             peek->viewpoint == *intent.blind_from ? peek->z_range : -1;
         const target_handler::trajectory trajectory = target_handler::mode_throw( you, preview,
-                blind_throw_from_pos, z_range );
+            blind_throw_from_pos, z_range );
         if( !trajectory.empty() ) {
             intent.target = here.get_abs( trajectory.back() );
         }
@@ -1607,7 +1724,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     const tripoint_abs_ms throw_origin = you.pos_abs();
     item &relevant = thrown;
     const target_handler::trajectory trajectory = target_handler::mode_throw( you, relevant,
-            blind_throw_from_pos );
+        blind_throw_from_pos );
 
     if( trajectory.empty() || you.pos_abs() != throw_origin || !weapon ||
         ( keep_wielded && !loc ) ) {
@@ -1691,15 +1808,28 @@ void avatar_action::use_item( avatar &you, item_location &loc, std::string const
     if( loc->is_gun() && !loc->is_gunmod() && method.empty() ) {
         bool manage = true;
         if( loc->type->has_use() || loc->has_relic_activation() ) {
-            uilist actions;
-            actions.text = loc->tname();
-            actions.addentry( 0, true, 'm', _( "Manage gun modifications" ) );
-            actions.addentry( 1, true, 'a', _( "Activate item" ) );
-            actions.query();
-            if( actions.ret < 0 ) {
-                return;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                const std::vector<ccb::core::ui_prompt_option> options = {
+                    { 0, "manage", _( "Manage gun modifications" ), true },
+                    { 1, "activate", _( "Activate item" ), true }
+                };
+                const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                                      "avatar_action::use_item_gun", loc->tname(), options, true );
+                if( !chosen.has_value() || ( *chosen != 0 && *chosen != 1 ) ) {
+                    return;
+                }
+                manage = *chosen == 0;
+            } else {
+                uilist actions;
+                actions.text = loc->tname();
+                actions.addentry( 0, true, 'm', _( "Manage gun modifications" ) );
+                actions.addentry( 1, true, 'a', _( "Activate item" ) );
+                actions.query();
+                if( actions.ret < 0 ) {
+                    return;
+                }
+                manage = actions.ret == 0;
             }
-            manage = actions.ret == 0;
         }
         if( manage ) {
             if( avatar_action::check_stealing( get_player_character(), *loc.get_item() ) ) {
@@ -1737,7 +1867,9 @@ void avatar_action::use_item( avatar &you, item_location &loc, std::string const
     loc.overflow( here );
 
     if( loc->wetness && loc->has_flag( flag_WATER_BREAK_ACTIVE ) ) {
-        if( query_yn( _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) ) {
+        if( confirm_yn_or_headless(
+                "avatar_action::use_item_wet",
+                _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) ) {
             loc->deactivate();
             loc.get_item()->set_random_fault_of_type( "wet", true );
             // An electronic item in water is also shorted.
