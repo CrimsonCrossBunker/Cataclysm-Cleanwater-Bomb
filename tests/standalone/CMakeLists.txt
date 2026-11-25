@@ -122,3 +122,16 @@ add_executable(zeus_world_edit_test
     "${CCB_ROOT}/src/sim/control/controller_state.cpp")
 target_include_directories(zeus_world_edit_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME zeus_world_edit COMMAND zeus_world_edit_test)
+
+add_executable(sim_session_test
+    sim_session_test.cpp
+    "${CCB_ROOT}/src/sim/session/sim_session.cpp"
+    "${CCB_ROOT}/src/sim/control/session_controller.cpp"
+    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp"
+    "${CCB_ROOT}/src/sim/control/controller_state.cpp"
+    "${CCB_ROOT}/src/sim/inspect/inspector.cpp"
+    "${CCB_ROOT}/src/sim/world/undo_stack.cpp"
+    "${CCB_ROOT}/src/sim/world/blueprint.cpp"
+    "${CCB_ROOT}/src/sim/world/zeus_executor.cpp")
+target_include_directories(sim_session_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME sim_session COMMAND sim_session_test)
