@@ -1,9 +1,9 @@
 schema_version: 1
 kind: documentation_registry
-source_commit: 32f8e430e10fdb9b7eaf50aa57e5ec9620dc3566
+source_commit: 7883d11fbb51d5a9a28e7bd98ff7acc4a0e3fb77
 scope: Tracked documentation and machine contracts from the Git index; untracked build caches are never
   traversed.
-entry_count: 252
+entry_count: 253
 entries:
 - id: repo.github-agents-md
   path: .github/AGENTS.md
@@ -2716,6 +2716,17 @@ entries:
   generated: false
   generated_by: null
   include_in_ai_index: true
+- id: repo.src-legacy-frontends-readme-md
+  path: src/legacy_frontends/README.md
+  category: historical_document
+  status: historical
+  authority: historical
+  source_of_truth: false
+  stable_document_id: null
+  ccb_docs_ids: []
+  generated: false
+  generated_by: null
+  include_in_ai_index: false
 - id: repo.src-lua-license-md
   path: src/lua/LICENSE.md
   category: third_party_document
