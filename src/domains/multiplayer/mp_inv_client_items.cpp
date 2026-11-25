@@ -1,0 +1,528 @@
+#include "domains/multiplayer/mp_internal.h"
+#include "mp_inventory_activity.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <functional>
+#include <initializer_list>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <sstream>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "activity_actor.h"
+#include "activity_actor_definitions.h"
+#include "avatar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "coordinates.h"
+#include "game.h"
+#include "item.h"
+#include "item_location.h"
+#include "json.h"
+#include "map.h"
+#include "messages.h"
+#include "mp_gamestate.h"
+#include "mp_world_session.h"
+#include "npc.h"
+#include "player_activity.h"
+#include "point.h"
+#include "rng.h"
+#include "safe_reference.h"
+#include "string_formatter.h"
+#include "translations.h"
+#include "type_id.h"
+#include "avatar_action.h"
+#include "bionics.h"
+#include "bionic_activation.h"
+#include "options.h"
+#include "core/ui_prompt_hook.h"
+#include "flag.h"
+#include "hacksaw_activity.h"
+#include "item_activation.h"
+#include "item_source.h"
+#include "itype.h"
+#include "iuse.h"
+#include "magic.h"
+#include "martialarts.h"
+#include "martial_style_selection.h"
+#include "mp_firearm.h"
+#include "mp_item_source.h"
+#include "output.h"
+#include "remote_vehicle_activity.h"
+#include "uilist.h"
+#include "veh_interact.h"
+#include "walking.h"
+#include "cata_scope_helpers.h"
+
+// NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
+
+static const json_character_flag json_flag_BIONIC_GUN( "BIONIC_GUN" );
+
+namespace
+{
+static bool client_activate_item_impl( const item_location &source, std::string &method,
+                                       std::optional<tripoint_abs_ms> explicit_target, const std::string &kind,
+                                       const item_activation_choices *selected_choices = nullptr )
+{
+    if( !is_client_mode() || !source ||
+        ( kind == "item_use" && source->has_relic_activation() ) ) {
+        return false;
+    }
+    avatar &who = get_avatar();
+    if( is_client_waiting_for_ack() || who.get_moves() <= 0 ||
+        g->multiplayer_session().client_inventory_activity.active ) {
+        return true;
+    }
+    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const auto &methods = source->type->use_methods;
+    if( method.empty() && !methods.empty() ) {
+        if( methods.size() == 1 ) {
+            method = methods.begin()->first;
+        } else {
+            const std::string title = string_format( _( "What to do with your %s?" ), source->tname() );
+            int chosen_ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( methods.size() );
+                int idx = 0;
+                for( const auto &entry : methods ) {
+                    const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
+                    options.push_back( { idx++, entry.first, entry.second.get_name(), available.success() } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "mp_inventory_activity::activate_item_method", title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < options.size() &&
+                        options[static_cast<size_t>( *chosen )].enabled ) {
+                        chosen_ret = *chosen;
+                    }
+                }
+            } else {
+                uilist menu;
+                menu.text = title;
+                for( const auto &entry : methods ) {
+                    const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
+                    menu.addentry_desc( MENU_AUTOASSIGN, available.success(), MENU_AUTOASSIGN,
+                                        entry.second.get_name(), available.str() );
+                }
+                menu.query();
+                chosen_ret = menu.ret;
+            }
+            if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= methods.size() ) {
+                return true;
+            }
+            method = std::next( methods.begin(), chosen_ret )->first;
+        }
+    }
+    if( kind == "item_use" && method == "SIPHON" && source->get_use( method ) ) {
+        iuse::siphon( &who, nullptr, who.pos_bub() );
+        return true;
+    }
+    const bool examine_pry = kind == "examine_pry";
+    if( !examine_pry && !supports_owned_item_activation( *source, method ) ) {
+        return false;
+    }
+    if( !query_consumption_ownership( *source, who ) ) {
+        return true;
+    }
+    const bool wet = source->wetness && source->has_flag( flag_WATER_BREAK_ACTIVE );
+    if( wet ) {
+        const std::string wet_msg =
+            _( "This item is still wet and it will break if you turn it on.  Proceed?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "mp_inventory_activity::activate_wet_item", wet_msg );
+        if( !( ans ? *ans : who.query_yn( wet_msg ) ) ) {
+            return true;
+        }
+    }
+    item_activation_choices choices = selected_choices ? *selected_choices : item_activation_choices{};
+    if( selected_choices && !valid_item_activation_choices( *source, method, choices ) ) {
+        return true;
+    }
+    const bool starting_fire = method == "firestarter";
+    if( !selected_choices && !examine_pry && !starting_fire &&
+        !query_item_activation_choices( source, method, choices ) ) {
+        return true;
+    }
+    if( !source ) {
+        return true;
+    }
+    const item_source identity = capture_item_source( who, source );
+    const itype_id type = source->typeId();
+    bool allow_theft = !source->is_owned_by( who, true );
+    tripoint_abs_ms target = source->has_flag( flag_ALLOWS_REMOTE_USE ) ? source.pos_abs() :
+                             who.pos_abs();
+    if( starting_fire && selected_choices ) {
+        target = choices.fire_target->position;
+    } else if( starting_fire ) {
+        const item *tool = source->get_usable_item( method );
+        const use_function *use = tool ? tool->type->get_use( method ) : nullptr;
+        const auto *fire = use ? dynamic_cast<const firestarter_actor *>( use->get_actor_ptr() ) : nullptr;
+        tripoint_bub_ms position = get_map().get_bub( explicit_target.value_or( target ) );
+        if( !fire || !fire->query_fire_choices( who, *tool, get_map(), position, choices ) || !source ) {
+            return true;
+        }
+        target = get_map().get_abs( position );
+    }
+    const adjacent_tool_action action = adjacent_tool_method( method );
+    if( action != adjacent_tool_action::none ) {
+        const item *tool = examine_pry ? source.get_item() : source->get_usable_item( method );
+        if( !tool ) {
+            return true;
+        }
+        const auto selected = explicit_target ? explicit_target :
+                              query_adjacent_tool_target( action, who, get_map(), *tool );
+        if( !selected || !valid_adjacent_tool_target( action, who, get_map(), *tool, *selected ) ) {
+            return true;
+        }
+        target = *selected;
+        if( action == adjacent_tool_action::saw && !explicit_target &&
+            !query_hacksaw_work( who, *tool, target ) ) {
+            return true;
+        }
+        if( action == adjacent_tool_action::torch && !explicit_target &&
+            !query_oxytorch_work( who, *tool, target ) ) {
+            return true;
+        }
+    }
+    if( action == adjacent_tool_action::tree ) {
+        const std::string warning = g->local_faction_action_warning( who );
+        if( !warning.empty() ) {
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "mp_inventory_activity::activate_tree_warning", warning );
+            if( !( ans ? *ans : who.query_yn( warning ) ) ) {
+                return true;
+            }
+            allow_theft = true;
+        }
+    }
+    player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
+    view.set_execution( activity_execution::presentation );
+    if( !begin_client_inventory_activity( view ) ) {
+        return true;
+    }
+    send_inventory_activity( "start", [&]( JsonOut & out ) {
+        out.member( "kind", kind );
+        out.member( "source", identity );
+        out.member( "item_type", type );
+        out.member( "method", method );
+        out.member( "target", target );
+        out.member( "allow_theft", allow_theft );
+        out.member( "allow_wet", wet );
+        if( choices.timer_seconds ) {
+            out.member( "timer_seconds", *choices.timer_seconds );
+        }
+        if( choices.cable_link ) {
+            out.member( "cable_link", *choices.cable_link );
+        }
+        if( choices.radio ) {
+            out.member( "radio", *choices.radio );
+        }
+        if( !choices.remote_vehicle_action.empty() ) {
+            out.member( "remote_vehicle_action", choices.remote_vehicle_action );
+            out.member( "remote_vehicle_uid", choices.remote_vehicle_uid );
+        }
+        out.member( "fire_target", choices.fire_target );
+        out.member( "fire_tinder", choices.fire_tinder );
+        out.member( "lumber", choices.lumber );
+        out.member( "salvage", choices.salvage );
+        out.member( "salvage_batch", choices.salvage_batch );
+    } );
+    return true;
+}
+
+std::optional<bool> client_bionic_action( const bionic &bio, bionic_action action,
+        const bionic_activation_choices *choices )
+{
+    if( !is_client_mode() ) {
+        return std::nullopt;
+    }
+    avatar &who = get_avatar();
+    const character_action_guard lifetime( who );
+    if( is_client_waiting_for_ack() || who.get_moves() <= 0 ||
+        g->multiplayer_session().client_inventory_activity.active ) {
+        return true;
+    }
+    if( action == bionic_action::activate &&
+        bio.info().has_flag( json_flag_BIONIC_GUN ) ) {
+        const item *gun = bionic_firearm_source( who, bio.get_uid() );
+        if( who.activity || !gun || gun->get_gun_bionic_drain() > who.get_power_level() ||
+            ( choices && !valid_bionic_activation_choices( who, bio, *choices ) ) ) {
+            return false;
+        }
+        const restore_on_out_of_scope restore_rng( rng_get_engine() );
+        avatar_action::fire_ranged_bionic( who, *gun, bio.get_uid() );
+        return true;
+    }
+    if( !supports_owned_bionic_action( bio, action ) ) {
+        add_msg( m_info,
+                 _( "This bionic action is not supported in multiplayer yet." ) );
+        return false;
+    }
+    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    const unsigned int uid = bio.get_uid();
+    const bionic_id type = bio.id;
+    const auto selected = action == bionic_action::deactivate ?
+                          std::make_optional( bionic_activation_choices{} ) :
+                          choices ? std::make_optional( *choices ) : query_bionic_activation_choices( who, bio );
+    const auto current = lifetime ? who.find_bionic_by_uid( uid ) : std::nullopt;
+    if( !selected || !current || ( *current )->id != type ||
+        !supports_owned_bionic_action( **current, action ) ||
+        ( action == bionic_action::activate &&
+          !valid_bionic_activation_choices( who, **current, *selected ) ) ) {
+        return false;
+    }
+    player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
+    view.set_execution( activity_execution::presentation );
+    if( !begin_client_inventory_activity( view ) ) {
+        return true;
+    }
+    send_inventory_activity( "start", [&]( JsonOut & out ) {
+        out.member( "kind", action == bionic_action::activate ? "bionic_activation" :
+                    "bionic_deactivation" );
+        out.member( "bionic_uid", uid );
+        out.member( "bionic_type", type );
+        if( selected->target ) {
+            out.member( "target", *selected->target );
+        }
+        if( selected->martial_style ) {
+            out.member( "martial_style", *selected->martial_style );
+        }
+        if( selected->water_corpse ) {
+            out.member( "water_corpse", *selected->water_corpse );
+        }
+        out.member( "weapon", selected->weapon );
+        if( selected->remote_vehicle ) {
+            out.member( "remote_vehicle_action", selected->remote_vehicle->remote_vehicle_action );
+            out.member( "remote_vehicle_uid", selected->remote_vehicle->remote_vehicle_uid );
+        }
+        if( selected->radio ) {
+            out.member( "radio", *selected->radio );
+        }
+        if( selected->unwield ) {
+            out.member( "unwield" );
+            out.start_object();
+            out.member( "action", selected->unwield->action );
+            out.member( "container", selected->unwield->container );
+            out.member( "pocket", selected->unwield->pocket );
+            out.end_object();
+        }
+    } );
+    return true;
+}
+} // namespace
+
+namespace cata_mp
+{
+using namespace ccb::internal::mp_split;
+
+bool client_start_read( const item_location &book, const item_location &ereader,
+                        bool continuous, int learner_id )
+{
+    if( !is_client_mode() ) {
+        return false;
+    }
+    player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
+    view.set_execution( activity_execution::presentation );
+    if( begin_client_inventory_activity( view ) ) {
+        send_inventory_activity( "start", [&]( JsonOut & out ) {
+            out.member( "kind", "read" );
+            out.member( "book", capture_item_source( get_avatar(), book ) );
+            if( ereader ) {
+                out.member( "ereader", capture_item_source( get_avatar(), ereader ) );
+            }
+            out.member( "continuous", continuous );
+            out.member( "self", learner_id == get_avatar().getID().get_value() );
+            out.member( "learner", learner_id );
+        } );
+    }
+    return true;
+}
+
+void client_start_reload( const item_location &selected, const item_location &target,
+                          const item_location &ammo, int quantity, int pocket,
+                          bool allow_theft, bool allow_hammer )
+{
+    if( !begin_client_inventory_activity( reload_activity_actor::client_view() ) ) {
+        return;
+    }
+    send_inventory_activity( "start", [&]( JsonOut & out ) {
+        out.member( "kind", "reload" );
+        out.member( "selected", capture_item_source( get_avatar(), selected ) );
+        out.member( "target", capture_item_source( get_avatar(), target ) );
+        out.member( "ammo", capture_item_source( get_avatar(), ammo ) );
+        out.member( "quantity", quantity );
+        out.member( "pocket", pocket );
+        out.member( "allow_theft", allow_theft );
+        out.member( "allow_hammer", allow_hammer );
+    } );
+}
+
+void client_start_unload( const unload_intent &intent )
+{
+    if( intent.destination.path.empty() ) {
+        if( !begin_client_inventory_activity( unload_activity_actor::client_view() ) ) {
+            return;
+        }
+    } else {
+        if( !begin_client_inventory_activity( insert_item_activity_actor::client_view() ) ) {
+            return;
+        }
+    }
+    send_inventory_activity( "start", [&]( JsonOut & out ) {
+        out.member( "kind", "unload" );
+        out.member( "unload", intent );
+    } );
+}
+
+void client_start_insert( const insert_selection &selection )
+{
+    if( !begin_client_inventory_activity( insert_item_activity_actor::client_view() ) ) {
+        return;
+    }
+    send_inventory_activity( "start", [&]( JsonOut & out ) {
+        out.member( "kind", "insert" );
+        out.member( "insert", selection );
+    } );
+}
+
+void client_start_consume( const item_location &source, bool allow_consequences, bool allow_theft,
+                           bool reprompt )
+{
+    if( !begin_client_inventory_activity( consume_activity_actor::client_view( reprompt ) ) ) {
+        return;
+    }
+    send_inventory_activity( "start", [&]( JsonOut & out ) {
+        out.member( "kind", "consume" );
+        out.member( "source", capture_item_source( get_avatar(), source ) );
+        out.member( "allow_consequences", allow_consequences );
+        out.member( "allow_theft", allow_theft );
+    } );
+}
+
+void client_start_consume_ground( const ground_food_target &target, bool allow_consequences )
+{
+    if( !target.matches( get_avatar(), get_map() ) ||
+        !begin_client_inventory_activity( consume_activity_actor::client_view() ) ) {
+        return;
+    }
+    send_inventory_activity( "start", [&]( JsonOut & out ) {
+        out.member( "kind", "consume_ground" );
+        out.member( "ground", target );
+        out.member( "allow_consequences", allow_consequences );
+    } );
+}
+
+bool client_query_spellbook( bool recast )
+{
+    if( !is_client_mode() ) {
+        return false;
+    }
+    player_activity presentation{ invoke_item_activity_actor( item_location(), std::string() ) };
+    presentation.set_execution( activity_execution::presentation );
+    if( begin_client_inventory_activity( presentation ) ) {
+        send_inventory_activity( "start", [&]( JsonOut & out ) {
+            out.member( "kind", "spellbook" );
+            out.member( "recast", recast );
+        } );
+    }
+    return true;
+}
+
+std::optional<bool> client_cast_spell( const spell_id &id,
+                                       const std::optional<tripoint_abs_ms> &target )
+{
+    if( !is_client_mode() ) {
+        return std::nullopt;
+    }
+    player_activity presentation{ invoke_item_activity_actor( item_location(), std::string() ) };
+    presentation.set_execution( activity_execution::presentation );
+    if( begin_client_inventory_activity( presentation ) ) {
+        send_inventory_activity( "start", [&]( JsonOut & out ) {
+            out.member( "kind", "spell" );
+            out.member( "spell", id );
+            out.member( "target", target );
+        } );
+    }
+    return true;
+}
+
+std::optional<bool> client_activate_bionic( const bionic &bio,
+        const bionic_activation_choices *choices )
+{
+    return client_bionic_action( bio, bionic_action::activate, choices );
+}
+
+std::optional<bool> client_deactivate_bionic( const bionic &bio )
+{
+    return client_bionic_action( bio, bionic_action::deactivate, nullptr );
+}
+
+bool client_activate_item( const item_location &source, std::string &method,
+                           std::optional<tripoint_abs_ms> target, const item_activation_choices *choices )
+{
+    return client_activate_item_impl( source, method, target, "item_use", choices );
+}
+
+bool client_examine_pry( const item_location &tool, const tripoint_abs_ms &target )
+{
+    std::string method = "CROWBAR";
+    return client_activate_item_impl( tool, method, target, "examine_pry" );
+}
+
+bool client_auto_mine( const tripoint_abs_ms &target )
+{
+    if( !is_client_mode() || g->mostseen != 0 || !get_option<bool>( "AUTO_FEATURES" ) ||
+        !get_option<bool>( "AUTO_MINING" ) ) {
+        return false;
+    }
+    avatar &who = get_avatar();
+    std::string method = automatic_mining_method( who, get_map(), target );
+    if( method.empty() ) {
+        return false;
+    }
+    const auto automove = capture_automove_step( who, get_map(), target, true );
+    const int64_t sequence = g->multiplayer_session().client_inventory_activity.next_request;
+    if( !client_activate_item_impl( who.get_wielded_item(), method, target, "auto_mine" ) ) {
+        return false;
+    }
+    inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
+    if( view.active && view.next_request != sequence && view.pending_request != 0 ) {
+        view.pending_automove = automove;
+        view.automatic_mining = true;
+    } else if( automove ) {
+        automove->finish( who, get_map(), true );
+    }
+    return true;
+}
+
+void client_start_firstaid( const item_location &source, Character &patient,
+                            const bodypart_str_id &part, bool allow_theft, bool reprompt )
+{
+    if( !begin_client_inventory_activity( firstaid_activity_actor::client_view( reprompt ) ) ) {
+        return;
+    }
+    send_inventory_activity( "start", [&]( JsonOut & out ) {
+        out.member( "kind", "firstaid" );
+        out.member( "source", capture_item_source( get_avatar(), source ) );
+        out.member( "self", &patient == &get_avatar() );
+        out.member( "target", patient.pos_abs() );
+        out.member( "target_player", partner_identity( patient.getID() ).str() );
+        out.member( "target_npc", patient.getID().get_value() );
+        out.member( "bodypart", part.str() );
+        out.member( "allow_theft", allow_theft );
+    } );
+}
+} // namespace cata_mp
+
+// NOLINTEND(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
