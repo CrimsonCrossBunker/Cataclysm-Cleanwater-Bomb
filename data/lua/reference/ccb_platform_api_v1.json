@@ -57829,7 +57829,7 @@
         "lua_name": "AchievementDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2491,
+          "line": 638,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -57857,7 +57857,7 @@
         "lua_name": "AddictionTypeDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2380,
+          "line": 564,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -57871,7 +57871,7 @@
         "lua_name": "AmmoEffectDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2945,
+          "line": 603,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -57885,7 +57885,7 @@
         "lua_name": "AmmunitionTypeDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2780,
+          "line": 438,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -57913,7 +57913,7 @@
         "lua_name": "AsciiArtDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2320,
+          "line": 517,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -57927,7 +57927,7 @@
         "lua_name": "AttackVectorDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2439,
+          "line": 603,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -57941,7 +57941,7 @@
         "lua_name": "BashDamageProfileDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2330,
+          "line": 524,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -57983,7 +57983,7 @@
         "lua_name": "BlacklistDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2495,
+          "line": 642,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58025,7 +58025,7 @@
         "lua_name": "ButcheryRequirementDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2930,
+          "line": 588,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58039,7 +58039,7 @@
         "lua_name": "CampExpansionToken",
         "registration": {
           "installer": "shared.install_camp_api",
-          "line": 3046,
+          "line": 49,
           "namespace": "global",
           "path": "src/lua_platform_camps.cpp"
         },
@@ -58053,7 +58053,7 @@
         "lua_name": "CampTaskToken",
         "registration": {
           "installer": "shared.install_camp_api",
-          "line": 3015,
+          "line": 18,
           "namespace": "global",
           "path": "src/lua_platform_camps.cpp"
         },
@@ -58067,7 +58067,7 @@
         "lua_name": "CharacterModifierDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2384,
+          "line": 567,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58095,7 +58095,7 @@
         "lua_name": "ClimbingAidDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2396,
+          "line": 577,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58109,7 +58109,7 @@
         "lua_name": "ClothingModDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2334,
+          "line": 528,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58151,7 +58151,7 @@
         "lua_name": "ConstructionCategoryDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2294,
+          "line": 495,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58165,7 +58165,7 @@
         "lua_name": "ConstructionDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2453,
+          "line": 612,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58179,7 +58179,7 @@
         "lua_name": "ConstructionGroupDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2297,
+          "line": 498,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58193,7 +58193,7 @@
         "lua_name": "DamageInfoOrderDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2307,
+          "line": 507,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58207,7 +58207,7 @@
         "lua_name": "DamageTypeDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2762,
+          "line": 420,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58263,7 +58263,7 @@
         "lua_name": "DreamDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2488,
+          "line": 636,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58333,7 +58333,7 @@
         "lua_name": "EventStatisticDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2425,
+          "line": 593,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58347,7 +58347,7 @@
         "lua_name": "EventTransformationDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2413,
+          "line": 587,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58361,7 +58361,7 @@
         "lua_name": "ExplosionLightDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2372,
+          "line": 560,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58403,7 +58403,7 @@
         "lua_name": "FaultDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2476,
+          "line": 629,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58417,7 +58417,7 @@
         "lua_name": "FaultFixDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2482,
+          "line": 633,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58431,7 +58431,7 @@
         "lua_name": "FaultGroupDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2368,
+          "line": 556,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58487,7 +58487,7 @@
         "lua_name": "FurnitureDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2462,
+          "line": 618,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58543,7 +58543,7 @@
         "lua_name": "GateDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2472,
+          "line": 625,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58557,7 +58557,7 @@
         "lua_name": "HarvestDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2288,
+          "line": 492,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58571,7 +58571,7 @@
         "lua_name": "HarvestDropTypeDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2284,
+          "line": 488,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58599,7 +58599,7 @@
         "lua_name": "HitRangeDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2327,
+          "line": 522,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58627,7 +58627,7 @@
         "lua_name": "ItemActionDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2936,
+          "line": 594,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58641,7 +58641,7 @@
         "lua_name": "ItemCategoryDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2783,
+          "line": 441,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58655,7 +58655,7 @@
         "lua_name": "ItemDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2803,
+          "line": 461,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58669,7 +58669,7 @@
         "lua_name": "ItemGroupDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2939,
+          "line": 597,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58683,7 +58683,7 @@
         "lua_name": "ItemMigrationDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2934,
+          "line": 592,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58711,7 +58711,7 @@
         "lua_name": "JsonFlagDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2753,
+          "line": 411,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58739,7 +58739,7 @@
         "lua_name": "LimbScoreDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2324,
+          "line": 520,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58781,7 +58781,7 @@
         "lua_name": "MapExtraCollectionDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2351,
+          "line": 542,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58795,7 +58795,7 @@
         "lua_name": "MapExtraDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2500,
+          "line": 644,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58809,7 +58809,7 @@
         "lua_name": "MapTileToken",
         "registration": {
           "installer": "shared.install_map_api",
-          "line": 3910,
+          "line": 19,
           "namespace": "global",
           "path": "src/lua_platform_world.cpp"
         },
@@ -58865,7 +58865,7 @@
         "lua_name": "MaterialDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2770,
+          "line": 428,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58879,7 +58879,7 @@
         "lua_name": "MathFunctionDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2757,
+          "line": 415,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -58893,7 +58893,7 @@
         "lua_name": "MigrationDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2513,
+          "line": 653,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -58949,7 +58949,7 @@
         "lua_name": "MonsterAdjustmentDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2524,
+          "line": 660,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59019,7 +59019,7 @@
         "lua_name": "MonsterGroupDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2271,
+          "line": 478,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59033,7 +59033,7 @@
         "lua_name": "MoodFaceDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2303,
+          "line": 504,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59117,7 +59117,7 @@
         "lua_name": "NamedColorDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2314,
+          "line": 513,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59131,7 +59131,7 @@
         "lua_name": "NestedRecipeCategoryDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2905,
+          "line": 563,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59229,7 +59229,7 @@
         "lua_name": "OvermapConnectionDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2276,
+          "line": 481,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59243,7 +59243,7 @@
         "lua_name": "OvermapLandUseCodeDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2338,
+          "line": 531,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59257,7 +59257,7 @@
         "lua_name": "OvermapLocationDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2346,
+          "line": 539,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59313,7 +59313,7 @@
         "lua_name": "OvermapVisionDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2341,
+          "line": 535,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59327,7 +59327,7 @@
         "lua_name": "PlantLifecycleDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2901,
+          "line": 559,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59397,7 +59397,7 @@
         "lua_name": "PostProcessGeneratorDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2252,
+          "line": 463,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59467,7 +59467,7 @@
         "lua_name": "ProficiencyCategoryDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2791,
+          "line": 449,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59481,7 +59481,7 @@
         "lua_name": "ProficiencyDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2794,
+          "line": 452,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59495,7 +59495,7 @@
         "lua_name": "RecipeCategoryDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2787,
+          "line": 445,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59509,7 +59509,7 @@
         "lua_name": "RecipeDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2874,
+          "line": 532,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59523,7 +59523,7 @@
         "lua_name": "RecipeGroupDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2920,
+          "line": 578,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59719,7 +59719,7 @@
         "lua_name": "RelicProcgenDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2428,
+          "line": 596,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59733,7 +59733,7 @@
         "lua_name": "RequirementDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2910,
+          "line": 568,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59747,7 +59747,7 @@
         "lua_name": "RotatableSymbolDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2317,
+          "line": 515,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59761,7 +59761,7 @@
         "lua_name": "ScenarioDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2256,
+          "line": 468,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59775,7 +59775,7 @@
         "lua_name": "ScentTypeDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2926,
+          "line": 584,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59817,7 +59817,7 @@
         "lua_name": "ShopkeeperDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2515,
+          "line": 654,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59831,7 +59831,7 @@
         "lua_name": "SkillDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2734,
+          "line": 392,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59845,7 +59845,7 @@
         "lua_name": "SkillDisplayDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2731,
+          "line": 389,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -59915,7 +59915,7 @@
         "lua_name": "SpeedDescriptionDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2280,
+          "line": 485,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -59943,7 +59943,7 @@
         "lua_name": "StartLocationDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2388,
+          "line": 572,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60013,7 +60013,7 @@
         "lua_name": "TerrainDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2467,
+          "line": 622,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60027,7 +60027,7 @@
         "lua_name": "TerrainTransformDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2245,
+          "line": 460,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60069,7 +60069,7 @@
         "lua_name": "ToolQualityDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2727,
+          "line": 385,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -60097,7 +60097,7 @@
         "lua_name": "TraitGroupDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2519,
+          "line": 658,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60111,7 +60111,7 @@
         "lua_name": "TrapDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2447,
+          "line": 608,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60153,7 +60153,7 @@
         "lua_name": "VehicleColorPaletteDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2267,
+          "line": 473,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60181,7 +60181,7 @@
         "lua_name": "VehicleGroupDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2355,
+          "line": 546,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60195,7 +60195,7 @@
         "lua_name": "VehiclePartCategoryDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2311,
+          "line": 510,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60223,7 +60223,7 @@
         "lua_name": "VehiclePartLocationDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2300,
+          "line": 501,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60237,7 +60237,7 @@
         "lua_name": "VehiclePlacementDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2359,
+          "line": 549,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60251,7 +60251,7 @@
         "lua_name": "VehicleSpawnDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2363,
+          "line": 553,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60265,7 +60265,7 @@
         "lua_name": "VitaminDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2745,
+          "line": 403,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -60293,7 +60293,7 @@
         "lua_name": "WeaponCategoryDefinition",
         "registration": {
           "installer": "platform_v1.items_content_transaction.install_lua_api",
-          "line": 2799,
+          "line": 457,
           "namespace": "ccb",
           "path": "src/lua_platform_content_items.cpp"
         },
@@ -60307,7 +60307,7 @@
         "lua_name": "WeatherGeneratorDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2504,
+          "line": 648,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
@@ -60321,7 +60321,7 @@
         "lua_name": "WeatherTypeDefinition",
         "registration": {
           "installer": "platform_v1.content_transaction.install_lua_api",
-          "line": 2403,
+          "line": 581,
           "namespace": "ccb",
           "path": "src/lua_platform_runtime.cpp"
         },
