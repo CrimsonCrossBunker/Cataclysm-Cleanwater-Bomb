@@ -1,0 +1,466 @@
+#include "domains/missions/mission_internal.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "bodypart.h"
+#include "calendar.h"
+#include "cata_assert.h"
+#include "character.h"
+#include "coordinates.h"
+#include "game.h"
+#include "item.h"
+#include "map.h"
+#include "npc.h"
+#include "overmapbuffer.h"
+#include "point.h"
+#include "rng.h"
+#include "skill.h"
+#include "string_formatter.h"
+#include "translations.h"
+#include "type_id.h"
+#include "weighted_list.h"
+
+static const efftype_id effect_riding( "riding" );
+
+static const itype_id itype_FMCNote( "FMCNote" );
+
+static const skill_id skill_dodge( "dodge" );
+
+static const string_id<class npc_template> npc_template_bandit( "bandit" );
+static const string_id<class npc_template> npc_template_commune_guard( "commune_guard" );
+static const string_id<class npc_template> npc_template_thug( "thug" );
+
+static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
+
+npc_ptr talk_function::individual_mission( npc &p, const std::string &desc,
+        const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
+        const std::map<skill_id, int> &required_skills, bool silent_failure )
+{
+    const tripoint_abs_omt omt_pos = p.pos_abs_omt();
+    return individual_mission( omt_pos, p.companion_mission_role_id, desc, miss_id, group,
+                               equipment, required_skills, silent_failure );
+}
+
+npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
+        const std::string &role_id, const std::string &desc,
+        const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
+        const std::map<skill_id, int> &required_skills, bool silent_failure,
+        const npc_ptr &preselected_choice )
+{
+    npc_ptr comp = preselected_choice ? preselected_choice : companion_choose( required_skills,
+        silent_failure );
+    if( comp == nullptr ) {
+        return comp;
+    }
+    // make sure, for now, that NPCs dismount their horse before going on a mission.
+    if( comp->has_effect( effect_riding ) ) {
+        comp->npc_dismount();
+    }
+
+    //Ensure we have someone to give equipment to before we lose it
+    for( item *i : equipment ) {
+        comp->companion_mission_inv.add_item( *i );
+        if( item::count_by_charges( i->typeId() ) ) {
+            comp->as_character()->use_charges( i->typeId(), i->charges );
+        } else {
+            comp->as_character()->use_amount( i->typeId(), 1 );
+        }
+    }
+    if( comp->in_vehicle ) {
+        get_map().unboard_vehicle( comp->pos_bub() );
+    }
+    ccb::internal::mission_split::notify_popup_or_headless(
+        "talk_function::individual_mission",
+        string_format( "%s %s", comp->get_name(), desc ) );
+    comp->set_companion_mission( omt_pos, role_id, miss_id );
+    if( group ) {
+        comp->companion_mission_time = calendar::before_time_starts;
+    } else {
+        comp->companion_mission_time = calendar::turn;
+    }
+    g->reload_npcs();
+    g->validate_npc_followers();
+    cata_assert( !comp->is_active() );
+    return comp;
+}
+
+void talk_function::caravan_depart( npc &p, const std::string &dest, const mission_id &id )
+{
+    mission_id miss_id = id;
+    miss_id.parameters = ccb::internal::mission_split::caravan_commune_center_job_assign_parameter;
+    std::vector<npc_ptr> npc_list = companion_list( p, miss_id );
+    int distance = caravan_dist( dest );
+    time_duration time = 20_minutes + distance * 10_minutes;
+    const int hours = to_hours<int>( time );
+    ccb::internal::mission_split::notify_popup_or_headless(
+        "talk_function::caravan_depart",
+        string_format( n_gettext( "The caravan departs with an estimated total travel time of %d hour…",
+                                  "The caravan departs with an estimated total travel time of %d hours…", hours ),
+                       hours ) );
+
+    const double uncertainty_multiplier = rng_float( 0.9, 1.1 );
+    //  The caravan's duration has an uncertainty, but all members are part of the same caravan...
+
+    for( auto &elem : npc_list ) {
+        if( elem->companion_mission_time == calendar::before_time_starts ) {
+            //Adds a 10% error in estimated travel time
+            elem->set_companion_mission( p, id );
+            elem->companion_mission_time = calendar::turn + time * uncertainty_multiplier;
+        }
+    }
+}
+
+//Could be expanded to actually path to the site, just returns the distance
+int talk_function::caravan_dist( const std::string &dest )
+{
+    Character &player_character = get_player_character();
+    const tripoint_abs_omt site =
+        overmap_buffer.find_closest( player_character.pos_abs_omt(), dest, 0, false );
+    int distance = rl_dist( player_character.pos_abs_omt(), site );
+    return distance;
+}
+
+void talk_function::caravan_return( npc &p, const std::string &dest, const mission_id &id )
+{
+    npc_ptr comp = companion_choose_return( p, id, calendar::turn,
+                                            true );  //  ignore_parameters = true due to backwards compatibility, changed during 0.F
+    if( comp == nullptr ) {
+        return;
+    }
+    if( comp->companion_mission_time == calendar::before_time_starts ) {
+        ccb::internal::mission_split::notify_popup_or_headless(
+            "talk_function::caravan_return",
+            string_format( _( "%s returns to your party." ), comp->get_name() ) );
+        companion_return( *comp );
+        return;
+    }
+    //So we have chosen to return an individual or party who went on the mission
+    //Everyone who was on the mission will have the same companion_mission_time
+    //and will simulate the mission and return together
+    std::vector<npc_ptr> caravan_party;
+    std::vector<npc_ptr> bandit_party;
+    std::vector<npc_ptr> npc_list = companion_list( p, id,
+        true );  //  contains = true due to backwards compatibility, changed during 0.F
+    const int rand_caravan_size = rng( 1, 3 );
+    caravan_party.reserve( npc_list.size() + rand_caravan_size );
+    for( int i = 0; i < rand_caravan_size; i++ ) {
+        caravan_party.push_back( temp_npc( npc_template_commune_guard ) );
+    }
+    for( auto &elem : npc_list ) {
+        if( elem->companion_mission_time == comp->companion_mission_time ) {
+            caravan_party.push_back( elem );
+        }
+    }
+
+    int distance = caravan_dist( dest );
+    int time = 200 + distance * 100;
+    int experience = rng( 10, time / 300 );
+
+    const size_t rand_bandit_size = rng( 1, 3 );
+    bandit_party.reserve( rand_bandit_size * 2 );
+    for( size_t i = 0; i < rand_bandit_size * 2; i++ ) {
+        bandit_party.push_back( temp_npc( npc_template_bandit ) );
+        bandit_party.push_back( temp_npc( npc_template_thug ) );
+    }
+
+    if( one_in( 3 ) ) {
+        if( one_in( 2 ) ) {
+            ccb::internal::mission_split::notify_popup_or_headless(
+                "talk_function::caravan_return",
+                _( "A bandit party approaches the caravan in the open!" ) );
+            force_on_force( caravan_party, "caravan", bandit_party, "band", 1 );
+        } else if( one_in( 3 ) ) {
+            ccb::internal::mission_split::notify_popup_or_headless(
+                "talk_function::caravan_return",
+                _( "A bandit party attacks the caravan while it's camped!" ) );
+            force_on_force( caravan_party, "caravan", bandit_party, "band", 2 );
+        } else {
+            ccb::internal::mission_split::notify_popup_or_headless(
+                "talk_function::caravan_return",
+                _( "The caravan walks into a bandit ambush!" ) );
+            force_on_force( caravan_party, "caravan", bandit_party, "band", -1 );
+        }
+    }
+
+    int merch_amount = 0;
+    for( const auto &elem : caravan_party ) {
+        //Scrub temporary party members and the dead
+        if( elem->get_part_hp_cur( bodypart_id( "torso" ) ) == 0 && elem->has_companion_mission() ) {
+            overmap_buffer.remove_npc( elem->getID() );
+            merch_amount += ( time / 600 ) * 4;
+        } else if( elem->has_companion_mission() ) {
+            merch_amount += ( time / 600 ) * 7;
+            companion_skill_trainer( *elem, "combat", experience * 10_minutes, 10 );
+            companion_return( *elem );
+        }
+    }
+
+    if( merch_amount != 0 ) {
+        item merch = item( itype_FMCNote );
+        get_player_character().i_add_or_drop( merch, merch_amount );
+        ccb::internal::mission_split::notify_popup_or_headless(
+            "talk_function::caravan_return",
+            string_format( _( "The caravan party has returned.  Your share of the profits are %d merch!" ),
+                           merch_amount ) );
+    } else {
+        ccb::internal::mission_split::notify_popup_or_headless(
+            "talk_function::caravan_return",
+            _( "The caravan was a disaster and your companions never made it home…" ) );
+    }
+}
+
+// skill training support functions
+void talk_function::companion_skill_trainer( npc &comp, const std::string &skill_tested,
+        time_duration time_worked, int difficulty )
+{
+    difficulty = std::max( 1, difficulty );
+    int checks = 1 + to_minutes<int>( time_worked ) / 10;
+
+    weighted_int_list<skill_id> skill_practice;
+    if( skill_tested == "combat" ) {
+        const skill_id best_skill = comp.best_combat_skill( combat_skills::ALL ).first;
+        if( best_skill ) {
+            skill_practice.add( best_skill, 30 );
+        }
+    }
+    for( Skill &sk : Skill::skills ) {
+        skill_practice.add( sk.ident(), sk.get_companion_skill_practice( skill_tested ) );
+    }
+    if( skill_practice.empty() ) {
+        comp.practice( skill_id( skill_tested ), difficulty * to_minutes<int>( time_worked ) / 10 );
+    } else {
+        for( int i = 0; i < checks; i++ ) {
+            skill_id *ident = skill_practice.pick();
+            if( ident ) {
+                comp.practice( *ident, difficulty );
+            }
+        }
+    }
+}
+
+void talk_function::companion_skill_trainer( npc &comp, const skill_id &skill_tested,
+        time_duration time_worked, int difficulty )
+{
+    difficulty = std::max( 1, difficulty );
+    comp.practice( skill_tested, difficulty * to_minutes<int>( time_worked ) / 10 );
+}
+
+void talk_function::companion_return( npc &comp )
+{
+    cata_assert( !comp.is_active() );
+    comp.reset_companion_mission();
+    comp.companion_mission_time = calendar::before_time_starts;
+    comp.companion_mission_time_ret = calendar::before_time_starts;
+    Character &player_character = get_player_character();
+    map &here = get_map();
+    for( size_t i = 0; i < comp.companion_mission_inv.size(); i++ ) {
+        for( const item &it : comp.companion_mission_inv.const_stack( i ) ) {
+            if( !it.count_by_charges() || it.charges > 0 ) {
+                here.add_item_or_charges( player_character.pos_bub(), it );
+            }
+        }
+    }
+    comp.companion_mission_inv.clear();
+    comp.companion_mission_points.clear();
+    // npc *may* be active, or not if outside the reality bubble
+    g->reload_npcs();
+}
+
+std::vector<npc_ptr> talk_function::companion_list( const npc &p, const mission_id &miss_id,
+        bool contains )
+{
+    std::vector<npc_ptr> available;
+    const tripoint_abs_omt omt_pos = p.pos_abs_omt();
+    for( const auto &elem : overmap_buffer.get_companion_mission_npcs() ) {
+        npc_companion_mission c_mission = elem->get_companion_mission();
+        if( c_mission.position == omt_pos && is_equal( c_mission.miss_id, miss_id ) &&
+            c_mission.role_id == p.companion_mission_role_id ) { // NOLINT(bugprone-branch-clone)
+            available.push_back( elem );
+        } else if( contains && c_mission.miss_id.id == miss_id.id ) {
+            available.push_back( elem );
+        }
+    }
+    return available;
+}
+
+static int companion_combat_rank( const npc &p )
+{
+    int combat = 2 * p.get_dex() + 3 * p.get_str() + 2 * p.get_per() + p.get_int();
+    for( const Skill &sk : Skill::skills ) {
+        combat += p.get_skill_level( sk.ident() ) * sk.companion_combat_rank_factor();
+    }
+    return combat * std::min( p.get_dex(), 32 ) * std::min( p.get_str(), 32 ) / 64;
+}
+
+static int companion_survival_rank( const npc &p )
+{
+    float survival = 2 * p.get_dex() + p.get_str() + 2 * p.get_per() + 1.5 * p.get_int();
+    for( const Skill &sk : Skill::skills ) {
+        survival += p.get_skill_level( sk.ident() ) * sk.companion_survival_rank_factor();
+    }
+    return survival * std::min( p.get_dex(), 32 ) * std::min( p.get_per(), 32 ) / 64;
+}
+
+static int companion_industry_rank( const npc &p )
+{
+    int industry = p.get_dex() + p.get_str() + p.get_per() + 3 * p.get_int();
+    for( const Skill &sk : Skill::skills ) {
+        industry += p.get_skill_level( sk.ident() ) * sk.companion_industry_rank_factor();
+    }
+    return industry * std::min( p.get_int(), 32 ) / 8;
+}
+
+static bool companion_sort_compare( const npc_ptr &first, const npc_ptr &second )
+{
+    return companion_combat_rank( *first ) > companion_combat_rank( *second );
+}
+
+comp_list talk_function::companion_sort( comp_list available,
+        const std::map<skill_id, int> &required_skills )
+{
+    if( required_skills.empty() ) {
+        std::sort( available.begin(), available.end(), companion_sort_compare );
+        return available;
+    }
+    skill_id hardest_skill;
+    int hardest_diff = -1;
+    for( const std::pair<const skill_id, int> &req_skill : required_skills ) {
+        if( req_skill.second > hardest_diff ) {
+            hardest_diff = req_skill.second;
+            hardest_skill = req_skill.first;
+        }
+    }
+
+    struct companion_sort_skill {
+        explicit companion_sort_skill( const skill_id  &skill_tested ) {
+            req_skill = skill_tested;
+        }
+
+        bool operator()( const npc_ptr &first, const npc_ptr &second ) const {
+            return static_cast<int>( first->get_skill_level( req_skill ) ) > static_cast<int>
+                   ( second->get_skill_level( req_skill ) );
+        }
+
+        skill_id req_skill;
+    };
+    std::sort( available.begin(), available.end(), companion_sort_skill( hardest_skill ) );
+
+    return available;
+}
+
+std::vector<comp_rank> talk_function::companion_rank( const std::vector<npc_ptr> &available,
+        bool adj )
+{
+    std::vector<comp_rank> raw;
+    int max_combat = 0;
+    int max_survival = 0;
+    int max_industry = 0;
+    for( const auto &e : available ) {
+        comp_rank r;
+        r.combat = companion_combat_rank( *e );
+        r.survival = companion_survival_rank( *e );
+        r.industry = companion_industry_rank( *e );
+        raw.push_back( r );
+        if( r.combat > max_combat ) {
+            max_combat = r.combat;
+        }
+        if( r.survival > max_survival ) {
+            max_survival = r.survival;
+        }
+        if( r.industry > max_industry ) {
+            max_industry = r.industry;
+        }
+    }
+
+    if( !adj ) {
+        return raw;
+    }
+
+    std::vector<comp_rank> adjusted;
+    for( const comp_rank &entry : raw ) {
+        comp_rank r;
+        r.combat = max_combat ? 100 * entry.combat / max_combat : 0;
+        r.survival = max_survival ? 100 * entry.survival / max_survival : 0;
+        r.industry = max_industry ? 100 * entry.industry / max_industry : 0;
+        adjusted.push_back( r );
+    }
+    return adjusted;
+}
+
+npc_ptr talk_function::companion_choose_return( const npc &p, const mission_id &miss_id,
+        const time_point &deadline, const bool ignore_parameters )
+{
+    const tripoint_abs_omt omt_pos = p.pos_abs_omt();
+    const std::string &role_id = p.companion_mission_role_id;
+    return companion_choose_return( omt_pos, role_id, miss_id, deadline, true, ignore_parameters );
+}
+
+npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
+        const std::string &role_id,
+        const mission_id &miss_id,
+        const time_point &deadline,
+        const bool by_mission,
+        const bool ignore_parameters )
+{
+    std::vector<npc_ptr> available;
+    Character &player_character = get_player_character();
+    for( npc_ptr &guy : overmap_buffer.get_companion_mission_npcs() ) {
+        npc_companion_mission c_mission = guy->get_companion_mission();
+        if( c_mission.position != omt_pos ||
+            c_mission.role_id != role_id ) {
+            continue;
+        }
+
+        if( by_mission ) {
+            if( c_mission.miss_id.id != miss_id.id || c_mission.miss_id.dir != miss_id.dir ) {
+                continue;
+            }
+            if( !ignore_parameters && c_mission.miss_id.parameters != miss_id.parameters ) {
+                continue;
+            }
+        }
+
+        if( player_character.has_trait( trait_DEBUG_HS ) ||
+            guy->companion_mission_time <= deadline ||
+            ( deadline == calendar::before_time_starts &&
+              guy->companion_mission_time_ret <= calendar::turn ) ) {
+            available.push_back( guy );
+        }
+    }
+
+    return companion_choose_return( available );
+}
+
+npc_ptr talk_function::companion_choose_return( comp_list &npc_list )
+{
+    if( npc_list.empty() ) {
+        ccb::internal::mission_split::notify_popup_or_headless(
+            "talk_function::companion_choose_return",
+            _( "You don't have any companions ready to return…" ) );
+        return nullptr;
+    }
+
+    if( npc_list.size() == 1 ) {
+        return npc_list[0];
+    }
+
+    std::vector<std::string> npcs;
+    npcs.reserve( npc_list.size() );
+    for( auto &elem : npc_list ) {
+        npcs.push_back( elem->get_name() );
+    }
+    const int npc_choice = ccb::internal::mission_split::choose_string_list_or_headless(
+                               "talk_function::companion_choose_return",
+                               _( "Who should return?" ), npcs );
+    if( npc_choice >= 0 && static_cast<size_t>( npc_choice ) < npc_list.size() ) {
+        return npc_list[npc_choice];
+    }
+    ccb::internal::mission_split::notify_popup_or_headless(
+        "talk_function::companion_choose_return", _( "No one returns to your party…" ) );
+    return nullptr;
+}
