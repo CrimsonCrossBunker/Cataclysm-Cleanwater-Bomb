@@ -1,0 +1,563 @@
+#include "mon_internal.h"
+
+static const damage_type_id damage_bash( "bash" );
+static const damage_type_id damage_stab( "stab" );
+static const efftype_id effect_assisted( "assisted" );
+static const efftype_id effect_bleed( "bleed" );
+static const efftype_id effect_countdown( "countdown" );
+static const efftype_id effect_downed( "downed" );
+static const efftype_id effect_dragging( "dragging" );
+static const efftype_id effect_got_checked( "got_checked" );
+static const efftype_id effect_grabbed( "grabbed" );
+static const efftype_id effect_has_bag( "has_bag" );
+static const efftype_id effect_operating( "operating" );
+static const efftype_id effect_paid( "paid" );
+static const efftype_id effect_pet( "pet" );
+static const efftype_id effect_stunned( "stunned" );
+static const itype_id itype_anesthetic( "anesthetic" );
+static const itype_id itype_badge_doctor( "badge_doctor" );
+static const limb_score_id limb_score_grip( "grip" );
+static const limb_score_id limb_score_reaction( "reaction" );
+static const mtype_id mon_nursebot_defective( "mon_nursebot_defective" );
+static const skill_id skill_melee( "melee" );
+
+bool mattack::nurse_check_up( monster *z )
+{
+    bool found_target = false;
+    Character *target = nullptr;
+    tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
+    map &here = get_map();
+    for( Creature *critter : here.get_creatures_in_radius( z->pos_bub(), 6 ) ) {
+        Character *tmp_player = dynamic_cast<Character *>( critter );
+        if( tmp_player != nullptr && z->sees( here, *tmp_player ) &&
+            here.clear_path( z->pos_bub(), tmp_player->pos_bub(), 10, 0,
+                             100 ) ) { // no need to scan players we can't reach
+            if( rl_dist( z->pos_bub(), tmp_player->pos_bub() ) < rl_dist( z->pos_bub(), tmp_pos ) ) {
+                tmp_pos = tmp_player->pos_bub();
+                target = tmp_player;
+                found_target = true;
+            }
+        }
+    }
+    if( found_target ) {
+
+        // First we offer the check up then we wait to the player to come close
+        if( !z->has_effect( effect_countdown ) ) {
+            sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                           string_format(
+                               _( "a soft robotic voice say, \"Come here and stand still for a few minutes, I'll give you a check-up.\"" ) ) );
+            z->add_effect( effect_countdown, 30_minutes );
+        } else if( rl_dist( target->pos_bub(), z->pos_bub() ) > 1 ) {
+            // Giving them some encouragement
+            sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                           string_format(
+                               _( "a soft robotic voice say, \"Come on.  I don't bite, I promise it won't hurt one bit.\"" ) ) );
+        } else {
+            sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                           string_format(
+                               _( "a soft robotic voice say, \"Here we go.  Just hold still.\"" ) ) );
+            if( target->is_avatar() ) {
+                add_msg( m_good, _( "You get a medical check-up." ) );
+            }
+            target->add_effect( effect_got_checked, 10_turns );
+            z->remove_effect( effect_countdown );
+        }
+        return true;
+    }
+    return false;
+}
+bool mattack::nurse_assist( monster *z )
+{
+    const map &here = get_map();
+
+    const bool u_see = get_player_view().sees( here, *z );
+
+    if( u_see && one_in( 100 ) ) {
+        add_msg( m_info, _( "The %s is scanning its surroundings." ), z->name() );
+    }
+
+    bool found_target = false;
+    Character *target = nullptr;
+    tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
+    for( Creature *critter : here.get_creatures_in_radius( z->pos_bub(), 6 ) ) {
+        Character *tmp_player = dynamic_cast<Character *>( critter );
+        // No need to scan players we can't reach
+        if( tmp_player != nullptr && z->sees( here, *tmp_player ) &&
+            here.clear_path( z->pos_bub(), tmp_player->pos_bub(), 10, 0, 100 ) ) {
+            if( rl_dist( z->pos_abs(), tmp_player->pos_abs() ) < rl_dist( z->pos_bub(), tmp_pos ) ) {
+                tmp_pos = tmp_player->pos_bub();
+                target = tmp_player;
+                found_target = true;
+            }
+        }
+    }
+
+    if( found_target ) {
+        if( target->is_wearing( itype_badge_doctor ) ||
+            z->attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
+            sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                           SNIPPET.expand( target->male
+                                           ? _( "a soft robotic voice say, \"Welcome doctor <male_full_name>.  I'll be your assistant today.\"" )
+                                           : _( "a soft robotic voice say, \"Welcome doctor <female_full_name>.  I'll be your assistant today.\"" ) ) );
+            target->add_effect( effect_assisted, 20_turns, false, 12 );
+            return true;
+        }
+    }
+    return false;
+}
+bool mattack::nurse_operate( monster *z )
+{
+    const map &here = get_map();
+
+    if( z->has_effect( effect_dragging ) || z->has_effect( effect_operating ) ) {
+        return false;
+    }
+    Character &player_character = get_player_character();
+    const bool u_see = player_character.sees( here, *z );
+
+    if( u_see && one_in( 100 ) ) {
+        add_msg( m_info, _( "The %s is scanning its surroundings." ), z->name() );
+    }
+
+    if( ( ( player_character.is_wearing( itype_badge_doctor ) ||
+            z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY ) && u_see ) && one_in( 100 ) ) {
+
+        add_msg( m_info, _( "The %s doesn't seem to register you as a doctor." ), z->name() );
+    }
+
+    if( z->ammo[itype_anesthetic] == 0 && u_see ) {
+        if( one_in( 100 ) ) {
+            add_msg( m_info, _( "The %s looks at its empty anesthesia kit with a dejected look." ), z->name() );
+        }
+        return false;
+    }
+
+    bool found_target = false;
+    Character *target = nullptr;
+    tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
+    for( Creature *critter : here.get_creatures_in_radius( z->pos_bub(), 6 ) ) {
+        Character *tmp_player = dynamic_cast< Character *>( critter );
+        // No need to scan players we can't reach
+        if( tmp_player != nullptr && z->sees( here, *tmp_player ) &&
+            here.clear_path( z->pos_bub(), tmp_player->pos_bub(), 10, 0, 100 ) ) {
+            if( tmp_player->has_any_bionic() ) {
+                if( rl_dist( z->pos_abs(), tmp_player->pos_abs() ) < rl_dist( z->pos_bub(), tmp_pos ) ) {
+                    tmp_pos = tmp_player->pos_bub();
+                    target = tmp_player;
+                    found_target = true;
+                }
+            }
+        }
+    }
+    if( found_target && z->attitude_to( player_character ) == Creature::Attitude::FRIENDLY ) {
+        // 50% chance to not turn hostile again
+        if( one_in( 2 ) ) {
+            return false;
+        }
+    }
+    if( found_target && u_see ) {
+        add_msg( m_info, _( "The %1$s scans %2$s and seems to detect something." ), z->name(),
+                 target->disp_name() );
+    }
+
+    if( found_target ) {
+
+        z->friendly = 0;
+        z->anger = 100;
+        std::list<tripoint_bub_ms> couch_pos = here.find_furnitures_with_flag_in_radius( z->pos_bub(), 10,
+            ter_furn_flag::TFLAG_AUTODOC_COUCH );
+
+        if( couch_pos.empty() ) {
+            add_msg( m_info, _( "The %s looks for something but doesn't seem to find it." ), z->name() );
+            z->anger = 0;
+            return false;
+        }
+        // Should designate target as the attack_target
+        z->set_dest( target->pos_abs() );
+
+        // Check if target is already grabbed by something else
+        if( target->has_effect( effect_grabbed ) ) {
+            for( Creature *critter : here.get_creatures_in_radius( target->pos_bub(), 1 ) ) {
+                monster *mon = dynamic_cast<monster *>( critter );
+                if( mon != nullptr && mon != z ) {
+                    if( mon->type->id != mon_nursebot_defective ) {
+                        sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                                       string_format(
+                                           _( "a soft robotic voice say, \"Unhand this patient immediately!  If you keep interfering with the procedure I'll be forced to call law enforcement.\"" ) ) );
+                        // Try to push the perpetrator away
+                        z->push_to( mon->pos_bub(), 6, 0 );
+                    } else {
+                        sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
+                                       string_format(
+                                           _( "a soft robotic voice say, \"Greetings kinbot.  Please take good care of this patient.\"" ) ) );
+                        z->anger = 0;
+                        // Situation is under control no need to intervene;
+                        return false;
+                    }
+                }
+            }
+        } else {
+            z->type->special_attacks.at( "grab" )->call( *z );
+            // Check if we successfully grabbed the target
+            if( target->has_effect( effect_grabbed ) ) {
+                z->dragged_foe_id = target->getID();
+                z->add_effect( effect_dragging, 1_turns, true );
+                return true;
+            }
+        }
+        return false;
+    }
+    z->anger = 0;
+    return false;
+}
+bool mattack::check_money_left( monster *z )
+{
+    if( !z->has_effect( effect_pet ) ) {
+        if( z->friendly == -1 &&
+            z->has_effect( effect_paid ) ) { // if the pet effect runs out we're no longer friends
+            z->friendly = 0;
+
+            if( !z->inv.empty() ) {
+                for( const item &it : z->inv ) {
+                    if( it.has_var( "DESTROY_ITEM_ON_MON_DEATH" ) ) {
+                        continue;
+                    }
+                    get_map().add_item_or_charges( z->pos_bub(), it );
+                }
+                z->inv.clear();
+                z->remove_effect( effect_has_bag );
+                add_msg( m_info,
+                         _( "The %s dumps the contents of its bag on the ground and drops the bag on top of it." ),
+                         z->get_name() );
+            }
+
+            const SpeechBubble &speech_no_time = get_speech( "mon_grocerybot_friendship_done" );
+            sounds::sound( z->pos_bub(), speech_no_time.volume,
+                           sounds::sound_t::electronic_speech, speech_no_time.text );
+            z->remove_effect( effect_paid );
+            return true;
+        }
+    } else {
+        const time_duration time_left = z->get_effect_dur( effect_pet );
+        if( time_left < 1_minutes ) {
+            if( calendar::once_every( 20_seconds ) ) {
+                const SpeechBubble &speech_time_low = get_speech( "mon_grocerybot_running_out_of_friendship" );
+                sounds::sound( z->pos_bub(), speech_time_low.volume,
+                               sounds::sound_t::electronic_speech, speech_time_low.text );
+            }
+        }
+    }
+    if( z->friendly == -1 && !z->has_effect( effect_paid ) ) {
+        if( calendar::once_every( 3_hours ) ) {
+            const SpeechBubble &speech_override_start = get_speech( "mon_grocerybot_hacked" );
+            sounds::sound( z->pos_bub(), speech_override_start.volume,
+                           sounds::sound_t::electronic_speech, speech_override_start.text );
+        }
+    }
+    return false;
+}
+
+bool mattack::bio_op_random_biojutsu( monster *z )
+{
+    const map &here = get_map();
+
+    int choice = 0;
+    bool redo = false;
+
+    if( !z->can_act() ) {
+        return false;
+    }
+
+    Creature *target = z->attack_target();
+    if( target == nullptr ||
+        !z->is_adjacent( target, false ) ||
+        !z->sees( here, *target ) ) {
+        return false;
+    }
+
+    Character *foe = dynamic_cast< Character * >( target );
+
+    do {
+        choice = rng( 1, 3 );
+        redo = false;
+
+        // ignore disarm if the target isn't a "player" or isn't armed
+        if( choice == 3 && foe != nullptr && !foe->is_armed() ) {
+            redo = true;
+        }
+
+    } while( redo );
+
+    switch( choice ) {
+        case 1:
+            bio_op_takedown( z );
+            break;
+        case 2:
+            bio_op_impale( z );
+            break;
+        case 3:
+            bio_op_disarm( z );
+            break;
+    }
+
+    return true;
+}
+
+bool mattack::bio_op_takedown( monster *z )
+{
+    map &here = get_map();
+
+    if( !z->can_act() ) {
+        return false;
+    }
+
+    Creature *target = z->attack_target();
+    // TODO: Allow drop-takedown form above
+    if( target == nullptr ||
+        !z->is_adjacent( target, false ) ||
+        !z->sees( here, *target ) ) {
+        return false;
+    }
+
+    bool seen = get_player_view().sees( here, *z );
+    Character *foe = dynamic_cast< Character * >( target );
+    if( seen ) {
+        add_msg( _( "The %1$s mechanically grabs at %2$s!" ), z->name(),
+                 target->disp_name() );
+    }
+    z->mod_moves( -to_moves<int>( 1_seconds ) );
+
+    // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
+    if( target->dodge_check( z ) ) {
+        target->add_msg_player_or_npc( _( "You dodge it!" ),
+                                       _( "<npcname> dodges it!" ) );
+        target->on_dodge( z, z->type->melee_skill );
+        return true;
+    }
+    int dam = rng( 3, 9 );
+    if( foe == nullptr ) {
+        // Handle mons earlier - less to check for
+        dam = rng( 6, 18 );
+        // Always aim for the torso
+        target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_bash, dam ) );
+        // Two hits - "leg" and torso
+        target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_bash, dam ) );
+        target->add_effect( effect_downed, 3_turns );
+        if( seen ) {
+            add_msg( _( "%1$s slams %2$s to the ground!" ), z->name(), target->disp_name() );
+        }
+        target->check_dead_state( &here );
+        return true;
+    }
+    // Yes, it has the CQC bionic.
+    bodypart_id hit = bodypart_str_id::NULL_ID();
+    if( one_in( 2 ) ) {
+        hit = bodypart_id( "leg_l" );
+    } else {
+        hit = bodypart_id( "leg_r" );
+    }
+    // Weak kick to start with, knocks you off your footing
+
+    //~ 1$s is monster name, 2$s is bodypart name in accusative, 3$d is damage value.
+    target->add_msg_if_player( m_bad, _( "The %1$s kicks your %2$s for %3$d damage…" ),
+                               z->name(),
+                               body_part_name_accusative( hit ), dam );
+    foe->deal_damage( z,  hit, damage_instance( damage_bash, dam ) );
+    // At this point, Martial Arts or Tentacle Bracing can make this much less painful
+    if( target->has_grab_break_tec() ) {
+        Character *pl = dynamic_cast<Character *>( target );
+        ///\EFFECT_STR increases chance to avoid being grabbed
+        ///\EFFECT_DEX increases chance to avoid being grabbed
+        int defender_check = rng( 0, std::max( pl->get_dex(), pl->get_str() ) );
+        int attacker_check = rng( 0, z->type->melee_sides + z->type->melee_dice );
+        const ma_technique grab_break = pl->martial_arts_data->get_grab_break( *pl );
+
+        if( pl->get_effect_int( effect_stunned ) ) {
+            defender_check = defender_check - 2;
+        }
+
+        if( pl->get_effect_int( effect_downed ) ) {
+            defender_check = defender_check - 2;
+        }
+
+        if( defender_check > attacker_check ) {
+            target->add_msg_if_player( m_info, grab_break.avatar_message.translated() );
+            return true;
+        }
+    }
+    if( !target->is_immune_effect( effect_downed ) ) {
+        if( one_in( 4 ) ) {
+            hit = bodypart_id( "head" );
+            // 50% damage buff for the headshot.
+            dam = rng( 9, 21 );
+            target->add_msg_if_player( m_bad, _( "and slams you, face first, to the ground for %d damage!" ),
+                                       dam );
+            foe->deal_damage( z, bodypart_id( "head" ), damage_instance( damage_bash, dam ) );
+        } else {
+            hit = bodypart_id( "torso" );
+            dam = rng( 6, 18 );
+            target->add_msg_if_player( m_bad, _( "and slams you to the ground for %d damage!" ), dam );
+            foe->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_bash, dam ) );
+        }
+        foe->add_effect( effect_downed, 3_turns );
+    } else if( !foe->is_armed() ||
+               foe->martial_arts_data->selected_has_weapon( foe->get_wielded_item()->typeId() ) ) {
+        // Saved by the tentacle-bracing! :)
+        hit = bodypart_id( "torso" );
+        dam = rng( 3, 9 );
+        target->add_msg_if_player( m_bad, _( "and slams you for %d damage!" ), dam );
+        foe->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_bash, dam ) );
+    }
+    target->on_hit( &here, z, hit,  z->type->melee_skill );
+    foe->check_dead_state( &here );
+
+    return true;
+}
+
+bool mattack::bio_op_impale( monster *z )
+{
+    map &here = get_map();
+
+    if( !z->can_act() ) {
+        return false;
+    }
+
+    Creature *target = z->attack_target();
+    if( target == nullptr ||
+        !z->is_adjacent( target, false ) ||
+        !z->sees( here, *target ) ) {
+        return false;
+    }
+
+    const bool seen = get_player_view().sees( here, *z );
+    Character *foe = dynamic_cast< Character * >( target );
+    if( seen ) {
+        add_msg( _( "The %1$s mechanically lunges at %2$s!" ), z->name(),
+                 target->disp_name() );
+    }
+    z->mod_moves( -to_moves<int>( 1_seconds ) );
+
+    // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
+    if( target->dodge_check( z ) ) {
+        target->add_msg_player_or_npc( _( "You dodge it!" ),
+                                       _( "<npcname> dodges it!" ) );
+        target->on_dodge( z, z->type->melee_skill );
+        return true;
+    }
+
+    // Yes, it has the CQC bionic.
+    int dam = rng( 8, 24 );
+    bool do_bleed = false;
+    int t_dam;
+
+    if( one_in( 4 ) ) {
+        dam = rng( 12, 36 ); // 50% damage buff for the crit.
+        do_bleed = true;
+    }
+
+    if( foe == nullptr ) {
+        // Handle mons earlier - less to check for
+        target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_stab, dam ) );
+        if( do_bleed ) {
+            target->add_effect( effect_source( z ), effect_bleed, rng( 3_minutes, 10_minutes ),
+                                target->get_random_body_part_of_type( bp_type::torso ) );
+        }
+        if( seen ) {
+            add_msg( _( "The %1$s impales %2$s!" ), z->name(), target->disp_name() );
+        }
+        target->check_dead_state( &here );
+        return true;
+    }
+
+    const bodypart_id hit = target->get_random_body_part( true );
+
+    t_dam = foe->deal_damage( z, hit, damage_instance( damage_stab, dam ) ).total_damage();
+
+    target->add_msg_player_or_npc( _( "The %1$s tries to impale your %2$s…" ),
+                                   _( "The %1$s tries to impale <npcname>'s %2$s…" ),
+                                   z->name(), body_part_name_accusative( hit ) );
+
+    if( t_dam > 0 ) {
+        target->add_msg_if_player( m_bad, _( "and deals %d damage!" ), t_dam );
+
+        if( do_bleed ) {
+            target->add_effect( effect_source( z ), effect_bleed, rng( 75_turns, 125_turns ), hit );
+        }
+    } else {
+        target->add_msg_player_or_npc( _( "but fails to penetrate your armor!" ),
+                                       _( "but fails to penetrate <npcname>'s armor!" ) );
+    }
+
+    target->on_hit( &here, z, hit, z->type->melee_skill );
+    foe->check_dead_state( &here );
+
+    return true;
+}
+
+bool mattack::bio_op_disarm( monster *z )
+{
+    map &here = get_map();
+
+    if( !z->can_act() ) {
+        return false;
+    }
+
+    Creature *target = z->attack_target();
+    if( target == nullptr ||
+        !z->is_adjacent( target, false ) ||
+        !z->sees( here, *target ) ) {
+        return false;
+    }
+
+    const bool seen = get_player_view().sees( here, *z );
+    Character *foe = dynamic_cast< Character * >( target );
+
+    // disarm doesn't work on creatures or unarmed targets
+    if( foe == nullptr || !foe->is_armed() ) {
+        return false;
+    }
+
+    if( seen ) {
+        add_msg( _( "The %1$s mechanically reaches for %2$s!" ), z->name(),
+                 target->disp_name() );
+    }
+    z->mod_moves( -to_moves<int>( 1_seconds ) );
+
+    // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
+    if( target->dodge_check( z ) ) {
+        target->add_msg_player_or_npc( _( "You dodge it!" ),
+                                       _( "<npcname> dodges it!" ) );
+        target->on_dodge( z, z->type->melee_skill );
+        return true;
+    }
+
+    int mon_stat = z->type->melee_dice * z->type->melee_sides;
+    int my_roll = dice( 3, 2 * mon_stat );
+    my_roll += dice( 3, z->type->melee_skill );
+
+    /** @ARM_STR increases chance to avoid disarm, primary stat */
+    /** @EFFECT_DEX increases chance to avoid disarm, secondary stat */
+    /** Grip and reaction scores increase the  chance to avoid/ resist disarm */
+    /** @EFFECT_MELEE increases chance to avoid disarm */
+    int their_roll = dice( 3, foe->get_limb_score( limb_score_grip ) * ( foe->get_arm_str() +
+        foe->get_dex() ) );
+    their_roll += dice( 3, round( foe->get_skill_level( skill_melee ) ) );
+    their_roll *= foe->get_limb_score( limb_score_reaction );
+
+    item_location it = foe->get_wielded_item();
+
+    target->add_msg_if_player( m_bad, _( "The zombie grabs your %s…" ), it->tname() );
+
+    if( my_roll >= their_roll && !it->has_flag( flag_NO_UNWIELD ) ) {
+        target->add_msg_if_player( m_bad, _( "and throws it to the ground!" ) );
+        tripoint_bub_ms tp = foe->pos_bub( here ) + tripoint( rng( -1, 1 ), rng( -1, 1 ), 0 );
+        if( !here.can_put_items( tp ) ) {
+            tp = foe->pos_bub( here );
+        }
+        here.add_item_or_charges( tp, foe->i_rem( &*it ) );
+    } else {
+        target->add_msg_if_player( m_good, _( "but you break its grip!" ) );
+    }
+
+    return true;
+}

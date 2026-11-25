@@ -1,0 +1,60 @@
+#include "domains/creatures/creature_internal.h"
+
+#include <algorithm>
+
+#include "character.h"
+#include "creature.h"
+#include "map.h"
+#include "monster.h"
+#include "mtype.h"
+#include "rng.h"
+#include "type_id.h"
+
+static const efftype_id effect_ridden( "ridden" );
+
+namespace ccb::internal::creature_split
+{
+
+bool majority_rule( const bool a_vote, const bool b_vote, const bool c_vote )
+{
+    // Helper function suggested on discord by jbtw
+    return ( a_vote + b_vote + c_vote ) > 1;
+}
+
+// Helper function to check if potential area of effect of a weapon overlaps vehicle
+// Maybe TODO: If this is too slow, precalculate a bounding box and clip the tested area to it
+bool overlaps_vehicle( const std::set<tripoint_abs_ms> &veh_area, const tripoint_abs_ms &pos,
+                       const int area )
+{
+    for( const tripoint_abs_ms &tmp : tripoint_range<tripoint_abs_ms>( pos - tripoint( area, area, 0 ),
+            pos + tripoint( area - 1, area - 1, 0 ) ) ) {
+        if( veh_area.count( tmp ) > 0 ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+Character *mounted_rider_hit_redirect( Creature &target )
+{
+    if( !target.has_effect( effect_ridden ) ) {
+        return nullptr;
+    }
+    monster *mons = target.as_monster();
+    if( mons && mons->mounted_player && !mons->has_flag( mon_flag_MECH_DEFENSIVE ) &&
+        one_in( std::max( 2, mons->get_size() - mons->mounted_player->get_size() ) ) ) {
+        return mons->mounted_player;
+    }
+    return nullptr;
+}
+
+void notify_pyromania_fire_seen( const map &here, const Creature &target )
+{
+    Character &player_character = get_player_character();
+    if( player_character.has_unfulfilled_pyromania() ) {
+        player_character.fulfill_pyromania_sees( here, target );
+    }
+}
+
+} // namespace ccb::internal::creature_split

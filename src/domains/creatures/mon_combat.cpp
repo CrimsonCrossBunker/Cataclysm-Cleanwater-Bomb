@@ -1,0 +1,645 @@
+#include "mon_internal.h"
+
+static const ammo_effect_str_id ammo_effect_WHIP( "WHIP" );
+static const damage_type_id damage_bash( "bash" );
+static const damage_type_id damage_bullet( "bullet" );
+static const damage_type_id damage_cut( "cut" );
+static const damage_type_id damage_stab( "stab" );
+static const efftype_id effect_badpoison( "badpoison" );
+static const efftype_id effect_beartrap( "beartrap" );
+static const efftype_id effect_bleed( "bleed" );
+static const efftype_id effect_bouldering( "bouldering" );
+static const efftype_id effect_downed( "downed" );
+static const efftype_id effect_dripping_mechanical_fluid( "dripping_mechanical_fluid" );
+static const efftype_id effect_grabbing( "grabbing" );
+static const efftype_id effect_heavysnare( "heavysnare" );
+static const efftype_id effect_hit_by_player( "hit_by_player" );
+static const efftype_id effect_lightsnare( "lightsnare" );
+static const efftype_id effect_paralyzepoison( "paralyzepoison" );
+static const efftype_id effect_poison( "poison" );
+static const efftype_id effect_ridden( "ridden" );
+static const efftype_id effect_run( "run" );
+static const efftype_id effect_stunned( "stunned" );
+static const efftype_id effect_tied( "tied" );
+static const flag_id json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
+static const flag_id json_flag_CANNOT_TAKE_DAMAGE( "CANNOT_TAKE_DAMAGE" );
+static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
+static const species_id species_ROBOT( "ROBOT" );
+
+int monster::hp_percentage() const
+{
+    return get_hp( bodypart_id( "torso" ) ) * 100 / get_hp_max();
+}
+
+int monster::get_eff_per() const
+{
+    return std::min( type->vision_night, type->vision_day );
+}
+
+void monster::make_bleed( const effect_source &source, time_duration duration, int intensity,
+                          bool permanent, bool force, bool defferred )
+{
+    if( type->bleed_rate == 0 ) {
+        return;
+    }
+
+    duration = ( duration * type->bleed_rate ) / 100;
+    if( type->in_species( species_ROBOT ) ) {
+        add_effect( source, effect_dripping_mechanical_fluid, duration, bodypart_str_id::NULL_ID() );
+    } else {
+        add_effect( source, effect_bleed, duration, bodypart_str_id::NULL_ID(), permanent, intensity, force,
+                    defferred );
+    }
+}
+
+bool monster::is_dead_state() const
+{
+    return hp <= 0;
+}
+
+bool monster::block_hit( Creature *, bodypart_id &, damage_instance &dam )
+{
+    if( blocks_left <= 0 ) {
+        return false;
+    }
+
+    --blocks_left;
+
+    if( !x_in_y( type->block.chance, 100 ) ) {
+        return false;
+    }
+
+    bool blocked = false;
+    float remaining_block = type->block.effectiveness;
+
+    for( damage_unit &elem : dam.damage_units ) {
+        if( remaining_block <= 0.0f ) {
+            break;
+        }
+
+        if( type->block.ranged || ( elem.type->physical && elem.type->melee_only ) ) {
+            const float block_amount = std::min( remaining_block, elem.amount );
+
+            elem.amount -= block_amount;
+            remaining_block -= block_amount;
+
+            if( block_amount > 0.0f ) {
+                blocked = true;
+            }
+        }
+    }
+
+    if( blocked && get_player_view().sees( get_map(), *this ) ) {
+        add_msg( m_info, _( "%s blocks the attack!" ), disp_name() );
+    }
+
+    return blocked;
+}
+
+const weakpoint *monster::absorb_hit( const weakpoint_attack &attack, const bodypart_id &,
+                                      damage_instance &dam, const weakpoint &wp )
+{
+    resistances r = resistances( *this );
+    const weakpoint *wkpt = attack.accuracy == -1.0 ?
+                            type->weakpoints.select_weakpoint( attack ) :
+                            &wp;
+    wkpt->apply_to( r );
+    for( damage_unit &elem : dam.damage_units ) {
+        adjust_taken_damage_by_enchantments( elem );
+        add_msg_debug( debugmode::DF_MONSTER,
+                       "Dam Type: %s :: Dam Amt: %.1f :: Ar Pen: %.1f :: Armor Mult: %.1f",
+                       elem.type.c_str(), elem.amount, elem.res_pen, elem.res_mult );
+        add_msg_debug( debugmode::DF_MONSTER,
+                       "Weakpoint: %s :: Armor Mult: %.1f :: Armor Penalty: %.1f :: Resist: %.1f",
+                       wkpt->id, wkpt->armor_mult.count( elem.type ) > 0 ? wkpt->armor_mult.at( elem.type ) : 0.f,
+                       wkpt->armor_penalty.count( elem.type ) > 0 ? wkpt->armor_penalty.at( elem.type ) : 0.f,
+                       r.get_effective_resist( elem ) );
+        elem.amount -= std::min( r.get_effective_resist( elem ) +
+                                 get_worn_armor_val( elem.type ), elem.amount );
+        adjust_taken_damage_by_enchantments_post_absorbed( elem );
+    }
+
+    wkpt->apply_to( dam, attack.is_crit );
+    return wkpt;
+}
+
+bool monster::melee_attack( Creature &target )
+{
+    return melee_attack( target, get_hit() );
+}
+
+bool monster::melee_attack( Creature &target, float accuracy )
+{
+    map &here = get_map();
+    // Note: currently this method must consume move even if attack hasn't actually happen
+    // otherwise infinite loop will happen
+    mod_moves( -type->attack_cost );
+    if( /*This happens sometimes*/ this == &target || !is_adjacent( &target, true ) ) {
+        return false;
+    }
+    if( !sees( here, target ) && !target.is_hallucination() ) {
+        // Adjacency does not guarantee visibility: stairs can connect tiles
+        // without line of sight, and a target can be invisible. A rejected
+        // attack is an ordinary AI outcome, with its move cost paid above.
+        return false;
+    }
+    // Prevent monsters from attacking THROUGH terrain if they are submerged under it & target isn't.
+    if( is_underwater() && !target.is_underwater() &&
+        ( here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos_bub() ) ||
+          here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, target.pos_bub() ) ) ) {
+        return false;
+    }
+
+    const int monster_hit_roll = melee::melee_hit_range( accuracy );
+    int hitspread = target.deal_melee_attack( this, monster_hit_roll );
+    // Optional visual lunge of the attacker toward the target (tiles build only).
+    g->draw_creature_attack( *this, target );
+    if( type->melee_dice == 0 ) {
+        // We don't hit, so just return
+        return true;
+    }
+
+    Character &player_character = get_player_character();
+    if( target.is_avatar() ||
+        ( target.is_npc() && player_character.attitude_to( target ) == Attitude::FRIENDLY ) ) {
+        // Make us a valid target for a few turns
+        add_effect( effect_hit_by_player, 3_turns );
+    }
+
+    if( has_flag( mon_flag_HIT_AND_RUN ) ) {
+        add_effect( effect_run, 4_turns );
+    }
+
+    const bool u_see_me = player_character.sees( here, *this );
+    const bool u_see_my_spot = player_character.sees( here, this->pos_bub( here ) );
+    const bool u_see_target = player_character.sees( here, target );
+
+    damage_instance damage = !is_hallucination() ? type->melee_damage : damage_instance();
+    if( !is_hallucination() && type->melee_dice > 0 ) {
+        damage.add_damage( damage_bash, dice( type->melee_dice, type->melee_sides ), type->melee_dice_ap );
+    }
+
+    modify_damage_dealt_with_enchantments( damage );
+
+    dealt_damage_instance dealt_dam;
+
+    if( hitspread >= 0 ) {
+        target.deal_melee_hit( this, hitspread, false, damage, dealt_dam );
+    }
+
+    const int total_dealt = dealt_dam.total_damage();
+    if( hitspread < 0 ) {
+        bool monster_missed = monster_hit_roll < 0.0;
+        // Miss
+        if( has_flag( mon_flag_CLUMSY_ATTACKS ) && one_in( 4 ) ) {
+            add_effect( effect_downed, 2_turns, true );
+            if( target.is_avatar() && u_see_my_spot && !target.in_sleep_state() ) {
+                add_msg( _( "%s stumbles and falls as it attacks you." ),
+                         u_see_me ? disp_name() : _( "something" ) );
+            }
+        }
+        if( u_see_my_spot && !target.in_sleep_state() ) {
+            if( target.is_avatar() ) {
+                if( monster_missed ) {
+                    add_msg( _( "%s misses you." ), u_see_me ? disp_name( false, true ) : _( "Something" ) );
+                } else {
+                    add_msg( _( "You dodge %s." ), u_see_me ? disp_name() : _( "something" ) );
+                }
+            } else if( target.is_npc() ) {
+                if( monster_missed ) {
+                    add_msg( _( "%1$s misses %2$s!" ),
+                             u_see_me ? disp_name( false, true ) : _( "Something" ), target.disp_name() );
+                } else {
+                    add_msg( _( "%1$s dodges %2$s attack." ),
+                             target.disp_name(), u_see_me ? name() : _( "something" ) );
+                }
+            }
+        } else if( target.is_avatar() ) {
+            add_msg( _( "You dodge an attack from an unseen source." ) );
+        }
+    } else if( is_hallucination() || total_dealt > 0 ) {
+        // Hallucinations always produce messages but never actually deal damage
+        if( u_see_my_spot ) {
+            if( target.is_avatar() ) {
+                sfx::play_variant_sound( "melee_attack", "monster_melee_hit",
+                                         sfx::get_heard_volume( target.pos_bub() ) );
+                // don't make a pain yelp if our limb is a bionic
+                if( !dealt_dam.bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
+                    sfx::do_player_death_hurt( dynamic_cast<Character &>( target ), false );
+                }
+                //~ 1$s is attacker name, 2$s is bodypart name in accusative.
+                add_msg( m_bad, _( "%1$s hits your %2$s." ), u_see_me ? disp_name( false, true ) : _( "Something" ),
+                         body_part_name_accusative( dealt_dam.bp_hit ) );
+            } else if( target.is_npc() ) {
+                if( has_effect( effect_ridden ) && has_flag( mon_flag_RIDEABLE_MECH ) &&
+                    pos_bub() == player_character.pos_bub() ) {
+                    //~ %1$s: name of your mount, %2$s: target NPC name, %3$d: damage value
+                    add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), name(), target.disp_name(),
+                             total_dealt );
+                } else {
+                    //~ %1$s: attacker name, %2$s: target NPC name, %3$s: bodypart name in accusative
+                    add_msg( _( "%1$s hits %2$s %3$s." ), u_see_me ? disp_name( false, true ) : _( "Something" ),
+                             target.disp_name( true ),
+                             body_part_name_accusative( dealt_dam.bp_hit ) );
+                }
+            } else {
+                if( has_effect( effect_ridden ) && has_flag( mon_flag_RIDEABLE_MECH ) &&
+                    pos_bub() == player_character.pos_bub() ) {
+                    //~ %1$s: name of your mount, %2$s: target creature name, %3$d: damage value
+                    add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), get_name(), target.disp_name(),
+                             total_dealt );
+                }
+                if( get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ) {
+                    if( !u_see_me && u_see_target ) {
+                        add_msg( _( "Something hits the %1$s!" ), target.disp_name() );
+                    } else if( !u_see_target ) {
+                        add_msg( _( "The %1$s hits something!" ), name() );
+                    } else {
+                        //~ %1$s: attacker name, %2$s: target creature name
+                        add_msg( _( "The %1$s hits %2$s!" ), name(), target.disp_name() );
+                    }
+                }
+            }
+        } else if( target.is_avatar() ) {
+            //~ %s is bodypart name in accusative.
+            add_msg( m_bad, _( "Something hits your %s." ),
+                     body_part_name_accusative( dealt_dam.bp_hit ) );
+        }
+    } else {
+        // No damage dealt
+        if( u_see_my_spot ) {
+            if( target.is_avatar() ) {
+                //~ 1$s is attacker name, 2$s is bodypart name in accusative, 3$s is armor name
+                add_msg( _( "%1$s hits your %2$s, but your %3$s protects you." ), u_see_me ? disp_name( false,
+                        true ) : _( "Something" ),
+                         body_part_name_accusative( dealt_dam.bp_hit ), target.skin_name() );
+            } else if( target.is_npc() ) {
+                //~ $1s is monster name, %2$s is that monster target name,
+                //~ $3s is target bodypart name in accusative, $4s is the monster target name,
+                //~ 5$s is target armor name.
+                add_msg( _( "%1$s hits %2$s %3$s but is stopped by %4$s %5$s." ), u_see_me ? disp_name( false,
+                        true ) : _( "Something" ),
+                         target.disp_name( true ),
+                         body_part_name_accusative( dealt_dam.bp_hit ),
+                         target.disp_name( true ),
+                         target.skin_name() );
+            } else if( get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ) {
+                //~ $1s is monster name, %2$s is that monster target name,
+                //~ $3s is target armor name.
+                add_msg( _( "%1$s hits %2$s but is stopped by its %3$s." ),
+                         u_see_me ? disp_name( false, true ) : _( "Something" ),
+                         target.disp_name(),
+                         target.skin_name() );
+            }
+        } else if( target.is_avatar() ) {
+            //~ 1$s is bodypart name in accusative, 2$s is armor name.
+            add_msg( _( "Something hits your %1$s, but your %2$s protects you." ),
+                     body_part_name_accusative( dealt_dam.bp_hit ), target.skin_name() );
+        }
+    }
+
+    target.check_dead_state( &here );
+
+    if( is_hallucination() ) {
+        if( one_in( 7 ) ) {
+            die( &here, nullptr );
+        }
+        return true;
+    }
+
+    if( hitspread >= 0 && !is_hallucination() ) {
+        enchantment_cache->cast_hit_you( *this, target );
+    }
+
+    if( total_dealt <= 0 ) {
+        return true;
+    }
+
+    // Add any on damage effects
+    for( const mon_effect_data &eff : type->atk_effs ) {
+        if( x_in_y( eff.chance, 100 ) ) {
+            const bodypart_id affected_bp = eff.affect_hit_bp ? dealt_dam.bp_hit :  eff.bp.id();
+            target.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first,
+                    eff.duration.second ) ), affected_bp, eff.permanent, rng( eff.intensity.first,
+                            eff.intensity.second ) );
+            target.add_msg_if_player( m_mixed, eff.message, name() );
+        }
+    }
+
+    const int stab_cut = dealt_dam.type_damage( damage_cut ) + dealt_dam.type_damage( damage_stab );
+
+    if( stab_cut > 0 && has_flag( mon_flag_VENOM ) ) {
+        target.add_msg_if_player( m_bad, _( "You're envenomed!" ) );
+        target.add_effect( effect_poison, 3_minutes );
+    }
+
+    if( stab_cut > 0 && has_flag( mon_flag_BADVENOM ) ) {
+        target.add_msg_if_player( m_bad,
+                                  _( "You feel venom flood your body, wracking you with pain…" ) );
+        target.add_effect( effect_badpoison, 4_minutes );
+    }
+
+    if( stab_cut > 0 && has_flag( mon_flag_PARALYZEVENOM ) ) {
+        target.add_msg_if_player( m_bad, _( "You feel venom enter your body!" ) );
+        target.add_effect( effect_paralyzepoison, 10_minutes );
+    }
+    return true;
+}
+
+void monster::deal_projectile_attack( map *here, Creature *source, dealt_projectile_attack &attack,
+                                      const double &missed_by, bool print_messages,
+                                      const weakpoint_attack &wp_attack )
+{
+    const projectile &proj = attack.proj;
+    const auto &effects = proj.proj_effects;
+
+    // Whip has a chance to scare wildlife even if it misses
+    if( effects.count( ammo_effect_WHIP ) && type->in_category( "WILDLIFE" ) && one_in( 3 ) ) {
+        add_effect( effect_run, rng( 3_turns, 5_turns ) );
+    }
+
+    if( missed_by > 1.0 ) {
+        // Total miss
+        return;
+    }
+
+    Creature::deal_projectile_attack( here, source, attack, missed_by, print_messages, wp_attack );
+
+    if( !is_hallucination() && attack.last_hit_critter == this ) {
+        // Maybe TODO: Get difficulty from projectile speed/size/missed_by
+        on_hit( here, source, bodypart_id( "torso" ), INT_MIN, &attack );
+    }
+}
+
+void monster::deal_damage_handle_type( const effect_source &source, const damage_unit &du,
+                                       bodypart_id bp, int &damage, int &pain )
+{
+    const int adjusted_damage = du.amount * du.damage_multiplier * du.unconditional_damage_mult;
+    if( is_immune_damage( du.type ) ) {
+        return; // immunity
+    }
+    // FIXME: Hardcoded damage type effects (bash, bullet)
+    if( du.type == damage_bash ) {
+        if( has_flag( mon_flag_PLASTIC ) ) {
+            damage += du.amount / rng( 2, 4 ); // lessened effect
+            pain += du.amount / 4;
+            return;
+        }
+    }
+    if( du.type == damage_bullet || du.type->edged ) {
+        time_duration bleed_dur = 1_minutes * rng( 0, adjusted_damage );
+        if( du.type == damage_cut ) {
+            const Creature *src_creature = source.resolve_creature();
+            if( src_creature != nullptr && src_creature->as_character() != nullptr ) {
+                const Character &chr_src = *src_creature->as_character();
+                // Skill with cutting weapons deepens cut wounds, capped at +25%.
+                const double bonus = 0.025 * chr_src.get_skill_level( damage_cut->skill );
+                const int bonus_pct = static_cast<int>( std::min( bonus, 0.25 ) * 100 );
+                bleed_dur = bleed_dur * ( 100 + bonus_pct ) / 100;
+            }
+        }
+        make_bleed( source, bleed_dur );
+    }
+
+    Creature::deal_damage_handle_type( source, du,  bp, damage, pain );
+}
+
+int monster::heal( const int delta_hp, bool overheal )
+{
+    const int maxhp = type->hp;
+    if( delta_hp <= 0 || ( hp >= maxhp && !overheal ) ) {
+        return 0;
+    }
+
+    const int old_hp = hp;
+    hp += delta_hp;
+    if( hp > maxhp && !overheal ) {
+        hp = maxhp;
+    }
+    return hp - old_hp;
+}
+
+void monster::set_hp( const int hp )
+{
+    this->hp = hp;
+}
+
+void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
+                            const bool /*bypass_med*/ )
+{
+    if( is_dead_state() || has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
+        return;
+    }
+    // Ensure we can try to get at what hit us.
+    reset_pathfinding_cd();
+    hp -= dam;
+
+    cata::event e = cata::event::make<event_type::monster_takes_damage>( dam, hp < 1 );
+    if( source ) {
+        get_event_bus().send_with_talker( this, source, e );
+    } else {
+        get_event_bus().send( e );
+    }
+
+    if( hp < 1 ) {
+        set_killer( source );
+    } else if( dam > 0 ) {
+        process_trigger( mon_trigger::HURT, 1 + static_cast<int>( dam / 3 ) );
+        // Get angry at characters if hurt by one
+        if( source != nullptr && !aggro_character && !source->is_monster() && !source->is_fake() ) {
+            aggro_character = true;
+        }
+    }
+}
+
+void monster::die_in_explosion( Creature *source )
+{
+    map &here = get_map();
+
+    hp = -9999; // huge to trigger explosion and prevent corpse item
+    die( &here, source );
+}
+
+void monster::heal_bp( bodypart_id, int dam )
+{
+    heal( dam );
+}
+
+int monster::get_armor_type( const damage_type_id &dt, bodypart_id /*bp*/ ) const
+{
+    return get_worn_armor_val( dt ) + type->armor.type_resist( dt ) + get_armor_res_bonus( dt );
+}
+
+float monster::get_hit_base() const
+{
+    return type->melee_skill;
+}
+
+float monster::get_dodge_base() const
+{
+    return type->sk_dodge;
+}
+
+float monster::hit_roll() const
+{
+    float hit = get_hit();
+    if( has_effect( effect_bouldering ) ) {
+        hit /= 4;
+    }
+
+    return melee::melee_hit_range( hit );
+}
+
+bool monster::has_grab_break_tec() const
+{
+    return false;
+}
+
+float monster::stability_roll() const
+{
+    int size_bonus = 0;
+    switch( type->size ) {
+        case creature_size::tiny:
+            size_bonus -= 7;
+            break;
+        case creature_size::small:
+            size_bonus -= 3;
+            break;
+        case creature_size::large:
+            size_bonus += 5;
+            break;
+        case creature_size::huge:
+            size_bonus += 10;
+            break;
+        case creature_size::medium:
+            break; // keep default
+        case creature_size::num_sizes:
+            debugmsg( "ERROR: Invalid Creature size class." );
+            break;
+    }
+
+    int stability = dice( type->melee_sides, type->melee_dice ) + size_bonus;
+    if( has_effect( effect_stunned ) ) {
+        stability -= rng( 1, 5 );
+    }
+    return stability;
+}
+
+float monster::get_dodge() const
+{
+    if( has_effect( effect_downed ) || has_flag( json_flag_CANNOT_MOVE ) ) {
+        return 0.0f;
+    }
+
+    float ret = Creature::get_dodge();
+    if( has_effect( effect_lightsnare ) || has_effect( effect_heavysnare ) ||
+        has_effect( effect_beartrap ) || has_effect( effect_tied ) ) {
+        ret /= 2;
+    }
+
+    if( has_effect( effect_bouldering ) ) {
+        ret /= 4;
+    }
+
+    return ret;
+}
+
+float monster::get_melee() const
+{
+    return type->melee_skill;
+}
+
+float monster::dodge_roll() const
+{
+    return get_dodge() * 5;
+}
+
+bool monster::can_attack_high() const
+{
+    return  !( ( type->size < creature_size::medium && !has_flag( mon_flag_FLIES ) &&
+                 !has_flag( mon_flag_ATTACK_UPPER ) ) || has_flag( mon_flag_ATTACK_LOWER ) )  ;
+}
+
+int monster::get_grab_strength() const
+{
+    return type->grab_strength;
+}
+
+void monster::add_grab( bodypart_str_id bp )
+{
+    add_effect( effect_grabbing, 1_days, true, 1 );
+    grabbed_limbs.insert( bp );
+}
+
+void monster::remove_grab( bodypart_str_id bp )
+{
+    grabbed_limbs.erase( bp );
+    if( grabbed_limbs.empty() ) {
+        add_effect( effect_grabbing, 1_days, true, 1 );
+    }
+}
+
+bool monster::is_grabbing( bodypart_str_id bp )
+{
+    return has_effect( effect_grabbing ) && grabbed_limbs.find( bp ) != grabbed_limbs.end();
+}
+
+void monster::on_dodge( Creature *, float, float )
+{
+    // Currently does nothing, later should handle faction relations
+}
+
+void monster::on_hit( map *here, Creature *source, bodypart_id,
+                      float, dealt_projectile_attack const *const proj )
+{
+    if( is_hallucination() ) {
+        return;
+    }
+
+    if( rng( 0, 100 ) <= static_cast<int>( type->def_chance ) ) {
+        type->sp_defense( *this, source, proj );
+    }
+
+    // Adjust anger/morale of nearby monsters, if they have the appropriate trigger and are friendly
+    // Keep filtering on the hit monsters' triggers to preserve current functionality
+    bool trigger = type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ||
+                   type->has_fear_trigger( mon_trigger::FRIEND_ATTACKED ) ||
+                   type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED );
+
+    if( trigger ) {
+        int light = g->light_level( posz() );
+        for( monster &critter : g->all_monsters() ) {
+            // Do we actually care about this faction?
+            if( critter.faction->attitude( faction ) != MFA_FRIENDLY ) {
+                continue;
+            }
+
+            if( here->sees( critter.pos_bub( *here ), pos_bub( *here ), light ) ) {
+                // Anger trumps fear trumps ennui
+                if( critter.type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
+                    critter.anger += 15;
+                    if( source != nullptr && !source->is_monster() && !source->is_fake() ) {
+                        // A character attacked our friend
+                        add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by attacking a friendly %s",
+                                       critter.name(), name() );
+                        critter.aggro_character = true;
+                    }
+                } else if( critter.type->has_fear_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
+                    critter.morale -= 15;
+                } else if( critter.type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
+                    critter.anger -= 15;
+                }
+            }
+        }
+    }
+    if( source != nullptr ) {
+        if( Character *attacker = source->as_character() ) {
+            type->families.practice_hit( *attacker );
+        }
+    }
+
+    enchantment_cache->cast_hit_me( *this, source );
+
+    check_dead_state( here );
+    // TODO: Faction relations
+}
