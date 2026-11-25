@@ -38,6 +38,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -370,7 +371,12 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
     requirement_data reqs = *requirement_data_cvd_diamond * qty;
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
-        popup( "%s", reqs.list_missing() );
+        const std::string missing = reqs.list_missing();
+        if( !ccb::core::try_headless_notify_popup( "iexamine::cvdmachine_missing", missing ) ) {
+            popup( "%s", missing );
+        } else {
+            add_msg( m_info, "%s", missing );
+        }
         return;
     }
 
@@ -394,15 +400,33 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
  */
 void iexamine::change_appearance( Character &you, const tripoint_bub_ms & )
 {
-    uilist amenu;
-    amenu.title = _( "Change what?" );
-    amenu.addentry( 0, true, MENU_AUTOASSIGN, _( "Change eye color" ) );
-    amenu.addentry( 1, true, MENU_AUTOASSIGN, _( "Change skin color" ) );
+    const std::string title = _( "Change what?" );
+    const std::string opt0 = _( "Change eye color" );
+    const std::string opt1 = _( "Change skin color" );
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "eyes", opt0, true },
+            { 1, "skin", opt1, true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::change_appearance", title, options, true ) ) {
+            if( *chosen == 0 || *chosen == 1 ) {
+                ret = *chosen;
+            }
+        }
+    } else {
+        uilist amenu;
+        amenu.title = title;
+        amenu.addentry( 0, true, MENU_AUTOASSIGN, opt0 );
+        amenu.addentry( 1, true, MENU_AUTOASSIGN, opt1 );
 
-    amenu.query();
-    if( amenu.ret == 0 ) {
+        amenu.query();
+        ret = amenu.ret;
+    }
+    if( ret == 0 ) {
         you.customize_appearance( customize_appearance_choice::EYES );
-    } else if( amenu.ret == 1 ) {
+    } else if( ret == 1 ) {
         you.customize_appearance( customize_appearance_choice::SKIN );
     }
 }
@@ -418,7 +442,7 @@ void iexamine::iso_recycler( Character &, const tripoint_bub_ms &examp )
     bool chastize = false;
 
     cur.visit_items( [&basic_count, &ammo_mass, &premium_count, &chastize, &recyclables,
-                  &cur ]( item * it, item * ) {
+    &cur ]( item * it, item * ) {
 
         if( it->is_ammo() ) {
             const damage_instance &dam = it->ammo_data()->ammo->damage;
@@ -509,10 +533,7 @@ static void genemill_remove_thresh( Character &you, mutation_category_id highest
  */
 void iexamine::genemill( Character &you, const tripoint_bub_ms & )
 {
-    uilist genemenu;
-    genemenu.title = _( "Select Genetic Treatment" );
-
-    std::vector<trait_id>available_traits;
+    std::vector<trait_id> available_traits;
     std::vector<item_location> genetech;
 
     for( item_location &loc : you.all_items_loc() ) {
@@ -521,11 +542,23 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
         }
     }
 
-
     if( genetech.empty() ) {
-        popup( _( "You aren't carrying any genetic treatments." ) );
+        const std::string msg = _( "You aren't carrying any genetic treatments." );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::genemill_empty", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
         return;
     }
+
+    struct genemill_entry {
+        int retval = 0;
+        bool enabled = true;
+        std::string name;
+        std::string context;
+    };
+    std::vector<genemill_entry> entries;
     std::map<int, item_location> item_map;
     int i = 0;
     for( const item_location &it : genetech ) {
@@ -539,7 +572,7 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
             if( you.has_permanent_trait( trait ) ) {
                 context_string = _( "Trait will be reverted to base human morphology." );
                 context_string = string_format( "    <color_green>%s</color>", context_string );
-                genemenu.addentry_col( i, can_select, input_event(), trait->name(), context_string );
+                entries.push_back( { i, can_select, trait->name(), context_string } );
                 i++;
                 continue;
             }
@@ -560,7 +593,7 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
                 context_string = string_format( "    <color_red>%s %s</color>", _( "Conflicts with installed:" ),
                                                 string_join( bionics, ", " ) );
                 can_select = false;
-                genemenu.addentry_col( i, can_select, input_event(), mut.name(), context_string );
+                entries.push_back( { i, can_select, mut.name(), context_string } );
                 i++;
                 continue;
             }
@@ -575,8 +608,8 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
             if( !c_has_threshreq ) {
                 context_string = string_format( "    <color_red>%s ",
                                                 _( "Requires any of the following traits:" ) );
-                for( size_t i = 0; i < threshreq.size() - 1; i++ ) {
-                    context_string += threshreq[i]->name();
+                for( size_t idx = 0; idx < threshreq.size() - 1; idx++ ) {
+                    context_string += threshreq[idx]->name();
                     context_string += ", ";
                 }
                 context_string += threshreq[threshreq.size() - 1]->name();
@@ -584,19 +617,50 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
                 can_select = false;
             }
 
-            genemenu.addentry_col( i, can_select, input_event(), mut.name(), context_string );
+            entries.push_back( { i, can_select, mut.name(), context_string } );
             i++;
         }
     }
 
-    genemenu.query();
+    int chosen_ret = UILIST_CANCEL;
+    const std::string title = _( "Select Genetic Treatment" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( const genemill_entry &entry : entries ) {
+            const std::string label = entry.context.empty() ? entry.name :
+                                      entry.name + " " + entry.context;
+            options.push_back( {
+                entry.retval,
+                available_traits[entry.retval].str(),
+                label,
+                entry.enabled
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::genemill", title, options, true ) ) {
+            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < entries.size() &&
+                entries[*chosen].enabled ) {
+                chosen_ret = *chosen;
+            }
+        }
+    } else {
+        uilist genemenu;
+        genemenu.title = title;
+        for( const genemill_entry &entry : entries ) {
+            genemenu.addentry_col( entry.retval, entry.enabled, input_event(),
+                                   entry.name, entry.context );
+        }
+        genemenu.query();
+        chosen_ret = genemenu.ret;
+    }
 
-    if( genemenu.ret < 0 ) {
+    if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= available_traits.size() ) {
         return;
     }
 
     //Grant the selected mutation.
-    trait_id treatment = available_traits.at( genemenu.ret );
+    trait_id treatment = available_traits.at( chosen_ret );
     int rc = 0;
     if( you.has_permanent_trait( treatment ) ) {
         trait_id lastrevert = treatment;
@@ -638,7 +702,7 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
         return p1.second < p2.second;
     } );
     const mutation_category_trait &highest_mct = mutation_category_trait::get_category(
-                highest_id->first );
+            highest_id->first );
 
     //Since chimera grants access to most post thresh traits with little inconvenience, we prevent the player from getting it through genemill.
     if( highest_id->first != mutation_category_CHIMERA &&
@@ -656,7 +720,7 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
         }
     }
     //Consume the template if its single use.
-    item_location selected = item_map[genemenu.ret];
+    item_location selected = item_map[chosen_ret];
     if( selected->has_flag( flag_NANOFAB_TEMPLATE_SINGLE_USE ) ) {
         selected.remove_item();
     }
@@ -696,16 +760,28 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
         new_item = item( on_table.front()->typeId(), calendar::turn );
         int damage = on_table.front()->damage_level();
         if( damage <= 0 ) {
-            popup( _( "FABRICATOR COMPLIANT ITEM %s DETECTED, BUT NOT DAMAGED REMOVE WORKING ITEM FROM FABRICATOR" ),
-                   new_item.display_name() );
+            const std::string msg = string_format(
+                                        _( "FABRICATOR COMPLIANT ITEM %s DETECTED, BUT NOT DAMAGED REMOVE WORKING ITEM FROM FABRICATOR" ),
+                                        new_item.display_name() );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::nanofab_not_damaged", msg ) ) {
+                popup( "%s", msg );
+            } else {
+                add_msg( m_info, "%s", msg );
+            }
             sounds::sound( spawn_point, 10, sounds::sound_t::speech,
                            _( "REMOVE WORKING ITEM FROM FABRICATOR." ), true );
             return;
         }
 
         if( !on_table.front()->empty() ) {
-            popup( _( "ITEM %s DETECTED, CONTENTS OF ITEM WILL BE DESTROYED BY FABRICATOR PLEASE EMPTY ITEM AND RETURN" ),
-                   new_item.display_name() );
+            const std::string msg = string_format(
+                                        _( "ITEM %s DETECTED, CONTENTS OF ITEM WILL BE DESTROYED BY FABRICATOR PLEASE EMPTY ITEM AND RETURN" ),
+                                        new_item.display_name() );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::nanofab_not_empty", msg ) ) {
+                popup( "%s", msg );
+            } else {
+                add_msg( m_info, "%s", msg );
+            }
             sounds::sound( spawn_point, 10, sounds::sound_t::speech,
                            _( "PLEASE EMPTY ITEM AND RETURN." ), true );
             return;
@@ -713,8 +789,12 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
 
         sounds::sound( spawn_point, 10, sounds::sound_t::speech,
                        _( "REPAIR INTEGRITY DAMAGE?" ), true );
-        if( !query_yn( _( "FABRICATOR COMPLIANT ITEM %s DETECTED, REPAIR INTEGRITY DAMAGE?" ),
-                       new_item.display_name() ) ) {
+        const std::string repair_prompt = string_format(
+                                              _( "FABRICATOR COMPLIANT ITEM %s DETECTED, REPAIR INTEGRITY DAMAGE?" ),
+                                              new_item.display_name() );
+        const std::optional<bool> repair_ans = ccb::core::try_headless_confirm_yn(
+                "iexamine::nanofab_repair", repair_prompt );
+        if( repair_ans ? !*repair_ans : !query_yn( repair_prompt ) ) {
             return;
         }
 
@@ -763,7 +843,12 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
     }
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
-        popup( "%s", reqs.list_missing() );
+        const std::string missing = reqs.list_missing();
+        if( !ccb::core::try_headless_notify_popup( "iexamine::nanofab_missing", missing ) ) {
+            popup( "%s", missing );
+        } else {
+            add_msg( m_info, "%s", missing );
+        }
         return;
     }
 
@@ -794,8 +879,11 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
 {
-    if( !query_yn(
-            _( "Use the superalloy forge?  Requires 4 any small steel sheets and 5 nanomaterial canisters." ) ) ) {
+    const std::string forge_prompt =
+        _( "Use the superalloy forge?  Requires 4 any small steel sheets and 5 nanomaterial canisters." );
+    const std::optional<bool> forge_ans = ccb::core::try_headless_confirm_yn(
+            "iexamine::nanoforge_use", forge_prompt );
+    if( forge_ans ? !*forge_ans : !query_yn( forge_prompt ) ) {
         none( you, examp );
         return;
     }
@@ -833,7 +921,12 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
     requirement_data reqs = *requirement_data_superalloy_forge * qty;
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
-        popup( "%s", reqs.list_missing() );
+        const std::string missing = reqs.list_missing();
+        if( !ccb::core::try_headless_notify_popup( "iexamine::nanoforge_missing", missing ) ) {
+            popup( "%s", missing );
+        } else {
+            add_msg( m_info, "%s", missing );
+        }
         return;
     }
 
@@ -853,7 +946,10 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
 void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
-    if( !query_yn( _( "Use the %s?" ), here.tername( examp ) ) ) {
+    const std::string prompt_msg = string_format( _( "Use the %s?" ), here.tername( examp ) );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::gaspump_use", prompt_msg );
+    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
         none( you, examp );
         return;
     }
@@ -902,12 +998,29 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
             TELEPORT,
         };
 
-        uilist menu;
-        menu.addentry( TELEPORT, true, 't', _( "Translocate" ) );
-        menu.addentry( ADJUST_ACTIVATION, true, 'a', _( "Adjust activation status" ) );
-        menu.query();
+        const std::string opt_teleport = _( "Translocate" );
+        const std::string opt_adjust = _( "Adjust activation status" );
+        int ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> prompt_options = {
+                { TELEPORT, "teleport", opt_teleport, true },
+                { ADJUST_ACTIVATION, "adjust_activation", opt_adjust, true },
+            };
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iexamine::translocator", _( "Translocator" ), prompt_options, true ) ) {
+                if( *chosen == TELEPORT || *chosen == ADJUST_ACTIVATION ) {
+                    ret = *chosen;
+                }
+            }
+        } else {
+            uilist menu;
+            menu.addentry( TELEPORT, true, 't', opt_teleport );
+            menu.addentry( ADJUST_ACTIVATION, true, 'a', opt_adjust );
+            menu.query();
+            ret = menu.ret;
+        }
 
-        switch( menu.ret ) {
+        switch( ret ) {
             case TELEPORT: {
                 avatar *av = you.as_avatar();
                 if( av == nullptr ) {
@@ -921,7 +1034,10 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
                     player_character.translocators.activate_teleporter( omt_loc, examp );
                     add_msg( m_info, _( "Translocator gate active." ) );
                 } else {
-                    if( query_yn( _( "Do you want to deactivate this active Translocator?" ) ) ) {
+                    const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
+                    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                        "iexamine::translocator_deactivate", prompt_msg );
+                    if( ans ? *ans : query_yn( prompt_msg ) ) {
                         player_character.translocators.deactivate_teleporter( omt_loc, examp );
                     }
                 }
@@ -937,7 +1053,10 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
             player_character.translocators.activate_teleporter( omt_loc, examp );
             add_msg( m_info, _( "Translocator gate active." ) );
         } else {
-            if( query_yn( _( "Do you want to deactivate this active Translocator?" ) ) ) {
+            const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "iexamine::translocator_deactivate", prompt_msg );
+            if( ans ? *ans : query_yn( prompt_msg ) ) {
                 player_character.translocators.deactivate_teleporter( omt_loc, examp );
             }
         }
@@ -986,17 +1105,53 @@ class atm_menu
             }
         }
     private:
+        struct menu_entry {
+            int retval = 0;
+            bool enabled = true;
+            std::string label;
+        };
+
         void add_choice( const int i, const char *const title ) {
-            amenu.addentry( i, true, -1, title );
+            entries.push_back( { i, true, title } );
         }
         void add_info( const int i, const char *const title ) {
-            amenu.addentry( i, false, -1, title );
+            entries.push_back( { i, false, title } );
         }
 
         atm_options choose_option() {
-            amenu.query();
-            uistate.iexamine_atm_selected = amenu.selected;
-            return amenu.ret < 0 ? cancel : static_cast<atm_options>( amenu.ret );
+            int ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( entries.size() );
+                for( const menu_entry &entry : entries ) {
+                    options.push_back( {
+                        entry.retval,
+                        std::to_string( entry.retval ),
+                        entry.label,
+                        entry.enabled
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::atm", menu_text, options, true ) ) {
+                    for( const menu_entry &entry : entries ) {
+                        if( entry.enabled && entry.retval == *chosen ) {
+                            ret = *chosen;
+                            break;
+                        }
+                    }
+                }
+            } else {
+                uilist amenu;
+                amenu.selected = menu_selected;
+                amenu.text = menu_text;
+                for( const menu_entry &entry : entries ) {
+                    amenu.addentry( entry.retval, entry.enabled, -1, entry.label );
+                }
+                amenu.query();
+                uistate.iexamine_atm_selected = amenu.selected;
+                ret = amenu.ret;
+            }
+            return ret < 0 ? cancel : static_cast<atm_options>( ret );
         }
 
         //! Reset and repopulate the menu; with a fair bit of work this could be more efficient.
@@ -1005,13 +1160,13 @@ class atm_menu
             const int charge_count = card_count ? you.charges_of( itype_cash_card ) : 0;
 
             if( clear ) {
-                amenu.reset();
+                entries.clear();
             }
 
-            amenu.selected = uistate.iexamine_atm_selected;
-            amenu.text = string_format( _( "Welcome to the C.C.B.o.t.T. ATM.  What would you like to do?\n"
-                                           "Your current balance is: %s" ),
-                                        format_money( you.cash ) );
+            menu_selected = uistate.iexamine_atm_selected;
+            menu_text = string_format( _( "Welcome to the C.C.B.o.t.T. ATM.  What would you like to do?\n"
+                                          "Your current balance is: %s" ),
+                                       format_money( you.cash ) );
 
             if( you.cash >= 1000 ) {
                 add_choice( purchase_card, _( "Purchase cash card?" ) );
@@ -1050,7 +1205,18 @@ class atm_menu
         //! Prompt for an integral value clamped to [0, max].
         static int prompt_for_amount( const char *const msg, const int max ) {
             int amount = max;
-            query_int( amount, true, msg, max );
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                const std::string prompt_msg = string_format( msg, max );
+                const std::optional<double> val = ccb::core::try_headless_number_input(
+                                                      "iexamine::atm_amount", prompt_msg, static_cast<double>( amount ) );
+                if( !val || !std::isfinite( *val ) || *val < 0.0 ||
+                    *val > static_cast<double>( INT_MAX ) ) {
+                    return 0;
+                }
+                amount = static_cast<int>( *val );
+            } else {
+                query_int( amount, true, msg, max );
+            }
             return clamp( amount, 0, max );
         }
 
@@ -1059,7 +1225,9 @@ class atm_menu
             const char *prompt =
                 _( "This will automatically deduct $10.00 from your bank account.  Continue?" );
 
-            if( !query_yn( prompt ) ) {
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "iexamine::atm_purchase_card", prompt );
+            if( ans ? !*ans : !query_yn( prompt ) ) {
                 return false;
             }
 
@@ -1072,7 +1240,12 @@ class atm_menu
             int money = you.charges_of( itype_cash_card );
 
             if( !money ) {
-                popup( _( "You can only deposit money from charged cash cards!" ) );
+                const std::string msg = _( "You can only deposit money from charged cash cards!" );
+                if( !ccb::core::try_headless_notify_popup( "iexamine::atm_deposit_no_card", msg ) ) {
+                    popup( msg );
+                } else {
+                    add_msg( m_info, msg );
+                }
                 return false;
             }
 
@@ -1104,8 +1277,10 @@ class atm_menu
 
         //!Deposit pre-Cataclysm currency and receive equivalent amount minus fees on a card.
         bool do_exchange_cash() {
-
-            if( !query_yn( _( "Exchange all paper bills and coins in inventory?" ) ) ) {
+            const std::string prompt_msg = _( "Exchange all paper bills and coins in inventory?" );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "iexamine::atm_exchange_cash", prompt_msg );
+            if( ans ? !*ans : !query_yn( prompt_msg ) ) {
                 return false;
             }
             you.assign_activity( atm_activity_actor( exchange_cash ) );
@@ -1119,7 +1294,9 @@ class atm_menu
         }
 
         Character &you;
-        uilist amenu;
+        std::vector<menu_entry> entries;
+        std::string menu_text;
+        int menu_selected = 0;
 };
 } //namespace
 
@@ -1154,49 +1331,15 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
     }
 
     if( !money ) {
-        popup( _( "You need some money on a cash card to buy things." ) );
+        const std::string msg = _( "You need some money on a cash card to buy things." );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::vending_no_money", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
     }
 
-    int w_items_w = 0;
-    int w_info_w = 0;
-    int list_lines = 0;
-    int lines_above = 0;
-    int lines_below = 0;
-    constexpr int first_item_offset = 3; // header size
-
-    catacurses::window w;
-    catacurses::window w_item_info;
-
-    ui_adaptor ui;
-    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
-        const point padding( std::max( 0, TERMX - FULL_SCREEN_WIDTH ) / 4, std::max( 0,
-                             TERMY - FULL_SCREEN_HEIGHT ) / 6 );
-        const int window_h   = FULL_SCREEN_HEIGHT + std::max( 0, TERMY - FULL_SCREEN_HEIGHT ) * 2 / 3;
-        const int window_w   = FULL_SCREEN_WIDTH + std::max( 0, TERMX - FULL_SCREEN_WIDTH ) / 2;
-        w_items_w  = window_w / 2;
-        w_info_w   = window_w - w_items_w;
-        list_lines = window_h - 4; // minus for header and footer
-
-        lines_above = list_lines / 2;                  // lines above the selector
-        lines_below = list_lines / 2 + list_lines % 2; // lines below the selector
-
-        w = catacurses::newwin( window_h, w_items_w,
-                                padding );
-        w_item_info = catacurses::newwin( window_h, w_info_w,
-                                          padding + point( w_items_w, 0 ) );
-
-        ui.position( padding, point( window_w, window_h ) );
-    } );
-    ui.mark_resize();
-
     bool used_machine = false;
-    input_context ctxt( "VENDING_MACHINE" );
-    ctxt.register_navigate_ui_list();
-    ctxt.register_action( "SCROLL_ITEM_INFO_UP" );
-    ctxt.register_action( "SCROLL_ITEM_INFO_DOWN" );
-    ctxt.register_action( "CONFIRM" );
-    ctxt.register_action( "QUIT" );
-    ctxt.register_action( "HELP_KEYBINDINGS" );
 
     // Collate identical items.
     // First, build a map {item::tname} => {item_it, item_it, item_it...}
@@ -1216,6 +1359,108 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
     for( auto &pair : item_map ) {
         item_list.emplace_back( &pair );
     }
+
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        while( !item_list.empty() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( item_list.size() );
+            for( size_t i = 0; i < item_list.size(); ++i ) {
+                const auto &elem = item_list[i];
+                const int iprice = elem->second.back()->price( false );
+                const std::string label = string_format( "%d x %s (%s)",
+                    static_cast<int>( elem->second.size() ),
+                    elem->first, format_money( iprice ) );
+                options.push_back( {
+                    static_cast<int>( i ),
+                    elem->second.back()->typeId().str(),
+                    label,
+                    iprice <= money
+                } );
+            }
+            const std::string title = string_format( _( "Money left: %s" ), format_money( money ) );
+            const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                                  "iexamine::vending", title, options, true );
+            if( !chosen || *chosen < 0 || static_cast<size_t>( *chosen ) >= item_list.size() ) {
+                break;
+            }
+            const int idx = *chosen;
+            auto &cur_items = item_list[static_cast<size_t>( idx )]->second;
+            auto &cur_item = cur_items.back();
+            const int iprice = cur_item->price( false );
+            if( iprice > money ) {
+                const std::string msg = _( "You can't afford that item." );
+                ccb::core::try_headless_notify_popup( "iexamine::vending_cant_afford", msg );
+                add_msg( m_info, msg );
+                break;
+            }
+
+            if( !used_machine ) {
+                used_machine = true;
+                you.mod_moves( -moves_cost );
+            }
+
+            money -= iprice;
+            if( iprice < you.charges_of( itype_cash_card ) ) {
+                you.use_charges( itype_cash_card, iprice );
+            } else if( use_bank ) {
+                you.cash -= iprice;
+            }
+            you.i_add_or_drop( *cur_item );
+
+            vend_items.erase( cur_item );
+            cur_items.pop_back();
+            if( !cur_items.empty() ) {
+                continue;
+            }
+
+            item_list.erase( std::begin( item_list ) + idx );
+            if( item_list.empty() ) {
+                add_msg( _( "With a beep, the empty vending machine shuts down." ) );
+                return;
+            }
+        }
+        return;
+    }
+
+    int w_items_w = 0;
+    int w_info_w = 0;
+    int list_lines = 0;
+    int lines_above = 0;
+    int lines_below = 0;
+    constexpr int first_item_offset = 3; // header size
+
+    catacurses::window w;
+    catacurses::window w_item_info;
+
+    ui_adaptor ui;
+    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
+        const point padding( std::max( 0, TERMX - FULL_SCREEN_WIDTH ) / 4, std::max( 0,
+                TERMY - FULL_SCREEN_HEIGHT ) / 6 );
+        const int window_h   = FULL_SCREEN_HEIGHT + std::max( 0, TERMY - FULL_SCREEN_HEIGHT ) * 2 / 3;
+        const int window_w   = FULL_SCREEN_WIDTH + std::max( 0, TERMX - FULL_SCREEN_WIDTH ) / 2;
+        w_items_w  = window_w / 2;
+        w_info_w   = window_w - w_items_w;
+        list_lines = window_h - 4; // minus for header and footer
+
+        lines_above = list_lines / 2;                  // lines above the selector
+        lines_below = list_lines / 2 + list_lines % 2; // lines below the selector
+
+        w = catacurses::newwin( window_h, w_items_w,
+                                padding );
+        w_item_info = catacurses::newwin( window_h, w_info_w,
+                                          padding + point( w_items_w, 0 ) );
+
+        ui.position( padding, point( window_w, window_h ) );
+    } );
+    ui.mark_resize();
+
+    input_context ctxt( "VENDING_MACHINE" );
+    ctxt.register_navigate_ui_list();
+    ctxt.register_action( "SCROLL_ITEM_INFO_UP" );
+    ctxt.register_action( "SCROLL_ITEM_INFO_DOWN" );
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
 
     int cur_pos = 0;
     int item_info_scroll_pos = 0;
@@ -1291,7 +1536,12 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
             const int iprice = cur_item->price( false );
 
             if( iprice > money ) {
-                popup( _( "You can't afford that item." ) );
+                const std::string msg = _( "You can't afford that item." );
+                if( !ccb::core::try_headless_notify_popup( "iexamine::vending_cant_afford", msg ) ) {
+                    popup( msg );
+                } else {
+                    add_msg( m_info, msg );
+                }
                 continue;
             }
 
@@ -1353,8 +1603,12 @@ int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const
                             tripoint_bub_ms const &sm_orig )
 {
     map &here = get_map();
-    uilist choice;
-    choice.title = _( "Select destination floor" );
+    struct floor_entry {
+        int retval = 0;
+        bool enabled = true;
+        std::string name;
+    };
+    std::vector<floor_entry> entries;
     for( int z = OVERMAP_HEIGHT; z >= -OVERMAP_DEPTH; z-- ) {
         tripoint_abs_omt const that_omt( this_omt.xy(), z );
         tripoint_bub_ms const zp =
@@ -1366,8 +1620,35 @@ int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const
                                              om_vision_level::full );
             std::string const name = string_format(
                                          "%i %s%s", z, omt_name, z == examp.z() ? _( " (this floor)" ) : std::string() );
-            choice.addentry( z + uilist_positive, z != examp.z(), MENU_AUTOASSIGN, name );
+            entries.push_back( { z + uilist_positive, z != examp.z(), name } );
         }
+    }
+    const std::string title = _( "Select destination floor" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( const floor_entry &entry : entries ) {
+            options.push_back( {
+                entry.retval,
+                std::to_string( entry.retval - uilist_positive ),
+                entry.name,
+                entry.enabled
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::elevator_floor", title, options, true ) ) {
+            for( const floor_entry &entry : entries ) {
+                if( entry.enabled && entry.retval == *chosen ) {
+                    return *chosen;
+                }
+            }
+        }
+        return UILIST_CANCEL;
+    }
+    uilist choice;
+    choice.title = title;
+    for( const floor_entry &entry : entries ) {
+        choice.addentry( entry.retval, entry.enabled, MENU_AUTOASSIGN, entry.name );
     }
     choice.query();
     return choice.ret;
@@ -1421,13 +1702,24 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
 
     auto const uit = std::find( this_elevator.cbegin(), this_elevator.cend(), you.pos_bub() );
     if( uit == this_elevator.cend() ) {
-        popup( _( "You must stand inside the elevator to use it." ) );
+        const std::string msg = _( "You must stand inside the elevator to use it." );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::elevator_stand_inside", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
         return;
     }
 
     elevator_vehicles const vehs = _get_vehicles_on_elevator( this_elevator );
     if( vehs.blocking ) {
-        popup( string_format( _( "The %s is blocking the elevator" ), vehs.v.front()->name ) );
+        const std::string msg = string_format( _( "The %s is blocking the elevator" ),
+                                               vehs.v.front()->name );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::elevator_blocked", msg ) ) {
+            popup( "%s", msg );
+        } else {
+            add_msg( m_info, "%s", msg );
+        }
         return;
     }
 
@@ -1496,8 +1788,8 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
 
     for( vehicle *v : vehs.v ) {
         tripoint_bub_ms const p = _rotate_point_sm( { v->pos_bub( here ).xy(), movez},
-                                  erot,
-                                  sm_orig );
+            erot,
+            sm_orig );
         here.displace_vehicle( *v, p - v->pos_bub( here ) );
         v->turn( erot * 90_degrees );
         v->face = tileray( v->turn_dir );
@@ -1516,7 +1808,10 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::controls_gate( Character &you, const tripoint_bub_ms &examp )
 {
-    if( !query_yn( _( "Use the %s?" ), get_map().tername( examp ) ) ) {
+    const std::string prompt_msg = string_format( _( "Use the %s?" ), get_map().tername( examp ) );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::controls_gate", prompt_msg );
+    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
         none( you, examp );
         return;
     }
@@ -1555,23 +1850,34 @@ bool iexamine::try_start_hacking( Character &you, const tripoint_bub_ms &examp )
 void iexamine::cardreader_robofac( Character &you, const tripoint_bub_ms &examp )
 {
     itype_id card_type = itype_id_science;
-    if( you.has_amount( card_type, 1 ) && query_yn( _( "Swipe your ID card?" ) ) ) {
-        you.mod_moves( -100 );
-        you.use_amount( card_type, 1 );
-        add_msg( m_bad, _( "The card reader short circuits!" ) );
-        get_map().ter_set( examp, ter_t_card_reader_broken );
-        intercom( you, examp );
-    } else {
-        add_msg( _( "You have never seen this card reader model before.  Hacking it seems impossible." ) );
+    const std::string swipe_prompt = _( "Swipe your ID card?" );
+    if( you.has_amount( card_type, 1 ) ) {
+        const std::optional<bool> swipe_ans = ccb::core::try_headless_confirm_yn(
+                "iexamine::cardreader_robofac", swipe_prompt );
+        if( swipe_ans ? *swipe_ans : query_yn( swipe_prompt ) ) {
+            you.mod_moves( -100 );
+            you.use_amount( card_type, 1 );
+            add_msg( m_bad, _( "The card reader short circuits!" ) );
+            get_map().ter_set( examp, ter_t_card_reader_broken );
+            intercom( you, examp );
+            return;
+        }
     }
+    add_msg( _( "You have never seen this card reader model before.  Hacking it seems impossible." ) );
 }
 
 void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &examp )
 {
     bool open = false;
-    if( ( you.is_wearing( itype_foodperson_mask ) ||
-          you.is_wearing( itype_foodperson_mask_on ) ) &&
-        query_yn( _( "Press mask on the reader?" ) ) ) {
+    const std::string mask_prompt = _( "Press mask on the reader?" );
+    bool use_mask = false;
+    if( you.is_wearing( itype_foodperson_mask ) ||
+        you.is_wearing( itype_foodperson_mask_on ) ) {
+        const std::optional<bool> mask_ans = ccb::core::try_headless_confirm_yn(
+                "iexamine::cardreader_foodplace_mask", mask_prompt );
+        use_mask = mask_ans ? *mask_ans : query_yn( mask_prompt );
+    }
+    if( use_mask ) {
         you.mod_moves( -100 );
         map &here = get_map();
         for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
@@ -1587,7 +1893,10 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
                            _( "\"Hello Foodperson.  Welcome home.\"" ), true, "speech", "welcome" );
         } else {
             add_msg( _( "The nearby doors are already unlocked." ) );
-            if( query_yn( _( "Lock doors?" ) ) ) {
+            const std::string lock_prompt = _( "Lock doors?" );
+            const std::optional<bool> lock_ans = ccb::core::try_headless_confirm_yn(
+                    "iexamine::cardreader_foodplace_lock", lock_prompt );
+            if( lock_ans ? *lock_ans : query_yn( lock_prompt ) ) {
                 for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
                     const ter_id &t = here.ter( tmp );
                     if( t == ter_t_door_metal_o || t == ter_t_door_metal_c ) {
@@ -1609,8 +1918,13 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
         sounds::sound( examp, 6, sounds::sound_t::electronic_speech,
                        _( "\"Your face is inadequate.  Please go away.\"" ), true,
                        "speech", "welcome" );
-        if( can_hack( you ) && query_yn( _( "Attempt to hack this card-reader?" ) ) ) {
-            try_start_hacking( you, tripoint_bub_ms( examp ) );
+        const std::string hack_prompt = _( "Attempt to hack this card-reader?" );
+        if( can_hack( you ) ) {
+            const std::optional<bool> hack_ans = ccb::core::try_headless_confirm_yn(
+                    "iexamine::cardreader_foodplace_hack", hack_prompt );
+            if( hack_ans ? *hack_ans : query_yn( hack_prompt ) ) {
+                try_start_hacking( you, tripoint_bub_ms( examp ) );
+            }
         }
     }
 }
@@ -1689,10 +2003,14 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     map &here = get_map();
-    if( ( here.veh_at( examp ) || here.can_see_trap_at( examp, you ) ||
-          get_creature_tracker().creature_at( examp ) != nullptr ) &&
-        !query_yn( _( "Clear up that %s?" ), here.furnname( examp ) ) ) {
-        return;
+    if( here.veh_at( examp ) || here.can_see_trap_at( examp, you ) ||
+        get_creature_tracker().creature_at( examp ) != nullptr ) {
+        const std::string prompt_msg = string_format( _( "Clear up that %s?" ), here.furnname( examp ) );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::rubble_clear", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            return;
+        }
     }
     you.assign_activity( clear_rubble_activity_actor( moves ) );
     you.activity.placement = here.get_abs( examp );
@@ -1716,9 +2034,12 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
 
     const item_location weapon = you.get_wielded_item();
     if( weapon && weapon->is_two_handed( you ) ) {
-        if( query_yn(
-                _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
-                weapon->tname() ) ) {
+        const std::string unwield_prompt = string_format(
+                                               _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
+                                               weapon->tname() );
+        const std::optional<bool> unwield_ans = ccb::core::try_headless_confirm_yn(
+                "iexamine::chainfence_unwield", unwield_prompt );
+        if( unwield_ans ? *unwield_ans : query_yn( unwield_prompt ) ) {
             if( !you.unwield() ) {
                 return;
             }
@@ -1729,7 +2050,14 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
 
     // We're not going to do anything if we're already on that point.
     // Also prompt the player before taking an action.
-    if( you.pos_bub() == examp || !query_yn( _( "Climb obstacle?" ) ) ) {
+    if( you.pos_bub() == examp ) {
+        none( you, examp );
+        return;
+    }
+    const std::string climb_prompt = _( "Climb obstacle?" );
+    const std::optional<bool> climb_ans = ccb::core::try_headless_confirm_yn(
+            "iexamine::chainfence_climb", climb_prompt );
+    if( climb_ans ? !*climb_ans : !query_yn( climb_prompt ) ) {
         none( you, examp );
         return;
     }
@@ -1804,7 +2132,10 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
             return;
         }
     }
-    if( !query_yn( _( "Slip through the %s?" ), here.tername( examp ) ) ) {
+    const std::string prompt_msg = string_format( _( "Slip through the %s?" ), here.tername( examp ) );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::bars_slip", prompt_msg );
+    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
         none( you, examp );
         return;
     }
@@ -1823,8 +2154,12 @@ void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
         return;
     }
     const std::string name = choice.furniture.obj().name();
-    if( !you.query_yn( you.posz() != pos.z() ? _( "Pull up the %s?" ) :
-                       _( "Take down the %s?" ), name ) || !lifetime ) {
+    const std::string prompt_msg = string_format(
+                                       you.posz() != pos.z() ? _( "Pull up the %s?" ) : _( "Take down the %s?" ),
+                                       name );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::deployed_furniture", prompt_msg );
+    if( ( ans ? !*ans : !you.query_yn( prompt_msg ) ) || !lifetime ) {
         return;
     }
     if( !cata_mp::client_take_down_furniture( choice ) ) {
@@ -1886,7 +2221,10 @@ void iexamine::portable_structure( Character &you, const tripoint_bub_ms &examp 
         radius = std::max( 1, furn_bash ? furn_bash->collapse_radius : 0 );
     }
 
-    if( !query_yn( _( "Take down the %s?" ), name ) ) {
+    const std::string prompt_msg = string_format( _( "Take down the %s?" ), name );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::portable_structure", prompt_msg );
+    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
         none( you, examp );
         return;
     }
@@ -1931,7 +2269,10 @@ void iexamine::pit_covered( Character &you, const tripoint_bub_ms &examp )
                                             here.get_abs( examp ), here.ter( examp ).id(), std::nullopt };
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
-    if( !query_yn( _( "Remove cover?" ) ) ) {
+    const std::string prompt_msg = _( "Remove cover?" );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::pit_covered", prompt_msg );
+    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
         return;
     }
     if( lifetime && context && you.pos_abs() == choice.origin ) {
@@ -1981,7 +2322,10 @@ void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
     }
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
-    if( query_yn( _( "Attempt to crack the safe?" ) ) && lifetime && context &&
+    const std::string prompt_msg = _( "Attempt to crack the safe?" );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::safe_crack", prompt_msg );
+    if( ( ans ? *ans : query_yn( prompt_msg ) ) && lifetime && context &&
         you.pos_abs() == choice.origin ) {
         submit_safe_interaction( you, here, choice );
     }
@@ -1992,7 +2336,10 @@ void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
 {
-    if( query_yn( _( "Attempt to hack this safe?" ) ) ) {
+    const std::string prompt_msg = _( "Attempt to hack this safe?" );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::gunsafe_el_hack", prompt_msg );
+    if( ans ? *ans : query_yn( prompt_msg ) ) {
         try_start_hacking( you, examp );
     }
 }
@@ -2011,7 +2358,7 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
     // Check if the locked thing is a lockable door part.
     if( veh ) {
         std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
-                    &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
+                &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
         if( !parts_at_target.empty() ) {
             locked_part = veh->vehicle().next_part_to_unlock(
                               veh->vehicle().index_of_part( parts_at_target.front() ) );
@@ -2040,16 +2387,33 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
         if( pry_has < pry_req ) {
             action = act::pick;
         } else {
-            uilist amenu;
-            amenu.text = string_format( _( "What to do with the %s?" ),
-                                        target_name );
-            amenu.addentry( 0, true, 'l', _( "Pick the lock" ) );
-            amenu.addentry( 1, true, 'p', _( "Pry open" ) );
-            amenu.query();
-            if( amenu.ret < act::pick || amenu.ret > act::pry ) {
+            const std::string prompt_text = string_format( _( "What to do with the %s?" ), target_name );
+            const std::string opt_pick = _( "Pick the lock" );
+            const std::string opt_pry = _( "Pry open" );
+            int ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                const std::vector<ccb::core::ui_prompt_option> options = {
+                    { act::pick, "pick", opt_pick, true },
+                    { act::pry, "pry", opt_pry, true },
+                };
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::locked_object", prompt_text, options, true ) ) {
+                    if( *chosen == act::pick || *chosen == act::pry ) {
+                        ret = *chosen;
+                    }
+                }
+            } else {
+                uilist amenu;
+                amenu.text = prompt_text;
+                amenu.addentry( 0, true, 'l', opt_pick );
+                amenu.addentry( 1, true, 'p', opt_pry );
+                amenu.query();
+                ret = amenu.ret;
+            }
+            if( ret < act::pick || ret > act::pry ) {
                 return;
             }
-            action = amenu.ret;
+            action = ret;
         }
     } else {
         action = has_prying ? act::pry : can_pick ? act::pick : act::none;
@@ -2084,7 +2448,7 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
 
     if( veh ) {
         const std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
-                    &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
+                &here, examp, "LOCKABLE_DOOR", part_status_flag::available );
         if( !parts_at_target.empty() ) {
             locked_part = veh->vehicle().next_part_to_unlock(
                               veh->vehicle().index_of_part( parts_at_target.front() ) );
@@ -2141,7 +2505,9 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         query += "\n";
         query += _( "Time to attempt: " );
         query += time_string;
-        if( !query_yn( query ) ) {
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::locked_object_pick", query );
+        if( ans ? !*ans : !query_yn( query ) ) {
             return;
         }
         const use_function *iuse_fn = it->type->get_use( "PICK_LOCK" );
@@ -2184,14 +2550,22 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
                     unoccupied_camp = false;
                 }
             }
-            if( unoccupied_camp &&
-                query_yn( _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
-                          temp_camp->camp_name() ) ) {
-                bool plunder = query_yn(
-                                   _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
-                                   temp_camp->get_owner()->get_name() );
-                temp_camp->handle_takeover_by( you.get_faction()->id, plunder );
-                return;
+            if( unoccupied_camp ) {
+                const std::string claim_prompt = string_format(
+                                                     _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
+                                                     temp_camp->camp_name() );
+                const std::optional<bool> claim_ans = ccb::core::try_headless_confirm_yn(
+                        "iexamine::bulletin_board_claim", claim_prompt );
+                if( claim_ans ? *claim_ans : query_yn( claim_prompt ) ) {
+                    const std::string plunder_prompt = string_format(
+                                                           _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
+                                                           temp_camp->get_owner()->get_name() );
+                    const std::optional<bool> plunder_ans = ccb::core::try_headless_confirm_yn(
+                            "iexamine::bulletin_board_plunder", plunder_prompt );
+                    bool plunder = plunder_ans ? *plunder_ans : query_yn( plunder_prompt );
+                    temp_camp->handle_takeover_by( you.get_faction()->id, plunder );
+                    return;
+                }
             }
             you.add_msg_if_player( _( "You don't run this camp, the board is useless to you." ) );
             return;
@@ -2223,8 +2597,14 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
     map &here = get_map();
     map_stack items = here.i_at( examp );
     if( !items.empty() ) {
-        if( items.only_item().typeId() == itype_petrified_eye &&
-            query_yn( _( "Remove the petrified eye from the pedestal?" ) ) ) {
+        bool remove_eye = false;
+        if( items.only_item().typeId() == itype_petrified_eye ) {
+            const std::string prompt_msg = _( "Remove the petrified eye from the pedestal?" );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "iexamine::pedestal_wyrm", prompt_msg );
+            remove_eye = ans ? *ans : query_yn( prompt_msg );
+        }
+        if( remove_eye ) {
             here.i_clear( examp );
 
             item eye( itype_petrified_eye );
@@ -2264,12 +2644,19 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
         here.ter_set( examp, ter_t_dirt );
         here.i_clear( examp );
         get_timed_events().add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
-    } else if( you.has_amount( itype_petrified_eye, 1 ) &&
-               query_yn( _( "Place your petrified eye on the pedestal?" ) ) ) {
-        you.use_amount( itype_petrified_eye, 1 );
-        add_msg( _( "The pedestal sinks into the ground…" ) );
-        here.ter_set( examp, ter_t_dirt );
-        get_timed_events().add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
+    } else if( you.has_amount( itype_petrified_eye, 1 ) ) {
+        const std::string prompt_msg = _( "Place your petrified eye on the pedestal?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::pedestal_temple", prompt_msg );
+        if( ans ? *ans : query_yn( prompt_msg ) ) {
+            you.use_amount( itype_petrified_eye, 1 );
+            add_msg( _( "The pedestal sinks into the ground…" ) );
+            here.ter_set( examp, ter_t_dirt );
+            get_timed_events().add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
+            return;
+        }
+        add_msg( _( "This pedestal is engraved in eye-shaped diagrams, and has a "
+                    "large semi-spherical indentation at the top." ) );
     } else {
         add_msg( _( "This pedestal is engraved in eye-shaped diagrams, and has a "
                     "large semi-spherical indentation at the top." ) );
@@ -2294,10 +2681,24 @@ void iexamine::door_peephole( Character &you, const tripoint_bub_ms &examp )
     }
 
     // Peek through the peephole, or open the door.
-    const int choice = uilist( _( "Do what with the door?" ), {
-        _( "Peek through peephole." ),
-        _( "Open door." )
-    } );
+    const std::string title = _( "Do what with the door?" );
+    const std::string opt0 = _( "Peek through peephole." );
+    const std::string opt1 = _( "Open door." );
+    int choice = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "peek", opt0, true },
+            { 1, "open", opt1, true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::door_peephole", title, options, true ) ) {
+            if( *chosen == 0 || *chosen == 1 ) {
+                choice = *chosen;
+            }
+        }
+    } else {
+        choice = uilist( title, { opt0, opt1 } );
+    }
     if( choice == 0 ) {
         // Peek
         g->peek( examp );
@@ -2313,7 +2714,10 @@ void iexamine::door_peephole( Character &you, const tripoint_bub_ms &examp )
 void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
-    if( !query_yn( _( "Flip the %s?" ), here.tername( examp ) ) ) {
+    const std::string prompt_msg = string_format( _( "Flip the %s?" ), here.tername( examp ) );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::fswitch", prompt_msg );
+    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
         none( you, examp );
         return;
     }
@@ -2521,7 +2925,7 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
-                             farming_action::flower );
+        farming_action::flower );
     const furn_t &flower = here.furn( position ).obj();
     const bool marloss = flower.has_examine( iexamine::flower_marloss );
     const bool dahlia = flower.has_examine( iexamine::flower_dahlia );
@@ -2534,10 +2938,15 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
     const std::string name = here.furnname( position );
     choice.drink = !flower.has_examine( iexamine::flower_cactus ) &&
                    iexamine_helper::can_drink_nectar( who );
-    if( choice.drink && !dahlia && who.is_avatar() &&
-        !query_yn( marloss ? _( "You feel out of place as you explore the %s. Drink?" ) :
-                   _( "You feel woozy as you explore the %s. Drink?" ), name ) ) {
-        return;
+    if( choice.drink && !dahlia && who.is_avatar() ) {
+        const std::string drink_prompt = string_format(
+                                             marloss ? _( "You feel out of place as you explore the %s. Drink?" ) :
+                                             _( "You feel woozy as you explore the %s. Drink?" ), name );
+        const std::optional<bool> drink_ans = ccb::core::try_headless_confirm_yn(
+                "iexamine::flower_drink", drink_prompt );
+        if( drink_ans ? !*drink_ans : !query_yn( drink_prompt ) ) {
+            return;
+        }
     }
     if( !lifetime || !context ) {
         return;
@@ -2547,9 +2956,13 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
     } else if( who.is_avatar() ) {
         const bool missing_roots = dahlia && !who.has_quality( qual_DIG ) &&
                                    !who.has_trait( trait_BURROW ) && !who.has_trait( trait_BURROWLARGE );
-        choice.pick = query_yn( missing_roots ?
-                                _( "You don't have a digging tool to dig up roots.  Pick %s anyway?" ) :
-                                _( "Pick %s?" ), name );
+        const std::string pick_prompt = string_format(
+                                            missing_roots ?
+                                            _( "You don't have a digging tool to dig up roots.  Pick %s anyway?" ) :
+                                            _( "Pick %s?" ), name );
+        const std::optional<bool> pick_ans = ccb::core::try_headless_confirm_yn(
+                "iexamine::flower_pick", pick_prompt );
+        choice.pick = pick_ans ? *pick_ans : query_yn( pick_prompt );
     }
     if( !lifetime || !context ) {
         return;
@@ -2600,9 +3013,13 @@ static bool query_pick( Character &who, const tripoint_bub_ms &target )
         query_string = string_format( _( "Pick %1$s?" ), here.tername( target ) );
     }
 
-    if( who.is_avatar() && !query_yn( query_string ) ) {
-        iexamine::none( who, target );
-        return false;
+    if( who.is_avatar() ) {
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::query_pick", query_string );
+        if( ans ? !*ans : !query_yn( query_string ) ) {
+            iexamine::none( who, target );
+            return false;
+        }
     }
 
     return true;
@@ -2616,7 +3033,7 @@ void query_gathering( Character &who, const tripoint_bub_ms &position, bool auto
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( who, here,
-                                   here.get_abs( position ), farming_action::gather );
+        here.get_abs( position ), farming_action::gather );
     if( !automatic && !query_pick( who, position ) ) {
         return;
     }
@@ -2677,7 +3094,7 @@ void iexamine::fertilize_terrain( Character &you, const tripoint_bub_ms &examp )
         }
     }
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
-                             farming_action::fertilize );
+        farming_action::fertilize );
     choice.material = choose_fertilizer( you, here.ter( examp )->name(), true );
     if( lifetime && context && !choice.material.is_empty() ) {
         submit_farming_choice( you, choice );
@@ -2706,7 +3123,7 @@ void iexamine::fungus( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
     submit_farming_choice( you, capture_farming_command( you, here, here.get_abs( examp ),
-                           farming_action::fungus ) );
+            farming_action::fungus ) );
 }
 
 /**
@@ -2740,9 +3157,34 @@ std::vector<seed_tuple> iexamine::get_seed_entries( const std::vector<item_locat
  */
 int iexamine::query_seed( const std::vector<seed_tuple> &seed_entries )
 {
+    const std::string title = _( "Use which seed?" );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( seed_entries.size() );
+        for( size_t i = 0; i < seed_entries.size(); ++i ) {
+            const std::string &seed_name = std::get<1>( seed_entries[i] );
+            const int seed_count = std::get<2>( seed_entries[i] );
+            const std::string label = seed_count > 0 ?
+                                      string_format( "%s (%d)", seed_name, seed_count ) : seed_name;
+            options.push_back( {
+                static_cast<int>( i ),
+                std::get<0>( seed_entries[i] ).str(),
+                label,
+                true
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::query_seed", title, options, true ) ) {
+            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < seed_entries.size() ) {
+                return *chosen;
+            }
+        }
+        return -1;
+    }
+
     uilist smenu;
 
-    smenu.text = _( "Use which seed?" );
+    smenu.text = title;
     int count = 0;
     for( const auto &entry : seed_entries ) {
         const std::string &seed_name = std::get<1>( entry );
@@ -2781,7 +3223,7 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
-                             farming_action::plant );
+        farming_action::plant );
     std::vector<item_location> seed_inv = you.cache_get_items_with( "is_seed", &item::is_seed );
     seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
     []( const item_location & value ) {
@@ -2883,7 +3325,7 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
     map &here = get_map();
     if( you.is_avatar() && cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
-                                         here.get_abs( examp ), farming_action::clear ) );
+                here.get_abs( examp ), farming_action::clear ) );
         return;
     }
     if( !reachable_crop( you, here, examp ) ) {
@@ -2915,7 +3357,7 @@ void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
     map &here = get_map();
     if( you.is_avatar() && cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
-                                         here.get_abs( examp ), farming_action::harvest ) );
+                here.get_abs( examp ), farming_action::harvest ) );
         return;
     }
     if( !reachable_crop( you, here, examp ) ) {
@@ -2972,7 +3414,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
             you.add_msg_if_player( m_info,
                                    _( "We have altered this unit's configuration to extract and provide local nutriment.  The Mycus provides." ) );
         } else if( you.has_trait( trait_M_DEFENDER ) || ( ( you.has_trait( trait_M_SPORES ) ||
-                   you.has_trait( trait_M_FERTILE ) ) && one_in( 2 ) ) ) {
+                you.has_trait( trait_M_FERTILE ) ) && one_in( 2 ) ) ) {
             g->place_critter_at( mon_fungal_blossom, examp );
             if( lifetime && context ) {
                 you.add_msg_if_player( m_info,
@@ -3112,8 +3554,13 @@ itype_id iexamine::choose_fertilizer( Character &you, const std::string &pname,
         return itype_id();
     }
 
-    if( ask_player && !query_yn( _( "Fertilize the %s?" ), pname ) ) {
-        return itype_id();
+    if( ask_player ) {
+        const std::string prompt_msg = string_format( _( "Fertilize the %s?" ), pname );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::choose_fertilizer", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            return itype_id();
+        }
     }
 
     return *fertilizer_selected;
@@ -3142,32 +3589,58 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
                                !is_plant_overgrown( here, examp ) && !is_plant_fertilized( *seed );
     const bool can_water = get_plant_max_water( here.furn( examp ).obj() ) > 0;
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
-                             farming_action::harvest );
-    uilist menu;
-    menu.text = string_format( _( "What to do with the %s?" ), pname );
-    if( can_harvest ) {
-        menu.addentry( 0, true, 'h', _( "Harvest" ) );
+        farming_action::harvest );
+    const std::string menu_title = string_format( _( "What to do with the %s?" ), pname );
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        if( can_harvest ) {
+            options.push_back( { 0, "harvest", _( "Harvest" ), true } );
+        }
+        if( can_fertilize ) {
+            options.push_back( { 1, "fertilize", _( "Fertilize" ), true } );
+        }
+        if( can_water ) {
+            options.push_back( { 2, "water", _( "Pour water" ), true } );
+        }
+        options.push_back( { 3, "cancel", _( "Cancel" ), true } );
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::aggie_plant", menu_title, options, true ) ) {
+            for( const ccb::core::ui_prompt_option &opt : options ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist menu;
+        menu.text = menu_title;
+        if( can_harvest ) {
+            menu.addentry( 0, true, 'h', _( "Harvest" ) );
+        }
+        if( can_fertilize ) {
+            menu.addentry( 1, true, 'f', _( "Fertilize" ) );
+        }
+        if( can_water ) {
+            menu.addentry( 2, true, 'w', _( "Pour water" ) );
+        }
+        menu.addentry( 3, true, 'q', _( "Cancel" ) );
+        menu.query();
+        ret = menu.ret;
     }
-    if( can_fertilize ) {
-        menu.addentry( 1, true, 'f', _( "Fertilize" ) );
-    }
-    if( can_water ) {
-        menu.addentry( 2, true, 'w', _( "Pour water" ) );
-    }
-    menu.addentry( 3, true, 'q', _( "Cancel" ) );
-    menu.query();
     if( !lifetime || !context ) {
         return;
     }
-    if( menu.ret == 0 && can_harvest ) {
+    if( ret == 0 && can_harvest ) {
         choice.action = farming_action::harvest;
-    } else if( menu.ret == 1 && can_fertilize ) {
+    } else if( ret == 1 && can_fertilize ) {
         choice.action = farming_action::fertilize;
         choice.material = choose_fertilizer( you, pname, true );
         if( !lifetime || !context || choice.material.is_empty() ) {
             return;
         }
-    } else if( menu.ret == 2 && can_water ) {
+    } else if( ret == 2 && can_water ) {
         choice.action = farming_action::water;
     } else {
         return;
@@ -3307,7 +3780,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const item_source original = capture_item_source( you,
-                                 item_location( map_cursor( plot.position ), seed ) );
+        item_location( map_cursor( plot.position ), seed ) );
     const int current_water = get_plant_water( *seed );
     if( current_water >= max_water ) {
         you.add_msg_if_player( m_info, _( "The %s is already fully watered." ),
@@ -3315,7 +3788,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const itype_id water_type = you.has_charges( itype_water_clean, 1,
-                                craft_reservation::usable_by_automation ) ? itype_water_clean : itype_water;
+        craft_reservation::usable_by_automation ) ? itype_water_clean : itype_water;
     if( you.use_charges( water_type, 1, craft_reservation::usable_by_automation ).empty() ) {
         if( lifetime ) {
             you.add_msg_if_player( m_info, _( "You have no water to pour." ) );
@@ -3336,7 +3809,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
                                          get_plant_water( *watered ) + irrigation::WATER_PER_POUR ) );
     const itype_id seed_type = watered->typeId();
     const int stage_idx = get_plant_current_stage_idx_from_effective( here,
-                          here.get_bub( plot.position ) );
+        here.get_bub( plot.position ) );
     const std::string stage = stage_idx >= 0 ?
                               seed_type->seed->get_growth_stages()[stage_idx].first.str() : "";
     you.add_msg_if_player( m_good, _( "You pour some water on the %s." ), watered->get_plant_name() );
@@ -3412,7 +3885,7 @@ std::string iexamine::plant_water_description( map &here, const tripoint_bub_ms 
         const float crop_water_consumption = ::get_option<float>( "CROP_WATER_CONSUMPTION" );
         const int consumption = std::max( 1,
                                           static_cast<int>( base_consumption * consumption_mult *
-                                                  crop_water_consumption ) );
+                                              crop_water_consumption ) );
         std::string desc = string_format(
                                _( "Water: <color_cyan>%d</color>/<color_cyan>%d</color>\n"
                                   "Daily consumption: <color_cyan>%d</color>\n"
@@ -3525,7 +3998,7 @@ int iexamine::get_plant_current_stage_idx_from_effective( map &here, const tripo
         return -1;
     }
     const time_duration effective_time = get_plant_effective_growth_time( *seed,
-                                         furn.plant->growth_multiplier );
+        furn.plant->growth_multiplier );
     return get_plant_stage_idx_from_effective_time( *seed->type->seed, effective_time );
 }
 
@@ -3573,7 +4046,7 @@ bool iexamine::is_plant_overgrown( map &here, const tripoint_bub_ms &p )
         return false;
     }
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages =
-                seed->type->seed->get_growth_stages();
+        seed->type->seed->get_growth_stages();
     const int overgrown_stage_idx = get_plant_overgrown_stage_idx( *seed->type->seed );
     if( overgrown_stage_idx < 0 ) {
         return false;
@@ -3759,8 +4232,13 @@ static void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &ex
     if( !you.has_charges( itype_fire, 1 ) ) {
         add_msg( _( "This %s is ready to be fired, but you have no fire source." ), f_name );
         return;
-    } else if( !query_yn( _( "Fire the %s?" ), f_name ) || !still_at_station() ) {
-        return;
+    } else {
+        const std::string fire_prompt = string_format( _( "Fire the %s?" ), f_name );
+        const std::optional<bool> fire_ans = ccb::core::try_headless_confirm_yn(
+                "iexamine::firestarter_fire", fire_prompt );
+        if( ( fire_ans ? !*fire_ans : !query_yn( fire_prompt ) ) || !still_at_station() ) {
+            return;
+        }
     }
 
     // Determine the fire starter to use.
@@ -3781,7 +4259,10 @@ static void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &ex
 
     // Query to use a CBM over another firestarter only if the firestarters list isn't empty.
     if( has_bionic_firestarter && !firestarters.empty() ) {
-        use_cbm = query_yn( _( "Use a CBM to start a fire" ) );
+        const std::string cbm_prompt = _( "Use a CBM to start a fire" );
+        const std::optional<bool> cbm_ans = ccb::core::try_headless_confirm_yn(
+                                                "iexamine::firestarter_cbm", cbm_prompt );
+        use_cbm = cbm_ans ? *cbm_ans : query_yn( cbm_prompt );
     } else if( has_bionic_firestarter ) {
         use_cbm = true;
     }
@@ -3818,13 +4299,13 @@ static void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &ex
         }
     } else if( st == firestarter_actor::start_type::KILN ) {
         const auto command = charcoal_kiln::capture( you, here, examp,
-                             charcoal_kiln::operation::fire_bionic );
+            charcoal_kiln::operation::fire_bionic );
         if( !you.is_avatar() || !cata_mp::client_kiln_command( command ) ) {
             charcoal_kiln::execute( you, here, command );
         }
     } else {
         submit_smoking_rack_choice( you, here, smoking_rack::capture( you, here, examp,
-                                    smoking_rack::operation::fire_bionic ) );
+                smoking_rack::operation::fire_bionic ) );
     }
 }
 
@@ -3908,7 +4389,10 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
     } else {
         add_msg( _( "This furnace contains %s %s of material, and is ready to be turned on." ),
                  format_volume( total_volume ), volume_units_abbr() );
-        if( !query_yn( _( "Turn on the furnace?" ) ) ) {
+        const std::string prompt_msg = _( "Turn on the furnace?" );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::arcfurnace_turn_on", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
             return;
         }
     }
@@ -3941,8 +4425,14 @@ static void examine_stook( Character &who, const tripoint_bub_ms &tile, stook::o
     }
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
-    if( action == stook::operation::stand && !who.query_yn( _( "Stand the grain up to dry?" ) ) ) {
-        return;
+    if( action == stook::operation::stand ) {
+        const std::string prompt_msg = _( "Stand the grain up to dry?" );
+        const std::optional<bool> ans = who.is_avatar()
+                                        ? ccb::core::try_headless_confirm_yn( "iexamine::stook_stand", prompt_msg )
+                                        : std::nullopt;
+        if( ans ? !*ans : !who.query_yn( prompt_msg ) ) {
+            return;
+        }
     }
     if( lifetime && context && who.pos_abs() == choice->origin &&
         ( !who.is_avatar() || !cata_mp::client_stook_command( *choice ) ) ) {
@@ -3998,30 +4488,69 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
     const bool hot = here.has_nearby_fire( examp, 0 );
     const bool can_pack = item::type_is_defined( here.furn( examp )->deployed_item );
     const item_location tool = hot ? item_location() : find_fireplace_firestarter( you, here, examp );
-    uilist menu;
-    menu.text = _( "Select an action" );
-    if( here.has_items( examp ) ) {
-        menu.addentry( 0, true, 'g', _( "Get items" ) );
-    }
-    if( !hot ) {
-        menu.addentry( 1, !!tool, 'f', tool ? _( "Start a fire" ) :
-                       _( "Start a fire… you'll need a fire source." ) );
-        if( can_light_fireplace_with_bionic( you ) ) {
-            menu.addentry( 2, true, 'b', _( "Use a CBM to start a fire" ) );
+    const std::string menu_title = _( "Select an action" );
+    const bool has_items = here.has_items( examp );
+    const bool can_bionic = !hot && can_light_fireplace_with_bionic( you );
+    const bool can_quench = hot && burning && has_fireplace_quencher( you, here, examp );
+    const std::string opt_get = _( "Get items" );
+    const std::string opt_fire = tool ? _( "Start a fire" ) :
+                                 _( "Start a fire… you'll need a fire source." );
+    const std::string opt_bionic = _( "Use a CBM to start a fire" );
+    const std::string opt_extinguish = can_quench ? _( "Extinguish fire" ) :
+                                       _( "Extinguish fire (bashing item required)" );
+    const std::string opt_pack = can_pack ?
+                                 string_format( _( "Take down the %s" ), here.furnname( examp ) ) :
+                                 std::string();
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        if( has_items ) {
+            options.push_back( { 0, "get_items", opt_get, true } );
         }
-    } else if( burning ) {
-        const bool can_quench = has_fireplace_quencher( you, here, examp );
-        menu.addentry( 4, can_quench, 'e', can_quench ? _( "Extinguish fire" ) :
-                       _( "Extinguish fire (bashing item required)" ) );
+        if( !hot ) {
+            options.push_back( { 1, "start_fire", opt_fire, !!tool } );
+            if( can_bionic ) {
+                options.push_back( { 2, "bionic_fire", opt_bionic, true } );
+            }
+        } else if( burning ) {
+            options.push_back( { 4, "extinguish", opt_extinguish, can_quench } );
+        }
+        if( can_pack ) {
+            options.push_back( { 3, "take_down", opt_pack, true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::fireplace", menu_title, options, true ) ) {
+            for( const ccb::core::ui_prompt_option &opt : options ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist menu;
+        menu.text = menu_title;
+        if( has_items ) {
+            menu.addentry( 0, true, 'g', opt_get );
+        }
+        if( !hot ) {
+            menu.addentry( 1, !!tool, 'f', opt_fire );
+            if( can_bionic ) {
+                menu.addentry( 2, true, 'b', opt_bionic );
+            }
+        } else if( burning ) {
+            menu.addentry( 4, can_quench, 'e', opt_extinguish );
+        }
+        if( can_pack ) {
+            menu.addentry( 3, true, 't', "%s", opt_pack );
+        }
+        menu.query();
+        ret = menu.ret;
     }
-    if( can_pack ) {
-        menu.addentry( 3, true, 't', _( "Take down the %s" ), here.furnname( examp ) );
-    }
-    menu.query();
     if( !lifetime || !context || you.pos_abs() != choice.origin || !choice.target.matches( here ) ) {
         return;
     }
-    switch( menu.ret ) {
+    switch( ret ) {
         case 0:
             none( you, examp );
             g->pickup( examp );
@@ -4036,9 +4565,15 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
             break;
         case 3: {
             const bool burning_now = here.get_field( examp, fd_fire ) != nullptr;
-            if( burning_now && !query_yn( _( "Really take down the %s while it's on fire?" ),
-                                          here.furnname( examp ) ) ) {
-                return;
+            if( burning_now ) {
+                const std::string prompt_msg = string_format(
+                                                   _( "Really take down the %s while it's on fire?" ),
+                                                   here.furnname( examp ) );
+                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "iexamine::fireplace_teardown_burning", prompt_msg );
+                if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+                    return;
+                }
             }
             const deployed_furniture_selection teardown{ choice.origin, choice.target.position,
                     choice.target.furniture, burning_now };
@@ -4103,7 +4638,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
                    !fermentation_vessel::accepts( vessel, it ) ) {
             // Recover a stray object without emptying unrelated contents.
             submit_vessel_command( who, here, fermentation_vessel::capture( who, here, pos,
-                                   operation::recover, &it ) );
+                    operation::recover, &it ) );
             return;
         }
     }
@@ -4117,8 +4652,11 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         who.add_msg_if_player( compost ? _( "There's a tank of %s set to ferment there." ) :
                                _( "There's a vat of %s set to ferment there." ), input->tname() );
         if( remaining <= 0_turns ) {
-            if( who.query_yn( compost ? _( "Finish fermenting?" ) : _( "Finish brewing?" ) ) &&
-                still_there() ) {
+            const std::string finish_prompt = compost ? _( "Finish fermenting?" ) : _( "Finish brewing?" );
+            const std::optional<bool> finish_ans = who.is_avatar()
+                                                   ? ccb::core::try_headless_confirm_yn( "iexamine::ferment_finish", finish_prompt )
+                                                   : std::nullopt;
+            if( ( finish_ans ? *finish_ans : who.query_yn( finish_prompt ) ) && still_there() ) {
                 submit_vessel_command( who, here, command );
             }
         } else {
@@ -4137,10 +4675,15 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
                 who.add_msg_if_player( n_gettext( "It will finish brewing in about %d hour.",
                                                   "It will finish brewing in about %d hours.", hours ), hours );
             }
-            if( compost && fermentation_vessel::gas_days_available( *input ) > 0 &&
-                who.query_yn( _( "Gather biogas?  Can't stop once releasing started." ) ) && still_there() ) {
-                command.action = operation::gather_gas;
-                submit_vessel_command( who, here, command );
+            if( compost && fermentation_vessel::gas_days_available( *input ) > 0 ) {
+                const std::string biogas_prompt = _( "Gather biogas?  Can't stop once releasing started." );
+                const std::optional<bool> biogas_ans = who.is_avatar()
+                                                       ? ccb::core::try_headless_confirm_yn( "iexamine::ferment_biogas", biogas_prompt )
+                                                       : std::nullopt;
+                if( ( biogas_ans ? *biogas_ans : who.query_yn( biogas_prompt ) ) && still_there() ) {
+                    command.action = operation::gather_gas;
+                    submit_vessel_command( who, here, command );
+                }
             }
         }
         return;
@@ -4156,7 +4699,28 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
             for( const item_location &liquid : liquids ) {
                 choices.push_back( liquid->display_name() );
             }
-            const int index = uilist( _( "Which liquid do you want to remove?" ), choices );
+            const std::string drain_title = _( "Which liquid do you want to remove?" );
+            int index = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( choices.size() );
+                for( size_t idx = 0; idx < choices.size(); ++idx ) {
+                    options.push_back( {
+                        static_cast<int>( idx ),
+                        liquids[idx]->typeId().str(),
+                        choices[idx],
+                        true
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::ferment_drain_which", drain_title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < liquids.size() ) {
+                        index = *chosen;
+                    }
+                }
+            } else {
+                index = uilist( drain_title, choices );
+            }
             if( index < 0 || static_cast<size_t>( index ) >= liquids.size() || !still_there() ) {
                 return;
             }
@@ -4181,7 +4745,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
     }
 
     auto command = fermentation_vessel::capture( who, here, pos, operation::deposit,
-                   input ? &*input : nullptr );
+        input ? &*input : nullptr );
     std::map<itype_id, std::vector<item_source>> supplies;
     const auto carried = compost ? who.cache_get_items_with( "is_compostable", &item::is_compostable ) :
                          who.cache_get_items_with( "is_brewable", &item::is_brewable );
@@ -4197,28 +4761,51 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         who.add_msg_if_player( compost ? _( "This tank contains %s (%d), %0.f%% full." ) :
                                _( "This keg contains %s (%d), %0.f%% full." ),
                                name, input->charges, input->volume() * 100.0 / capacity );
-        uilist choices;
-        choices.text = _( "Select an action" );
-        choices.addentry( add_input, !supplies.empty(), MENU_AUTOASSIGN,
-                          compost ? _( "Add more %s to the tank" ) : _( "Add more %s to the vat" ), name );
-        choices.addentry( remove_input, !liquids.empty(), MENU_AUTOASSIGN,
-                          compost ? _( "Remove %s from the tank" ) : _( "Remove %s from the vat" ), name );
-        choices.addentry( start, true, MENU_AUTOASSIGN,
-                          compost ? _( "Start anaerobic digestion" ) : _( "Start fermenting cycle" ) );
-        choices.query();
+        const std::string action_title = _( "Select an action" );
+        const std::string opt_add = string_format(
+                                        compost ? _( "Add more %s to the tank" ) : _( "Add more %s to the vat" ), name );
+        const std::string opt_remove = string_format(
+                                           compost ? _( "Remove %s from the tank" ) : _( "Remove %s from the vat" ), name );
+        const std::string opt_start = compost ? _( "Start anaerobic digestion" ) :
+                                      _( "Start fermenting cycle" );
+        int ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<ccb::core::ui_prompt_option> options = {
+                { add_input, "add_input", opt_add, !supplies.empty() },
+                { remove_input, "remove_input", opt_remove, !liquids.empty() },
+                { start, "start", opt_start, true },
+            };
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iexamine::ferment_action", action_title, options, true ) ) {
+                for( const ccb::core::ui_prompt_option &opt : options ) {
+                    if( opt.enabled && opt.retval == *chosen ) {
+                        ret = *chosen;
+                        break;
+                    }
+                }
+            }
+        } else {
+            uilist choices;
+            choices.text = action_title;
+            choices.addentry( add_input, !supplies.empty(), MENU_AUTOASSIGN, "%s", opt_add );
+            choices.addentry( remove_input, !liquids.empty(), MENU_AUTOASSIGN, "%s", opt_remove );
+            choices.addentry( start, true, MENU_AUTOASSIGN, "%s", opt_start );
+            choices.query();
+            ret = choices.ret;
+        }
         if( !still_there() || !input ) {
             return;
         }
-        if( choices.ret == remove_input ) {
+        if( ret == remove_input ) {
             drain();
             return;
         }
-        if( choices.ret == start ) {
+        if( ret == start ) {
             command.action = operation::start;
             submit_vessel_command( who, here, command );
             return;
         }
-        if( choices.ret != add_input || supplies.empty() ) {
+        if( ret != add_input || supplies.empty() ) {
             return;
         }
         command.supplies = std::move( supplies.begin()->second );
@@ -4238,19 +4825,51 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         }
         int index = 0;
         if( names.size() > 1 ) {
-            index = uilist( compost ? _( "What do you want to use as biomass?" ) : _( "Use which brew?" ),
-                            names );
-        } else if( !who.query_yn( compost ? _( "Set %s in the tank?" ) : _( "Set %s in the vat?" ),
-                                  names.front() ) ) {
-            return;
+            const std::string choose_title = compost ? _( "What do you want to use as biomass?" ) :
+                                             _( "Use which brew?" );
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                index = UILIST_CANCEL;
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( names.size() );
+                for( size_t idx = 0; idx < names.size(); ++idx ) {
+                    options.push_back( {
+                        static_cast<int>( idx ),
+                        types[idx].str(),
+                        names[idx],
+                        true
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::ferment_choose_input", choose_title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < types.size() ) {
+                        index = *chosen;
+                    }
+                }
+            } else {
+                index = uilist( choose_title, names );
+            }
+        } else {
+            const std::string set_prompt = string_format(
+                                               compost ? _( "Set %s in the tank?" ) : _( "Set %s in the vat?" ),
+                                               names.front() );
+            const std::optional<bool> set_ans = who.is_avatar()
+                                                ? ccb::core::try_headless_confirm_yn( "iexamine::ferment_set_input", set_prompt )
+                                                : std::nullopt;
+            if( set_ans ? !*set_ans : !who.query_yn( set_prompt ) ) {
+                return;
+            }
         }
         if( index < 0 || static_cast<size_t>( index ) >= types.size() || !still_there() ) {
             return;
         }
         command.supplies = std::move( supplies.at( types[index] ) );
     }
-    command.start_after_deposit = who.query_yn( compost ? _( "Start anaerobic digestion?" ) :
-                                  _( "Start fermenting cycle?" ) );
+    const std::string start_prompt = compost ? _( "Start anaerobic digestion?" ) :
+                                     _( "Start fermenting cycle?" );
+    const std::optional<bool> start_ans = who.is_avatar()
+                                          ? ccb::core::try_headless_confirm_yn( "iexamine::ferment_start_after_deposit", start_prompt )
+                                          : std::nullopt;
+    command.start_after_deposit = start_ans ? *start_ans : who.query_yn( start_prompt );
     if( still_there() ) {
         submit_vessel_command( who, here, command );
     }
@@ -4318,7 +4937,28 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
             for( const item_location &liquid : batches ) {
                 names.push_back( liquid->tname() );
             }
-            const int selected = uilist( _( "Which liquid?" ), names );
+            const std::string title = _( "Which liquid?" );
+            int selected = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( names.size() );
+                for( size_t i = 0; i < names.size(); ++i ) {
+                    options.push_back( {
+                        static_cast<int>( i ),
+                        batches[i]->typeId().str(),
+                        names[i],
+                        true
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::keg_which_liquid", title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < batches.size() ) {
+                        selected = *chosen;
+                    }
+                }
+            } else {
+                selected = uilist( title, names );
+            }
             if( selected < 0 || static_cast<size_t>( selected ) >= batches.size() || !still_there() ) {
                 return;
             }
@@ -4345,17 +4985,46 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         auto selected = supplies.begin();
         if( supplies.size() > 1 ) {
             std::vector<std::string> names;
+            std::vector<itype_id> supply_types;
             for( const auto &entry : supplies ) {
+                supply_types.push_back( entry.first );
                 names.push_back( item::nname( entry.first ) );
             }
-            const int index = uilist( _( "Store which liquid?" ), names );
+            const std::string title = _( "Store which liquid?" );
+            int index = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( names.size() );
+                for( size_t i = 0; i < names.size(); ++i ) {
+                    options.push_back( {
+                        static_cast<int>( i ),
+                        supply_types[i].str(),
+                        names[i],
+                        true
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::keg_store_liquid", title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < supplies.size() ) {
+                        index = *chosen;
+                    }
+                }
+            } else {
+                index = uilist( title, names );
+            }
             if( index < 0 || static_cast<size_t>( index ) >= supplies.size() ) {
                 return;
             }
             std::advance( selected, index );
-        } else if( !batch && !you.query_yn( _( "Fill the %1$s with %2$s?" ), name,
-                                            item::nname( selected->first ) ) ) {
-            return;
+        } else if( !batch ) {
+            const std::string fill_prompt = string_format(
+                                                _( "Fill the %1$s with %2$s?" ), name, item::nname( selected->first ) );
+            const std::optional<bool> fill_ans = you.is_avatar()
+                                                 ? ccb::core::try_headless_confirm_yn( "iexamine::keg_fill", fill_prompt )
+                                                 : std::nullopt;
+            if( fill_ans ? !*fill_ans : !you.query_yn( fill_prompt ) ) {
+                return;
+            }
         }
         choice.action = ::keg::operation::fill;
         choice.supplies = std::move( selected->second );
@@ -4368,26 +5037,67 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
     }
     const units::volume capacity = ::keg::capacity( here, examp );
     const bool liquid = batch && batch->made_of( phase_id::LIQUID );
-    uilist menu;
-    menu.text = batch ? string_format( _( "%1$s with %2$s (%3$d)    %4$s / %5$s" ),
-                                       uppercase_first_letter( name ), batch->tname(), batch->charges,
-                                       vol_to_string( batch->volume(), true, true ),
-                                       vol_to_string( capacity, true, true ) ) :
-                string_format( _( "The %s is empty." ), name );
-    if( batch ) {
-        menu.addentry( 0, liquid, MENU_AUTOASSIGN, _( "Dispense or dump %s" ), batch->tname() );
-        menu.addentry( 1, liquid && batch->is_food(), MENU_AUTOASSIGN, _( "Have a drink" ) );
+    const std::string menu_text = batch ? string_format( _( "%1$s with %2$s (%3$d)    %4$s / %5$s" ),
+        uppercase_first_letter( name ), batch->tname(), batch->charges,
+        vol_to_string( batch->volume(), true, true ),
+        vol_to_string( capacity, true, true ) ) :
+                                  string_format( _( "The %s is empty." ), name );
+    const bool can_refill = !batch || ( liquid && batches.size() == 1 && batch->volume() < capacity );
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        if( batch ) {
+            options.push_back( {
+                0, "dispense",
+                string_format( _( "Dispense or dump %s" ), batch->tname() ),
+                liquid
+            } );
+            options.push_back( {
+                1, "drink",
+                _( "Have a drink" ),
+                liquid && batch->is_food()
+            } );
+        }
+        options.push_back( {
+            2, batch ? "refill" : "fill",
+            batch ? _( "Refill" ) : _( "Fill" ),
+            can_refill
+        } );
+        if( stray ) {
+            options.push_back( {
+                3, "remove",
+                string_format( _( "Remove %s" ), stray->tname() ),
+                true
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::keg_menu", menu_text, options, true ) ) {
+            for( const ccb::core::ui_prompt_option &opt : options ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist menu;
+        menu.text = menu_text;
+        if( batch ) {
+            menu.addentry( 0, liquid, MENU_AUTOASSIGN, _( "Dispense or dump %s" ), batch->tname() );
+            menu.addentry( 1, liquid && batch->is_food(), MENU_AUTOASSIGN, _( "Have a drink" ) );
+        }
+        menu.addentry( 2, can_refill,
+                       MENU_AUTOASSIGN, batch ? _( "Refill" ) : _( "Fill" ) );
+        if( stray ) {
+            menu.addentry( 3, true, MENU_AUTOASSIGN, _( "Remove %s" ), stray->tname() );
+        }
+        menu.query();
+        ret = menu.ret;
     }
-    menu.addentry( 2, !batch || ( liquid && batches.size() == 1 && batch->volume() < capacity ),
-                   MENU_AUTOASSIGN, batch ? _( "Refill" ) : _( "Fill" ) );
-    if( stray ) {
-        menu.addentry( 3, true, MENU_AUTOASSIGN, _( "Remove %s" ), stray->tname() );
-    }
-    menu.query();
     if( !still_there() ) {
         return;
     }
-    switch( menu.ret ) {
+    switch( ret ) {
         case 0:
             if( batch ) {
                 choice.action = ::keg::operation::dispense;
@@ -4447,17 +5157,21 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
-                                   farming_action::marloss );
+        farming_action::marloss );
     const bool offering = !who.has_trait( trait_THRESH_MYCUS ) &&
                           who.has_trait( trait_THRESH_MARLOSS );
     const bool automatic = get_option<bool>( "AUTO_FEATURES" ) &&
                            get_option<std::string>( "AUTO_FORAGING" ) != "off";
-    if( who.is_avatar() && !offering && !automatic &&
-        !query_yn( _( "Harvest the %s?" ), here.tername( position ) ) ) {
-        if( lifetime && context ) {
-            iexamine::none( who, position );
+    if( who.is_avatar() && !offering && !automatic ) {
+        const std::string prompt_msg = string_format( _( "Harvest the %s?" ), here.tername( position ) );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::marloss_harvest", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            if( lifetime && context ) {
+                iexamine::none( who, position );
+            }
+            return;
         }
-        return;
     }
     if( lifetime && context ) {
         submit_farming_choice( who, choice );
@@ -4474,14 +5188,19 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
-                             farming_action::gather );
-    if( !automatic && you.is_avatar() && you.has_quality( qual_DIG ) &&
-        query_yn( _( "Dig up %s?  This kills the tree!" ), here.tername( examp ) ) ) {
-        choice.action = farming_action::hickory_roots;
-        if( lifetime && context ) {
-            submit_farming_choice( you, choice );
+        farming_action::gather );
+    if( !automatic && you.is_avatar() && you.has_quality( qual_DIG ) ) {
+        const std::string prompt_msg = string_format(
+                                           _( "Dig up %s?  This kills the tree!" ), here.tername( examp ) );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::tree_hickory_dig", prompt_msg );
+        if( ans ? *ans : query_yn( prompt_msg ) ) {
+            choice.action = farming_action::hickory_roots;
+            if( lifetime && context ) {
+                submit_farming_choice( you, choice );
+            }
+            return;
         }
-        return;
     }
     if( !lifetime || !context ) {
         return;
@@ -4523,7 +5242,7 @@ std::optional<farming_command> query_maple_work( Character &who,
     const auto origin = who.pos_abs();
     const auto generation = who.activity.identity_generation();
     farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
-                             farming_action::maple_tap );
+        farming_action::maple_tap );
     const auto valid = [&]() {
         return lifetime && context && who.pos_abs() == origin &&
                who.activity.identity_generation() == generation && choice.target.matches( here );
@@ -4565,22 +5284,57 @@ std::optional<farming_command> query_maple_work( Character &who,
         choice.container = capture_item_source( who, items.container );
     }
     const std::string sap_name = item::nname( itype_maple_sap );
-    uilist menu;
-    menu.addentry( static_cast<int>( farming_action::maple_untap ), true, MENU_AUTOASSIGN,
-                   _( "Remove tap" ) );
-    menu.addentry( static_cast<int>( farming_action::maple_add_container ), !items.container,
-                   MENU_AUTOASSIGN, _( "Add a container to receive the %s" ), sap_name );
-    menu.addentry( static_cast<int>( farming_action::maple_sap ), static_cast<bool>( items.sap ),
-                   MENU_AUTOASSIGN, _( "Harvest current %s (%d)" ), sap_name,
-                   items.sap ? items.sap->charges : 0 );
-    menu.addentry( static_cast<int>( farming_action::maple_remove_container ),
-                   static_cast<bool>( items.container ), MENU_AUTOASSIGN, _( "Remove container" ) );
-    menu.text = _( "Select an action" );
-    menu.query();
+    const std::string menu_title = _( "Select an action" );
+    const std::string opt_untap = _( "Remove tap" );
+    const std::string opt_add_container = string_format(
+            _( "Add a container to receive the %s" ), sap_name );
+    const std::string opt_sap = string_format(
+                                    _( "Harvest current %s (%d)" ), sap_name, items.sap ? items.sap->charges : 0 );
+    const std::string opt_remove_container = _( "Remove container" );
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { static_cast<int>( farming_action::maple_untap ), "maple_untap", opt_untap, true },
+            {
+                static_cast<int>( farming_action::maple_add_container ), "maple_add_container",
+                opt_add_container, !items.container
+            },
+            {
+                static_cast<int>( farming_action::maple_sap ), "maple_sap",
+                opt_sap, static_cast<bool>( items.sap )
+            },
+            {
+                static_cast<int>( farming_action::maple_remove_container ), "maple_remove_container",
+                opt_remove_container, static_cast<bool>( items.container )
+            },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::maple_tree", menu_title, options, true ) ) {
+            for( const ccb::core::ui_prompt_option &opt : options ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist menu;
+        menu.addentry( static_cast<int>( farming_action::maple_untap ), true, MENU_AUTOASSIGN, "%s",
+                       opt_untap );
+        menu.addentry( static_cast<int>( farming_action::maple_add_container ), !items.container,
+                       MENU_AUTOASSIGN, "%s", opt_add_container );
+        menu.addentry( static_cast<int>( farming_action::maple_sap ), static_cast<bool>( items.sap ),
+                       MENU_AUTOASSIGN, "%s", opt_sap );
+        menu.addentry( static_cast<int>( farming_action::maple_remove_container ),
+                       static_cast<bool>( items.container ), MENU_AUTOASSIGN, "%s", opt_remove_container );
+        menu.text = menu_title;
+        menu.query();
+        ret = menu.ret;
+    }
     if( !valid() ) {
         return std::nullopt;
     }
-    choice.action = static_cast<farming_action>( menu.ret );
+    choice.action = static_cast<farming_action>( ret );
     switch( choice.action ) {
         case farming_action::maple_untap:
             if( !items.tap ) {
@@ -4609,7 +5363,7 @@ std::optional<farming_command> query_maple_work( Character &who,
                 return std::nullopt;
             }
             choice.sap_destination = query_liquid_destination( *items.sap, &*items.container,
-                                     items.sap->uid().get_value(), true );
+                items.sap->uid().get_value(), true );
             if( !valid() || choice.sap_destination->kind == LD_NULL ) {
                 return std::nullopt;
             }
@@ -4665,14 +5419,18 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( you, here,
-                                   here.get_abs( examp ), farming_action::forage );
+        here.get_abs( examp ), farming_action::forage );
     // NPCs already chose to forage via address_needs; the local frontend owns prompts.
     if( you.is_avatar() &&
         ( !here.i_at( examp ).empty() || here.veh_at( examp ) ||
-          here.can_see_trap_at( examp, you ) || get_creature_tracker().creature_at( examp ) ) &&
-        !query_yn( _( "Forage through %s?" ), here.tername( examp ) ) ) {
-        none( you, examp );
-        return;
+          here.can_see_trap_at( examp, you ) || get_creature_tracker().creature_at( examp ) ) ) {
+        const std::string prompt_msg = string_format( _( "Forage through %s?" ), here.tername( examp ) );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "iexamine::shrub_wildveggies", prompt_msg );
+        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            none( you, examp );
+            return;
+        }
     }
     if( !lifetime || !context ) {
         return;
@@ -4706,7 +5464,11 @@ void trap::examine( const tripoint_bub_ms &examp ) const
     if( easy_take_down() || ( id == tr_telepad &&
                               player_character.worn_with_flag(
                                   flag_DIMENSIONAL_ANCHOR ) ) ) { // Separated so saying no doesn't trigger the other query.
-        if( !query_yn( _( "There is a %s there.  Take down?" ), name() ) ) {
+        const std::string takedown_prompt = string_format( _( "There is a %s there.  Take down?" ),
+            name() );
+        const std::optional<bool> takedown_ans = ccb::core::try_headless_confirm_yn(
+                "iexamine::trap_takedown", takedown_prompt );
+        if( takedown_ans ? !*takedown_ans : !query_yn( takedown_prompt ) ) {
             return;
         }
         add_msg( _( "The %s is taken down." ), name() );
@@ -4714,7 +5476,10 @@ void trap::examine( const tripoint_bub_ms &examp ) const
         return;
     }
 
-    if( query_yn( _( "There is a %s there.  Disarm?" ), name() ) ) {
+    const std::string disarm_prompt = string_format( _( "There is a %s there.  Disarm?" ), name() );
+    const std::optional<bool> disarm_ans = ccb::core::try_headless_confirm_yn(
+            "iexamine::trap_disarm", disarm_prompt );
+    if( disarm_ans ? *disarm_ans : query_yn( disarm_prompt ) ) {
         const float traps_skill_level = player_character.get_skill_level( skill_traps );
         const float traps_knowledge_level = player_character.get_knowledge_level( skill_traps );
         const float weighted_stat_average = ( 2.0f * player_character.get_per() + 3.0f *
@@ -4871,19 +5636,41 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     }
     const auto loaded = furniture_reload::loaded_ammo( here, examp );
     if( !loaded.empty() ) {
-        uilist menu;
-        menu.text = name;
-        menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Reload" ) );
-        for( size_t i = 0; i < loaded.size(); ++i ) {
-            menu.addentry( static_cast<int>( i ) + 1, true, MENU_AUTOASSIGN, _( "Unload %s" ),
-                           loaded[i]->tname() );
+        int ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( loaded.size() + 1 );
+            options.push_back( { 0, "reload", _( "Reload" ), true } );
+            for( size_t i = 0; i < loaded.size(); ++i ) {
+                options.push_back( {
+                    static_cast<int>( i ) + 1,
+                    loaded[i]->typeId().str(),
+                    string_format( _( "Unload %s" ), loaded[i]->tname() ),
+                    true
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iexamine::reload_furniture", name, options, true ) ) {
+                if( *chosen >= 0 && static_cast<size_t>( *chosen ) <= loaded.size() ) {
+                    ret = *chosen;
+                }
+            }
+        } else {
+            uilist menu;
+            menu.text = name;
+            menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Reload" ) );
+            for( size_t i = 0; i < loaded.size(); ++i ) {
+                menu.addentry( static_cast<int>( i ) + 1, true, MENU_AUTOASSIGN, _( "Unload %s" ),
+                               loaded[i]->tname() );
+            }
+            menu.query();
+            ret = menu.ret;
         }
-        menu.query();
-        if( menu.ret < 0 || static_cast<size_t>( menu.ret ) > loaded.size() || !still_there() ) {
+        if( ret < 0 || static_cast<size_t>( ret ) > loaded.size() || !still_there() ) {
             return;
         }
-        if( menu.ret > 0 ) {
-            const item_location &source = loaded[menu.ret - 1];
+        if( ret > 0 ) {
+            const item_location &source = loaded[ret - 1];
             if( !source ) {
                 return;
             }
@@ -4892,7 +5679,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
             choice.source = capture_item_source( you, source );
             if( source->made_of( phase_id::LIQUID ) ) {
                 choice.destination = query_liquid_destination( *source, source.get_item(),
-                                     source->uid().get_value(), false );
+                    source->uid().get_value(), false );
                 if( choice.destination->kind == LD_NULL ) {
                     return;
                 }
@@ -4907,7 +5694,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const int limit = std::min( selected.qty(), furniture_reload::remaining_capacity( here, examp,
-                                *selected.ammo ) );
+        *selected.ammo ) );
     if( limit <= 0 ) {
         you.add_msg_if_player( m_info, _( "The %s has no room for this ammunition." ), name );
         return;
@@ -4915,9 +5702,22 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     choice.source = capture_item_source( you, selected.ammo );
     choice.type = selected.ammo->typeId();
     choice.quantity = limit;
-    if( query_int( choice.quantity, true, _( "Put how many of the %s into the %s?" ),
-                   item::nname( choice.type, limit ), name ) &&
-        choice.quantity > 0 && choice.quantity <= limit ) {
+    const std::string qty_prompt = string_format( _( "Put how many of the %s into the %s?" ),
+        item::nname( choice.type, limit ), name );
+    bool got_qty = false;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<double> val = ccb::core::try_headless_number_input(
+                                              "iexamine::reload_furniture_qty", qty_prompt,
+                                              static_cast<double>( choice.quantity ) );
+        if( val && std::isfinite( *val ) && *val >= 0.0 &&
+            *val <= static_cast<double>( INT_MAX ) ) {
+            choice.quantity = static_cast<int>( *val );
+            got_qty = true;
+        }
+    } else {
+        got_qty = query_int( choice.quantity, true, "%s", qty_prompt );
+    }
+    if( got_qty && choice.quantity > 0 && choice.quantity <= limit ) {
         submit();
     }
 }
@@ -4926,8 +5726,8 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
     const bool closed_window_with_curtains = here.has_flag(
-                ter_furn_flag::TFLAG_BARRICADABLE_WINDOW_CURTAINS,
-                examp );
+            ter_furn_flag::TFLAG_BARRICADABLE_WINDOW_CURTAINS,
+            examp );
     if( !can_access_curtains( you, here, examp ) ) {
         locked_object( you, examp );
         return;
@@ -4940,16 +5740,33 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
     const auto context = here.get_context_reference();
 
     // Peek through the curtains, or tear them down.
-    uilist window_menu;
-    window_menu.text = _( "Do what with the curtains?" );
-    window_menu.addentry( 0, ( !ter.obj().close &&
-                               closed_window_with_curtains ), 'p', _( "Peek through the closed curtains." ) );
-    window_menu.addentry( 1, true, 't', _( "Tear down the curtains." ) );
-    window_menu.query();
+    const std::string menu_title = _( "Do what with the curtains?" );
+    const bool can_peek = !ter.obj().close && closed_window_with_curtains;
+    const std::string opt_peek = _( "Peek through the closed curtains." );
+    const std::string opt_tear = _( "Tear down the curtains." );
+    int choice = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { 0, "peek", opt_peek, can_peek },
+            { 1, "tear_down", opt_tear, true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::curtains", menu_title, options, true ) ) {
+            if( ( *chosen == 0 && can_peek ) || *chosen == 1 ) {
+                choice = *chosen;
+            }
+        }
+    } else {
+        uilist window_menu;
+        window_menu.text = menu_title;
+        window_menu.addentry( 0, can_peek, 'p', opt_peek );
+        window_menu.addentry( 1, true, 't', opt_tear );
+        window_menu.query();
+        choice = window_menu.ret;
+    }
     if( !lifetime || !context || you.pos_abs() != teardown.origin ) {
         return;
     }
-    const int choice = window_menu.ret;
 
     if( choice == 0 ) {
         // Peek
@@ -4971,9 +5788,18 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
     // Display existing message, or lack thereof.
     if( here.furn( examp )->has_flag( ter_furn_flag::TFLAG_SIGN_ALWAYS ) || previous_signage_exists ) {
         if( you.has_trait( trait_ILLITERATE ) ) {
-            popup( _( "You can't make sense of the message on the sign." ) );
+            const std::string msg = _( "You can't make sense of the message on the sign." );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::sign_illiterate", msg ) ) {
+                popup( msg );
+            } else {
+                add_msg( m_info, msg );
+            }
         } else if( previous_signage_exists ) {
-            popup( existing_signage );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::sign_read", existing_signage ) ) {
+                popup( "%s", existing_signage );
+            } else {
+                add_msg( m_info, "%s", existing_signage );
+            }
         } else {
             you.add_msg_if_player( m_neutral, _( "Nothing legible on the sign." ) );
         }
@@ -4993,11 +5819,22 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
                                         _( "Overwrite the existing message on the sign?" ) :
                                         _( "Add a message to the sign?" );
             std::string ignore_message = _( "You leave the sign alone." );
-            if( query_yn( query_message ) ) {
-                string_input_popup_imgui write_popup( 50 );
-                write_popup.set_label( _( "Write what?" ) );
-                write_popup.set_identifier( "signage" );
-                std::string signage = write_popup.query();
+            const std::optional<bool> write_ans = ccb::core::try_headless_confirm_yn(
+                    "iexamine::sign_write_confirm", query_message );
+            if( write_ans ? *write_ans : query_yn( query_message ) ) {
+                std::string signage;
+                const std::string write_label = _( "Write what?" );
+                if( ccb::core::has_active_ui_prompt_hook() ) {
+                    if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
+                            "iexamine::sign_write", write_label, "" ) ) {
+                        signage = *input;
+                    }
+                } else {
+                    string_input_popup_imgui write_popup( 50 );
+                    write_popup.set_label( write_label );
+                    write_popup.set_identifier( "signage" );
+                    signage = write_popup.query();
+                }
                 if( signage.empty() ) {
                     you.add_msg_if_player( m_neutral, ignore_message );
                 } else {
@@ -5246,7 +6083,12 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
     const int refund = 4;
 
     if( you.has_trait( trait_ILLITERATE ) ) {
-        popup( _( "You can't make sense of the text on the screen." ) );
+        const std::string msg = _( "You can't make sense of the text on the screen." );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::pay_gas_illiterate", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
     }
 
     fuel_station_fuel_type fuelType = FUEL_TYPE_NONE;
@@ -5255,22 +6097,39 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
     fuelTypeStr = fuelType == FUEL_TYPE_GASOLINE ? _( "gasoline" ) : fuelType == FUEL_TYPE_DIESEL ?
                   _( "diesel" ) : "";
     if( pumpCount == 0 ) {
-        popup( str_to_illiterate_str( string_format( _( "Failure!  No %s pumps found!" ), fuelTypeStr ) ) );
+        const std::string msg = str_to_illiterate_str(
+                                    string_format( _( "Failure!  No %s pumps found!" ), fuelTypeStr ) );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::pay_gas_no_pumps", msg ) ) {
+            popup( "%s", msg );
+        } else {
+            add_msg( m_info, "%s", msg );
+        }
         return;
     }
 
     int tankUnits;
     const std::optional<tripoint_bub_ms> pTank_ = getNearFilledGasTank( examp, tankUnits, fuelType );
     if( !pTank_ ) {
-        popup( str_to_illiterate_str( string_format( _( "Failure!  No %s tank found!" ), fuelTypeStr ) ) );
+        const std::string msg = str_to_illiterate_str(
+                                    string_format( _( "Failure!  No %s tank found!" ), fuelTypeStr ) );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::pay_gas_no_tank", msg ) ) {
+            popup( "%s", msg );
+        } else {
+            add_msg( m_info, "%s", msg );
+        }
         return;
     }
     const tripoint_bub_ms pTank = *pTank_;
 
     if( tankUnits == 0 ) {
-        popup( str_to_illiterate_str(
-                   string_format( _( "This station is out of %s.  We apologize for the inconvenience." ),
-                                  fuelTypeStr ) ) );
+        const std::string msg = str_to_illiterate_str(
+                                    string_format( _( "This station is out of %s.  We apologize for the inconvenience." ),
+                                        fuelTypeStr ) );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::pay_gas_empty", msg ) ) {
+            popup( "%s", msg );
+        } else {
+            add_msg( m_info, "%s", msg );
+        }
         return;
     }
 
@@ -5283,49 +6142,109 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
 
     int pricePerUnit = getGasPricePerLiter( discount );
 
-    uilist amenu;
-    amenu.selected = 1;
-    amenu.text = str_to_illiterate_str( _( "Welcome to AutoGas!" ) );
-    amenu.addentry( 0, false, -1, str_to_illiterate_str( _( "What would you like to do?" ) ) );
-
-    amenu.addentry( buy_gas, true, 'b', str_to_illiterate_str( string_format( _( "Buy %s." ),
-                    fuelTypeStr ) ) );
-    amenu.addentry( refund, true, 'r', str_to_illiterate_str( _( "Refund cash." ) ) );
-
+    struct gas_menu_entry {
+        int retval = 0;
+        bool enabled = true;
+        int hotkey = -1;
+        std::string id;
+        std::string label;
+    };
+    const std::string menu_title = str_to_illiterate_str( _( "Welcome to AutoGas!" ) );
+    std::vector<gas_menu_entry> menu_entries;
+    menu_entries.push_back( {
+        0, false, -1, "info_header", str_to_illiterate_str( _( "What would you like to do?" ) )
+    } );
+    menu_entries.push_back( {
+        buy_gas, true, 'b', "buy_gas",
+        str_to_illiterate_str( string_format( _( "Buy %s." ), fuelTypeStr ) )
+    } );
+    menu_entries.push_back( {
+        refund, true, 'r', "refund", str_to_illiterate_str( _( "Refund cash." ) )
+    } );
     std::string gaspumpselected = str_to_illiterate_str( string_format( _( "Current %s pump: " ),
-                                  fuelTypeStr ) + std::to_string( uistate.ags_pay_gas_selected_pump + 1 ) );
-    amenu.addentry( 0, false, -1, gaspumpselected );
-    amenu.addentry( choose_pump, true, 'p',
-                    str_to_illiterate_str( string_format( _( "Choose a %s pump." ), fuelTypeStr ) ) );
-
-    amenu.addentry( 0, false, -1, str_to_illiterate_str( _( "Your discount: " ) ) + discountName );
-    amenu.addentry( 0, false, -1, string_format( str_to_illiterate_str(
-                        _( "Your price per %s unit: " ) ), fuelTypeStr )
-                    +
-                    format_money( pricePerUnit ) );
-
+        fuelTypeStr ) + std::to_string( uistate.ags_pay_gas_selected_pump + 1 ) );
+    menu_entries.push_back( { 0, false, -1, "info_pump", gaspumpselected } );
+    menu_entries.push_back( {
+        choose_pump, true, 'p', "choose_pump",
+        str_to_illiterate_str( string_format( _( "Choose a %s pump." ), fuelTypeStr ) )
+    } );
+    menu_entries.push_back( {
+        0, false, -1, "info_discount",
+        str_to_illiterate_str( _( "Your discount: " ) ) + discountName
+    } );
+    menu_entries.push_back( {
+        0, false, -1, "info_price",
+        string_format( str_to_illiterate_str( _( "Your price per %s unit: " ) ), fuelTypeStr ) +
+        format_money( pricePerUnit )
+    } );
     if( can_hack( you ) ) {
-        amenu.addentry( hack, true, 'h', _( "Hack console." ) );
+        menu_entries.push_back( { hack, true, 'h', "hack", _( "Hack console." ) } );
     }
 
-    amenu.query();
-    choice = amenu.ret;
-
-    if( choose_pump == choice ) {
-        uilist amenu;
-        amenu.selected = uistate.ags_pay_gas_selected_pump;
-        amenu.text = str_to_illiterate_str( string_format( _( "Please choose %s pump:" ), fuelTypeStr ) );
-
-        std::vector<tripoint_bub_ms> pumps;
-        for( int i = 0; i < pumpCount; i++ ) {
-            amenu.addentry( i, true, -1,
-                            str_to_illiterate_str( _( "Pump " ) ) + std::to_string( i + 1 ) );
-            pumps.emplace_back( getGasPumpByNumber( examp, i ).value_or( examp ) );
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( menu_entries.size() );
+        for( const gas_menu_entry &entry : menu_entries ) {
+            options.push_back( { entry.retval, entry.id, entry.label, entry.enabled } );
         }
-        pointmenu_cb callback( pumps );
-        amenu.callback = &callback;
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::pay_gas", menu_title, options, true ) ) {
+            for( const gas_menu_entry &entry : menu_entries ) {
+                if( entry.enabled && entry.retval == *chosen ) {
+                    choice = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist amenu;
+        amenu.selected = 1;
+        amenu.text = menu_title;
+        for( const gas_menu_entry &entry : menu_entries ) {
+            amenu.addentry( entry.retval, entry.enabled, entry.hotkey, "%s", entry.label );
+        }
         amenu.query();
         choice = amenu.ret;
+    }
+
+    if( choose_pump == choice ) {
+        const std::string pump_title = str_to_illiterate_str(
+                                           string_format( _( "Please choose %s pump:" ), fuelTypeStr ) );
+        std::vector<std::string> pump_labels;
+        pump_labels.reserve( pumpCount );
+        for( int i = 0; i < pumpCount; i++ ) {
+            pump_labels.push_back( str_to_illiterate_str( _( "Pump " ) ) + std::to_string( i + 1 ) );
+        }
+        choice = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( pumpCount );
+            for( int i = 0; i < pumpCount; i++ ) {
+                options.push_back( {
+                    i, string_format( "pump_%d", i + 1 ), pump_labels[i], true
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "iexamine::pay_gas_pump", pump_title, options, true ) ) {
+                if( *chosen >= 0 && *chosen < pumpCount ) {
+                    choice = *chosen;
+                }
+            }
+        } else {
+            uilist amenu;
+            amenu.selected = uistate.ags_pay_gas_selected_pump;
+            amenu.text = pump_title;
+
+            std::vector<tripoint_bub_ms> pumps;
+            for( int i = 0; i < pumpCount; i++ ) {
+                amenu.addentry( i, true, -1, "%s", pump_labels[i] );
+                pumps.emplace_back( getGasPumpByNumber( examp, i ).value_or( examp ) );
+            }
+            pointmenu_cb callback( pumps );
+            amenu.callback = &callback;
+            amenu.query();
+            choice = amenu.ret;
+        }
 
         if( choice < 0 ) {
             return;
@@ -5343,23 +6262,42 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
         int money = you.charges_of( itype_cash_card );
 
         if( money < pricePerUnit ) {
-            popup( str_to_illiterate_str(
-                       _( "Not enough money, please refill your cash card." ) ) ); //or ride on a solar car, ha ha ha
+            const std::string msg = str_to_illiterate_str(
+                                        _( "Not enough money, please refill your cash card." ) ); //or ride on a solar car, ha ha ha
+            if( !ccb::core::try_headless_notify_popup( "iexamine::pay_gas_not_enough_money", msg ) ) {
+                popup( "%s", msg );
+            } else {
+                add_msg( m_info, "%s", msg );
+            }
             return;
         }
 
         int maximum_liters = std::min( money / pricePerUnit, tankUnits / 1000 );
 
         int liters = maximum_liters;
-        if( !query_int( liters, true, str_to_illiterate_str(
-                            _( "How many liters of %s to buy?  Max: %d L." ) ).c_str(),
-                        fuelTypeStr, maximum_liters ) || liters <= 0 ) {
+        const std::string liters_prompt = string_format(
+                                              str_to_illiterate_str( _( "How many liters of %s to buy?  Max: %d L." ) ).c_str(),
+                                              fuelTypeStr, maximum_liters );
+        bool got_liters = false;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::optional<double> val = ccb::core::try_headless_number_input(
+                                                  "iexamine::pay_gas_liters", liters_prompt,
+                                                  static_cast<double>( liters ) );
+            if( val && std::isfinite( *val ) && *val >= 0.0 &&
+                *val <= static_cast<double>( INT_MAX ) ) {
+                liters = static_cast<int>( *val );
+                got_liters = true;
+            }
+        } else {
+            got_liters = query_int( liters, true, "%s", liters_prompt );
+        }
+        if( !got_liters || liters <= 0 ) {
             return;
         }
         clamp( liters, 0, maximum_liters );
 
         const std::optional<tripoint_bub_ms> pGasPump = getGasPumpByNumber( examp,
-                uistate.ags_pay_gas_selected_pump );
+            uistate.ags_pay_gas_selected_pump );
         if( !pGasPump || !toPumpFuel( pTank, *pGasPump, liters * 1000 ) ) {
             return;
         }
@@ -5382,17 +6320,27 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
 
     if( refund == choice ) {
         std::vector<item_location> cash_cards = you.cache_get_items_with( "is_cash_card",
-                                                &item::is_cash_card );
+            &item::is_cash_card );
         if( cash_cards.empty() ) {
-            popup( _( "You do not have a cash card to refund money!" ) );
+            const std::string msg = _( "You do not have a cash card to refund money!" );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::pay_gas_no_card", msg ) ) {
+                popup( msg );
+            } else {
+                add_msg( m_info, msg );
+            }
             return;
         }
 
         const std::optional<tripoint_bub_ms> pGasPump = getGasPumpByNumber( examp,
-                uistate.ags_pay_gas_selected_pump );
+            uistate.ags_pay_gas_selected_pump );
         int amount_fuel = pGasPump ? fromPumpFuel( pTank, *pGasPump ) : -1;
         if( amount_fuel < 0 ) {
-            popup( _( "Unable to refund, no fuel in pump." ) );
+            const std::string msg = _( "Unable to refund, no fuel in pump." );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::pay_gas_no_fuel_refund", msg ) ) {
+                popup( msg );
+            } else {
+                add_msg( m_info, msg );
+            }
             return;
         }
         sounds::sound( you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ), true, "tool",
@@ -5446,27 +6394,70 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
                                  pos.z() );
     bool jump_target_valid = !here.is_open_air( jump_target );
     tripoint_bub_ms just_below = examp + tripoint::below;
+    const std::string menu_title = _( "There is a ledge here.  What do you want to do?" );
+    const bool has_examine_below = here.has_flag_furn( "EXAMINE_FROM_ABOVE", just_below );
+    const bool has_glide_opt = you.has_flag( json_flag_GLIDE ) ||
+                               you.has_flag( json_flag_WING_GLIDE ) ||
+                               you.has_bodypart_with_flag( json_flag_WING_ARMS );
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.push_back( { ledge_peek_down, "peek_down", _( "Peek down." ), true } );
+        const vertical_move_prompt climb_prompt = make_climb_down_prompt( you, here, examp );
+        for( const vertical_move_option &opt : climb_prompt.options ) {
+            const int retval = 0x1000 + opt.selection.aid.id().to_i();
+            options.push_back( { retval, opt.selection.aid.str(), opt.label, opt.enabled } );
+        }
+        if( has_examine_below ) {
+            options.push_back( {
+                ledge_examine_furniture_below, "examine_below",
+                string_format( _( "Reach for the %s below." ), here.furn( just_below ).obj().name() ),
+                true
+            } );
+        }
+        options.push_back( {
+            ledge_jump_across, "jump_across",
+            ( jump_target_valid ? _( "Jump across." ) : _( "Can't jump across (need a small gap)." ) ),
+            jump_target_valid
+        } );
+        options.push_back( { ledge_fall_down, "fall_down", _( "Fall down." ), true } );
+        if( has_glide_opt ) {
+            options.push_back( {
+                ledge_glide, "glide",
+                ( you.can_glide() ? _( "Glide away." ) : _( "You can't glide in your current state" ) ),
+                you.can_glide()
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::ledge", menu_title, options, true ) ) {
+            for( const ccb::core::ui_prompt_option &opt : options ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist cmenu;
+        cmenu.text = menu_title;
 
-    uilist cmenu;
-    cmenu.text = _( "There is a ledge here.  What do you want to do?" );
-
-    // NOTE this menu is merged with the climb down menu, manage keys carefully.
-    cmenu.addentry( ledge_peek_down, true, 'p', _( "Peek down." ) );
-    g->climb_down_menu_gen( you, examp, cmenu );
-    if( here.has_flag_furn( "EXAMINE_FROM_ABOVE", just_below ) ) {
-        cmenu.addentry( ledge_examine_furniture_below, true, 'e',
-                        _( "Reach for the %s below." ), here.furn( just_below ).obj().name() );
+        // NOTE this menu is merged with the climb down menu, manage keys carefully.
+        cmenu.addentry( ledge_peek_down, true, 'p', _( "Peek down." ) );
+        g->climb_down_menu_gen( you, examp, cmenu );
+        if( has_examine_below ) {
+            cmenu.addentry( ledge_examine_furniture_below, true, 'e',
+                            _( "Reach for the %s below." ), here.furn( just_below ).obj().name() );
+        }
+        cmenu.addentry( ledge_jump_across, jump_target_valid, 'j',
+                        ( jump_target_valid ? _( "Jump across." ) : _( "Can't jump across (need a small gap)." ) ) );
+        cmenu.addentry( ledge_fall_down, true, 'f', _( "Fall down." ) );
+        if( has_glide_opt ) {
+            cmenu.addentry( ledge_glide, you.can_glide(), 'g',
+                            ( you.can_glide() ? _( "Glide away." ) : _( "You can't glide in your current state" ) ) );
+        }
+        cmenu.query();
+        ret = cmenu.ret;
     }
-    cmenu.addentry( ledge_jump_across, jump_target_valid, 'j',
-                    ( jump_target_valid ? _( "Jump across." ) : _( "Can't jump across (need a small gap)." ) ) );
-    cmenu.addentry( ledge_fall_down, true, 'f', _( "Fall down." ) );
-    if( you.has_flag( json_flag_GLIDE ) || you.has_flag( json_flag_WING_GLIDE ) ||
-        you.has_bodypart_with_flag( json_flag_WING_ARMS ) ) {
-        cmenu.addentry( ledge_glide, you.can_glide(), 'g',
-                        ( you.can_glide() ? _( "Glide away." ) : _( "You can't glide in your current state" ) ) );
-    }
-    cmenu.query();
-
 
     if( !lifetime || you.pos_abs() != origin || !here.inbounds( ledge_position ) ||
         here.get_abs( examp ) != ledge_position ) {
@@ -5476,11 +6467,11 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
     choice.origin = origin;
     choice.target = ledge_position;
     choice.direction = -1;
-    if( g->climb_down_menu_pick( examp, cmenu.ret ) ) {
+    if( g->climb_down_menu_pick( examp, ret ) ) {
         // This branch means the player chose some option generated by the climb menu.
         return;
     }
-    switch( cmenu.ret ) {
+    switch( ret ) {
         case ledge_jump_across:
             choice.action = "ledge_jump";
             choice.choices.landing = here.get_abs( jump_target );
@@ -5507,17 +6498,26 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
             choice.action = "ledge_glide";
             execute_vertical_move( you, here, choice );
             break;
-        case ledge_fall_down:
+        case ledge_fall_down: {
             choice.action = "ledge_fall";
-            choice.choices.allow_one_way = you.query_yn(
-                                               _( "Climbing might be safer.  Really fall from the ledge?" ) );
+            const std::string fall_prompt = _( "Climbing might be safer.  Really fall from the ledge?" );
+            const std::optional<bool> fall_ans = ccb::core::try_headless_confirm_yn(
+                    "iexamine::ledge_fall", fall_prompt );
+            choice.choices.allow_one_way = fall_ans ? *fall_ans : you.query_yn( fall_prompt );
             if( lifetime ) {
                 execute_vertical_move( you, here, choice );
             }
             break;
-        default:
-            popup( _( "You decided to step back from the ledge." ) );
+        }
+        default: {
+            const std::string msg = _( "You decided to step back from the ledge." );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::ledge_step_back", msg ) ) {
+                popup( msg );
+            } else {
+                add_msg( m_info, msg );
+            }
             break;
+        }
     }
 }
 
@@ -5600,10 +6600,13 @@ static Character &best_installer( Character &you, Character &null_player, int di
             const npc *e = g->allies()[ ally_chances[ i ].second ];
             Character &ally = *g->critter_by_id<Character>( e->getID() );
             if( e->has_effect( effect_sleep ) ) {
-                if( !player_character.query_yn(
-                        //~ %1$s is the name of the ally
-                        _( "<color_white>%1$s is asleep, but has a <color_green>%2$d<color_white> chance of success compared to your <color_red>%3$d<color_white> chance of success.  Continue with a higher risk of failure?</color>" ),
-                        ally.disp_name(), ally_chances[i].first, player_cos ) ) {
+                const std::string sleep_prompt = string_format(
+                                                     //~ %1$s is the name of the ally
+                                                     _( "<color_white>%1$s is asleep, but has a <color_green>%2$d<color_white> chance of success compared to your <color_red>%3$d<color_white> chance of success.  Continue with a higher risk of failure?</color>" ),
+                                                     ally.disp_name(), ally_chances[i].first, player_cos );
+                const std::optional<bool> sleep_ans = ccb::core::try_headless_confirm_yn(
+                        "iexamine::autodoc_asleep_operator", sleep_prompt );
+                if( sleep_ans ? !*sleep_ans : !player_character.query_yn( sleep_prompt ) ) {
                     return null_player;
                 } else {
                     continue;
@@ -5625,10 +6628,13 @@ template<typename ...Args>
 static inline void popup_player_or_npc( Character &you, const char *player_mes, const char *npc_mes,
                                         Args &&... args )
 {
-    if( you.is_avatar() ) {
-        popup( player_mes, std::forward<Args>( args )... );
+    const std::string msg = you.is_avatar()
+                            ? string_format( player_mes, std::forward<Args>( args )... )
+                            : you.replace_with_npc_name( string_format( npc_mes, std::forward<Args>( args )... ) );
+    if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_notice", msg ) ) {
+        popup( "%s", msg );
     } else {
-        popup( you.replace_with_npc_name( string_format( npc_mes, std::forward<Args>( args )... ) ) );
+        add_msg( m_info, "%s", msg );
     }
 }
 
@@ -5654,29 +6660,68 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     item &cyborg = cyborg_on_couch( couch_pos, null_cyborg );
 
     if( !adjacent_couch ) {
-        popup( _( "No connected couches found.  Operation impossible.  Exiting." ) );
+        const std::string msg = _( "No connected couches found.  Operation impossible.  Exiting." );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_no_couch", msg ) ) {
+            popup( msg );
+        } else {
+            add_msg( m_info, msg );
+        }
         return;
     }
     if( &patient == &null_player ) {
         if( &cyborg != &null_cyborg ) {
             if( cyborg.typeId() == itype_corpse && !cyborg.active ) {
-                popup( _( "Patient is dead.  Please remove corpse to proceed.  Exiting." ) );
+                const std::string msg = _( "Patient is dead.  Please remove corpse to proceed.  Exiting." );
+                if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_corpse", msg ) ) {
+                    popup( msg );
+                } else {
+                    add_msg( m_info, msg );
+                }
                 return;
             } else if( cyborg.typeId() == itype_bot_broken_cyborg ||
                        cyborg.typeId() == itype_corpse ) {
-                popup( _( "ERROR Bionic Level Assessment: FULL CYBORG.  Autodoc Mk. XI can't operate.  Please move patient to appropriate facility.  Exiting." ) );
+                const std::string msg =
+                    _( "ERROR Bionic Level Assessment: FULL CYBORG.  Autodoc Mk. XI can't operate.  Please move patient to appropriate facility.  Exiting." );
+                if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_full_cyborg", msg ) ) {
+                    popup( msg );
+                } else {
+                    add_msg( m_info, msg );
+                }
                 return;
             }
 
-            uilist cmenu;
-            cmenu.text = _( "Autodoc Mk. XI.  Status: Online.  Please choose operation." );
-            cmenu.addentry( 1, true, 'i', _( "Choose Compact Bionic Module to install." ) );
-            cmenu.addentry( 2, true, 'u', _( "Choose installed bionic to uninstall." ) );
-            cmenu.query();
+            const std::string cyborg_title = _( "Autodoc Mk. XI.  Status: Online.  Please choose operation." );
+            const std::string opt_install = _( "Choose Compact Bionic Module to install." );
+            const std::string opt_uninstall = _( "Choose installed bionic to uninstall." );
+            int cmenu_ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                const std::vector<ccb::core::ui_prompt_option> options = {
+                    { 1, "install", opt_install, true },
+                    { 2, "uninstall", opt_uninstall, true },
+                };
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::autodoc_cyborg", cyborg_title, options, true ) ) {
+                    if( *chosen == 1 || *chosen == 2 ) {
+                        cmenu_ret = *chosen;
+                    }
+                }
+            } else {
+                uilist cmenu;
+                cmenu.text = cyborg_title;
+                cmenu.addentry( 1, true, 'i', opt_install );
+                cmenu.addentry( 2, true, 'u', opt_uninstall );
+                cmenu.query();
+                cmenu_ret = cmenu.ret;
+            }
 
-            switch( cmenu.ret ) {
+            switch( cmenu_ret ) {
                 case 1: {
-                    popup( _( "ERROR NO SPACE AVAILABLE.  Operation impossible.  Exiting." ) );
+                    const std::string msg = _( "ERROR NO SPACE AVAILABLE.  Operation impossible.  Exiting." );
+                    if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_cyborg_no_space", msg ) ) {
+                        popup( msg );
+                    } else {
+                        add_msg( m_info, msg );
+                    }
                     break;
                 }
                 case 2: {
@@ -5685,11 +6730,37 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                     for( size_t i = 0; i < 6; i++ ) {
                         choice_names.emplace_back( _( "C0RR#PTED?D#TA" ) );
                     }
-                    int choice_index = uilist( _( "Choose bionic to uninstall" ), choice_names );
+                    const std::string uninstall_title = _( "Choose bionic to uninstall" );
+                    int choice_index = UILIST_CANCEL;
+                    if( ccb::core::has_active_ui_prompt_hook() ) {
+                        std::vector<ccb::core::ui_prompt_option> options;
+                        options.reserve( choice_names.size() );
+                        for( size_t i = 0; i < choice_names.size(); ++i ) {
+                            options.push_back( {
+                                static_cast<int>( i ),
+                                i == 0 ? "personality_override" : string_format( "corrupted_%zu", i ),
+                                choice_names[i],
+                                true
+                            } );
+                        }
+                        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                                "iexamine::autodoc_cyborg_uninstall", uninstall_title, options, true ) ) {
+                            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < choice_names.size() ) {
+                                choice_index = *chosen;
+                            }
+                        }
+                    } else {
+                        choice_index = uilist( uninstall_title, choice_names );
+                    }
                     if( choice_index == 0 ) {
                         g->save_cyborg( &cyborg, couch_pos, you );
                     } else {
-                        popup( _( "UNKNOWN COMMAND.  Autodoc Mk. XI. Crashed." ) );
+                        const std::string msg = _( "UNKNOWN COMMAND.  Autodoc Mk. XI. Crashed." );
+                        if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_cyborg_unknown", msg ) ) {
+                            popup( msg );
+                        } else {
+                            add_msg( m_info, msg );
+                        }
                         return;
                     }
                     break;
@@ -5699,12 +6770,24 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
             }
             return;
         } else {
-            popup( _( "No patient found located on the connected couches.  Operation impossible.  Exiting." ) );
+            const std::string msg =
+                _( "No patient found located on the connected couches.  Operation impossible.  Exiting." );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_no_patient", msg ) ) {
+                popup( msg );
+            } else {
+                add_msg( m_info, msg );
+            }
             return;
         }
     } else if( patient.activity.id() == ACT_OPERATION ) {
-        popup( _( "Operation underway.  Please wait until the end of the current procedure.  Estimated time remaining: %s." ),
-               to_string( time_duration::from_moves( patient.activity.moves_left ) ) );
+        const std::string msg = string_format(
+                                    _( "Operation underway.  Please wait until the end of the current procedure.  Estimated time remaining: %s." ),
+                                    to_string( time_duration::from_moves( patient.activity.moves_left ) ) );
+        if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_busy", msg ) ) {
+            popup( "%s", msg );
+        } else {
+            add_msg( m_info, "%s", msg );
+        }
         you.add_msg_if_player( m_info, _( "The Autodoc is working on %s." ), patient.disp_name() );
         return;
     }
@@ -5713,9 +6796,9 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     std::string autodoc_header = _( "Autodoc Mk. XI.  Status: Online.  Please choose operation." );
     if( unsafe_usage ) {
         const std::string &warning_sign = colorize( " /", c_yellow ) + colorize( "!",
-                                          c_red ) + colorize( "\\", c_yellow );
+            c_red ) + colorize( "\\", c_yellow );
         const std::string &warning = warning_sign + colorize( _( " WARNING: Operator missing" ),
-                                     c_red ) + warning_sign;
+            c_red ) + warning_sign;
         autodoc_header = warning +
                          _( "\n Using the Autodoc without an operator can lead to <color_light_cyan>serious injuries</color> or <color_light_cyan>death</color>.\n By continuing with the operation you accept the risks and acknowledge that you will not take any legal actions against this facility in case of an accident. " );
     }
@@ -5737,22 +6820,47 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
             _( "\n\n<color_white>Internal supplies:</color>\n Arm splints: %d\n Leg splints: %d" ),
             arm_splints.size(), leg_splints.size() );
 
-    uilist amenu;
-    amenu.text = autodoc_header;
-    amenu.addentry( INSTALL_CBM, true, 'i', _( "Choose Compact Bionic Module to install" ) );
-    amenu.addentry( UNINSTALL_CBM, true, 'u', _( "Choose installed bionic to uninstall" ) );
-    amenu.addentry( BONESETTING, true, 's', _( "Splint broken limbs" ) );
-    amenu.addentry( TREAT_WOUNDS, true, 'w', _( "Treat wounds" ) );
-    amenu.addentry( RAD_AWAY, true, 'r', _( "Check radiation level" ) );
-    amenu.addentry( BLOOD_ANALYSIS, true, 'b', _( "Conduct blood analysis" ) );
+    const std::string opt_install = _( "Choose Compact Bionic Module to install" );
+    const std::string opt_uninstall = _( "Choose installed bionic to uninstall" );
+    const std::string opt_bones = _( "Splint broken limbs" );
+    const std::string opt_wounds = _( "Treat wounds" );
+    const std::string opt_rad = _( "Check radiation level" );
+    const std::string opt_blood = _( "Conduct blood analysis" );
+    int amenu_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::vector<ccb::core::ui_prompt_option> options = {
+            { INSTALL_CBM, "install_cbm", opt_install, true },
+            { UNINSTALL_CBM, "uninstall_cbm", opt_uninstall, true },
+            { BONESETTING, "bonesetting", opt_bones, true },
+            { TREAT_WOUNDS, "treat_wounds", opt_wounds, true },
+            { RAD_AWAY, "rad_away", opt_rad, true },
+            { BLOOD_ANALYSIS, "blood_analysis", opt_blood, true },
+        };
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::autodoc_menu", autodoc_header, options, true ) ) {
+            if( *chosen >= INSTALL_CBM && *chosen <= BLOOD_ANALYSIS ) {
+                amenu_ret = *chosen;
+            }
+        }
+    } else {
+        uilist amenu;
+        amenu.text = autodoc_header;
+        amenu.addentry( INSTALL_CBM, true, 'i', opt_install );
+        amenu.addentry( UNINSTALL_CBM, true, 'u', opt_uninstall );
+        amenu.addentry( BONESETTING, true, 's', opt_bones );
+        amenu.addentry( TREAT_WOUNDS, true, 'w', opt_wounds );
+        amenu.addentry( RAD_AWAY, true, 'r', opt_rad );
+        amenu.addentry( BLOOD_ANALYSIS, true, 'b', opt_blood );
 
-    amenu.query();
+        amenu.query();
+        amenu_ret = amenu.ret;
+    }
 
     bool needs_anesthesia = true;
     std::vector<tool_comp> anesth_kit;
 
     if( patient.has_flag( json_flag_PAIN_IMMUNE ) || patient.has_bionic( bio_painkiller ) ||
-        amenu.ret > 1 ) {
+        amenu_ret > 1 ) {
         needs_anesthesia = false;
     } else {
         const temp_crafting_inventory &crafting_inv = you.crafting_inventory();
@@ -5766,7 +6874,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
         }
     }
 
-    switch( amenu.ret ) {
+    switch( amenu_ret ) {
         case INSTALL_CBM: {
             item_location bionic = game_menus::inv::install_bionic( you, you, patient );
 
@@ -5786,7 +6894,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
             bool has_install_program = false;
 
             std::vector<const item *> install_programs = you.crafting_inventory().items_with( [itemtype](
-                        const item & it ) -> bool { return it.typeId() == itemtype->bionic->installation_data; } );
+                    const item & it ) -> bool { return it.typeId() == itemtype->bionic->installation_data; } );
 
             if( !install_programs.empty() ) {
                 has_install_program = true;
@@ -5842,7 +6950,28 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                     bionics.push_back( &bio );
                 }
             }
-            int bionic_index = uilist( _( "Choose bionic to uninstall" ), bionic_names );
+            const std::string uninstall_title = _( "Choose bionic to uninstall" );
+            int bionic_index = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( bionic_names.size() );
+                for( size_t i = 0; i < bionic_names.size(); ++i ) {
+                    options.push_back( {
+                        static_cast<int>( i ),
+                        bio_list[i].str(),
+                        bionic_names[i],
+                        true
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::autodoc_uninstall", uninstall_title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < bio_list.size() ) {
+                        bionic_index = *chosen;
+                    }
+                }
+            } else {
+                bionic_index = uilist( uninstall_title, bionic_names );
+            }
             if( bionic_index < 0 ) {
                 return;
             }
@@ -5870,7 +6999,13 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
 
         case BONESETTING: {
             if( arm_splints.empty() && leg_splints.empty() ) {
-                popup( _( "Internal supply of splints exhausted.  Operation impossible.  Exiting." ) );
+                const std::string msg =
+                    _( "Internal supply of splints exhausted.  Operation impossible.  Exiting." );
+                if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_no_splints", msg ) ) {
+                    popup( msg );
+                } else {
+                    add_msg( m_info, msg );
+                }
                 return;
             }
 
@@ -5895,7 +7030,13 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                             patient.wear_item( it, false );
                         }
                     } else {
-                        popup( _( "Internal supply of arm splints exhausted.  Splinting broken arms impossible.  Exiting." ) );
+                        const std::string msg =
+                            _( "Internal supply of arm splints exhausted.  Splinting broken arms impossible.  Exiting." );
+                        if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_no_arm_splints", msg ) ) {
+                            popup( msg );
+                        } else {
+                            add_msg( m_info, msg );
+                        }
                         continue;
                     }
                 } else if( part == bodypart_id( "leg_l" ) || part == bodypart_id( "leg_r" ) ) {
@@ -5904,7 +7045,13 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                             patient.wear_item( it, false );
                         }
                     } else {
-                        popup( _( "Internal supply of leg splints exhausted.  Splinting broken legs impossible.  Exiting." ) );
+                        const std::string msg =
+                            _( "Internal supply of leg splints exhausted.  Splinting broken legs impossible.  Exiting." );
+                        if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_no_leg_splints", msg ) ) {
+                            popup( msg );
+                        } else {
+                            add_msg( m_info, msg );
+                        }
                         continue;
                     }
                 }
@@ -6008,8 +7155,14 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
                 }
             }
             if( static_cast<int>( patient.get_leak_level() ) ) {
-                popup( _( "Warning!  Autodoc detected a radiation leak of %d mSv from items in patient's possession.  Urgent decontamination procedures highly recommended." ),
-                       static_cast<int>( patient.get_leak_level() ) );
+                const std::string msg = string_format(
+                                            _( "Warning!  Autodoc detected a radiation leak of %d mSv from items in patient's possession.  Urgent decontamination procedures highly recommended." ),
+                                            static_cast<int>( patient.get_leak_level() ) );
+                if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_rad_leak", msg ) ) {
+                    popup( "%s", msg );
+                } else {
+                    add_msg( m_warning, "%s", msg );
+                }
             }
             break;
         }
@@ -6029,7 +7182,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
 }
 
 static std::optional<comp_selection<item_comp>> choose_mill_input(
-            Character &who, map &here, units::volume remaining )
+    Character &who, map &here, units::volume remaining )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const character_action_guard lifetime( who );
@@ -6044,9 +7197,9 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
         return !filter( entry );
     } );
 
-    uilist menu;
-    menu.text = _( "Load mill with what kind of product?" );
+    const std::string menu_title = _( "Load mill with what kind of product?" );
     std::vector<item_comp> choices;
+    std::vector<std::string> choice_labels;
     std::set<itype_id> listed;
     for( const item *entry : combined.items_with( []( const item & ) {
     return true;
@@ -6060,23 +7213,64 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
         const units::volume unit_volume = entry->base_volume();
         const int fitting = unit_volume > 0_ml ? std::min<int>( available, remaining / unit_volume ) :
                             available;
-        menu.addentry( static_cast<int>( choices.size() ), fitting > 0, MENU_AUTOASSIGN,
-                       "%d %s", available, item::nname( type, available ) );
+        choice_labels.push_back( string_format( "%d %s", available, item::nname( type, available ) ) );
         choices.emplace_back( type, fitting );
     }
     if( choices.empty() ) {
         who.add_msg_if_player( _( "You don't have any products that can be milled." ) );
         return std::nullopt;
     }
-    menu.query();
+    int menu_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( choices.size() );
+        for( size_t i = 0; i < choices.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ),
+                choices[i].type.str(),
+                choice_labels[i],
+                choices[i].count > 0
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::mill_input", menu_title, options, true ) ) {
+            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < choices.size() &&
+                choices[*chosen].count > 0 ) {
+                menu_ret = *chosen;
+            }
+        }
+    } else {
+        uilist menu;
+        menu.text = menu_title;
+        for( size_t i = 0; i < choices.size(); ++i ) {
+            menu.addentry( static_cast<int>( i ), choices[i].count > 0, MENU_AUTOASSIGN,
+                           "%s", choice_labels[i] );
+        }
+        menu.query();
+        menu_ret = menu.ret;
+    }
     if( !lifetime || !context || who.pos_abs() != origin ||
-        menu.ret < 0 || static_cast<size_t>( menu.ret ) >= choices.size() ) {
+        menu_ret < 0 || static_cast<size_t>( menu_ret ) >= choices.size() ) {
         return std::nullopt;
     }
-    item_comp choice = choices[menu.ret];
+    item_comp choice = choices[menu_ret];
     int amount = choice.count;
-    if( !query_int( amount, true, _( "Insert how many %s into the mill?" ),
-                    item::nname( choice.type, choice.count ) ) || !lifetime || !context ||
+    const std::string qty_prompt = string_format( _( "Insert how many %s into the mill?" ),
+        item::nname( choice.type, choice.count ) );
+    bool got_amount = false;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        const std::optional<double> val = ccb::core::try_headless_number_input(
+                                              "iexamine::mill_amount", qty_prompt,
+                                              static_cast<double>( amount ) );
+        if( val && std::isfinite( *val ) && *val >= 0.0 &&
+            *val <= static_cast<double>( INT_MAX ) ) {
+            amount = static_cast<int>( *val );
+            got_amount = true;
+        }
+    } else {
+        got_amount = query_int( amount, true, "%s", qty_prompt );
+    }
+    if( !got_amount || !lifetime || !context ||
         who.pos_abs() != origin || amount <= 0 ) {
         return std::nullopt;
     }
@@ -6125,31 +7319,73 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
     const bool empty = choice.contents.empty();
     const units::volume remaining = mill::capacity - occupied;
 
-    uilist menu;
-    menu.text = _( "What to do with the mill?" );
-    menu.desc_enabled = true;
-    menu.addentry( 0, true, 'i', _( "Inspect mill" ) );
+    const std::string menu_title = _( "What to do with the mill?" );
+    struct quern_entry {
+        int retval = 0;
+        bool enabled = true;
+        int hotkey = -1;
+        std::string id;
+        std::string label;
+        std::string desc;
+    };
+    std::vector<quern_entry> entries;
+    entries.push_back( { 0, true, 'i', "inspect", _( "Inspect mill" ), "" } );
     if( active ) {
-        menu.addentry_desc( 4, true, 'x', _( "Apply brake to mill" ),
-                            _( "Applying the brake will stop milling process." ) );
+        entries.push_back( {
+            4, true, 'x', "stop", _( "Apply brake to mill" ),
+            _( "Applying the brake will stop milling process." )
+        } );
     } else {
-        menu.addentry_desc( 1, !empty, 'r', _( "Remove brake and start milling" ),
-                            string_format( _( "Remove brake and start milling, milling will take about %s." ),
-                                           to_string( mill::duration ) ) );
-        menu.addentry_desc( 2, remaining > 0_ml, 'p',
-                            remaining <= 0_ml ? _( "Insert products for milling… mill is full" ) :
-                            string_format( _( "Insert products for milling… remaining capacity is %s %s" ),
-                                           format_volume( remaining ), volume_units_abbr() ),
-                            _( "Fill the mill with starchy products such as wheat, barley or oats." ) );
-        menu.addentry( 3, !empty, 'e', _( "Remove products from mill" ) );
+        entries.push_back( {
+            1, !empty, 'r', "start", _( "Remove brake and start milling" ),
+            string_format( _( "Remove brake and start milling, milling will take about %s." ),
+            to_string( mill::duration ) )
+        } );
+        entries.push_back( {
+            2, remaining > 0_ml, 'p', "load",
+            remaining <= 0_ml ? _( "Insert products for milling… mill is full" ) :
+            string_format( _( "Insert products for milling… remaining capacity is %s %s" ),
+                           format_volume( remaining ), volume_units_abbr() ),
+            _( "Fill the mill with starchy products such as wheat, barley or oats." )
+        } );
+        entries.push_back( { 3, !empty, 'e', "unload", _( "Remove products from mill" ), "" } );
     }
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
-    menu.query();
+    int ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( const quern_entry &entry : entries ) {
+            options.push_back( { entry.retval, entry.id, entry.label, entry.enabled } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::quern", menu_title, options, true ) ) {
+            for( const quern_entry &entry : entries ) {
+                if( entry.enabled && entry.retval == *chosen ) {
+                    ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist menu;
+        menu.text = menu_title;
+        menu.desc_enabled = true;
+        for( const quern_entry &entry : entries ) {
+            if( entry.desc.empty() ) {
+                menu.addentry( entry.retval, entry.enabled, entry.hotkey, "%s", entry.label );
+            } else {
+                menu.addentry_desc( entry.retval, entry.enabled, entry.hotkey, entry.label, entry.desc );
+            }
+        }
+        menu.query();
+        ret = menu.ret;
+    }
     if( !lifetime || !context || who.pos_abs() != choice.origin ) {
         return;
     }
-    switch( menu.ret ) {
+    switch( ret ) {
         case 0: {
             const restore_on_out_of_scope restore_rng( rng_get_engine() );
             std::string details = colorize( active ? _( "There's a mill here.  It is turning and milling." ) :
@@ -6168,7 +7404,11 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
                     details += "-> " + entry.display_name() + "\n";
                 }
             }
-            popup( details, PF_NONE );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::quern_inspect", details ) ) {
+                popup( details, PF_NONE );
+            } else {
+                add_msg( m_info, "%s", details );
+            }
             return;
         }
         case 1:
@@ -6201,7 +7441,7 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
     if( smoking_rack::needs_recovery( here, examp ) ) {
         if( remote ) {
             submit_smoking_rack_choice( you, here, smoking_rack::capture( you, here, examp,
-                                        operation::recover ) );
+                    operation::recover ) );
             return;
         }
         smoking_rack::reconcile( here, examp );
@@ -6256,61 +7496,112 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
     const bool has_coal = coal_charges > 0;
     const bool has_enough_coal = coal_charges >= need_charges;
 
-    uilist smenu;
-    smenu.text = _( "What to do with the smoking rack:" );
-    smenu.desc_enabled = true;
-
-    smenu.addentry( 0, true, 'i', _( "Inspect smoking rack" ) );
+    const std::string menu_title = _( "What to do with the smoking rack:" );
+    struct smoker_entry {
+        int retval = 0;
+        bool enabled = true;
+        int hotkey = -1;
+        std::string id;
+        std::string label;
+        bool has_desc = false;
+        std::string desc;
+    };
+    std::vector<smoker_entry> entries;
+    entries.push_back( { 0, true, 'i', "inspect", _( "Inspect smoking rack" ), false, "" } );
 
     if( !active ) {
-        smenu.addentry_desc( 1, !empty && has_enough_coal, 'l',
-                             empty ?  _( "Light up and smoke food… insert some food for smoking first" ) :
-                             !has_enough_coal ? string_format(
-                                 _( "Light up and smoke food… need extra %d charges of charcoal" ),
-                                 need_charges - coal_charges ) :
-                             _( "Light up and smoke food" ),
-                             _( "Light up the smoking rack and start smoking.  Smoking will take about 6 hours." ) );
-        smenu.addentry_desc( 2, !full, 'f',
-                             full ? _( "Insert food for smoking… smoking rack is full" ) :
-                             string_format( _( "Insert food for smoking… remaining capacity is %s %s" ),
-                                            format_volume( remaining_capacity ), volume_units_abbr() ),
-                             _( "Fill the smoking rack with raw meat, fish or sausages for smoking or fruit or vegetable or smoked meat for drying." ) );
+        entries.push_back( {
+            1, !empty && has_enough_coal, 'l', "light",
+            empty ?  _( "Light up and smoke food… insert some food for smoking first" ) :
+            !has_enough_coal ? string_format(
+            _( "Light up and smoke food… need extra %d charges of charcoal" ),
+            need_charges - coal_charges ) :
+            _( "Light up and smoke food" ),
+            true,
+            _( "Light up the smoking rack and start smoking.  Smoking will take about 6 hours." )
+        } );
+        entries.push_back( {
+            2, !full, 'f', "load_food",
+            full ? _( "Insert food for smoking… smoking rack is full" ) :
+            string_format( _( "Insert food for smoking… remaining capacity is %s %s" ),
+            format_volume( remaining_capacity ), volume_units_abbr() ),
+            true,
+            _( "Fill the smoking rack with raw meat, fish or sausages for smoking or fruit or vegetable or smoked meat for drying." )
+        } );
         if( portable ) {
-            smenu.addentry_desc( 8, true, 'z', _( "Disassemble the smoking rack" ), "" );
+            entries.push_back( { 8, true, 'z', "disassemble", _( "Disassemble the smoking rack" ), true, "" } );
         }
 
         if( f_check ) {
-            smenu.addentry( 4, f_check, 'e', _( "Remove food from smoking rack" ) );
+            entries.push_back( { 4, f_check, 'e', "remove_food", _( "Remove food from smoking rack" ), false, "" } );
         }
 
-        smenu.addentry_desc( 3, has_coal_in_inventory && coal_charges < max_charges, 'r',
-                             !has_coal_in_inventory ? _( "Reload with charcoal… you don't have any" ) :
-                             ( coal_charges >= max_charges ? _( "Reload with charcoal… at maximum capacity" ) :
-                               _( "Reload with charcoal" ) ),
-                             string_format(
-                                 _( "You need %d charges of charcoal for %s %s of food.  Minimal amount of charcoal is %d charges." ),
-                                 smoking_rack::fuel_per_liter, format_volume( 1_liter ), volume_units_long(),
-                                 smoking_rack::minimum_fuel ) );
+        entries.push_back( {
+            3, has_coal_in_inventory && coal_charges < max_charges, 'r', "load_fuel",
+            !has_coal_in_inventory ? _( "Reload with charcoal… you don't have any" ) :
+            ( coal_charges >= max_charges ? _( "Reload with charcoal… at maximum capacity" ) :
+              _( "Reload with charcoal" ) ),
+            true,
+            string_format(
+                _( "You need %d charges of charcoal for %s %s of food.  Minimal amount of charcoal is %d charges." ),
+                smoking_rack::fuel_per_liter, format_volume( 1_liter ), volume_units_long(),
+                smoking_rack::minimum_fuel )
+        } );
 
     } else {
-        smenu.addentry_desc( 7, true, 'x',
-                             _( "Quench burning charcoal" ),
-                             _( "Quenching will stop smoking process, but also destroy all used charcoal." ) );
+        entries.push_back( {
+            7, true, 'x', "quench",
+            _( "Quench burning charcoal" ),
+            true,
+            _( "Quenching will stop smoking process, but also destroy all used charcoal." )
+        } );
     }
 
     if( has_coal ) {
-        smenu.addentry( 5, true, 'c',
-                        active ? string_format( _( "Rake out %d excess charges of charcoal from smoking rack" ),
-                                                coal_charges ) :
-                        string_format( _( "Remove %d charges of charcoal from smoking rack" ), coal_charges ) );
+        entries.push_back( {
+            5, true, 'c', "remove_fuel",
+            active ? string_format( _( "Rake out %d excess charges of charcoal from smoking rack" ),
+            coal_charges ) :
+            string_format( _( "Remove %d charges of charcoal from smoking rack" ), coal_charges ),
+            false, ""
+        } );
     }
 
-    smenu.query();
+    int smenu_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( entries.size() );
+        for( const smoker_entry &entry : entries ) {
+            options.push_back( { entry.retval, entry.id, entry.label, entry.enabled } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::smoker", menu_title, options, true ) ) {
+            for( const smoker_entry &entry : entries ) {
+                if( entry.enabled && entry.retval == *chosen ) {
+                    smenu_ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist smenu;
+        smenu.text = menu_title;
+        smenu.desc_enabled = true;
+        for( const smoker_entry &entry : entries ) {
+            if( entry.has_desc ) {
+                smenu.addentry_desc( entry.retval, entry.enabled, entry.hotkey, entry.label, entry.desc );
+            } else {
+                smenu.addentry( entry.retval, entry.enabled, entry.hotkey, "%s", entry.label );
+            }
+        }
+        smenu.query();
+        smenu_ret = smenu.ret;
+    }
     if( !still_at_rack() ) {
         return;
     }
 
-    switch( smenu.ret ) {
+    switch( smenu_ret ) {
         case 0: { //inspect smoking rack
             std::string pop;
             if( active ) {
@@ -6343,7 +7634,11 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
                     pop += "-> " + it.display_name() + "\n";
                 }
             }
-            popup( pop, PF_NONE );
+            if( !ccb::core::try_headless_notify_popup( "iexamine::smoker_inspect", pop ) ) {
+                popup( pop, PF_NONE );
+            } else {
+                add_msg( m_info, "%s", pop );
+            }
             break;
         }
         case 1:
@@ -6383,14 +7678,29 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
             const int maximum = std::min( selected.qty(), max_charges - coal_charges );
             int quantity = maximum;
             const item_source source = capture_item_source( you, selected.ammo );
-            if( maximum > 0 &&
-                query_int( quantity, true, _( "Put how many of the %s into the %s?" ),
-                           itype_charcoal->nname( maximum ), f->name() ) &&
-                still_at_rack() && quantity > 0 && quantity <= maximum ) {
-                auto command = observed;
-                command.action = operation::load_fuel;
-                command.items.push_back( { source, quantity } );
-                submit_smoking_rack_choice( you, here, command );
+            if( maximum > 0 ) {
+                const std::string qty_prompt = string_format(
+                                                   _( "Put how many of the %s into the %s?" ),
+                                                   itype_charcoal->nname( maximum ), f->name() );
+                bool got_qty = false;
+                if( ccb::core::has_active_ui_prompt_hook() ) {
+                    const std::optional<double> val = ccb::core::try_headless_number_input(
+                                                          "iexamine::smoker_charcoal_qty", qty_prompt,
+                                                          static_cast<double>( quantity ) );
+                    if( val && std::isfinite( *val ) && *val >= 0.0 &&
+                        *val <= static_cast<double>( INT_MAX ) ) {
+                        quantity = static_cast<int>( *val );
+                        got_qty = true;
+                    }
+                } else {
+                    got_qty = query_int( quantity, true, "%s", qty_prompt );
+                }
+                if( got_qty && still_at_rack() && quantity > 0 && quantity <= maximum ) {
+                    auto command = observed;
+                    command.action = operation::load_fuel;
+                    command.items.push_back( { source, quantity } );
+                    submit_smoking_rack_choice( you, here, command );
+                }
             }
             break;
         }
@@ -6469,32 +7779,64 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
         }
     }
 
-    uilist amenu;
-
     enum option : int {
         start_craft = 0,
         repeat_craft,
         start_long_craft,
         work_on_craft,
         get_items,
-        undeploy
+        undeploy,
+        cancel_menu = UILIST_CANCEL
     };
 
-    amenu.text = string_format( pgettext( "furniture", "What to do at the %s?" ), name );
-    amenu.addentry( start_craft,      true,            '1', _( "Craft items" ) );
-    amenu.addentry( repeat_craft,     true,            '2', _( "Recraft last recipe" ) );
-    amenu.addentry( start_long_craft, true,            '3', _( "Craft as long as possible" ) );
-    amenu.addentry( work_on_craft,    !crafts.empty(), '4', _( "Work on craft or disassembly" ) );
-    if( !part && here.has_items( examp ) ) {
-        amenu.addentry( get_items,    items_at_loc,    'g', _( "Get items" ) );
+    const std::string menu_title = string_format( pgettext( "furniture", "What to do at the %s?" ),
+        name );
+    const bool has_get_items = !part && here.has_items( examp );
+    int amenu_ret = UILIST_CANCEL;
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.push_back( { start_craft, "start_craft", _( "Craft items" ), true } );
+        options.push_back( { repeat_craft, "repeat_craft", _( "Recraft last recipe" ), true } );
+        options.push_back( { start_long_craft, "start_long_craft", _( "Craft as long as possible" ), true } );
+        options.push_back( { work_on_craft, "work_on_craft", _( "Work on craft or disassembly" ), !crafts.empty() } );
+        if( has_get_items ) {
+            options.push_back( { get_items, "get_items", _( "Get items" ), items_at_loc } );
+        }
+        if( is_undeployable ) {
+            options.push_back( { undeploy, "undeploy", string_format( _( "Take down the %s" ), name ), true } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "iexamine::workbench", menu_title, options, true ) ) {
+            for( const ccb::core::ui_prompt_option &opt : options ) {
+                if( opt.enabled && opt.retval == *chosen ) {
+                    amenu_ret = *chosen;
+                    break;
+                }
+            }
+        }
+    } else {
+        uilist amenu;
+
+        amenu.text = menu_title;
+        amenu.addentry( start_craft,      true,            '1', _( "Craft items" ) );
+        amenu.addentry( repeat_craft,     true,            '2', _( "Recraft last recipe" ) );
+        amenu.addentry( start_long_craft, true,            '3', _( "Craft as long as possible" ) );
+        amenu.addentry( work_on_craft,    !crafts.empty(), '4', _( "Work on craft or disassembly" ) );
+        if( has_get_items ) {
+            amenu.addentry( get_items,    items_at_loc,    'g', _( "Get items" ) );
+        }
+        if( is_undeployable ) {
+            amenu.addentry( undeploy,     true,            't', _( "Take down the %s" ), name );
+        }
+
+        amenu.query();
+        amenu_ret = amenu.ret;
     }
-    if( is_undeployable ) {
-        amenu.addentry( undeploy,     true,            't', _( "Take down the %s" ), name );
+    if( amenu_ret < 0 ) {
+        return;
     }
 
-    amenu.query();
-
-    const option choice = static_cast<option>( amenu.ret );
+    const option choice = static_cast<option>( amenu_ret );
     bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
                     you.has_active_mutation( trait_SHELL3 );
     bool shapeshift_handless = you.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS );
@@ -6537,33 +7879,58 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
         }
         case work_on_craft: {
             std::vector<std::string> item_names;
+            std::vector<item_location> valid_crafts;
             for( item_location &it : crafts ) {
                 if( it ) {
                     item_names.emplace_back( it.get_item()->tname() );
+                    valid_crafts.push_back( it );
                 }
             }
-            uilist amenu2( _( "Which craft or disassembly to work on?" ), item_names );
+            const std::string craft_title = _( "Which craft or disassembly to work on?" );
+            int amenu2_ret = UILIST_CANCEL;
+            if( ccb::core::has_active_ui_prompt_hook() ) {
+                std::vector<ccb::core::ui_prompt_option> options;
+                options.reserve( item_names.size() );
+                for( size_t i = 0; i < item_names.size(); ++i ) {
+                    options.push_back( {
+                        static_cast<int>( i ),
+                        valid_crafts[i].get_item()->typeId().str(),
+                        item_names[i],
+                        true
+                    } );
+                }
+                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                        "iexamine::workbench_craft", craft_title, options, true ) ) {
+                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < valid_crafts.size() ) {
+                        amenu2_ret = *chosen;
+                    }
+                }
+            } else {
+                uilist amenu2( craft_title, item_names );
+                amenu2_ret = amenu2.ret;
+            }
 
-            if( amenu2.ret == UILIST_CANCEL ) {
+            if( amenu2_ret == UILIST_CANCEL || amenu2_ret < 0 ||
+                static_cast<size_t>( amenu2_ret ) >= valid_crafts.size() ) {
                 break;
             }
 
-            item *selected_craft = crafts[amenu2.ret].get_item();
+            item *selected_craft = valid_crafts[amenu2_ret].get_item();
 
             if( !selected_craft ) {
                 break;
             }
 
             if( selected_craft->typeId() == itype_disassembly ) {
-                you.disassemble( crafts[amenu2.ret], true );
+                you.disassemble( valid_crafts[amenu2_ret], true );
             } else {
-                craft_resolve_overdue_passive( *selected_craft, calendar::turn, crafts[amenu2.ret] );
-                if( !crafts[amenu2.ret] || !crafts[amenu2.ret].get_item() ) {
+                craft_resolve_overdue_passive( *selected_craft, calendar::turn, valid_crafts[amenu2_ret] );
+                if( !valid_crafts[amenu2_ret] || !valid_crafts[amenu2_ret].get_item() ) {
                     break;
                 }
-                selected_craft = crafts[amenu2.ret].get_item();
+                selected_craft = valid_crafts[amenu2_ret].get_item();
                 if( selected_craft->is_awaiting_collection() ) {
-                    craft_collect_finalized( crafts[amenu2.ret] );
+                    craft_collect_finalized( valid_crafts[amenu2_ret] );
                     break;
                 }
                 const recipe &rec = selected_craft->get_making();
@@ -6592,13 +7959,13 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                 if( chosen ) {
                     selected_craft->set_step_plans( std::move( *chosen ) );
                     selected_craft->set_crafter_id( you.getID() );
-                    craft_apply_resume_replan( crafts[amenu2.ret] );
+                    craft_apply_resume_replan( valid_crafts[amenu2_ret] );
                 }
                 you.add_msg_player_or_npc(
                     pgettext( "in progress craft", "You start working on the %s." ),
                     pgettext( "in progress craft", "<npcname> starts working on the %s." ),
                     selected_craft->tname() );
-                you.assign_activity( craft_activity_actor( crafts[amenu2.ret], false ) );
+                you.assign_activity( craft_activity_actor( valid_crafts[amenu2_ret], false ) );
             }
             break;
         }
@@ -6610,12 +7977,19 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
             deployed_furniture( you, examp );
             break;
         }
+        case cancel_menu: {
+            break;
+        }
     }
 }
 
 void iexamine::workout( Character &you, const tripoint_bub_ms &examp )
 {
-    if( !query_yn( _( "Use the %s to exercise?" ), get_map().furnname( examp ) ) ) {
+    const std::string prompt_msg = string_format(
+                                       _( "Use the %s to exercise?" ), get_map().furnname( examp ) );
+    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                        "iexamine::workout", prompt_msg );
+    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
         none( you, examp );
         return;
     }
@@ -6761,7 +8135,7 @@ void iexamine::practice_survival_while_foraging( Character &who )
     const int max_forage_skill = who.get_int() / 3 + 1;
     ///\EFFECT_SURVIVAL decreases survival skill gain from foraging (NEGATIVE)
     const int max_exp = 2 * ( max_forage_skill - static_cast<int>( who.get_skill_level(
-                                  skill_survival ) ) );
+            skill_survival ) ) );
     // Award experience for foraging attempt regardless of success
     who.practice( skill_survival, rng( 1, max_exp ), max_forage_skill );
 }
