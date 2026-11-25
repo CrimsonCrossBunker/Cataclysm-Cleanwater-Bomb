@@ -71,13 +71,7 @@
 #include "protocol/play_commands.h"
 #include "protocol/world_view.h"
 #include "protocol/zeus_commands.h"
-#include "session/command_router.h"
-#include "session/live_dialogue_session.h"
-#include "session/live_play_adapters.h"
-#include "session/live_world_adapter.h"
-#include "session/live_zeus_adapter.h"
-#include "sim/inspect/inspector.h"
-#include "sim/world/zeus_executor.h"
+#include "session/live_sim_session.h"
 #include "type_id.h"
 #include "ui_manager.h"
 #include "units.h"
@@ -136,10 +130,6 @@ struct bridge_state {
     std::mutex error_mutex;
     std::uint64_t next_error_seq = 1;
     std::deque<buffered_debugmsg> errors;
-
-    ccb::core::scripted_ui_prompt_handler prompt_handler{
-        ccb::core::ui_prompt_fallback_policy::first_enabled
-    };
 
     std::atomic<bool> pumping_main_thread{ false };
 };
@@ -940,9 +930,10 @@ std::string handle_controller( const JsonObject &params )
         throw std::runtime_error( "controller requires non-empty 'action'" );
     }
 
-    ccb::session::live_world_adapter world;
-    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
-    ccb::session::sync_active_controller_with_world( world );
+    ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
+    session.sync();
+    const ccb::session::live_world_adapter &world = session.world();
+    const ccb::sim::session_controller &ctrl = session.controller();
 
     std::ostringstream os;
     JsonOut js( os );
@@ -979,7 +970,7 @@ std::string handle_controller( const JsonObject &params )
         env.sequence = ctrl.state().last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::release_actor_cmd{ origin, view_radius };
-        const ccb::core::status res = ctrl.apply( env, world );
+        const ccb::core::status res = session.submit_control( env );
         if( !res.ok() ) {
             throw std::runtime_error( res.message );
         }
@@ -993,7 +984,7 @@ std::string handle_controller( const JsonObject &params )
         env.sequence = ctrl.state().last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::move_observer_cmd{ dest, view_radius };
-        const ccb::core::status res = ctrl.apply( env, world );
+        const ccb::core::status res = session.submit_control( env );
         if( !res.ok() ) {
             throw std::runtime_error( res.message );
         }
@@ -1008,17 +999,16 @@ std::string handle_controller( const JsonObject &params )
         env.sequence = ctrl.state().last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::possess_actor_cmd{ ccb::protocol::actor_handle{ actor_id } };
-        const ccb::core::status res = ctrl.apply( env, world );
+        const ccb::core::status res = session.submit_control( env );
         if( !res.ok() ) {
             throw std::runtime_error( res.message );
         }
         js.member( "action", action );
         write_controller_state( js, ctrl, world );
     } else if( action == "restore_primary" ) {
-        const ccb::core::status res = ctrl.restore_primary(
+        const ccb::core::status res = session.restore_primary(
                                           ctrl.state().last_sequence() + 1,
-                                          ccb::protocol::command_authority::dev_mcp,
-                                          world );
+                                          ccb::protocol::command_authority::dev_mcp );
         if( !res.ok() ) {
             throw std::runtime_error( res.message );
         }
@@ -1112,9 +1102,10 @@ std::string handle_play_command( const JsonObject &params )
         throw std::runtime_error( "play_command requires non-empty 'action'" );
     }
 
-    ccb::session::live_world_adapter world;
-    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
-    ccb::session::sync_active_controller_with_world( world );
+    ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
+    session.sync();
+    const ccb::session::live_world_adapter &world = session.world();
+    const ccb::sim::session_controller &ctrl = session.controller();
 
     ccb::protocol::play_command_envelope env;
     env.sequence = ctrl.state().last_sequence() + 1;
@@ -1218,29 +1209,12 @@ std::string handle_play_command( const JsonObject &params )
             npc_id = params.get_int64( "npc_id" );
         }
         if( session_id == 0 ) {
-            Character *speaker = nullptr;
-            if( env.actor.is_valid() && env.actor.value <= std::numeric_limits<int>::max() ) {
-                const character_id cid( static_cast<int>( env.actor.value ) );
-                avatar &you = get_avatar();
-                if( you.getID() == cid ) {
-                    speaker = you.is_dead_state() ? nullptr : &you;
-                } else {
-                    const shared_ptr_fast<npc> guy = overmap_buffer.find_npc( cid );
-                    speaker = ( guy && !guy->is_dead_state() ) ? guy.get() : nullptr;
-                }
+            res = session.start_dialogue( env.actor, npc_id );
+            if( !res.status.ok() ) {
+                throw std::runtime_error( res.status.message.empty()
+                                          ? "Failed to start dialogue"
+                                          : res.status.message );
             }
-            if( !speaker ) {
-                throw std::runtime_error( "Dialogue actor not found or dead" );
-            }
-            std::string err;
-            std::optional<ccb::protocol::dialogue_view_model> dlg =
-                ccb::session::shared_live_dialogue_sessions().start_dialogue_nearest(
-                    *speaker, npc_id, err );
-            if( !dlg ) {
-                throw std::runtime_error( err.empty() ? "Failed to start dialogue" : err );
-            }
-            res.status = ccb::core::status::success();
-            res.dialogue_view = std::move( dlg );
             handled_directly = true;
         } else {
             env.payload = ccb::protocol::dialogue_select_cmd{ session_id, response_index };
@@ -1250,7 +1224,7 @@ std::string handle_play_command( const JsonObject &params )
     }
 
     if( !handled_directly ) {
-        res = ccb::session::dispatch_live_play( env, ctrl.prompts() );
+        res = session.submit_play( env );
     }
     if( !res.status.ok() && res.prompt_id == 0 ) {
         throw std::runtime_error( res.status.message.empty()
@@ -1341,26 +1315,20 @@ std::string handle_step_turn( const JsonObject &params )
     }
     const int turns = std::clamp( params.get_int( "turns", 1 ), 1, 100 );
     const bool process_activities = params.get_bool( "process_activities", true );
-    const int turn_before = to_turn<int>( calendar::turn );
-    int turns_stepped = 0;
-    bool game_over = false;
-    for( int i = 0; i < turns; ++i ) {
-        game_over = g->step_headless_turn( process_activities );
-        ++turns_stepped;
-        if( game_over ) {
-            break;
-        }
+    const ccb::session::step_turns_result res =
+        ccb::session::shared_live_sim_session().step_turns( turns, process_activities );
+    if( !res.status.ok() && res.turns_stepped == 0 ) {
+        throw std::runtime_error( res.status.message );
     }
-    const int turn_after = to_turn<int>( calendar::turn );
 
     std::ostringstream os;
     JsonOut js( os );
     js.start_object();
     js.member( "ok", true );
-    js.member( "turns_stepped", turns_stepped );
-    js.member( "turn_before", turn_before );
-    js.member( "turn_after", turn_after );
-    js.member( "game_over", game_over );
+    js.member( "turns_stepped", res.turns_stepped );
+    js.member( "turn_before", res.turn_before );
+    js.member( "turn_after", res.turn_after );
+    js.member( "game_over", res.game_over );
     js.end_object();
     return os.str();
 }
@@ -1372,7 +1340,8 @@ std::string handle_prompt_control( const JsonObject &params )
         throw std::runtime_error( "prompt_control requires non-empty 'action'" );
     }
 
-    ccb::core::scripted_ui_prompt_handler &handler = state().prompt_handler;
+    ccb::core::scripted_ui_prompt_handler &handler =
+        ccb::session::shared_live_sim_session().prompt_handler();
     std::ostringstream os;
     JsonOut js( os );
     js.start_object();
@@ -1651,16 +1620,14 @@ std::string handle_zeus_inspect( const JsonObject &params )
         throw std::runtime_error( "zeus_inspect requires 'kind' to be 'tile', 'entity', or 'actor'" );
     }
 
-    ccb::session::live_world_adapter world;
-    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
-    ccb::session::sync_active_controller_with_world( world );
-    const ccb::protocol::world_coord base_pos = ctrl.effective_view_center( world );
+    ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
+    session.sync();
+    const ccb::protocol::world_coord base_pos =
+        session.controller().effective_view_center( session.world() );
 
     const ccb::protocol::world_target target = parse_target_from_obj( params, base_pos );
-    ccb::sim::inspect_engine engine;
     ccb::protocol::inspect_snapshot snap;
-    const ccb::core::status st =
-        engine.read_snapshot( ccb::session::shared_live_zeus_adapter(), target, snap );
+    const ccb::core::status st = session.inspect_target( target, snap );
     if( !st.ok() ) {
         throw std::runtime_error( st.message.empty() ? "zeus_inspect failed" : st.message );
     }
@@ -1691,10 +1658,10 @@ std::string handle_zeus_command( const JsonObject &params )
         throw std::runtime_error( "zeus_command requires non-empty 'action'" );
     }
 
-    ccb::session::live_world_adapter world;
-    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
-    ccb::session::sync_active_controller_with_world( world );
-    const ccb::protocol::world_coord base_pos = ctrl.effective_view_center( world );
+    ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
+    session.sync();
+    const ccb::protocol::world_coord base_pos =
+        session.controller().effective_view_center( session.world() );
 
     static std::uint64_t next_zeus_sequence = 0;
     ccb::protocol::zeus_command_envelope env;
@@ -1791,9 +1758,7 @@ std::string handle_zeus_command( const JsonObject &params )
         throw std::runtime_error( "Unknown zeus_command action: " + action );
     }
 
-    ccb::session::live_zeus_adapter &adapter = ccb::session::shared_live_zeus_adapter();
-    ccb::sim::zeus_executor &exec = ccb::session::shared_live_zeus_executor();
-    const ccb::sim::zeus_exec_result res = exec.execute( env, adapter, &adapter );
+    const ccb::sim::zeus_exec_result res = session.submit_zeus( env );
 
     std::ostringstream os;
     JsonOut js( os );
@@ -1811,8 +1776,8 @@ std::string handle_zeus_command( const JsonObject &params )
         js.end_object();
     }
     js.end_array();
-    js.member( "undo_depth", static_cast<std::uint64_t>( exec.undo_depth() ) );
-    js.member( "redo_depth", static_cast<std::uint64_t>( exec.redo_depth() ) );
+    js.member( "undo_depth", static_cast<std::uint64_t>( session.executor().undo_depth() ) );
+    js.member( "redo_depth", static_cast<std::uint64_t>( session.executor().redo_depth() ) );
     js.end_object();
     return os.str();
 }
@@ -1822,13 +1787,11 @@ std::string handle_world_view( const JsonObject &params )
     if( !is_world_ready() ) {
         throw std::runtime_error( "world_view requires an active in-world game session" );
     }
-    ccb::session::live_world_adapter world;
-    ccb::sim::session_controller &ctrl = ccb::session::active_controller();
-    ccb::session::sync_active_controller_with_world( world );
+    ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
+    session.sync();
 
     const int radius = std::clamp( params.get_int( "radius", 6 ), 1, 20 );
-    const ccb::protocol::world_view_snapshot snap =
-        ccb::session::shared_live_zeus_adapter().capture_world_view( ctrl, radius );
+    const ccb::protocol::world_view_snapshot snap = session.capture_world_view( radius );
 
     std::ostringstream os;
     JsonOut js( os );
@@ -1938,27 +1901,34 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
         } else if( cmd->method == "screen_text" ) {
             result_json = handle_screen_text();
         } else if( cmd->method == "debug_action" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            ccb::core::scoped_ui_prompt_hook prompt_guard(
+                &ccb::session::shared_live_sim_session().prompt_handler() );
             result_json = handle_debug_action( params );
         } else if( cmd->method == "controller" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            ccb::core::scoped_ui_prompt_hook prompt_guard(
+                &ccb::session::shared_live_sim_session().prompt_handler() );
             result_json = handle_controller( params );
         } else if( cmd->method == "play_command" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            ccb::core::scoped_ui_prompt_hook prompt_guard(
+                &ccb::session::shared_live_sim_session().prompt_handler() );
             result_json = handle_play_command( params );
         } else if( cmd->method == "step_turn" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            ccb::core::scoped_ui_prompt_hook prompt_guard(
+                &ccb::session::shared_live_sim_session().prompt_handler() );
             result_json = handle_step_turn( params );
         } else if( cmd->method == "prompt_control" ) {
             result_json = handle_prompt_control( params );
         } else if( cmd->method == "zeus_inspect" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            ccb::core::scoped_ui_prompt_hook prompt_guard(
+                &ccb::session::shared_live_sim_session().prompt_handler() );
             result_json = handle_zeus_inspect( params );
         } else if( cmd->method == "zeus_command" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            ccb::core::scoped_ui_prompt_hook prompt_guard(
+                &ccb::session::shared_live_sim_session().prompt_handler() );
             result_json = handle_zeus_command( params );
         } else if( cmd->method == "world_view" ) {
-            ccb::core::scoped_ui_prompt_hook prompt_guard( &state().prompt_handler );
+            ccb::core::scoped_ui_prompt_hook prompt_guard(
+                &ccb::session::shared_live_sim_session().prompt_handler() );
             result_json = handle_world_view( params );
         } else {
             cmd->response_promise.set_value(
@@ -2363,8 +2333,7 @@ void set_in_world( const bool active )
 {
     const bool prev = state().in_world.exchange( active, std::memory_order_acq_rel );
     if( !active || !prev ) {
-        ccb::session::shared_live_dialogue_sessions().clear();
-        ccb::session::reset_active_controller();
+        ccb::session::shared_live_sim_session().reset();
     }
 }
 
