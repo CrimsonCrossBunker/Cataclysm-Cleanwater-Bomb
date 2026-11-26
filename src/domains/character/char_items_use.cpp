@@ -9,7 +9,6 @@
 #include <flat_set.h>
 #include <global_vars.h>
 #include <grab.h>
-#include <item.h>
 #include <item_source.h>
 #include <kill_statistics.h>
 #include <lua_platform_state.h>
@@ -27,7 +26,6 @@
 #include <visitable.h>
 #include <weighted_list.h>
 
-#include "character.h"
 #include "character_action_guard.h"
 #include "item_activation.h"
 #include "item_consumption.h"
@@ -83,7 +81,6 @@
 #include "field.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "gunmod_ui.h"
 #include "inventory.h"
@@ -94,13 +91,11 @@
 #include "item_stack.h"
 #include "itype.h"
 #include "iuse_actor.h"
-#include "lightmap.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "map_selector.h"
@@ -118,7 +113,6 @@
 #include "move_mode.h"
 #include "mtype.h"
 #include "mutation.h"
-#include "npc.h"
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
@@ -146,7 +140,6 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
-#include "vehicle.h"
 #include "vehicle_selector.h"
 #include "viewer.h"
 #include "vitamin.h"

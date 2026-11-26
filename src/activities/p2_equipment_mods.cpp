@@ -6,7 +6,6 @@
 #include <list>
 #include <unordered_set>
 
-#include "avatar.h"
 #include "avatar_action.h"
 #include "character_action_guard.h"
 #include "core/ui_prompt_hook.h"
@@ -18,7 +17,6 @@
 #include "gunmod_ui.h"
 #include "item_pocket.h"
 #include "json.h"
-#include "map.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"

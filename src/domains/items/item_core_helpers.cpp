@@ -16,17 +16,14 @@
 #include <vector>
 
 #include "cata_utility.h"
-#include "character.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
-#include "item.h"
 #include "item_factory.h"
 #include "item_pocket.h"
 #include "itype.h"
-#include "map.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
 #include "translation.h"

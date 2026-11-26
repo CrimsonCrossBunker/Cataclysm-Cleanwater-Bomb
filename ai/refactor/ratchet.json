@@ -120,7 +120,7 @@
     "metrics": {
       "G1": 5430,
       "G2": 984,
-      "G3": 868,
+      "G3": 487,
       "G4": 5036,
       "U1": 792,
       "U2": 728,
@@ -134,8 +134,8 @@
       "F2": 497,
       "S1": 1282,
       "S2": 89,
-      "S3": 27,
-      "H1_total": 2519,
+      "S3": 25,
+      "H1_total": 1213,
       "D1": 0,
       "D2": 0,
       "D3": 86,
@@ -148,11 +148,11 @@
     },
     "details": {
       "H1_per_header": {
-        "character.h": 589,
-        "map.h": 592,
-        "item.h": 546,
-        "vehicle.h": 370,
-        "npc.h": 422
+        "character.h": 304,
+        "map.h": 302,
+        "item.h": 267,
+        "vehicle.h": 169,
+        "npc.h": 171
       },
       "root_forbidden_ui_and_lua": 0,
       "domains_lua_platform_includes": 294

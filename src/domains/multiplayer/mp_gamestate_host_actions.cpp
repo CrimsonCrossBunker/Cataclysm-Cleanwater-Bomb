@@ -26,20 +26,15 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
-#include "character.h"
 #include "coordinates.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
-#include "map.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_server.h"
 #include "mp_world_session.h"
-#include "npc.h"
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
@@ -58,7 +53,6 @@
 #include "map_viewpoint.h"
 #include "monster.h"
 #include "mutation.h"
-#include "vehicle.h"
 #include "vehicle_control.h"
 #include "view_action.h"
 #include "mp_protocol.h"

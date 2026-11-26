@@ -47,6 +47,14 @@ def make_clean_repo(base: Path) -> None:
     write_file(base, "ai/refactor/exemptions.yml", "schema_version: 1\nexemptions: []\n")
     write_file(
         base,
+        "ai/refactor/include-cleaner-protected.yml",
+        "schema_version: 1\npreserve_conditional_blocks: true\n"
+        "protected_macros: [TILES, SDL_SOUND, _WIN32, __ANDROID__, LOCALIZE]\n"
+        "protected_headers: [debug.h]\n",
+    )
+    write_file(base, "tools/agent/check_include_hygiene.py", "# stub\n")
+    write_file(
+        base,
         "data/lua/reference/ccb_platform_api_v1.json",
         json.dumps({"lua_luals": {"class_count": 1387, "function_count": 1804}}),
     )

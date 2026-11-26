@@ -3,17 +3,14 @@
 #include <utility>
 
 #include "calendar.h"
-#include "character.h"
 #include "debug.h"
 #include "enums.h"
 #include "flag.h"
 #include "game_inventory.h"
-#include "item.h"
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "map.h"
 #include "messages.h"
 #include "player_activity.h"
 #include "pocket_type.h"

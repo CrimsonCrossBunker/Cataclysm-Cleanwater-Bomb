@@ -1,6 +1,5 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
-#include "game.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,7 +20,6 @@
 #include "butchery.h"
 #include "calendar.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_attire.h"
 #include "character_martial_arts.h"
 #include "clzones.h"
@@ -45,7 +43,6 @@
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_activation.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -65,7 +62,6 @@
 #include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "map_selector.h"
 #include "map_viewpoint.h"
@@ -80,7 +76,6 @@
 #include "mp_inventory_activity.h"
 #include "mp_world_session.h"
 #include "mtype.h"
-#include "npc.h"
 #include "npc_lifetime.h"
 #include "npctrade.h"
 #include "omdata.h"
@@ -112,7 +107,6 @@
 #include "veh_appliance.h"
 #include "veh_interact.h"
 #include "veh_type.h"
-#include "vehicle.h"
 #include "vehicle_control.h"
 #include "vertical_movement.h"
 #include "viewer.h"

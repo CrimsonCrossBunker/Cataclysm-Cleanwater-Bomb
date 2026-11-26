@@ -8,14 +8,10 @@
 #include <unordered_set>
 #include <vector>
 
-#include "character.h"
 #include "clzones.h"
 #include "debug.h"
-#include "game.h"
 #include "game_constants.h"
-#include "map.h"
 #include "map_iterator.h"
-#include "npc.h"
 #include "overmapbuffer.h"
 #include "vehicle.h"
 #include "mapdata.h"

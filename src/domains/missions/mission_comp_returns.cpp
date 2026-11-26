@@ -6,10 +6,8 @@
 #include <string>
 
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "item.h"
 #include "item_group.h"
 #include "map_scale_constants.h"
 #include "npc.h"

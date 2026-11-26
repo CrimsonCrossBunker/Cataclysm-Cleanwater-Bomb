@@ -4,7 +4,6 @@
 #include <utility>
 #include <vector>
 
-#include "character.h"
 #include "character_id.h"
 #include "coordinates.h"
 #include "creature.h"

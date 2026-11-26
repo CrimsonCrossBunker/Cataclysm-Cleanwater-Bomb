@@ -11,7 +11,6 @@
 #include <vector>
 #include "activity_actor_definitions.h"
 #include "calendar.h"
-#include "character.h"
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
 #include "construction.h"
@@ -33,7 +32,6 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
-#include "map.h"
 #include "mapdata.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
@@ -49,7 +47,6 @@
 #include "sounds.h"
 #include "type_id.h"
 #include "veh_type.h"
-#include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
 

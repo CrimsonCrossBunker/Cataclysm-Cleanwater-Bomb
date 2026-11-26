@@ -15,7 +15,6 @@
 #include "coordinates.h"
 #include "creature_tracker.h"
 #include "debug.h"
-#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "memory_fast.h"

@@ -21,7 +21,6 @@
 #include "effect.h"
 #include "faction.h"
 #include "game.h"
-#include "item.h"
 #include "itype.h"
 #include "json.h"
 #include "map.h"

@@ -11,7 +11,6 @@
 #include <cmath>
 
 #include "calendar.h"
-#include "character.h"
 #include "debug.h"
 #include "event.h"
 #include "event_bus.h"
@@ -19,7 +18,6 @@
 #include "iexamine.h"
 #include "inventory.h"
 #include "inventory_ui.h"
-#include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "map.h"

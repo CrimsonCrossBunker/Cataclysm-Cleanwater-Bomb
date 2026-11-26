@@ -12,7 +12,6 @@
 #include "cata_utility.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "item.h"
 #include "item_factory.h"
 #include "item_group.h"
 #include "itype.h"

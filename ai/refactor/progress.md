@@ -74,3 +74,23 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - MCP: `smoke_e2e.py` (`18/18` passed), `scenario_regression.py --verify-determinism` (`8/8` x2 deterministic, `0` errors / `0` debugmsg).
   - Ratchet (`check_refactor_completion.py --wp --update-ratchet`): `Overall: PASSED` — `root_forbidden_ui_and_lua=0`, `G1=5430, G2=984, G3=868, G4=5036, U1=792, U2=728, U3=1195, T1=649, T2=1095, F1=152, F2=497, S1=1282, S2=89, S3=27, H1_total=2519` (`character.h=589, map.h=592, item.h=546, vehicle.h=370, npc.h=422`), `Q4=(1387, 1804)`, `B2=0`.
 
+### Wave 1C (WP1.4): Header Hygiene, Giant Actor Header Splits & `H1 <= 70%`
+- **Protection Manifest, Forward Headers & Include-Hygiene Gate**:
+  - Added `ai/refactor/include-cleaner-protected.yml` (`TILES`, `SDL_SOUND`, `_WIN32`, `__ANDROID__`, `LOCALIZE`, platform/UI headers & conditional-block preservation rules).
+  - Added 7 missing `src/core/*_fwd.h` headers (`avatar`, `npc`, `monster`, `creature`, `vehicle`, `overmap`, `itype`).
+  - Added `tools/agent/check_include_hygiene.py` (`--manifest-only`, `--check`, `--apply`, conditional-directive & protected-header filtering) + `tools/agent/test_include_hygiene.py` (`15` tests combined with `test_check_refactor_completion.py` passing), wired `include_hygiene_manifest_ok` and `--check-include-cleaner` into `tools/agent/check_refactor_completion.py`, `ai/test-matrix.yml`, and `ai/task-router.yml`.
+- **Giant Header Splits**:
+  - Split `src/activity_actor_definitions.h` (`5,064L` -> `17L` umbrella) into `src/activities/actor_defs_common.h` and `src/activities/actor_defs_01.h..10.h` (all `<= 587L`).
+  - Split `src/iuse_actor.h` (`1,398L` -> `9L` umbrella) into `src/domains/iuse/iuse_actor_{transform_tools,combat_medical,world_misc}.h` (all `<= 521L`). (`S3: 27 -> 25`).
+  - Restored `src/CMakeLists.txt` formatting outside the C++ glob and regenerated `build/compile-db/compile_commands.json`.
+- **Conditional-Safe Header Hygiene & `H1 <= 70%` Fan-in Reduction**:
+  - Sub-pass 3A (`check_include_hygiene.py --apply` on `domains/activities/session/scripting`): removed `122` includes across `96/453` files (`G3: 868 -> 820`, `H1: 2519 -> 2499`).
+  - Sub-pass 3B (`prune_g3_h1_includes.py --skip-conditional-macro-files` on `domains/activities/session`): modified `337/354` files, removing `1,614` redundant `G3/H1` includes (`G3: 820 -> 487`, `H1: 2499 -> 1218`).
+  - Audited all `340` modified `.cpp` files via `-fsyntax-only` and repaired `2` Sub-pass 3A false positives (`basecamp_platform_escrow.cpp`, `iuse_radio_devices.cpp`), driving `H1_total` to `1213`.
+- **Wave 1C Verification & Phase 1 Metrics**:
+  - Builds: `cataclysm` (`TILES=0`), `cataclysm-tiles` (`TILES=1 SOUND=1`), `tests/cata_test`, `build/standalone` (`ctest 14/14`), and `build/compile-db` all built and exited `0`.
+  - Checks & unit tests: `check_platform_{native_inventory,contract,coverage}.py`, `check_luals_declarations.py`, `check_cmake_contract.py`, `check_arch_boundaries.py --check --strict-target` (`0 errors, 0 warnings`), `check_ui_blocking.py --check` (`0 errors`), `check_project_metadata.py`, and `unittest discover -s tools/agent` (`203` tests OK).
+  - Catch2 (`--rng-seed 20261125 --order lex`): `[refactor_safety]` (`376` assertions / `9` cases), `[eoc_compat]` (`55` / `5`), and `ACT_FILTER` (`activity_tracker_*`: `1,835` assertions / `4` cases) passed.
+  - MCP: `smoke_e2e.py` (`18/18` passed), `scenario_regression.py --verify-determinism` (`8/8` x2 deterministic, `0` errors / `0` debugmsg).
+  - Phase 1 Gate (`check_refactor_completion.py --wp` and `--phase 1 --update-ratchet`): `Overall: PASSED` — `G3=487` (`<= 868`), `S3=25`, `H1_total=1213 <= 1790` (`character.h=304 <= 416`, `map.h=302 <= 415`, `item.h=267 <= 401`, `vehicle.h=169 <= 256`, `npc.h=171 <= 302`), `D1=0, D2=0, D5=0, root_forbidden_ui_and_lua=0, B2=0, Q4=(1387, 1804)`.
+

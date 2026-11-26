@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "ammo.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character.h"
@@ -39,11 +38,9 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "gun_mode.h"
-#include "item.h"
 #include "item_category.h"
 #include "item_contents.h"
 #include "item_factory.h"
@@ -57,7 +54,6 @@
 #include "iuse_actor.h"
 #include "line.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_scale_constants.h"
 #include "material.h"
 #include "math_defines.h"
@@ -82,7 +78,6 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
-#include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
 

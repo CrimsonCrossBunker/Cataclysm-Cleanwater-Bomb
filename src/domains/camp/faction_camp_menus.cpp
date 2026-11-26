@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "calendar.h"
-#include "character.h"
 #include "color.h"
 #include "faction.h"
 #include "localized_comparator.h"

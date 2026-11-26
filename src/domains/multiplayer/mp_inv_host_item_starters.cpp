@@ -22,19 +22,13 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
-#include "game.h"
-#include "item.h"
 #include "item_location.h"
 #include "json.h"
-#include "map.h"
 #include "messages.h"
 #include "mp_gamestate.h"
 #include "mp_world_session.h"
-#include "npc.h"
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
@@ -58,7 +52,6 @@
 #include "remote_vehicle_activity.h"
 #include "spell_casting_choice.h"
 #include "veh_interact.h"
-#include "vehicle.h"
 #include "cata_scope_helpers.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

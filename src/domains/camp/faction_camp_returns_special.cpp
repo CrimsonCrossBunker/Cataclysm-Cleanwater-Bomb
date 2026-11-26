@@ -8,7 +8,6 @@
 
 #include "avatar.h"
 #include "calendar.h"
-#include "character.h"
 #include "game.h"
 #include "map.h"
 #include "map_iterator.h"

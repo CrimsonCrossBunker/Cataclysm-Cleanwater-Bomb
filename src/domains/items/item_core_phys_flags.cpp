@@ -1,4 +1,3 @@
-#include "item.h"
 
 #include <cata_lazy.h>
 #include <crafting_enums.h>
@@ -26,14 +25,12 @@
 
 #include "activity_actor_definitions.h"
 #include "ammo.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "butchery.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_id.h"
 #include "character_martial_arts.h"
 #include "color.h"
@@ -50,7 +47,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flat_set.h"
-#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "smoking_rack.h"
@@ -67,7 +63,6 @@
 #include "localized_comparator.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
 #include "martialarts.h"
@@ -76,7 +71,6 @@
 #include "monster.h"
 #include "mtype.h"
 #include "mutation.h"
-#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "overmapbuffer.h"

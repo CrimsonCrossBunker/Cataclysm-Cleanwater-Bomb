@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "avatar.h"
-#include "character.h"
 #include "faction.h"
 #include "game.h"
 #include "npc.h"

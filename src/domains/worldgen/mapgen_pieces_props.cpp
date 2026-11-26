@@ -10,7 +10,6 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "generic_factory.h"
-#include "map.h"
 #include "mapdata.h"
 #include "mission.h"
 #include "output.h"

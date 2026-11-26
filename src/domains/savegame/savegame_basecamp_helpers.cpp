@@ -15,10 +15,8 @@
 #include "calendar.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "item.h"
 #include "json.h"
 #include "json_loader.h"
-#include "map.h"
 #include "point.h"
 #include "type_id.h"
 

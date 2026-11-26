@@ -13,7 +13,6 @@
 
 #include "avatar.h"
 #include "calendar.h"
-#include "character.h"
 #include "character_id.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -21,9 +20,7 @@
 #include "faction.h"
 #include "field.h"
 #include "game.h"
-#include "item.h"
 #include "itype.h"
-#include "lightmap.h"
 #include "map.h"
 #include "mapdata.h"
 #include "memory_fast.h"

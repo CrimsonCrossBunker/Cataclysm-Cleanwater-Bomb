@@ -36,6 +36,7 @@ try:
     from check_ui_blocking import (
         check_repository as check_ui_blocking_repo,
     )
+    import check_include_hygiene
     import function_metrics
 except ImportError:  # pragma: no cover
     from tools.agent.check_arch_boundaries import (
@@ -49,6 +50,7 @@ except ImportError:  # pragma: no cover
     from tools.agent.check_ui_blocking import (
         check_repository as check_ui_blocking_repo,
     )
+    from tools.agent import check_include_hygiene
     from tools.agent import function_metrics
 
 
@@ -500,6 +502,14 @@ def _evaluate_d4_d5_b1_b2_q(
     if (root / "src/activities").is_dir() and "activities" not in promoted_set:
         unpromoted_domains.append("activities")
 
+    manifest_path = root / "ai/refactor/include-cleaner-protected.yml"
+    checker_path = root / "tools/agent/check_include_hygiene.py"
+    include_hygiene_manifest_ok = (
+        checker_path.is_file()
+        and manifest_path.is_file()
+        and not check_include_hygiene.verify_manifest(manifest_path)
+    )
+
     return {
         "d4_violations": d4_violations,
         "d5_violations": d5_violations,
@@ -514,6 +524,7 @@ def _evaluate_d4_d5_b1_b2_q(
         "lua_functions": lua_functions,
         "lua_contract_ok": lua_contract_ok,
         "unpromoted_domains": unpromoted_domains,
+        "include_hygiene_manifest_ok": include_hygiene_manifest_ok,
     }
 
 
@@ -693,6 +704,7 @@ def collect_metrics(
             "arch_warnings": extra["arch_warnings"],
             "meta_ok": extra["meta_ok"],
             "lua_contract_ok": extra["lua_contract_ok"],
+            "include_hygiene_manifest_ok": extra["include_hygiene_manifest_ok"],
             "q1_catch2_baseline_present": (resolved_root / "ai/refactor/catch2-baseline.json").is_file(),
             "q2_safety_nets_present": (
                 (resolved_root / "tests/refactor_save_roundtrip_test.cpp").is_file()
@@ -1006,6 +1018,10 @@ def evaluate_report(
             extra_failures.append(
                 f"root_forbidden_ui_and_lua={cd['root_forbidden_ui_and_lua']} (expected 0)"
             )
+        if not cd.get("include_hygiene_manifest_ok", False):
+            extra_failures.append("include-cleaner-protected.yml or check_include_hygiene.py missing/invalid")
+    if (mode == "final" or (mode == "phase" and phase == 7)) and not cd.get("include_hygiene_manifest_ok", False):
+        extra_failures.append("include-cleaner-protected.yml or check_include_hygiene.py missing/invalid")
     elif mode == "phase" and phase == 2:
         promoted = set(cd["l1_promoted_domains"])
         for req in ("core", "protocol", "sim"):
@@ -1097,6 +1113,7 @@ def main() -> int:
     parser.add_argument("--update-ratchet", action="store_true")
     parser.add_argument("--workers", type=int, default=None)
     parser.add_argument("--skip-slow-meta", action="store_true")
+    parser.add_argument("--check-include-cleaner", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
@@ -1130,6 +1147,28 @@ def main() -> int:
         run_slow_meta=not args.skip_slow_meta,
     )
     report = evaluate_report(snapshot, ratchet, mode=mode, phase=phase)
+
+    if args.check_include_cleaner:
+        ih_cmd = [
+            sys.executable,
+            str(resolved_root / "tools/agent/check_include_hygiene.py"),
+            "--root",
+            str(resolved_root),
+            "--check",
+            "--dirs",
+            "src/domains",
+            "src/activities",
+            "src/session",
+            "src/scripting",
+        ]
+        if cc_path is not None:
+            ih_cmd.extend(["--compile-commands", str(cc_path)])
+        if args.workers:
+            ih_cmd.extend(["--workers", str(args.workers)])
+        ih_proc = subprocess.run(ih_cmd, cwd=resolved_root, check=False)
+        if ih_proc.returncode != 0:
+            report["extra_failures"].append("check_include_hygiene --check failed")
+            report["passed"] = False
 
     if args.update_ratchet and report["passed"]:
         if "baseline" not in ratchet or (mode == "phase" and phase == 0):

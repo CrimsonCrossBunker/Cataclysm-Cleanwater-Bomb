@@ -1,7 +1,6 @@
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
 
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
@@ -11,7 +10,6 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "line.h"
-#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "mp_inventory_activity.h"

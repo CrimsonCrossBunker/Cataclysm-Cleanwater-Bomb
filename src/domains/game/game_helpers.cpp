@@ -1,6 +1,5 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
-#include "game.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -16,7 +15,6 @@
 #include "avatar.h"
 #include "avatar_action.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_attire.h"
 #include "climbing.h"
 #include "clzones.h"
@@ -35,7 +33,6 @@
 #include "global_vars.h"
 #include "iexamine.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -47,7 +44,6 @@
 #include "json.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_selector.h"
 #include "map_viewpoint.h"
 #include "mapbuffer.h"
@@ -58,7 +54,6 @@
 #include "monster.h"
 #include "mp_inventory_activity.h"
 #include "mp_world_session.h"
-#include "npc.h"
 #include "output.h"
 #include "panels.h"
 #include "path_info.h"

@@ -5,14 +5,12 @@
 #include <unordered_set>
 
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "construction.h"
 #include "creature.h"
 #include "enums.h"
 #include "json.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "map_selector.h"
 #include "mapdata.h"
@@ -20,7 +18,6 @@
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
-#include "npc.h"
 #include "player_activity.h"
 #include "rng.h"
 #include "safe_reference.h"

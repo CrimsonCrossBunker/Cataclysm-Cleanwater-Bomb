@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "calendar.h"
-#include "character.h"
 #include "clzones.h"
 #include "debug.h"
 #include "enums.h"
@@ -18,7 +17,6 @@
 #include "game_inventory.h"
 #include "inventory.h"
 #include "inventory_ui.h"
-#include "item.h"
 #include "item_group.h"
 #include "item_location.h"
 #include "map.h"

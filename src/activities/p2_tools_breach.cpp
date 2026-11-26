@@ -4,7 +4,6 @@
 #include <cmath>
 #include <map>
 
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "debug.h"
 #include "enums.h"
@@ -12,10 +11,8 @@
 #include "field_type.h"
 #include "flag.h"
 #include "json.h"
-#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "npc.h"
 #include "player_activity.h"
 #include "rng.h"
 #include "sounds.h"

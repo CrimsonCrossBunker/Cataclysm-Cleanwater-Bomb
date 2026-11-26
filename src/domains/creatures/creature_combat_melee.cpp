@@ -22,7 +22,6 @@
 #include "enums.h"
 #include "explosion.h"
 #include "game_constants.h"
-#include "item.h"
 #include "item_location.h"
 #include "line.h"
 #include "magic_enchantment.h"

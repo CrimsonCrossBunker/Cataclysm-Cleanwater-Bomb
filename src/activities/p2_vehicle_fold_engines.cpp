@@ -4,7 +4,6 @@
 #include <cata_scope_helpers.h>
 #include <vehicle_uid.h>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "character_action_guard.h"
 #include "craft_reservation.h"
@@ -12,11 +11,9 @@
 #include "flag.h"
 #include "json.h"
 #include "line.h"
-#include "map.h"
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "npc.h"
 #include "player_activity.h"
 #include "rng.h"
 #include "safe_reference.h"

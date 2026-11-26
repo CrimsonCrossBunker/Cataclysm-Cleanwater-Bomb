@@ -13,7 +13,6 @@
 #include "build_reqs.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "color.h"
 #include "debug.h"
 #include "faction.h"

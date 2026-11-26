@@ -12,7 +12,6 @@
 #include "character.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "item.h"
 #include "item_contents.h"
 #include "json.h"
 #include "point.h"

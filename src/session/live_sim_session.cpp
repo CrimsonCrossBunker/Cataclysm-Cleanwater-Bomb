@@ -7,7 +7,6 @@
 
 #include "avatar.h"
 #include "calendar.h"
-#include "character.h"
 #include "character_id.h"
 #include "do_turn.h"
 #include "game.h"

@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "npc.h"

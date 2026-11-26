@@ -7,7 +7,6 @@
 #include <set>
 #include <sstream>
 
-#include "character.h"
 #include "debug.h"
 #include "faction.h"
 #include "flexbuffer_json.h"

@@ -9,14 +9,11 @@
 #include "debug.h"
 #include "field_type.h"
 #include "line.h"
-#include "map.h"
 #include "map_scale_constants.h"
 #include "mapgen_functions.h"
-#include "npc.h"
 #include "overmapbuffer.h"
 #include "rng.h"
 #include "submap.h"
-#include "vehicle.h"
 
 static const itype_id itype_rock( "rock" );
 

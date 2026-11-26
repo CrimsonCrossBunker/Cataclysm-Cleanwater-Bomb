@@ -7,7 +7,6 @@
 #include <cmath>
 
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "craft_command.h"
@@ -16,7 +15,6 @@
 #include "enums.h"
 #include "fault.h"
 #include "json.h"
-#include "map.h"
 #include "map_selector.h"
 #include "messages.h"
 #include "mp_client_conn.h"

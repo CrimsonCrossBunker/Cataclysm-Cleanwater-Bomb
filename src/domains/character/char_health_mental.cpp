@@ -1,4 +1,3 @@
-#include "character.h"
 
 #include <algorithm>
 #include <climits>
@@ -42,15 +41,12 @@
 #include "field_type.h"
 #include "flag.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "line.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "math_parser_diag_value.h"
@@ -60,7 +56,6 @@
 #include "morale.h"
 #include "move_mode.h"
 #include "mutation.h"
-#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "pimpl.h"

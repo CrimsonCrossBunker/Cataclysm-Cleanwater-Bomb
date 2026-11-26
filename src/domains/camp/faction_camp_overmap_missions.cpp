@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "calendar.h"
-#include "character.h"
 #include "game_inventory.h"
 #include "inventory.h"
 #include "inventory_ui.h"

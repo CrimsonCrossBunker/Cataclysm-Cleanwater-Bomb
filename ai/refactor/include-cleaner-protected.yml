@@ -1,0 +1,73 @@
+schema_version: 1
+preserve_conditional_blocks: true
+
+protected_macros:
+  - TILES
+  - SDL_SOUND
+  - _WIN32
+  - __ANDROID__
+  - EMSCRIPTEN
+  - LOCALIZE
+  - BACKTRACE
+  - LIBBACKTRACE
+  - CATA_ENABLE_LUA_PLATFORM
+  - CATA_IN_TOOL
+  - __APPLE__
+  - MACOSX
+  - USE_XDG_DIR
+  - USE_HOME_DIR
+  - PREFIX
+  - RELEASE
+  - NDEBUG
+
+protected_headers:
+  - sdltiles.h
+  - sdlsound.h
+  - cursesdef.h
+  - cursesport.h
+  - sdl_wrappers.h
+  - sdl_utils.h
+  - sdl_font.h
+  - sdl_gamepad.h
+  - sdl_geometry.h
+  - sdl_quad_batch.h
+  - sdl_render_backend.h
+  - sdl_renderer_policy.h
+  - cata_tiles.h
+  - cata_imgui.h
+  - render3d.h
+  - platform_win.h
+  - android_native_ui.h
+  - android_storage.h
+  - android_hud.h
+  - translations.h
+  - translation.h
+  - localized_comparator.h
+  - debug.h
+  - cata_assert.h
+  - version.h
+  - prefix.h
+  - builtin_mods_generated.h
+  - sound_backend.h
+
+protected_header_regexes:
+  - '^SDL'
+  - '^SDL3/'
+  - '^imgui/'
+  - '^imtui/'
+  - '^windows\.h$'
+  - '^jni\.h$'
+  - '^execinfo\.h$'
+  - '^android/'
+  - '^emscripten'
+  - '^mach/'
+  - '^sys/'
+
+protected_file_patterns:
+  - 'src/third-party/**'
+  - 'src/lua/**'
+  - 'src/sol/**'
+  - 'src/chkjson/**'
+  - 'src/core/*_fwd.h'
+  - 'src/activity_actor_definitions.h'
+  - 'src/iuse_actor.h'

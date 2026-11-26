@@ -19,19 +19,15 @@
 #include "effect_source.h"
 #include "field.h"
 #include "field_type.h"
-#include "game.h"
 #include "game_constants.h"
-#include "item.h"
 #include "itype.h"
 #include "json.h"
-#include "map.h"
 #include "mapdata.h"
 #include "mtype.h"
 #include "point.h"
 #include "submap.h"
 #include "trap.h"
 #include "type_id.h"
-#include "vehicle.h"
 
 static const itype_id itype_rock( "rock" );
 static const itype_id itype_steel_chunk( "steel_chunk" );

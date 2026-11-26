@@ -20,7 +20,6 @@
 #include "faction.h"
 #include "game.h"
 #include "json.h"
-#include "map.h"
 #include "mapdata.h"
 #include "mission.h"
 #include "point.h"

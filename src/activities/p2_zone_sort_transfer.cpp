@@ -14,7 +14,6 @@
 #include "enums.h"
 #include "faction.h"
 #include "line.h"
-#include "map.h"
 #include "map_scale_constants.h"
 #include "map_selector.h"
 #include "messages.h"

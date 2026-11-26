@@ -12,7 +12,6 @@
 
 #include "bodypart.h"
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -21,7 +20,6 @@
 #include "faction.h"
 #include "horde_entity.h"
 #include "horde_map.h"
-#include "item.h"
 #include "item_group.h"
 #include "map.h"
 #include "map_iterator.h"

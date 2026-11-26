@@ -26,10 +26,8 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
-#include "character.h"
 #include "coordinates.h"
 #include "game.h"
 #include "json.h"
@@ -48,7 +46,6 @@
 #include "creature_tracker.h"
 #include "creature.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_disposition.h"
 #include "monster.h"
 #include "mutation.h"

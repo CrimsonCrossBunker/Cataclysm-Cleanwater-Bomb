@@ -18,7 +18,6 @@
 #include "effect_source.h"
 #include "enums.h"
 #include "game_constants.h"
-#include "item.h"
 #include "line.h"
 #include "magic_enchantment.h"
 #include "map.h"

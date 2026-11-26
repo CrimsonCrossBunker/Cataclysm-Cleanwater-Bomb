@@ -7,7 +7,6 @@
 
 #include "basecamp.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "enum_conversions.h"

@@ -10,7 +10,6 @@
 #include <string_view>
 #include <vector>
 
-#include "character.h"
 #include "itype.h"
 #include "npc.h"
 #include "recipe.h"

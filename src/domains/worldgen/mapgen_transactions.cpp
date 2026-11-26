@@ -12,10 +12,8 @@
 #include <vector>
 
 #include "coordinates.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
-#include "map.h"
 #include "map_scale_constants.h"
 #include "mapbuffer.h"
 #include "mapgen_functions.h"

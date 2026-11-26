@@ -6,7 +6,6 @@
 #include <queue>
 #include <unordered_set>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "character_id.h"
 #include "debug.h"
@@ -17,7 +16,6 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -25,7 +23,6 @@
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
-#include "npc.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "overmapbuffer.h"

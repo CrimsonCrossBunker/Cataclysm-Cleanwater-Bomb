@@ -8,13 +8,10 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "field_type.h"
-#include "game.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapgen_functions.h"

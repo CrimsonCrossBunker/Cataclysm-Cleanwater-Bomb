@@ -23,12 +23,10 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"
 #include "catacharset.h"
-#include "character.h"
 #include "character_id.h"
 #include "color.h"
 #include "condition.h"
@@ -48,7 +46,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "item.h"
 #include "json.h"
 #include "localized_comparator.h"
 #include "lua_platform_content.h"
@@ -63,7 +60,6 @@
 #include "monster.h"
 #include "mtype.h"
 #include "mutation.h"
-#include "npc.h"
 #include "npc_attack.h"
 #include "pimpl.h"
 #include "point.h"
@@ -80,7 +76,6 @@
 #include "text_snippets.h"
 #include "translations.h"
 #include "units.h"
-#include "vehicle.h"
 #include "vitamin.h"
 #include "vpart_position.h"
 

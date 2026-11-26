@@ -10,7 +10,6 @@
 #include "debug.h"
 #include "faction.h"
 #include "game.h"
-#include "item.h"
 #include "item_group.h"
 #include "mapgen_functions.h"
 #include "mission_companion.h"

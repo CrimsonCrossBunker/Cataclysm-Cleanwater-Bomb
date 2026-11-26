@@ -1,6 +1,5 @@
 #define MP_ENABLED
 
-#include "game.h"
 
 #include "combat_internal.h"
 
@@ -39,7 +38,6 @@
 #include "cached_options.h"
 #include "calendar.h"
 #include "catacharset.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
 #include "character_martial_arts.h"
@@ -68,7 +66,6 @@
 #include "input_enums.h"
 #include "input_popup.h"
 #include "inventory_ui.h"
-#include "item.h"
 #include "itype.h"
 #include "iuse.h"
 #include "level_cache.h"
@@ -76,7 +73,6 @@
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "melee.h"
@@ -120,7 +116,6 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
-#include "vehicle.h"
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_type.h"
@@ -130,7 +125,6 @@
 #include "mp_equipment.h"
 #include "mp_gamestate.h"
 #include "mp_melee.h"
-#include "npc.h"
 
 enum class direction : unsigned int;
 

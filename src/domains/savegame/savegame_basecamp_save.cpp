@@ -10,7 +10,6 @@
 #include "character_id.h"
 #include "coordinates.h"
 #include "json.h"
-#include "map.h"
 #include "mapdata.h"
 #include "mission.h"
 #include "point.h"

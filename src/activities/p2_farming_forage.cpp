@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <list>
 
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "core/ui_prompt_hook.h"
@@ -19,14 +18,12 @@
 #include "item_group.h"
 #include "json.h"
 #include "line.h"
-#include "map.h"
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
-#include "npc.h"
 #include "options.h"
 #include "player_activity.h"
 #include "ret_val.h"

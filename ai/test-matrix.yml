@@ -120,6 +120,8 @@ entries:
       - tools/agent/test_function_metrics.py
       - tools/agent/check_refactor_completion.py
       - tools/agent/test_check_refactor_completion.py
+      - tools/agent/check_include_hygiene.py
+      - tools/agent/test_include_hygiene.py
     command: python3 tools/agent/check_refactor_completion.py --wp
     workdir: .
     cost: fast

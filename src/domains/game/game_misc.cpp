@@ -1,6 +1,5 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
-#include "game.h"
 
 #include <algorithm>
 #include <chrono>
@@ -19,7 +18,6 @@
 #include "calendar.h"
 #include "cata_utility.h"
 #include "catacharset.h"
-#include "character.h"
 #include "clzones.h"
 #include "color.h"
 #include "computer.h"
@@ -41,7 +39,6 @@
 #include "iexamine.h"
 #include "init.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -57,7 +54,6 @@
 #include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_selector.h"
 #include "map_viewpoint.h"
 #include "mapbuffer.h"
@@ -68,11 +64,9 @@
 #include "mp_inventory_activity.h"
 #include "mp_world_session.h"
 #include "mtype.h"
-#include "npc.h"
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
-#include "overmap.h"
 #include "overmapbuffer.h"
 #include "panels.h"
 #include "path_info.h"

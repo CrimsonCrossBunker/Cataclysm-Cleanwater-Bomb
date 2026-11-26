@@ -8,13 +8,11 @@
 #include <vector>
 
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "current_map.h"
 #include "event.h"
 #include "event_bus.h"
 #include "iexamine.h"
-#include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "map.h"

@@ -1,5 +1,4 @@
 #include "domains/game/game_internal.h"
-#include "game.h"
 
 #include <algorithm>
 #include <climits>
@@ -21,7 +20,6 @@
 #include "butchery.h"
 #include "cached_options.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
 #include "character_martial_arts.h"
@@ -48,7 +46,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_activation.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -67,7 +64,6 @@
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "map_selector.h"
 #include "map_viewpoint.h"
@@ -81,7 +77,6 @@
 #include "mp_world_session.h"
 #include "mtype.h"
 #include "north_america.h"
-#include "npc.h"
 #include "npc_lifetime.h"
 #include "npctrade.h"
 #include "options.h"
@@ -115,7 +110,6 @@
 #include "uistate.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
-#include "vehicle.h"
 #include "vehicle_control.h"
 #include "vertical_movement.h"
 #include "viewer.h"
