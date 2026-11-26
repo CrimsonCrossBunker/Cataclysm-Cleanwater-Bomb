@@ -21,7 +21,7 @@
 #endif
 
 #if defined(TILES)
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 
 #if defined(_WIN32)

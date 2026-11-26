@@ -13,7 +13,7 @@
 #include <vector>
 
 #include "point.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "smooth_lighting.h"
 
 struct renderer_recovery_test_support;

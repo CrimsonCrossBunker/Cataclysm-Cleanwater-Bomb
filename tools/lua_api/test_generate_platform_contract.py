@@ -49,7 +49,7 @@ NATIVE_INVENTORY = {
             "id": "shared.game_handle",
             "lua_name": "GameHandle",
             "cpp_type": "game_handle",
-            "registration": {"path": "src/lua_platform_handle.cpp"},
+            "registration": {"path": "src/scripting/lua_platform/lua_platform_handle.cpp"},
             "surfaces": ["platform_v1"],
         }
     ]

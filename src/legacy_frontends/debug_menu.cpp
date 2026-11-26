@@ -40,7 +40,7 @@
 #if defined(TILES)
     #include "cata_shader.h"
 
-    #include "sdl_utils.h"
+    #include "legacy_frontends/sdl/sdl_utils.h"
     #include "sdltiles.h"
     #include "shader_tint_self_test.h"
     #include "tile_tint.h"
@@ -193,7 +193,7 @@ static const trait_id trait_DEBUG_STAMINA( "DEBUG_STAMINA" );
 static const trait_id trait_NONE( "NONE" );
 
 #if defined(TILES)
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "

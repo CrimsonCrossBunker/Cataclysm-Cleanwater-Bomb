@@ -19,7 +19,7 @@ class window;
 #include "atlas_bake_plan.h"
 #include "color_loader.h"
 #include "coords_fwd.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "string_id.h"
 
 #if defined(__APPLE__)

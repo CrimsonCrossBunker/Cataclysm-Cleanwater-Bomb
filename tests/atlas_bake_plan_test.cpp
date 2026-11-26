@@ -13,8 +13,8 @@
 #include "options.h"
 #include "options_helpers.h"
 #include "point.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "sdltiles.h"
 
 TEST_CASE( "atlas_bake_plan_full_when_shaders_unavailable", "[tiles][gpu]" )

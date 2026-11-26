@@ -10,8 +10,8 @@
 #include "cata_tiles.h"
 #include "debug.h"
 #include "options.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "sdltiles.h"
 
 TEST_CASE( "failed_atlas_allocation_keeps_the_previous_tileset",

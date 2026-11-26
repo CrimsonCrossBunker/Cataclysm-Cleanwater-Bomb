@@ -1,75 +1,51 @@
-include(${CMAKE_SOURCE_DIR}/CMakeModules/CoopRuntime.cmake)
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/third-party)
-if (CATA_ENABLE_LUA_PLATFORM)
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/lua)
-    add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/sol)
-endif()
+include( $ {CMAKE_SOURCE_DIR} / CMakeModules / CoopRuntime.cmake )
+add_subdirectory( $ {CMAKE_CURRENT_SOURCE_DIR} / third - party )
+if( CATA_ENABLE_LUA_PLATFORM )
+    add_subdirectory( $ {CMAKE_CURRENT_SOURCE_DIR} / lua )
+    add_subdirectory( $ {CMAKE_CURRENT_SOURCE_DIR} / sol )
+    endif()
 
 # Configure a target's Lua Platform compile definition and optional runtime dependency.
-function(configure_lua_platform TARGET)
-    target_compile_definitions(${TARGET} PUBLIC
-        CATA_ENABLE_LUA_PLATFORM=$<BOOL:${CATA_ENABLE_LUA_PLATFORM}>)
-    if (CATA_ENABLE_LUA_PLATFORM)
-        target_link_libraries(${TARGET} PUBLIC libsol)
-    endif()
-endfunction()
+    function( configure_lua_platform TARGET )
+    target_compile_definitions( $ {TARGET} PUBLIC
+                                CATA_ENABLE_LUA_PLATFORM = $ < BOOL: $ {CATA_ENABLE_LUA_PLATFORM} > )
+    if( CATA_ENABLE_LUA_PLATFORM )
+        target_link_libraries( $ {TARGET} PUBLIC libsol )
+        endif()
+        endfunction()
 
 # Tracy profiler interface.  When TRACY=ON (root CMakeLists.txt), this carries
 # the tracy include path and libTracyClient link to every -common object lib.
 # When TRACY=OFF the target is not created and these lines are inert.
-if (TRACY)
-    add_library(cata_tracy INTERFACE)
-    # SYSTEM: tracy is a third-party header library that uses C-style casts
-    # internally; marking it SYSTEM suppresses -Wold-style-cast and similar
-    # warnings from its headers (they are not actionable in our codebase).
-    target_include_directories(cata_tracy SYSTEM INTERFACE ${TRACY_INCLUDE_DIR})
-    target_link_libraries(cata_tracy INTERFACE ${TRACY_LIBRARY})
-    # Tracy's on-demand capture uses dlopen on POSIX.
-    if (UNIX AND NOT APPLE)
-        target_link_libraries(cata_tracy INTERFACE ${CMAKE_DL_LIBS})
-    endif()
-endif()
+        if( TRACY )
+            add_library( cata_tracy INTERFACE )
+# SYSTEM: tracy is a third-party header library that uses C-style casts
+# internally; marking it SYSTEM suppresses -Wold-style-cast and similar
+# warnings from its headers (they are not actionable in our codebase).
+            target_include_directories( cata_tracy SYSTEM INTERFACE $ {TRACY_INCLUDE_DIR} )
+            target_link_libraries( cata_tracy INTERFACE $ {TRACY_LIBRARY} )
+# Tracy's on-demand capture uses dlopen on POSIX.
+            if( UNIX AND NOT APPLE )
+                target_link_libraries( cata_tracy INTERFACE $ {CMAKE_DL_LIBS} )
+                endif()
+                endif()
 
-set(MAIN_CPP ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
-set(MESSAGES_CPP ${CMAKE_CURRENT_SOURCE_DIR}/messages.cpp)
-set(RESOURCE_RC ${CMAKE_CURRENT_SOURCE_DIR}/resource.rc)
+                set( MAIN_CPP $ {CMAKE_CURRENT_SOURCE_DIR} / main.cpp )
+                set( MESSAGES_CPP $ {CMAKE_CURRENT_SOURCE_DIR} / messages.cpp )
+                set( RESOURCE_RC $ {CMAKE_CURRENT_SOURCE_DIR} / resource.rc )
 
-if (WIN32)
-    set(RSRC_RC_DEP "${CMAKE_SOURCE_DIR}/data/cataicon.ico")
-    set(RSRC_RC_DEP "${RSRC_RC_DEP};${CMAKE_SOURCE_DIR}/data/application_manifest.xml")
-    set_source_files_properties(
-            ${RESOURCE_RC}
-            PROPERTIES
-            OBJECT_DEPENDS "${RSRC_RC_DEP}")
-endif ()
+                if( WIN32 )
+                    set( RSRC_RC_DEP "${CMAKE_SOURCE_DIR}/data/cataicon.ico" )
+                    set( RSRC_RC_DEP "${RSRC_RC_DEP};${CMAKE_SOURCE_DIR}/data/application_manifest.xml" )
+                    set_source_files_properties(
+                        $ {RESOURCE_RC}
+                        PROPERTIES
+                        OBJECT_DEPENDS "${RSRC_RC_DEP}" )
+                    endif()
 
-file(GLOB CATACLYSM_DDA_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
+                    file( GLOB CATACLYSM_DDA_SOURCES
+                          $ {CMAKE_CURRENT_SOURCE_DIR}/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/cata_allocator_c.c)
-
-set(LUA_PLATFORM_ENABLED_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/lua_platform_dialogue.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/lua_platform_mapgen_dispatch.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/lua_platform_snapshots.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/lua_platform_registry.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/lua_platform_services.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/lua_platform_values.cpp)
-if (CATA_ENABLE_LUA_PLATFORM)
-    list(REMOVE_ITEM CATACLYSM_DDA_SOURCES
-        ${CMAKE_CURRENT_SOURCE_DIR}/lua_platform_disabled.cpp)
-else()
-    list(REMOVE_ITEM CATACLYSM_DDA_SOURCES ${LUA_PLATFORM_ENABLED_SOURCES})
-endif()
-
-if (MSVC)
-    set(LUA_PLATFORM_MSVC_SOURCES ${CATACLYSM_DDA_SOURCES})
-    list(FILTER LUA_PLATFORM_MSVC_SOURCES INCLUDE REGEX "/lua_platform_.*\\.cpp$")
-    set_source_files_properties(
-        ${LUA_PLATFORM_MSVC_SOURCES}
-        ${CMAKE_CURRENT_SOURCE_DIR}/mapgen.cpp
-        PROPERTIES COMPILE_OPTIONS "/bigobj"
-    )
-endif()
 
 if (NOT WARN_STALE_DATA)
     set_source_files_properties(
@@ -86,47 +62,59 @@ file(GLOB CATACLYSM_DDA_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 file(GLOB_RECURSE BUILTIN_MOD_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_SOURCE_DIR}/data/mods/**/modinfo.json
-    ${CMAKE_SOURCE_DIR}/data/mods/*/main.lua
-    ${CMAKE_SOURCE_DIR}/data/mods/*/mod.lua)
-set(BUILTIN_MODS_HEADER ${CMAKE_CURRENT_BINARY_DIR}/builtin_mods_generated.h)
-execute_process(
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/generate_builtin_mods.py
-                --source ${CMAKE_SOURCE_DIR}/data/mods
-                --output ${BUILTIN_MODS_HEADER}
-        RESULT_VARIABLE BUILTIN_MODS_RESULT
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-if (NOT BUILTIN_MODS_RESULT STREQUAL "0")
-    message(FATAL_ERROR "Failed to generate the built-in mod manifest")
-endif()
-add_custom_command(
-        OUTPUT ${BUILTIN_MODS_HEADER}
-        COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/generate_builtin_mods.py
-                --source ${CMAKE_SOURCE_DIR}/data/mods
-                --output ${BUILTIN_MODS_HEADER}
-        DEPENDS ${CMAKE_SOURCE_DIR}/tools/generate_builtin_mods.py
-                ${CMAKE_SOURCE_DIR}/tools/bundled_mod_metadata.py
-                ${CMAKE_SOURCE_DIR}/tools/lua_api/extract_translations.py
-                ${BUILTIN_MOD_SOURCES}
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-        VERBATIM)
-add_custom_target(builtin_mod_manifest DEPENDS ${BUILTIN_MODS_HEADER})
-list(APPEND CATACLYSM_DDA_HEADERS ${BUILTIN_MODS_HEADER})
+                          $ {CMAKE_SOURCE_DIR} / data / mods/*/main.lua
+    ${CMAKE_SOURCE_DIR}/data/mods/*/mod.lua )
+                    set( BUILTIN_MODS_HEADER $ {CMAKE_CURRENT_BINARY_DIR} / builtin_mods_generated.h )
+                    execute_process(
+                        COMMAND $ {Python3_EXECUTABLE} $ {CMAKE_SOURCE_DIR} / tools / generate_builtin_mods.py
+                        - -source $
+                        {
+                            CMAKE_SOURCE_DIR
+                        } / data / mods
+                        - -output $
+                        {
+                            BUILTIN_MODS_HEADER
+                        }
+                        RESULT_VARIABLE BUILTIN_MODS_RESULT
+                        WORKING_DIRECTORY $ {CMAKE_SOURCE_DIR} )
+                    if( NOT BUILTIN_MODS_RESULT STREQUAL "0" )
+                        message( FATAL_ERROR "Failed to generate the built-in mod manifest" )
+                        endif()
+                        add_custom_command(
+                            OUTPUT $ {BUILTIN_MODS_HEADER}
+                            COMMAND $ {Python3_EXECUTABLE} $ {CMAKE_SOURCE_DIR} / tools / generate_builtin_mods.py
+                            - -source $
+                            {
+                                CMAKE_SOURCE_DIR
+                            } / data / mods
+                            - -output $
+                            {
+                                BUILTIN_MODS_HEADER
+                            }
+                            DEPENDS $ {CMAKE_SOURCE_DIR} / tools / generate_builtin_mods.py
+                            $ {CMAKE_SOURCE_DIR} / tools / bundled_mod_metadata.py
+                            $ {CMAKE_SOURCE_DIR} / tools / lua_api / extract_translations.py
+                            $ {BUILTIN_MOD_SOURCES}
+                            WORKING_DIRECTORY $ {CMAKE_SOURCE_DIR}
+                            VERBATIM )
+                        add_custom_target( builtin_mod_manifest DEPENDS $ {BUILTIN_MODS_HEADER} )
+                        list( APPEND CATACLYSM_DDA_HEADERS $ {BUILTIN_MODS_HEADER} )
 
 # Get GIT version strings
-add_custom_target(
-        get_version
-        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/version.h
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+                        add_custom_target(
+                            get_version
+                            DEPENDS $ {CMAKE_CURRENT_SOURCE_DIR} / version.h
+                            WORKING_DIRECTORY $ {CMAKE_SOURCE_DIR} )
 
-add_custom_command(
-        OUTPUT ${CMAKE_CURRENT_SOURCE_DIR}/version.h
-        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/version.cmake
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+                        add_custom_command(
+                            OUTPUT $ {CMAKE_CURRENT_SOURCE_DIR} / version.h
+                            COMMAND $ {CMAKE_COMMAND} -P $ {CMAKE_CURRENT_SOURCE_DIR} / version.cmake
+                            WORKING_DIRECTORY $ {CMAKE_SOURCE_DIR} )
 
 # Layered modular engine targets (enforces compile-time dependency boundaries:
 # core <- protocol <- sim <- higher engine / frontends).
-file(GLOB_RECURSE CCB_CORE_HEADERS CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.h)
+                        file( GLOB_RECURSE CCB_CORE_HEADERS CONFIGURE_DEPENDS
+                              $ {CMAKE_CURRENT_SOURCE_DIR} / core/*.h)
 file(GLOB_RECURSE CCB_CORE_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)
 file(GLOB_RECURSE CCB_PROTOCOL_HEADERS CONFIGURE_DEPENDS
@@ -151,6 +139,30 @@ file(GLOB_RECURSE CCB_HIGHER_MODULAR_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/activities/*.cpp)
 list(APPEND CATACLYSM_DDA_HEADERS ${CCB_HIGHER_MODULAR_HEADERS})
 list(APPEND CATACLYSM_DDA_SOURCES ${CCB_HIGHER_MODULAR_SOURCES})
+
+set(LUA_PLATFORM_ENABLED_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_dialogue.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_snapshots.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_registry.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_services.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_values.cpp)
+if (CATA_ENABLE_LUA_PLATFORM)
+    list(REMOVE_ITEM CATACLYSM_DDA_SOURCES
+        ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_disabled.cpp)
+else()
+    list(REMOVE_ITEM CATACLYSM_DDA_SOURCES ${LUA_PLATFORM_ENABLED_SOURCES})
+endif()
+
+if (MSVC)
+    set(LUA_PLATFORM_MSVC_SOURCES ${CATACLYSM_DDA_SOURCES})
+    list(FILTER LUA_PLATFORM_MSVC_SOURCES INCLUDE REGEX "/scripting/lua_platform/.*\\.cpp$")
+    set_source_files_properties(
+        ${LUA_PLATFORM_MSVC_SOURCES}
+        ${CMAKE_CURRENT_SOURCE_DIR}/mapgen.cpp
+        PROPERTIES COMPILE_OPTIONS "/bigobj"
+    )
+endif()
 
 add_library(ccb_core INTERFACE)
 target_compile_features(ccb_core INTERFACE cxx_std_17)

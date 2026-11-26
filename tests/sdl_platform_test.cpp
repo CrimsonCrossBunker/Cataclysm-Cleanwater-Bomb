@@ -10,7 +10,7 @@
 #include "json_loader.h"
 #include "options.h"
 #include "options_helpers.h"
-#include "sdl_version_wrappers.h"
+#include "legacy_frontends/sdl/sdl_version_wrappers.h"
 
 TEST_CASE( "tiles_use_the_supported_sdl3_runtime", "[tiles][sdl3]" )
 {

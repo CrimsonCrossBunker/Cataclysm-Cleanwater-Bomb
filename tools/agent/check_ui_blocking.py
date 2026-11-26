@@ -27,8 +27,8 @@ DEFAULT_BUDGET_REL = Path("ai/ui-blocking-budget.json")
 
 GLOBAL_ENTRY_POINTS: tuple[str, ...] = (
     "src/output.cpp",
-    "src/popup.cpp",
-    "src/uilist.cpp",
+    "src/legacy_frontends/menus/popup.cpp",
+    "src/legacy_frontends/menus/uilist.cpp",
     "src/string_input_popup.cpp",
     "src/input_popup.cpp",
 )
@@ -65,8 +65,8 @@ ROOT_CORE_FILES: tuple[str, ...] = (
     "src/computer_session.cpp",
     "src/mp_gamestate.cpp",
     "src/mp_inventory_activity.cpp",
-    "src/lua_platform_interaction.cpp",
-    "src/lua_platform_runtime_dialogue.cpp",
+    "src/scripting/lua_platform/lua_platform_interaction.cpp",
+    "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp",
 )
 
 INCLUDE_LINE_RE = re.compile(r"^\s*#\s*include\b")

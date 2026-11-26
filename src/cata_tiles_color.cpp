@@ -9,8 +9,8 @@
 
 #include "hsv_color.h"
 #include "options.h"
-#include "sdl_utils.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_utils.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "vehicle.h"
 
 // Self-contained rendering helpers for vehicle part coloring, kept out of

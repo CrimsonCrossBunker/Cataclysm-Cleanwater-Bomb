@@ -196,9 +196,9 @@ TEST_CASE( "shader_tint_self_test_reports_the_first_pixel_beyond_the_tolerance",
 #if defined(TILES)
 
 #include "cata_shader.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_utils.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_utils.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "sdltiles.h"
 
 TEST_CASE( "variant_pass_tinted_normal_uses_the_atlas_on_software_renderer", "[tiles][gpu]" )

@@ -1,0 +1,458 @@
+#if CATA_ENABLE_LUA_PLATFORM
+
+#include "lua_platform_npc_services.h"
+
+#include <character_id.h>
+#include <dialogue_chatbin.h>
+
+extern "C" {
+#include <lua.h>
+}
+#include <npc_opinion.h>
+#include <pimpl.h>
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <iterator>
+#include <limits>
+#include <list>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "auto_pickup.h"
+#include "bodypart.h"
+#include "calendar.h"
+#include "character_action_guard.h"
+#include "character_martial_arts.h"
+#include "creature.h"
+#include "dialogue.h"
+#include "enum_conversions.h"
+#include "faction.h"
+#include "item_location.h"
+#include "lua_platform_bindings_values.h"
+#include "lua_platform_dialogue.h"
+#include "lua_platform_handle.h"
+#include "lua_platform_items.h"
+#include "lua_platform_missions.h"
+#include "mission.h"
+#include "mission_dialogue.h"
+#include "npctalk.h"
+#include "npctrade.h"
+#include "player_activity.h"
+#include "talker.h"
+#include "type_id.h"
+#include "scripting/lua_platform/npc_services/npc_services_internal.h"
+
+namespace cata::lua_platform
+{
+using namespace npc_services_detail;
+
+thread_local const scoped_npc_service_dialogue *scoped_npc_service_dialogue::current_ = nullptr;
+
+scoped_npc_service_dialogue::scoped_npc_service_dialogue( ::dialogue &conversation,
+        std::shared_ptr<dialogue::dialogue_session> session )
+    : previous_( current_ ), conversation_( &conversation ), session_( std::move( session ) )
+{
+    current_ = this;
+}
+
+scoped_npc_service_dialogue::~scoped_npc_service_dialogue()
+{
+    current_ = previous_;
+}
+
+::dialogue *scoped_npc_service_dialogue::current( const game_handle_runtime &runtime,
+        std::size_t world )
+{
+    if( !current_ || !current_->session_ ||
+        current_->session_->validation_error( current_->conversation_, runtime, world ) ) {
+        return nullptr;
+    }
+    return current_->conversation_;
+}
+
+
+void install_npc_domain_services(
+    sol::table &npcs,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( npcs.lua_state() );
+
+    sol::table medical = lua.create_table();
+    medical.set_function(
+        "provide_aid",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+            const game_handle & patient,
+            const sol::optional<std::string> &level,
+    const sol::optional<bool> &include_allies ) {
+        require_write();
+        return provide_medical_aid(
+                   state, provider, patient, level.value_or( "basic" ),
+                   include_allies.value_or( false ),
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    medical.set_function(
+        "open_bionic_service",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+            const std::string & operation,
+    const game_handle & patient ) {
+        require_write();
+        return open_bionic_service(
+                   state, provider, operation, patient,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    medical.set_function(
+        "repair_bionic_limbs",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+    const game_handle & patient ) {
+        require_write();
+        return repair_bionic_limbs_with_provider(
+                   state, provider, patient,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    npcs["medical"] = std::move( medical );
+
+    sol::table grooming = lua.create_table();
+    grooming.set_function(
+        "open_style",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+            const game_handle & client,
+    const std::string & area ) {
+        require_write();
+        return open_grooming_style(
+                   state, provider, client, area,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    grooming.set_function(
+        "provide",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+            const game_handle & client,
+    const std::string & service ) {
+        require_write();
+        return provide_grooming(
+                   state, provider, client, service,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    npcs["grooming"] = std::move( grooming );
+
+    sol::table training = lua.create_table();
+    training.set_function(
+        "offerings",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state state,
+            const game_handle & teacher,
+    const game_handle & student ) {
+        require_read();
+        return npc_training_offerings(
+                   state, teacher, student,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    training.set_function(
+        "start",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state,
+            const game_handle & teacher,
+            const sol::table & students,
+    const script_game_id & subject ) {
+        require_write();
+        return start_npc_training(
+                   state, teacher, students, subject,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    training.set_function(
+        "start_selected",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state,
+            const game_handle & provider,
+            const game_handle & student,
+    const std::string & mode ) {
+        require_write();
+        return start_selected_npc_training(
+                   state, provider, student, mode,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    npcs["training"] = std::move( training );
+
+    sol::table missions = lua.create_table();
+    missions.set_function(
+        "state",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state state, const game_handle & provider ) {
+        require_read();
+        return get_npc_mission_provider_state(
+                   state, provider,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "assigned_for_owner",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state state, const game_handle & provider,
+    const game_handle & owner ) {
+        require_read();
+        return get_npc_mission_assigned_for_owner(
+                   state, provider, owner,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "available_count",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state state, const game_handle & provider ) {
+        require_read();
+        return get_npc_mission_available_count(
+                   state, provider,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "selected_condition",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state state, const game_handle & provider,
+    const game_handle & owner, const std::string & predicate ) {
+        require_read();
+        return get_npc_mission_selected_condition(
+                   state, provider, owner, predicate,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "selected_has_goal",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state state, const game_handle & provider,
+    const std::string & goal_name ) {
+        require_read();
+        return get_npc_mission_selected_has_goal(
+                   state, provider, goal_name,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "selected_has_generic_rewards",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state state, const game_handle & provider ) {
+        require_read();
+        return get_npc_mission_selected_has_generic_rewards(
+                   state, provider,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "select",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+    const mission_token & token ) {
+        require_write();
+        return select_npc_mission(
+                   state, provider, token,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "offer",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+    const script_game_id & mission ) {
+        require_write();
+        return offer_npc_mission(
+                   state, provider, mission,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "add_assigned",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+            const game_handle & owner,
+    const script_game_id & mission ) {
+        require_write();
+        return add_assigned_npc_mission(
+                   state, provider, owner, mission,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "assign_selected",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+    const game_handle & owner ) {
+        require_write();
+        return run_selected_npc_mission_action(
+                   state, provider, owner, "assign", false,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "succeed_selected",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+            const game_handle & owner,
+    const sol::optional<bool> &force ) {
+        require_write();
+        return run_selected_npc_mission_action(
+                   state, provider, owner, "success",
+                   force.value_or( false ),
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "fail_selected",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+    const game_handle & owner ) {
+        require_write();
+        return run_selected_npc_mission_action(
+                   state, provider, owner, "failure", false,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "clear_selected",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+    const game_handle & owner ) {
+        require_write();
+        return run_selected_npc_mission_action(
+                   state, provider, owner, "clear", false,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "claim_selected_reward",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+    const game_handle & owner ) {
+        require_write();
+        return run_selected_npc_mission_action(
+                   state, provider, owner, "reward", false,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "open_selected_reward_trade",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & provider,
+    const game_handle & owner ) {
+        require_write();
+        return open_selected_npc_mission_reward_trade(
+                   state, provider, owner,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    npcs["missions"] = std::move( missions );
+
+    sol::table dialogue = lua.create_table();
+    dialogue.set_function(
+        "finish",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state state, const game_handle & handle ) {
+        require_write();
+        return finish_npc_dialogue(
+                   state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    dialogue.set_function(
+        "provoke_combat",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state state, const game_handle & handle ) {
+        require_write();
+        return provoke_npc_combat(
+                   state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    npcs["dialogue"] = std::move( dialogue );
+
+    npcs.set_function(
+        "drop_weapon",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state state, const game_handle & handle ) {
+        require_write();
+        return drop_npc_weapon(
+                   state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    npcs.set_function(
+        "drop_stolen_items",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state state, const game_handle & handle ) {
+        require_write();
+        return drop_stolen_npc_items(
+                   state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+
+    sol::table orders = lua.create_table();
+    orders.set_function(
+        "run",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state state, const game_handle & handle,
+    const std::string & order ) {
+        require_write();
+        return run_npc_order(
+                   state, handle, order,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    orders.set_function(
+        "open_pickup_rules",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state state, const game_handle & handle ) {
+        require_write();
+        return open_npc_pickup_rules(
+                   state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    orders.set_function(
+        "choose_combat_style",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state state, const game_handle & handle ) {
+        require_write();
+        return choose_npc_combat_style(
+                   state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    orders.set_function(
+        "open_character_sheet",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state state, const game_handle & handle ) {
+        require_read();
+        return open_npc_character_sheet(
+                   state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    npcs["orders"] = std::move( orders );
+}
+
+} // namespace cata::lua_platform
+
+#endif // CATA_ENABLE_LUA_PLATFORM

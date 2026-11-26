@@ -21,7 +21,7 @@ except ImportError:
 
 class LuaCISelectionTest(unittest.TestCase):
     def test_binding_change_checks_contract_without_tool_or_editor_suite(self):
-        plan = select_checks(["src/lua_platform_items.cpp"])
+        plan = select_checks(["src/scripting/lua_platform/lua_platform_items.cpp"])
         self.assertEqual(len(plan["checks"]), 4)
         self.assertEqual(plan["tests"], [])
         self.assertFalse(plan["editor"])
@@ -112,19 +112,19 @@ class LuaCIChangeHistoryTest(unittest.TestCase):
 
     def test_push_accounts_for_all_commits_instead_of_only_the_last(self):
         before = self.git("rev-parse", "HEAD")
-        self.commit("src/lua_platform_items.cpp")
+        self.commit("src/scripting/lua_platform/lua_platform_items.cpp")
         self.commit("doc/change.md")
         self.assertEqual(set(self.changes("push", {"before": before})),
-                         {"src/lua_platform_items.cpp", "doc/change.md"})
+                         {"src/scripting/lua_platform/lua_platform_items.cpp", "doc/change.md"})
 
     def test_pr_diff_excludes_changes_already_in_its_merge_base(self):
         self.git("checkout", "-qb", "feature")
-        self.commit("src/lua_platform_items.cpp")
+        self.commit("src/scripting/lua_platform/lua_platform_items.cpp")
         self.git("checkout", "-q", "master")
         self.commit("unrelated.cpp")
         self.git("merge", "-q", "--no-ff", "feature", "-m", "test merge")
         self.assertEqual(self.changes("pull_request"),
-                         ["src/lua_platform_items.cpp"])
+                         ["src/scripting/lua_platform/lua_platform_items.cpp"])
 
     def test_missing_history_and_new_branch_use_full_checks(self):
         self.assertIsNone(self.changes("pull_request"))

@@ -11,7 +11,7 @@
 
     #include "avatar.h"
     #include "cata_tiles.h"
-    #include "sdl_renderer_recovery.h"
+    #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #endif
 
 TEST_CASE( "overmap_map_redraw_needed_only_when_view_changes", "[overmap]" )

@@ -13,8 +13,8 @@
     #include <memory>
 
     #include "point.h"
-    #include "sdl_renderer_recovery.h"
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "sdltiles.h"
 #endif
 

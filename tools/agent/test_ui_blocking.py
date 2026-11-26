@@ -49,7 +49,7 @@ class UiBlockingAuditTests(unittest.TestCase):
             base = Path(tmp)
             populate_all_global_hooks(base)
             # Strip hook from one of the 5 global modal entry points.
-            write_fixture(base, "src/popup.cpp", "void plain_popup() {}\n")
+            write_fixture(base, "src/legacy_frontends/menus/popup.cpp", "void plain_popup() {}\n")
             write_fixture(base, "src/do_turn.cpp", "void turn() {}\n")
             write_budget(base)
 
@@ -57,7 +57,7 @@ class UiBlockingAuditTests(unittest.TestCase):
             self.assertFalse(report.passed)
             self.assertEqual(report.global_hooks_present, 4)
             self.assertTrue(
-                any("src/popup.cpp" in err for err in report.errors)
+                any("src/legacy_frontends/menus/popup.cpp" in err for err in report.errors)
             )
 
     def test_all_global_hooks_and_within_budget_pass_check(self) -> None:
@@ -193,7 +193,7 @@ class UiBlockingAuditTests(unittest.TestCase):
             # Hook only inside comment/string must NOT count as global hook.
             write_fixture(
                 base,
-                "src/uilist.cpp",
+                "src/legacy_frontends/menus/uilist.cpp",
                 '#include "core/ui_prompt_hook.h"\n'
                 "// ccb::core::has_active_ui_prompt_hook()\n"
                 'const char *s = "ccb::core::dispatch_ui_prompt()";\n',
@@ -217,7 +217,7 @@ class UiBlockingAuditTests(unittest.TestCase):
             report = check_repository(base)
             self.assertFalse(report.passed)
             self.assertTrue(
-                any("src/uilist.cpp" in err for err in report.errors)
+                any("src/legacy_frontends/menus/uilist.cpp" in err for err in report.errors)
             )
 
     def test_input_popup_variable_named_popup_not_double_counted(self) -> None:
@@ -415,8 +415,8 @@ class UiBlockingAuditTests(unittest.TestCase):
             "src/computer_session.cpp",
             "src/mp_gamestate.cpp",
             "src/mp_inventory_activity.cpp",
-            "src/lua_platform_interaction.cpp",
-            "src/lua_platform_runtime_dialogue.cpp",
+            "src/scripting/lua_platform/lua_platform_interaction.cpp",
+            "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp",
         )
         for rel in expected_new:
             self.assertIn(rel, ROOT_CORE_FILES)

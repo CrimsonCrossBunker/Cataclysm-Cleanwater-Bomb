@@ -1,0 +1,327 @@
+#if CATA_ENABLE_LUA_PLATFORM
+
+#include "lua_platform_proficiencies.h"
+
+#include <calendar.h>
+#include <translation.h>
+#include <type_id.h>
+#include <algorithm>
+#include <cctype>
+#include <cstddef>
+#include <optional>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "lua_platform_bindings_values.h"
+#include "lua_platform_handle.h"
+#include "proficiency.h"
+
+#include "scripting/lua_platform/proficiencies/proficiencies_internal.h"
+
+namespace cata::lua_platform::proficiencies_detail
+{
+namespace
+{
+constexpr int default_definition_limit = 64;
+constexpr int maximum_definition_limit = 256;
+constexpr int maximum_definition_offset = 1000000;
+constexpr std::size_t maximum_query_bytes = 128;
+constexpr std::size_t maximum_required_values = 128;
+constexpr int default_state_limit = 128;
+constexpr int maximum_state_limit = 256;
+constexpr int maximum_state_offset = 1000000;
+
+struct definition_options {
+    int offset = 0;
+    int limit = default_definition_limit;
+    std::string query;
+};
+
+std::string lowercase_ascii( std::string value )
+{
+    std::transform( value.begin(), value.end(), value.begin(),
+    []( const unsigned char ch ) {
+        return static_cast<char>( std::tolower( ch ) );
+    } );
+    return value;
+}
+
+definition_options read_definition_options(
+    const sol::optional<sol::table> &requested,
+    const std::string_view api_name )
+{
+    definition_options result;
+    if( requested ) {
+        result.offset = requested->get_or( "offset", result.offset );
+        result.limit = requested->get_or( "limit", result.limit );
+        result.query = requested->get_or( "query", result.query );
+    }
+    if( result.offset < 0 || result.offset > maximum_definition_offset ) {
+        throw std::invalid_argument(
+            std::string( api_name ) +
+            " offset must be within 0..1000000" );
+    }
+    if( result.limit < 0 ) {
+        throw std::invalid_argument(
+            std::string( api_name ) +
+            " limit cannot be negative" );
+    }
+    result.limit = std::min(
+                       result.limit, maximum_definition_limit );
+    if( result.query.size() > maximum_query_bytes ) {
+        throw std::invalid_argument(
+            std::string( api_name ) +
+            " query exceeds 128 bytes" );
+    }
+    return result;
+}
+
+sol::table snapshot_category(
+    sol::state_view lua, const proficiency_category &category )
+{
+    sol::table result = lua.create_table();
+    result["id"] = script_game_id(
+                       "proficiency_category", category.id.str() );
+    result["name"] = category._name.translated();
+    result["description"] = category._description.translated();
+    return result;
+}
+
+std::vector<const proficiency_category *> matching_categories(
+    const std::string &requested_query )
+{
+    const std::string query = lowercase_ascii( requested_query );
+    const std::vector<proficiency_category> &all =
+        proficiency_category::get_all();
+    std::vector<const proficiency_category *> result;
+    result.reserve( all.size() );
+    for( const proficiency_category &category : all ) {
+        if( query.empty() ||
+            lowercase_ascii( category.id.str() ).find( query ) !=
+            std::string::npos ||
+            lowercase_ascii(
+                category._name.translated() ).find( query ) !=
+            std::string::npos ) {
+            result.push_back( &category );
+        }
+    }
+    std::sort(
+        result.begin(), result.end(),
+        []( const proficiency_category * lhs,
+    const proficiency_category * rhs ) {
+        // IDs retain byte order independently of the UI locale.
+        // NOLINTNEXTLINE(cata-use-localized-sorting)
+        return lhs->id.str() < rhs->id.str();
+    } );
+    return result;
+}
+
+sol::table required_page(
+    sol::state_view lua,
+    const std::set<proficiency_id> &required )
+{
+    const std::size_t returned = std::min(
+                                     required.size(),
+                                     maximum_required_values );
+    sol::table items = lua.create_table(
+                           static_cast<int>( returned ), 0 );
+    std::size_t index = 0;
+    for( const proficiency_id &id : required ) {
+        if( index >= returned ) {
+            break;
+        }
+        items[index + 1] =
+            script_game_id( "proficiency", id.str() );
+        ++index;
+    }
+    sol::table result = lua.create_table();
+    result["items"] = std::move( items );
+    result["total"] = required.size();
+    result["returned"] = returned;
+    result["truncated"] = returned < required.size();
+    return result;
+}
+
+sol::table snapshot_definition(
+    sol::state_view lua, const proficiency &definition )
+{
+    sol::table result = lua.create_table();
+    result["id"] = script_game_id(
+                       "proficiency",
+                       definition.prof_id().str() );
+    result["name"] = definition.name();
+    result["description"] = definition.description();
+    const proficiency_category_id category =
+        definition.prof_category();
+    if( category.is_null() ) {
+        result["category"] = sol::nil;
+    } else {
+        result["category"] = script_game_id(
+                                 "proficiency_category",
+                                 category.str() );
+    }
+    result["can_learn"] = definition.can_learn();
+    result["ignore_focus"] = definition.ignore_focus();
+    result["teachable"] = definition.is_teachable();
+    result["time_to_learn"] =
+        script_time_duration::from_native(
+            definition.time_to_learn() );
+    result["time_multiplier"] =
+        definition.default_time_multiplier();
+    result["skill_penalty"] =
+        definition.default_skill_penalty();
+    result["weakpoint_bonus"] =
+        definition.default_weakpoint_bonus();
+    result["weakpoint_penalty"] =
+        definition.default_weakpoint_penalty();
+    result["required"] = required_page(
+                             lua,
+                             definition.required_proficiencies() );
+    return result;
+}
+
+std::vector<const proficiency *> matching_definitions(
+    const std::string &requested_query )
+{
+    const std::string query = lowercase_ascii( requested_query );
+    const std::vector<proficiency> &all = proficiency::get_all();
+    std::vector<const proficiency *> result;
+    result.reserve( all.size() );
+    for( const proficiency &definition : all ) {
+        if( query.empty() ||
+            lowercase_ascii(
+                definition.prof_id().str() ).find( query ) !=
+            std::string::npos ||
+            lowercase_ascii( definition.name() ).find( query ) !=
+            std::string::npos ) {
+            result.push_back( &definition );
+        }
+    }
+    std::sort(
+        result.begin(), result.end(),
+    []( const proficiency * lhs, const proficiency * rhs ) {
+        // IDs retain byte order independently of the UI locale.
+        // NOLINTNEXTLINE(cata-use-localized-sorting)
+        return lhs->prof_id().str() < rhs->prof_id().str();
+    } );
+    return result;
+}
+
+} // namespace
+
+void require_proficiency_id(
+    const script_game_id &id, const std::string_view api_name )
+{
+    if( id.kind() != "proficiency" ) {
+        throw std::invalid_argument(
+            std::string( api_name ) +
+            " requires GameId<proficiency>" );
+    }
+    if( !id.is_valid() ) {
+        throw std::invalid_argument(
+            std::string( api_name ) +
+            " requires a valid GameId<proficiency>" );
+    }
+}
+
+void require_category_id(
+    const script_game_id &id, const std::string_view api_name )
+{
+    if( id.kind() != "proficiency_category" ) {
+        throw std::invalid_argument(
+            std::string( api_name ) +
+            " requires GameId<proficiency_category>" );
+    }
+    if( !id.is_valid() ) {
+        throw std::invalid_argument(
+            std::string( api_name ) +
+            " requires a valid GameId<proficiency_category>" );
+    }
+}
+
+sol::table list_categories(
+    sol::this_state lua, const sol::optional<sol::table> &requested )
+{
+    const definition_options options =
+        read_definition_options(
+            requested, "services.proficiencies.categories" );
+    const std::vector<const proficiency_category *> categories =
+        matching_categories( options.query );
+    const std::size_t first = std::min<std::size_t>(
+                                  options.offset, categories.size() );
+    const std::size_t last = std::min<std::size_t>(
+                                 first + options.limit, categories.size() );
+    sol::state_view state( lua );
+    sol::table items = state.create_table(
+                           static_cast<int>( last - first ), 0 );
+    for( std::size_t index = first; index < last; ++index ) {
+        items[index - first + 1] =
+            snapshot_category( state, *categories[index] );
+    }
+    sol::table result = state.create_table();
+    result["items"] = std::move( items );
+    result["offset"] = options.offset;
+    result["limit"] = options.limit;
+    result["total"] = categories.size();
+    result["returned"] = last - first;
+    result["has_more"] = last < categories.size();
+    return result;
+}
+
+sol::table get_category(
+    sol::this_state lua, const script_game_id &id )
+{
+    require_category_id(
+        id, "services.proficiencies.category" );
+    return snapshot_category(
+               sol::state_view( lua ),
+               proficiency_category_id( id.value() ).obj() );
+}
+
+sol::table list_definitions(
+    sol::this_state lua, const sol::optional<sol::table> &requested )
+{
+    const definition_options options =
+        read_definition_options(
+            requested, "services.proficiencies.definitions" );
+    const std::vector<const proficiency *> definitions =
+        matching_definitions( options.query );
+    const std::size_t first = std::min<std::size_t>(
+                                  options.offset, definitions.size() );
+    const std::size_t last = std::min<std::size_t>(
+                                 first + options.limit, definitions.size() );
+    sol::state_view state( lua );
+    sol::table items = state.create_table(
+                           static_cast<int>( last - first ), 0 );
+    for( std::size_t index = first; index < last; ++index ) {
+        items[index - first + 1] =
+            snapshot_definition( state, *definitions[index] );
+    }
+    sol::table result = state.create_table();
+    result["items"] = std::move( items );
+    result["offset"] = options.offset;
+    result["limit"] = options.limit;
+    result["total"] = definitions.size();
+    result["returned"] = last - first;
+    result["has_more"] = last < definitions.size();
+    return result;
+}
+
+sol::table get_definition(
+    sol::this_state lua, const script_game_id &id )
+{
+    require_proficiency_id(
+        id, "services.proficiencies.definition" );
+    return snapshot_definition(
+               sol::state_view( lua ),
+               proficiency_id( id.value() ).obj() );
+}
+
+
+} // namespace cata::lua_platform::proficiencies_detail
+
+#endif // CATA_ENABLE_LUA_PLATFORM

@@ -1,0 +1,399 @@
+#if CATA_ENABLE_LUA_PLATFORM
+
+#include "lua_platform_handle.h"
+
+#include <item_uid.h>
+#include <monster_uid.h>
+#include <safe_reference.h>
+#include <vehicle_uid.h>
+#include <stdexcept>
+#include <unordered_map>
+#include <utility>
+
+#include "basecamp.h"
+#include "character_id.h"
+#include "coordinates.h"
+#include "creature.h"
+#include "monster.h"
+#include "vehicle.h"
+
+#include "scripting/lua_platform/handle/handle_internal.h"
+
+namespace cata::lua_platform
+{
+namespace handle_detail
+{
+namespace
+{
+
+constexpr std::size_t initial_identity_state_prune_threshold = 64;
+
+struct item_identity_registry {
+    std::unordered_map<const item *, std::weak_ptr<item_handle_identity_state>> states;
+    std::size_t lookups_until_prune = initial_identity_state_prune_threshold;
+};
+
+struct vehicle_identity_registry {
+    std::unordered_map<const vehicle *, std::weak_ptr<vehicle_handle_identity_state>> states;
+    std::size_t lookups_until_prune = initial_identity_state_prune_threshold;
+};
+
+struct camp_identity_registry {
+    std::unordered_map<std::uint64_t, std::weak_ptr<camp_handle_identity_state>> states;
+    std::size_t lookups_until_prune = initial_identity_state_prune_threshold;
+};
+
+template<typename States>
+void prune_expired_identity_states( States &states, std::size_t &lookups_until_prune )
+{
+    if( lookups_until_prune > 0 ) {
+        --lookups_until_prune;
+    }
+    if( lookups_until_prune != 0 ) {
+        return;
+    }
+
+    for( auto it = states.begin(); it != states.end(); ) {
+        if( it->second.expired() ) {
+            it = states.erase( it );
+        } else {
+            ++it;
+        }
+    }
+
+    lookups_until_prune = states.size() < initial_identity_state_prune_threshold ?
+                          initial_identity_state_prune_threshold : states.size();
+}
+
+item_identity_registry &item_identities()
+{
+    static item_identity_registry registry;
+    return registry;
+}
+
+vehicle_identity_registry &vehicle_identities()
+{
+    static vehicle_identity_registry registry;
+    return registry;
+}
+
+camp_identity_registry &camp_identities()
+{
+    static camp_identity_registry registry;
+    return registry;
+}
+} // namespace
+
+std::shared_ptr<item_handle_identity_state> item_identity_for( item &value )
+{
+    item_identity_registry &registry = item_identities();
+    prune_expired_identity_states( registry.states, registry.lookups_until_prune );
+    std::weak_ptr<item_handle_identity_state> &stored =
+        registry.states[&value];
+    if( std::shared_ptr<item_handle_identity_state> identity = stored.lock() ) {
+        if( identity->reference.get() == &value ) {
+            return identity;
+        }
+    }
+    std::shared_ptr<item_handle_identity_state> identity =
+        std::make_shared<item_handle_identity_state>();
+    identity->reference = value.get_safe_reference();
+    stored = identity;
+    return identity;
+}
+
+std::shared_ptr<camp_handle_identity_state> camp_identity_for(
+    basecamp &value, const bool activate )
+{
+    const std::uint64_t stable_id = value.platform_id();
+    camp_identity_registry &registry = camp_identities();
+    prune_expired_identity_states( registry.states, registry.lookups_until_prune );
+    std::weak_ptr<camp_handle_identity_state> &stored =
+        registry.states[stable_id];
+    if( std::shared_ptr<camp_handle_identity_state> identity = stored.lock() ) {
+        if( identity->reference.get() == &value ) {
+            if( activate && !identity->active ) {
+                ++identity->generation;
+                identity->active = true;
+            }
+            return identity;
+        }
+        ++identity->generation;
+        identity->stable_id = stable_id;
+        identity->reference = value.get_safe_reference();
+        identity->active = activate;
+        return identity;
+    }
+    std::shared_ptr<camp_handle_identity_state> identity =
+        std::make_shared<camp_handle_identity_state>();
+    identity->stable_id = stable_id;
+    identity->reference = value.get_safe_reference();
+    identity->active = activate;
+    stored = identity;
+    return identity;
+}
+
+std::shared_ptr<camp_handle_identity_state> camp_identity_for_retirement(
+    const basecamp &value )
+{
+    camp_identity_registry &registry = camp_identities();
+    prune_expired_identity_states( registry.states, registry.lookups_until_prune );
+    const auto found = registry.states.find( value.platform_id() );
+    if( found == registry.states.end() ) {
+        return nullptr;
+    }
+    const std::shared_ptr<camp_handle_identity_state> identity =
+        found->second.lock();
+    if( !identity || identity->reference.get() != &value ) {
+        return nullptr;
+    }
+    return identity;
+}
+
+game_handle_error stale_npc_identity_error()
+{
+    return {
+        "stale_identity",
+        "The GameHandle no longer identifies the same live NPC instance"
+    };
+}
+
+game_handle_error stale_camp_identity_error()
+{
+    return {
+        "stale_camp",
+        "The GameHandle no longer identifies the same live camp instance"
+    };
+}
+
+std::shared_ptr<vehicle_handle_identity_state> vehicle_identity_for( vehicle &value )
+{
+    vehicle_identity_registry &registry = vehicle_identities();
+    prune_expired_identity_states( registry.states, registry.lookups_until_prune );
+    std::weak_ptr<vehicle_handle_identity_state> &stored =
+        registry.states[&value];
+    if( std::shared_ptr<vehicle_handle_identity_state> identity = stored.lock() ) {
+        if( identity->reference.get() == &value ) {
+            return identity;
+        }
+    }
+    std::shared_ptr<vehicle_handle_identity_state> identity =
+        std::make_shared<vehicle_handle_identity_state>();
+    identity->reference = value.get_safe_reference();
+    stored = identity;
+    return identity;
+}
+
+game_handle_error wrong_kind_error( const game_handle_kind expected,
+                                    const game_handle_kind actual )
+{
+    return {
+        "wrong_kind",
+        "GameHandle kind '" + std::string( game_handle_kind_name( actual ) ) +
+        "' cannot be used as '" + std::string( game_handle_kind_name( expected ) ) + "'"
+    };
+}
+
+game_handle_error destroyed_error( const game_handle_kind kind )
+{
+    return {
+        "destroyed",
+        "The native " + std::string( game_handle_kind_name( kind ) ) +
+        " referenced by this GameHandle no longer exists"
+    };
+}
+
+game_handle_error dead_error( const game_handle_kind kind )
+{
+    return {
+        "dead",
+        "The native " + std::string( game_handle_kind_name( kind ) ) +
+        " referenced by this GameHandle is dead"
+    };
+}
+
+game_handle_error replaced_item_error()
+{
+    return {
+        "stale_item",
+        "The item referenced by this GameHandle was transformed or replaced"
+    };
+}
+
+game_handle_error stale_vehicle_error()
+{
+    return {
+        "stale_vehicle",
+        "The Vehicle referenced by this GameHandle was replaced or retired"
+    };
+}
+
+game_handle_error stale_vehicle_part_error()
+{
+    return {
+        "stale_vehicle_part",
+        "The VehiclePart referenced by this GameHandle was removed or replaced"
+    };
+}
+
+} // namespace handle_detail
+
+using namespace handle_detail;
+
+game_handle game_handle::from_creature(
+    Creature &value, game_handle_locator locator,
+    const game_handle_runtime &runtime, const std::size_t world_generation )
+{
+    game_handle result;
+    result.kind_ = game_handle_kind::creature;
+    result.locator_ = std::move( locator );
+    result.runtime_owner_ = runtime.owner_;
+    result.runtime_generation_ = runtime.generation_;
+    result.world_generation_ = world_generation;
+    result.creature_ = value.get_safe_reference();
+    if( npc *npc_value = value.as_npc();
+        npc_value != nullptr && npc_value->getID().is_valid() ) {
+        if( auto *owner = current_npc_lifetimes() ) {
+            result.npc_identity_ = owner->acquire( *npc_value );
+        }
+        result.npc_stable_id_ = npc_value->getID().get_value();
+        result.locator_.stable_id = *result.npc_stable_id_;
+    } else if( Character *character = value.as_character();
+               character != nullptr && character->is_avatar() ) {
+        result.avatar_stable_id_ = character->getID().get_value();
+        result.locator_.stable_id = *result.avatar_stable_id_;
+    } else if( monster *monster_value = value.as_monster() ) {
+        result.locator_.stable_id = monster_value->uid().get_value();
+    }
+    return result;
+}
+
+game_handle game_handle::from_item(
+    item &value, game_handle_locator locator,
+    const game_handle_runtime &runtime, const std::size_t world_generation )
+{
+    game_handle result;
+    result.kind_ = game_handle_kind::item;
+    result.locator_ = std::move( locator );
+    result.runtime_owner_ = runtime.owner_;
+    result.runtime_generation_ = runtime.generation_;
+    result.world_generation_ = world_generation;
+    result.item_ = value.get_safe_reference();
+    result.item_identity_ = item_identity_for( value );
+    result.item_identity_generation_ = result.item_identity_->generation;
+    result.locator_.stable_id = value.uid().get_value();
+    result.item_uid_ = value.uid().get_value();
+    result.item_type_id_ = value.typeId().str();
+    return result;
+}
+
+game_handle game_handle::from_vehicle(
+    vehicle &value, game_handle_locator locator,
+    const game_handle_runtime &runtime, const std::size_t world_generation )
+{
+    game_handle result;
+    result.kind_ = game_handle_kind::vehicle;
+    result.locator_ = std::move( locator );
+    result.runtime_owner_ = runtime.owner_;
+    result.runtime_generation_ = runtime.generation_;
+    result.world_generation_ = world_generation;
+    result.vehicle_ = value.get_safe_reference();
+    result.vehicle_uid_ = value.uid().get_value();
+    result.vehicle_identity_ = vehicle_identity_for( value );
+    result.vehicle_identity_generation_ = result.vehicle_identity_->generation;
+    result.locator_.stable_id = *result.vehicle_uid_;
+    return result;
+}
+
+game_handle game_handle::from_vehicle_part(
+    vehicle_part &value, vehicle &owner, game_handle_locator locator,
+    const game_handle_runtime &runtime, const std::size_t world_generation )
+{
+    const std::int64_t part_uid = value.get_base().uid().get_value();
+    if( part_uid <= 0 || value.removed || value.is_fake ||
+        owner.index_of_part( &value, true ) < 0 ) {
+        return game_handle();
+    }
+    game_handle result;
+    result.kind_ = game_handle_kind::vehicle_part;
+    result.locator_ = std::move( locator );
+    result.runtime_owner_ = runtime.owner_;
+    result.runtime_generation_ = runtime.generation_;
+    result.world_generation_ = world_generation;
+    result.vehicle_ = owner.get_safe_reference();
+    result.vehicle_uid_ = owner.uid().get_value();
+    result.vehicle_identity_ = vehicle_identity_for( owner );
+    result.vehicle_identity_generation_ = result.vehicle_identity_->generation;
+    result.vehicle_part_uid_ = part_uid;
+    result.locator_.stable_id = *result.vehicle_part_uid_;
+    return result;
+}
+
+game_handle game_handle::from_camp(
+    basecamp &value, game_handle_locator locator,
+    const game_handle_runtime &runtime, const std::size_t world_generation )
+{
+    game_handle result;
+    result.kind_ = game_handle_kind::camp;
+    result.locator_ = std::move( locator );
+    result.runtime_owner_ = runtime.owner_;
+    result.runtime_generation_ = runtime.generation_;
+    result.world_generation_ = world_generation;
+    result.camp_ = value.get_safe_reference();
+    result.camp_identity_ = camp_identity_for( value, true );
+    result.camp_identity_generation_ = result.camp_identity_->generation;
+    result.locator_.scope = "camp";
+    result.locator_.stable_id = static_cast<std::int64_t>( value.platform_id() );
+    const tripoint_abs_omt position = value.camp_omt_pos();
+    result.locator_.x = position.x();
+    result.locator_.y = position.y();
+    result.locator_.z = position.z();
+    return result;
+}
+
+void retire_item_handle_identity( item &value )
+{
+    const std::shared_ptr<item_handle_identity_state> identity =
+        item_identity_for( value );
+    ++identity->generation;
+}
+
+void register_npc_handle_identity( npc &value )
+{
+    activate_npc_lifetime( value );
+}
+
+void retire_npc_handle_identity( npc &value )
+{
+    retire_npc_lifetime( value );
+}
+
+void register_camp_handle_identity( basecamp &value )
+{
+    if( !value.is_valid() || value.platform_id() == 0 ) {
+        return;
+    }
+    camp_identity_for( value, true );
+}
+
+void retire_camp_handle_identity( const basecamp &value )
+{
+    const std::shared_ptr<camp_handle_identity_state> identity =
+        camp_identity_for_retirement( value );
+    if( identity && identity->active ) {
+        ++identity->generation;
+        identity->active = false;
+    }
+}
+
+void retire_vehicle_handle_identity( vehicle &value )
+{
+    const std::shared_ptr<vehicle_handle_identity_state> identity =
+        vehicle_identity_for( value );
+    ++identity->generation;
+}
+
+
+} // namespace cata::lua_platform
+
+#endif // CATA_ENABLE_LUA_PLATFORM

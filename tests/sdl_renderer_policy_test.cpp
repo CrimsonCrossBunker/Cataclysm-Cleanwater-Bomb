@@ -8,8 +8,8 @@
 #include "cata_scope_helpers.h"
 #include "cata_shader.h"
 #include "debug.h"
-#include "sdl_renderer_policy.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_renderer_policy.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "sdltiles.h"
 #include "smooth_lighting.h"
 

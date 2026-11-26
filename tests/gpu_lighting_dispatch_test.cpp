@@ -11,7 +11,7 @@
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "cata_shader.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "smooth_lighting.h"
 
 namespace

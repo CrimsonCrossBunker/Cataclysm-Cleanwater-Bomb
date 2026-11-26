@@ -46,7 +46,8 @@ entries:
   - id: lua-public-contract
     enforcement: required
     patterns:
-      - src/lua_platform*
+      - src/scripting/lua_platform*
+      - src/lua_platform*.h
       - src/event.h
       - data/lua/types/ccb_platform_v1.d.lua
       - data/lua/reference/ccb_platform_*
@@ -80,29 +81,29 @@ entries:
       - data/mods/Lua_First_Example/**
       - tools/create_lua_mod.py
       - tools/migrate_lua_first.py
-      - src/lua_platform_loader.cpp
+      - src/scripting/lua_platform/lua_platform_loader.cpp
       - src/lua_platform_loader.h
-      - src/lua_platform_runtime.cpp
+      - src/scripting/lua_platform/lua_platform_runtime.cpp
       - src/lua_platform_runtime.h
-      - src/lua_platform_runtime_services.cpp
-      - src/lua_platform_content_presentation.cpp
+      - src/scripting/lua_platform/lua_platform_runtime_services.cpp
+      - src/scripting/lua_platform/lua_platform_content_presentation.cpp
       - src/lua_platform_content_presentation.h
-      - src/lua_platform_content_worldgen.cpp
+      - src/scripting/lua_platform/lua_platform_content_worldgen.cpp
       - src/lua_platform_content_worldgen.h
-      - src/lua_platform_content_items.cpp
+      - src/scripting/lua_platform/lua_platform_content_items.cpp
       - src/lua_platform_content_items.h
-      - src/lua_platform_content_creatures.cpp
+      - src/scripting/lua_platform/lua_platform_content_creatures.cpp
       - src/lua_platform_content_creatures.h
-      - src/lua_platform_content_character.cpp
+      - src/scripting/lua_platform/lua_platform_content_character.cpp
       - src/lua_platform_content_character.h
       - src/lua_platform_content.h
-      - src/lua_platform_world_content.cpp
+      - src/scripting/lua_platform/lua_platform_world_content.cpp
       - src/lua_platform_world_content.h
-      - src/lua_platform_hooks.cpp
+      - src/scripting/lua_platform/lua_platform_hooks.cpp
       - src/lua_platform_hooks.h
       - src/mod_manager.cpp
       - src/mod_manager.h
-      - src/mod_manager_ui.cpp
+      - src/legacy_frontends/menus/mod_manager_ui.cpp
       - src/game_io.cpp
       - src/game.cpp
       - src/do_turn.cpp

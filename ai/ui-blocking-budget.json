@@ -3,14 +3,14 @@
   "require_global_hooks": true,
   "global_entry_points": [
     "src/output.cpp",
-    "src/popup.cpp",
-    "src/uilist.cpp",
+    "src/legacy_frontends/menus/popup.cpp",
+    "src/legacy_frontends/menus/uilist.cpp",
     "src/string_input_popup.cpp",
     "src/input_popup.cpp"
   ],
   "totals": {
-    "legacy_calls": 466,
-    "headless_guards": 704
+    "legacy_calls": 452,
+    "headless_guards": 703
   },
   "files": {
     "src/activities/p1_aim_ranged.cpp": {
@@ -839,7 +839,7 @@
     },
     "src/domains/game/game_input_mouse.cpp": {
       "max_legacy_calls": 0,
-      "min_headless_guards": 1
+      "min_headless_guards": 0
     },
     "src/domains/game/game_interact_doors.cpp": {
       "max_legacy_calls": 0,
@@ -2033,14 +2033,6 @@
       "max_legacy_calls": 5,
       "min_headless_guards": 10
     },
-    "src/lua_platform_interaction.cpp": {
-      "max_legacy_calls": 7,
-      "min_headless_guards": 17
-    },
-    "src/lua_platform_runtime_dialogue.cpp": {
-      "max_legacy_calls": 7,
-      "min_headless_guards": 10
-    },
     "src/magic.cpp": {
       "max_legacy_calls": 8,
       "min_headless_guards": 9
@@ -2052,6 +2044,14 @@
     "src/melee.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
+    },
+    "src/scripting/lua_platform/lua_platform_interaction.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 17
+    },
+    "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 10
     },
     "src/mission_companion.cpp": {
       "max_legacy_calls": 4,

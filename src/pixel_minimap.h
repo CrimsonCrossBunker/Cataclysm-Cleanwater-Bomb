@@ -12,9 +12,9 @@
 #include "map_scale_constants.h"
 #include "point.h"
 #include "pixel_minimap_geometry.h"
-#include "sdl_wrappers.h"
-#include "sdl_geometry.h"
-#include "sdl_quad_batch.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_geometry.h"
+#include "legacy_frontends/sdl/sdl_quad_batch.h"
 
 class pixel_minimap_projector;
 

@@ -70,7 +70,7 @@ def select_checks(paths: list[str] | None) -> dict:
     paths = paths or []
     api = full or any(
         path.startswith(("data/lua/types/", "data/lua/reference/",
-                         "src/lua_platform")) or
+                         "src/scripting/lua_platform")) or
         path in {"src/event.h", "src/init.cpp"}
         for path in paths)
     build = full or bool(set(paths) & BUILD_INPUTS)

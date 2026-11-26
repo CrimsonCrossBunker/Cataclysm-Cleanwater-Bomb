@@ -49,7 +49,7 @@
 #include "translations.h"
 #include "ui_profile.h"
 #include "ui_manager.h"
-#include "sdl_gamepad.h"
+#include "legacy_frontends/sdl/sdl_gamepad.h"
 
 enum class kb_menu_status {
     remove, reset, add, add_global, execute, show, filter
@@ -299,7 +299,7 @@ std::vector<input_event> input_context::keys_bound_to( const std::string &action
 {
     std::vector<input_event> result;
     const std::vector<input_event> &events = inp_mngr.get_input_for_action( action_descriptor,
-            category );
+        category );
     for( const input_event &events_event : events ) {
         // Ignore non-keyboard input
         if( ( !restrict_to_keyboard || ( events_event.type == input_event_t::keyboard_char
@@ -323,7 +323,7 @@ std::string input_context::get_available_single_char_hotkeys( std::string reques
     for( const auto &registered_action : registered_actions ) {
 
         const std::vector<input_event> &events = inp_mngr.get_input_for_action( registered_action,
-                category );
+            category );
         for( const input_event &events_event : events ) {
             // Only consider keyboard events without modifiers
             if( events_event.type == input_event_t::keyboard_char && events_event.modifiers.empty() ) {
@@ -368,7 +368,7 @@ std::string input_context::get_desc( const std::string &action_descriptor,
 
     bool is_local = false;
     const std::vector<input_event> &events = inp_mngr.get_input_for_action( action_descriptor,
-            category, &is_local );
+        category, &is_local );
 
     if( events.empty() ) {
         if( is_local ) {
@@ -428,7 +428,7 @@ std::string input_context::get_button_text( const std::string &action_descriptor
 
     bool is_local = false;
     const std::vector<input_event> &events = inp_mngr.get_input_for_action( action_descriptor,
-            category, &is_local );
+        category, &is_local );
     if( events.empty() ) {
         return action_text;
     }
@@ -693,7 +693,7 @@ static void rotate_direction_cw( int &dx, int &dy )
 // See src/coords_fwd.h and src/coordinates.h
 template<typename Point, coords::scale Scale>
 static std::optional<coords::coord_point<Point, coords::origin::relative, Scale>>
-        get_direction( const std::string &action, bool iso_mode )
+get_direction( const std::string &action, bool iso_mode )
 {
     using CoordPoint = coords::coord_point<Point, coords::origin::relative, Scale>;
     CoordPoint p;
@@ -861,8 +861,8 @@ void keybindings_ui::draw_controls()
         ImGui::SameLine();
         std::string button_text_no_color = remove_color_tags( buttons[legend_idx].second );
         ImGui::SetCursorPosX( str_width_to_pixels( width ) - ( get_text_width(
-                                  button_text_no_color ) +
-                              ( ImGui::GetStyle().FramePadding.x * 2 ) + ImGui::GetStyle().ItemSpacing.x ) );
+                    button_text_no_color ) +
+                ( ImGui::GetStyle().FramePadding.x * 2 ) + ImGui::GetStyle().ItemSpacing.x ) );
         ImGui::BeginDisabled( status == kb_menu_status::filter );
         action_button( buttons[legend_idx].first, button_text_no_color );
         ImGui::EndDisabled();
@@ -903,10 +903,10 @@ void keybindings_ui::draw_controls()
 
                 bool overwrite_default;
                 const action_attributes &attributes = inp_mngr.get_action_attributes( action_id, ctxt->category,
-                                                      &overwrite_default );
+                    &overwrite_default );
                 bool basic_overwrite_default;
                 const action_attributes &basic_attributes = inp_mngr.get_action_attributes( action_id,
-                        ctxt->category, &basic_overwrite_default, true );
+                    ctxt->category, &basic_overwrite_default, true );
                 bool customized_keybinding = overwrite_default != basic_overwrite_default
                                              || attributes.input_events != basic_attributes.input_events;
 
@@ -1049,9 +1049,9 @@ void keybindings_ui::draw_controls_adaptive()
     const float search_width = std::max(
                                    1.0F,
                                    std::min( profile.width_wide,
-                                           ImGui::GetContentRegionAvail().x -
-                                           clear_width -
-                                           profile.item_spacing_x ) );
+                                       ImGui::GetContentRegionAvail().x -
+                                       clear_width -
+                                       profile.item_spacing_x ) );
     if( ImGui::Button(
             search_label.c_str(),
             ImVec2( search_width, profile.row_compact ) ) ) {
@@ -1098,7 +1098,7 @@ void keybindings_ui::draw_controls_adaptive()
                         action_id, ctxt->category, &overwrite_default );
                 bool basic_overwrite_default = false;
                 const action_attributes &basic_attributes = inp_mngr.get_action_attributes(
-                            action_id, ctxt->category, &basic_overwrite_default, true );
+                        action_id, ctxt->category, &basic_overwrite_default, true );
                 const bool customized = overwrite_default != basic_overwrite_default ||
                                         attributes.input_events != basic_attributes.input_events;
                 const bool selected = static_cast<int>( index ) == imgui_selected_row;
@@ -1285,7 +1285,7 @@ bool input_context::action_remove( const std::string &name, const std::string &a
     bool uncovered_global = inp_mngr.remove_input_for_action( action_id, category_to_access );
     if( uncovered_global ) {
         const std::vector<input_event> &conflicting_events = inp_mngr.get_or_create_event_list( action_id,
-                default_context_id );
+            default_context_id );
         if( !resolve_conflicts( conflicting_events, action_id ) ) {
             inp_mngr.action_contexts.swap( old_action_contexts );
             return false;
@@ -1379,7 +1379,7 @@ action_id input_context::display_menu( bool permit_execute_action )
     // copy of registered_actions, but without the ANY_INPUT and COORDINATE, which should not be shown
     std::vector<std::string> org_registered_actions( registered_actions );
     org_registered_actions.erase( std::remove_if( org_registered_actions.begin(),
-                                  org_registered_actions.end(),
+            org_registered_actions.end(),
     []( const std::string & a ) {
         return a == ANY_INPUT || a == COORDINATE;
     } ), org_registered_actions.end() );
@@ -1406,14 +1406,14 @@ action_id input_context::display_menu( bool permit_execute_action )
                     case keybindings_action_type::search: {
 #if defined(__ANDROID__)
                         const std::optional<std::string> value = android_native_ui::text_input(
-                                    _( "Search keybindings" ), kb_menu.get_filter(), 120 );
+                                _( "Search keybindings" ), kb_menu.get_filter(), 120 );
 #else
                         string_input_popup popup;
                         popup.title( _( "Search keybindings" ) ).text( kb_menu.get_filter() )
-                        .max_length( 120 );
+                             .max_length( 120 );
                         const std::string edited = popup.query_string();
                         const std::optional<std::string> value = popup.canceled() ? std::nullopt :
-                                std::optional<std::string>( edited );
+                            std::optional<std::string>( edited );
 #endif
                         if( value ) {
                             kb_menu.set_filter( *value );
@@ -1476,7 +1476,7 @@ action_id input_context::display_menu( bool permit_execute_action )
         }
 
         kb_menu.filtered_registered_actions = filter_strings_by_phrase( org_registered_actions,
-                                              kb_menu.get_filter() );
+            kb_menu.get_filter() );
 
         // In addition to the modifiable hotkeys, we also check for hardcoded
         // keys, e.g. '+', '-', '=', '.' in order to prevent the user from
@@ -1529,7 +1529,7 @@ action_id input_context::display_menu( bool permit_execute_action )
         } else if( action == "TEXT.CLEAR" ) {
             kb_menu.clear_filter();
             kb_menu.filtered_registered_actions = filter_strings_by_phrase( org_registered_actions,
-                                                  "" );
+                "" );
         } else if( !kb_menu.get_is_open() ) {
             break;
         } else if( action == "FILTER" ) {
@@ -1681,7 +1681,7 @@ std::string input_context::get_action_name( const std::string &action_id ) const
 
     // 2) Check if the hotkey has a name
     const action_attributes &attributes = inp_mngr.get_action_attributes( action_id, category, nullptr,
-                                          true );
+        true );
     if( !attributes.name.empty() ) {
         return attributes.name.translated();
     }
@@ -1690,7 +1690,7 @@ std::string input_context::get_action_name( const std::string &action_id ) const
     // this context that is masking the global hotkey. Fallback to the global
     // hotkey's name.
     const action_attributes &default_attributes = inp_mngr.get_action_attributes( action_id,
-            default_context_id, nullptr, true );
+        default_context_id, nullptr, true );
     if( !default_attributes.name.empty() ) {
         return default_attributes.name.translated();
     }

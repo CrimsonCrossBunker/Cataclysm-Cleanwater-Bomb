@@ -18,10 +18,10 @@
 #include "options_helpers.h"
 #include "path_info.h"
 #include "point.h"
-#include "sdl_font.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_utils.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_font.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_utils.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "sdltiles.h"
 
 // Characterization: pins what draw_window paints for TrueType and bitmap fonts.

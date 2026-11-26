@@ -13,9 +13,9 @@
 #include "pixel_minimap.h"
 #include "player_helpers.h"
 #include "point.h"
-#include "sdl_geometry.h"
-#include "sdl_renderer_recovery.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_geometry.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "sdltiles.h"
 #include "type_id.h"
 

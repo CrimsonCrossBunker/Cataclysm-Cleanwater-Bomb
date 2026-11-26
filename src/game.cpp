@@ -59,7 +59,7 @@
 #endif
 #if defined(TILES)
     #include "cata_tiles.h"
-    #include "sdl_utils.h"
+    #include "legacy_frontends/sdl/sdl_utils.h"
 #endif // TILES
 
 //The one and only game instance

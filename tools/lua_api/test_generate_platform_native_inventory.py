@@ -126,23 +126,23 @@ class PlatformNativeInventoryGeneratorTest(unittest.TestCase):
         )
         self.assertEqual(
             runtime_installer["source"]["path"],
-            "src/lua_platform_runtime_services.cpp",
+            "src/scripting/lua_platform/lua_platform_runtime_services.cpp",
         )
         expected_content_installers = {
             "platform_v1.items_content_transaction.install_lua_api": (
-                "src/lua_platform_content_items.cpp"
+                "src/scripting/lua_platform/lua_platform_content_items.cpp"
             ),
             "platform_v1.creatures_content_transaction.install_lua_api": (
-                "src/lua_platform_content_creatures.cpp"
+                "src/scripting/lua_platform/lua_platform_content_creatures.cpp"
             ),
             "platform_v1.character_content_transaction.install_lua_api": (
-                "src/lua_platform_content_character.cpp"
+                "src/scripting/lua_platform/lua_platform_content_character.cpp"
             ),
             "platform_v1.presentation_content_transaction.install_lua_api": (
-                "src/lua_platform_content_presentation.cpp"
+                "src/scripting/lua_platform/lua_platform_content_presentation.cpp"
             ),
             "platform_v1.worldgen_content_transaction.install_lua_api": (
-                "src/lua_platform_content_worldgen.cpp"
+                "src/scripting/lua_platform/lua_platform_content_worldgen.cpp"
             ),
         }
         self.assertEqual(

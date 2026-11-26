@@ -17,7 +17,7 @@
 #endif
 #if defined(__ANDROID__)
     #include <jni.h>
-    #include "sdl_wrappers.h" // for GetAndroidJNIEnv(), GetAndroidActivity()
+    #include "legacy_frontends/sdl/sdl_wrappers.h" // for GetAndroidJNIEnv(), GetAndroidActivity()
 #endif
 
 /**

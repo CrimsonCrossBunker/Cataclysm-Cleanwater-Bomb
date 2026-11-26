@@ -6,7 +6,7 @@
 #include "cata_scope_helpers.h"
 #include "cata_tiles.h"
 #include "sdltiles.h"
-#include "sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "sprite_command_frame.h"
 #include <stdexcept>
 #include "sprite_submission.h"

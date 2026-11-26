@@ -42,7 +42,6 @@
 #include "hsv_color.h"
 #include "iexamine_actors.h"
 #include "init.h"
-#include "item.h"
 #include "item_group.h"
 #include "json.h"
 #include "lua_platform_bindings_values.h"

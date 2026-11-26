@@ -48,7 +48,7 @@ entries:
       - EOC syntax may differ when CCB registrations lag or diverge from upstream.
   - id: lua-api
     keywords: [Lua, LuaLS, Platform, callback, hook, 脚本, 能力]
-    paths: [data/lua/, tools/lua_api/, src/main.cpp, src/game_io.cpp, 'src/lua_platform*.cpp', 'src/lua_platform*.h']
+    paths: [data/lua/, tools/lua_api/, src/main.cpp, src/game_io.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/lua_platform*.h']
     project_ids: [lua-api]
     documentation_ids: [architecture.lua-first-platform, architecture.lua-first-glossary]
     source_symbols: [platform_version]

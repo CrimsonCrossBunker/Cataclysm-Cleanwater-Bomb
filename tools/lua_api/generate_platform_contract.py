@@ -192,7 +192,7 @@ def read_declarations(path: Path = DEFAULT_DECLARATIONS) -> dict[str, object]:
 
 def validate_platform_entrypoint() -> None:
     """Prove the sole runtime entry is the package-loaded ``ccb`` table."""
-    loader_path = REPOSITORY_ROOT / "src/lua_platform_loader.cpp"
+    loader_path = REPOSITORY_ROOT / "src/scripting/lua_platform/lua_platform_loader.cpp"
     loader = loader_path.read_text(encoding="utf-8")
     required_markers = (
         'loaded["ccb"] = ccb',
@@ -223,7 +223,11 @@ def validate_platform_entrypoint() -> None:
 def registration_files() -> list[str]:
     paths = sorted(
         path.relative_to(REPOSITORY_ROOT).as_posix()
-        for pattern in ("src/lua_platform*.cpp", "src/lua_platform*.h")
+        for pattern in (
+            "src/scripting/lua_platform/lua_platform*.cpp",
+            "src/scripting/lua_platform/*/*.cpp",
+            "src/lua_platform*.h",
+        )
         for path in REPOSITORY_ROOT.glob(pattern)
         if "obj-lua" not in path.parts
     )

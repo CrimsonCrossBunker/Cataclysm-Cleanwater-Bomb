@@ -11,7 +11,7 @@
 #include "atlas_bake_plan.h"
 #include "cata_tiles.h"
 #include "point.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 
 class JsonObject;
 class cata_path;

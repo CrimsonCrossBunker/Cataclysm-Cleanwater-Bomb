@@ -81,7 +81,7 @@
 #endif
 
 #if defined(TILES)
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif // TILES
 
 #if defined(__ANDROID__)
@@ -864,7 +864,7 @@ std::ostream &DebugFile::get_file()
 void DebugFile::init( DebugOutput output_mode, const cata_path &filename )
 {
     std::shared_ptr<std::ostringstream> str_buffer = std::dynamic_pointer_cast<std::ostringstream>
-            ( file );
+        ( file );
 
     bool rename_failed = false;
     const cata_path oldfile = filename + ".prev";
@@ -902,8 +902,8 @@ void DebugFile::init( DebugOutput output_mode, const cata_path &filename )
         DebugLog( D_ERROR, DC_ALL ) << "Moving the previous log file to "
                                     << oldfile << " failed.\n"
                                     << "Check the file permissions.  This "
-                                    "program will continue to use the "
-                                    "previous log file.";
+                                       "program will continue to use the "
+                                       "previous log file.";
     }
     if( str_buffer && file ) {
         *file << str_buffer->str();
@@ -1334,7 +1334,7 @@ void debug_write_backtrace( std::ostream &out )
         if( mod_base ) {
             out << "[";
             const DWORD mod_len = GetModuleFileNameA( reinterpret_cast<HMODULE>( mod_base ), mod_path,
-                                  module_path_len );
+                module_path_len );
             // mod_len == module_path_len means insufficient buffer
             if( mod_len > 0 && mod_len < module_path_len ) {
                 const char *mod_name = mod_path + mod_len;
@@ -1356,7 +1356,7 @@ void debug_write_backtrace( std::ostream &out )
                 bt_module_info = it->second;
             } else {
                 const DWORD mod_len = GetModuleFileNameA( reinterpret_cast<HMODULE>( mod_base ), mod_path,
-                                      module_path_len );
+                    module_path_len );
                 if( mod_len > 0 && mod_len < module_path_len ) {
                     bt_module_info.state = bt_create_state( mod_path, 0,
                                                             // error callback
@@ -2074,13 +2074,13 @@ std::string game_info::game_report()
     }
 
     report <<
-           "- OS: " << operating_system() << "\n" <<
-           "    - OS Version: " << os_version << "\n" <<
-           "- Game Version: " << game_version() << " [" << bitness() << "]\n" <<
-           "- Graphics Version: " << graphics_version() << "\n" <<
-           "- Game Language: " << lang_translated << " [" << lang << "]\n" <<
-           "- Mods loaded: [\n    " << mods_loaded() << "\n]\n" <<
-           "- MP: " << cata_mp::mp_game_report_section() << "\n";
+    "- OS: " << operating_system() << "\n" <<
+    "    - OS Version: " << os_version << "\n" <<
+    "- Game Version: " << game_version() << " [" << bitness() << "]\n" <<
+    "- Graphics Version: " << graphics_version() << "\n" <<
+    "- Game Language: " << lang_translated << " [" << lang << "]\n" <<
+    "- Mods loaded: [\n    " << mods_loaded() << "\n]\n" <<
+    "- MP: " << cata_mp::mp_game_report_section() << "\n";
 
     return report.str();
 }

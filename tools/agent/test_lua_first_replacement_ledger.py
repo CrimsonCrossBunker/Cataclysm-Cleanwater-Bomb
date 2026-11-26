@@ -71,7 +71,7 @@ class LuaFirstReplacementLedgerTest(unittest.TestCase):
         self.assertEqual(entry["status"], "bounded_implemented_unverified")
         for path in (
             "src/point.cpp",
-            "src/lua_platform_bindings_coords.cpp",
+            "src/scripting/lua_platform/lua_platform_bindings_coords.cpp",
             "tests/point_test.cpp",
             ("tests/lua_platform_variable_native_key_test.cpp"),
         ):
@@ -83,7 +83,7 @@ class LuaFirstReplacementLedgerTest(unittest.TestCase):
         entry = disposition("eoc-effects", "copy_location", {})
         self.assertEqual(entry["target"], "services.world")
         self.assertEqual(entry["status"], "bounded_implemented_unverified")
-        self.assertIn("src/lua_platform_variables.cpp", entry["evidence"])
+        self.assertIn("src/scripting/lua_platform/lua_platform_variables.cpp", entry["evidence"])
         self.assertIn(
             ("tests/lua_platform_variable_native_key_test.cpp"),
             entry["evidence"],
@@ -95,7 +95,7 @@ class LuaFirstReplacementLedgerTest(unittest.TestCase):
         entry = disposition("eoc-effects", "location_variable_adjust", {})
         self.assertEqual(entry["target"], "services.coords-and-variables")
         self.assertEqual(entry["status"], "bounded_implemented_unverified")
-        self.assertIn("src/lua_platform_variables.cpp", entry["evidence"])
+        self.assertIn("src/scripting/lua_platform/lua_platform_variables.cpp", entry["evidence"])
         self.assertIn(
             ("tests/lua_platform_variable_native_key_test.cpp"),
             entry["evidence"],
@@ -351,9 +351,9 @@ class LuaFirstReplacementLedgerTest(unittest.TestCase):
         )
         self.assertNotIn("src/" + "cata" + "lua_runtime.cpp", evidence)
         self.assertIn(
-            "src/lua_platform_runtime.cpp",
+            "src/scripting/lua_platform/lua_platform_runtime.cpp",
             normalize_evidence(
-                "json-object-types", ["src/lua_platform_runtime.cpp"]
+                "json-object-types", ["src/scripting/lua_platform/lua_platform_runtime.cpp"]
             ),
         )
         self.assertIn(

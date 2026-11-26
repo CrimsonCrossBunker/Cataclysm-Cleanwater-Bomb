@@ -14,7 +14,7 @@
 #include "options_helpers.h"
 #include "output.h"
 #include "point.h"
-#include "sdl_renderer_recovery.h"
+#include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "sdltiles.h"
 
 namespace

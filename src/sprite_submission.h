@@ -3,7 +3,7 @@
 #define CATA_SRC_SPRITE_SUBMISSION_H
 
 #if defined(TILES)
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "sprite_draw_command.h"
 
 class texture;

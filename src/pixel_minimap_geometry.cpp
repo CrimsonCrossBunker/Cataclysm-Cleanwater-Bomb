@@ -7,8 +7,8 @@
 #include <cstdlib>
 
 #include "point.h"
-#include "sdl_quad_batch.h"
-#include "sdl_utils.h"
+#include "legacy_frontends/sdl/sdl_quad_batch.h"
+#include "legacy_frontends/sdl/sdl_utils.h"
 
 minimap_transform compute_minimap_transform( const point &native,
         const SDL_Rect &screen_rect, const bool scale_to_fit )

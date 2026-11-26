@@ -7,7 +7,7 @@
 #include <vector>
 
 #if defined(TILES)
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "sdltiles.h"
 #endif
 

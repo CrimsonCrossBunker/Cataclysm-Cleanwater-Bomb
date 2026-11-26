@@ -18,8 +18,8 @@ using ImGuiInputTextFlags = int;
 #endif
 
 #ifndef TUI
-    #include "sdl_geometry.h"
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_geometry.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "color_loader.h"
 #endif
 #include "text.h"

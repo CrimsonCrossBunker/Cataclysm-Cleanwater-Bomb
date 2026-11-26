@@ -91,7 +91,7 @@ def check() -> dict[str, int]:
         if entry["status"] in evidenced_statuses:
             evidence = entry["evidence"]
             required_kinds = (
-                "src/lua_platform",
+                "src/scripting/lua_platform",
                 "data/lua/types/",
                 "tests/",
             )

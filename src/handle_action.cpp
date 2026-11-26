@@ -50,7 +50,7 @@
 #include "weather_type.h"
 
 #if defined(TILES)
-    #include "sdl_gamepad.h"
+    #include "legacy_frontends/sdl/sdl_gamepad.h"
     #include "cata_tiles.h"
     #include "screen_shake.h"
     #include "sdltiles.h"
@@ -65,7 +65,7 @@
     #include <jni.h>
 
     #include "android_native_ui.h"
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "

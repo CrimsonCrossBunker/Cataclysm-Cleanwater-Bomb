@@ -632,13 +632,6 @@ int game::get_user_action_counter() const
 {
     return user_action_counter;
 }
-void game::on_options_changed()
-{
-#if defined(TILES)
-    on_tiles_options_changed();
-#endif
-    refresh_mouse_config();
-}
 void game::start_calendar()
 {
     calendar::start_of_cataclysm = scen->start_of_cataclysm();

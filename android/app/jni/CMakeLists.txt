@@ -93,17 +93,17 @@ endif()
 
 set(
   LUA_PLATFORM_ENABLED_SOURCES
-  ${CATA_REPO_ROOT}/src/lua_platform_mapgen_dispatch.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_snapshots.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_registry.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_services.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_state.cpp
-  ${CATA_REPO_ROOT}/src/lua_platform_values.cpp)
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_snapshots.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_registry.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_services.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_state.cpp
+  ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_values.cpp)
 if(CATA_ENABLE_LUA_PLATFORM)
   add_subdirectory(${CATA_REPO_ROOT}/src/lua lua)
   add_subdirectory(${CATA_REPO_ROOT}/src/sol sol)
   list(REMOVE_ITEM CATA_SOURCES
-       ${CATA_REPO_ROOT}/src/lua_platform_disabled.cpp)
+       ${CATA_REPO_ROOT}/src/scripting/lua_platform/lua_platform_disabled.cpp)
 else()
   list(REMOVE_ITEM CATA_SOURCES ${LUA_PLATFORM_ENABLED_SOURCES})
 endif()

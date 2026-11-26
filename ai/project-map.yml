@@ -14,12 +14,12 @@ entries:
       - src/domains/ is the modular target directory for decomposed gameplay systems (wired into Makefile, src/CMakeLists.txt, and android/app/jni/CMakeLists.txt).
       - Headless UI prompt hooks (src/core/ui_prompt_hook.{h,cpp}), live dialogue sessions (src/session/live_dialogue_session.{h,cpp}), and core/domain/activity UI blocking budgets are enforced via tools/agent/check_ui_blocking.py (ui-blocking-audit).
   - id: legacy-frontends
-    paths: [src/legacy_frontends/, src/render3d.cpp, src/render3d.h]
+    paths: [src/legacy_frontends/, src/legacy_frontends/render3d/render3d.cpp, src/render3d.h]
     purpose: Quarantined legacy SDL/curses/ImTui UI and render shells awaiting replacement via sim_session and protocol/.
     instructions: src/AGENTS.md
     validation_ids: [cpp-format, arch-boundaries]
     boundaries:
-      - Legacy UI/render shells live in src/legacy_frontends/ (documented in src/legacy_frontends/README.md) with src/render3d.cpp frozen in place.
+      - Legacy UI/render shells live in src/legacy_frontends/ (documented in src/legacy_frontends/README.md) with src/legacy_frontends/render3d/render3d.cpp frozen in place.
       - Future 3D, modern Chinese HUD, and ImGui 1.92 Zeus frontends bind to src/sim/session/, src/session/, and src/protocol/ rather than extending quarantined legacy frontends.
   - id: headless-ui-bridge
     paths:
@@ -28,8 +28,8 @@ entries:
       - src/session/live_dialogue_session.h
       - src/session/live_dialogue_session.cpp
       - src/output.cpp
-      - src/popup.cpp
-      - src/uilist.cpp
+      - src/legacy_frontends/menus/popup.cpp
+      - src/legacy_frontends/menus/uilist.cpp
       - src/string_input_popup.cpp
       - src/input_popup.cpp
       - ai/ui-blocking-budget.json
@@ -39,7 +39,7 @@ entries:
     instructions: src/AGENTS.md
     validation_ids: [arch-boundaries, ui-blocking-audit]
     boundaries:
-      - src/core/ui_prompt_hook.{h,cpp} provides the thread-local scoped UI prompt hook and try_headless_* / dispatch_ui_prompt helpers; global modal entry points (src/output.cpp, src/popup.cpp, src/uilist.cpp, src/string_input_popup.cpp, src/input_popup.cpp) must retain ccb::core:: hook dispatch.
+      - src/core/ui_prompt_hook.{h,cpp} provides the thread-local scoped UI prompt hook and try_headless_* / dispatch_ui_prompt helpers; global modal entry points (src/output.cpp, src/legacy_frontends/menus/popup.cpp, src/legacy_frontends/menus/uilist.cpp, src/string_input_popup.cpp, src/input_popup.cpp) must retain ccb::core:: hook dispatch.
       - src/session/live_dialogue_session.{h,cpp} manages active headless NPC dialogue sessions for live play adapters and dev_bridge without instantiating modal dialogue_window or ui_adaptor objects.
       - Tracked core gameplay files, src/domains/**/*.cpp, and src/activities/*.cpp are ratcheted against ai/ui-blocking-budget.json by tools/agent/check_ui_blocking.py (ui-blocking-audit).
   - id: core-data
@@ -50,7 +50,7 @@ entries:
     boundaries:
       - Preserve stable IDs or provide explicit migration data.
   - id: lua-api
-    paths: [data/lua/types/ccb_platform_v1.d.lua, 'data/lua/reference/ccb_platform_*', tools/lua_api/, tools/create_lua_mod.py, tools/test_create_lua_mod.py, data/lua/templates/, src/main.cpp, src/game_io.cpp, src/lua_platform_loader.cpp, src/lua_platform_runtime.cpp, 'src/lua_platform*.cpp', 'src/lua_platform*.h']
+    paths: [data/lua/types/ccb_platform_v1.d.lua, 'data/lua/reference/ccb_platform_*', tools/lua_api/, tools/create_lua_mod.py, tools/test_create_lua_mod.py, data/lua/templates/, src/main.cpp, src/game_io.cpp, src/scripting/lua_platform/lua_platform_loader.cpp, src/scripting/lua_platform/lua_platform_runtime.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/lua_platform*.h']
     purpose: Lua-first Platform v1 declarations, native inventory, public contract, synchronization coverage, and contract checks.
     instructions: data/lua/AGENTS.md
     validation_ids: [lua-contract, lua-authoring]
@@ -58,7 +58,7 @@ entries:
       - Platform v1 declarations, registrations, generated inventory, and contract checks are authoritative.
       - This is a contract-validation route within the sole Platform runtime, not a second Lua system.
   - id: lua-first-platform
-    paths: [data/lua/, data/mods/Lua_First_Example/, ai/lua-first-roadmap.yml, ai/lua-first-roadmap.schema.json, ai/lua-first-replacement-ledger.yml, ai/lua-first-replacement-ledger.schema.json, tools/lua_api/, tools/agent/*lua_first*, tools/create_lua_mod.py, tools/migrate_lua_first.py, 'src/lua_platform*.cpp', 'src/lua_platform*.h', src/mod_manager.cpp, src/mod_manager.h, src/mod_manager_ui.cpp, src/game_io.cpp, src/game.cpp, src/do_turn.cpp]
+    paths: [data/lua/, data/mods/Lua_First_Example/, ai/lua-first-roadmap.yml, ai/lua-first-roadmap.schema.json, ai/lua-first-replacement-ledger.yml, ai/lua-first-replacement-ledger.schema.json, tools/lua_api/, tools/agent/*lua_first*, tools/create_lua_mod.py, tools/migrate_lua_first.py, 'src/scripting/lua_platform/**/*.cpp', 'src/lua_platform*.h', src/mod_manager.cpp, src/mod_manager.h, src/legacy_frontends/menus/mod_manager_ui.cpp, src/game_io.cpp, src/game.cpp, src/do_turn.cpp]
     purpose: Sole CCB Lua runtime, pure-Lua authoring architecture, EOC-capability workflow, replacement boundary, and checked implementation roadmap.
     instructions: data/lua/AGENTS.md
     validation_ids: [agent-context]

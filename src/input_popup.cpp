@@ -16,7 +16,7 @@
 #include "uistate.h"
 
 #if defined(__ANDROID__)
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "sdltiles.h"
 #endif
 

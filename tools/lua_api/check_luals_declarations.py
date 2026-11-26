@@ -93,15 +93,15 @@ def check(path: Path) -> dict[str, int]:
     runtime_source = "\n".join(
         (REPOSITORY_ROOT / path).read_text(encoding="utf-8")
         for path in (
-            "src/lua_platform_runtime.cpp",
-            "src/lua_platform_runtime_dialogue.cpp",
-            "src/lua_platform_runtime_hooks.cpp",
-            "src/lua_platform_runtime_lifecycle.cpp",
-            "src/lua_platform_runtime_services.cpp",
+            "src/scripting/lua_platform/lua_platform_runtime.cpp",
+            "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp",
+            "src/scripting/lua_platform/lua_platform_runtime_hooks.cpp",
+            "src/scripting/lua_platform/lua_platform_runtime_lifecycle.cpp",
+            "src/scripting/lua_platform/lua_platform_runtime_services.cpp",
         )
     )
     loader_source = (
-        REPOSITORY_ROOT / "src/lua_platform_loader.cpp"
+        REPOSITORY_ROOT / "src/scripting/lua_platform/lua_platform_loader.cpp"
     ).read_text(encoding="utf-8")
     for marker in ('ccb["runtime"]', 'ccb["dialogue"]', 'ccb["services"]'):
         if marker not in runtime_source:

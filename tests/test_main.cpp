@@ -59,7 +59,7 @@
 #include "worldfactory.h"
 
 #if defined(TILES)
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 
 static const mod_id MOD_INFORMATION_ccb( "ccb" );

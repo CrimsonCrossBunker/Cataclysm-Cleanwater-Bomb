@@ -109,6 +109,8 @@ struct creatures_content_transaction::impl {
     void append_fingerprint_late( creatures_content_fingerprint_phase phase,
                                   std::uint64_t &state ) const;
 
+    void install_builders( sol::table &content );
+
     bool applied = false;
 };
 

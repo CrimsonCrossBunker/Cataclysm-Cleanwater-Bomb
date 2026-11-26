@@ -104,7 +104,7 @@
 class ui_adaptor;
 
 #if defined(TILES) || defined(SDL_SOUND)
-    #include "sdl_version_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_version_wrappers.h"
 #endif
 
 #if defined(TILES)
@@ -114,7 +114,7 @@ class ui_adaptor;
 #if defined(__ANDROID__)
 #include <android/log.h>
 #include <unistd.h>
-#include "sdl_wrappers.h" // for GetAndroidExternalStoragePath(), SDL_main
+#include "legacy_frontends/sdl/sdl_wrappers.h" // for GetAndroidExternalStoragePath(), SDL_main
 
 // Taken from: https://codelab.wordpress.com/2014/11/03/how-to-use-standard-output-streams-for-logging-in-android-apps/
 // Force Android standard output to adb logcat output
@@ -1247,7 +1247,8 @@ int main( int argc, const char *argv[] )
     // before opening a menu or creating an empty recording that cannot finish.
     if( cli.replay_play.empty() && !cli.verifyexit && !cli.check_mods && cli.mod_catalog.empty() &&
         cli.dev_bridge_bind.empty() ) {
-        std::cerr << "HEADLESS requires --replay-play, --jsonverify, --check-mods, --mod-catalog or --dev-bridge\n";
+        std::cerr <<
+        "HEADLESS requires --replay-play, --jsonverify, --check-mods, --mod-catalog or --dev-bridge\n";
         return EXIT_FAILURE;
     }
 #endif

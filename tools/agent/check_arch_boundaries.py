@@ -32,9 +32,9 @@ RENDER3D_ALLOWED_CALLERS = frozenset({
     "src/action.cpp",
     "src/input_context.cpp",
     "src/legacy_frontends/cata_tiles.cpp",
+    "src/legacy_frontends/menus/surroundings_menu.cpp",
+    "src/legacy_frontends/render3d/render3d.cpp",
     "src/legacy_frontends/sdltiles.cpp",
-    "src/render3d.cpp",
-    "src/surroundings_menu.cpp",
 })
 
 LEGACY_FRONTEND_HEADERS = frozenset({
@@ -337,13 +337,17 @@ def check_repository(root: Path, strict_target: bool = False) -> BoundaryReport:
             text = path.read_text(encoding="utf-8", errors="replace")
             _check_modular_file(rel, layer, text, report, strict_target)
 
-    render3d_cpp = src_dir / "render3d.cpp"
-    if render3d_cpp.is_file():
-        count = len(render3d_cpp.read_text(encoding="utf-8", errors="replace").splitlines())
-        if count > RENDER3D_MAX_LINES:
-            report.errors.append(
-                f"src/render3d.cpp: {count} lines exceeds freeze limit {RENDER3D_MAX_LINES}"
-            )
+    for render3d_cpp in (
+        src_dir / "render3d.cpp",
+        src_dir / "legacy_frontends" / "render3d" / "render3d.cpp",
+    ):
+        if render3d_cpp.is_file():
+            count = len(render3d_cpp.read_text(encoding="utf-8", errors="replace").splitlines())
+            if count > RENDER3D_MAX_LINES:
+                rel_r3d = render3d_cpp.relative_to(root).as_posix()
+                report.errors.append(
+                    f"{rel_r3d}: {count} lines exceeds freeze limit {RENDER3D_MAX_LINES}"
+                )
 
     for path in sorted(src_dir.glob("*.cpp")):
         ensure_no_obj_lua(path)

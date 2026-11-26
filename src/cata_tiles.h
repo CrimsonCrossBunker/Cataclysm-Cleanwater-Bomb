@@ -36,9 +36,9 @@
 #include "options.h"
 #include "pimpl.h"
 #include "point.h"
-#include "sdl_geometry.h"
+#include "legacy_frontends/sdl/sdl_geometry.h"
 #include "sct_effect.h"
-#include "sdl_wrappers.h"
+#include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "shockwave.h"
 #include "transient_effect.h"
 #include "transient_visual_layer.h"
@@ -1743,7 +1743,7 @@ class cata_tiles
         // int, angle, bool represents part_mod, veh_dir, and highlight respectively
         // point represents the mount direction
         std::map<tripoint_bub_ms, std::tuple<vpart_id, int, units::angle, bool, point_rel_ms>>
-                vpart_override;
+        vpart_override;
         // int represents spawn count
         std::map<tripoint_bub_ms, std::tuple<mtype_id, int, bool, Creature::Attitude>> monster_override;
 

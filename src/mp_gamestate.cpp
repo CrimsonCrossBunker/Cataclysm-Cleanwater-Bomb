@@ -41,7 +41,7 @@
 #include "uilist.h"
 #include "worldfactory.h"
 #ifdef TILES
-    #include "sdl_wrappers.h"
+    #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 
 // This experimental multiplayer implementation intentionally keeps wire-only

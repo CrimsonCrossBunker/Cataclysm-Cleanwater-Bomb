@@ -19,7 +19,6 @@
 
 #include "avatar.h"
 #include "bionics.h"
-#include "character.h"
 #include "creature.h"
 #include "dialogue.h"
 #include "global_vars.h"
