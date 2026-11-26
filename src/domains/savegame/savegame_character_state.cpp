@@ -372,7 +372,7 @@ void Character::load_player_state( const JsonObject &snapshot )
             }
         }
         for( const char *member : {
-                 "inv", "queued_effect_on_conditions"
+                 "inv"
              } ) {
             if( !data.has_array( member ) ) {
                 data.throw_error_at( member, "Player character state requires an array" );
@@ -460,7 +460,6 @@ void Character::load_player_state( const JsonObject &snapshot )
         read( "lua_character_state", lua_character_state );
         read( "lua_platform_death_mod", lua_platform_death_mod );
         read( "lua_platform_death_handler", lua_platform_death_handler );
-        read( "inactive_eocs", inactive_effect_on_condition_vector );
         read( "effects", *effects );
         read( "damage_over_time_map", damage_over_time_map );
         read( "blocks_left", num_blocks );
@@ -527,13 +526,26 @@ void Character::load_player_state( const JsonObject &snapshot )
             }
         }
         values = std::move( restored_values );
-        queued_effect_on_conditions = queued_eocs();
-        for( JsonObject entry : data.get_array( "queued_effect_on_conditions" ) ) {
-            queued_eoc value;
-            value.time = time_point( entry.get_int( "time" ) );
-            value.eoc = effect_on_condition_id( entry.get_string( "eoc" ) );
-            entry.read( "context", value.context );
-            queued_effect_on_conditions.push( value );
+        queued_effects.clear();
+        if( data.has_array( "queued_effects" ) ) {
+            for( JsonObject entry : data.get_array( "queued_effects" ) ) {
+                delayed_effect value;
+                entry.read( "effect", value.effect );
+                value.due = time_point( entry.get_int( "due" ) );
+                value.duration = time_duration::from_turns<int>( entry.get_int( "duration" ) );
+                queued_effects.push_back( std::move( value ) );
+            }
+        }
+        lua_turn_tasks.clear();
+        if( data.has_array( "lua_turn_tasks" ) ) {
+            for( JsonObject entry : data.get_array( "lua_turn_tasks" ) ) {
+                lua_turn_task value;
+                value.due = time_point( entry.get_int( "due" ) );
+                entry.read( "mod", value.mod );
+                entry.read( "handler", value.handler );
+                entry.read( "data", value.data );
+                lua_turn_tasks.push_back( std::move( value ) );
+            }
         }
         outfit restored_outfit;
         read( "worn", restored_outfit );

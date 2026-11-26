@@ -29,6 +29,7 @@
 #include "itype.h"
 #include "json.h"
 #include "json_loader.h"
+#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_ter_furn_transform.h"
 #include "map.h"
@@ -127,8 +128,9 @@ void reset_test_globals()
 
 } // namespace
 
-TEST_CASE( "plant_lifecycle_eocs", "[plant][eoc]" )
+TEST_CASE( "plant_lifecycle_eocs", "[plant][lua_platform]" )
 {
+    cata::lua_platform::runtime_world_ready( true );
     map &here = get_map();
     avatar &u = get_avatar();
     clear_avatar();
@@ -507,6 +509,7 @@ TEST_CASE( "plant_fertilizer_quality_affects_reduction", "[plant][fertilize]" )
 
 TEST_CASE( "plant_water_eoc_and_event", "[plant][water]" )
 {
+    cata::lua_platform::runtime_world_ready( true );
     map &here = get_map();
     avatar &u = get_avatar();
     clear_avatar();
@@ -527,7 +530,7 @@ TEST_CASE( "plant_water_eoc_and_event", "[plant][water]" )
     REQUIRE( here.has_flag_furn( ter_furn_flag::TFLAG_SEALED, plot ) );
     u.set_moves( 100 );
     const farming_command command = capture_farming_command( u, here, here.get_abs( plot ),
-                                    farming_action::water );
+        farming_action::water );
     REQUIRE( command.seed );
     SECTION( "water the selected seed" ) {
         REQUIRE( execute_farming_command( u, command ) );
@@ -572,7 +575,7 @@ TEST_CASE( "newly_planted_crop_can_be_watered", "[plant][water]" )
     you.i_add( bottle );
     you.set_moves( 100 );
     const farming_command command = capture_farming_command( you, here, here.get_abs( plot ),
-                                    farming_action::water );
+        farming_action::water );
     REQUIRE( execute_farming_command( you, command ) );
     CHECK( iexamine::get_plant_water( *iexamine::get_seed_at( here, plot ) ) > 0 );
     CHECK( you.charges_of( itype_water_clean ) == 0 );
@@ -1070,7 +1073,7 @@ TEST_CASE( "crop_growth_speed_does_not_boost_spell_fertilize", "[plant][world_op
     REQUIRE( seed != nullptr );
     const float growth_multiplier = here.furn( plot )->plant->growth_multiplier;
     const time_duration before_effective = iexamine::get_plant_effective_growth_time( *seed,
-                                           growth_multiplier );
+        growth_multiplier );
 
     const spell sp( spell_test_spell_fertilize_plant );
     spell_effect::fertilize_plant( sp, u, plot );
@@ -1078,12 +1081,12 @@ TEST_CASE( "crop_growth_speed_does_not_boost_spell_fertilize", "[plant][world_op
     seed = iexamine::get_seed_at( here, plot );
     REQUIRE( seed != nullptr );
     const time_duration after_effective = iexamine::get_plant_effective_growth_time( *seed,
-                                          growth_multiplier );
+        growth_multiplier );
 
     // The spell should advance the plant by 25% of its total growth duration,
     // regardless of world speed.
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages =
-                seed->type->seed->get_growth_stages();
+        seed->type->seed->get_growth_stages();
     time_duration total_growth_time = 0_seconds;
     for( const auto &stage : growth_stages ) {
         total_growth_time += stage.second;
@@ -2182,7 +2185,7 @@ TEST_CASE( "wild_harvest_owns_its_worker_and_depletes_the_observed_plant_once",
         cata_mp::set_client_mode( false );
     } );
     const auto command = capture_farming_command( remote, here, here.get_abs( tree ),
-                         farming_action::gather );
+        farming_action::gather );
     REQUIRE( execute_farming_command( remote, command ) );
     REQUIRE( execute_farming_command( host, command ) );
     REQUIRE( remote.activity.actor );
@@ -2258,7 +2261,7 @@ TEST_CASE( "foraging_duration_and_completion_are_authoritative_and_bound_to_the_
     const tripoint_bub_ms bush = host.pos_bub() + tripoint::east;
     here.ter_set( bush, ter_str_id( "t_underbrush" ) );
     const auto choice = capture_farming_command( remote, here, here.get_abs( bush ),
-                        farming_action::forage );
+        farming_action::forage );
     const on_out_of_scope cleanup( [&]() {
         cata_mp::set_client_mode( false );
         host.activity.set_to_null();
@@ -2400,7 +2403,7 @@ TEST_CASE( "special_flower_choices_are_authoritative_and_deplete_only_once",
     const furn_str_id dahlia( "f_dahlia" );
     here.furn_set( flower, dahlia );
     farming_command choice = capture_farming_command( remote, here, here.get_abs( flower ),
-                             farming_action::flower );
+        farming_action::flower );
     const auto yield = [&]( Character & who, const itype_id & type ) {
         int count = 0;
         for( const item *value : who.items_with( [&]( const item & candidate ) {
@@ -2482,7 +2485,7 @@ TEST_CASE( "marloss_flower_commits_before_callbacks_and_keeps_remaining_output",
     const tripoint_bub_ms flower = origin + tripoint::east;
     here.furn_set( flower, furn_str_id( "f_flower_marloss" ) );
     const auto choice = capture_farming_command( remote, here, here.get_abs( flower ),
-                        farming_action::flower );
+        farming_action::flower );
     const auto seeds = [&]() {
         int count = 0;
         for( const item &value : here.i_at( origin ) ) {
@@ -2552,7 +2555,7 @@ TEST_CASE( "special_tree_harvest_uses_native_traits_and_tools_of_the_operator",
         host.set_mutation( trait_id( "THRESH_MYCUS" ) );
         remote.set_mutation( trait_id( "THRESH_MARLOSS" ) );
         const auto choice = capture_farming_command( remote, here, here.get_abs( tree ),
-                            farming_action::marloss );
+            farming_action::marloss );
         REQUIRE( execute_farming_command( remote, choice ) );
         CHECK( here.ter( tree ) == ter_str_id( "t_fungus" ) );
         REQUIRE( here.i_at( remote.pos_bub() ).size() == 1 );
@@ -2566,7 +2569,7 @@ TEST_CASE( "special_tree_harvest_uses_native_traits_and_tools_of_the_operator",
         here.ter_set( tree, ter_str_id( "t_tree_hickory" ) );
         remote.set_skill_level( skill_survival, 3 );
         const auto choice = capture_farming_command( remote, here, here.get_abs( tree ),
-                            farming_action::hickory_roots );
+            farming_action::hickory_roots );
         const auto random_before = rng_get_engine();
         CHECK_FALSE( execute_farming_command( remote, choice ) );
         CHECK( rng_get_engine() == random_before );
@@ -2579,7 +2582,7 @@ TEST_CASE( "special_tree_harvest_uses_native_traits_and_tools_of_the_operator",
         CHECK_FALSE( remote.activity );
         const auto random_after = rng_get_engine();
         const auto repeated = capture_farming_command( remote, here, here.get_abs( tree ),
-                              farming_action::hickory_roots );
+            farming_action::hickory_roots );
         CHECK_FALSE( execute_farming_command( remote, repeated ) );
         CHECK( rng_get_engine() == random_after );
         CHECK( here.i_at( host.pos_bub() ).empty() );

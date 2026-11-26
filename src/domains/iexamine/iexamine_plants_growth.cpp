@@ -51,7 +51,6 @@
 #include "dialogue.h"
 #include "dialogue_helpers.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -562,54 +561,16 @@ bool iexamine::is_plant_overgrown( map &here, const tripoint_bub_ms &p )
 }
 
 void iexamine::run_plant_eocs(
-    const std::vector<effect_on_condition_id> &eocs,
-    Character &alpha,
-    map &here,
-    const tripoint_bub_ms &plant_pos,
-    const item &seed,
-    const std::string &old_stage,
-    const std::string &new_stage,
-    const std::map<std::string, std::string> &string_context,
-    const std::map<std::string, double> &num_context )
+    const std::vector<effect_on_condition_id> &,
+    Character &,
+    map &,
+    const tripoint_bub_ms &,
+    const item &,
+    const std::string &,
+    const std::string &,
+    const std::map<std::string, std::string> &,
+    const std::map<std::string, double> & )
 {
-    if( eocs.empty() ) {
-        return;
-    }
-
-    const character_action_guard lifetime( alpha );
-    const auto context = here.get_context_reference();
-    if( !lifetime || !context ) {
-        return;
-    }
-    const tripoint_abs_ms abs_pos = here.get_abs( plant_pos );
-    dialogue d( get_talker_for( alpha ), nullptr );
-
-    write_var_value( var_type::context, "plant_pos", &d, abs_pos );
-    write_var_value( var_type::context, "plant_pos_x", &d, static_cast<double>( abs_pos.x() ) );
-    write_var_value( var_type::context, "plant_pos_y", &d, static_cast<double>( abs_pos.y() ) );
-    write_var_value( var_type::context, "plant_pos_z", &d, static_cast<double>( abs_pos.z() ) );
-    write_var_value( var_type::context, "seed_id", &d, seed.typeId().str() );
-    write_var_value( var_type::context, "furniture_id", &d, here.furn( plant_pos ).id().str() );
-    write_var_value( var_type::context, "old_stage", &d, old_stage );
-    write_var_value( var_type::context, "new_stage", &d, new_stage );
-    write_var_value( var_type::context, "effective_growth_time", &d,
-                     static_cast<double>( get_plant_effective_growth_turns( seed ) ) );
-    write_var_value( var_type::context, "water", &d,
-                     static_cast<double>( get_plant_water( seed ) ) );
-
-    for( const auto &kv : string_context ) {
-        write_var_value( var_type::context, kv.first, &d, kv.second );
-    }
-    for( const auto &kv : num_context ) {
-        write_var_value( var_type::context, kv.first, &d, kv.second );
-    }
-
-    for( const effect_on_condition_id &eoc : eocs ) {
-        if( !lifetime || !context ) {
-            return;
-        }
-        eoc->activate_activation_only( d, "a plant lifecycle event", "plant event", "plant" );
-    }
 }
 
 void iexamine::run_plant_lifecycle_event(

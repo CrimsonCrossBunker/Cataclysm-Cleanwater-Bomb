@@ -31,24 +31,24 @@ sources:
 - id: json-object-types
   path: data/reference/json/ccb_json_object_types.json
   selector: type
-  source_fingerprint: sha256:45b093b9930b5a222cc3248823477ea7bf27ba69c9a71434fb3d19ba4f8a3e7b
-  entry_count: 193
+  source_fingerprint: sha256:3e6839882ac28837779ed9641527197dc0dfc5073de10b2aa11370b75d9ab484
+  entry_count: 192
 - id: eoc-conditions
   path: data/reference/json/ccb_eoc_conditions.json
   selector: key
-  source_fingerprint: sha256:45b093b9930b5a222cc3248823477ea7bf27ba69c9a71434fb3d19ba4f8a3e7b
+  source_fingerprint: sha256:3e6839882ac28837779ed9641527197dc0dfc5073de10b2aa11370b75d9ab484
   entry_count: 276
 - id: eoc-effects
   path: data/reference/json/ccb_eoc_effects.json
   selector: key
-  source_fingerprint: sha256:45b093b9930b5a222cc3248823477ea7bf27ba69c9a71434fb3d19ba4f8a3e7b
+  source_fingerprint: sha256:3e6839882ac28837779ed9641527197dc0dfc5073de10b2aa11370b75d9ab484
   entry_count: 329
 summary:
-  total: 798
+  total: 797
   implemented_verified: 1
   implemented_unverified: 89
   bounded_implemented_verified: 0
-  bounded_implemented_unverified: 672
+  bounded_implemented_unverified: 671
   primitive_available_unverified: 23
   planned: 3
   private_adapter: 0
@@ -9344,20 +9344,6 @@ entries:
   - src/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
-  verification: source_only
-- inventory: json-object-types
-  selector: effect_on_condition
-  target_kind: platform_domain
-  target: platform.runtime-events-and-functions
-  status: bounded_implemented_unverified
-  legacy_dependency: none
-  evidence:
-  - data/lua/types/ccb_platform_v1.d.lua
-  - data/reference/json/ccb_json_object_types.json
-  - src/lua_platform_runtime.cpp
-  - tests/lua_platform_test.cpp
-  - tools/migrate_lua_first.py
-  - tools/test_migrate_lua_first.py
   verification: source_only
 - inventory: json-object-types
   selector: effect_type

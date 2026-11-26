@@ -249,12 +249,13 @@ sol::table snapshot_definition(
                                  lua, maximum_relation_values, definition.enchantments );
     result["proficiencies"] = detail::make_string_id_page(
                                   lua, maximum_relation_values, definition.proficiencies );
+    const std::vector<effect_on_condition_id> empty_eocs;
     result["activation_eocs"] = detail::make_string_id_page(
-                                    lua, maximum_relation_values, definition.activated_eocs );
+                                    lua, maximum_relation_values, empty_eocs );
     result["processing_eocs"] = detail::make_string_id_page(
-                                    lua, maximum_relation_values, definition.processed_eocs );
+                                    lua, maximum_relation_values, empty_eocs );
     result["deactivation_eocs"] = detail::make_string_id_page(
-                                      lua, maximum_relation_values, definition.deactivated_eocs );
+                                      lua, maximum_relation_values, empty_eocs );
 
     set_optional_id(
         result, "upgraded_bionic",

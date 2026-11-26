@@ -228,7 +228,6 @@ class jmapgen_computer : public jmapgen_piece_with_has_vehicle_collision
         std::vector<computer_option> options;
         std::vector<computer_failure> failures;
         std::vector<std::string> chat_topics;
-        std::vector<effect_on_condition_id> eocs;
         bool target;
         bool dialogue_on_access = false;
         std::string lua_access_mod;
@@ -267,9 +266,7 @@ class jmapgen_computer : public jmapgen_piece_with_has_vehicle_collision
                 }
             }
             if( jsi.has_array( "eocs" ) ) {
-                for( const std::string &eoc : jsi.get_string_array( "eocs" ) ) {
-                    eocs.emplace_back( eoc );
-                }
+                static_cast<void>( jsi.get_array( "eocs" ) );
             }
             if( jsi.has_array( "chat_topics" ) ) {
                 for( const std::string &topic : jsi.get_string_array( "chat_topics" ) ) {
@@ -294,9 +291,6 @@ class jmapgen_computer : public jmapgen_piece_with_has_vehicle_collision
             }
             if( target && dat.mission() ) {
                 cpu->set_mission( dat.mission()->get_id() );
-            }
-            for( const effect_on_condition_id &eoc : eocs ) {
-                cpu->add_eoc( eoc );
             }
             for( const std::string &chat_topic : chat_topics ) {
                 cpu->add_chat_topic( chat_topic );

@@ -18,7 +18,6 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "item.h"
@@ -178,12 +177,12 @@ void damage_type::load( const JsonObject &jo, std::string_view src )
         derived_from = { damage_type_id( ja.get_string( 0 ) ), static_cast<float>( ja.get_float( 1 ) ) };
     }
 
-    for( JsonValue jv : jo.get_array( "onhit_eocs" ) ) {
-        onhit_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, std::string( src ) ) );
+    if( jo.has_member( "onhit_eocs" ) ) {
+        static_cast<void>( jo.get_member( "onhit_eocs" ) );
     }
 
-    for( JsonValue jv : jo.get_array( "ondamage_eocs" ) ) {
-        ondamage_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, std::string( src ) ) );
+    if( jo.has_member( "ondamage_eocs" ) ) {
+        static_cast<void>( jo.get_member( "ondamage_eocs" ) );
     }
 }
 
@@ -427,13 +426,6 @@ void damage_instance::onhit_effects( Creature *source, Creature *target ) const
 
 void damage_type::onhit_effects( Creature *source, Creature *target ) const
 {
-    for( const effect_on_condition_id &eoc : onhit_eocs ) {
-        dialogue d( source == nullptr ? nullptr : get_talker_for( source ),
-                    target == nullptr ? nullptr : get_talker_for( target ) );
-
-        eoc->activate_activation_only( d, "a damage type effect", "damage type effect being activated",
-                                       "damage type" );
-    }
     cata::lua_platform::invoke_damage_type_handler( id.str(), "on_hit", source, target );
 }
 
@@ -480,40 +472,6 @@ void damage_instance::ondamage_effects( Creature *source, Creature *target,
 void damage_type::ondamage_effects( Creature *source, Creature *target, bodypart_str_id bp,
                                     double total_damage, double damage_taken ) const
 {
-    const bool target_was_present = target != nullptr;
-    safe_reference<Creature> target_reference;
-    if( target_was_present ) {
-        target_reference = target->get_safe_reference();
-    }
-    const bool source_was_present = source != nullptr;
-    safe_reference<Creature> source_reference;
-    if( source_was_present ) {
-        source_reference = source->get_safe_reference();
-    }
-    const auto participants_alive = [&]() {
-        return ( !target_was_present || target_reference.get() != nullptr ) &&
-               ( !source_was_present || source_reference.get() != nullptr );
-    };
-    for( const effect_on_condition_id &eoc : ondamage_eocs ) {
-        if( !participants_alive() ) {
-            return;
-        }
-        dialogue d( source == nullptr ? nullptr : get_talker_for( source ),
-                    target == nullptr ? nullptr : get_talker_for( target ) );
-
-        d.set_value( "damage_taken", damage_taken );
-        d.set_value( "total_damage", total_damage );
-        d.set_value( "bp", bp.str() );
-
-        eoc->activate_activation_only( d, "a damage type effect", "damage type effect being activated",
-                                       "damage type" );
-        if( !participants_alive() ) {
-            return;
-        }
-    }
-    if( !participants_alive() ) {
-        return;
-    }
     cata::lua_platform::invoke_damage_type_handler(
         id.str(), "on_damage", source, target, bp.str(), total_damage, damage_taken );
     if( !participants_alive() ) {
@@ -659,7 +617,7 @@ bool damage_instance::handle_proportional( const JsonValue &jval )
         prop_damage.res_mult *= read_proportional_entry( jo, "armor_multiplier" );
         prop_damage.unconditional_res_mult *= read_proportional_entry( jo, "constant_armor_multiplier" );
         prop_damage.unconditional_damage_mult *= read_proportional_entry( jo,
-                "constant_damage_multiplier" );
+            "constant_damage_multiplier" );
         float barrel_mult = read_proportional_entry( jo, "amount" );
         for( barrel_desc &bd : prop_damage.barrels ) {
             bd.amount *= barrel_mult;
@@ -969,7 +927,7 @@ void damage_over_time_data::load( const JsonObject &obj )
 
     if( obj.has_string( "duration" ) ) {
         duration = read_from_json_string<time_duration>( obj.get_member( "duration" ),
-                   time_duration::units );
+            time_duration::units );
     } else {
         duration = time_duration::from_turns( obj.get_int( "duration", 0 ) );
     }

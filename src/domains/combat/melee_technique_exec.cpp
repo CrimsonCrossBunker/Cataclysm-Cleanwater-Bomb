@@ -46,7 +46,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -473,11 +472,6 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
             t.add_effect( effect_stunned, rng( 1_turns, time_duration::from_turns( technique.stun_dur ) ) );
         }
 
-        for( const effect_on_condition_id &eoc : technique.eocs ) {
-            dialogue d( get_talker_for( *this ), get_talker_for( t ) );
-            eoc->activate_activation_only( d, "a technique activation", "technique being activated",
-                                           "technique" );
-        }
         cata::lua_platform::invoke_technique_application_handler(
             technique.id.str(), technique.lua_platform_apply_mod,
             technique.lua_platform_apply_handler, *this, t, i + 1, rep,

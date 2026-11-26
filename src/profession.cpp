@@ -14,7 +14,6 @@
 #include "character.h"
 #include "color.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "game.h"
@@ -338,9 +337,7 @@ void profession::load( const JsonObject &jo, std::string_view )
     }
 
     if( jo.has_member( "effect_on_conditions" ) ) {
-        for( JsonValue jv : jo.get_array( "effect_on_conditions" ) ) {
-            effect_on_conditions.push_back( effect_on_conditions::load_inline_eoc( jv, "" ) );
-        }
+        static_cast<void>( jo.get_member( "effect_on_conditions" ) );
     }
 
     mandatory( jo, was_loaded, "points", _point_cost );
@@ -368,7 +365,7 @@ void profession::load( const JsonObject &jo, std::string_view )
         }
         if( items_obj.has_object( "female" ) ) {
             _starting_items_female = item_group::load_item_group( items_obj.get_member( "female" ),
-                                     "collection", c );
+                "collection", c );
         }
     }
     optional( jo, was_loaded, "no_bonus", no_bonus );
@@ -648,9 +645,9 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
     add_legacy_items( male ? legacy_starting_items_male : legacy_starting_items_female );
 
     std::vector<item> group_both = item_group::items_from( _starting_items,
-                                   advanced_spawn_time() );
+        advanced_spawn_time() );
     std::vector<item> group_gender = item_group::items_from( male ? _starting_items_male :
-                                     _starting_items_female, advanced_spawn_time() );
+        _starting_items_female, advanced_spawn_time() );
     result.insert( result.begin(), std::make_move_iterator( group_both.begin() ),
                    std::make_move_iterator( group_both.end() ) );
     result.insert( result.begin(), std::make_move_iterator( group_gender.begin() ),
@@ -1152,7 +1149,7 @@ void json_item_substitution::load( const JsonObject &jo )
     } else if( jo.has_member( "bonus" ) ) {
         // bonuses mode
         const item_group_id &bonus_items = item_group::load_item_group( jo.get_member( "group" ),
-                                           "collection", "bonus items" );
+            "collection", "bonus items" );
         bonuses.emplace_back( bonus_items, trait_requirements( jo.get_object( "bonus" ) ) );
     }
 }

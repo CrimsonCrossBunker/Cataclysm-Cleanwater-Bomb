@@ -81,7 +81,6 @@ class avatar;
 class cata_path;
 class creature_tracker;
 class current_map;
-class eoc_events;
 class event_bus;
 class faction_manager;
 class field_entry;
@@ -1310,7 +1309,6 @@ class game
         pimpl<kill_tracker> kill_tracker_ptr;
         pimpl<memorial_logger> memorial_logger_ptr; // NOLINT(cata-serialize)
         pimpl<spell_events> spell_events_ptr; // NOLINT(cata-serialize)
-        pimpl<eoc_events> eoc_events_ptr; // NOLINT(cata-serialize)
         pimpl<power_network_manager> power_networks_ptr;
         pimpl<cata_mp::world_session> multiplayer_session_ptr; // NOLINT(cata-serialize)
         pimpl<npc_lifetime_registry> npc_lifetimes_ptr; // NOLINT(cata-serialize)
@@ -1336,8 +1334,7 @@ class game
         point_abs_om get_unique_npc_location( const std::string &id );
         bool unique_npc_exists( const std::string &id );
         void unique_npc_despawn( const std::string &id );
-        std::vector<effect_on_condition_id> inactive_global_effect_on_condition_vector;
-        queued_eocs queued_global_effect_on_conditions;
+        std::vector<lua_turn_task> lua_avatar_turn_tasks;
 
         spell_events &spell_events_subscriber();
         power_network_manager &power_networks();

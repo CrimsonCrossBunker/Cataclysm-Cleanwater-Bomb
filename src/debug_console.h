@@ -393,7 +393,6 @@ class debug_console : public cataimgui::window
         void execute();
 
         void defer_action( debug_menu_index action );
-        void defer_eoc( effect_on_condition_id eoc_id );
         void request_tab_switch( std::string_view tab_id );
 
         // Button label + tooltip read from the action table.
@@ -480,10 +479,7 @@ class debug_console : public cataimgui::window
         struct deferred_action {
             debug_menu_index id;
         };
-        struct deferred_eoc {
-            effect_on_condition_id id;
-        };
-        using deferred_op = std::variant<deferred_action, deferred_eoc>;
+        using deferred_op = std::variant<deferred_action>;
         std::queue<deferred_op> pending;
 
         int disclaimer_idx = -1;

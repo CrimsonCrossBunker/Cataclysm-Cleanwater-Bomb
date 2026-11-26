@@ -51,7 +51,6 @@
 #include "debug_monitor_targets.h"
 #include "dialogue.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "event.h"
 #include "faction.h"
 #include "field.h"
@@ -784,15 +783,6 @@ void debug_console::execute()
                 using T = std::decay_t<decltype( payload )>;
                 if constexpr( std::is_same_v<T, deferred_action> ) {
                     execute_action( payload.id );
-                } else if constexpr( std::is_same_v<T, deferred_eoc> ) {
-                    for( const effect_on_condition &eoc :
-                         effect_on_conditions::get_all() ) {
-                        if( eoc.id == payload.id ) {
-                            dialogue d( get_talker_for( get_avatar() ), nullptr );
-                            eoc.activate( d );
-                            break;
-                        }
-                    }
                 }
             }, op );
             continue;
@@ -872,7 +862,7 @@ void debug_console::execute()
         // TAB still reaches the input_context tab switch.
         const bool imgui_owns_keys = io.WantTextInput || ImGui::IsAnyItemActive() ||
                                      ImGui::IsPopupOpen( nullptr,
-                                             ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel );
+                                         ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel );
         if( imgui_owns_keys ) {
             continue;
         }
@@ -906,14 +896,6 @@ void debug_console::defer_action( debug_menu_index action )
         return;
     }
     pending.emplace( deferred_action{ action } );
-}
-
-void debug_console::defer_eoc( effect_on_condition_id eoc_id )
-{
-    if( pending.size() >= 256 ) {
-        return;
-    }
-    pending.emplace( deferred_eoc{ eoc_id } );
 }
 
 void debug_console::request_tab_switch( std::string_view tab_id )
@@ -1040,23 +1022,23 @@ void debug_console::draw_controls()
         static const char *const flavors[] = {
             translate_marker( "Turn back.  This door was sealed for cause." ),
             translate_marker( "Beyond this threshold lies neither help nor "
-                              "heroism, only the marks thou leavest on a world "
-                              "that was working." ),
+            "heroism, only the marks thou leavest on a world "
+            "that was working." ),
             translate_marker( "Here thy save is mortal.  Here thy hours may "
-                              "rot.  Here be no kindness." ),
+            "rot.  Here be no kindness." ),
             translate_marker( "Pass only if thou hast no further use for this "
-                              "character." ),
+            "character." ),
             translate_marker( "Open this door and the game shall know thee for "
-                              "what thou art." ),
+            "what thou art." ),
             translate_marker( "Press on if thou must, but no bard shall sing "
-                              "of what follows." ),
+            "of what follows." ),
             translate_marker( "Down this hall lie corrupted saves, halted "
-                              "turns, and silences where there should be sound." ),
+            "turns, and silences where there should be sound." ),
             translate_marker( "Few who tread here remember why they came.  "
-                              "Fewer still remember to back up first." ),
+            "Fewer still remember to back up first." ),
         };
         constexpr int n_flavors = static_cast<int>( sizeof( flavors ) /
-                                  sizeof( flavors[0] ) );
+            sizeof( flavors[0] ) );
         if( disclaimer_idx < 0 || disclaimer_idx >= n_flavors ) {
             disclaimer_idx = rng( 0, n_flavors - 1 );
         }
@@ -1074,7 +1056,7 @@ void debug_console::draw_controls()
         // CalcTextSize with the wrap width returns the wrapped block size;
         // using that to position centers the block as a whole.
         const ImVec2 flavor_sz = ImGui::CalcTextSize( flavor.c_str(), nullptr,
-                                 false, wrap_w );
+            false, wrap_w );
         ImGui::SetCursorPosX( ( avail.x - flavor_sz.x ) * 0.5f );
         ImGui::PushTextWrapPos( ImGui::GetCursorPosX() + flavor_sz.x );
         ImGui::TextDisabled( "%s", flavor.c_str() );
@@ -2128,10 +2110,10 @@ void tab_tiles_view::draw_body( debug_console &host )
                              move_cost, light_at );
         js += string_format( R"(,"trap":"%s")",
                              capture_json_escape( tr.id != trap_str_id::NULL_ID() ?
-                                     tr.id.str() : std::string() ) );
+                                 tr.id.str() : std::string() ) );
         js += string_format( R"(,"creature":"%s")",
                              capture_json_escape( creature_here ? creature_here->get_name() :
-                                     std::string() ) );
+                                 std::string() ) );
         auto str_array = [&]( const std::vector<std::string> &v ) {
             std::string s = "[";
             for( size_t i = 0; i < v.size(); i++ ) {
@@ -3103,7 +3085,7 @@ void tab_items_view::draw_body( debug_console &host )
             sources.push_back( {
                 mon_ref.to_string(),
                 string_format( "Mon: %s @ %s", m.get_name(),
-                               m.pos_bub( here ).to_string() )
+                m.pos_bub( here ).to_string() )
             } );
         }
     }
@@ -3612,26 +3594,6 @@ void tab_eoc_view::draw_body( debug_console &host )
     draw_eoc_browser( host );
 }
 
-static const char *eoc_type_name( eoc_type type )
-{
-    switch( type ) {
-        case ACTIVATION:
-            return "activation";
-        case RECURRING:
-            return "recurring";
-        case AVATAR_DEATH:
-            return "avatar_death";
-        case NPC_DEATH:
-            return "npc_death";
-        case PREVENT_DEATH:
-            return "prevent_death";
-        case EVENT:
-            return "event";
-        default:
-            return "?";
-    }
-}
-
 void tab_eoc_view::draw_eval_panel( debug_console &host )
 {
     if( std::optional<debug_console::eval_result_view> rv =
@@ -3765,339 +3727,11 @@ void tab_eoc_view::draw_eval_panel( debug_console &host )
     }
 }
 
-void tab_eoc_view::draw_eoc_browser( debug_console &host )
+void tab_eoc_view::draw_eoc_browser( debug_console & )
 {
     ImGui::SeparatorText( "Browser" );
-    const std::vector<effect_on_condition> &all_eocs = effect_on_conditions::get_all();
-
-    // Filters
-    ImGui::SetNextItemWidth( 200 );
-    ImGui::InputText( "Filter##eocs", &eoc_filter );
-    ImGui::SameLine();
-
-    static const char *const type_names[] = {
-        "all", "activation", "recurring", "avatar_death",
-        "npc_death", "prevent_death", "event"
-    };
-    ImGui::SetNextItemWidth( 120 );
-    const char *cur_type = eoc_type_filter < 0 ? "all" : type_names[eoc_type_filter + 1];
-    if( ImGui::BeginCombo( "Type##eoc", cur_type ) ) {
-        if( ImGui::Selectable( "all", eoc_type_filter < 0 ) ) {
-            eoc_type_filter = -1;
-        }
-        for( int i = 0; i < static_cast<int>( NUM_EOC_TYPES ); i++ ) {
-            if( ImGui::Selectable( type_names[i + 1], eoc_type_filter == i ) ) {
-                eoc_type_filter = i;
-            }
-        }
-        ImGui::EndCombo();
-    }
-    // Merge global (game) + character-scoped queued/inactive EOC IDs.
-    // Without merge, player-bound recurring EOCs misreport as "loaded".
-    std::unordered_set<std::string> queued_ids;
-    std::unordered_map<std::string, time_point> queued_times;
-    auto collect_queued = [&]( const queued_eocs & q ) {
-        for( const queued_eoc &qe : q.list ) {
-            queued_ids.insert( qe.eoc.str() );
-            queued_times[qe.eoc.str()] = qe.time;
-        }
-    };
-    std::unordered_set<std::string> inactive_ids;
-    auto collect_inactive = [&]( const std::vector<effect_on_condition_id> &v ) {
-        for( const effect_on_condition_id &eid : v ) {
-            inactive_ids.insert( eid.str() );
-        }
-    };
-    collect_queued( g->queued_global_effect_on_conditions );
-    collect_inactive( g->inactive_global_effect_on_condition_vector );
-    collect_queued( get_avatar().queued_effect_on_conditions );
-    collect_inactive( get_avatar().inactive_effect_on_condition_vector );
-
-    auto status_rank = [&]( const std::string & id ) -> int {
-        if( queued_ids.count( id ) )
-        {
-            return 0;
-        }
-        if( inactive_ids.count( id ) )
-        {
-            return 2;
-        }
-        return 1;
-    };
-
-    std::vector<int> filtered;
-    filtered.reserve( all_eocs.size() );
-    for( int i = 0; i < static_cast<int>( all_eocs.size() ); i++ ) {
-        const effect_on_condition &eoc = all_eocs[i];
-        if( eoc_type_filter >= 0 &&
-            static_cast<int>( eoc.type ) != eoc_type_filter ) {
-            continue;
-        }
-        if( !eoc_filter.empty() &&
-            eoc.id.str().find( eoc_filter ) == std::string::npos ) {
-            continue;
-        }
-        filtered.push_back( i );
-    }
-
-    ImGui::SameLine();
-    ImGui::TextDisabled( "%d / %d", static_cast<int>( filtered.size() ),
-                         static_cast<int>( all_eocs.size() ) );
-
-    // Reserve a fixed strip for the per-EOC details panel so the table fills
-    // the remaining height. ~9 lines + spacing covers the field list below.
-    const float details_h = ImGui::GetFrameHeightWithSpacing() * 9.0f;
-    const float avail_y = ImGui::GetContentRegionAvail().y;
-    const float table_h = avail_y - details_h - ImGui::GetStyle().ItemSpacing.y;
-
-    auto add_eoc_monitor = [&host]( const std::string & id_copy ) {
-        const std::string label = "eoc:" + id_copy;
-        debug_capture &cap = debug_capture::instance();
-        cap.add_monitor( label, snap::eoc_state( effect_on_condition_id( id_copy ) ),
-                         monitor_mode::on_change );
-        cap.push_debug_log( debugmode::DF_MONITOR,
-                            "added monitor " + label );
-        // EOC monitors need fire trace capture; mute raw EOC feed as redundant.
-        cap.settings().eoc_trace_capture = true;
-        host.set_eoc_trace_visible( false );
-    };
-
-    if( ImGui::BeginTable( "eocs", 7,
-                           ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg |
-                           ImGuiTableFlags_Borders | ImGuiTableFlags_SizingFixedFit |
-                           ImGuiTableFlags_NoSavedSettings |
-                           ImGuiTableFlags_Sortable | ImGuiTableFlags_SortMulti,
-                           ImVec2( 0.0f, fit_table_height(
-                                       static_cast<int>( filtered.size() ),
-                                       std::max( table_h, 120.0f ) ) ) ) ) {
-        const uint64_t key = lk_str( lk_str( lk_mix( 0u, filtered.size() ),
-                                             eoc_filter ),
-                                     std::to_string( eoc_type_filter ) );
-        const std::vector<colspec<int>> specs = {
-            { "ID", colw::stretch, {}, 0.0f, 1.0f, 0.0f, ImGuiTableColumnFlags_DefaultSort },
-            {
-                "Type", colw::fit, [&]( const int &i )
-                {
-                    return std::string( eoc_type_name( all_eocs[i].type ) );
-                }
-            },
-            { "Src mod", colw::fit, [&]( const int &i ) { return all_eocs[i].src.empty() ? std::string() : all_eocs[i].src.front().second.str(); }, 0.0f, 1.0f, 0.25f },
-            {
-                "Status", colw::fit, [&]( const int &i )
-                {
-                    const std::string &id = all_eocs[i].id.str();
-                    return queued_ids.count( id ) ? std::string( "queued" ) : inactive_ids.count(
-                        id ) ? std::string( "inactive" ) : std::string( "loaded" );
-                }
-            },
-            {
-                "Next fire", colw::fit, [&]( const int &i )
-                {
-                    const auto it = queued_times.find( all_eocs[i].id.str() );
-                    return it != queued_times.end() ? to_string( it->second - calendar::turn ) : std::string();
-                }
-            },
-            { "Run", colw::widget, {}, 50.0f, 1.0f, 0.0f, ImGuiTableColumnFlags_NoSort },
-            { "Mon", colw::widget, {}, 50.0f, 1.0f, 0.0f, ImGuiTableColumnFlags_NoSort },
-        };
-        setup_columns<int>( "eocs", key, specs, filtered, true );
-        ImGui::TableSetupScrollFreeze( 0, 1 );
-        ImGui::TableHeadersRow();
-
-        if( ImGuiTableSortSpecs *sort_specs = ImGui::TableGetSortSpecs() ) {
-            if( sort_specs->SpecsCount > 0 ) {
-                std::sort( filtered.begin(), filtered.end(),
-                [&]( int a, int b ) {
-                    for( int i = 0; i < sort_specs->SpecsCount; i++ ) {
-                        const ImGuiTableColumnSortSpecs &s = sort_specs->Specs[i];
-                        const effect_on_condition &ea = all_eocs[a];
-                        const effect_on_condition &eb = all_eocs[b];
-                        int cmp = 0;
-                        switch( s.ColumnIndex ) {
-                            case 0:
-                                cmp = ea.id.str().compare( eb.id.str() );
-                                break;
-                            case 1:
-                                cmp = static_cast<int>( ea.type ) - static_cast<int>( eb.type );
-                                break;
-                            case 2: {
-                                const std::string sa = ea.src.empty() ? "" :
-                                                       ea.src.front().second.str();
-                                const std::string sb = eb.src.empty() ? "" :
-                                                       eb.src.front().second.str();
-                                cmp = sa.compare( sb );
-                                break;
-                            }
-                            case 3:
-                                cmp = status_rank( ea.id.str() ) -
-                                      status_rank( eb.id.str() );
-                                break;
-                            case 4: {
-                                const auto ita = queued_times.find( ea.id.str() );
-                                const auto itb = queued_times.find( eb.id.str() );
-                                const bool ha = ita != queued_times.end();
-                                const bool hb = itb != queued_times.end();
-                                if( ha != hb ) {
-                                    cmp = ha ? -1 : 1;
-                                } else if( ha ) {
-                                    cmp = ita->second < itb->second ? -1
-                                          : itb->second < ita->second ? 1 : 0;
-                                }
-                                break;
-                            }
-                            default:
-                                break;
-                        }
-                        if( cmp != 0 ) {
-                            return s.SortDirection == ImGuiSortDirection_Ascending
-                                   ? cmp < 0 : cmp > 0;
-                        }
-                    }
-                    return a < b;
-                } );
-            }
-        }
-
-        ImGuiListClipper clipper;
-        clipper.Begin( static_cast<int>( filtered.size() ) );
-        while( clipper.Step() ) {
-            grow_columns<int>( "eocs", specs, filtered, clipper.DisplayStart, clipper.DisplayEnd, true );
-            for( int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++ ) {
-                const effect_on_condition &eoc = all_eocs[filtered[row]];
-                const std::string &id_str = eoc.id.str();
-
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                const bool is_selected = eoc_selected_id == id_str;
-                if( ImGui::Selectable( id_str.c_str(), is_selected,
-                                       ImGuiSelectableFlags_SpanAllColumns |
-                                       ImGuiSelectableFlags_AllowOverlap ) ) {
-                    eoc_selected_id = id_str;
-                }
-                if( ImGui::BeginPopupContextItem( ( "eoc_ctx_" + id_str ).c_str() ) ) {
-                    if( ImGui::MenuItem( "Copy id" ) ) {
-                        ImGui::SetClipboardText( id_str.c_str() );
-                    }
-                    ImGui::EndPopup();
-                }
-
-                ImGui::TableNextColumn();
-                ImGui::TextUnformatted( eoc_type_name( eoc.type ) );
-
-                ImGui::TableNextColumn();
-                if( !eoc.src.empty() ) {
-                    ImGui::TextUnformatted( eoc.src.front().second.str().c_str() );
-                }
-
-                ImGui::TableNextColumn();
-                if( queued_ids.count( id_str ) ) {
-                    ImGui::TextColored( ImVec4( 0.4f, 1.0f, 0.4f, 1.0f ), "queued" );
-                } else if( inactive_ids.count( id_str ) ) {
-                    ImGui::TextColored( ImVec4( 0.6f, 0.6f, 0.6f, 1.0f ), "inactive" );
-                } else {
-                    ImGui::TextUnformatted( "loaded" );
-                }
-
-                ImGui::TableNextColumn();
-                auto it = queued_times.find( id_str );
-                if( it != queued_times.end() ) {
-                    time_duration remaining = it->second - calendar::turn;
-                    ImGui::TextUnformatted( to_string( remaining ).c_str() );
-                }
-
-                ImGui::TableNextColumn();
-                ImGui::PushID( filtered[row] );
-                if( ImGui::SmallButton( ">" ) ) {
-                    host.defer_eoc( effect_on_condition_id( id_str ) );
-                }
-                if( ImGui::IsItemHovered() ) {
-                    ImGui::SetTooltip( "%s",
-                                       "Trigger this EOC immediately with the avatar as alpha talker" );
-                }
-                ImGui::PopID();
-
-                ImGui::TableNextColumn();
-                ImGui::PushID( filtered[row] + 100000 );
-                const bool mon_clicked = ImGui::SmallButton( "+M" );
-                if( ImGui::IsItemHovered() ) {
-                    ImGui::SetTooltip( "%s",
-                                       "Monitor this EOC (Trace > Monitors)" );
-                }
-                if( mon_clicked ) {
-                    add_eoc_monitor( id_str );
-                }
-                ImGui::PopID();
-            }
-        }
-        ImGui::EndTable();
-    }
-
-    ImGui::SeparatorText( eoc_selected_id.empty()
-                          ? "Select an EOC to inspect"
-                          : eoc_selected_id.c_str() );
-    if( !eoc_selected_id.empty() ) {
-        const effect_on_condition *sel = nullptr;
-        for( const effect_on_condition &eoc : all_eocs ) {
-            if( eoc.id.str() == eoc_selected_id ) {
-                sel = &eoc;
-                break;
-            }
-        }
-        if( !sel ) {
-            ImGui::TextDisabled( "%s", "(no longer loaded)" );
-        } else {
-            kv_panel( "eoc_details", [&]() {
-                kv_row( "type", eoc_type_name( sel->type ) );
-                kv_row( "global", sel->global ? "true" : "false" );
-                kv_row( "run_for_npcs", sel->run_for_npcs ? "true" : "false" );
-                kv_row( "has_condition", sel->has_condition ? "true" : "false" );
-                kv_row( "has_deactivate_condition",
-                        sel->has_deactivate_condition ? "true" : "false" );
-                kv_row( "has_false_effect",
-                        sel->has_false_effect ? "true" : "false" );
-                if( sel->type == eoc_type::EVENT ) {
-                    kv_row( "required_event",
-                            io::enum_to_string<event_type>( sel->required_event ) );
-                }
-                std::string src_chain;
-                for( const auto &pr : sel->src ) {
-                    if( !src_chain.empty() ) {
-                        src_chain += " -> ";
-                    }
-                    src_chain += pr.second.str();
-                }
-                kv_row( "src", src_chain );
-                auto it = queued_times.find( eoc_selected_id );
-                if( it != queued_times.end() ) {
-                    kv_row( "next fire",
-                            to_string( it->second - calendar::turn ) );
-                }
-            } );
-
-            if( ImGui::Button( "Trigger now##eoc_det" ) ) {
-                host.defer_eoc( effect_on_condition_id( eoc_selected_id ) );
-            }
-            if( ImGui::IsItemHovered() ) {
-                ImGui::SetTooltip( "%s",
-                                   "Trigger this EOC immediately with the avatar as alpha talker" );
-            }
-            ImGui::SameLine();
-            if( ImGui::Button( "+Monitor##eoc_det" ) ) {
-                add_eoc_monitor( eoc_selected_id );
-            }
-            if( ImGui::IsItemHovered() ) {
-                ImGui::SetTooltip( "%s",
-                                   "Monitor this EOC and mute the raw feed" );
-            }
-            ImGui::SameLine();
-            if( ImGui::Button( "Copy id##eoc_det" ) ) {
-                ImGui::SetClipboardText( eoc_selected_id.c_str() );
-            }
-            if( ImGui::IsItemHovered() ) {
-                ImGui::SetTooltip( "%s", "Copy the EOC id to the clipboard" );
-            }
-        }
-    }
+    ImGui::TextDisabled( "%s",
+                         "C++ EOC runtime has been retired; use the Lua tab for Lua Platform v1 scripts and turn tasks." );
 }
 
 
@@ -4346,7 +3980,7 @@ static void draw_var_table( const char *table_id,
                 "As Duration", colw::fit, []( const var_row & r )
                 {
                     return r->second.is_dbl() ? to_string( time_duration::from_turns( r->second.dbl() ) ) :
-                    std::string();
+                                    std::string();
                 }, 0.0f, 1.0f, 0.0f, ImGuiTableColumnFlags_NoSort
             },
             {
@@ -4628,7 +4262,7 @@ void tab_data_view::draw_game_state_panel()
             creature_counts[critter.get_name()]++;
         }
         std::vector<std::pair<std::string, int>> sorted_creatures( creature_counts.begin(),
-                                              creature_counts.end() );
+                creature_counts.end() );
         std::sort( sorted_creatures.begin(), sorted_creatures.end(),
         []( const std::pair<std::string, int> &a, const std::pair<std::string, int> &b ) {
             return a.second > b.second;
@@ -4756,7 +4390,7 @@ void tab_data_view::draw_var_browser( debug_console &/*host*/ )
                     const global_variables::impl_t &m = p->get_values();
                     auto it = m.find( k );
                     return it == m.end() ? std::string( "<gone>" )
-                    : it->second.to_string( true );
+                                  : it->second.to_string( true );
                 };
                 var_table_writer npc_writer{
                     [npc_cid]( const std::string & k, const diag_value & v )
@@ -4976,9 +4610,9 @@ void tab_data_view::draw_item_wakeups_table()
 
     auto hint_text = []( const item_locator_hint & h ) -> std::string {
         switch( h.where )
-        {
-            case item_locator_hint::place::map:
-                if( const auto *p = std::get_if<tripoint_abs_ms>( &h.location ) ) {
+    {
+        case item_locator_hint::place::map:
+            if( const auto *p = std::get_if<tripoint_abs_ms>( &h.location ) ) {
                     return string_format( "map@%s", p->to_string() );
                 }
                 return "map@?";
@@ -5324,7 +4958,7 @@ void tab_data_view::draw_faction_browser()
             ImGui::InputInt( "Trust##fac_edit", &faction_browser.edit_trusts );
             if( ImGui::Button( "Save##fac_edit" ) ) {
                 if( faction *f = g->faction_manager_ptr->get( faction_browser.edit_fid,
-                                 false ) ) {
+                    false ) ) {
                     f->likes_u = faction_browser.edit_likes;
                     f->respects_u = faction_browser.edit_respects;
                     f->trusts_u = faction_browser.edit_trusts;

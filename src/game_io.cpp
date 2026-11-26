@@ -48,7 +48,6 @@
 #include "debug.h"
 #include "dependency_tree.h"
 #include "diary.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -149,7 +148,7 @@ static std::vector<cata::lua_platform::mod_source> lua_platform_sources(
         std::multimap<mod_id, cata_path> entries;
         for( const cata_path &folder : get_directories( root, false ) ) {
             const mod_id companion = canonical_mod_id( mod_id( folder.get_unrelative_path()
-                                     .filename().string() ) );
+                .filename().string() ) );
             const cata_path entry = folder / "main.lua";
             if( companion.is_valid() &&
                 std::find( mods.begin(), mods.end(), companion ) != mods.end() &&
@@ -177,7 +176,8 @@ static bool prepare_lua_platform_mods( const std::vector<mod_id> &mods, std::str
             selected_ids.insert( id.str() );
         }
     }
-    const bool ok = cata::lua_platform::prepare_mods( lua_platform_sources( mods ), error, selected_ids );
+    const bool ok = cata::lua_platform::prepare_mods( lua_platform_sources( mods ), error,
+        selected_ids );
     cata::lua_platform::flush_bytecode_cache();
     return ok;
 }
@@ -494,7 +494,7 @@ bool game::load( const save_t &name )
                     if( world_generator->active_world->has_compression_enabled() ) {
                         std::optional<zzip> z = zzip::load( ( save_file_path + zzip_suffix ).get_unrelative_path() );
                         abort = !z.has_value() ||
-                        !read_from_zzip_optional( z.value(), save_file_path.get_unrelative_path().filename(),
+                                  !read_from_zzip_optional( z.value(), save_file_path.get_unrelative_path().filename(),
                         [this]( std::string_view sv ) {
                             unserialize( std::string{ sv } );
                         } );
@@ -583,7 +583,7 @@ bool game::load( const save_t &name )
                         // The vehicle stores the IDs of the boarded players, so update it, too.
                         if( u.in_vehicle ) {
                             if( const std::optional<vpart_reference> vp = here.veh_at(
-                                        u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+                                    u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
                                 vp->part().passenger_id = u.getID();
                             }
                         }
@@ -627,7 +627,7 @@ bool game::load( const save_t &name )
                         }
                     }
 
-                    effect_on_conditions::load_existing_character( u );
+                    u.init_existing_character();
                     // recalculate light level for correctly resuming crafting and disassembly
                     here.build_map_cache( here.get_abs_sub().z() );
 
@@ -1106,7 +1106,7 @@ void game::write_memorial_file( std::string sLastWords )
 {
     const std::string &memorial_dir = PATH_INFO::memorialdir();
     const std::string &memorial_active_world_dir = memorial_dir +
-            world_generator->active_world->world_name + "/";
+        world_generator->active_world->world_name + "/";
 
     //Check if both dirs exist. Nested assure_dir_exist fails if the first dir of the nested dir does not exist.
     if( !assure_dir_exist( memorial_dir ) ) {
@@ -1117,7 +1117,7 @@ void game::write_memorial_file( std::string sLastWords )
 
     if( !assure_dir_exist( memorial_active_world_dir ) ) {
         dbg( D_ERROR ) <<
-                       "game:write_memorial_file: Unable to make active world directory in memorial directory.";
+        "game:write_memorial_file: Unable to make active world directory in memorial directory.";
         debugmsg( "Could not make '%s' directory", memorial_active_world_dir );
         return;
     }
@@ -1211,7 +1211,7 @@ void game::quicksave( bool automatic )
         return;
     }
     const bool finishing_dimension_rollback = !automatic &&
-            save_snapshot::dimension_rollback_exists( world_generator->active_world->folder_path() );
+        save_snapshot::dimension_rollback_exists( world_generator->active_world->folder_path() );
     //Don't autosave if the player hasn't done anything since the last autosave/quicksave,
     if( !moves_since_last_save && !dimension_checkpoint_pending &&
         !world_generator->active_world->world_saves.empty() && !finishing_dimension_rollback ) {

@@ -37,7 +37,7 @@ entries:
       - Confirm the CCB loader and registered type before copying upstream JSON.
   - id: eoc
     keywords: [EOC, effect_on_condition, condition, effect, talker, 条件, 效果]
-    paths: [data/json/, data/mods/, src/condition.cpp, src/effect_on_condition.cpp]
+    paths: [data/json/, data/mods/, src/condition.cpp, src/domains/dialogue/dialogue_effect_parse.cpp]
     project_ids: [core-data, bundled-mods]
     documentation_ids: [eoc.overview, reference.eoc-conditions, reference.eoc-effects]
     source_symbols: [effect_on_condition]

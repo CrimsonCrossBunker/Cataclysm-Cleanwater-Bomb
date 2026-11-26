@@ -16,7 +16,6 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
@@ -465,16 +464,11 @@ bool addiction::run_effect( Character &u )
         return *lua_result;
     }
     bool ret = false;
-    if( !type->get_effect().is_null() ) {
-        dialogue d( get_talker_for( u ), nullptr );
-        ret = type->get_effect()->activate( d );
+    auto iter = builtin_map.find( type->get_builtin() );
+    if( iter != builtin_map.end() ) {
+        ret = iter->second.operator()( u, *this );
     } else {
-        auto iter = builtin_map.find( type->get_builtin() );
-        if( iter != builtin_map.end() ) {
-            ret = iter->second.operator()( u, *this );
-        } else {
-            debugmsg( "invalid builtin \"%s\" for addiction_type \"%s\"", type->get_builtin(), type.c_str() );
-        }
+        debugmsg( "invalid builtin \"%s\" for addiction_type \"%s\"", type->get_builtin(), type.c_str() );
     }
     return ret;
 }
@@ -497,9 +491,9 @@ void add_type::check_add_types()
         if( add._lua_policy ) {
             continue;
         }
-        if( add._effect.is_null() == add._builtin.empty() ) {
-            debugmsg( "addiction_type \"%s\" defines %s effect_on_condition %s builtin.  Addictions must define either field, but not both.",
-                      add.id.c_str(), add._builtin.empty() ? "neither" : "both", add._builtin.empty() ? "or" : "and" );
+        if( add._builtin.empty() ) {
+            debugmsg( "addiction_type \"%s\" must define a builtin or Lua addiction handler.",
+                      add.id.c_str() );
         }
         if( !add._builtin.empty() && builtin_map.find( add._builtin ) == builtin_map.end() ) {
             debugmsg( "invalid builtin \"%s\" for addiction_type \"%s\"", add._builtin, add.id.c_str() );

@@ -47,7 +47,6 @@
 #include "debug.h"
 #include "disassembly.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enum_traits.h"
 #include "enums.h"
 #include "faction.h"
@@ -517,15 +516,6 @@ bool Character::advance_craft_completion( item &craft,
     // Positive morale bonuses only happen on completion, to avoid the player repeatedly re-crafting to spam morale
     making.apply_positive_morale_mods( *this );
 
-    for( const effect_on_condition_id &eoc : making.result_eocs ) {
-        dialogue d( get_talker_for( *this ), nullptr );
-        for( int i = 0; i < batch_size; i++ ) {
-            eoc->activate_activation_only( d, "a recipe", "crafting", "recipe" );
-            if( !actor_lifetime || !craft_lifetime ) {
-                return false;
-            }
-        }
-    }
     cata::lua_platform::invoke_recipe_completion_handler(
         making.ident().str(), making.lua_platform_mod,
         making.lua_platform_result_handler, *this, batch_size );

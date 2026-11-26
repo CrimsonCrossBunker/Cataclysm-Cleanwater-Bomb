@@ -163,8 +163,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
         }
     }
 
-    // Add eocs
-    effect_on_conditions::load_new_character( *this );
+    init_new_character();
 }
 
 void npc::catchup_skills()

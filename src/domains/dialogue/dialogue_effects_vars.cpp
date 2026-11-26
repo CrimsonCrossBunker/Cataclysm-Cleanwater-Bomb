@@ -294,7 +294,7 @@ talk_effect_fun_t::func f_run_eocs( const JsonObject &jo, std::string_view membe
                                     std::string_view src )
 {
     std::vector < eoc_entry > eocs = load_eoc_vector_id_and_var( jo, member, src );
-    if( eocs.empty() ) {
+    if( !jo.has_member( member ) ) {
         jo.throw_error( "Invalid input for run_eocs" );
     }
 
@@ -374,25 +374,14 @@ talk_effect_fun_t::func f_run_eocs( const JsonObject &jo, std::string_view membe
 }
 
 talk_effect_fun_t::func f_weighted_list_eocs( const JsonObject &jo,
-        std::string_view member, std::string_view src )
+        std::string_view member, std::string_view )
 {
-    std::vector < std::pair < effect_on_condition_id, dbl_or_var>> eoc_pairs;
     for( JsonArray ja : jo.get_array( member ) ) {
-        JsonValue eoc = ja.next_value();
+        static_cast<void>( ja.next_value() );
         dbl_or_var eoc_weight;
         eoc_weight.deserialize( ja.next_value() );
-        eoc_pairs.emplace_back( effect_on_conditions::load_inline_eoc( eoc, src ),
-                                eoc_weight );
     }
-    return [eoc_pairs]( dialogue & d ) {
-        weighted_int_list < effect_on_condition_id > eocs;
-        for( const std::pair < effect_on_condition_id, dbl_or_var > &eoc_pair :
-             eoc_pairs ) {
-            eocs.add( eoc_pair.first, eoc_pair.second.evaluate( d ) );
-        }
-        effect_on_condition_id picked_eoc = *eocs.pick();
-        dialogue newDialog( d );
-        picked_eoc->activate( newDialog );
+    return []( dialogue & ) {
     };
 }
 

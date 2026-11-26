@@ -1581,16 +1581,10 @@ double time_until_eval( const_dialogue const & d, char /* scope */,
 double time_until_eoc_eval( const_dialogue const & d, char /* scope */,
                             std::vector<diag_value> const & params, diag_kwargs const & kwargs )
 {
-    diag_value unit_val = kwargs.kwarg_or( "unit" );
-
-    effect_on_condition_id eoc_id( params[0].str( d ) );
-    const std::list<queued_eoc> &list = g->queued_global_effect_on_conditions.list;
-    std::list<queued_eoc>::const_iterator it = std::find_if( list.cbegin(),
-    list.cend(), [&eoc_id]( queued_eoc const & eoc ) {
-        return eoc.eoc == eoc_id;
-    } );
-
-    return it != list.end() ? _time_in_unit( to_turn<double>( it->time ), unit_val.str( d ) ) : -1;
+    static_cast<void>( d );
+    static_cast<void>( params );
+    static_cast<void>( kwargs );
+    return -1;
 }
 
 double item_rot_eval( const_dialogue const & d, char scope,

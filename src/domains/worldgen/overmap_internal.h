@@ -46,7 +46,6 @@
 #include "cuboid_rectangle.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "filesystem.h"
 #include "flood_fill.h"
 #include "game.h"

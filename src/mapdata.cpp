@@ -23,7 +23,6 @@
 #include "character.h"
 #include "color.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "enum_conversions.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
@@ -497,7 +496,7 @@ void map_common_bash_info::load( const JsonObject &jo, const bool was_loaded,
 
     if( jo.has_member( "items" ) ) {
         drop_group = item_group::load_item_group( jo.get_member( "items" ), "collection",
-                     "map_bash_info for " + context );
+            "map_bash_info for " + context );
     } else if( !was_loaded ) {
         drop_group = Item_spawn_data_EMPTY_GROUP;
     }
@@ -564,7 +563,7 @@ void map_common_deconstruct_info::load( const JsonObject &jo, const bool was_loa
     optional( jo, was_loaded, "deconstruct_above", deconstruct_above, false );
     if( jo.has_member( "items" ) ) {
         drop_group = item_group::load_item_group( jo.get_member( "items" ), "collection",
-                     "map_deconstruct_info for " + context );
+            "map_deconstruct_info for " + context );
     } else if( !was_loaded ) {
         drop_group = Item_spawn_data_EMPTY_GROUP;
     }
@@ -666,20 +665,14 @@ bool plant_data::load( const JsonObject &jsobj, std::string_view member,
     optional( j, false, "max_water_storage", max_water_storage, 0 );
     optional( j, false, "water_consumption_multiplier", water_consumption_multiplier, 1.0f );
 
-    auto load_eocs = [&]( const char *key, std::vector<effect_on_condition_id> &out ) {
-        if( j.has_array( key ) ) {
-            for( JsonValue jv : j.get_array( key ) ) {
-                out.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-            }
+    for( const char *key : {
+             "eoc_on_plant", "eoc_on_grow", "eoc_on_mature", "eoc_on_overgrow",
+             "eoc_on_harvest", "eoc_on_fertilize", "eoc_on_water"
+         } ) {
+        if( j.has_member( key ) ) {
+            static_cast<void>( j.get_member( key ) );
         }
-    };
-    load_eocs( "eoc_on_plant", eoc_on_plant );
-    load_eocs( "eoc_on_grow", eoc_on_grow );
-    load_eocs( "eoc_on_mature", eoc_on_mature );
-    load_eocs( "eoc_on_overgrow", eoc_on_overgrow );
-    load_eocs( "eoc_on_harvest", eoc_on_harvest );
-    load_eocs( "eoc_on_fertilize", eoc_on_fertilize );
-    load_eocs( "eoc_on_water", eoc_on_water );
+    }
 
     return true;
 }
@@ -1372,7 +1365,7 @@ void map_data_common_t::load( const JsonObject &jo, const std::string &src )
             auto season_strings = harvest_jo.get_tags( "seasons" );
             std::set<season_type> seasons;
             std::transform( season_strings.begin(), season_strings.end(), std::inserter( seasons,
-                            seasons.begin() ), io::string_to_enum<season_type> );
+                    seasons.begin() ), io::string_to_enum<season_type> );
 
             harvest_id hl;
             harvest_jo.read( "id", hl );

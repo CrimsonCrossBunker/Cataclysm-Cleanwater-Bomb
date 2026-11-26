@@ -20,7 +20,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "explosion.h"
@@ -226,16 +225,6 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
             Creature *const impact_target = get_creature_tracker().creature_at( p );
             cata::lua_platform::invoke_ammo_effect_handler(
                 ae.id.str(), source, impact_target, p, dealt_damage );
-
-            //run EoCs
-            for( const effect_on_condition_id &eoc : ae.eoc ) {
-                dialogue d( get_talker_for( *source ), impact_target == nullptr ?
-                            nullptr : get_talker_for( impact_target ) );
-                write_var_value( var_type::context, "proj_damage", &d, dealt_damage );
-                const tripoint_abs_ms target_location = here.get_abs( p );
-                write_var_value( var_type::context, "targeted_location", &d, target_location );
-                eoc->activate( d );
-            }
 
             //cast ammo effect spells
             for( const fake_spell &f_spell : ae.spell_data ) {

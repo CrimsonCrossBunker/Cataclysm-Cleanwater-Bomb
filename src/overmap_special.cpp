@@ -24,7 +24,6 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enum_conversions.h"
 #include "generic_factory.h"
 #include "lua_platform_content.h"
@@ -65,7 +64,7 @@ cata::lua_platform::detail::overmap_special_migration_registry()
 }
 
 std::vector<std::pair<std::string, std::string>>
-        cata::lua_platform::detail::overmap_special_migration_snapshot()
+cata::lua_platform::detail::overmap_special_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
     result.reserve( migrations.size() );
@@ -110,7 +109,7 @@ void overmap_specials::check_consistency()
 {
     const size_t max_count = ( OMAPX / OMSPEC_FREQ ) * ( OMAPY / OMSPEC_FREQ );
     const size_t actual_count = std::accumulate( specials.get_all().begin(), specials.get_all().end(),
-                                static_cast< size_t >( 0 ),
+        static_cast< size_t >( 0 ),
     []( size_t sum, const overmap_special & elem ) {
         size_t min_occur = static_cast<size_t>( std::max( elem.get_constraints().occurrences.min, 0 ) );
         const bool unique = elem.has_flag( "OVERMAP_UNIQUE" ) || elem.has_flag( "GLOBALLY_UNIQUE" );
@@ -308,10 +307,6 @@ special_placement_result overmap_special::place(
     overmap &om, const tripoint_om_omt &origin, om_direction::type dir,
     const city &cit, bool must_be_unexplored ) const
 {
-    if( has_eoc() ) {
-        dialogue d( get_talker_for( get_avatar() ), nullptr );
-        get_eoc()->apply_true_effects( d );
-    }
     const tripoint_abs_omt absolute_position =
         tripoint_abs_omt{ om.global_base_point(), origin.z() } +
         point_rel_omt{ origin.x(), origin.y() };
@@ -341,10 +336,8 @@ void overmap_special::load( const JsonObject &jo, const std::string_view src )
 
     optional( jo, was_loaded, "subtype", subtype_, overmap_special_subtype::fixed );
     optional( jo, was_loaded, "locations", default_locations_ );
-    // FIXME: eoc reader for generic factory
     if( jo.has_member( "eoc" ) ) {
-        eoc = effect_on_conditions::load_inline_eoc( jo.get_member( "eoc" ), src );
-        has_eoc_ = true;
+        static_cast<void>( jo.get_member( "eoc" ) );
     }
     switch( subtype_ ) {
         case overmap_special_subtype::fixed: {
@@ -353,8 +346,8 @@ void overmap_special::load( const JsonObject &jo, const std::string_view src )
                 std::dynamic_pointer_cast<const fixed_overmap_special_data>( data_ ).get();
             // then initialize loaded data correctly
             shared_ptr_fast<fixed_overmap_special_data> fixed_data = !!existing ?
-                    make_shared_fast<fixed_overmap_special_data>( *existing ) :
-                    make_shared_fast<fixed_overmap_special_data>();
+                make_shared_fast<fixed_overmap_special_data>( *existing ) :
+                make_shared_fast<fixed_overmap_special_data>();
             optional( jo, was_loaded, "overmaps", fixed_data->terrains );
             optional( jo, was_loaded, "connections", fixed_data->connections );
             data_ = std::move( fixed_data );
@@ -366,8 +359,8 @@ void overmap_special::load( const JsonObject &jo, const std::string_view src )
                 std::dynamic_pointer_cast<const mutable_overmap_special_data>( data_ ).get();
             // then initialize loaded data correctly
             shared_ptr_fast<mutable_overmap_special_data> mutable_data = !!existing ?
-                    make_shared_fast<mutable_overmap_special_data>( *existing ) :
-                    make_shared_fast<mutable_overmap_special_data>( id );
+                make_shared_fast<mutable_overmap_special_data>( *existing ) :
+                make_shared_fast<mutable_overmap_special_data>( id );
             // If existing, then id may have changed on this load
             mutable_data->parent_id = id;
             mutable_data->load( jo, was_loaded );

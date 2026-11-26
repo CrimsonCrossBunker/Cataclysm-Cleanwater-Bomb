@@ -14,6 +14,7 @@
 #include "creature.h"
 #include "item.h"
 #include "item_location.h"
+#include "lua_platform_runtime.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"
@@ -507,8 +508,9 @@ static void check_damage_from_test_fire( const std::vector<itype_id> &armor_item
     CHECK( avg_dmg == Approx( expected_avg_dmg ).epsilon( 0.075 ) );
 }
 
-TEST_CASE( "Damage_type_effectiveness_vs_monster_resistance", "[melee][damage][eoc]" )
+TEST_CASE( "Damage_type_effectiveness_vs_monster_resistance", "[melee][damage][lua_platform]" )
 {
+    cata::lua_platform::runtime_world_ready( true );
     clear_map_without_vision();
 
     SECTION( "Attacking a monster with no resistance to test_fire" ) {
@@ -543,8 +545,9 @@ TEST_CASE( "Damage_type_effectiveness_vs_monster_resistance", "[melee][damage][e
     }
 }
 
-TEST_CASE( "Damage_type_EOCs", "[damage][eoc]" )
+TEST_CASE( "Damage_type_EOCs", "[damage][lua_platform]" )
 {
+    cata::lua_platform::runtime_world_ready( true );
     clear_map_without_vision();
 
     SECTION( "Attacking a monster" ) {

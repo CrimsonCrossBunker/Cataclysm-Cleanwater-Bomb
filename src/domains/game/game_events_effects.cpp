@@ -31,7 +31,6 @@
 #include "dialogue.h"
 #include "editmap.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -757,26 +756,9 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
         if( !lifetime ) {
             return;
         }
-        // if the player has moved omt then might trigger an EOC for that OMT
-        if( !past_ter->get_exit_EOC().is_null() ) {
-            dialogue d( get_talker_for( who ), nullptr );
-            effect_on_condition_id eoc = past_ter->get_exit_EOC();
-            eoc->activate_activation_only( d, "OMT movement" );
-        }
-        if( !lifetime ) {
-            return;
-        }
         cata::lua_platform::invoke_overmap_terrain_handler(
             *past_ter, "exit", old_abs_omt, new_abs_omt, who );
 
-        if( !lifetime ) {
-            return;
-        }
-        if( !cur_ter->get_entry_EOC().is_null() ) {
-            dialogue d( get_talker_for( who ), nullptr );
-            effect_on_condition_id eoc = cur_ter->get_entry_EOC();
-            eoc->activate_activation_only( d, "OMT movement" );
-        }
         if( !lifetime ) {
             return;
         }

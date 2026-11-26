@@ -24,6 +24,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "json.h"
+#include "lua_platform_runtime.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"
@@ -228,7 +229,7 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
         const Target_attributes target;
         const dispersion_sources dispersion = get_dispersion( shooter, 300, min_good_range );
         firing_statistics good_stats = firing_test( dispersion, min_good_range, Threshold( accuracy_goodhit,
-                                       0.5 ) );
+            0.5 ) );
         INFO( dispersion );
         INFO( "Range: " << min_good_range );
         INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
@@ -245,7 +246,7 @@ static void test_shooting_scenario( npc &shooter, const int min_quickdraw_range,
         const Target_attributes target;
         const dispersion_sources dispersion = get_dispersion( shooter, 500, max_good_range );
         firing_statistics good_stats = firing_test( dispersion, max_good_range, Threshold( accuracy_goodhit,
-                                       0.1 ) );
+            0.1 ) );
         INFO( dispersion );
         INFO( "Range: " << max_good_range );
         INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
@@ -270,7 +271,7 @@ static void test_fast_shooting( npc &shooter, const int moves, float hit_rate )
     const int fast_shooting_range = 3;
     const dispersion_sources dispersion = get_dispersion( shooter, moves, fast_shooting_range );
     firing_statistics fast_stats = firing_test( dispersion, fast_shooting_range,
-                                   Threshold( accuracy_standard, hit_rate ) );
+        Threshold( accuracy_standard, hit_rate ) );
     INFO( dispersion );
     INFO( "Range: " << fast_shooting_range );
     INFO( "Max aim speed: " << shooter.aim_per_move( *shooter.get_wielded_item(), MAX_RECOIL, target,
@@ -527,8 +528,8 @@ static void shoot_monster( const itype_id &gun_type, const std::vector<itype_id>
     constexpr tripoint_bub_ms shooter_pos{ 60, 60, 0 };
     const tripoint_bub_ms monster_pos = shooter_pos + ( point::east * range );
     std::unique_ptr<standard_npc> shooter = std::make_unique<standard_npc>( "Shooter",
-                                            shooter_pos,
-                                            std::vector<itype_id>(), 5, 10, 10, 10, 10 );
+        shooter_pos,
+        std::vector<itype_id>(), 5, 10, 10, 10, 10 );
     int other_check_success = 0;
     do {
         shooter->set_body();
@@ -681,6 +682,7 @@ TEST_CASE( "shot_features_with_choke", "[gun]" "[slow]" )
 
 TEST_CASE( "shot_custom_damage_type", "[gun]" "[slow]" )
 {
+    cata::lua_platform::runtime_world_ready( true );
     clear_map_without_vision();
     auto check_eocs = []( const standard_npc & src, const monster & tgt ) {
         return src.get_value( "general_dmg_type_test_test_fire" ) == "source" &&

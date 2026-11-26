@@ -28,7 +28,6 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "event.h"
 #include "event_bus.h"
 #include "field.h"
@@ -376,21 +375,6 @@ void player_activity::do_turn( Character &you )
         return;
     }
 
-    if( !lua_first_activity && !type->do_turn_EOC.is_null() ) {
-        // if we have an EOC defined in json do that
-        dialogue d( get_talker_for( you ), nullptr );
-        type->do_turn_EOC->activate_activation_only( d, "player activities" );
-        if( !character_reference ||
-            ( *this && identity_generation() != dispatched_identity ) ) {
-            return;
-        }
-        // We may have canceled this via a message interrupt.
-        if( type.is_null() ) {
-            activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
-            return;
-        }
-    }
-
     // This might finish the activity (set it to null)
     if( actor ) {
         const activity_id prior_act_id = id();
@@ -499,16 +483,6 @@ void player_activity::do_turn( Character &you )
         if( !character_reference ||
             ( *this && identity_generation() != completion_identity ) ) {
             return;
-        }
-        if( *this && moves_left <= 0 && !lua_first_completion &&
-            !type->completion_EOC.is_null() ) {
-            // if we have an EOC defined in json do that
-            dialogue d( get_talker_for( you ), nullptr );
-            type->completion_EOC->activate_activation_only( d, "player activities" );
-            if( !character_reference ||
-                ( *this && identity_generation() != completion_identity ) ) {
-                return;
-            }
         }
         // A Lua completion policy may cancel the activity or extend it by
         // restoring moves_left.  Only finish the native activity if it still

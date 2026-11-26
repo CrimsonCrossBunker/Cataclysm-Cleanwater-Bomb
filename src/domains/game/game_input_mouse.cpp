@@ -36,7 +36,6 @@
 #include "debug_menu.h"
 #include "diary.h"
 #include "editmap.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"

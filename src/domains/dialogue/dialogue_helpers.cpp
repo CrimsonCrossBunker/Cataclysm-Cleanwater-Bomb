@@ -221,55 +221,27 @@ bool item_search_data::check( const Character *guy, const item_location &loc,
     return true;
 }
 
-void run_eoc_vector( const std::vector < effect_on_condition_id > &eocs, const dialogue &d )
+void run_eoc_vector( const std::vector < effect_on_condition_id > &, const dialogue & )
 {
-    dialogue newDialog( d );
-    for( const effect_on_condition_id &eoc : eocs ) {
-        eoc->activate( newDialog );
-    }
 }
 
 std::vector < effect_on_condition_id > load_eoc_vector( const JsonObject &jo,
-        std::string_view member, std::string_view src )
+        std::string_view member, std::string_view )
 {
-    std::vector < effect_on_condition_id > eocs;
-    if( jo.has_array( member ) ) {
-        for( JsonValue jv : jo.get_array( member ) ) {
-            eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-        }
-    } else if( jo.has_member( member ) ) {
-        eocs.push_back( effect_on_conditions::load_inline_eoc( jo.get_member( member ), src ) );
+    if( jo.has_member( member ) ) {
+        static_cast<void>( jo.get_member( member ) );
     }
-    return eocs;
+    return {};
 }
 
 std::vector < eoc_entry >
 load_eoc_vector_id_and_var(
-    const JsonObject &jo, std::string_view member, std::string_view src )
+    const JsonObject &jo, std::string_view member, std::string_view )
 {
-    std::vector < eoc_entry > eocs_entries;
-    auto process_jv = [member, &eocs_entries, &src]( const JsonValue & jv ) {
-        eoc_entry entry;
-        if( jv.test_object() ) {
-            JsonObject jo = jv.get_object();
-            jo.allow_omitted_members();
-            if( !jo.has_member( "id" ) ) {
-                entry.var = get_str_or_var( jv, member, false );
-            }
-        }
-        if( !entry.var ) {
-            entry.id = effect_on_conditions::load_inline_eoc( jv, src );
-        }
-        eocs_entries.push_back( entry );
-    };
-    if( jo.has_array( member ) ) {
-        for( JsonValue jv : jo.get_array( member ) ) {
-            process_jv( jv );
-        }
-    } else if( jo.has_member( member ) ) {
-        process_jv( jo.get_member( member ) );
+    if( jo.has_member( member ) ) {
+        static_cast<void>( jo.get_member( member ) );
     }
-    return eocs_entries;
+    return {};
 }
 
 std::string bye_message( const npc *npc_actor )
@@ -441,56 +413,19 @@ void translate_submap_linked_items( submap &sm, const tripoint_rel_ms &offset )
     }
 }
 
-void process_eoc( const effect_on_condition_id &eoc, dialogue &d,
-                  time_duration time_in_future )
+void process_eoc( const effect_on_condition_id &, dialogue &, time_duration )
 {
-    if( eoc->type == eoc_type::ACTIVATION ) {
-        Character *alpha = d.has_alpha ? d.actor( false )->get_character() : nullptr;
-        if( alpha ) {
-            effect_on_conditions::queue_effect_on_condition( time_in_future, eoc, *alpha, d.get_context() );
-        } else if( eoc->global ) {
-            effect_on_conditions::queue_effect_on_condition( time_in_future, eoc, get_player_character(),
-                    d.get_context() );
-        }
-        // If the target is a monster or item and the eoc is non global it won't be queued and will silently "fail"
-        // this is so monster attacks against other monsters won't give error messages.
-    } else {
-        debugmsg( "Cannot queue a non activation effect_on_condition.  %s", d.get_callstack() );
-    }
 }
 
-void queue_eocs( const std::vector < eoc_entry > &eocs, dialogue &d, dialogue newDialog,
-                 duration_or_var const &dov_time, bool random_time )
+void queue_eocs( const std::vector < eoc_entry > &, dialogue &, dialogue,
+                 duration_or_var const &, bool )
 {
-    time_duration time_in_future = dov_time.evaluate( d );
-    for( const eoc_entry &entry : eocs ) {
-        effect_on_condition_id eoc_id =
-            entry.var ? effect_on_condition_id( entry.var->evaluate( d ) ) : entry.id;
-        if( random_time ) {
-            process_eoc( eoc_id, newDialog, dov_time.evaluate( d ) );
-        } else {
-            process_eoc( eoc_id, newDialog, time_in_future );
-        }
-    }
 }
 
-void run_eocs( const std::vector < eoc_entry > &eocs, dialogue &d, dialogue newDialog,
-               std::optional < dbl_or_var > const &iterations,
-               std::optional < std::function < bool( dialogue & )>> const &cond )
+void run_eocs( const std::vector < eoc_entry > &, dialogue &, dialogue,
+               std::optional < dbl_or_var > const &,
+               std::optional < std::function < bool( dialogue & )>> const & )
 {
-    int i = 0;
-
-    // if it's a loop, we will use iterations_amount as limit to amount of loops allowed
-    // and bump it to 100 as default value
-    int iterations_amount = iterations ? iterations->evaluate( d ) : cond ? 100 : 1;
-    while( i < iterations_amount && ( !cond || ( *cond )( d ) ) ) {
-        for( const eoc_entry &entry : eocs ) {
-            effect_on_condition_id eoc_id =
-                entry.var ? effect_on_condition_id( entry.var->evaluate( d ) ) : entry.id;
-            eoc_id->activate( newDialog );
-        }
-        ++i;
-    }
 }
 
 std::unique_ptr < talker > get_talker( dialogue const &d, std::optional < str_or_var > const &var,

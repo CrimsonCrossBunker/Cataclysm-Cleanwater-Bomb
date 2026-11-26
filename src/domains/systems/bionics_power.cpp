@@ -52,7 +52,6 @@
 #include "dialogue_helpers.h"
 #include "dispersion.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -534,19 +533,6 @@ void Character::process_bionic( bionic &initial_bio )
     }
     const bionic_id processed_bionic_id = ( **before_callbacks ).id;
     const units::energy overtime_cost = ( **before_callbacks ).info().power_over_time;
-    const std::vector<effect_on_condition_id> processed_eocs =
-        processed_bionic_id->processed_eocs;
-    for( const effect_on_condition_id &eoc : processed_eocs ) {
-        dialogue d( get_talker_for( *this ), nullptr );
-        eoc->activate_activation_only( d, "a bionic process", "bionic being activated", "bionic" );
-        live_creature = character_reference.get();
-        live_character = live_creature == nullptr ? nullptr :
-                         live_creature->as_character();
-        if( live_character == nullptr ||
-            !live_character->find_bionic_by_uid( processed_uid ) ) {
-            return;
-        }
-    }
     cata::lua_platform::dispatch_native_hook( "on_bionic_processed", {
         { "character", this },
         { "bionic", cata::lua_platform::native_callback_id{ "bionic", processed_bionic_id.str() } },

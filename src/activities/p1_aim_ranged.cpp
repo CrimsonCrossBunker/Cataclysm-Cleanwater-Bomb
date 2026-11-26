@@ -23,7 +23,6 @@
 #include "craft_command.h"
 #include "creature.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "fault.h"

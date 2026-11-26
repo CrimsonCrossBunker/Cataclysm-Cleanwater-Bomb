@@ -15,7 +15,6 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "event.h"
 #include "event_bus.h"
 #include "flexbuffer_json.h"
@@ -192,14 +191,11 @@ void trap::load( const JsonObject &jo, std::string_view source )
         }
         optional( jo, was_loaded, "spell_data", spell_data );
     }
-    // FIXME: load eoc with generic factory
     if( jo.has_member( "eocs" ) ) {
         if( act.target_type() != trap_function_from_string( "eocs" ).target_type() ) {
             jo.throw_error_at( "eocs", R"(Can't use "eocs" without specifying "action": "eocs")" );
         }
-        for( JsonValue jv : jo.get_array( "eocs" ) ) {
-            eocs.push_back( effect_on_conditions::load_inline_eoc( jv, "" ) );
-        }
+        static_cast<void>( jo.get_member( "eocs" ) );
     }
     optional( jo, was_loaded, "trigger_weight", trigger_weight );
     optional( jo, was_loaded, "sound_threshold", sound_threshold );

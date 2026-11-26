@@ -139,7 +139,6 @@ class computer
         // Initialization
         void set_security( int Security );
         void add_option( const computer_option &opt );
-        void add_eoc( const effect_on_condition_id &eoc );
         void add_chat_topic( const std::string &topic );
         void add_option( const std::string &opt_name, computer_action action, int security );
         void add_failure( const computer_failure &failure );
@@ -178,7 +177,6 @@ class computer
         std::string access_denied;
         bool dialogue_on_access = false;
         std::vector<std::string> chat_topics; // What it has to say.
-        std::vector<effect_on_condition_id> eocs; // Effect on conditions to run when accessed.
         // Persisted symbolic ownership for Lua-first terminals.  Runtime pointers
         // are deliberately never stored in world data.
         std::string lua_platform_mod;

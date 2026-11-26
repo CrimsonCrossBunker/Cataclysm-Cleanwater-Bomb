@@ -33,7 +33,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -327,12 +326,6 @@ void suffer::mutation_power( Character &you, const trait_id &mut_id )
             }
         }
 
-        // if you haven't deactivated then run the EOC
-        for( const effect_on_condition_id &eoc : mut_id->processed_eocs ) {
-            dialogue d( get_talker_for( you ), nullptr );
-            d.set_value( "this", mut_id.str() );
-            eoc->activate_activation_only( d, "a mutation process", "mutation being activated", "mutation" );
-        }
         if( mut_id->platform_on_process ) {
             mut_id->platform_on_process( you, mut_id );
         }

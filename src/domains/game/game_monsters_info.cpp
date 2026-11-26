@@ -34,7 +34,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "editmap.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "faction.h"
 #include "fault.h"

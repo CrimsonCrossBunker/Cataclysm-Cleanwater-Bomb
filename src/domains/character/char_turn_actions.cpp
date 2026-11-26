@@ -75,7 +75,6 @@
 #include "dialogue.h"
 #include "display.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -350,7 +349,7 @@ void Character::process_turn()
             ++it;
         }
     }
-    effect_on_conditions::process_effect_on_conditions( *this );
+    process_turn_tasks();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     cata::lua_platform::runtime_process_character_recurring( *this );
 #endif

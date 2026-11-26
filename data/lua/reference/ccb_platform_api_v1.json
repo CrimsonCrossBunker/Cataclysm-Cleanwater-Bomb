@@ -58529,7 +58529,7 @@
         "lua_name": "GameId",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 1167,
+          "line": 1171,
           "namespace": "global",
           "path": "src/lua_platform_bindings_values.cpp"
         },
@@ -59173,7 +59173,7 @@
         "lua_name": "NullValue",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 1158,
+          "line": 1162,
           "namespace": "global",
           "path": "src/lua_platform_bindings_values.cpp"
         },
@@ -59803,7 +59803,7 @@
         "lua_name": "ScriptMapgenContext",
         "registration": {
           "installer": "shared.install_script_mapgen_context_api",
-          "line": 2199,
+          "line": 2187,
           "namespace": "global",
           "path": "src/lua_platform_mapgen.cpp"
         },
@@ -60041,7 +60041,7 @@
         "lua_name": "TimeDuration",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 1269,
+          "line": 1273,
           "namespace": "global",
           "path": "src/lua_platform_bindings_values.cpp"
         },
@@ -60055,7 +60055,7 @@
         "lua_name": "TimePoint",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 1296,
+          "line": 1300,
           "namespace": "global",
           "path": "src/lua_platform_bindings_values.cpp"
         },
@@ -60139,7 +60139,7 @@
         "lua_name": "UnitValue",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 1179,
+          "line": 1183,
           "namespace": "global",
           "path": "src/lua_platform_bindings_values.cpp"
         },

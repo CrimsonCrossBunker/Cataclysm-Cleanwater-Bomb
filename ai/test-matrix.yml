@@ -138,7 +138,7 @@ entries:
       - src/init.cpp
       - src/condition.cpp
       - src/npctalk.cpp
-      - src/effect_on_condition.cpp
+      - src/domains/dialogue/dialogue_effect_parse.cpp
       - data/core/
       - data/json/
       - data/mods/

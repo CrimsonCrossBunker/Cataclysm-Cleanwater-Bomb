@@ -52,7 +52,6 @@
 #include "dialogue_helpers.h"
 #include "dispersion.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -255,15 +254,12 @@ void bionic_data::load( const JsonObject &jsobj, std::string_view src )
     if( activate_remove_cbm ) {
         activated_close_ui = true;
     }
-    for( JsonValue jv : jsobj.get_array( "activated_eocs" ) ) {
-        activated_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jsobj.get_array( "processed_eocs" ) ) {
-        processed_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-
-    for( JsonValue jv : jsobj.get_array( "deactivated_eocs" ) ) {
-        deactivated_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+    for( const char *key : {
+             "activated_eocs", "processed_eocs", "deactivated_eocs"
+         } ) {
+        if( jsobj.has_member( key ) ) {
+            static_cast<void>( jsobj.get_member( key ) );
+        }
     }
 
     int enchant_num = 0;

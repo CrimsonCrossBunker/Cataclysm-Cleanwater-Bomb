@@ -28,7 +28,6 @@
 #include "dialogue.h"
 #include "dialogue_helpers.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
 #include "game.h"
@@ -354,10 +353,6 @@ bool mon_action_actor::call( monster &mon ) const
     if( !lua_action_handler.empty() ) {
         return cata::lua_platform::invoke_monster_attack_handler(
                    lua_action_owner, id, lua_action_handler, mon, target ).value_or( false );
-    }
-    for( const effect_on_condition_id &action : eoc ) {
-        dialogue d( get_talker_for( mon ), allow_no_target ? nullptr : get_talker_for( target ) );
-        action->activate( d );
     }
     return true;
 }
@@ -1011,7 +1006,7 @@ bool melee_actor::call( monster &z ) const
             add_msg_debug( debugmode::DF_MATTACK, "Exclusive grab, begin filtering" );
             map &here = get_map();
             const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( target->pos_bub(), 1,
-                    0 );
+                0 );
             creature_tracker &creatures = get_creature_tracker();
 
             for( const effect &eff : target->get_effects_with_flag( json_flag_GRAB ) ) {
@@ -1148,8 +1143,8 @@ bool melee_actor::call( monster &z ) const
                         const bodypart_id affected_bp = eff.affect_hit_bp ? bp_id : eff.bp.id();
                         if( !( effects_require_organic && affected_bp->has_flag( json_flag_BIONIC_LIMB ) ) ) {
                             target->add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first,
-                                                eff.duration.second ) ), affected_bp, eff.permanent, rng( eff.intensity.first,
-                                                        eff.intensity.second ) );
+                                    eff.duration.second ) ), affected_bp, eff.permanent, rng( eff.intensity.first,
+                                            eff.intensity.second ) );
                         }
                     }
                 }
@@ -1200,12 +1195,6 @@ bool melee_actor::call( monster &z ) const
         }
     }
 
-    //run EoCs
-    for( const effect_on_condition_id &eoc : eoc ) {
-        dialogue d( get_talker_for( z ), get_talker_for( target ) );
-        write_var_value( var_type::context, "damage", &d, damage_total );
-        eoc->activate( d );
-    }
     cata::lua_platform::invoke_monster_attack_result_handler(
         z.type->id.str(), id, lua_hit_owner, lua_hit_handler, z, target, damage_total );
     const auto handler = z.type->lua_platform_attack_handlers.find( id );
@@ -1242,8 +1231,8 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
             const bodypart_id affected_bp = eff.affect_hit_bp ? bp : eff.bp.id();
             if( !( effects_require_organic && affected_bp->has_flag( json_flag_BIONIC_LIMB ) ) ) {
                 target.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first,
-                                   eff.duration.second ) ), affected_bp, eff.permanent, rng( eff.intensity.first,
-                                           eff.intensity.second ) );
+                        eff.duration.second ) ), affected_bp, eff.permanent, rng( eff.intensity.first,
+                                eff.intensity.second ) );
             }
         }
     }
@@ -1444,7 +1433,7 @@ bool gun_actor::call( monster &z ) const
             }
             untargeted = true; // no living targets, try to find moving car parts
             const std::set<tripoint_bub_ms> moving_veh_parts = here
-                    .get_moving_vehicle_targets( z, get_max_range() );
+                .get_moving_vehicle_targets( z, get_max_range() );
             if( moving_veh_parts.empty() ) {
                 return false;
             }

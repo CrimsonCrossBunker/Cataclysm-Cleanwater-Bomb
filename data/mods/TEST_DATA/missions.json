@@ -64,13 +64,5 @@
     "difficulty": 0,
     "value": 0,
     "origins": [ "ORIGIN_GAME_START" ]
-  },
-  {
-    "//COMMENT": "Dummy EOCs to prevent the startup chain from triggering missions in the test environment.",
-    "type": "effect_on_condition",
-    "id": "EOC_FACTION_SUCCESSION_CHANGE_REINIT",
-    "eoc_type": "EVENT",
-    "required_event": "game_avatar_new",
-    "effect": [  ]
   }
 ]

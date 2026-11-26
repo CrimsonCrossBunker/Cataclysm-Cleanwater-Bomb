@@ -17,7 +17,6 @@
 #include "damage.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
@@ -327,11 +326,6 @@ void weakpoint_effect::apply_to( Creature &target, int total_damage,
                            time_duration::from_turns( rng( duration.first, duration.second ) ),
                            permanent, rng( intensity.first, intensity.second ) );
     }
-    for( const effect_on_condition_id &eoc : effect_on_conditions ) {
-        dialogue d( attack.source == nullptr ? nullptr : get_talker_for( *attack.source ),
-                    get_talker_for( target ) );
-        eoc->activate( d );
-    }
     cata::lua_platform::invoke_weakpoint_effect_handler(
         lua_platform_set_id, lua_platform_weakpoint_id,
         lua_platform_mod, lua_platform_handler,
@@ -470,7 +464,7 @@ void weakpoint::load( const JsonObject &jo )
             field->throw_error( "Weakpoint target effect metadata requires an ordered Lua weakpoint" );
         }
         condition = dialogue_data::has_effect( str_or_var( field->get_string() ), dbl_or_var( -1 ),
-                    str_or_var( std::string() ), true );
+                                               str_or_var( std::string() ), true );
         has_condition = true;
     }
     optional( jo, false, "effects", effects );

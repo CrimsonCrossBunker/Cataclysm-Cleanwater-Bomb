@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:45b093b9930b5a222cc3248823477ea7bf27ba69c9a71434fb3d19ba4f8a3e7b",
+    "source_fingerprint": "sha256:3e6839882ac28837779ed9641527197dc0dfc5073de10b2aa11370b75d9ab484",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -15,23 +15,135 @@
     "registrations": "src/init.cpp#DynamicDataLoader::initialize"
   },
   "summary": {
-    "registration_calls": 194,
-    "registered_types": 193,
-    "observed_types": 185,
-    "registered_and_observed": 185,
+    "registration_calls": 193,
+    "registered_types": 192,
+    "observed_types": 72,
+    "registered_and_observed": 72,
     "registered_not_observed": [
+      "EXTERNAL_OPTION",
+      "ITEM_BLACKLIST",
+      "ITEM_CATEGORY",
+      "LOOT_ZONE",
+      "MIGRATION",
+      "MONSTER_BLACKLIST",
       "MONSTER_WHITELIST",
+      "SCENARIO_BLACKLIST",
+      "SPECIES",
       "TRAIT_BLACKLIST",
+      "TRAIT_MIGRATION",
       "WORLD_OPTION",
+      "ammo_effect",
+      "anatomy",
+      "ascii_art",
+      "bash_damage_profile",
+      "behavior",
+      "bionic_migration",
+      "body_graph",
+      "butchery_requirement",
+      "camp_migration",
+      "charge_removal_blacklist",
+      "city",
+      "city_building",
+      "climbing_aid",
+      "clothing_mod",
       "colordef",
+      "conduct",
+      "connect_group",
+      "construction_category",
+      "damage_type",
+      "dimension",
+      "dimension_region_layout",
+      "disease_type",
+      "dream",
+      "effect_migration",
+      "emit",
+      "end_screen",
+      "explosion_light",
+      "faction_mission",
+      "fault",
+      "fault_fix",
+      "fault_group",
+      "forest_biome_component",
+      "forest_biome_mapgen",
+      "gate",
+      "harvest_drop_type",
+      "help",
+      "hit_range",
+      "item_action",
+      "jmath_function",
+      "json_flag",
+      "map_extra_collection",
+      "mod_migration",
+      "mod_tileset",
+      "monster_adjustment",
+      "monster_flag",
+      "mood_face",
+      "morale_type",
+      "movement_mode",
+      "mutation_type",
+      "named_color",
+      "nested_category",
+      "omt_placeholder",
+      "oter_id_migration",
+      "oter_vision",
+      "overlay_order",
+      "overmap_connection",
+      "overmap_land_use_code",
+      "overmap_special_migration",
+      "pet_slot",
+      "practice",
+      "profession_blacklist",
+      "profession_group",
+      "proficiency_migration",
+      "recipe_category",
+      "recipe_group",
+      "region_settings",
+      "region_settings_city",
+      "region_settings_forest",
+      "region_settings_forest_mapgen",
+      "region_settings_forest_trail",
+      "region_settings_highway",
+      "region_settings_lake",
+      "region_settings_map_extras",
+      "region_settings_ocean",
+      "region_settings_ravine",
+      "region_settings_river",
+      "region_settings_terrain_furniture",
+      "region_terrain_furniture",
+      "regional_climate_station",
+      "relic_procgen_data",
+      "riding_config",
+      "rotatable_symbol",
+      "scent_type",
+      "score",
+      "shopkeeper_whitelist",
+      "skill",
+      "skill_display_type",
       "sound_effect_preload",
+      "speech",
       "spell_migration",
+      "start_location",
+      "talk_topic",
+      "temperature_removal_blacklist",
+      "trait_group",
+      "trap",
+      "trap_migration",
+      "var_migration",
+      "vehicle_color_palette",
+      "vehicle_group",
+      "vehicle_part_category",
+      "vehicle_part_location",
+      "vehicle_part_migration",
+      "vehicle_placement",
+      "vehicle_spawn",
+      "weather_generator",
+      "weather_type",
       "wound",
       "wound_fix"
     ],
     "observed_not_registered": [],
-    "tracked_json_files": 6860,
-    "top_level_objects": 97706,
+    "tracked_json_files": 97,
+    "top_level_objects": 1135,
     "top_level_objects_without_string_type": 0,
     "schema_complete_types": 0
   },
@@ -53,20 +165,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 287,
+            "line": 480,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 82,
-        "examples": [
-          {
-            "path": "data/core/damage_indicators.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -99,7 +206,7 @@
       "type": "ITEM",
       "registrations": [
         {
-          "registration_order": 84,
+          "registration_order": 83,
           "type": "ITEM",
           "handler_kind": "direct_function",
           "handler_symbol": "items::load",
@@ -107,17 +214,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 387,
+            "line": 579,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 15336,
+        "occurrences": 377,
         "examples": [
           {
-            "path": "data/json/artifact/artifact_item_types.json",
+            "path": "data/mods/TEST_DATA/acid_contact_armor.json",
             "pointer": "/0"
           }
         ],
@@ -158,7 +265,7 @@
       "type": "ITEM_BLACKLIST",
       "registrations": [
         {
-          "registration_order": 144,
+          "registration_order": 143,
           "type": "ITEM_BLACKLIST",
           "handler_kind": "lambda",
           "handler_symbol": "load_item_blacklist",
@@ -166,20 +273,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 469,
+            "line": 661,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 8,
-        "examples": [
-          {
-            "path": "data/mods/Generic_Guns/gunmods/gg_gunmods_blacklist.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -212,7 +314,7 @@
       "type": "ITEM_CATEGORY",
       "registrations": [
         {
-          "registration_order": 85,
+          "registration_order": 84,
           "type": "ITEM_CATEGORY",
           "handler_kind": "direct_function",
           "handler_symbol": "item_category::load_item_cat",
@@ -220,20 +322,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 388,
+            "line": 580,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 36,
-        "examples": [
-          {
-            "path": "data/json/item_category.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -266,7 +363,7 @@
       "type": "LOOT_ZONE",
       "registrations": [
         {
-          "registration_order": 93,
+          "registration_order": 92,
           "type": "LOOT_ZONE",
           "handler_kind": "direct_function",
           "handler_symbol": "zone_type::load_zones",
@@ -274,20 +371,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 406,
+            "line": 598,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 67,
-        "examples": [
-          {
-            "path": "data/json/loot_zones.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -325,28 +417,23 @@
       "type": "MIGRATION",
       "registrations": [
         {
-          "registration_order": 86,
+          "registration_order": 85,
           "type": "MIGRATION",
           "handler_kind": "lambda",
           "handler_symbol": "load_migration",
-          "handler_expression": "[]( const JsonObject & jo ) { item_controller->load_migration( jo ); }",
+          "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { item_controller->load_migration( jo, src ); }",
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 390,
+            "line": 582,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1105,
-        "examples": [
-          {
-            "path": "data/json/items/comestibles/irradiated_fruit_migration.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -384,7 +471,7 @@
       "type": "MOD_INFO",
       "registrations": [
         {
-          "registration_order": 148,
+          "registration_order": 147,
           "type": "MOD_INFO",
           "handler_kind": "direct_function",
           "handler_symbol": "load_ignored_type",
@@ -392,17 +479,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 483,
+            "line": 675,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 52,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/mods/Backrooms/modinfo.json",
+            "path": "data/mods/TEST_DATA/modinfo.json",
             "pointer": "/0"
           }
         ],
@@ -443,7 +530,7 @@
       "type": "MONSTER",
       "registrations": [
         {
-          "registration_order": 90,
+          "registration_order": 89,
           "type": "MONSTER",
           "handler_kind": "lambda",
           "handler_symbol": "MonsterGenerator::generator",
@@ -451,18 +538,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 398,
+            "line": 590,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4195,
+        "occurrences": 43,
         "examples": [
           {
-            "path": "data/json/monsters/LIXA_monsters.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/magic.json",
+            "pointer": "/10"
           }
         ],
         "contract_roots": [
@@ -502,7 +589,7 @@
       "type": "MONSTER_BLACKLIST",
       "registrations": [
         {
-          "registration_order": 51,
+          "registration_order": 50,
           "type": "MONSTER_BLACKLIST",
           "handler_kind": "direct_function",
           "handler_symbol": "MonsterGroupManager::LoadMonsterBlacklist",
@@ -510,20 +597,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 337,
+            "line": 529,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 3,
-        "examples": [
-          {
-            "path": "data/json/default_blacklist.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -556,7 +638,7 @@
       "type": "MONSTER_FACTION",
       "registrations": [
         {
-          "registration_order": 154,
+          "registration_order": 153,
           "type": "MONSTER_FACTION",
           "handler_kind": "direct_function",
           "handler_symbol": "monfactions::load_monster_faction",
@@ -564,17 +646,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 491,
+            "line": 683,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 400,
+        "occurrences": 8,
         "examples": [
           {
-            "path": "data/json/monster_factions.json",
+            "path": "data/mods/TEST_DATA/monster_factions.json",
             "pointer": "/0"
           }
         ],
@@ -615,7 +697,7 @@
       "type": "MONSTER_WHITELIST",
       "registrations": [
         {
-          "registration_order": 52,
+          "registration_order": 51,
           "type": "MONSTER_WHITELIST",
           "handler_kind": "direct_function",
           "handler_symbol": "MonsterGroupManager::LoadMonsterWhitelist",
@@ -623,7 +705,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 338,
+            "line": 530,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -664,7 +746,7 @@
       "type": "SCENARIO_BLACKLIST",
       "registrations": [
         {
-          "registration_order": 57,
+          "registration_order": 56,
           "type": "SCENARIO_BLACKLIST",
           "handler_kind": "direct_function",
           "handler_symbol": "scen_blacklist::load_scen_blacklist",
@@ -672,20 +754,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 343,
+            "line": 535,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 18,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/blacklist_scenarios.json",
-            "pointer": "/1"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -718,7 +795,7 @@
       "type": "SPECIES",
       "registrations": [
         {
-          "registration_order": 91,
+          "registration_order": 90,
           "type": "SPECIES",
           "handler_kind": "lambda",
           "handler_symbol": "MonsterGenerator::generator",
@@ -726,20 +803,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 401,
+            "line": 593,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 128,
-        "examples": [
-          {
-            "path": "data/json/species.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -777,7 +849,7 @@
       "type": "SPELL",
       "registrations": [
         {
-          "registration_order": 174,
+          "registration_order": 173,
           "type": "SPELL",
           "handler_kind": "direct_function",
           "handler_symbol": "spell_type::load_spell",
@@ -785,18 +857,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 517,
+            "line": 709,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2356,
+        "occurrences": 12,
         "examples": [
           {
-            "path": "data/core/sentinels.json",
-            "pointer": "/8"
+            "path": "data/mods/TEST_DATA/magic.json",
+            "pointer": "/1"
           }
         ],
         "contract_roots": [
@@ -836,7 +908,7 @@
       "type": "TRAIT_BLACKLIST",
       "registrations": [
         {
-          "registration_order": 145,
+          "registration_order": 144,
           "type": "TRAIT_BLACKLIST",
           "handler_kind": "lambda",
           "handler_symbol": "mutation_branch::load_trait_blacklist",
@@ -844,7 +916,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 472,
+            "line": 664,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -885,7 +957,7 @@
       "type": "TRAIT_MIGRATION",
       "registrations": [
         {
-          "registration_order": 146,
+          "registration_order": 145,
           "type": "TRAIT_MIGRATION",
           "handler_kind": "lambda",
           "handler_symbol": "mutation_branch::load_trait_migration",
@@ -893,20 +965,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 476,
+            "line": 668,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 41,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/migration_mutation.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -952,7 +1019,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 286,
+            "line": 479,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -993,7 +1060,7 @@
       "type": "achievement",
       "registrations": [
         {
-          "registration_order": 182,
+          "registration_order": 181,
           "type": "achievement",
           "handler_kind": "direct_function",
           "handler_symbol": "achievement::load_achievement",
@@ -1001,18 +1068,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 525,
+            "line": 717,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 317,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/achievements.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/statistics.json",
+            "pointer": "/2"
           }
         ],
         "contract_roots": [
@@ -1052,7 +1119,7 @@
       "type": "activity_type",
       "registrations": [
         {
-          "registration_order": 22,
+          "registration_order": 21,
           "type": "activity_type",
           "handler_kind": "direct_function",
           "handler_symbol": "activity_type::load_all",
@@ -1060,17 +1127,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 308,
+            "line": 500,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 211,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/obsoletion_and_migration_0.J/player_activities.json",
+            "path": "data/mods/TEST_DATA/activity.json",
             "pointer": "/0"
           }
         ],
@@ -1111,7 +1178,7 @@
       "type": "addiction_type",
       "registrations": [
         {
-          "registration_order": 23,
+          "registration_order": 22,
           "type": "addiction_type",
           "handler_kind": "direct_function",
           "handler_symbol": "add_type::load_add_types",
@@ -1119,17 +1186,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 309,
+            "line": 501,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 19,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/addictions.json",
+            "path": "data/mods/TEST_DATA/addictions.json",
             "pointer": "/0"
           }
         ],
@@ -1170,7 +1237,7 @@
       "type": "ammo_effect",
       "registrations": [
         {
-          "registration_order": 18,
+          "registration_order": 17,
           "type": "ammo_effect",
           "handler_kind": "direct_function",
           "handler_symbol": "ammo_effects::load",
@@ -1178,20 +1245,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 304,
+            "line": 496,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 123,
-        "examples": [
-          {
-            "path": "data/json/ammo_effects.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1229,7 +1291,7 @@
       "type": "ammunition_type",
       "registrations": [
         {
-          "registration_order": 54,
+          "registration_order": 53,
           "type": "ammunition_type",
           "handler_kind": "direct_function",
           "handler_symbol": "ammunition_type::load_ammunition_type",
@@ -1237,17 +1299,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 340,
+            "line": 532,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 231,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/core/sentinels.json",
+            "path": "data/mods/TEST_DATA/ammo.json",
             "pointer": "/0"
           }
         ],
@@ -1288,7 +1350,7 @@
       "type": "anatomy",
       "registrations": [
         {
-          "registration_order": 172,
+          "registration_order": 171,
           "type": "anatomy",
           "handler_kind": "direct_function",
           "handler_symbol": "anatomy::load_anatomy",
@@ -1296,20 +1358,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 515,
+            "line": 707,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
-        "examples": [
-          {
-            "path": "data/json/anatomy.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1347,7 +1404,7 @@
       "type": "ascii_art",
       "registrations": [
         {
-          "registration_order": 65,
+          "registration_order": 64,
           "type": "ascii_art",
           "handler_kind": "direct_function",
           "handler_symbol": "ascii_art::load_ascii_art",
@@ -1355,20 +1412,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 351,
+            "line": 543,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 432,
-        "examples": [
-          {
-            "path": "data/json/ascii_art/ammo/10mm.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1406,7 +1458,7 @@
       "type": "attack_vector",
       "registrations": [
         {
-          "registration_order": 106,
+          "registration_order": 105,
           "type": "attack_vector",
           "handler_kind": "direct_function",
           "handler_symbol": "attack_vector::load_attack_vectors",
@@ -1414,18 +1466,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 420,
+            "line": 612,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 48,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/core/sentinels.json",
-            "pointer": "/7"
+            "path": "data/mods/TEST_DATA/martialarts.json",
+            "pointer": "/5"
           }
         ],
         "contract_roots": [
@@ -1465,7 +1517,7 @@
       "type": "bash_damage_profile",
       "registrations": [
         {
-          "registration_order": 27,
+          "registration_order": 26,
           "type": "bash_damage_profile",
           "handler_kind": "direct_function",
           "handler_symbol": "bash_damage_profile::load_all",
@@ -1473,20 +1525,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 313,
+            "line": 505,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
-        "examples": [
-          {
-            "path": "data/json/bash_damage_profiles.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1524,7 +1571,7 @@
       "type": "behavior",
       "registrations": [
         {
-          "registration_order": 153,
+          "registration_order": 152,
           "type": "behavior",
           "handler_kind": "direct_function",
           "handler_symbol": "behavior::load_behavior",
@@ -1532,20 +1579,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 489,
+            "line": 681,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 32,
-        "examples": [
-          {
-            "path": "data/json/monsters/monster_goals.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1583,7 +1625,7 @@
       "type": "bionic",
       "registrations": [
         {
-          "registration_order": 28,
+          "registration_order": 27,
           "type": "bionic",
           "handler_kind": "direct_function",
           "handler_symbol": "bionic_data::load_bionic",
@@ -1591,17 +1633,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 314,
+            "line": 506,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 246,
+        "occurrences": 8,
         "examples": [
           {
-            "path": "data/json/bionics.json",
+            "path": "data/mods/TEST_DATA/bionics.json",
             "pointer": "/0"
           }
         ],
@@ -1642,7 +1684,7 @@
       "type": "bionic_migration",
       "registrations": [
         {
-          "registration_order": 29,
+          "registration_order": 28,
           "type": "bionic_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "bionic_data::load_bionic_migration",
@@ -1650,20 +1692,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 315,
+            "line": 507,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
-        "examples": [
-          {
-            "path": "data/mods/aftershock_exoplanet/migration.json",
-            "pointer": "/7"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1701,7 +1738,7 @@
       "type": "body_graph",
       "registrations": [
         {
-          "registration_order": 171,
+          "registration_order": 170,
           "type": "body_graph",
           "handler_kind": "direct_function",
           "handler_symbol": "bodygraph::load_bodygraphs",
@@ -1709,20 +1746,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 514,
+            "line": 706,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 16,
-        "examples": [
-          {
-            "path": "data/json/bodypart_graphs/arms.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1760,7 +1792,7 @@
       "type": "body_part",
       "registrations": [
         {
-          "registration_order": 169,
+          "registration_order": 168,
           "type": "body_part",
           "handler_kind": "direct_function",
           "handler_symbol": "body_part_type::load_bp",
@@ -1768,18 +1800,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 512,
+            "line": 704,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 231,
+        "occurrences": 14,
         "examples": [
           {
-            "path": "data/core/sentinels.json",
-            "pointer": "/1"
+            "path": "data/mods/TEST_DATA/bionics.json",
+            "pointer": "/5"
           }
         ],
         "contract_roots": [
@@ -1819,7 +1851,7 @@
       "type": "butchery_requirement",
       "registrations": [
         {
-          "registration_order": 161,
+          "registration_order": 160,
           "type": "butchery_requirement",
           "handler_kind": "direct_function",
           "handler_symbol": "butchery_requirements::load_butchery_req",
@@ -1827,20 +1859,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 502,
+            "line": 694,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
-        "examples": [
-          {
-            "path": "data/json/butchery_requirements.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1873,7 +1900,7 @@
       "type": "camp_migration",
       "registrations": [
         {
-          "registration_order": 110,
+          "registration_order": 109,
           "type": "camp_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap::load_oter_id_camp_migration",
@@ -1881,20 +1908,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 424,
+            "line": 616,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 13,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/camp_placement.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -1927,7 +1949,7 @@
       "type": "character_mod",
       "registrations": [
         {
-          "registration_order": 168,
+          "registration_order": 167,
           "type": "character_mod",
           "handler_kind": "direct_function",
           "handler_symbol": "character_modifier::load_character_modifiers",
@@ -1935,17 +1957,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 511,
+            "line": 703,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 35,
+        "occurrences": 7,
         "examples": [
           {
-            "path": "data/json/character_modifiers.json",
+            "path": "data/mods/TEST_DATA/character_modifiers.json",
             "pointer": "/0"
           }
         ],
@@ -1986,7 +2008,7 @@
       "type": "charge_removal_blacklist",
       "registrations": [
         {
-          "registration_order": 87,
+          "registration_order": 86,
           "type": "charge_removal_blacklist",
           "handler_kind": "callable",
           "handler_symbol": "load_charge_removal_blacklist",
@@ -1994,20 +2016,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 394,
+            "line": 586,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/blacklist_charge_removal.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2045,7 +2062,7 @@
       "type": "city",
       "registrations": [
         {
-          "registration_order": 120,
+          "registration_order": 119,
           "type": "city",
           "handler_kind": "direct_function",
           "handler_symbol": "city::load_city",
@@ -2053,20 +2070,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 434,
+            "line": 626,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 351,
-        "examples": [
-          {
-            "path": "data/mods/MA/cities.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2104,7 +2116,7 @@
       "type": "city_building",
       "registrations": [
         {
-          "registration_order": 123,
+          "registration_order": 122,
           "type": "city_building",
           "handler_kind": "direct_function",
           "handler_symbol": "city_buildings::load",
@@ -2112,20 +2124,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 437,
+            "line": 629,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 493,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/obsolete_city_building.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2163,7 +2170,7 @@
       "type": "climbing_aid",
       "registrations": [
         {
-          "registration_order": 105,
+          "registration_order": 104,
           "type": "climbing_aid",
           "handler_kind": "direct_function",
           "handler_symbol": "climbing_aid::load_climbing_aid",
@@ -2171,20 +2178,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 419,
+            "line": 611,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 23,
-        "examples": [
-          {
-            "path": "data/json/climbing.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2222,7 +2224,7 @@
       "type": "clothing_mod",
       "registrations": [
         {
-          "registration_order": 177,
+          "registration_order": 176,
           "type": "clothing_mod",
           "handler_kind": "direct_function",
           "handler_symbol": "clothing_mods::load",
@@ -2230,20 +2232,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 520,
+            "line": 712,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 5,
-        "examples": [
-          {
-            "path": "data/json/clothing_mods.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2281,7 +2278,7 @@
       "type": "colordef",
       "registrations": [
         {
-          "registration_order": 147,
+          "registration_order": 146,
           "type": "colordef",
           "handler_kind": "direct_function",
           "handler_symbol": "load_ignored_type",
@@ -2289,7 +2286,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 481,
+            "line": 673,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2330,7 +2327,7 @@
       "type": "conduct",
       "registrations": [
         {
-          "registration_order": 183,
+          "registration_order": 182,
           "type": "conduct",
           "handler_kind": "direct_function",
           "handler_symbol": "achievement::load_achievement",
@@ -2338,20 +2335,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 526,
+            "line": 718,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 19,
-        "examples": [
-          {
-            "path": "data/json/conducts.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2397,20 +2389,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 292,
+            "line": 485,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 41,
-        "examples": [
-          {
-            "path": "data/json/connect_groups.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2448,7 +2435,7 @@
       "type": "construction",
       "registrations": [
         {
-          "registration_order": 115,
+          "registration_order": 114,
           "type": "construction",
           "handler_kind": "direct_function",
           "handler_symbol": "load_construction",
@@ -2456,17 +2443,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 429,
+            "line": 621,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 911,
+        "occurrences": 10,
         "examples": [
           {
-            "path": "data/json/construction/appliances.json",
+            "path": "data/mods/TEST_DATA/construction.json",
             "pointer": "/0"
           }
         ],
@@ -2507,7 +2494,7 @@
       "type": "construction_category",
       "registrations": [
         {
-          "registration_order": 113,
+          "registration_order": 112,
           "type": "construction_category",
           "handler_kind": "direct_function",
           "handler_symbol": "construction_categories::load",
@@ -2515,20 +2502,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 427,
+            "line": 619,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 15,
-        "examples": [
-          {
-            "path": "data/json/construction_category.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2561,7 +2543,7 @@
       "type": "construction_group",
       "registrations": [
         {
-          "registration_order": 114,
+          "registration_order": 113,
           "type": "construction_group",
           "handler_kind": "direct_function",
           "handler_symbol": "construction_groups::load",
@@ -2569,17 +2551,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 428,
+            "line": 620,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 526,
+        "occurrences": 7,
         "examples": [
           {
-            "path": "data/json/construction_group.json",
+            "path": "data/mods/TEST_DATA/construction_group.json",
             "pointer": "/0"
           }
         ],
@@ -2615,7 +2597,7 @@
       "type": "damage_info_order",
       "registrations": [
         {
-          "registration_order": 187,
+          "registration_order": 186,
           "type": "damage_info_order",
           "handler_kind": "direct_function",
           "handler_symbol": "damage_info_order::load_damage_info_orders",
@@ -2623,18 +2605,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 530,
+            "line": 722,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 38,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/damage_types.json",
-            "pointer": "/1"
+            "path": "data/mods/TEST_DATA/damage_types.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -2674,7 +2656,7 @@
       "type": "damage_type",
       "registrations": [
         {
-          "registration_order": 186,
+          "registration_order": 185,
           "type": "damage_type",
           "handler_kind": "direct_function",
           "handler_symbol": "damage_type::load_damage_types",
@@ -2682,20 +2664,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 529,
+            "line": 721,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 39,
-        "examples": [
-          {
-            "path": "data/json/damage_types.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2733,7 +2710,7 @@
       "type": "dimension",
       "registrations": [
         {
-          "registration_order": 142,
+          "registration_order": 141,
           "type": "dimension",
           "handler_kind": "direct_function",
           "handler_symbol": "dimension_world::load_dimensions",
@@ -2741,20 +2718,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 466,
+            "line": 658,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 32,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/dimensions.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2792,7 +2764,7 @@
       "type": "dimension_region_layout",
       "registrations": [
         {
-          "registration_order": 143,
+          "registration_order": 142,
           "type": "dimension_region_layout",
           "handler_kind": "direct_function",
           "handler_symbol": "dimension_region_layout::load_dimension_regions",
@@ -2800,20 +2772,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 467,
+            "line": 659,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 32,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/dimension_regions.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2851,7 +2818,7 @@
       "type": "disease_type",
       "registrations": [
         {
-          "registration_order": 64,
+          "registration_order": 63,
           "type": "disease_type",
           "handler_kind": "direct_function",
           "handler_symbol": "disease_type::load_disease_type",
@@ -2859,20 +2826,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 350,
+            "line": 542,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
-        "examples": [
-          {
-            "path": "data/json/disease.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2910,7 +2872,7 @@
       "type": "dream",
       "registrations": [
         {
-          "registration_order": 43,
+          "registration_order": 42,
           "type": "dream",
           "handler_kind": "direct_function",
           "handler_symbol": "dream::load",
@@ -2918,20 +2880,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 329,
+            "line": 521,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 134,
-        "examples": [
-          {
-            "path": "data/json/dreams.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -2969,7 +2926,7 @@
       "type": "effect_migration",
       "registrations": [
         {
-          "registration_order": 108,
+          "registration_order": 107,
           "type": "effect_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "effect_migration::load",
@@ -2977,20 +2934,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 422,
+            "line": 614,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 8,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.J/obsolete_effects.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3025,179 +2977,10 @@
       "contract_status": "partial"
     },
     {
-      "type": "effect_on_condition",
-      "registrations": [
-        {
-          "registration_order": 12,
-          "type": "effect_on_condition",
-          "handler_kind": "direct_function",
-          "handler_symbol": "effect_on_conditions::load",
-          "handler_expression": "&effect_on_conditions::load",
-          "compile_context": [],
-          "source": {
-            "path": "src/init.cpp",
-            "line": 298,
-            "symbol": "DynamicDataLoader::initialize"
-          }
-        }
-      ],
-      "compile_conditional_variants": false,
-      "instance_evidence": {
-        "occurrences": 5630,
-        "examples": [
-          {
-            "path": "data/json/artifact/altered_object_active.json",
-            "pointer": "/8"
-          }
-        ],
-        "contract_roots": [
-          "data/core",
-          "data/json",
-          "data/mods",
-          "data/sound"
-        ]
-      },
-      "schema": {
-        "status": "none",
-        "paths": [],
-        "note": "No general validator-backed Schema exists for this object type."
-      },
-      "documentation": {
-        "status": "lexically_mentioned",
-        "evidence": [
-          {
-            "path": "doc/JSON/EFFECT_ON_CONDITION.md",
-            "line": 16
-          }
-        ],
-        "confidence": "lexical_only"
-      },
-      "field_contract": {
-        "status": "partial",
-        "fields": [
-          {
-            "name": "condition",
-            "required": false,
-            "requiredness_evidence": "guarded_or_loader_optional_path",
-            "default_expression": null,
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 114,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "deactivate_condition",
-            "required": false,
-            "requiredness_evidence": "guarded_or_loader_optional_path",
-            "default_expression": null,
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 110,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "effect",
-            "required": false,
-            "requiredness_evidence": "guarded_or_loader_optional_path",
-            "default_expression": null,
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 118,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "eoc_type",
-            "required": false,
-            "requiredness_evidence": "optional",
-            "default_expression": "eoc_type::NUM_EOC_TYPES",
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 98,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "false_effect",
-            "required": false,
-            "requiredness_evidence": "guarded_or_loader_optional_path",
-            "default_expression": null,
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 120,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "global",
-            "required": false,
-            "requiredness_evidence": "optional",
-            "default_expression": "false",
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 126,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "id",
-            "required": true,
-            "requiredness_evidence": "mandatory",
-            "default_expression": null,
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 97,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "recurrence",
-            "required": false,
-            "requiredness_evidence": "optional",
-            "default_expression": null,
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 104,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "required_event",
-            "required": true,
-            "requiredness_evidence": "mandatory",
-            "default_expression": null,
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 132,
-              "symbol": "effect_on_condition::load"
-            }
-          },
-          {
-            "name": "run_for_npcs",
-            "required": false,
-            "requiredness_evidence": "optional",
-            "default_expression": "false",
-            "source": {
-              "path": "src/effect_on_condition.cpp",
-              "line": 125,
-              "symbol": "effect_on_condition::load"
-            }
-          }
-        ],
-        "inheritance": "generic_factory_handle_inheritance",
-        "copy_from": "supported_by_generic_factory",
-        "validation": "partial",
-        "note": "Only fields directly proven in effect_on_condition::load are listed."
-      },
-      "contract_status": "partial"
-    },
-    {
       "type": "effect_type",
       "registrations": [
         {
-          "registration_order": 107,
+          "registration_order": 106,
           "type": "effect_type",
           "handler_kind": "direct_function",
           "handler_symbol": "load_effect_type",
@@ -3205,18 +2988,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 421,
+            "line": 613,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1692,
+        "occurrences": 13,
         "examples": [
           {
-            "path": "data/json/effects.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/bionics.json",
+            "pointer": "/11"
           }
         ],
         "contract_roots": [
@@ -3256,7 +3039,7 @@
       "type": "emit",
       "registrations": [
         {
-          "registration_order": 20,
+          "registration_order": 19,
           "type": "emit",
           "handler_kind": "direct_function",
           "handler_symbol": "emit::load_emit",
@@ -3264,20 +3047,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 306,
+            "line": 498,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 129,
-        "examples": [
-          {
-            "path": "data/json/emit.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3315,7 +3093,7 @@
       "type": "enchantment",
       "registrations": [
         {
-          "registration_order": 61,
+          "registration_order": 60,
           "type": "enchantment",
           "handler_kind": "direct_function",
           "handler_symbol": "enchantment::load_enchantment",
@@ -3323,18 +3101,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 347,
+            "line": 539,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 282,
+        "occurrences": 7,
         "examples": [
           {
-            "path": "data/json/artifact/legacy_artifact_passive.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/bionics.json",
+            "pointer": "/3"
           }
         ],
         "contract_roots": [
@@ -3374,7 +3152,7 @@
       "type": "end_screen",
       "registrations": [
         {
-          "registration_order": 66,
+          "registration_order": 65,
           "type": "end_screen",
           "handler_kind": "direct_function",
           "handler_symbol": "end_screen::load_end_screen",
@@ -3382,20 +3160,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 352,
+            "line": 544,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 13,
-        "examples": [
-          {
-            "path": "data/json/end_screen.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3433,7 +3206,7 @@
       "type": "event_statistic",
       "registrations": [
         {
-          "registration_order": 180,
+          "registration_order": 179,
           "type": "event_statistic",
           "handler_kind": "direct_function",
           "handler_symbol": "event_statistic::load_statistic",
@@ -3441,18 +3214,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 523,
+            "line": 715,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 193,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/statistics.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/statistics.json",
+            "pointer": "/1"
           }
         ],
         "contract_roots": [
@@ -3492,7 +3265,7 @@
       "type": "event_transformation",
       "registrations": [
         {
-          "registration_order": 179,
+          "registration_order": 178,
           "type": "event_transformation",
           "handler_kind": "direct_function",
           "handler_symbol": "event_transformation::load_transformation",
@@ -3500,18 +3273,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 522,
+            "line": 714,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 181,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/statistics.json",
-            "pointer": "/2"
+            "path": "data/mods/TEST_DATA/statistics.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -3551,7 +3324,7 @@
       "type": "explosion_light",
       "registrations": [
         {
-          "registration_order": 19,
+          "registration_order": 18,
           "type": "explosion_light",
           "handler_kind": "direct_function",
           "handler_symbol": "explosion_lights::load",
@@ -3559,20 +3332,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 305,
+            "line": 497,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 16,
-        "examples": [
-          {
-            "path": "data/json/explosion_lights.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3605,7 +3373,7 @@
       "type": "faction",
       "registrations": [
         {
-          "registration_order": 149,
+          "registration_order": 148,
           "type": "faction",
           "handler_kind": "direct_function",
           "handler_symbol": "faction_template::load",
@@ -3613,17 +3381,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 485,
+            "line": 677,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 40,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/npcs/factions.json",
+            "path": "data/mods/TEST_DATA/factions.json",
             "pointer": "/0"
           }
         ],
@@ -3664,7 +3432,7 @@
       "type": "faction_mission",
       "registrations": [
         {
-          "registration_order": 191,
+          "registration_order": 190,
           "type": "faction_mission",
           "handler_kind": "direct_function",
           "handler_symbol": "faction_mission::load_faction_missions",
@@ -3672,20 +3440,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 534,
+            "line": 726,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 17,
-        "examples": [
-          {
-            "path": "data/json/faction_missions.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3731,20 +3494,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 293,
+            "line": 486,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 103,
-        "examples": [
-          {
-            "path": "data/core/sentinels.json",
-            "pointer": "/6"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3790,20 +3548,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 295,
+            "line": 488,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 75,
-        "examples": [
-          {
-            "path": "data/json/faults/fault_fixes_armor.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3849,20 +3602,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 296,
+            "line": 489,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 35,
-        "examples": [
-          {
-            "path": "data/json/faults/fault_groups_armor.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -3900,7 +3648,7 @@
       "type": "field_type",
       "registrations": [
         {
-          "registration_order": 13,
+          "registration_order": 12,
           "type": "field_type",
           "handler_kind": "direct_function",
           "handler_symbol": "field_types::load",
@@ -3908,18 +3656,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 299,
+            "line": 491,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 241,
+        "occurrences": 13,
         "examples": [
           {
-            "path": "data/core/sentinels.json",
-            "pointer": "/5"
+            "path": "data/mods/TEST_DATA/fields.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -3959,7 +3707,7 @@
       "type": "field_type_migration",
       "registrations": [
         {
-          "registration_order": 14,
+          "registration_order": 13,
           "type": "field_type_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "field_type_migrations::load",
@@ -3967,7 +3715,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 300,
+            "line": 492,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4018,7 +3766,7 @@
       "type": "forest_biome_component",
       "registrations": [
         {
-          "registration_order": 138,
+          "registration_order": 137,
           "type": "forest_biome_component",
           "handler_kind": "direct_function",
           "handler_symbol": "forest_biome_component::load_forest_biome_feature",
@@ -4026,20 +3774,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 459,
+            "line": 651,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 57,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/12"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4077,7 +3820,7 @@
       "type": "forest_biome_mapgen",
       "registrations": [
         {
-          "registration_order": 139,
+          "registration_order": 138,
           "type": "forest_biome_mapgen",
           "handler_kind": "direct_function",
           "handler_symbol": "forest_biome_mapgen::load_forest_biome_mapgen",
@@ -4085,20 +3828,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 461,
+            "line": 653,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 20,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/9"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4136,7 +3874,7 @@
       "type": "furniture",
       "registrations": [
         {
-          "registration_order": 47,
+          "registration_order": 46,
           "type": "furniture",
           "handler_kind": "direct_function",
           "handler_symbol": "load_furniture",
@@ -4144,18 +3882,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 333,
+            "line": 525,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1070,
+        "occurrences": 37,
         "examples": [
           {
-            "path": "data/json/furniture_and_terrain/LIXA_furniture_and_terrain.json",
-            "pointer": "/27"
+            "path": "data/mods/TEST_DATA/furniture.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -4195,7 +3933,7 @@
       "type": "gate",
       "registrations": [
         {
-          "registration_order": 158,
+          "registration_order": 157,
           "type": "gate",
           "handler_kind": "direct_function",
           "handler_symbol": "gates::load",
@@ -4203,20 +3941,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 497,
+            "line": 689,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 12,
-        "examples": [
-          {
-            "path": "data/json/furniture_and_terrain/netherum/terrain_labyrinth_cybernetic.json",
-            "pointer": "/26"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4254,7 +3987,7 @@
       "type": "harvest",
       "registrations": [
         {
-          "registration_order": 163,
+          "registration_order": 162,
           "type": "harvest",
           "handler_kind": "direct_function",
           "handler_symbol": "harvest_list::load_harvest_list",
@@ -4262,18 +3995,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 504,
+            "line": 696,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 629,
+        "occurrences": 3,
         "examples": [
           {
-            "path": "data/json/harvest.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/monsters.json",
+            "pointer": "/14"
           }
         ],
         "contract_roots": [
@@ -4313,7 +4046,7 @@
       "type": "harvest_drop_type",
       "registrations": [
         {
-          "registration_order": 162,
+          "registration_order": 161,
           "type": "harvest_drop_type",
           "handler_kind": "direct_function",
           "handler_symbol": "harvest_drop_type::load_harvest_drop_types",
@@ -4321,20 +4054,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 503,
+            "line": 695,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 9,
-        "examples": [
-          {
-            "path": "data/json/harvest_drop_type.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4372,7 +4100,7 @@
       "type": "help",
       "registrations": [
         {
-          "registration_order": 21,
+          "registration_order": 20,
           "type": "help",
           "handler_kind": "direct_function",
           "handler_symbol": "help::load",
@@ -4380,20 +4108,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 307,
+            "line": 499,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 39,
-        "examples": [
-          {
-            "path": "data/core/help.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4431,7 +4154,7 @@
       "type": "hit_range",
       "registrations": [
         {
-          "registration_order": 62,
+          "registration_order": 61,
           "type": "hit_range",
           "handler_kind": "direct_function",
           "handler_symbol": "Creature::load_hit_range",
@@ -4439,20 +4162,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 348,
+            "line": 540,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
-        "examples": [
-          {
-            "path": "data/json/hit_range.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4485,7 +4203,7 @@
       "type": "item_action",
       "registrations": [
         {
-          "registration_order": 70,
+          "registration_order": 69,
           "type": "item_action",
           "handler_kind": "lambda",
           "handler_symbol": "item_action_generator::generator",
@@ -4493,20 +4211,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 365,
+            "line": 557,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 193,
-        "examples": [
-          {
-            "path": "data/json/item_actions.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4539,7 +4252,7 @@
       "type": "item_group",
       "registrations": [
         {
-          "registration_order": 68,
+          "registration_order": 67,
           "type": "item_group",
           "handler_kind": "lambda",
           "handler_symbol": "load_item_group",
@@ -4547,18 +4260,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 359,
+            "line": 551,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 9780,
+        "occurrences": 26,
         "examples": [
           {
-            "path": "data/json/deconstruction.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/container_spawn_test.json",
+            "pointer": "/5"
           }
         ],
         "contract_roots": [
@@ -4606,20 +4319,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 290,
+            "line": 483,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 227,
-        "examples": [
-          {
-            "path": "data/json/effects_on_condition/addictions_eocs.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4665,20 +4373,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 289,
+            "line": 482,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 931,
-        "examples": [
-          {
-            "path": "data/json/flags.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4716,7 +4419,7 @@
       "type": "limb_score",
       "registrations": [
         {
-          "registration_order": 167,
+          "registration_order": 166,
           "type": "limb_score",
           "handler_kind": "direct_function",
           "handler_symbol": "limb_score::load_limb_scores",
@@ -4724,18 +4427,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 510,
+            "line": 702,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 16,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/limb_scores.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/body_parts.json",
+            "pointer": "/4"
           }
         ],
         "contract_roots": [
@@ -4775,7 +4478,7 @@
       "type": "magic_type",
       "registrations": [
         {
-          "registration_order": 176,
+          "registration_order": 175,
           "type": "magic_type",
           "handler_kind": "direct_function",
           "handler_symbol": "magic_type::load_magic_type",
@@ -4783,17 +4486,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 519,
+            "line": 711,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 30,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/mods/Isolation-Protocol/Player/sorcery.json",
+            "path": "data/mods/TEST_DATA/magic_types.json",
             "pointer": "/0"
           }
         ],
@@ -4834,7 +4537,7 @@
       "type": "map_extra",
       "registrations": [
         {
-          "registration_order": 124,
+          "registration_order": 123,
           "type": "map_extra",
           "handler_kind": "direct_function",
           "handler_symbol": "MapExtras::load",
@@ -4842,18 +4545,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 438,
+            "line": 630,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 247,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/core/sentinels.json",
-            "pointer": "/3"
+            "path": "data/mods/TEST_DATA/mapgen-test.json",
+            "pointer": "/17"
           }
         ],
         "contract_roots": [
@@ -4893,7 +4596,7 @@
       "type": "map_extra_collection",
       "registrations": [
         {
-          "registration_order": 140,
+          "registration_order": 139,
           "type": "map_extra_collection",
           "handler_kind": "direct_function",
           "handler_symbol": "map_extra_collection::load_map_extra_collection",
@@ -4901,20 +4604,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 463,
+            "line": 655,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 83,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/portal_storm_dungeon.json",
-            "pointer": "/8"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -4952,7 +4650,7 @@
       "type": "mapgen",
       "registrations": [
         {
-          "registration_order": 116,
+          "registration_order": 115,
           "type": "mapgen",
           "handler_kind": "direct_function",
           "handler_symbol": "load_mapgen",
@@ -4960,18 +4658,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 430,
+            "line": 622,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 9663,
+        "occurrences": 20,
         "examples": [
           {
-            "path": "data/json/effects_on_condition/npc_eocs/ref_center_exodii_updater.json",
-            "pointer": "/6"
+            "path": "data/mods/TEST_DATA/basecamp.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -5011,7 +4709,7 @@
       "type": "martial_art",
       "registrations": [
         {
-          "registration_order": 104,
+          "registration_order": 103,
           "type": "martial_art",
           "handler_kind": "direct_function",
           "handler_symbol": "load_martial_art",
@@ -5019,18 +4717,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 418,
+            "line": 610,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 59,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/martialarts.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/martialarts.json",
+            "pointer": "/2"
           }
         ],
         "contract_roots": [
@@ -5070,7 +4768,7 @@
       "type": "material",
       "registrations": [
         {
-          "registration_order": 26,
+          "registration_order": 25,
           "type": "material",
           "handler_kind": "direct_function",
           "handler_symbol": "materials::load",
@@ -5078,18 +4776,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 312,
+            "line": 504,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 271,
+        "occurrences": 6,
         "examples": [
           {
-            "path": "data/json/materials.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/iteminfo_test.json",
+            "pointer": "/6"
           }
         ],
         "contract_roots": [
@@ -5129,7 +4827,7 @@
       "type": "mission_definition",
       "registrations": [
         {
-          "registration_order": 160,
+          "registration_order": 159,
           "type": "mission_definition",
           "handler_kind": "lambda",
           "handler_symbol": "mission_type::load_mission_type",
@@ -5137,18 +4835,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 499,
+            "line": 691,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 608,
+        "occurrences": 6,
         "examples": [
           {
-            "path": "data/json/npcs/Backgrounds/OtherSurvivorStories/Brigitte_LaCroix_Background.json",
-            "pointer": "/2"
+            "path": "data/mods/TEST_DATA/missions.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -5188,7 +4886,7 @@
       "type": "mod_migration",
       "registrations": [
         {
-          "registration_order": 190,
+          "registration_order": 189,
           "type": "mod_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "mod_migrations::load",
@@ -5196,20 +4894,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 533,
+            "line": 725,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 11,
-        "examples": [
-          {
-            "path": "data/core/mod_migrations.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5247,7 +4940,7 @@
       "type": "mod_tileset",
       "registrations": [
         {
-          "registration_order": 192,
+          "registration_order": 191,
           "type": "mod_tileset",
           "handler_kind": "direct_function",
           "handler_symbol": "load_mod_tileset",
@@ -5257,12 +4950,12 @@
           ],
           "source": {
             "path": "src/init.cpp",
-            "line": 536,
+            "line": 728,
             "symbol": "DynamicDataLoader::initialize"
           }
         },
         {
-          "registration_order": 193,
+          "registration_order": 192,
           "type": "mod_tileset",
           "handler_kind": "callable",
           "handler_symbol": "load_ignored_type",
@@ -5272,20 +4965,15 @@
           ],
           "source": {
             "path": "src/init.cpp",
-            "line": 539,
+            "line": 731,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": true,
       "instance_evidence": {
-        "occurrences": 7,
-        "examples": [
-          {
-            "path": "data/mods/CrazyCataclysm/mod_tileset.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5323,7 +5011,7 @@
       "type": "monster_adjustment",
       "registrations": [
         {
-          "registration_order": 94,
+          "registration_order": 93,
           "type": "monster_adjustment",
           "handler_kind": "direct_function",
           "handler_symbol": "load_monster_adjustment",
@@ -5331,20 +5019,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 407,
+            "line": 599,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 6,
-        "examples": [
-          {
-            "path": "data/mods/XedraWood/external_options_and_monster_adjustments.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5377,7 +5060,7 @@
       "type": "monster_attack",
       "registrations": [
         {
-          "registration_order": 164,
+          "registration_order": 163,
           "type": "monster_attack",
           "handler_kind": "lambda",
           "handler_symbol": "MonsterGenerator::generator",
@@ -5385,18 +5068,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 505,
+            "line": 697,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 135,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/monster_special_attacks/feral_weapon_attacks.json",
-            "pointer": "/1"
+            "path": "data/mods/TEST_DATA/monster_attacks.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -5436,7 +5119,7 @@
       "type": "monster_flag",
       "registrations": [
         {
-          "registration_order": 92,
+          "registration_order": 91,
           "type": "monster_flag",
           "handler_kind": "direct_function",
           "handler_symbol": "mon_flag::load_mon_flags",
@@ -5444,20 +5127,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 404,
+            "line": 596,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 164,
-        "examples": [
-          {
-            "path": "data/json/monsters/monster_flags.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5495,7 +5173,7 @@
       "type": "monstergroup",
       "registrations": [
         {
-          "registration_order": 50,
+          "registration_order": 49,
           "type": "monstergroup",
           "handler_kind": "direct_function",
           "handler_symbol": "MonsterGroupManager::LoadMonsterGroup",
@@ -5503,17 +5181,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 336,
+            "line": 528,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1109,
+        "occurrences": 14,
         "examples": [
           {
-            "path": "data/json/mapgen/animalpound.json",
+            "path": "data/mods/TEST_DATA/monstergroups.json",
             "pointer": "/0"
           }
         ],
@@ -5554,7 +5232,7 @@
       "type": "mood_face",
       "registrations": [
         {
-          "registration_order": 40,
+          "registration_order": 39,
           "type": "mood_face",
           "handler_kind": "direct_function",
           "handler_symbol": "mood_face::load_mood_faces",
@@ -5562,20 +5240,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 326,
+            "line": 518,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 10,
-        "examples": [
-          {
-            "path": "data/json/mood_faces.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5613,7 +5286,7 @@
       "type": "morale_type",
       "registrations": [
         {
-          "registration_order": 173,
+          "registration_order": 172,
           "type": "morale_type",
           "handler_kind": "direct_function",
           "handler_symbol": "morale_type_data::load_type",
@@ -5621,20 +5294,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 516,
+            "line": 708,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 121,
-        "examples": [
-          {
-            "path": "data/json/effects_on_condition/misc_effect_on_condition.json",
-            "pointer": "/15"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5672,7 +5340,7 @@
       "type": "movement_mode",
       "registrations": [
         {
-          "registration_order": 24,
+          "registration_order": 23,
           "type": "movement_mode",
           "handler_kind": "direct_function",
           "handler_symbol": "move_mode::load_move_mode",
@@ -5680,20 +5348,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 310,
+            "line": 502,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
-        "examples": [
-          {
-            "path": "data/json/move_modes.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5731,7 +5394,7 @@
       "type": "mutation",
       "registrations": [
         {
-          "registration_order": 46,
+          "registration_order": 45,
           "type": "mutation",
           "handler_kind": "direct_function",
           "handler_symbol": "mutation_branch::load_trait",
@@ -5739,18 +5402,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 332,
+            "line": 524,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2996,
+        "occurrences": 38,
         "examples": [
           {
-            "path": "data/json/items/relics/highland_censer.json",
-            "pointer": "/20"
+            "path": "data/mods/TEST_DATA/container_spawn_test.json",
+            "pointer": "/14"
           }
         ],
         "contract_roots": [
@@ -5790,7 +5453,7 @@
       "type": "mutation_category",
       "registrations": [
         {
-          "registration_order": 44,
+          "registration_order": 43,
           "type": "mutation_category",
           "handler_kind": "direct_function",
           "handler_symbol": "mutation_category_trait::load",
@@ -5798,18 +5461,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 330,
+            "line": 522,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 59,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/mutations/mutation_category.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/mutations.json",
+            "pointer": "/23"
           }
         ],
         "contract_roots": [
@@ -5849,7 +5512,7 @@
       "type": "mutation_type",
       "registrations": [
         {
-          "registration_order": 45,
+          "registration_order": 44,
           "type": "mutation_type",
           "handler_kind": "direct_function",
           "handler_symbol": "load_mutation_type",
@@ -5857,20 +5520,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 331,
+            "line": 523,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 97,
-        "examples": [
-          {
-            "path": "data/json/mutations/cybernetic_traits.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5903,7 +5561,7 @@
       "type": "named_color",
       "registrations": [
         {
-          "registration_order": 80,
+          "registration_order": 79,
           "type": "named_color",
           "handler_kind": "direct_function",
           "handler_symbol": "RGBColor::load_named_color",
@@ -5911,20 +5569,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 379,
+            "line": 571,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 217,
-        "examples": [
-          {
-            "path": "data/json/named_colors.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -5957,7 +5610,7 @@
       "type": "nested_category",
       "registrations": [
         {
-          "registration_order": 99,
+          "registration_order": 98,
           "type": "nested_category",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_dictionary::load_nested_category",
@@ -5965,20 +5618,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 412,
+            "line": 604,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 652,
-        "examples": [
-          {
-            "path": "data/json/recipes/nested.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6016,7 +5664,7 @@
       "type": "npc",
       "registrations": [
         {
-          "registration_order": 150,
+          "registration_order": 149,
           "type": "npc",
           "handler_kind": "direct_function",
           "handler_symbol": "npc_template::load",
@@ -6024,18 +5672,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 486,
+            "line": 678,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 306,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/npcs/Kindred/NPC_Brigitte_LaCroix.json",
-            "pointer": "/5"
+            "path": "data/mods/TEST_DATA/npc_shop_cons_rates.json",
+            "pointer": "/4"
           }
         ],
         "contract_roots": [
@@ -6075,7 +5723,7 @@
       "type": "npc_class",
       "registrations": [
         {
-          "registration_order": 151,
+          "registration_order": 150,
           "type": "npc_class",
           "handler_kind": "direct_function",
           "handler_symbol": "npc_class::load_npc_class",
@@ -6083,18 +5731,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 487,
+            "line": 679,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 287,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/npcs/Kindred/NPC_Brigitte_LaCroix.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/npc_shop_cons_rates.json",
+            "pointer": "/3"
           }
         ],
         "contract_roots": [
@@ -6134,7 +5782,7 @@
       "type": "omt_placeholder",
       "registrations": [
         {
-          "registration_order": 125,
+          "registration_order": 124,
           "type": "omt_placeholder",
           "handler_kind": "direct_function",
           "handler_symbol": "map_data_placeholders::load",
@@ -6142,20 +5790,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 439,
+            "line": 631,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
-        "examples": [
-          {
-            "path": "data/json/overmap/omt_placeholders.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6196,17 +5839,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 288,
+            "line": 481,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/core/world_option_sliders.json",
+            "path": "data/mods/TEST_DATA/option_sliders.json",
             "pointer": "/0"
           }
         ],
@@ -6247,7 +5890,7 @@
       "type": "oter_id_migration",
       "registrations": [
         {
-          "registration_order": 109,
+          "registration_order": 108,
           "type": "oter_id_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap::load_oter_id_migration",
@@ -6255,20 +5898,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 423,
+            "line": 615,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 29,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/obsolete_overmap_terrain.json",
-            "pointer": "/1"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6306,7 +5944,7 @@
       "type": "oter_vision",
       "registrations": [
         {
-          "registration_order": 112,
+          "registration_order": 111,
           "type": "oter_vision",
           "handler_kind": "direct_function",
           "handler_symbol": "oter_vision::load_oter_vision",
@@ -6314,20 +5952,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 426,
+            "line": 618,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 66,
-        "examples": [
-          {
-            "path": "data/json/overmap/vision_levels.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6365,7 +5998,7 @@
       "type": "overlay_order",
       "registrations": [
         {
-          "registration_order": 159,
+          "registration_order": 158,
           "type": "overlay_order",
           "handler_kind": "direct_function",
           "handler_symbol": "load_overlay_ordering",
@@ -6373,20 +6006,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 498,
+            "line": 690,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
-        "examples": [
-          {
-            "path": "data/json/mutations/mutation_ordering.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6424,7 +6052,7 @@
       "type": "overmap_connection",
       "registrations": [
         {
-          "registration_order": 118,
+          "registration_order": 117,
           "type": "overmap_connection",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_connections::load",
@@ -6432,20 +6060,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 432,
+            "line": 624,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 10,
-        "examples": [
-          {
-            "path": "data/json/overmap/overmap_connections.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6483,7 +6106,7 @@
       "type": "overmap_land_use_code",
       "registrations": [
         {
-          "registration_order": 117,
+          "registration_order": 116,
           "type": "overmap_land_use_code",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_land_use_codes::load",
@@ -6491,20 +6114,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 431,
+            "line": 623,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 34,
-        "examples": [
-          {
-            "path": "data/json/overmap/overmap_land_use_codes.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6537,7 +6155,7 @@
       "type": "overmap_location",
       "registrations": [
         {
-          "registration_order": 119,
+          "registration_order": 118,
           "type": "overmap_location",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_locations::load",
@@ -6545,18 +6163,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 433,
+            "line": 625,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 98,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/npcs/destination_locations.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/nest_conditional_placement_test.json",
+            "pointer": "/1"
           }
         ],
         "contract_roots": [
@@ -6596,7 +6214,7 @@
       "type": "overmap_special",
       "registrations": [
         {
-          "registration_order": 121,
+          "registration_order": 120,
           "type": "overmap_special",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_specials::load",
@@ -6604,18 +6222,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 435,
+            "line": 627,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 535,
+        "occurrences": 5,
         "examples": [
           {
-            "path": "data/json/mapgen/debug.json",
-            "pointer": "/2"
+            "path": "data/mods/TEST_DATA/mapgen-post-process-test.json",
+            "pointer": "/4"
           }
         ],
         "contract_roots": [
@@ -6655,7 +6273,7 @@
       "type": "overmap_special_migration",
       "registrations": [
         {
-          "registration_order": 122,
+          "registration_order": 121,
           "type": "overmap_special_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_special_migration::load_migrations",
@@ -6663,20 +6281,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 436,
+            "line": 628,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 52,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/obsolete_overmap_special.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6714,7 +6327,7 @@
       "type": "overmap_terrain",
       "registrations": [
         {
-          "registration_order": 111,
+          "registration_order": 110,
           "type": "overmap_terrain",
           "handler_kind": "direct_function",
           "handler_symbol": "overmap_terrains::load",
@@ -6722,18 +6335,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 425,
+            "line": 617,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2736,
+        "occurrences": 14,
         "examples": [
           {
-            "path": "data/json/mapgen/debug.json",
-            "pointer": "/1"
+            "path": "data/mods/TEST_DATA/mapgen-post-process-test.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -6773,7 +6386,7 @@
       "type": "palette",
       "registrations": [
         {
-          "registration_order": 165,
+          "registration_order": 164,
           "type": "palette",
           "handler_kind": "callable",
           "handler_symbol": "mapgen_palette::load",
@@ -6781,18 +6394,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 508,
+            "line": 700,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 668,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/mapgen/abandoned_shopping_plaza.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/mapgen-test.json",
+            "pointer": "/14"
           }
         ],
         "contract_roots": [
@@ -6832,7 +6445,7 @@
       "type": "pet_slot",
       "registrations": [
         {
-          "registration_order": 37,
+          "registration_order": 36,
           "type": "pet_slot",
           "handler_kind": "direct_function",
           "handler_symbol": "load_pet_slots",
@@ -6840,20 +6453,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 323,
+            "line": 515,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
-        "examples": [
-          {
-            "path": "data/json/pet_slots/pet_slots.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -6886,7 +6494,7 @@
       "type": "playlist",
       "registrations": [
         {
-          "registration_order": 157,
+          "registration_order": 156,
           "type": "playlist",
           "handler_kind": "direct_function",
           "handler_symbol": "sfx::load_playlist",
@@ -6894,7 +6502,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 495,
+            "line": 687,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6948,18 +6556,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 294,
+            "line": 487,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 10,
+        "occurrences": 4,
         "examples": [
           {
-            "path": "data/json/post_process_generators.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/mapgen-post-process-test.json",
+            "pointer": "/8"
           }
         ],
         "contract_roots": [
@@ -6999,7 +6607,7 @@
       "type": "practice",
       "registrations": [
         {
-          "registration_order": 98,
+          "registration_order": 97,
           "type": "practice",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_dictionary::load_practice",
@@ -7007,20 +6615,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 411,
+            "line": 603,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 149,
-        "examples": [
-          {
-            "path": "data/json/recipes/practice/aircraft.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7058,7 +6661,7 @@
       "type": "profession",
       "registrations": [
         {
-          "registration_order": 30,
+          "registration_order": 29,
           "type": "profession",
           "handler_kind": "direct_function",
           "handler_symbol": "profession::load_profession",
@@ -7066,18 +6669,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 316,
+            "line": 508,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 751,
+        "occurrences": 3,
         "examples": [
           {
-            "path": "data/json/hobbies.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/container_spawn_test.json",
+            "pointer": "/17"
           }
         ],
         "contract_roots": [
@@ -7117,7 +6720,7 @@
       "type": "profession_blacklist",
       "registrations": [
         {
-          "registration_order": 31,
+          "registration_order": 30,
           "type": "profession_blacklist",
           "handler_kind": "direct_function",
           "handler_symbol": "profession_blacklist::load_profession_blacklist",
@@ -7125,20 +6728,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 317,
+            "line": 509,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 3,
-        "examples": [
-          {
-            "path": "data/mods/MindOverMatterNoKnacks/profession_blacklist.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7171,7 +6769,7 @@
       "type": "profession_group",
       "registrations": [
         {
-          "registration_order": 32,
+          "registration_order": 31,
           "type": "profession_group",
           "handler_kind": "direct_function",
           "handler_symbol": "profession_group::load_profession_group",
@@ -7179,20 +6777,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 318,
+            "line": 510,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 3,
-        "examples": [
-          {
-            "path": "data/json/profession_groups.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7230,7 +6823,7 @@
       "type": "profession_item_substitutions",
       "registrations": [
         {
-          "registration_order": 33,
+          "registration_order": 32,
           "type": "profession_item_substitutions",
           "handler_kind": "direct_function",
           "handler_symbol": "profession::load_item_substitutions",
@@ -7238,18 +6831,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 319,
+            "line": 511,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 30,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/professions.json",
-            "pointer": "/65"
+            "path": "data/mods/TEST_DATA/container_spawn_test.json",
+            "pointer": "/15"
           }
         ],
         "contract_roots": [
@@ -7289,7 +6882,7 @@
       "type": "proficiency",
       "registrations": [
         {
-          "registration_order": 34,
+          "registration_order": 33,
           "type": "proficiency",
           "handler_kind": "direct_function",
           "handler_symbol": "proficiency::load_proficiencies",
@@ -7297,17 +6890,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 320,
+            "line": 512,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 327,
+        "occurrences": 4,
         "examples": [
           {
-            "path": "data/json/proficiencies/athletics.json",
+            "path": "data/mods/TEST_DATA/proficiencies.json",
             "pointer": "/0"
           }
         ],
@@ -7348,7 +6941,7 @@
       "type": "proficiency_category",
       "registrations": [
         {
-          "registration_order": 35,
+          "registration_order": 34,
           "type": "proficiency_category",
           "handler_kind": "direct_function",
           "handler_symbol": "proficiency_category::load_proficiency_categories",
@@ -7356,17 +6949,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 321,
+            "line": 513,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 32,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/proficiencies/proficiency_categories.json",
+            "path": "data/mods/TEST_DATA/proficiency_categories.json",
             "pointer": "/0"
           }
         ],
@@ -7407,7 +7000,7 @@
       "type": "proficiency_migration",
       "registrations": [
         {
-          "registration_order": 36,
+          "registration_order": 35,
           "type": "proficiency_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "proficiency_migration::load",
@@ -7415,20 +7008,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 322,
+            "line": 514,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.J/proficiencies.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7466,7 +7054,7 @@
       "type": "recipe",
       "registrations": [
         {
-          "registration_order": 96,
+          "registration_order": 95,
           "type": "recipe",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_dictionary::load_recipe",
@@ -7474,18 +7062,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 409,
+            "line": 601,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 8214,
+        "occurrences": 93,
         "examples": [
           {
-            "path": "data/json/items/armor/jewelry.json",
-            "pointer": "/392"
+            "path": "data/mods/TEST_DATA/basecamp.json",
+            "pointer": "/1"
           }
         ],
         "contract_roots": [
@@ -7525,7 +7113,7 @@
       "type": "recipe_category",
       "registrations": [
         {
-          "registration_order": 95,
+          "registration_order": 94,
           "type": "recipe_category",
           "handler_kind": "direct_function",
           "handler_symbol": "load_recipe_category",
@@ -7533,20 +7121,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 408,
+            "line": 600,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 25,
-        "examples": [
-          {
-            "path": "data/json/recipes/recipes.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7579,7 +7162,7 @@
       "type": "recipe_group",
       "registrations": [
         {
-          "registration_order": 100,
+          "registration_order": 99,
           "type": "recipe_group",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_group::load",
@@ -7587,20 +7170,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 413,
+            "line": 605,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 64,
-        "examples": [
-          {
-            "path": "data/json/recipes/basecamps/base/recipe_bare_bones_basecamp/bare_bones_basecamp_personal_recipe_groups.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7638,7 +7216,7 @@
       "type": "region_settings",
       "registrations": [
         {
-          "registration_order": 141,
+          "registration_order": 140,
           "type": "region_settings",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings::load_region_settings",
@@ -7646,20 +7224,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 465,
+            "line": 657,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 43,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/highland_dimension.json",
-            "pointer": "/2"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7697,7 +7270,7 @@
       "type": "region_settings_city",
       "registrations": [
         {
-          "registration_order": 133,
+          "registration_order": 132,
           "type": "region_settings_city",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_city::load_region_settings_city",
@@ -7705,20 +7278,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 449,
+            "line": 641,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 13,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/24"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7756,7 +7324,7 @@
       "type": "region_settings_forest",
       "registrations": [
         {
-          "registration_order": 130,
+          "registration_order": 129,
           "type": "region_settings_forest",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_forest::load_region_settings_forest",
@@ -7764,20 +7332,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 445,
+            "line": 637,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 8,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/6"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7815,7 +7378,7 @@
       "type": "region_settings_forest_mapgen",
       "registrations": [
         {
-          "registration_order": 136,
+          "registration_order": 135,
           "type": "region_settings_forest_mapgen",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_forest_mapgen::load_region_settings_forest_mapgen",
@@ -7823,20 +7386,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 455,
+            "line": 647,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/8"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7874,7 +7432,7 @@
       "type": "region_settings_forest_trail",
       "registrations": [
         {
-          "registration_order": 132,
+          "registration_order": 131,
           "type": "region_settings_forest_trail",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_forest_trail::load_region_settings_forest_trail",
@@ -7882,20 +7440,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 447,
+            "line": 639,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 5,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/7"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7933,7 +7486,7 @@
       "type": "region_settings_highway",
       "registrations": [
         {
-          "registration_order": 131,
+          "registration_order": 130,
           "type": "region_settings_highway",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_highway::load_region_settings_highway",
@@ -7941,20 +7494,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 446,
+            "line": 638,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/4"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -7992,7 +7540,7 @@
       "type": "region_settings_lake",
       "registrations": [
         {
-          "registration_order": 127,
+          "registration_order": 126,
           "type": "region_settings_lake",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_lake::load_region_settings_lake",
@@ -8000,20 +7548,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 442,
+            "line": 634,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/2"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8051,7 +7594,7 @@
       "type": "region_settings_map_extras",
       "registrations": [
         {
-          "registration_order": 137,
+          "registration_order": 136,
           "type": "region_settings_map_extras",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_map_extras::load_region_settings_map_extras",
@@ -8059,20 +7602,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 457,
+            "line": 649,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 10,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/portal_storm_dungeon.json",
-            "pointer": "/7"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8110,7 +7648,7 @@
       "type": "region_settings_ocean",
       "registrations": [
         {
-          "registration_order": 128,
+          "registration_order": 127,
           "type": "region_settings_ocean",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_ocean::load_region_settings_ocean",
@@ -8118,20 +7656,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 443,
+            "line": 635,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 5,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/3"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8169,7 +7702,7 @@
       "type": "region_settings_ravine",
       "registrations": [
         {
-          "registration_order": 129,
+          "registration_order": 128,
           "type": "region_settings_ravine",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_ravine::load_region_settings_ravine",
@@ -8177,20 +7710,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 444,
+            "line": 636,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 5,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/highland_dimension.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8228,7 +7756,7 @@
       "type": "region_settings_river",
       "registrations": [
         {
-          "registration_order": 126,
+          "registration_order": 125,
           "type": "region_settings_river",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_river::load_region_settings_river",
@@ -8236,20 +7764,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 441,
+            "line": 633,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/regional_map_settings.json",
-            "pointer": "/1"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8287,7 +7810,7 @@
       "type": "region_settings_terrain_furniture",
       "registrations": [
         {
-          "registration_order": 134,
+          "registration_order": 133,
           "type": "region_settings_terrain_furniture",
           "handler_kind": "direct_function",
           "handler_symbol": "region_settings_terrain_furniture::load_region_settings_terrain_furniture",
@@ -8295,20 +7818,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 451,
+            "line": 643,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 10,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/highland_dimension.json",
-            "pointer": "/1"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8346,7 +7864,7 @@
       "type": "region_terrain_furniture",
       "registrations": [
         {
-          "registration_order": 135,
+          "registration_order": 134,
           "type": "region_terrain_furniture",
           "handler_kind": "direct_function",
           "handler_symbol": "region_terrain_furniture::load_region_terrain_furniture",
@@ -8354,20 +7872,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 453,
+            "line": 645,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 157,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/highland_dimension.json",
-            "pointer": "/3"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8405,7 +7918,7 @@
       "type": "regional_climate_station",
       "registrations": [
         {
-          "registration_order": 17,
+          "registration_order": 16,
           "type": "regional_climate_station",
           "handler_kind": "direct_function",
           "handler_symbol": "regional_climate::load_station",
@@ -8413,20 +7926,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 303,
+            "line": 495,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 83,
-        "examples": [
-          {
-            "path": "data/json/regional_climate/canada_mexico_stations.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8467,20 +7975,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 297,
+            "line": 490,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 35,
-        "examples": [
-          {
-            "path": "data/json/artifact/relic_procgen_data.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8518,25 +8021,25 @@
       "type": "requirement",
       "registrations": [
         {
-          "registration_order": 81,
+          "registration_order": 80,
           "type": "requirement",
           "handler_kind": "lambda",
           "handler_symbol": "requirement_data::load_requirement",
-          "handler_expression": "[]( const JsonObject & jo ) { requirement_data::load_requirement( jo, string_id<requirement_data>::NULL_ID(), true ); }",
+          "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { requirement_data::load_requirement( jo, requirement_id::NULL_ID(), true, false, src ); }",
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 381,
+            "line": 573,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 763,
+        "occurrences": 7,
         "examples": [
           {
-            "path": "data/json/recipes/basecamps/components.json",
+            "path": "data/mods/TEST_DATA/magic.json",
             "pointer": "/0"
           }
         ],
@@ -8577,7 +8080,7 @@
       "type": "riding_config",
       "registrations": [
         {
-          "registration_order": 38,
+          "registration_order": 37,
           "type": "riding_config",
           "handler_kind": "direct_function",
           "handler_symbol": "load_riding_config",
@@ -8585,20 +8088,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 324,
+            "line": 516,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
-        "examples": [
-          {
-            "path": "data/json/riding_config.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8631,7 +8129,7 @@
       "type": "rotatable_symbol",
       "registrations": [
         {
-          "registration_order": 166,
+          "registration_order": 165,
           "type": "rotatable_symbol",
           "handler_kind": "direct_function",
           "handler_symbol": "rotatable_symbols::load",
@@ -8639,20 +8137,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 509,
+            "line": 701,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 24,
-        "examples": [
-          {
-            "path": "data/json/rotatable_symbols.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8685,7 +8178,7 @@
       "type": "scenario",
       "registrations": [
         {
-          "registration_order": 56,
+          "registration_order": 55,
           "type": "scenario",
           "handler_kind": "direct_function",
           "handler_symbol": "scenario::load_scenario",
@@ -8693,17 +8186,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 342,
+            "line": 534,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 204,
+        "occurrences": 4,
         "examples": [
           {
-            "path": "data/json/obsoletion_and_migration_0.I/blacklist_scenarios.json",
+            "path": "data/mods/TEST_DATA/scenarios.json",
             "pointer": "/0"
           }
         ],
@@ -8744,7 +8237,7 @@
       "type": "scent_type",
       "registrations": [
         {
-          "registration_order": 63,
+          "registration_order": 62,
           "type": "scent_type",
           "handler_kind": "direct_function",
           "handler_symbol": "scent_type::load_scent_type",
@@ -8752,20 +8245,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 349,
+            "line": 541,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
-        "examples": [
-          {
-            "path": "data/json/scent_types.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8803,7 +8291,7 @@
       "type": "score",
       "registrations": [
         {
-          "registration_order": 181,
+          "registration_order": 180,
           "type": "score",
           "handler_kind": "direct_function",
           "handler_symbol": "score::load_score",
@@ -8811,20 +8299,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 524,
+            "line": 716,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 42,
-        "examples": [
-          {
-            "path": "data/json/scores.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -8862,7 +8345,7 @@
       "type": "shopkeeper_blacklist",
       "registrations": [
         {
-          "registration_order": 58,
+          "registration_order": 57,
           "type": "shopkeeper_blacklist",
           "handler_kind": "direct_function",
           "handler_symbol": "shopkeeper_blacklist::load_blacklist",
@@ -8870,18 +8353,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 344,
+            "line": 536,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 5,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/npcs/exodii/exodii_merchant_definitions.json",
-            "pointer": "/3"
+            "path": "data/mods/TEST_DATA/npc_shop_cons_rates.json",
+            "pointer": "/2"
           }
         ],
         "contract_roots": [
@@ -8921,7 +8404,7 @@
       "type": "shopkeeper_consumption_rates",
       "registrations": [
         {
-          "registration_order": 60,
+          "registration_order": 59,
           "type": "shopkeeper_consumption_rates",
           "handler_kind": "direct_function",
           "handler_symbol": "shopkeeper_cons_rates::load_rate",
@@ -8929,18 +8412,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 346,
+            "line": 538,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 5,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/npcs/campus/NPC_Elvira_Fish.json",
-            "pointer": "/3"
+            "path": "data/mods/TEST_DATA/npc_shop_cons_rates.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -8980,7 +8463,7 @@
       "type": "shopkeeper_whitelist",
       "registrations": [
         {
-          "registration_order": 59,
+          "registration_order": 58,
           "type": "shopkeeper_whitelist",
           "handler_kind": "direct_function",
           "handler_symbol": "shopkeeper_whitelist::load_whitelist",
@@ -8988,20 +8471,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 345,
+            "line": 537,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
-        "examples": [
-          {
-            "path": "data/mods/Magiclysm/npc/TALK_FORGE_ALCHEMIST.json",
-            "pointer": "/8"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9039,7 +8517,7 @@
       "type": "skill",
       "registrations": [
         {
-          "registration_order": 41,
+          "registration_order": 40,
           "type": "skill",
           "handler_kind": "direct_function",
           "handler_symbol": "Skill::load_skill",
@@ -9047,20 +8525,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 327,
+            "line": 519,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 38,
-        "examples": [
-          {
-            "path": "data/json/riding_skill.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9098,7 +8571,7 @@
       "type": "skill_display_type",
       "registrations": [
         {
-          "registration_order": 42,
+          "registration_order": 41,
           "type": "skill_display_type",
           "handler_kind": "direct_function",
           "handler_symbol": "SkillDisplayType::load",
@@ -9106,20 +8579,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 328,
+            "line": 520,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4,
-        "examples": [
-          {
-            "path": "data/json/skillDisplayType.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9152,7 +8620,7 @@
       "type": "snippet",
       "registrations": [
         {
-          "registration_order": 67,
+          "registration_order": 66,
           "type": "snippet",
           "handler_kind": "lambda",
           "handler_symbol": "load_snippet",
@@ -9160,17 +8628,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 356,
+            "line": 548,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 937,
+        "occurrences": 3,
         "examples": [
           {
-            "path": "data/core/tips.json",
+            "path": "data/mods/TEST_DATA/mapgen-test.json",
             "pointer": "/0"
           }
         ],
@@ -9211,7 +8679,7 @@
       "type": "sound_effect",
       "registrations": [
         {
-          "registration_order": 155,
+          "registration_order": 154,
           "type": "sound_effect",
           "handler_kind": "direct_function",
           "handler_symbol": "sfx::load_sound_effects",
@@ -9219,7 +8687,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 493,
+            "line": 685,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9270,7 +8738,7 @@
       "type": "sound_effect_preload",
       "registrations": [
         {
-          "registration_order": 156,
+          "registration_order": 155,
           "type": "sound_effect_preload",
           "handler_kind": "direct_function",
           "handler_symbol": "sfx::load_sound_effect_preload",
@@ -9278,7 +8746,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 494,
+            "line": 686,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9319,7 +8787,7 @@
       "type": "speech",
       "registrations": [
         {
-          "registration_order": 53,
+          "registration_order": 52,
           "type": "speech",
           "handler_kind": "direct_function",
           "handler_symbol": "load_speech",
@@ -9327,20 +8795,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 339,
+            "line": 531,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 975,
-        "examples": [
-          {
-            "path": "data/json/speech.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9378,7 +8841,7 @@
       "type": "speed_description",
       "registrations": [
         {
-          "registration_order": 39,
+          "registration_order": 38,
           "type": "speed_description",
           "handler_kind": "direct_function",
           "handler_symbol": "speed_description::load_speed_descriptions",
@@ -9386,17 +8849,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 325,
+            "line": 517,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 3,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/speed_descriptions.json",
+            "path": "data/mods/TEST_DATA/speed_descriptions.json",
             "pointer": "/0"
           }
         ],
@@ -9437,7 +8900,7 @@
       "type": "spell_migration",
       "registrations": [
         {
-          "registration_order": 175,
+          "registration_order": 174,
           "type": "spell_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "spell_migration::load",
@@ -9445,7 +8908,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 518,
+            "line": 710,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9491,7 +8954,7 @@
       "type": "start_location",
       "registrations": [
         {
-          "registration_order": 55,
+          "registration_order": 54,
           "type": "start_location",
           "handler_kind": "direct_function",
           "handler_symbol": "start_locations::load",
@@ -9499,20 +8962,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 341,
+            "line": 533,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 152,
-        "examples": [
-          {
-            "path": "data/json/start_locations.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9550,7 +9008,7 @@
       "type": "sub_body_part",
       "registrations": [
         {
-          "registration_order": 170,
+          "registration_order": 169,
           "type": "sub_body_part",
           "handler_kind": "direct_function",
           "handler_symbol": "sub_body_part_type::load_bp",
@@ -9558,18 +9016,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 513,
+            "line": 705,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 653,
+        "occurrences": 19,
         "examples": [
           {
-            "path": "data/core/sentinels.json",
-            "pointer": "/2"
+            "path": "data/mods/TEST_DATA/bionics.json",
+            "pointer": "/7"
           }
         ],
         "contract_roots": [
@@ -9609,7 +9067,7 @@
       "type": "talk_topic",
       "registrations": [
         {
-          "registration_order": 152,
+          "registration_order": 151,
           "type": "talk_topic",
           "handler_kind": "direct_function",
           "handler_symbol": "load_talk_topic",
@@ -9617,20 +9075,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 488,
+            "line": 680,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4682,
-        "examples": [
-          {
-            "path": "data/json/effects_on_condition/mapgen_eocs/furniture_eocs.json",
-            "pointer": "/1"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9668,7 +9121,7 @@
       "type": "technique",
       "registrations": [
         {
-          "registration_order": 102,
+          "registration_order": 101,
           "type": "technique",
           "handler_kind": "direct_function",
           "handler_symbol": "load_technique",
@@ -9676,18 +9129,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 416,
+            "line": 608,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 355,
+        "occurrences": 10,
         "examples": [
           {
-            "path": "data/json/martialarts_fictional.json",
-            "pointer": "/7"
+            "path": "data/mods/TEST_DATA/martialarts.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -9727,7 +9180,7 @@
       "type": "temperature_removal_blacklist",
       "registrations": [
         {
-          "registration_order": 88,
+          "registration_order": 87,
           "type": "temperature_removal_blacklist",
           "handler_kind": "callable",
           "handler_symbol": "load_temperature_removal_blacklist",
@@ -9735,20 +9188,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 395,
+            "line": 587,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/blacklist_temperature_removal.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -9786,7 +9234,7 @@
       "type": "ter_furn_migration",
       "registrations": [
         {
-          "registration_order": 49,
+          "registration_order": 48,
           "type": "ter_furn_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "ter_furn_migrations::load",
@@ -9794,17 +9242,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 335,
+            "line": 527,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 17,
+        "occurrences": 2,
         "examples": [
           {
-            "path": "data/json/obsoletion_and_migration_0.I/migration_terrain.json",
+            "path": "data/mods/TEST_DATA/ter_furn_migration.json",
             "pointer": "/0"
           }
         ],
@@ -9845,7 +9293,7 @@
       "type": "ter_furn_transform",
       "registrations": [
         {
-          "registration_order": 178,
+          "registration_order": 177,
           "type": "ter_furn_transform",
           "handler_kind": "direct_function",
           "handler_symbol": "ter_furn_transform::load_transform",
@@ -9853,18 +9301,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 521,
+            "line": 713,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 184,
+        "occurrences": 4,
         "examples": [
           {
-            "path": "data/json/effects_on_condition/mutation_eocs/mutation_sleep_eocs.json",
-            "pointer": "/1"
+            "path": "data/mods/TEST_DATA/magic.json",
+            "pointer": "/4"
           }
         ],
         "contract_roots": [
@@ -9904,7 +9352,7 @@
       "type": "terrain",
       "registrations": [
         {
-          "registration_order": 48,
+          "registration_order": 47,
           "type": "terrain",
           "handler_kind": "direct_function",
           "handler_symbol": "load_terrain",
@@ -9912,18 +9360,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 334,
+            "line": 526,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1791,
+        "occurrences": 30,
         "examples": [
           {
-            "path": "data/json/furniture_and_terrain/LIXA_furniture_and_terrain.json",
-            "pointer": "/0"
+            "path": "data/mods/TEST_DATA/overmap_specials.json",
+            "pointer": "/4"
           }
         ],
         "contract_roots": [
@@ -9963,7 +9411,7 @@
       "type": "test_data",
       "registrations": [
         {
-          "registration_order": 89,
+          "registration_order": 88,
           "type": "test_data",
           "handler_kind": "direct_function",
           "handler_symbol": "test_data::load",
@@ -9971,7 +9419,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 396,
+            "line": 588,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10017,7 +9465,7 @@
       "type": "tool_quality",
       "registrations": [
         {
-          "registration_order": 101,
+          "registration_order": 100,
           "type": "tool_quality",
           "handler_kind": "direct_function",
           "handler_symbol": "quality::load_static",
@@ -10025,17 +9473,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 415,
+            "line": 607,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 108,
+        "occurrences": 3,
         "examples": [
           {
-            "path": "data/json/tool_qualities.json",
+            "path": "data/mods/TEST_DATA/tool_qualities.json",
             "pointer": "/0"
           }
         ],
@@ -10076,7 +9524,7 @@
       "type": "trait_group",
       "registrations": [
         {
-          "registration_order": 69,
+          "registration_order": 68,
           "type": "trait_group",
           "handler_kind": "lambda",
           "handler_symbol": "mutation_branch::load_trait_group",
@@ -10084,20 +9532,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 362,
+            "line": 554,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 427,
-        "examples": [
-          {
-            "path": "data/json/npcs/BG_trait_groups.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10130,7 +9573,7 @@
       "type": "trap",
       "registrations": [
         {
-          "registration_order": 82,
+          "registration_order": 81,
           "type": "trap",
           "handler_kind": "direct_function",
           "handler_symbol": "trap::load_trap",
@@ -10138,20 +9581,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 384,
+            "line": 576,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 179,
-        "examples": [
-          {
-            "path": "data/core/sentinels.json",
-            "pointer": "/4"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10189,7 +9627,7 @@
       "type": "trap_migration",
       "registrations": [
         {
-          "registration_order": 83,
+          "registration_order": 82,
           "type": "trap_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "trap_migrations::load",
@@ -10197,20 +9635,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 385,
+            "line": 577,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/obsolete_traps.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10248,7 +9681,7 @@
       "type": "uncraft",
       "registrations": [
         {
-          "registration_order": 97,
+          "registration_order": 96,
           "type": "uncraft",
           "handler_kind": "direct_function",
           "handler_symbol": "recipe_dictionary::load_uncraft",
@@ -10256,18 +9689,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 410,
+            "line": 602,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1618,
+        "occurrences": 4,
         "examples": [
           {
-            "path": "data/json/recipes/armor/mutant_clothing.json",
-            "pointer": "/1"
+            "path": "data/mods/TEST_DATA/uncraft.json",
+            "pointer": "/0"
           }
         ],
         "contract_roots": [
@@ -10315,20 +9748,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 291,
+            "line": 484,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 2,
-        "examples": [
-          {
-            "path": "data/json/npcs/exodii/exodii_merchant_missions.json",
-            "pointer": "/17"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10366,7 +9794,7 @@
       "type": "vehicle",
       "registrations": [
         {
-          "registration_order": 75,
+          "registration_order": 74,
           "type": "vehicle",
           "handler_kind": "direct_function",
           "handler_symbol": "vehicles::load_prototype",
@@ -10374,18 +9802,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 373,
+            "line": 565,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 387,
+        "occurrences": 27,
         "examples": [
           {
-            "path": "data/json/debug/teleportation.json",
-            "pointer": "/3"
+            "path": "data/mods/TEST_DATA/container_spawn_test.json",
+            "pointer": "/12"
           }
         ],
         "contract_roots": [
@@ -10425,7 +9853,7 @@
       "type": "vehicle_color_palette",
       "registrations": [
         {
-          "registration_order": 79,
+          "registration_order": 78,
           "type": "vehicle_color_palette",
           "handler_kind": "direct_function",
           "handler_symbol": "VehiclePalette::load",
@@ -10433,20 +9861,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 378,
+            "line": 570,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 20,
-        "examples": [
-          {
-            "path": "data/json/vehicle_palette.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10479,7 +9902,7 @@
       "type": "vehicle_group",
       "registrations": [
         {
-          "registration_order": 76,
+          "registration_order": 75,
           "type": "vehicle_group",
           "handler_kind": "direct_function",
           "handler_symbol": "VehicleGroup::load",
@@ -10487,20 +9910,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 374,
+            "line": 566,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 109,
-        "examples": [
-          {
-            "path": "data/json/mapgen/animalshelter.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10538,7 +9956,7 @@
       "type": "vehicle_part",
       "registrations": [
         {
-          "registration_order": 71,
+          "registration_order": 70,
           "type": "vehicle_part",
           "handler_kind": "direct_function",
           "handler_symbol": "vehicles::parts::load",
@@ -10546,18 +9964,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 369,
+            "line": 561,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 608,
+        "occurrences": 13,
         "examples": [
           {
-            "path": "data/json/debug/teleportation.json",
-            "pointer": "/2"
+            "path": "data/mods/TEST_DATA/appliance.json",
+            "pointer": "/1"
           }
         ],
         "contract_roots": [
@@ -10597,7 +10015,7 @@
       "type": "vehicle_part_category",
       "registrations": [
         {
-          "registration_order": 72,
+          "registration_order": 71,
           "type": "vehicle_part_category",
           "handler_kind": "direct_function",
           "handler_symbol": "vpart_category::load_all",
@@ -10605,20 +10023,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 370,
+            "line": 562,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 12,
-        "examples": [
-          {
-            "path": "data/json/vehicleparts/vp_categories.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10651,7 +10064,7 @@
       "type": "vehicle_part_location",
       "registrations": [
         {
-          "registration_order": 73,
+          "registration_order": 72,
           "type": "vehicle_part_location",
           "handler_kind": "direct_function",
           "handler_symbol": "vpart_location::load_vehicle_part_locations",
@@ -10659,20 +10072,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 371,
+            "line": 563,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 22,
-        "examples": [
-          {
-            "path": "data/core/sentinels.json",
-            "pointer": "/9"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10710,7 +10118,7 @@
       "type": "vehicle_part_migration",
       "registrations": [
         {
-          "registration_order": 74,
+          "registration_order": 73,
           "type": "vehicle_part_migration",
           "handler_kind": "direct_function",
           "handler_symbol": "vpart_migration::load",
@@ -10718,20 +10126,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 372,
+            "line": 564,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 9,
-        "examples": [
-          {
-            "path": "data/json/obsoletion_and_migration_0.I/migrated_vehicleparts.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10769,7 +10172,7 @@
       "type": "vehicle_placement",
       "registrations": [
         {
-          "registration_order": 77,
+          "registration_order": 76,
           "type": "vehicle_placement",
           "handler_kind": "direct_function",
           "handler_symbol": "VehiclePlacement::load",
@@ -10777,20 +10180,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 375,
+            "line": 567,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 7,
-        "examples": [
-          {
-            "path": "data/json/road_vehicles.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10828,7 +10226,7 @@
       "type": "vehicle_spawn",
       "registrations": [
         {
-          "registration_order": 78,
+          "registration_order": 77,
           "type": "vehicle_spawn",
           "handler_kind": "direct_function",
           "handler_symbol": "VehicleSpawn::load",
@@ -10836,20 +10234,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 376,
+            "line": 568,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 5,
-        "examples": [
-          {
-            "path": "data/json/road_vehicles.json",
-            "pointer": "/2"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -10887,7 +10280,7 @@
       "type": "vitamin",
       "registrations": [
         {
-          "registration_order": 25,
+          "registration_order": 24,
           "type": "vitamin",
           "handler_kind": "direct_function",
           "handler_symbol": "vitamins::load",
@@ -10895,18 +10288,18 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 311,
+            "line": 503,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 132,
+        "occurrences": 23,
         "examples": [
           {
-            "path": "data/json/obsoletion_and_migration_0.I/migration_mutation.json",
-            "pointer": "/1"
+            "path": "data/mods/TEST_DATA/mutations.json",
+            "pointer": "/24"
           }
         ],
         "contract_roots": [
@@ -10946,7 +10339,7 @@
       "type": "weakpoint_set",
       "registrations": [
         {
-          "registration_order": 185,
+          "registration_order": 184,
           "type": "weakpoint_set",
           "handler_kind": "direct_function",
           "handler_symbol": "weakpoints::load_weakpoint_sets",
@@ -10954,17 +10347,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 528,
+            "line": 720,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 86,
+        "occurrences": 4,
         "examples": [
           {
-            "path": "data/json/monster_weakpoints/abomination_weakpoints.json",
+            "path": "data/mods/TEST_DATA/weakpoint_sets.json",
             "pointer": "/0"
           }
         ],
@@ -11005,7 +10398,7 @@
       "type": "weapon_category",
       "registrations": [
         {
-          "registration_order": 103,
+          "registration_order": 102,
           "type": "weapon_category",
           "handler_kind": "direct_function",
           "handler_symbol": "weapon_category::load_weapon_categories",
@@ -11013,17 +10406,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 417,
+            "line": 609,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 34,
+        "occurrences": 1,
         "examples": [
           {
-            "path": "data/json/weapon_categories.json",
+            "path": "data/mods/TEST_DATA/weapons.json",
             "pointer": "/0"
           }
         ],
@@ -11064,7 +10457,7 @@
       "type": "weather_generator",
       "registrations": [
         {
-          "registration_order": 16,
+          "registration_order": 15,
           "type": "weather_generator",
           "handler_kind": "direct_function",
           "handler_symbol": "weather_generator::load_weather_generator",
@@ -11072,20 +10465,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 302,
+            "line": 494,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 22,
-        "examples": [
-          {
-            "path": "data/json/region_settings/region_settings/dimensions/highland_dimension.json",
-            "pointer": "/4"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -11123,7 +10511,7 @@
       "type": "weather_type",
       "registrations": [
         {
-          "registration_order": 15,
+          "registration_order": 14,
           "type": "weather_type",
           "handler_kind": "direct_function",
           "handler_symbol": "weather_types::load",
@@ -11131,20 +10519,15 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 301,
+            "line": 493,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 55,
-        "examples": [
-          {
-            "path": "data/core/weather.json",
-            "pointer": "/0"
-          }
-        ],
+        "occurrences": 0,
+        "examples": [],
         "contract_roots": [
           "data/core",
           "data/json",
@@ -11182,7 +10565,7 @@
       "type": "widget",
       "registrations": [
         {
-          "registration_order": 184,
+          "registration_order": 183,
           "type": "widget",
           "handler_kind": "direct_function",
           "handler_symbol": "widget::load_widget",
@@ -11190,17 +10573,17 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 527,
+            "line": 719,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1470,
+        "occurrences": 99,
         "examples": [
           {
-            "path": "data/json/ui/activity.json",
+            "path": "data/mods/TEST_DATA/widgets.json",
             "pointer": "/0"
           }
         ],
@@ -11236,7 +10619,7 @@
       "type": "wound",
       "registrations": [
         {
-          "registration_order": 188,
+          "registration_order": 187,
           "type": "wound",
           "handler_kind": "direct_function",
           "handler_symbol": "wound_type::load_wounds",
@@ -11244,7 +10627,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 531,
+            "line": 723,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -11290,7 +10673,7 @@
       "type": "wound_fix",
       "registrations": [
         {
-          "registration_order": 189,
+          "registration_order": 188,
           "type": "wound_fix",
           "handler_kind": "direct_function",
           "handler_symbol": "wound_fix::load_wound_fixes",
@@ -11298,7 +10681,7 @@
           "compile_context": [],
           "source": {
             "path": "src/init.cpp",
-            "line": 532,
+            "line": 724,
             "symbol": "DynamicDataLoader::initialize"
           }
         }

@@ -34,7 +34,6 @@
 #include "damage.h"
 #include "debug.h"
 #include "dialogue_helpers.h"
-#include "effect_on_condition.h"
 #include "enum_conversions.h"
 #include "enums.h"
 #include "explosion.h"

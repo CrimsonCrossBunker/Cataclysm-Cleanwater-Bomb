@@ -25,7 +25,6 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -895,15 +894,8 @@ void Character::activate_cached_mutation( const trait_id &mut )
         recalculate_enchantment_cache();
     }
 
-    if( !mdata.activated_eocs.empty() || mdata.platform_on_activate ) {
-        for( const effect_on_condition_id &eoc : mdata.activated_eocs ) {
-            dialogue d( get_talker_for( *this ), nullptr );
-            d.set_value( "this", mut.str() );
-            eoc->activate_activation_only( d, "a mutation activation", "mutation being activated", "mutation" );
-        }
-        if( mdata.platform_on_activate ) {
-            mdata.platform_on_activate( *this, mut );
-        }
+    if( mdata.platform_on_activate ) {
+        mdata.platform_on_activate( *this, mut );
         const auto current = cached_mutations.find( mut );
         if( current == cached_mutations.end() ) {
             return;
@@ -1019,7 +1011,7 @@ void Character::activate_cached_mutation( const trait_id &mut )
                    has_flag( json_flag_CHLOROMORPH ) ) {
             startup_time = ( has_flag( json_flag_ROOTS3 ) ||
                              has_flag( json_flag_CHLOROMORPH ) ) ? rng( 15_minutes,
-                                     30_minutes ) : rng( 60_minutes, 90_minutes );
+                                 30_minutes ) : rng( 60_minutes, 90_minutes );
         } else {
             startup_time = rng( 120_minutes, 180_minutes );
         }
@@ -1057,12 +1049,6 @@ void Character::deactivate_mutation( const trait_id &mut )
         recalculate_enchantment_cache();
     }
 
-    for( const effect_on_condition_id &eoc : mut->deactivated_eocs ) {
-        dialogue d( get_talker_for( *this ), nullptr );
-        d.set_value( "this", mut.str() );
-        eoc->activate_activation_only( d, "a mutation deactivation", "mutation being activated",
-                                       "mutation" );
-    }
     if( mdata.platform_on_deactivate ) {
         mdata.platform_on_deactivate( *this, mut );
     }
@@ -1556,7 +1542,7 @@ bool Character::mutation_selector( const std::vector<trait_id> &prospective_trai
 
     if( can_cross_threshold( cat ) ) {
         const mutation_category_trait &m_category = mutation_category_trait::get_category(
-                    cat );
+                cat );
         const trait_id &mutation_thresh = m_category.threshold_mut;
         traits.push_back( mutation_thresh );
 
@@ -2482,7 +2468,7 @@ bool Character::can_cross_threshold( const mutation_category_id &mutation_catego
     }
 
     const mutation_category_trait &m_category = mutation_category_trait::get_category(
-                mutation_category );
+            mutation_category );
 
     // If there is no threshold for this category, don't check it
     const trait_id &mutation_thresh = m_category.threshold_mut;
@@ -2509,7 +2495,7 @@ void Character::cross_threshold( const mutation_category_id &mutation_category )
         return;
     }
     const mutation_category_trait &m_category = mutation_category_trait::get_category(
-                mutation_category );
+            mutation_category );
     const trait_id &mutation_thresh = m_category.threshold_mut;
 
     const mutation_branch &thrdata = mutation_thresh.obj();

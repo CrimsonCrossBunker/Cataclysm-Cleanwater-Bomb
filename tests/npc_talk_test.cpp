@@ -28,7 +28,6 @@
 #include "dialogue_helpers.h"
 #include "dialogue_win.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -196,7 +195,7 @@ static std::string gen_dynamic_line( dialogue &d )
 static void change_om_type( const std::string &new_type )
 {
     const tripoint_abs_omt omt_pos( coords::project_to<coords::omt>( get_map().get_abs(
-                                        get_player_character().pos_bub() ) ) );
+                get_player_character().pos_bub() ) ) );
     overmap_buffer.ter_set( omt_pos, oter_id( new_type ) );
 }
 
@@ -1372,8 +1371,8 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     const std::string extra_test_response = "This is a time since u_var test response for > 3_days.";
 
     const int extra_response_pos = std::distance( expected_responses.begin(),
-                                   std::find( expected_responses.begin(), expected_responses.end(),
-                                           "time_since_cataclysm in days > 3" ) ) + 1;
+        std::find( expected_responses.begin(), expected_responses.end(),
+                   "time_since_cataclysm in days > 3" ) ) + 1;
     expected_responses.insert( expected_responses.begin() + extra_response_pos, extra_test_response );
     expected_answers = expected_responses.size();
     gen_response_lines( d, expected_answers );
@@ -1754,18 +1753,17 @@ TEST_CASE( "event_eoc_with_monster_and_fake_shooter_preserves_npc_opinions",
     JsonOut before_json( before );
     shooter.serialize( before_json );
     int applications = 0;
-    effect_on_condition eoc;
-    eoc.type = ACTIVATION;
-    eoc.true_effect.set_effect( talk_effect_fun_t( [&applications, &target, &shooter]( dialogue & d ) {
+    talk_effect_t effect;
+    effect.set_effect( talk_effect_fun_t( [&applications, &target, &shooter]( dialogue & d ) {
         CHECK( d.actor( false )->get_monster() == &target );
         CHECK( d.actor( true )->get_npc() == &shooter );
         ++applications;
     } ) );
 
     // Even the default zero opinion used to assert after applying the effect.
-    CHECK( eoc.activate( event_dialogue, false ) );
-    eoc.true_effect.opinion.trust = 7;
-    CHECK( eoc.activate( event_dialogue, false ) );
+    effect.apply( event_dialogue );
+    effect.opinion.trust = 7;
+    effect.apply( event_dialogue );
     CHECK( applications == 2 );
     std::ostringstream after;
     JsonOut after_json( after );
@@ -2788,9 +2786,9 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         dialogue host_d( get_talker_for( host ), get_talker_for( provider ) );
 
         remote_d.actor( true )->store_chosen_training(
-            skill_driving, matype_id(), spell_id(), proficiency_id() );
+                    skill_driving, matype_id(), spell_id(), proficiency_id() );
         host_d.actor( true )->store_chosen_training(
-            skill_speech, matype_id(), spell_id(), proficiency_id() );
+                  skill_speech, matype_id(), spell_id(), proficiency_id() );
 
         CHECK( remote_d.const_actor( true )->chosen_training_skill() == skill_driving );
         CHECK( host_d.const_actor( true )->chosen_training_skill() == skill_speech );
@@ -2822,7 +2820,7 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
 
         const int remote_owed_after_paid = provider.opinion_of( remote.getID() ).owed;
         remote_d.actor( true )->store_chosen_training(
-            skill_speech, matype_id(), spell_id(), proficiency_id() );
+                    skill_speech, matype_id(), spell_id(), proficiency_id() );
         train_effect.apply( remote_d );
 
         CHECK( provider.opinion_of( remote.getID() ).owed == remote_owed_after_paid );

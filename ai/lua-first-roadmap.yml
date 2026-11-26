@@ -248,7 +248,7 @@ milestones:
     evidence:
       - path: src/json_loader.cpp
         kind: source
-      - path: src/effect_on_condition.cpp
+      - path: src/domains/dialogue/dialogue_effect_parse.cpp
         kind: source
       - path: data/reference/json/ccb_eoc_conditions.json
         kind: real_inventory
@@ -336,7 +336,7 @@ capabilities:
     status: complete
     target_surface: "Read-only, identity-safe Horde management APIs are retained; advance and signal are removed from Platform, while signal_hordes remains an explicit migration TODO."
     legacy_dependency: none
-    evidence: [src/horde_map.h, src/horde_map.cpp, src/horde_entity.h, src/horde_entity.cpp, src/lua_platform_runtime.h, src/lua_platform_runtime.cpp, src/lua_platform_state.cpp, src/effect_on_condition.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/horde_map_test.cpp]
+    evidence: [src/horde_map.h, src/horde_map.cpp, src/horde_entity.h, src/horde_entity.cpp, src/lua_platform_runtime.h, src/lua_platform_runtime.cpp, src/lua_platform_state.cpp, data/lua/types/ccb_platform_v1.d.lua, tests/horde_map_test.cpp]
     verification: passed
     next_actions: []
   - id: dialogue-domain

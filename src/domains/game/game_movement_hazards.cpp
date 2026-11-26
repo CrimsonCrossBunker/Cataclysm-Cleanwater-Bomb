@@ -42,7 +42,6 @@
 #include "damage.h"
 #include "dialogue.h"
 #include "editmap.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "faction.h"

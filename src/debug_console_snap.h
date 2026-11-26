@@ -73,7 +73,6 @@ std::function<std::string()> event_count_this_turn( int event_type_idx,
 std::function<std::string()> global_var( std::string vname );
 // May return an empty std::function when expr fails to parse.
 std::function<std::string()> math_expr( std::string expr );
-std::function<std::string()> eoc_state( effect_on_condition_id eid );
 // Used by Nearest-creature monitor: returns nullable closure that captures
 // the name of the nearest non-avatar creature at registration time and
 // then re-resolves by name every snapshot. Returns empty std::function

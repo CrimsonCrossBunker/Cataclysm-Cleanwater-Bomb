@@ -375,14 +375,6 @@ void npc::die( map *here, Creature *nkiller )
     if( !cata::lua_platform::dispatch_npc_fatal( *this, nkiller ) ) {
         return;
     }
-    dialogue d( get_talker_for( this ), nkiller == nullptr ? nullptr : get_talker_for( nkiller ) );
-    for( effect_on_condition_id &eoc : death_eocs ) {
-        if( eoc->type == eoc_type::NPC_DEATH ) {
-            eoc->activate( d );
-        } else {
-            debugmsg( "Tried to use non NPC_DEATH eoc_type %s for an NPC death.", eoc.c_str() );
-        }
-    }
     const std::optional<bool> continue_death =
         cata::lua_platform::invoke_npc_death_handler(
             idz.str(), lua_platform_death_mod, lua_platform_death_handler,
@@ -606,7 +598,7 @@ void npc::on_load( map *here )
     if( has_trait( trait_HALLUCINATION ) ) {
         hallucination = true;
     }
-    effect_on_conditions::load_existing_character( *this );
+    init_existing_character();
 
     // Migrate legacy camp assignees from GUARD_ALLY to CAMP_RESIDENT.
     const bool migrate_current =

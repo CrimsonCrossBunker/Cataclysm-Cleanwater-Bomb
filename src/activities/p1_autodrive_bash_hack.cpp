@@ -20,7 +20,6 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"

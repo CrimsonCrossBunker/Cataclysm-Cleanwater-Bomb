@@ -4054,14 +4054,12 @@ BOUNDED_IMPLEMENTED_EOC_EXTRA_EVIDENCE = {
         "data/lua/types/ccb_platform_v1.d.lua",
     ],
     ("eoc-effects", "npc_set_flag"): [
-        "src/effect_on_condition.cpp",
         "src/event_bus.cpp",
         "src/npctalk.cpp",
         "src/lua_platform_items.cpp",
         "data/lua/types/ccb_platform_v1.d.lua",
     ],
     ("eoc-effects", "npc_unset_flag"): [
-        "src/effect_on_condition.cpp",
         "src/event_bus.cpp",
         "src/npctalk.cpp",
         "src/lua_platform_items.cpp",
