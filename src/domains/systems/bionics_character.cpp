@@ -52,7 +52,6 @@
 #include "dialogue_helpers.h"
 #include "dispersion.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -373,7 +372,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
     if( !bionic_type->enchantments.empty() ) {
         recalculate_enchantment_cache();
     }
-    effect_on_conditions::process_reactivate( *this );
+    notify_conditions_changed();
     if( !still_installed() ) {
         return 0;
     }
@@ -471,7 +470,7 @@ void Character::remove_bionic( const bionic &bio )
     }
     // clean up any changes from bionic limbs
     recalculate_bodyparts();
-    effect_on_conditions::process_reactivate( *this );
+    notify_conditions_changed();
     if( !character_reference ) {
         return;
     }

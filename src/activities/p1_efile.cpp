@@ -14,7 +14,6 @@
 #include "character.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "enum_conversions.h"
 #include "event.h"
 #include "fault.h"

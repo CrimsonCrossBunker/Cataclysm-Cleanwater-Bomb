@@ -32,7 +32,6 @@
 #include "craft_reservation.h"
 #include "creature_tracker.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "event.h"
 #include "event_bus.h"
 #include "farming.h"

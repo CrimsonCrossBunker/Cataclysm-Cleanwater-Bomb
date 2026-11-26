@@ -411,7 +411,7 @@ def parse_string_effects(contents: str) -> list[dict[str, object]]:
                 "handler": handler,
                 "registration_kind": kind,
                 "source": source_reference(
-                    "src/npctalk.cpp",
+                    "src/domains/dialogue/dialogue_effect_parse.cpp",
                     contents,
                     base + offset,
                     "talk_effect_t::parse_string_effect",
@@ -712,53 +712,6 @@ def attach_examples_and_docs(
         entry["documentation"] = documentation[key]
 
 
-def extract_eoc_base_fields(contents: str) -> list[dict[str, object]]:
-    body, base = function_body(contents, "void effect_on_condition::load")
-    results: dict[str, dict[str, object]] = {}
-    pattern = re.compile(
-        r"\b(mandatory|optional)\s*\(\s*jo\s*,\s*was_loaded\s*,\s*"
-        r'"([^"]+)"(?P<tail>[^;]*)\);'
-    )
-    for match in pattern.finditer(body):
-        kind, field = match.group(1), match.group(2)
-        arguments = [part.strip() for part in match.group(
-            "tail").split(",") if part.strip()]
-        default_expression = arguments[-1] if kind == "optional" and len(
-            arguments) > 1 else None
-        results[field] = {
-            "name": field,
-            "required": kind == "mandatory",
-            "requiredness_evidence": kind,
-            "default_expression": default_expression,
-            "source": source_reference(
-                "src/effect_on_condition.cpp",
-                contents,
-                base + match.start(),
-                "effect_on_condition::load",
-            ),
-        }
-    for field in (
-        "deactivate_condition",
-        "condition",
-        "effect",
-            "false_effect"):
-        match = re.search(re.escape(f'"{field}"'), body)
-        if match and field not in results:
-            results[field] = {
-                "name": field,
-                "required": False,
-                "requiredness_evidence": "guarded_or_loader_optional_path",
-                "default_expression": None,
-                "source": source_reference(
-                    "src/effect_on_condition.cpp",
-                    contents,
-                    base + match.start(),
-                    "effect_on_condition::load",
-                ),
-            }
-    return [results[key] for key in sorted(results)]
-
-
 def source_fingerprint(root: Path, paths: Iterable[str]) -> str:
     digest = hashlib.sha256()
     for path in sorted(set(paths)):
@@ -773,8 +726,9 @@ def build_contracts(
         root: Path = REPOSITORY_ROOT) -> dict[str, dict[str, object]]:
     init_cpp = read_text(root, "src/init.cpp")
     condition_cpp = read_text(root, "src/condition.cpp")
-    npctalk_cpp = read_text(root, "src/npctalk.cpp")
-    eoc_cpp = read_text(root, "src/effect_on_condition.cpp")
+    dialogue_effect_parse_cpp = read_text(
+        root, "src/domains/dialogue/dialogue_effect_parse.cpp"
+    )
     registrations = parse_json_registrations(init_cpp)
     grouped: dict[str, list[dict[str, object]]] = collections.defaultdict(list)
     for registration in registrations:
@@ -800,13 +754,13 @@ def build_contracts(
     )
     add_logical_conditions(condition_entries, condition_cpp)
     object_effects = parse_parser_vector(
-        npctalk_cpp,
+        dialogue_effect_parse_cpp,
         "std::vector<sub_effect_parser>\nparsers =",
-        "src/npctalk.cpp",
+        "src/domains/dialogue/dialogue_effect_parse.cpp",
         "object_member",
         source_symbol="parsers",
     )
-    string_effects = parse_string_effects(npctalk_cpp)
+    string_effects = parse_string_effects(dialogue_effect_parse_cpp)
     for registration in string_effects:
         registration["registration_order"] = len(object_effects) + int(
             registration["registration_order"]
@@ -829,7 +783,6 @@ def build_contracts(
     json_docs = lexical_documentation(root, registered_types)
     condition_docs = lexical_documentation(root, condition_keys)
     effect_docs = lexical_documentation(root, effect_keys)
-    eoc_fields = extract_eoc_base_fields(eoc_cpp)
     json_entries: list[dict[str, object]] = []
     for object_type in sorted(registered_types):
         type_registrations = grouped[object_type]
@@ -847,18 +800,6 @@ def build_contracts(
                 "classify it."
             ),
         }
-        if object_type == "effect_on_condition":
-            field_contract = {
-                "status": "partial",
-                "fields": eoc_fields,
-                "inheritance": "generic_factory_handle_inheritance",
-                "copy_from": "supported_by_generic_factory",
-                "validation": "partial",
-                "note": (
-                    "Only fields directly proven in "
-                    "effect_on_condition::load are listed."
-                ),
-            }
         json_entries.append(
             {
                 "type": object_type,
@@ -897,8 +838,7 @@ def build_contracts(
     input_paths = [
         "src/init.cpp",
         "src/condition.cpp",
-        "src/npctalk.cpp",
-        "src/effect_on_condition.cpp",
+        "src/domains/dialogue/dialogue_effect_parse.cpp",
         *scan["paths"],
         *git_tracked_files(root, "doc/JSON"),
     ]
@@ -977,10 +917,12 @@ def build_contracts(
         "source": {
             **common_source,
             "object_parser": (
-                "src/npctalk.cpp#talk_effect_t::parse_sub_effect"
+                "src/domains/dialogue/dialogue_effect_parse.cpp"
+                "#talk_effect_t::parse_sub_effect"
             ),
             "string_parser": (
-                "src/npctalk.cpp#talk_effect_t::parse_string_effect"
+                "src/domains/dialogue/dialogue_effect_parse.cpp"
+                "#talk_effect_t::parse_string_effect"
             ),
         },
         "summary": {

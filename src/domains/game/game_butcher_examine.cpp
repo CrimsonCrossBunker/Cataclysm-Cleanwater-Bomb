@@ -37,7 +37,6 @@
 #include "debug.h"
 #include "debug_capture.h"
 #include "editmap.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "faction.h"

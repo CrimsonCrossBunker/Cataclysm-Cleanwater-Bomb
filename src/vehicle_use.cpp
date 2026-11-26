@@ -46,7 +46,6 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -2099,11 +2098,6 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
         vehicle_part &part = vp.part();
         menu.add( string_format( _( "Activate  %s" ), vp.part().name() ) )
         .on_submit( [this, &part] {
-            if( part.info().activatable_eoc )
-        {
-            dialogue newDialog( get_talker_for( get_player_character() ), nullptr );
-                part.info().activatable_eoc.value()->activate( newDialog );
-            }
             cata::lua_platform::invoke_vehicle_part_activation_handler(
                 part.info().id.str(), *this, part, get_player_character() );
         } );

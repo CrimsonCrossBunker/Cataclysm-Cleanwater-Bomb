@@ -223,8 +223,8 @@ class RepositoryNativeInventoryGeneratorTest(unittest.TestCase):
     def test_repository_inventory_has_expected_native_baselines(self) -> None:
         inventory = self.inventory
         self.assertEqual(inventory["schema_version"], 2)
-        self.assertEqual(len(inventory["id_kinds"]), 132)
-        self.assertEqual(len(inventory["json_types"]), 193)
+        self.assertEqual(len(inventory["id_kinds"]), 131)
+        self.assertEqual(len(inventory["json_types"]), 192)
         self.assertEqual(len(inventory["event_types"]), 114)
         self.assertEqual(
             [event["type"] for event in inventory["event_types"][-2:]],

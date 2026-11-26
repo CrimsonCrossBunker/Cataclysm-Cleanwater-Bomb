@@ -52,7 +52,6 @@
 #include "dialogue_helpers.h"
 #include "dispersion.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -201,8 +200,6 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
 
     const bionic_id activated_bionic_id = initial_bio.id;
     const units::energy activation_cost = initial_bio.info().power_activate;
-    const std::vector<effect_on_condition_id> activation_eocs =
-        activated_bionic_id->activated_eocs;
 
     // eff_only means only do the effect without messing with stats or displaying messages
     if( !eff_only ) {
@@ -253,19 +250,6 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         }
     }
 
-    for( const effect_on_condition_id &eoc : activation_eocs ) {
-        dialogue d( get_talker_for( *this ), nullptr );
-        write_var_value( var_type::context, "act_cost", &d,
-                         units::to_millijoule( activation_cost ) );
-        eoc->activate_activation_only( d, "a bionic activation", "bionic being activated", "bionic" );
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        if( !lifetime || live_character == nullptr ||
-            !live_character->find_bionic_by_uid( activation_uid ) ) {
-            return false;
-        }
-    }
     cata::lua_platform::dispatch_native_hook( "on_bionic_activated", {
         { "character", this },
         { "bionic", cata::lua_platform::native_callback_id{ "bionic", activated_bionic_id.str() } },

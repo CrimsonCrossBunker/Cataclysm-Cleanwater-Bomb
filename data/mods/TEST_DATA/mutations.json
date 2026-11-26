@@ -376,9 +376,7 @@
     "name": { "str": "Tests processing and using mutation EOCs" },
     "points": 1,
     "valid": true,
-    "description": "Tests processing and using mutation EOCs",
-    "activated_eocs": [ "EOC_activate_mutation_test" ],
-    "deactivated_eocs": [ "EOC_mark_mutation_test" ]
+    "description": "Tests processing and using mutation EOCs"
   },
   {
     "type": "mutation",
@@ -387,9 +385,6 @@
     "points": 1,
     "valid": true,
     "description": "Tests processing and using mutation EOCs",
-    "activated_eocs": [ "EOC_mark_mutation_test" ],
-    "processed_eocs": [ "EOC_mark_mutation_test" ],
-    "deactivated_eocs": [ "EOC_mark_mutation_test" ],
     "activated_is_setup": true
   },
   {

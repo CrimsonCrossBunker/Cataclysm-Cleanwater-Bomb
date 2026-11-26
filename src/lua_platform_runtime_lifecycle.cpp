@@ -840,7 +840,7 @@ bool detail::migrate_task_payload( runtime &owner, persistent_task &task,
         metadata["to_version"] = transition->second.target_version;
         sol::protected_function callback = transition->second.callback;
         const sol::protected_function_result result = callback(
-                    persistent_table( *owner.lua, candidate.payload ), metadata );
+                persistent_table( *owner.lua, candidate.payload ), metadata );
         if( !result.valid() ) {
             const sol::error callback_error = result;
             error = callback_error.what();
@@ -895,7 +895,7 @@ Character &state_character( runtime &owner )
     }
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character( *owner.callback_character, owner.handle_runtime(),
-                           detail::runtime_world_generation_storage(), error );
+        detail::runtime_world_generation_storage(), error );
     if( !character ) {
         throw std::runtime_error( "state.character has no live callback character" );
     }
@@ -1384,7 +1384,7 @@ void detail::install_runtime_state_task_api(
         }
         std::optional<game_handle_error> error;
         Character *actor = resolve_exact_character( handle, owner->handle_runtime(),
-                           detail::runtime_world_generation_storage(), error );
+            detail::runtime_world_generation_storage(), error );
         if( !actor ) {
             throw std::invalid_argument( error->message );
         }
@@ -1400,12 +1400,13 @@ void detail::install_runtime_state_task_api(
             throw std::runtime_error( "Character turn task references missing handler '" + handler + "'" );
         }
         const std::int64_t now = to_turn<std::int64_t>( calendar::turn );
-        if( turns < std::numeric_limits<int>::min() - now || turns > std::numeric_limits<int>::max() - now ) {
+        if( turns < std::numeric_limits<int>::min() - now ||
+            turns > std::numeric_limits<int>::max() - now ) {
             throw std::invalid_argument( "Character turn task delay must fit the game calendar" );
         }
         std::optional<game_handle_error> error;
         Character *actor = resolve_exact_character( handle, owner->handle_runtime(),
-                           detail::runtime_world_generation_storage(), error );
+            detail::runtime_world_generation_storage(), error );
         if( !actor ) {
             throw std::invalid_argument( error->message );
         }
@@ -1416,7 +1417,7 @@ void detail::install_runtime_state_task_api(
                     throw std::invalid_argument( "Character turn task data keys must be strings" );
                 }
                 const script_persistent_value value = script_persistent_value_from_lua(
-                            entry.second, "Character turn task data", 8192 );
+                        entry.second, "Character turn task data", 8192 );
                 std::ostringstream serialized;
                 JsonOut json( serialized );
                 json.start_object();
@@ -1438,7 +1439,8 @@ void detail::install_runtime_state_task_api(
             throw std::runtime_error( "Avatar turn task references missing handler '" + handler + "'" );
         }
         const std::int64_t now = to_turn<std::int64_t>( calendar::turn );
-        if( turns < std::numeric_limits<int>::min() - now || turns > std::numeric_limits<int>::max() - now ) {
+        if( turns < std::numeric_limits<int>::min() - now ||
+            turns > std::numeric_limits<int>::max() - now ) {
             throw std::invalid_argument( "Avatar turn task delay must fit the game calendar" );
         }
         const time_point due = time_point::from_turn( static_cast<int>( now + turns ) );
@@ -1857,7 +1859,7 @@ void invoke_character_task( Character &actor, time_point due, const std::string 
         if( key.compare( 0, character_task_data_prefix.size(), character_task_data_prefix ) == 0 ) {
             const JsonValue serialized = json_loader::from_string( value.str() );
             data[key.substr( character_task_data_prefix.size() )] = script_persistent_value_to_lua(
-                        *owner->lua, detail::read_persistent_value( serialized.get_object() ) );
+                    *owner->lua, detail::read_persistent_value( serialized.get_object() ) );
         }
     }
     payload["data"] = std::move( data );
@@ -2357,6 +2359,113 @@ void runtime_process_tasks()
                 } ), owner->tasks.end() );
             }
         }
+    }
+}
+
+namespace
+{
+
+std::vector<lua_turn_task> extract_due_turn_tasks( std::vector<lua_turn_task> &queue,
+        const time_point now )
+{
+    std::vector<lua_turn_task> due_tasks;
+    std::vector<lua_turn_task> remaining;
+    remaining.reserve( queue.size() );
+    for( lua_turn_task &entry : queue ) {
+        if( entry.due <= now ) {
+            due_tasks.push_back( std::move( entry ) );
+        } else {
+            remaining.push_back( std::move( entry ) );
+        }
+    }
+    queue = std::move( remaining );
+    std::stable_sort( due_tasks.begin(), due_tasks.end(),
+    []( const lua_turn_task & lhs, const lua_turn_task & rhs ) {
+        return lhs.due < rhs.due;
+    } );
+    return due_tasks;
+}
+
+bool has_turn_task_entry( const std::vector<lua_turn_task> &queue, std::string_view mod,
+                          std::string_view handler )
+{
+    return std::any_of( queue.begin(), queue.end(), [&]( const lua_turn_task & entry ) {
+        return entry.mod == mod && entry.handler == handler;
+    } );
+}
+
+bool process_turn_task_queue( std::vector<lua_turn_task> &queue, Character &actor,
+                              const time_point now )
+{
+    const std::vector<lua_turn_task> due_tasks = extract_due_turn_tasks( queue, now );
+    for( const lua_turn_task &task : due_tasks ) {
+        if( !task.mod.empty() && !task.handler.empty() ) {
+            const character_action_guard lifetime( actor );
+            invoke_character_task( actor, task.due, task.mod, task.handler, task.data );
+            if( !lifetime ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+void queue_character_task( Character &actor, time_point due, std::string_view mod,
+                           std::string_view handler, const global_variables::impl_t &data )
+{
+    global_variables::impl_t prefixed_data;
+    for( const auto &[key, value] : data ) {
+        prefixed_data.emplace( std::string( character_task_data_prefix ) + key, value );
+    }
+    actor.lua_turn_tasks.push_back( lua_turn_task{
+        due, std::string( mod ), std::string( handler ), std::move( prefixed_data )
+    } );
+}
+
+bool has_character_turn_task( const Character &actor, std::string_view mod,
+                              std::string_view handler )
+{
+    return has_turn_task_entry( actor.lua_turn_tasks, mod, handler );
+}
+
+bool has_avatar_turn_task( std::string_view mod, std::string_view handler )
+{
+    return g && has_turn_task_entry( g->lua_avatar_turn_tasks, mod, handler );
+}
+
+void queue_avatar_turn_task( time_point due, std::string_view mod, std::string_view handler )
+{
+    if( !g ) {
+        return;
+    }
+    g->lua_avatar_turn_tasks.push_back( lua_turn_task{
+        due, std::string( mod ), std::string( handler ), {}
+    } );
+}
+
+void ensure_avatar_turn_task( time_point due, std::string_view mod, std::string_view handler )
+{
+    if( !has_avatar_turn_task( mod, handler ) ) {
+        queue_avatar_turn_task( due, mod, handler );
+    }
+}
+
+void process_character_turn_tasks( Character &actor )
+{
+    const time_point now = calendar::turn;
+    const bool actor_alive = process_turn_task_queue( actor.lua_turn_tasks, actor, now );
+    if( actor_alive && actor.is_avatar() && g ) {
+        process_turn_task_queue( g->lua_avatar_turn_tasks, actor, now );
+    }
+}
+
+void clear_character_turn_tasks( Character &actor )
+{
+    actor.lua_turn_tasks.clear();
+    if( g ) {
+        g->lua_avatar_turn_tasks.clear();
     }
 }
 

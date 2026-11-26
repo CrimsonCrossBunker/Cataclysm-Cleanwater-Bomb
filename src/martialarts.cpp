@@ -31,7 +31,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "flag.h"
@@ -409,8 +408,8 @@ void ma_technique::load( const JsonObject &jo, std::string_view src )
     optional( jo, was_loaded, "flags", flags, auto_flags_reader<> {} );
     optional( jo, was_loaded, "tech_effects", tech_effects, tech_effect_reader{ src } );
 
-    for( JsonValue jv : jo.get_array( "eocs" ) ) {
-        eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+    if( jo.has_member( "eocs" ) ) {
+        static_cast<void>( jo.get_member( "eocs" ) );
     }
 
     if( const auto on_apply = jo.get_member_opt( "//ccb_lua_technique_on_apply" ) ) {
@@ -543,7 +542,7 @@ void load_martial_art( const JsonObject &jo, const std::string &src )
 }
 
 void set_ordered_martial_art_handler( const matype_id &id, const std::string &phase,
-                                     std::string_view owner, const std::string &handler )
+                                      std::string_view owner, const std::string &handler )
 {
     if( !id.is_valid() ) {
         throw std::invalid_argument( "set_martial_art_handler requires an already loaded style: " +
@@ -563,7 +562,7 @@ bool martialart::is_lifecycle_phase( const std::string_view phase )
 }
 
 void martialart::set_lua_phase_handler( const std::string &phase, std::string_view owner,
-                                       const std::string &handler )
+                                        const std::string &handler )
 {
     if( !is_lifecycle_phase( phase ) ) {
         throw std::invalid_argument( "unknown martial-art phase '" + phase + "'" );
@@ -623,38 +622,14 @@ void martialart::load( const JsonObject &jo, std::string_view src )
     optional( jo, was_loaded, "oncrit_buffs", oncrit_buffs, ma_buff_reader{} );
     optional( jo, was_loaded, "onkill_buffs", onkill_buffs, ma_buff_reader{} );
 
-    for( JsonValue jv : jo.get_array( "static_eocs" ) ) {
-        static_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "onmove_eocs" ) ) {
-        onmove_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "onpause_eocs" ) ) {
-        onpause_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "onhit_eocs" ) ) {
-        onhit_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "onattack_eocs" ) ) {
-        onattack_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "ondodge_eocs" ) ) {
-        ondodge_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "onblock_eocs" ) ) {
-        onblock_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "ongethit_eocs" ) ) {
-        ongethit_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "onmiss_eocs" ) ) {
-        onmiss_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "oncrit_eocs" ) ) {
-        oncrit_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "onkill_eocs" ) ) {
-        onkill_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+    for( const char *key : {
+             "static_eocs", "onmove_eocs", "onpause_eocs", "onhit_eocs",
+             "onattack_eocs", "ondodge_eocs", "onblock_eocs", "ongethit_eocs",
+             "onmiss_eocs", "oncrit_eocs", "onkill_eocs"
+         } ) {
+        if( jo.has_member( key ) ) {
+            static_cast<void>( jo.get_member( key ) );
+        }
     }
 
     optional( jo, was_loaded, "techniques", techniques, string_id_reader<::ma_technique> {} );
@@ -1558,14 +1533,9 @@ void martialart::apply_onkill_buffs( Character &u ) const
     simultaneous_add( u, onkill_buffs );
 }
 
-void martialart::activate_eocs( Character &u,
-                                const std::vector<effect_on_condition_id> &eocs ) const
+void martialart::activate_eocs( Character &,
+                                const std::vector<effect_on_condition_id> & ) const
 {
-    for( const effect_on_condition_id &eoc : eocs ) {
-        dialogue d( get_talker_for( u ), nullptr );
-        eoc->activate_activation_only( d, "a martial art activation", "martial art being activated",
-                                       "martial art" );
-    }
 }
 
 void martialart::activate_lua_phase( const std::string_view phase, Character &u ) const
@@ -1705,7 +1675,7 @@ std::vector<matec_id> character_martial_arts::get_all_techniques( const item_loc
     }
     // If we have any items that also provide techniques
     const std::vector<item_location> tech_providing_items = u.cache_get_items_with(
-                json_flag_PROVIDES_TECHNIQUES );
+            json_flag_PROVIDES_TECHNIQUES );
     for( const item_location &it : tech_providing_items ) {
         const std::set<matec_id> &item_techs = it->get_techniques();
         tecs.insert( tecs.end(), item_techs.begin(), item_techs.end() );
@@ -1748,8 +1718,8 @@ ma_technique character_martial_arts::get_miss_recovery( const Character &owner )
 }
 
 std::optional<std::pair<attack_vector_id, sub_bodypart_str_id>>
-        character_martial_arts::choose_attack_vector( const Character &user,
-                const matec_id &tech ) const
+character_martial_arts::choose_attack_vector( const Character &user,
+        const matec_id &tech ) const
 {
     // Use the simple weighted list to handle picking semi-randomly
     attack_vector_id ret;
@@ -2227,7 +2197,7 @@ float Character::mabuff_attack_cost_mult() const
         // This is correct, so that a 20% buff (1.2) plus a 20% buff (1.2)
         // becomes 1.4 instead of 2.4 (which would be a 240% buff)
         ret *= d.get_intensity() * ( b.bonuses.get_mult( *this,
-                                     affected_stat::MOVE_COST ) - 1 ) + 1;
+            affected_stat::MOVE_COST ) - 1 ) + 1;
     } );
     return ret;
 }
@@ -2753,7 +2723,7 @@ void ma_details_ui_impl::draw_ma_details_text()
 
     if( !buffs_text.empty() &&
         ImGui::CollapsingHeader( string_format( _( "Buffs (%d in %d categories)" ),
-                                 buffs_total, buffs_text.size() ).c_str(),
+                buffs_total, buffs_text.size() ).c_str(),
                                  buffs_group_collapsed ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_DefaultOpen ) ) {
         for( const auto &entry : buffs_text ) {
             cataimgui::TextColoredParagraph( c_header, entry.first );
@@ -2784,7 +2754,7 @@ void ma_details_ui_impl::draw_ma_details_text()
 
     if( !weapons_text.empty() &&
         ImGui::CollapsingHeader( string_format( _( "Weapons (%d in %d categories)" ),
-                                 weapons_total, weapons_text.size() ).c_str(),
+                weapons_total, weapons_text.size() ).c_str(),
                                  weapons_group_collapsed ? ImGuiTreeNodeFlags_None : ImGuiTreeNodeFlags_DefaultOpen ) ) {
         for( const auto &entry : weapons_text ) {
             cataimgui::TextColoredParagraph( c_header, entry.first );

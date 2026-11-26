@@ -17,7 +17,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "explosion.h"
 #include "game.h"
@@ -371,8 +370,8 @@ bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item * )
         c->mod_moves( -c->get_speed() * 0.8 );
     }
     dealt_damage_instance dd = c->deal_damage( nullptr,
-                               random_entry( c->get_ground_contact_bodyparts() ),
-                               damage_instance( damage_cut, rng( 3, 5 ) ) );
+        random_entry( c->get_ground_contact_bodyparts() ),
+        damage_instance( damage_cut, rng( 3, 5 ) ) );
     try_apply_tetanus( c->as_character(), dd.type_damage( damage_cut ) );
     c->check_dead_state( &here );
     // Weight of 100kg+ is guaranteed to break the trap, linear chance as weight increases
@@ -412,8 +411,8 @@ bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item * )
         c->mod_moves( -c->get_speed() * 0.8 );
     }
     dealt_damage_instance dd = c->deal_damage( nullptr,
-                               random_entry( c->get_ground_contact_bodyparts() ),
-                               damage_instance( damage_cut, rng( 9, 15 ) ) );
+        random_entry( c->get_ground_contact_bodyparts() ),
+        damage_instance( damage_cut, rng( 9, 15 ) ) );
     try_apply_tetanus( c->as_character(), dd.type_damage( damage_cut ) );
     // Weight of 200kg+ is guaranteed to break the trap, linear chance as weight increases
     // Arbitrary value, picked from hulk's weight value.
@@ -466,18 +465,9 @@ bool trapfunc::caltrops_glass( const tripoint_bub_ms &p, Creature *c, item * )
 bool trapfunc::eocs( const tripoint_bub_ms &p, Creature *critter, item * )
 {
     if( !critter ) {
-        //TODO: Pass the item as a talker somehow taking into account we don't have the item's tripoint in the case of ranged traps so something like get_talker_for( item_location( map_cursor( tripoint_bub_ms( p ) ), it ) ) isn't enough (and didn't work for non ranged traps on testing anyway)
         return false;
     }
-    map &here = get_map();
-    trap tr = here.tr_at( p );
-    const tripoint_abs_ms trap_location = here.get_abs( p );
-    for( const effect_on_condition_id &eoc : tr.eocs ) {
-        dialogue d( get_talker_for( critter ), nullptr );
-        write_var_value( var_type::context, "trap_location", &d, trap_location );
-        eoc->activate_activation_only( d, "activation", "item's involvement", "item" );
-    }
-    here.remove_trap( p );
+    get_map().remove_trap( p );
     return true;
 }
 
@@ -518,7 +508,7 @@ bool trapfunc::tripwire( const tripoint_bub_ms &p, Creature *c, item * )
         }
         if( rng( 0, 10 ) > z->get_dodge() ) {
             z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_pure, rng( 1,
-                            4 ) ) );
+                    4 ) ) );
         }
     } else if( you != nullptr ) {
         std::vector<tripoint_bub_ms> valid;
@@ -626,7 +616,7 @@ bool trapfunc::crossbow( const tripoint_bub_ms &p, Creature *c, item * )
                     add_msg( m_bad, _( "A bolt shoots out and hits the %s!" ), z->name() );
                 }
                 z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20,
-                                30 ) ) );
+                        30 ) ) );
                 add_bolt = !one_in( 10 );
             } else if( seen ) {
                 add_msg( m_neutral, _( "A bolt shoots out, but misses the %s." ), z->name() );
@@ -697,7 +687,7 @@ bool trapfunc::shotgun( const tripoint_bub_ms &p, Creature *c, item * )
                 //~ %s is bodypart
                 you->add_msg_if_player( m_bad, _( "Your %s is hit!" ), body_part_name( hit ) );
                 c->deal_damage( nullptr, hit, damage_instance( damage_bullet, rng( 40 * shots,
-                                60 * shots ) ) );
+                        60 * shots ) ) );
             } else {
                 you->add_msg_player_or_npc( m_neutral, _( "You dodge the shot!" ),
                                             _( "<npcname> dodges the shot!" ) );
@@ -733,8 +723,8 @@ bool trapfunc::shotgun( const tripoint_bub_ms &p, Creature *c, item * )
                 add_msg( m_bad, _( "A shotgun fires and hits the %s!" ), z->name() );
             }
             z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bullet,
-                            rng( 40 * shots,
-                                 60 * shots ) ) );
+                    rng( 40 * shots,
+                         60 * shots ) ) );
         }
         c->check_dead_state( &here );
     }
@@ -1080,9 +1070,9 @@ bool trapfunc::pit( const tripoint_bub_ms &p, Creature *c, item * )
             get_player_character().forced_dismount();
         }
         z->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, eff * rng( 10,
-                        20 ) ) );
+                20 ) ) );
         z->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, eff * rng( 10,
-                        20 ) ) );
+                20 ) ) );
     }
     c->check_dead_state( &here );
     return true;
@@ -1144,7 +1134,7 @@ bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item * )
             you->add_msg_if_player( m_bad, _( "The spikes impale your %s!" ),
                                     body_part_name_accusative( hit ) );
             dealt_damage_instance dealt_dmg = you->deal_damage( nullptr, hit, damage_instance( damage_cut,
-                                              damage ) );
+                damage ) );
             if( !you->has_flag( json_flag_INFECTION_IMMUNE ) &&
                 dealt_dmg.type_damage( damage_cut ) > 0 ) {
                 const int chance_in = you->has_trait( trait_INFRESIST ) ? 256 : 35;
@@ -1235,7 +1225,7 @@ bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
             you->add_msg_if_player( m_bad, _( "The glass shards slash your %s!" ),
                                     body_part_name_accusative( hit ) );
             dealt_damage_instance dealt_dmg = you->deal_damage( nullptr, hit, damage_instance( damage_cut,
-                                              damage ) );
+                damage ) );
             if( !you->has_flag( json_flag_INFECTION_IMMUNE ) &&
                 dealt_dmg.type_damage( damage_cut ) > 0 ) {
                 const int chance_in = you->has_trait( trait_INFRESIST ) ? 256 : 35;
@@ -1250,7 +1240,7 @@ bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
             player_character.forced_dismount();
         }
         z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20,
-                        50 ) ) );
+                50 ) ) );
     }
     c->check_dead_state( &here );
     if( one_in( 5 ) ) {
@@ -1519,7 +1509,7 @@ bool trapfunc::glow( const tripoint_bub_ms &p, Creature *c, item * )
     if( z != nullptr ) {
         if( one_in( 3 ) ) {
             z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid, rng( 5,
-                            10 ) ) );
+                    10 ) ) );
             z->set_speed_base( z->get_speed_base() * 0.9 );
         }
         if( z->has_effect( effect_ridden ) ) {
@@ -1610,8 +1600,8 @@ bool trapfunc::map_regen( const tripoint_bub_ms &p, Creature *c, item * )
             const update_mapgen_id &regen_mapgen = here.tr_at( p ).map_regen_target();
             here.remove_trap( p );
             const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( regen_mapgen, omt_pos, {},
-                    nullptr,
-                    false );
+                nullptr,
+                false );
             if( !has_colliding_vehicle.success() ) {
                 popup( _( "Failed to generate the new map, probably due to collision with %s vehicle/appliance." ),
                        has_colliding_vehicle.str() );

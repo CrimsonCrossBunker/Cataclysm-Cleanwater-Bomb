@@ -46,7 +46,6 @@
 #include "debug.h"
 #include "disassembly.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enum_traits.h"
 #include "enums.h"
 #include "faction.h"

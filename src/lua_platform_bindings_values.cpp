@@ -110,7 +110,6 @@ struct construction_group;
 struct crafting_category;
 struct damage_info_order;
 struct damage_type;
-struct effect_on_condition;
 struct end_screen;
 struct field_type;
 struct forest_biome_component;
@@ -170,6 +169,11 @@ bool valid_id( const std::string_view value )
     return string_id<T>( std::string( value ) ).is_valid();
 }
 
+bool invalid_eoc_id( const std::string_view )
+{
+    return false;
+}
+
 struct id_kind_definition {
     std::string_view name;
     id_validator validate;
@@ -204,7 +208,7 @@ const std::array<id_kind_definition, 132> &id_kind_definitions()
             { "dimension_region_layout", &valid_id<dimension_region_layout> },
             { "disease", &valid_id<disease_type> },
             { "effect", &valid_id<effect_type> },
-            { "effect_on_condition", &valid_id<effect_on_condition> },
+            { "effect_on_condition", &invalid_eoc_id },
             { "emit", &valid_id<emit> },
             { "enchantment", &valid_id<enchantment> },
             { "end_screen", &valid_id<end_screen> },
@@ -734,9 +738,9 @@ script_unit_value script_unit_value::from(
     const long double canonical = convert( value );
     const std::pair<long double, long double> floating_error_bounds = {
         convert( std::nextafter(
-                     value, -std::numeric_limits<double>::infinity() ) ),
+        value, -std::numeric_limits<double>::infinity() ) ),
         convert( std::nextafter(
-                     value, std::numeric_limits<double>::infinity() ) )
+        value, std::numeric_limits<double>::infinity() ) )
     };
     return script_unit_value(
                std::string( kind->name ), std::string( kind->canonical_unit ),

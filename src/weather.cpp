@@ -25,7 +25,6 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "game.h"
 #include "current_map.h"
@@ -262,9 +261,9 @@ weather_sum sum_conditions( const time_point &start, const time_point &end,
         }
         proc_weather_sum( wtype, data, t, tick_size, climate_rate );
         data.wind_amount += get_local_windpower( weather.windspeed,
-                            overmap_buffer.ter( project_to<coords::omt>( location ) ),
-                            location,
-                            weather.winddirection, false ) * to_turns<int>( tick_size );
+            overmap_buffer.ter( project_to<coords::omt>( location ) ),
+            location,
+            weather.winddirection, false ) * to_turns<int>( tick_size );
     }
     return data;
 }
@@ -475,7 +474,7 @@ void weather_sound( const translation &sound_message, std::string_view sound_eff
                 sfx::play_variant_sound( "environment", sound_effect, 80, random_direction() );
             }
         } else if( one_in( std::max( roll_remainder( 2.0f * here.get_abs_sub().z() /
-                                     player_character.hearing_ability() ), 1 ) ) ) {
+                player_character.hearing_ability() ), 1 ) ) ) {
             add_msg( sound_message );
             if( !sound_effect.empty() ) {
                 sfx::play_variant_sound(
@@ -745,7 +744,7 @@ units::temperature_delta get_local_windchill( units::temperature temperature, do
         // Source : http://en.wikipedia.org/wiki/Wind_chill#North_American_and_United_Kingdom_wind_chill_index
         double wind_km_per_h = wind_mph * 0.44704 * 3.6;
         windchill_k = 13.12 + 0.6215 * temperature_c - 11.37 * std::pow( wind_km_per_h,
-                      0.16 ) + 0.3965 * temperature_c * std::pow( wind_km_per_h, 0.16 ) - temperature_c;
+            0.16 ) + 0.3965 * temperature_c * std::pow( wind_km_per_h, 0.16 ) - temperature_c;
     } else {
         /// Model 2, warm wind chill
 
@@ -886,7 +885,7 @@ int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs
     }
     rl_vec2d windvec = convert_wind_to_coord( winddirection );
     const tripoint_bub_ms triblocker( get_map().get_bub( location ) + point( windvec.x,
-                                      windvec.y ) );
+            windvec.y ) );
     // Over map terrain may modify the effect of wind.
     if( ( omter->get_type_id() == oter_type_forest ) ||
         ( omter->get_type_id() == oter_type_forest_water ) ) {
@@ -1189,9 +1188,6 @@ void weather_manager::update_weather()
                 }
             } );
         }
-        if( weather_changed ) {
-            effect_on_conditions::process_reactivate();
-        }
         if( old_weather != WEATHER_NULL ) {
             if( weather_changed ) {
                 cata::lua_platform::dispatch_native_hook(
@@ -1229,7 +1225,7 @@ void catch_up_snow( omt_snow_state &pack, const tripoint_abs_omt &cell,
 {
     const weather_generator &generator = weather.get_cur_weather_gen();
     const auto position = project_to<coords::ms>( cell + point( snow_cell_width / 2,
-                          snow_cell_width / 2 ) );
+        snow_cell_width / 2 ) );
     const auto climate = generator.climate_at( position );
     const std::string eternal = get_option<std::string>( "ETERNAL_WEATHER" );
     const weather_type_id forced = eternal == "normal" ? weather.weather_override :
@@ -1238,7 +1234,7 @@ void catch_up_snow( omt_snow_state &pack, const tripoint_abs_omt &cell,
     while( start < now ) {
         const time_duration step = std::min( now - start, now - start > 7_days ? 3_hours : 1_hours );
         const w_point sample = generator.get_weather( position, start + step / 2, g->get_seed(),
-                               false, &climate );
+            false, &climate );
         const weather_type_id type = forced != WEATHER_NULL ? forced :
                                      generator.get_weather_conditions( sample );
         const auto climate_rate = forced == WEATHER_NULL ? regional_precipitation_rate( type, sample ) :
@@ -1505,7 +1501,7 @@ units::temperature weather_manager::get_area_temperature( const tripoint_abs_omt
     auto entry = ground_temperature_cache.find( location );
     if( entry == ground_temperature_cache.end() ) {
         entry = ground_temperature_cache.emplace( location, generator.get_ground_temperature(
-                    project_to<coords::ms>( location ), calendar::turn, g->get_seed() ) ).first;
+                project_to<coords::ms>( location ), calendar::turn, g->get_seed() ) ).first;
     }
     return entry->second;
 }

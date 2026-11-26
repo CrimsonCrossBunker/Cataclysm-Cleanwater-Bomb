@@ -30,7 +30,6 @@
 #include "current_map.h"
 #include "damage.h"
 #include "editmap.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"

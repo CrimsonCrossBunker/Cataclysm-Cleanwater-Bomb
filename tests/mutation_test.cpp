@@ -13,7 +13,6 @@
 #include "character.h"
 #include "creature.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enum_conversions.h"
 #include "magic_enchantment.h"
 #include "mutation.h"
@@ -23,7 +22,7 @@
 #include "talker.h"
 #include "type_id.h"
 
-static const effect_on_condition_id effect_on_condition_changing_mutate2( "changing_mutate2" );
+static const vitamin_id vitamin_mutagen( "mutagen" );
 
 static const itype_id itype_integrated_lupine_fur( "integrated_lupine_fur" );
 
@@ -291,8 +290,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         CHECK( dummy.vitamin_get( vitamin_mutagen ) == 1500 );
 
         // Trigger a mutation
-        dialogue newDialog( get_talker_for( dummy ), nullptr );
-        effect_on_condition_changing_mutate2->activate( newDialog );
+        dummy.mutate( 0, true );
+        dummy.vitamin_mod( vitamin_mutagen, -60 );
 
         // Mutation triggered as expected, traits not removed
         CHECK( dummy.vitamin_get( vitamin_mutagen ) < 1500 );
@@ -321,8 +320,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         CHECK( dummy.vitamin_get( vitamin_mutagen ) == 1500 );
 
         // Trigger a mutation
-        dialogue newDialog( get_talker_for( dummy ), nullptr );
-        effect_on_condition_changing_mutate2->activate( newDialog );
+        dummy.mutate( 0, true );
+        dummy.vitamin_mod( vitamin_mutagen, -60 );
 
         // Mutation triggered as expected, purifiable trait removed at the specified cost multiplier
         CHECK( dummy.vitamin_get( vitamin_mutagen ) < 1500 );
@@ -343,8 +342,8 @@ TEST_CASE( "Mutation/starting_trait_interactions", "[mutations]" )
         CHECK( dummy.vitamin_get( vitamin_mutagen_test_removal ) == 1500 );
         CHECK( dummy.vitamin_get( vitamin_mutagen ) == 1500 );
 
-        dialogue newDialog( get_talker_for( dummy ), nullptr );
-        effect_on_condition_changing_mutate2->activate( newDialog );
+        dummy.mutate( 0, true );
+        dummy.vitamin_mod( vitamin_mutagen, -60 );
 
         // Mutagen decremented but no trait gain, category vitamin level unchanged
         CHECK( dummy.vitamin_get( vitamin_mutagen ) < 1500 );

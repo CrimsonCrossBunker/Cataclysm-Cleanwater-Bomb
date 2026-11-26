@@ -559,6 +559,18 @@ std::optional<emission_profile> invoke_emission_profile_handler(
     std::string_view emission_id, const tripoint_bub_ms &position,
     const emission_profile &fallback );
 
+/** Process due Lua character and avatar turn tasks for one actor. */
+void process_character_turn_tasks( Character &actor );
+
+/** Clear all pending Lua character and avatar turn tasks. */
+void clear_character_turn_tasks( Character &actor );
+
+/** Notify active Lua runtimes that a character finished creation or load. */
+void notify_character_ready( Character &actor, bool new_character );
+
+/** Notify active Lua runtimes that character mutations, bionics, or conditions changed. */
+void notify_character_conditions_changed( Character &actor );
+
 } // namespace cata::lua_platform
 
 #endif // CATA_SRC_LUA_PLATFORM_RUNTIME_H

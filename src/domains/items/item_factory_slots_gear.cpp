@@ -34,7 +34,6 @@
 #include "damage.h"
 #include "debug.h"
 #include "dialogue_helpers.h"
-#include "effect_on_condition.h"
 #include "enum_conversions.h"
 #include "enums.h"
 #include "explosion.h"
@@ -197,8 +196,8 @@ void islot_comestible::deserialize( const JsonObject &jo, std::string_view sourc
     optional( jo, was_loaded, "addiction_type", addictions,
               weighted_string_id_reader<addiction_id, int> {default_addict_potential} );
 
-    for( JsonValue jv : jo.get_array( "consumption_effect_on_conditions" ) ) {
-        consumption_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+    if( jo.has_member( "consumption_effect_on_conditions" ) ) {
+        static_cast<void>( jo.get_member( "consumption_effect_on_conditions" ) );
     }
     if( const auto handler = jo.get_member_opt( "//ccb_lua_consume_handler" ) ) {
         if( handler->has_source_file() ) {
@@ -275,20 +274,14 @@ void islot_seed::deserialize( const JsonObject &jo, std::string_view src )
         climate = crop_climate_profile::load( jo.get_object( "crop_climate" ) );
     }
 
-    auto load_eocs = [&]( const char *key, std::vector < effect_on_condition_id > &out ) {
-        if( jo.has_array( key ) ) {
-            for( JsonValue jv : jo.get_array( key ) ) {
-                out.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-            }
+    for( const char *key : {
+             "eoc_on_plant", "eoc_on_grow", "eoc_on_mature", "eoc_on_overgrow",
+             "eoc_on_harvest", "eoc_on_fertilize", "eoc_on_water"
+         } ) {
+        if( jo.has_member( key ) ) {
+            static_cast<void>( jo.get_member( key ) );
         }
-    };
-    load_eocs( "eoc_on_plant", eoc_on_plant );
-    load_eocs( "eoc_on_grow", eoc_on_grow );
-    load_eocs( "eoc_on_mature", eoc_on_mature );
-    load_eocs( "eoc_on_overgrow", eoc_on_overgrow );
-    load_eocs( "eoc_on_harvest", eoc_on_harvest );
-    load_eocs( "eoc_on_fertilize", eoc_on_fertilize );
-    load_eocs( "eoc_on_water", eoc_on_water );
+    }
 }
 
 void throw_correction_data::deserialize( const JsonObject &jo )

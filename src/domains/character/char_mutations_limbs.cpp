@@ -74,7 +74,6 @@
 #include "dialogue.h"
 #include "display.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -620,7 +619,7 @@ void Character::on_mutation_gain( const trait_id &mid )
     morale->on_mutation_gain( mid );
     magic->on_mutation_gain( mid, *this );
     update_type_of_scent( mid );
-    effect_on_conditions::process_reactivate( *this );
+    notify_conditions_changed();
     if( is_avatar() ) {
         as_avatar()->character_mood_face( true );
     }
@@ -631,7 +630,7 @@ void Character::on_mutation_loss( const trait_id &mid )
     morale->on_mutation_loss( mid );
     magic->on_mutation_loss( mid, *this );
     update_type_of_scent( mid, false );
-    effect_on_conditions::process_reactivate( *this );
+    notify_conditions_changed();
     if( is_avatar() ) {
         as_avatar()->character_mood_face( true );
     }

@@ -509,19 +509,27 @@ void Character::store( JsonOut &json ) const
     json.member( "haul_list", haul_list );
     json.member( "suppress_autohaul", suppress_autohaul );
 
-    //save queued effect_on_conditions
-    queued_eocs temp_queued( queued_effect_on_conditions );
-    json.member( "queued_effect_on_conditions" );
+    // Save queued delayed effects and Lua turn tasks
+    json.member( "queued_effects" );
     json.start_array();
-    while( !temp_queued.empty() ) {
+    for( const delayed_effect &entry : queued_effects ) {
         json.start_object();
-        json.member( "time", temp_queued.top().time );
-        json.member( "eoc", temp_queued.top().eoc );
-        json.member( "context", temp_queued.top().context );
+        json.member( "effect", entry.effect );
+        json.member( "due", entry.due );
+        json.member( "duration", to_turns<int>( entry.duration ) );
         json.end_object();
-        temp_queued.pop();
     }
-
     json.end_array();
-    json.member( "inactive_eocs", inactive_effect_on_condition_vector );
+
+    json.member( "lua_turn_tasks" );
+    json.start_array();
+    for( const lua_turn_task &task : lua_turn_tasks ) {
+        json.start_object();
+        json.member( "due", task.due );
+        json.member( "mod", task.mod );
+        json.member( "handler", task.handler );
+        json.member( "data", task.data );
+        json.end_object();
+    }
+    json.end_array();
 }

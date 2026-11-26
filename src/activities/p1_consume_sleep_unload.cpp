@@ -21,7 +21,6 @@
 #include "coordinates.h"
 #include "core/ui_prompt_hook.h"
 #include "creature.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"

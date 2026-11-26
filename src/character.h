@@ -326,43 +326,17 @@ enum crush_tool_type {
     CRUSH_NO_TOOL
 };
 
-struct queued_eoc {
-    public:
-        effect_on_condition_id eoc;
-        time_point time;
-        global_variables::impl_t context;
+struct delayed_effect {
+    std::string effect;
+    time_point due;
+    time_duration duration;
 };
 
-struct eoc_compare {
-    bool operator()( const queued_eoc &lhs, const queued_eoc &rhs ) const {
-        return lhs.time > rhs.time;
-    }
-};
-
-struct queued_eocs {
-    using storage_iter = std::list<queued_eoc>::iterator;
-
-    struct eoc_compare : ::eoc_compare {
-        bool operator()( const storage_iter &lhs, const storage_iter &rhs ) const {
-            return ::eoc_compare::operator()( *lhs, *rhs );
-        }
-    };
-    std::priority_queue<storage_iter, std::vector<storage_iter>, eoc_compare> queue;
-    std::list<queued_eoc> list;
-
-    queued_eocs();
-
-    queued_eocs( const queued_eocs &rhs );
-    queued_eocs( queued_eocs &&rhs ) noexcept;
-
-    queued_eocs &operator=( const queued_eocs &rhs );
-    queued_eocs &operator=( queued_eocs &&rhs ) noexcept;
-
-    /* std::priority_queue compatibility layer */
-    bool empty() const;
-    const queued_eoc &top() const;
-    void push( const queued_eoc &eoc );
-    void pop();
+struct lua_turn_task {
+    time_point due;
+    std::string mod;
+    std::string handler;
+    global_variables::impl_t data;
 };
 
 struct aim_type {
@@ -1243,9 +1217,9 @@ class Character : public Creature, public visitable
         const;
         // Filter techniques per tech, return a tech/vector/sublimb set
         std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>>
-                evaluate_technique( const matec_id &tec_id, Creature const &t, const item_location &weap,
-                                    bool crit = false, bool dodge_counter = false, bool block_counter = false,
-                                    bool manual_activation = false ) const;
+        evaluate_technique( const matec_id &tec_id, Creature const &t, const item_location &weap,
+                            bool crit = false, bool dodge_counter = false, bool block_counter = false,
+                            bool manual_activation = false ) const;
         /** Lists offensive non-counter techniques granted by the current weapon, style, and body. */
         std::vector<matec_id> active_techniques( bool include_unavailable = false ) const;
         ret_val<void> active_technique_availability( const matec_id &technique ) const;
@@ -2266,7 +2240,7 @@ class Character : public Creature, public visitable
 
         /** Returns nearby items which match the provided predicate */
         std::vector < item_location > nearby( const std::function < bool( const item *,
-                                              const item * ) > &func,
+                const item * ) > &func,
                                               int radius = 1 ) const;
 
         /**
@@ -3199,16 +3173,24 @@ class Character : public Creature, public visitable
         std::set < tripoint_abs_omt > camps;
 
         std::vector < addiction > addictions;
-        std::vector < effect_on_condition_id > inactive_effect_on_condition_vector;
-        queued_eocs queued_effect_on_conditions;
+        std::vector < lua_turn_task > lua_turn_tasks;
+        std::vector < delayed_effect > queued_effects;
 
-        /** Queue mutliple EOCs without delay */
-        void queue_effects( const std::vector < effect_on_condition_id > &effects );
-        /** Queue an EOC to add effect after a delay */
+        /** Queue a delayed effect to be applied after a delay */
         void queue_effect( const std::string &name, const time_duration &delay,
                            const time_duration &duration );
-        /** Count queued add_effect EOCs for specific effect */
+        /** Count queued delayed effects for specific effect */
         int count_queued_effects( const std::string &effect ) const;
+        /** Initialize Lua-first hooks and starting handlers for a newly created character */
+        void init_new_character();
+        /** Notify Lua-first runtime that an existing character finished loading */
+        void init_existing_character();
+        /** Notify Lua-first runtime that character mutations/bionics/conditions changed */
+        void notify_conditions_changed();
+        /** Process due delayed effects and Lua turn tasks for this character */
+        void process_turn_tasks();
+        /** Clear queued delayed effects and Lua turn tasks */
+        void clear_turn_tasks();
 
         /** Adds an addiction to the player */
         void add_addiction( const addiction_id &type, int strength );
@@ -3316,18 +3298,18 @@ class Character : public Creature, public visitable
          */
         std::vector < item_location > cache_get_items_with( const itype_id &type,
                 const std::function < bool( item_location & ) > &do_and_check_func = return_true <
-                        item_location > );
+                    item_location > );
         std::vector < item_location > cache_get_items_with( const flag_id &type_flag,
                 const std::function < bool( item_location & ) > &do_and_check_func = return_true <
-                        item_location > );
+                    item_location > );
         std::vector < item_location > cache_get_items_with( const std::string &key,
                 bool( item::*filter_func )() const,
                 const std::function < bool( item_location & ) > &do_and_check_func = return_true <
-                        item_location > );
+                    item_location > );
         std::vector < item_location > cache_get_items_with( const std::string &key, const itype_id &type,
                 const flag_id &type_flag, bool( item::*filter_func )() const,
                 const std::function < bool( item_location & ) > &do_and_check_func = return_true <
-                        item_location > );
+                    item_location > );
         std::vector < item_location > cache_get_items_with( const itype_id &type,
                 const std::function < bool( const item_location & ) > &check_func = return_true < item_location > )
         const;

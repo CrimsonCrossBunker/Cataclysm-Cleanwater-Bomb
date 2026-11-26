@@ -20,7 +20,6 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -336,14 +335,6 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
                 }
                 if( !mana_override ) {
                     spell_being_cast.consume_spell_cost( who, false );
-                    if( !lifetime ) {
-                        return;
-                    }
-                }
-                dialogue character_talker( get_talker_for( who ), nullptr );
-                std::vector<effect_on_condition_id> failure_eocs = spell_being_cast.get_failure_eoc_ids();
-                for( effect_on_condition_id failure_eoc : failure_eocs ) {
-                    failure_eoc->activate( character_talker );
                     if( !lifetime ) {
                         return;
                     }

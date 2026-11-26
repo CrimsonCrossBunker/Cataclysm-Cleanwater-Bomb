@@ -101,11 +101,6 @@ void computer::add_option( const computer_option &opt )
     options.emplace_back( opt );
 }
 
-void computer::add_eoc( const effect_on_condition_id &eoc )
-{
-    eocs.emplace_back( eoc );
-}
-
 void computer::add_chat_topic( const std::string &topic )
 {
     chat_topics.emplace_back( topic );
@@ -241,7 +236,6 @@ void computer::serialize( JsonOut &jout ) const
     jout.member( "options", options );
     jout.member( "failures", failures );
     jout.member( "access_denied", access_denied );
-    jout.member( "eocs", eocs );
     jout.member( "chat_topics", chat_topics );
     if( dialogue_on_access ) {
         jout.member( "dialogue_on_access", true );
@@ -269,9 +263,15 @@ void computer::deserialize( const JsonValue &jv )
         jo.read( "options", options );
         jo.read( "failures", failures );
         jo.read( "access_denied", access_denied );
-        jo.read( "eocs", eocs );
         jo.read( "chat_topics", chat_topics );
         dialogue_on_access = jo.get_bool( "dialogue_on_access", false );
+        if( jo.has_array( "eocs" ) ) {
+            for( const std::string &legacy_eoc : jo.get_string_array( "eocs" ) ) {
+                if( legacy_eoc == "eoc_mission_science_rep_computer" ) {
+                    dialogue_on_access = true;
+                }
+            }
+        }
         jo.read( "lua_platform_mod", lua_platform_mod );
         jo.read( "lua_platform_access_handler", lua_platform_access_handler );
         jo.read( "values", values );

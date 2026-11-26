@@ -23,7 +23,6 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "fault.h"

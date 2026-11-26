@@ -124,7 +124,10 @@ class ParserFixtureTest(unittest.TestCase):
                     '\n{\n { "u_key", jarg::member, &scope::handler }\n};'
                 )
                 parsed = parse_parser_vector(
-                    source, marker, "src/npctalk.cpp", "object_member"
+                    source,
+                    marker,
+                    "src/domains/dialogue/dialogue_effect_parse.cpp",
+                    "object_member",
                 )
                 self.assertEqual(len(parsed), 1)
                 entry_offset = source.index('{ "u_key"')
@@ -139,13 +142,13 @@ class RepositoryParityTest(unittest.TestCase):
 
     def test_runtime_registry_parity(self) -> None:
         payload = self.payloads["json_object_types"]
-        self.assertEqual(payload["summary"]["registration_calls"], 194)
-        self.assertEqual(payload["summary"]["registered_types"], 193)
-        self.assertEqual(payload["summary"]["observed_types"], 186)
+        self.assertEqual(payload["summary"]["registration_calls"], 193)
+        self.assertEqual(payload["summary"]["registered_types"], 192)
+        self.assertEqual(payload["summary"]["observed_types"], 72)
         self.assertEqual(payload["summary"]["observed_not_registered"], [])
         registrations = sum(len(entry["registrations"])
                             for entry in payload["entries"])
-        self.assertEqual(registrations, 194)
+        self.assertEqual(registrations, 193)
 
     def test_eoc_parser_parity(self) -> None:
         conditions = self.payloads["eoc_conditions"]
@@ -218,20 +221,12 @@ class RepositoryParityTest(unittest.TestCase):
             condition["talker_semantics"]["status"],
             "legacy_alpha_beta_alias")
 
-    def test_requiredness_comes_from_loader_evidence(self) -> None:
-        entry = next(
-            item
+    def test_effect_on_condition_object_type_retired(self) -> None:
+        types = {
+            item["type"]
             for item in self.payloads["json_object_types"]["entries"]
-            if item["type"] == "effect_on_condition"
-        )
-        fields = {
-            field["name"]: field
-            for field in entry["field_contract"]["fields"]
         }
-        self.assertTrue(fields["id"]["required"])
-        self.assertTrue(fields["required_event"]["required"])
-        self.assertFalse(fields["global"]["required"])
-        self.assertEqual(fields["id"]["requiredness_evidence"], "mandatory")
+        self.assertNotIn("effect_on_condition", types)
 
     def test_examples_resolve_to_tracked_json_pointers(self) -> None:
         tracked = set(git_tracked_files(REPOSITORY_ROOT, "data"))

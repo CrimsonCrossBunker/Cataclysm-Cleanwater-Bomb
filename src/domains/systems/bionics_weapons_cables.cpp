@@ -52,7 +52,6 @@
 #include "dialogue_helpers.h"
 #include "dispersion.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -315,21 +314,6 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     const bionic_uid deactivation_uid = initial_bio.get_uid();
     const bionic_id deactivated_bionic_id = initial_bio.id;
     const units::energy deactivation_cost = initial_bio.info().power_deactivate;
-    const std::vector<effect_on_condition_id> deactivation_eocs =
-        deactivated_bionic_id->deactivated_eocs;
-    for( const effect_on_condition_id &eoc : deactivation_eocs ) {
-        dialogue d( get_talker_for( *this ), nullptr );
-        eoc->activate_activation_only( d, "a bionic deactivation", "bionic being activated", "bionic" );
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        if( !lifetime || live_character == nullptr ) {
-            return false;
-        }
-        if( !live_character->find_bionic_by_uid( deactivation_uid ) ) {
-            return true;
-        }
-    }
     cata::lua_platform::dispatch_native_hook( "on_bionic_deactivated", {
         { "character", this },
         { "bionic", cata::lua_platform::native_callback_id{ "bionic", deactivated_bionic_id.str() } },

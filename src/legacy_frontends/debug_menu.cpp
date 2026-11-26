@@ -65,7 +65,6 @@
 #include "dialogue_helpers.h"
 #include "display.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "end_screen.h"
 #include "enums.h"
 #include "event.h"
@@ -160,9 +159,6 @@
 static const achievement_id achievement_achievement_arcade_mode( "achievement_arcade_mode" );
 
 static const bodypart_str_id body_part_no_a_real_part( "no_a_real_part" );
-
-static const effect_on_condition_id
-effect_on_condition_EOC_DEBUG_QUICK_SETUP( "EOC_DEBUG_QUICK_SETUP" );
 
 static const efftype_id effect_asthma( "asthma" );
 static const efftype_id effect_bleed( "bleed" );
@@ -775,39 +771,9 @@ static void edit_vars( std::string const &title, global_variables::impl_t &vars 
     }
 }
 
-static void run_eoc_menu( Creature *target = nullptr, bool target_as_alpha = false )
+static void run_eoc_menu( Creature * = nullptr, bool = false )
 {
-    if( !target && target_as_alpha ) {
-        return;
-    }
-    const std::vector<effect_on_condition> &eocs = effect_on_conditions::get_all();
-    uilist eoc_menu;
-    for( const effect_on_condition &eoc : eocs ) {
-        eoc_menu.addentry( -1, true, -1, eoc.id.str() );
-    }
-    eoc_menu.query();
-
-    if( eoc_menu.ret >= 0 && eoc_menu.ret < static_cast<int>( eocs.size() ) ) {
-        dialogue newDialog;
-        if( target_as_alpha ) {
-            newDialog = dialogue( get_talker_for( target ), get_talker_for( get_avatar() ) );
-        } else {
-            newDialog = dialogue( get_talker_for( get_avatar() ), target ? get_talker_for( target ) : nullptr );
-        }
-
-        using chrono_scale = std::chrono::microseconds;
-        using parse_timer = std::chrono::time_point<std::chrono::steady_clock, chrono_scale>;
-
-        parse_timer const tp_start =
-            std::chrono::time_point_cast<chrono_scale>( std::chrono::steady_clock::now() );
-
-        eocs[eoc_menu.ret].activate( newDialog );
-
-        parse_timer const tp_eval =
-            std::chrono::time_point_cast<chrono_scale>( std::chrono::steady_clock::now() );
-        add_msg_debug( debugmode::DF_GAME, "%s run time: %i us", eocs[eoc_menu.ret].id.str(),
-                       ( tp_eval - tp_start ).count() );
-    }
+    popup( _( "C++ EOC runtime has been retired; use the Lua Platform debug tab." ) );
 }
 
 static int creature_uilist()
@@ -2799,8 +2765,7 @@ static void character_edit_menu()
             break;
         }
         case D_WRITE_EOCS: {
-            effect_on_conditions::write_eocs_to_file( you );
-            popup( _( "effect_on_condition list written to eocs.output" ) );
+            popup( _( "C++ EOC runtime has been retired." ) );
             break;
         }
         case D_EDIT_VARS: {
@@ -3626,16 +3591,10 @@ static void change_weather()
     if( weather_menu.ret >= 0 &&
         static_cast<size_t>( weather_menu.ret ) < wgen.sorted_weather.size() ) {
         const weather_type_id selected_weather = wgen.sorted_weather[weather_menu.ret]->id;
-        if( !cata::lua_platform::invoke_weather_debug_handler( weather.weather_id.str(), false,
-                get_avatar() ) && weather.weather_id->debug_leave_eoc.has_value() ) {
-            dialogue d( get_talker_for( get_avatar() ), nullptr );
-            effect_on_condition_id( weather.weather_id->debug_leave_eoc.value() )->activate( d );
-        }
-        if( !cata::lua_platform::invoke_weather_debug_handler( selected_weather.str(), true,
-                get_avatar() ) && selected_weather->debug_cause_eoc.has_value() ) {
-            dialogue d( get_talker_for( get_avatar() ), nullptr );
-            effect_on_condition_id( selected_weather->debug_cause_eoc.value() )->activate( d );
-        }
+        cata::lua_platform::invoke_weather_debug_handler(
+            weather.weather_id.str(), false, get_avatar() );
+        cata::lua_platform::invoke_weather_debug_handler(
+            selected_weather.str(), true, get_avatar() );
         weather.weather_override = selected_weather;
         weather.set_nextweather( calendar::turn );
     }
@@ -4335,8 +4294,6 @@ void do_debug_quick_setup()
         u.set_skill_level( pair.first, 10 );
     }
     map_reveal( static_cast<int>( om_vision_level::full ) );
-    dialogue d( get_talker_for( get_avatar() ), nullptr );
-    effect_on_condition_EOC_DEBUG_QUICK_SETUP->activate( d );
 }
 
 const std::vector<debug_action_entry> &all_actions()
@@ -4759,10 +4716,9 @@ const std::vector<debug_action_entry> &all_actions()
         {
             debug_menu_index::WRITE_GLOBAL_EOCS, translate_marker( "Write EOCs" ), "eoc write export dump", "Data", []()
             {
-                effect_on_conditions::write_global_eocs_to_file();
-                popup( _( "effect_on_condition list written to eocs.output" ) );
+                popup( _( "C++ EOC runtime has been retired." ) );
             },
-            translate_marker( "Dump every global EOC definition to a file in the save dir" )
+            translate_marker( "Retired C++ EOC dump action" )
         },
         {
             debug_menu_index::WRITE_TIMED_EVENTS, translate_marker( "Write timed events" ), "timed event write", "Data", []()

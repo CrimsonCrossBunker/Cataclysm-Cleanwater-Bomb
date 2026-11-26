@@ -19,7 +19,6 @@
 #include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "event.h"
 #include "field_type.h"
 #include "flag.h"

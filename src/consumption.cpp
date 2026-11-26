@@ -31,7 +31,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -320,7 +319,7 @@ static std::map<vitamin_id, int> compute_default_effective_vitamins(
     }
     for( std::pair<const vitamin_id, int> &vit : res ) {
         vit.second = you.enchantment_cache->modify_value( enchant_vals::mod::VITAMIN_ABSORB_MOD,
-                     vit.second );
+            vit.second );
         vit.second = std::max( 0, vit.second );
     }
     return res;
@@ -815,7 +814,7 @@ float Character::metabolic_rate_base() const
     static const std::string hunger_rate_string( "PLAYER_HUNGER_RATE" );
     float hunger_rate = get_option< float >( hunger_rate_string );
     const float final_hunger_rate = enchantment_cache->modify_value( enchant_vals::mod::METABOLISM,
-                                    hunger_rate );
+        hunger_rate );
     return std::clamp( final_hunger_rate, 0.0f, std::numeric_limits<float>::max() );
 }
 
@@ -838,7 +837,7 @@ float Character::metabolic_rate() const
     // Penalize fast survivors
     // TODO: Have cold temperature increase, not decrease, metabolism
     const float effective_hunger = ( get_hunger() + get_starvation() ) * 100.0f / std::max( 50,
-                                   get_speed() );
+        get_speed() );
     const float modifier = multi_lerp( thresholds, effective_hunger );
 
     return modifier * metabolic_rate_base();
@@ -956,7 +955,7 @@ ret_val<edible_rating> Character::can_eat( const item &food ) const
             return ret_val<edible_rating>::make_failure( _( "You cannot use that while shapeshifted." ) );
         }
         const consume_drug_iuse *consume_drug_use = dynamic_cast<const consume_drug_iuse *>
-                ( consume_drug->get_actor_ptr() );
+            ( consume_drug->get_actor_ptr() );
         for( const auto &tool : consume_drug_use->tools_needed ) {
             const bool has = item::count_by_charges( tool.first )
                              ? has_charges( tool.first, ( tool.second == -1 ) ? 1 : tool.second )
@@ -1244,7 +1243,7 @@ static bool eat( item &food, Character &you, bool force )
             !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
-                                                          ( tname::segments::FOOD_STATUS ) ) ) );
+                                                      ( tname::segments::FOOD_STATUS ) ) ) );
 
             add_msg( m_bad, _( "Ick, this %s (rotten) doesn't taste so good…" ), tname );
             add_msg( _( "You drink your %s (rotten)." ), tname );
@@ -1257,7 +1256,7 @@ static bool eat( item &food, Character &you, bool force )
             !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
-                                                          ( tname::segments::FOOD_STATUS ) ) ) );
+                                                      ( tname::segments::FOOD_STATUS ) ) ) );
             add_msg( m_bad, _( "Ick, this %s (rotten) doesn't taste so good…" ), tname );
             add_msg( _( "You eat your %s (rotten)." ), tname );
         } else {
@@ -1275,7 +1274,7 @@ static bool eat( item &food, Character &you, bool force )
         you.get_power_level() > units::from_kilojoule( static_cast<std::int64_t>( std::abs(
                     food.get_comestible_fun() ) ) ) ) {
         you.mod_power_level( units::from_kilojoule( static_cast<std::int64_t>
-                             ( food.get_comestible_fun() ) ) );
+                ( food.get_comestible_fun() ) ) );
     }
 
     if( food.has_flag( flag_FUNGAL_VECTOR ) && !you.has_trait( trait_M_IMMUNE ) ) {
@@ -1691,18 +1690,7 @@ int Character::compute_calories_per_effective_volume( const item &food,
 
 static void activate_consume_eocs( Character &you, item &target )
 {
-    Character *char_ptr = nullptr;
-    if( avatar *u = you.as_avatar() ) {
-        char_ptr = u;
-    } else if( npc *n = you.as_npc() ) {
-        char_ptr = n;
-    }
-    item_location loc( you, &target );
-    dialogue d( get_talker_for( char_ptr ), get_talker_for( loc ) );
     const islot_comestible &comest = *target.get_comestible();
-    for( const effect_on_condition_id &eoc : comest.consumption_eocs ) {
-        eoc->activate( d );
-    }
     cata::lua_platform::invoke_item_consumption_handler(
         target.typeId().str(), comest.lua_platform_mod,
         comest.lua_platform_consume_handler, you, target );
@@ -1908,19 +1896,19 @@ time_duration Character::get_consume_time( const item &it ) const
         volume = units::to_milliliter( it.type->volume );
     }
     time_duration time = time_duration::from_seconds( std::max( ( volume /
-                         5 ), 1 ) );  //Default 5 mL (1 tablespoon) per second
+        5 ), 1 ) );  //Default 5 mL (1 tablespoon) per second
     float consume_time_modifier = 1.0f;//only for food and drinks
     const bool eat_verb = it.has_flag( flag_USE_EAT_VERB );
     const std::string comest_type = it.get_comestible() ? it.get_comestible()->comesttype : "";
     if( eat_verb || comest_type == "FOOD" ) {
         time = time_duration::from_seconds( volume / 5 ); //Eat 5 mL (1 teaspoon) per second
         consume_time_modifier = enchantment_cache->modify_value( enchant_vals::mod::CONSUME_TIME_MOD,
-                                consume_time_modifier );
+            consume_time_modifier );
         consume_time_modifier *= get_modifier( character_modifier_solid_consume_mod );
     } else if( !eat_verb && comest_type == "DRINK" ) {
         time = time_duration::from_seconds( volume / 15 ); //Drink 15 mL (1 tablespoon) per second
         consume_time_modifier = enchantment_cache->modify_value( enchant_vals::mod::CONSUME_TIME_MOD,
-                                consume_time_modifier );
+            consume_time_modifier );
         consume_time_modifier *= get_modifier( character_modifier_liquid_consume_mod );
     } else if( use_function const *fun = it.type->get_use( "heal" ) ) {
         time = time_duration::from_moves( dynamic_cast<heal_actor const *>
@@ -1931,7 +1919,7 @@ time_duration Character::get_consume_time( const item &it ) const
         const use_function *adrenaline_injector = it.type->get_use( "ADRENALINE_INJECTOR" );
         if( consume_drug != nullptr ) { //its a drug
             const consume_drug_iuse *consume_drug_use = dynamic_cast<const consume_drug_iuse *>
-                    ( consume_drug->get_actor_ptr() );
+                ( consume_drug->get_actor_ptr() );
             if( consume_drug_use->tools_needed.find( itype_syringe ) != consume_drug_use->tools_needed.end() &&
                 has_bionic( bio_syringe ) ) {
                 time = time_duration::from_seconds(
@@ -1956,9 +1944,9 @@ time_duration Character::get_consume_time( const item &it ) const
         }
     } else if( it.get_category_shallow().get_id() == item_category_chems ) {
         time = time_duration::from_seconds( std::max( ( volume / 15 ),
-                                            1 ) ); //Consume 15 mL (1 tablespoon) per second
+            1 ) ); //Consume 15 mL (1 tablespoon) per second
         consume_time_modifier = enchantment_cache->modify_value( enchant_vals::mod::CONSUME_TIME_MOD,
-                                consume_time_modifier );
+            consume_time_modifier );
         consume_time_modifier *=  it.made_of_from_type( phase_id::LIQUID ) ?
                                   get_modifier( character_modifier_liquid_consume_mod ) :
                                   get_modifier( character_modifier_solid_consume_mod );

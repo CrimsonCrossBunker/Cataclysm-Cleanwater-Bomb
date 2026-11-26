@@ -25,7 +25,6 @@
 #include "color.h"
 #include "condition.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "enum_conversions.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
@@ -67,7 +66,8 @@ namespace
 {
 generic_factory<mutation_branch> trait_factory( "trait" );
 bool finalizing_all_mutations = false;
-std::unordered_map<trait_id, std::vector<std::pair<std::string, resistances>>> deferred_part_type_armor;
+std::unordered_map<trait_id, std::vector<std::pair<std::string, resistances>>>
+deferred_part_type_armor;
 } // namespace
 
 generic_factory<mutation_branch> &cata::lua_platform::detail::mutation_registry()
@@ -483,15 +483,12 @@ void mutation_branch::load( const JsonObject &jo, std::string_view src )
         moncams.insert( std::pair<mtype_id, int>( mtype_id( pair.get_string( 0 ) ), pair.get_int( 1 ) ) );
     }
 
-    for( JsonValue jv : jo.get_array( "activated_eocs" ) ) {
-        activated_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-    for( JsonValue jv : jo.get_array( "processed_eocs" ) ) {
-        processed_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-    }
-
-    for( JsonValue jv : jo.get_array( "deactivated_eocs" ) ) {
-        deactivated_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+    for( const char *key : {
+             "activated_eocs", "processed_eocs", "deactivated_eocs"
+         } ) {
+        if( jo.has_member( key ) ) {
+            static_cast<void>( jo.get_member( key ) );
+        }
     }
 
     optional( jo, was_loaded, "activated_is_setup", activated_is_setup, false );
@@ -1321,8 +1318,8 @@ void mutation_branch::add_entry( Trait_group &tg, const JsonObject &obj )
         ptr = std::make_unique<Single_trait_creator>( id, var, probability );
     } else if( obj.has_member( "group" ) ) {
         ptr = std::make_unique<Trait_group_creator>( trait_group::Trait_group_tag(
-                    obj.get_string( "group" ) ),
-                probability );
+                obj.get_string( "group" ) ),
+            probability );
     }
 
     if( !ptr ) {

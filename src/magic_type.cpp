@@ -5,7 +5,6 @@
 #include <type_id.h>
 
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "json.h"
@@ -93,8 +92,8 @@ void magic_type::load( const JsonObject &jo, std::string_view src )
             }
             lua_failure_mod = src;
         }
-        for( JsonValue jv : jo.get_array( "failure_eocs" ) ) {
-            failure_eocs.emplace_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+        if( jo.has_member( "failure_eocs" ) ) {
+            static_cast<void>( jo.get_member( "failure_eocs" ) );
         }
     }
 }

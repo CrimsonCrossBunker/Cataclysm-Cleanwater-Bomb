@@ -25,7 +25,6 @@
 #include "color.h"
 #include "crafting_gui.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "enum_traits.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
@@ -253,16 +252,14 @@ bool recipe::has_flag( const std::string &flag_name ) const
     return flags.count( flag_name );
 }
 
-void recipe::load( const JsonObject &jo, const std::string_view src )
+void recipe::load( const JsonObject &jo, const std::string_view )
 {
     abstract = jo.has_string( "abstract" );
 
     const std::string type = jo.get_string( "type" );
     if( jo.has_member( "result_eocs" ) ) {
         result_eocs.clear();
-        for( JsonValue jv : jo.get_array( "result_eocs" ) ) {
-            result_eocs.push_back( effect_on_conditions::load_inline_eoc( jv, src ) );
-        }
+        static_cast<void>( jo.get_member( "result_eocs" ) );
     }
     if( abstract ) {
         id = recipe_id( jo.get_string( "abstract" ) );

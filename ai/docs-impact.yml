@@ -149,8 +149,7 @@ entries:
       - data/reference/json/ccb_eoc_effects.json
       - src/condition.cpp
       - src/npctalk.cpp
-      - src/effect_on_condition.cpp
-      - src/effect_on_condition.h
+      - src/domains/dialogue/dialogue_effect_parse.cpp
       - tools/json_api/*
     documentation_ids:
       - eoc.overview

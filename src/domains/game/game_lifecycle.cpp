@@ -36,7 +36,6 @@
 #include "dialogue.h"
 #include "diary.h"
 #include "editmap.h"
-#include "effect_on_condition.h"
 #include "end_screen.h"
 #include "enums.h"
 #include "event.h"
@@ -210,7 +209,6 @@ game::game() :
     events().subscribe( &*memorial_logger_ptr );
     events().subscribe( &*achievements_tracker_ptr );
     events().subscribe( &*spell_events_ptr );
-    events().subscribe( &*eoc_events_ptr );
     debug_menu::debug_capture::instance().on_game_load( events() );
     world_generator = std::make_unique<worldfactory>();
     // Create the render backend.  For HEADLESS builds this is a null no-op;
@@ -365,10 +363,9 @@ void game::reset_game_state()
     // reset kill counts
     u.get_kill_statistics().clear();
     achievements_tracker_ptr->clear();
-    eoc_events_ptr->clear();
     // reset follower list
     scent.reset();
-    effect_on_conditions::clear( u );
+    u.clear_turn_tasks();
     u.character_mood_face( true );
     global_variables &globvars = get_globals();
     globvars.clear_global_values();
@@ -509,15 +506,7 @@ bool game::is_game_over()
         if( !u.is_dead_state() ) {
             return false;
         }
-        effect_on_conditions::prevent_death();
-        if( !u.is_dead_state() ) {
-            return false;
-        }
         bury_screen();
-        effect_on_conditions::avatar_death();
-        if( !u.is_dead_state() ) {
-            return false;
-        }
         cata::lua_platform::notify_avatar_death( u );
         Messages::deactivate();
         if( get_option<std::string>( "DEATHCAM" ) == "always" ) {

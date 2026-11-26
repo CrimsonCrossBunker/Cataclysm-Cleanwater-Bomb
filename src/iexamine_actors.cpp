@@ -24,7 +24,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
-#include "effect_on_condition.h"
 #include "explosion.h"
 #include "flexbuffer_json.h"
 #include "game.h"
@@ -113,7 +112,7 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
     if( part.is_valid() && part->has_flag( "HALF_CIRCLE_LIGHT" ) ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         choice.direction = units::to_degrees( query_vehicle_part_direction( here, examp, part.obj(),
-                                              0_degrees ) );
+            0_degrees ) );
     }
     if( still_there() && ( !you.is_avatar() || !cata_mp::client_appliance_conversion( choice ) ) ) {
         execute( you, here, choice );
@@ -161,7 +160,7 @@ bool appliance_convert_examine_actor::execute( Character &who, map &here,
     }
 
     const auto direction = choice.direction ? std::make_optional( units::from_degrees(
-                               *choice.direction ) ) :
+            *choice.direction ) ) :
                            std::nullopt;
     if( !place_appliance( here, tile, part, who, std::nullopt, direction ) ) {
         return false;
@@ -271,7 +270,7 @@ bool cardreader_examine_actor::apply( const tripoint_bub_ms &examp ) const
     if( map_regen ) {
         tripoint_abs_omt omt_pos( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
         const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( mapgen_id, omt_pos, {}, nullptr,
-                false );
+            false );
         if( !has_colliding_vehicle.success() ) {
             debugmsg( "Failed to apply magen function %s, collision with %s", mapgen_id.str(),
                       has_colliding_vehicle.str() );
@@ -434,32 +433,19 @@ std::unique_ptr<iexamine_actor> make_lua_examine_actor( std::string target_kind,
             std::move( target_id ), std::move( owner ), std::move( handler ), std::move( label ) );
 }
 
-void eoc_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) const
+void eoc_examine_actor::call( Character &, const tripoint_bub_ms & ) const
 {
-    map &here = get_map();
-
-    dialogue d( get_talker_for( you ), nullptr );
-    d.set_value( "this", here.furn( examp ).id().str() );
-    d.set_value( "pos", here.get_abs( examp ) );
-    for( const effect_on_condition_id &eoc : eocs ) {
-        eoc->activate( d );
-    }
 }
 
-void eoc_examine_actor::load( const JsonObject &jo, const std::string &src )
+void eoc_examine_actor::load( const JsonObject &jo, const std::string & )
 {
-    for( JsonValue jv : jo.get_array( "effect_on_conditions" ) ) {
-        eocs.emplace_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+    if( jo.has_member( "effect_on_conditions" ) ) {
+        static_cast<void>( jo.get_member( "effect_on_conditions" ) );
     }
 }
 
 void eoc_examine_actor::finalize() const
 {
-    for( const effect_on_condition_id &eoc : eocs ) {
-        if( !eoc.is_valid() ) {
-            debugmsg( "Invalid effect_on_condition_id: %s", eoc.str() );
-        }
-    }
 }
 
 std::unique_ptr<iexamine_actor> eoc_examine_actor::clone() const
@@ -552,25 +538,19 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
         loc.remove_item();
     }
 
-    d.set_value( "this", here.furn( examp ).id().str() );
-    d.set_value( "pos", here.get_abs( examp ) );
-    d.set_value( "target", target_abs_ms );
-    for( const effect_on_condition_id &eoc : eocs ) {
-        eoc->activate( d );
-    }
     const tripoint_abs_ms source_abs_ms = here.get_abs( examp );
     cata::lua_platform::dispatch_native_hook( "on_mortar_fired", {
         { "character", static_cast<const Character *>( &you ) },
         {
             "source", cata::lua_platform::native_callback_point {
                 "abs_ms", tripoint_rel_ms(
-                    source_abs_ms.x(), source_abs_ms.y(), source_abs_ms.z() )
+                source_abs_ms.x(), source_abs_ms.y(), source_abs_ms.z() )
             }
         },
         {
             "target", cata::lua_platform::native_callback_point {
                 "abs_ms", tripoint_rel_ms(
-                    target_abs_ms.x(), target_abs_ms.y(), target_abs_ms.z() )
+                target_abs_ms.x(), target_abs_ms.y(), target_abs_ms.z() )
             }
         },
         {
@@ -608,7 +588,7 @@ void mortar_examine_actor::load( const JsonObject &jo, const std::string &src )
         const JsonObject callbacks = jo.get_object( "//ccb_lua_mortar" );
         if( callbacks.has_string( "condition" ) ) {
             condition = [owner = src, handler = callbacks.get_string( "condition" )](
-            const const_dialogue &d ) {
+            const const_dialogue & d ) {
                 return cata::lua_platform::invoke_mortar_condition_handler(
                            owner, handler, d ).value_or( false );
             };
@@ -617,9 +597,10 @@ void mortar_examine_actor::load( const JsonObject &jo, const std::string &src )
         if( callbacks.has_string( "aim_duration" ) ) {
             aim_duration.min.val = runtime_duration_provider{
                 [owner = src, handler = callbacks.get_string( "aim_duration" )](
-                const const_dialogue &d ) {
+                    const const_dialogue & d )
+                {
                     const double turns = cata::lua_platform::invoke_mortar_number_handler(
-                                             owner, handler, d ).value_or( 0.0 );
+                        owner, handler, d ).value_or( 0.0 );
                     return time_duration::from_turns( std::lround( std::max( 0.0, turns ) ) );
                 }
             };
@@ -627,16 +608,17 @@ void mortar_examine_actor::load( const JsonObject &jo, const std::string &src )
         if( callbacks.has_string( "aim_deviation" ) ) {
             aim_deviation.min.val = runtime_dbl_provider{
                 [owner = src, handler = callbacks.get_string( "aim_deviation" )](
-                const const_dialogue &d ) {
+                    const const_dialogue & d )
+                {
                     return cata::lua_platform::invoke_mortar_number_handler(
-                               owner, handler, d ).value_or( 0.0 );
+                        owner, handler, d ).value_or( 0.0 );
                 }
             };
         }
     }
 
-    for( JsonValue jv : jo.get_array( "effect_on_conditions" ) ) {
-        eocs.emplace_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+    if( jo.has_member( "effect_on_conditions" ) ) {
+        static_cast<void>( jo.get_member( "effect_on_conditions" ) );
     }
 }
 

@@ -53,7 +53,6 @@
 #include "dialogue.h"
 #include "disease.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "emit.h"
 #include "end_screen.h"
 #include "event_statistics.h"
@@ -211,7 +210,7 @@ bool stat_content_file( const std::filesystem::path &disk_path, std::uint64_t &s
     }
     const std::uintmax_t raw_size = std::filesystem::file_size( disk_path, ec );
     const std::filesystem::file_time_type raw_mtime = ec ? std::filesystem::file_time_type{} :
-                                                      std::filesystem::last_write_time( disk_path, ec );
+        std::filesystem::last_write_time( disk_path, ec );
     if( ec ) {
         return false;
     }
@@ -489,7 +488,6 @@ void DynamicDataLoader::initialize()
     add( "fault_fix", &faults::load_fix );
     add( "fault_group", &faults::load_group );
     add( "relic_procgen_data", &relic_procgen_data::load_relic_procgen_data );
-    add( "effect_on_condition", &effect_on_conditions::load );
     add( "field_type", &field_types::load );
     add( "field_type_migration", &field_type_migrations::load );
     add( "weather_type", &weather_types::load );
@@ -803,7 +801,8 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
         cata_path path;
         bool ordered;
     };
-    std::multimap<mod_id, std::variant<cata_path, const mod_world_options *, interaction_lua_entry>> entries;
+    std::multimap<mod_id, std::variant<cata_path, const mod_world_options *, interaction_lua_entry>>
+    entries;
 
     if( dir_exist( path.get_unrelative_path() ) ) {
 
@@ -941,7 +940,8 @@ void DynamicDataLoader::unload_data()
     errors_at_load_start = debugmsg_count();
     record_loaded_content_token( "verify_fmt", "CCBV01" );
     const char *ver = getVersionString();
-    record_loaded_content_token( "version", ver != nullptr ? std::string_view( ver ) : std::string_view( "" ) );
+    record_loaded_content_token( "version",
+                                 ver != nullptr ? std::string_view( ver ) : std::string_view( "" ) );
     record_loaded_content_token( "build_date", __DATE__ );
     record_loaded_content_token( "build_time", __TIME__ );
     record_loaded_content_token( "ptr_size", std::to_string( sizeof( void * ) ) );
@@ -982,7 +982,6 @@ void DynamicDataLoader::unload_data()
     enchantment::reset();
     end_screen::reset();
     event_statistic::reset();
-    effect_on_conditions::reset();
     event_transformation::reset();
     faction_mission::reset();
     faction_template::reset();
@@ -1153,7 +1152,6 @@ void DynamicDataLoader::finalize_loaded_data()
             { _( "Diseases" ), &disease_type::finalize_all },
             { _( "Weather types" ), &weather_types::finalize_all },
             { _( "Weather generators" ), &weather_generator::finalize_all },
-            { _( "Effect on conditions" ), &effect_on_conditions::finalize_all },
             { _( "Field types" ), &field_types::finalize_all },
             { _( "Ammo effects" ), &ammo_effects::finalize_all },
             { _( "Emissions" ), &emit::finalize },
@@ -1325,7 +1323,6 @@ void DynamicDataLoader::check_consistency()
             { _( "Vitamins" ), &vitamins::check },
             { _( "Weather types" ), &weather_types::check_consistency },
             { _( "Weapon categories" ), &weapon_category::verify_weapon_categories },
-            { _( "Effect on conditions" ), &effect_on_conditions::check_consistency },
             { _( "Field types" ), &field_types::check_consistency },
             { _( "Field type migrations" ), &field_type_migrations::check },
             { _( "Ammo effects" ), &ammo_effects::check_consistency },

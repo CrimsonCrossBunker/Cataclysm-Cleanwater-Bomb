@@ -24,7 +24,6 @@ static const addiction_id addiction_marloss_y( "marloss_y" );
 static const addiction_id addiction_mutagen( "mutagen" );
 static const addiction_id addiction_nicotine( "nicotine" );
 static const addiction_id addiction_opiate( "opiate" );
-static const addiction_id addiction_test_caffeine( "test_caffeine" );
 static const addiction_id addiction_test_nicotine( "test_nicotine" );
 
 static const efftype_id effect_hallu( "hallu" );
@@ -122,8 +121,6 @@ static int suffer_addiction( const addiction_id &aid, const int intens, Characte
 
 TEST_CASE( "hardcoded_and_json_addictions", "[addiction]" )
 {
-    REQUIRE( !addiction_test_caffeine->get_effect().is_null() );
-    REQUIRE( addiction_test_caffeine->get_builtin().empty() );
     REQUIRE( addiction_test_nicotine->get_effect().is_null() );
     REQUIRE( !addiction_test_nicotine->get_builtin().empty() );
 
@@ -132,25 +129,6 @@ TEST_CASE( "hardcoded_and_json_addictions", "[addiction]" )
     clear_addictions( u );
 
     addict_effect_totals totals;
-
-    SECTION( "caffeine json test, intensity 5" ) {
-        int res = suffer_addiction( addiction_test_caffeine, 5, u, max_iters, totals );
-        CHECK( res == Approx( 50 ).margin( 40 ) );
-        CHECK( totals.sleepiness == 0 );
-        // Morale & stim very rarely get decremented in the effect
-        // Just check that they aren't positive
-        CHECK( totals.morale <= 0 );
-        CHECK( totals.stim <= 0 );
-        // Can also cause the "shakes" effect, but RNG makes it inconsistent
-    }
-
-    SECTION( "caffeine json test, intensity 20" ) {
-        int res = suffer_addiction( addiction_test_caffeine, 20, u, max_iters, totals );
-        CHECK( res == Approx( 50 ).margin( 40 ) );
-        CHECK( totals.sleepiness == 0 );
-        CHECK( totals.morale <= 0 );
-        CHECK( totals.stim <= 0 );
-    }
 
     SECTION( "nicotine hardcoded test, intensity 5" ) {
         int res = suffer_addiction( addiction_test_nicotine, 5, u, max_iters, totals );

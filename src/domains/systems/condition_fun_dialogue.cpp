@@ -32,7 +32,6 @@
 #include "dialogue.h"
 #include "dialogue_helpers.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "enum_conversions.h"
 #include "enum_traits.h"
 #include "faction.h"
@@ -508,13 +507,8 @@ conditional_t::func f_test_eoc( const JsonObject &jo, std::string_view member )
 {
     str_or_var eocToTest = get_str_or_var( jo.get_member( member ), member, true );
     return [eocToTest]( const_dialogue const & d ) -> bool {
-        effect_on_condition_id tested( eocToTest.evaluate( d ) );
-        if( !tested.is_valid() )
-    {
-        debugmsg( "Invalid eoc id: %s", eocToTest.evaluate( d ) );
-            return false;
-        }
-        return tested->condition( d );
+        debugmsg( "C++ EOC runtime retired; ignoring test_eoc '%s'", eocToTest.evaluate( d ) );
+        return false;
     };
 }
 

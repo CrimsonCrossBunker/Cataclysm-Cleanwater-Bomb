@@ -49,7 +49,6 @@
 #include "dialogue.h"
 #include "dialogue_helpers.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enum_conversions.h"
 #include "enums.h"
@@ -396,16 +395,15 @@ std::unique_ptr<iuse_actor> effect_on_conditions_actor::clone() const
     return std::make_unique<effect_on_conditions_actor>( *this );
 }
 
-void effect_on_conditions_actor::load( const JsonObject &obj, const std::string &src )
+void effect_on_conditions_actor::load( const JsonObject &obj, const std::string & )
 {
     optional( obj, false, "consume", consume, false );
     optional( obj, false, "description", description );
     optional( obj, false, "menu_text", menu_text );
     optional( obj, false, "need_worn", need_worn, false );
     optional( obj, false, "need_wielding", need_wielding, false );
-    // FIXME: eoc loading to generic factory
-    for( JsonValue jv : obj.get_array( "effect_on_conditions" ) ) {
-        eocs.emplace_back( effect_on_conditions::load_inline_eoc( jv, src ) );
+    if( obj.has_member( "effect_on_conditions" ) ) {
+        static_cast<void>( obj.get_member( "effect_on_conditions" ) );
     }
 }
 
@@ -423,7 +421,7 @@ void effect_on_conditions_actor::info( const item &, std::vector<iteminfo> &dump
 }
 
 std::optional<int> effect_on_conditions_actor::use( Character *p, item &it,
-        map *here, const tripoint_bub_ms &pos ) const
+        map *, const tripoint_bub_ms & ) const
 {
     if( it.type->comestible ) {
         debugmsg( "Comestibles are not properly consumed via effect_on_conditions and effect_on_conditions should not be used on items of type comestible until/unless this is resolved.  Rather than a use_action, use the consumption_effect_on_conditions JSON parameter on the comestible" );
@@ -438,29 +436,6 @@ std::optional<int> effect_on_conditions_actor::use( Character *p, item &it,
         p->add_msg_if_player( m_info, _( "You need to wield the %1$s before activating it." ), it.tname() );
         return std::nullopt;
     }
-    Character *char_ptr = nullptr;
-    item_location loc;
-    if( p ) {
-        if( avatar *u = p->as_avatar() ) {
-            char_ptr = u;
-        } else if( npc *n = p->as_npc() ) {
-            char_ptr = n;
-        }
-        loc = item_location( *p->as_character(), &it );
-    } else {
-        loc = item_location( map_cursor( here, pos ), &it );
-    }
-
-    dialogue d( ( char_ptr == nullptr ? nullptr : get_talker_for( char_ptr ) ), get_talker_for( loc ) );
-    write_var_value( var_type::context, "id", &d, it.typeId().str() );
-    for( const effect_on_condition_id &eoc : eocs ) {
-        eoc->activate_activation_only( d, "activation", "item's involvement", "item" );
-    }
-    // Prevents crash from trying to spend charge with item removed
-    // NOTE: Because this section and/or calling stack does not check if the item exists in the surrounding tiles
-    // it will not properly decrement any item of type `comestible` if consumed via the `E` `Consume item` menu.
-    // Therefore, it is not advised to use items of type `comestible` with a `use_action` of type
-    // `effect_on_conditions` until/unless this section is properly updated to actually consume said item.
     if( consume ) {
         if( p && !p->has_item( it ) ) {
             return 0;

@@ -145,20 +145,15 @@ void game::serialize_json( std::ostream &fout )
     json.member( "achievements_tracker", *achievements_tracker_ptr );
 
     json.member( "player", u );
-    json.member( "inactive_global_effect_on_condition_vector",
-                 inactive_global_effect_on_condition_vector );
-
-    //save queued effect_on_conditions
-    queued_eocs temp_queued( queued_global_effect_on_conditions );
-    json.member( "queued_global_effect_on_conditions" );
+    json.member( "lua_avatar_turn_tasks" );
     json.start_array();
-    while( !temp_queued.empty() ) {
+    for( const lua_turn_task &task : lua_avatar_turn_tasks ) {
         json.start_object();
-        json.member( "time", temp_queued.top().time );
-        json.member( "eoc", temp_queued.top().eoc );
-        json.member( "context", temp_queued.top().context );
+        json.member( "due", task.due );
+        json.member( "mod", task.mod );
+        json.member( "handler", task.handler );
+        json.member( "data", task.data );
         json.end_object();
-        temp_queued.pop();
     }
     json.end_array();
     global_variables_instance.serialize( json );
@@ -256,7 +251,7 @@ void game::unserialize_impl( const JsonObject &data )
     data.read( "debug_mode", debug_mode );
     data.read( "calendar_start", tmpcalstart );
     calendar::initial_season = static_cast<season_type>( data.get_int( "initial_season",
-                               static_cast<int>( SPRING ) ) );
+        static_cast<int>( SPRING ) ) );
 
     dimension_id loaded_dimension_prefix;
     if( data.read( "dimension_prefix", loaded_dimension_prefix ) ) {
@@ -318,15 +313,25 @@ void game::unserialize_impl( const JsonObject &data )
     } else {
         u.deserialize( player_data );
     }
-    data.read( "inactive_global_effect_on_condition_vector",
-               inactive_global_effect_on_condition_vector );
-    //load queued_eocs
-    for( JsonObject elem : data.get_array( "queued_global_effect_on_conditions" ) ) {
-        queued_eoc temp;
-        temp.time = time_point( elem.get_int( "time" ) );
-        temp.eoc = effect_on_condition_id( elem.get_string( "eoc" ) );
-        elem.read( "context", temp.context );
-        queued_global_effect_on_conditions.push( temp );
+    lua_avatar_turn_tasks.clear();
+    if( data.has_array( "lua_avatar_turn_tasks" ) ) {
+        for( JsonObject elem : data.get_array( "lua_avatar_turn_tasks" ) ) {
+            lua_turn_task temp;
+            temp.due = time_point( elem.get_int( "due" ) );
+            elem.read( "mod", temp.mod );
+            elem.read( "handler", temp.handler );
+            elem.read( "data", temp.data );
+            lua_avatar_turn_tasks.push_back( std::move( temp ) );
+        }
+    }
+    // D1 save compatibility: gracefully skip legacy global EOC keys from old saves
+    for( const char *legacy_key : {
+             "inactive_global_effect_on_condition_vector",
+             "queued_global_effect_on_conditions"
+         } ) {
+        if( data.has_member( legacy_key ) ) {
+            static_cast<void>( data.get_member( legacy_key ) );
+        }
     }
     global_variables_instance.unserialize( data );
     data.read( "unique_npcs", unique_npcs );
@@ -678,7 +683,7 @@ void overmap::unserialize( const JsonObject &jsobj )
                 point_abs_om omp;
                 tripoint_om_sm monster_submap;
                 std::tie( omp, monster_submap ) = project_remain<coords::om>( project_to<coords::sm>
-                                                  ( monster_location ) );
+                    ( monster_location ) );
                 if( monster_map_json.test_string() ) {
                     mtype_id monster_id( monster_map_json.next_string() );
                     result = hordes.spawn_entity( monster_location, monster_id );
@@ -1599,7 +1604,7 @@ void overmap::serialize( std::ostream &fout ) const
     fout << std::endl;
 
     std::vector < std::pair < om_pos_dir, std::string>> flattened_joins_used(
-                joins_used.begin(), joins_used.end() );
+        joins_used.begin(), joins_used.end() );
     json.member( "joins_used", flattened_joins_used );
     fout << std::endl;
 
@@ -2041,7 +2046,7 @@ void cata::lua_platform::detail::erase_platform_var_migration(
 }
 
 std::vector < std::pair < std::string, std::string>>
-        cata::lua_platform::detail::var_migration_snapshot()
+cata::lua_platform::detail::var_migration_snapshot()
 {
     std::vector < std::pair < std::string, std::string>> result;
     const std::map < std::string, std::string > &migrations =
@@ -2265,7 +2270,8 @@ void npc::import_and_clean( const JsonObject &data )
     effects->clear();
     consumption_history = defaults.consumption_history;
     last_sleep_check = defaults.last_sleep_check;
-    queued_effect_on_conditions = defaults.queued_effect_on_conditions;
+    lua_turn_tasks = defaults.lua_turn_tasks;
+    queued_effects = defaults.queued_effects;
 
     // space coordinates are irrelevant if importing into a different world
     set_pos_abs_only( defaults.pos_abs() );

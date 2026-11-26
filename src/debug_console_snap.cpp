@@ -270,8 +270,8 @@ std::function<std::string()> world_active_eoc_depth()
 {
     return []() {
         return string_format( "global=%d avatar=%d",
-                              static_cast<int>( g->queued_global_effect_on_conditions.list.size() ),
-                              static_cast<int>( get_avatar().queued_effect_on_conditions.list.size() ) );
+                              static_cast<int>( g->lua_avatar_turn_tasks.size() ),
+                              static_cast<int>( get_avatar().lua_turn_tasks.size() ) );
     };
 }
 
@@ -741,73 +741,7 @@ std::function<std::string()> math_expr( std::string expr )
     };
 }
 
-// Folds per-fire count + last-fire turn into the snap so on_change monitors
-// flip when the EOC fires.
-std::function<std::string()> eoc_state( effect_on_condition_id eid )
-{
-    return [eid]() -> std::string {
-        const std::string &id = eid.str();
-        auto search = []( const std::string & needle, const queued_eocs & q )
-        -> std::optional<time_point> {
-            for( const queued_eoc &qe : q.list )
-            {
-                if( qe.eoc.str() == needle ) {
-                    return qe.time;
-                }
-            }
-            return std::nullopt;
-        };
-        std::string base;
-        if( auto t = search( id, g->queued_global_effect_on_conditions ) )
-        {
-            base = string_format( "queued@%s",
-                                  to_string( *t - calendar::turn ) );
-        } else if( auto t = search( id, get_avatar().queued_effect_on_conditions ) )
-        {
-            base = string_format( "queued@%s",
-                                  to_string( *t - calendar::turn ) );
-        } else
-        {
-            bool inactive = false;
-            for( const effect_on_condition_id &eid2 :
-                 g->inactive_global_effect_on_condition_vector ) {
-                if( eid2.str() == id ) {
-                    inactive = true;
-                    break;
-                }
-            }
-            if( !inactive ) {
-                for( const effect_on_condition_id &eid2 :
-                     get_avatar().inactive_effect_on_condition_vector ) {
-                    if( eid2.str() == id ) {
-                        inactive = true;
-                        break;
-                    }
-                }
-            }
-            base = inactive ? "inactive" : "loaded";
-        }
-        if( debug_capture::is_initialized() )
-        {
-            int fires = 0;
-            int last_t = -1;
-            bool last_ok = true;
-            for( const eoc_trace_entry &tr :
-                 debug_capture::instance().eoc_traces() ) {
-                if( tr.eoc_id == id ) {
-                    fires++;
-                    last_t = tr.turn_num;
-                    last_ok = tr.success;
-                }
-            }
-            if( fires > 0 ) {
-                base += string_format( " fires:%d last@T%d %s", fires,
-                                       last_t, last_ok ? "ok" : "fail" );
-            }
-        }
-        return base;
-    };
-}
+// Retired EOC state monitor; kept out of public headers.
 
 std::function<std::string()> nearest_creature()
 {

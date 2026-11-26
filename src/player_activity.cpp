@@ -28,7 +28,6 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "effect_on_condition.h"
 #include "event.h"
 #include "event_bus.h"
 #include "field.h"
@@ -364,9 +363,10 @@ void player_activity::do_turn( Character &you )
     you.set_activity_level( exertion_level() );
 
     const std::uint64_t dispatched_identity = identity_generation();
-    const bool lua_first_activity = type->has_lua_turn_handler() &&
-                                    cata::lua_platform::invoke_activity_type_handler(
-                                        type.str(), "do_turn", *this, you );
+    if( type->has_lua_turn_handler() ) {
+        cata::lua_platform::invoke_activity_type_handler(
+            type.str(), "do_turn", *this, you );
+    }
     if( !character_reference ||
         ( *this && identity_generation() != dispatched_identity ) ) {
         return;
@@ -374,21 +374,6 @@ void player_activity::do_turn( Character &you )
     if( !*this ) {
         activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
         return;
-    }
-
-    if( !lua_first_activity && !type->do_turn_EOC.is_null() ) {
-        // if we have an EOC defined in json do that
-        dialogue d( get_talker_for( you ), nullptr );
-        type->do_turn_EOC->activate_activation_only( d, "player activities" );
-        if( !character_reference ||
-            ( *this && identity_generation() != dispatched_identity ) ) {
-            return;
-        }
-        // We may have canceled this via a message interrupt.
-        if( type.is_null() ) {
-            activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
-            return;
-        }
     }
 
     // This might finish the activity (set it to null)
@@ -486,22 +471,13 @@ void player_activity::do_turn( Character &you )
         // Note: For some activities "finish" is a misnomer; that's why we explicitly check if the
         // type is ACT_NULL below.
         const std::uint64_t completion_identity = identity_generation();
-        const bool lua_first_completion = type->has_lua_completion_handler() &&
-                                          cata::lua_platform::invoke_activity_type_handler(
-                                              type.str(), "completion", *this, you );
+        if( type->has_lua_completion_handler() ) {
+            cata::lua_platform::invoke_activity_type_handler(
+                type.str(), "completion", *this, you );
+        }
         if( !character_reference ||
             ( *this && identity_generation() != completion_identity ) ) {
             return;
-        }
-        if( *this && moves_left <= 0 && !lua_first_completion &&
-            !type->completion_EOC.is_null() ) {
-            // if we have an EOC defined in json do that
-            dialogue d( get_talker_for( you ), nullptr );
-            type->completion_EOC->activate_activation_only( d, "player activities" );
-            if( !character_reference ||
-                ( *this && identity_generation() != completion_identity ) ) {
-                return;
-            }
         }
         // A Lua completion policy may cancel the activity or extend it by
         // restoring moves_left.  Only finish the native activity if it still

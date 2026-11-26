@@ -29,7 +29,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -337,7 +336,7 @@ std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const override_parame
     const point_rel_ms abs_delta = delta.abs();
     // Primary axis of delta vector
     const point_rel_ms axis_delta = abs_delta.x() > abs_delta.y() ? point_rel_ms( delta.x(),
-                                    0 ) : point_rel_ms( 0, delta.y() );
+        0 ) : point_rel_ms( 0, delta.y() );
     // Clockwise Perpendicular of axis vector
     const point_rel_ms cw_perp_axis( -axis_delta.y(), axis_delta.x() );
     const point_rel_ms unit_cw_perp_axis( sgn( cw_perp_axis.x() ), sgn( cw_perp_axis.y() ) );
@@ -1069,7 +1068,7 @@ void spell_effect::remove_field( const spell &sp, Creature &caster, const tripoi
 {
     const field_type_id &target_field_type_id = field_type_id( sp.effect_data() );
     std::pair<field, tripoint_bub_ms> field_removed = spell_remove_field( sp, target_field_type_id,
-            center, caster );
+        center, caster );
 
     for( const std::pair<const field_type_id, field_entry> &fd : std::get<0>( field_removed ) ) {
         if( fd.first.is_valid() && !fd.first.id().is_null() ) {
@@ -1251,7 +1250,7 @@ void spell_effect::spawn_ethereal_item( const spell &sp, Creature &caster,
     for( int i = 0; i < count; i++ ) {
         if( sp.has_flag( spell_flag::SPAWN_GROUP ) ) {
             std::vector<item> group_items = item_group::items_from( item_group_id( sp.effect_data() ),
-                                            calendar::turn );
+                calendar::turn );
             granted.insert( granted.end(), group_items.begin(), group_items.end() );
         } else {
             granted.emplace_back( itype_id( sp.effect_data() ), calendar::turn );
@@ -1985,8 +1984,8 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
     spell_effect::override_parameters params( sp, caster );
     params.range = sp.aoe( caster );
     const std::set<tripoint_bub_ms> hit_area = spell_effect_cone_range_override( params,
-            here.get_bub( source_abs ),
-            far_target );
+        here.get_bub( source_abs ),
+        far_target );
     damage_targets( sp, caster, hit_area );
 }
 
@@ -2083,13 +2082,14 @@ void spell_effect::pickup( const spell &sp, Creature &caster,
 
     int extra_moves_per_pickup = sp.damage( caster );
     Pickup::pick_info pickup_info = Pickup::pick_info( extra_moves_per_pickup >= 0 ?
-                                    extra_moves_per_pickup : 0, -1_ml, -1_gram );
+        extra_moves_per_pickup : 0, -1_ml, -1_gram );
     ( *c ).pick_up( game_menus::inv::pickup( valid_targets, {}, pickup_info ), pickup_info );
 
 }
 
-void spell_effect::for_each_impact( const spell &sp, Creature &caster, const tripoint_bub_ms &target,
-        const std::function<void( const tripoint_bub_ms &, Creature * )> &callback )
+void spell_effect::for_each_impact( const spell &sp, Creature &caster,
+                                    const tripoint_bub_ms &target,
+                                    const std::function<void( const tripoint_bub_ms &, Creature * )> &callback )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
     creature_tracker &creatures = get_creature_tracker();
@@ -2107,25 +2107,8 @@ void spell_effect::for_each_impact( const spell &sp, Creature &caster, const tri
 
 void spell_effect::effect_on_condition( const spell &sp, Creature &caster,
                                         const tripoint_bub_ms &target )
+void spell_effect::effect_on_condition( const spell &, Creature &, const tripoint_bub_ms & )
 {
-    ::map &here = get_map();
-    for_each_impact( sp, caster, target, [&]( const tripoint_bub_ms & potential_target,
-    Creature * victim ) {
-        dialogue d;
-        optional_vpart_position veh = here.veh_at( target );
-        if( victim ) {
-            d = dialogue( get_talker_for( victim ), get_talker_for( caster ) );
-        } else if( sp.is_valid_target( spell_target::vehicle ) && veh ) {
-            d = dialogue( get_talker_for( veh.value().vehicle() ), get_talker_for( caster ) );
-        } else {
-            d = dialogue( nullptr, get_talker_for( caster ) );
-        }
-        const tripoint_abs_ms target_abs = here.get_abs( potential_target );
-        write_var_value( var_type::context, "spell_location", &d, target_abs );
-        d.amend_callstack( string_format( "Spell: %s Caster: %s", sp.id().c_str(), caster.disp_name() ) );
-        effect_on_condition_id eoc = effect_on_condition_id( sp.effect_data() );
-        eoc->activate_activation_only( d, "a spell", "spell being cast", "spell" );
-    } );
 }
 
 void spell_effect::slime_split_on_death( const spell &sp, Creature &caster,

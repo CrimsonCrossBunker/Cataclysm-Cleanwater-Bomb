@@ -17,7 +17,6 @@
 #include "craft_command.h"
 #include "crafting.h"
 #include "debug.h"
-#include "effect_on_condition.h"
 #include "enums.h"
 #include "event.h"
 #include "field_type.h"

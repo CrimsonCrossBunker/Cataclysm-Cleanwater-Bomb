@@ -348,4 +348,20 @@ bool dispatch_mapgen_generate( mapgendata & )
     return false;
 }
 
+void process_character_turn_tasks( Character & )
+{
+}
+
+void clear_character_turn_tasks( Character & )
+{
+}
+
+void notify_character_ready( Character &, bool )
+{
+}
+
+void notify_character_conditions_changed( Character & )
+{
+}
+
 } // namespace cata::lua_platform

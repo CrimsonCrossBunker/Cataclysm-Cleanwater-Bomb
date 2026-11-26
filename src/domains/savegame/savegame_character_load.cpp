@@ -677,17 +677,38 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     data.read( "haul_list", haul_list );
     data.read( "suppress_autohaul", suppress_autohaul );
 
-    //load queued_eocs
-    for( JsonObject elem : data.get_array( "queued_effect_on_conditions" ) ) {
-        queued_eoc temp;
-        temp.time = time_point( elem.get_int( "time" ) );
-        temp.eoc = effect_on_condition_id( elem.get_string( "eoc" ) );
-        elem.read( "context", temp.context );
-        game::legacy_migrate_npctalk_var_prefix( temp.context );
-
-        queued_effect_on_conditions.push( temp );
+    queued_effects.clear();
+    if( data.has_array( "queued_effects" ) ) {
+        for( JsonObject elem : data.get_array( "queued_effects" ) ) {
+            delayed_effect temp;
+            elem.read( "effect", temp.effect );
+            temp.due = time_point( elem.get_int( "due" ) );
+            temp.duration = time_duration::from_turns<int>( elem.get_int( "duration" ) );
+            queued_effects.push_back( std::move( temp ) );
+        }
     }
-    data.read( "inactive_eocs", inactive_effect_on_condition_vector );
+
+    lua_turn_tasks.clear();
+    if( data.has_array( "lua_turn_tasks" ) ) {
+        for( JsonObject elem : data.get_array( "lua_turn_tasks" ) ) {
+            lua_turn_task temp;
+            temp.due = time_point( elem.get_int( "due" ) );
+            elem.read( "mod", temp.mod );
+            elem.read( "handler", temp.handler );
+            elem.read( "data", temp.data );
+            lua_turn_tasks.push_back( std::move( temp ) );
+        }
+    }
+
+    // D1 save compatibility: gracefully skip legacy EOC queue/inactive keys from old saves
+    for( const char *legacy_key : {
+             "queued_effect_on_conditions", "queued_eocs",
+             "inactive_eocs", "inactive_effect_on_condition_vector"
+         } ) {
+        if( data.has_member( legacy_key ) ) {
+            static_cast<void>( data.get_member( legacy_key ) );
+        }
+    }
 
     // Merge stackable items that older saves stored as separate entries, so a
     // stackable field change takes effect after loading the character.

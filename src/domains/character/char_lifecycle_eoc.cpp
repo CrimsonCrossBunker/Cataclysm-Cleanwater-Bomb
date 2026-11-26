@@ -74,7 +74,6 @@
 #include "dialogue.h"
 #include "display.h"
 #include "effect.h"
-#include "effect_on_condition.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "event.h"
@@ -130,6 +129,7 @@
 #include "ret_val.h"
 #include "riding_config.h"
 #include "rng.h"
+#include "scenario.h"
 #include "scent_map.h"
 #include "skill.h"
 #include "sounds.h"
@@ -153,7 +153,6 @@
 
 
 static const character_modifier_id character_modifier_swim_mod( "swim_mod" );
-static const effect_on_condition_id effect_on_condition_add_effect( "add_effect" );
 static const efftype_id effect_downed( "downed" );
 static const json_character_flag json_flag_WEBBED_FEET( "WEBBED_FEET" );
 static const json_character_flag json_flag_WEBBED_HANDS( "WEBBED_HANDS" );
@@ -161,97 +160,98 @@ static const skill_id skill_swimming( "swimming" );
 static const trait_id trait_PAWS( "PAWS" );
 static const trait_id trait_PAWS_LARGE( "PAWS_LARGE" );
 
-queued_eocs::queued_eocs() = default;
-
-queued_eocs::queued_eocs( const queued_eocs &rhs )
-{
-    list = rhs.list;
-    for( auto it = list.begin(), end = list.end(); it != end; ++it ) {
-        queue.emplace( it );
-    }
-}
-
-queued_eocs::queued_eocs( queued_eocs &&rhs ) noexcept
-{
-    queue.swap( rhs.queue );
-    list.swap( rhs.list );
-}
-
-queued_eocs &queued_eocs::operator=( const queued_eocs &rhs )
-{
-    list = rhs.list;
-    // Why doesn't std::priority_queue have a clear() function.
-    queue = {};
-    for( auto it = list.begin(), end = list.end(); it != end; ++it ) {
-        queue.emplace( it );
-    }
-    return *this;
-}
-queued_eocs &queued_eocs::operator=( queued_eocs &&rhs ) noexcept
-{
-    queue.swap( rhs.queue );
-    list.swap( rhs.list );
-    return *this;
-}
-
-bool queued_eocs::empty() const
-{
-    return queue.empty();
-}
-
-const queued_eoc &queued_eocs::top() const
-{
-    return *queue.top();
-}
-
-void queued_eocs::push( const queued_eoc &eoc )
-{
-    auto it = list.emplace( list.end(), eoc );
-    queue.push( it );
-}
-
-void queued_eocs::pop()
-{
-    auto it = queue.top();
-    queue.pop();
-    list.erase( it );
-}
-
-void Character::queue_effects( const std::vector<effect_on_condition_id> &effects )
-{
-    for( const effect_on_condition_id &eoc_id : effects ) {
-        effect_on_condition eoc = eoc_id.obj();
-        if( is_avatar() || eoc.run_for_npcs ) {
-            queued_eoc new_eoc = queued_eoc{ eoc.id, calendar::turn_zero, {} };
-            queued_effect_on_conditions.push( new_eoc );
-        }
-    }
-}
-
 void Character::queue_effect( const std::string &name, const time_duration &delay,
                               const time_duration &effect_duration )
 {
-#pragma GCC diagnostic push
-#ifndef __clang__
-# pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-#endif
-    global_variables::impl_t ctx = {
-        { "effect", diag_value{ name } },
-        { "duration", diag_value{ to_turns<int>( effect_duration ) } }
-    };
-#pragma GCC diagnostic pop
-
-    effect_on_conditions::queue_effect_on_condition( delay, effect_on_condition_add_effect, *this,
-            ctx );
+    queued_effects.push_back( delayed_effect{
+        name, calendar::turn + delay, effect_duration
+    } );
 }
 
 int Character::count_queued_effects( const std::string &effect ) const
 {
-    return std::count_if( queued_effect_on_conditions.list.begin(),
-    queued_effect_on_conditions.list.end(), [&effect]( const queued_eoc & eoc ) {
-        return eoc.eoc == effect_on_condition_add_effect &&
-               eoc.context.at( "effect" ).str() == effect;
+    return std::count_if( queued_effects.begin(), queued_effects.end(),
+    [&effect]( const delayed_effect & entry ) {
+        return entry.effect == effect;
     } );
+}
+
+void Character::init_new_character()
+{
+    const scenario *scen = get_scenario();
+    if( scen && scen->has_platform_start_handler() ) {
+        cata::lua_platform::invoke_character_start_handler(
+            "scenario", scen->ident().str(), scen->platform_start_mod(),
+            scen->platform_start_handler(), *this );
+    }
+
+    const profession *prof = get_profession();
+    if( prof && prof->has_platform_start_handler() ) {
+        cata::lua_platform::invoke_character_start_handler(
+            "profession", prof->ident().str(), prof->platform_start_mod(),
+            prof->platform_start_handler(), *this );
+    }
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    const character_action_guard lifetime( *this );
+    cata::lua_platform::notify_character_ready( *this, true );
+    if( !lifetime ) {
+        return;
+    }
+#endif
+    process_turn_tasks();
+}
+
+void Character::init_existing_character()
+{
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::notify_character_ready( *this, false );
+#endif
+}
+
+void Character::notify_conditions_changed()
+{
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::notify_character_conditions_changed( *this );
+#endif
+}
+
+void Character::process_turn_tasks()
+{
+    const time_point now = calendar::turn;
+    std::vector<delayed_effect> due_effects;
+    std::vector<delayed_effect> pending_effects;
+    pending_effects.reserve( queued_effects.size() );
+    for( delayed_effect &entry : queued_effects ) {
+        if( entry.due <= now ) {
+            due_effects.push_back( std::move( entry ) );
+        } else {
+            pending_effects.push_back( std::move( entry ) );
+        }
+    }
+    queued_effects = std::move( pending_effects );
+    std::stable_sort( due_effects.begin(), due_effects.end(),
+    []( const delayed_effect & lhs, const delayed_effect & rhs ) {
+        return lhs.due < rhs.due;
+    } );
+    for( const delayed_effect &entry : due_effects ) {
+        const character_action_guard lifetime( *this );
+        add_effect( efftype_id( entry.effect ), entry.duration );
+        if( !lifetime ) {
+            return;
+        }
+    }
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::process_character_turn_tasks( *this );
+#endif
+}
+
+void Character::clear_turn_tasks()
+{
+    queued_effects.clear();
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::clear_character_turn_tasks( *this );
+#endif
 }
 
 
