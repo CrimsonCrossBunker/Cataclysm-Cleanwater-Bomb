@@ -1,16 +1,23 @@
 #include "cata_catch.h"
 
-#include <memory>
+#include <algorithm>
+#include <cstdlib>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "avatar.h"
 #include "bodypart.h"
 #include "npc.h"
 #include "options_helpers.h"
 #include "player_control.h"
+#include "protocol/commands.h"
+#include "protocol/handles.h"
 #include "rng.h"
+#include "sim/world/sim_world_iface.h"
 
 namespace
 {
@@ -256,4 +263,117 @@ TEST_CASE( "control_release_during_native_dispatch_revokes_authority_immediately
     CHECK( world.process_turn( actor ) );
     CHECK_FALSE( world.process_turn( actor ) );
     CHECK_FALSE( world.update_body( actor ) );
+}
+
+TEST_CASE( "player_control_registry_unifies_actor_claims_and_modes",
+           "[player_control]" )
+{
+    struct stub_sim_world final : public ccb::sim::sim_world_iface {
+        std::vector<ccb::sim::actor_summary> actors;
+
+        std::int64_t current_turn() const override {
+            return 1;
+        }
+        bool actor_exists( const ccb::protocol::actor_handle handle ) const override {
+            return std::any_of( actors.begin(), actors.end(),
+            [&]( const ccb::sim::actor_summary & a ) {
+                return a.handle == handle && a.alive;
+            } );
+        }
+        std::optional<ccb::protocol::world_coord> actor_position(
+            const ccb::protocol::actor_handle handle ) const override {
+            for( const ccb::sim::actor_summary &a : actors ) {
+                if( a.handle == handle ) {
+                    return a.pos;
+                }
+            }
+            return std::nullopt;
+        }
+        std::vector<ccb::sim::actor_summary> list_actors_near(
+            const ccb::protocol::world_coord, const int ) const override {
+            return actors;
+        }
+    } sim_world;
+
+    avatar local;
+    npc companion;
+    prepare( local, 12120 );
+    prepare( companion, 12121 );
+
+    const ccb::protocol::actor_handle local_handle{ local.getID().get_value() };
+    const ccb::protocol::actor_handle companion_handle{ companion.getID().get_value() };
+    const ccb::protocol::world_coord local_pos{ 10, 15, 0 };
+    const ccb::protocol::world_coord companion_pos{ 25, 30, 0 };
+    sim_world.actors.push_back( { local_handle, "Local", local_pos, true, true } );
+    sim_world.actors.push_back( { companion_handle, "Companion", companion_pos, false, true } );
+
+    player_control_registry world;
+    auto local_lease = world.claim( first_player, local );
+    auto companion_lease = world.claim( second_player, companion );
+    REQUIRE( local.is_player_controlled() );
+    REQUIRE( companion.is_player_controlled() );
+
+    world.bind_primary_actor( local_handle );
+    CHECK( world.primary_actor() == local_handle );
+    CHECK( world.mode() == ccb::protocol::controller_mode::attached_actor );
+    CHECK( world.attached_actor() == local_handle );
+    CHECK( world.effective_view_center( sim_world ) == local_pos );
+
+    const auto player_release = world.apply_control( {
+        1,
+        ccb::protocol::command_authority::player,
+        ccb::protocol::release_actor_cmd{ ccb::protocol::world_coord{}, 30 }
+    }, sim_world );
+    CHECK_FALSE( player_release.ok() );
+    CHECK( player_release.code == ccb::core::status_code::unauthorized );
+
+    const auto zeus_release = world.apply_control( {
+        1,
+        ccb::protocol::command_authority::zeus_gm,
+        ccb::protocol::release_actor_cmd{ ccb::protocol::world_coord{}, 40 }
+    }, sim_world );
+    REQUIRE( zeus_release.ok() );
+    CHECK( world.mode() == ccb::protocol::controller_mode::zeus_observer );
+    CHECK_FALSE( world.attached_actor().is_valid() );
+    CHECK( world.observer_position() == local_pos );
+    CHECK( world.effective_view_radius() == 40 );
+
+    const auto possess_companion = world.apply_control( {
+        2,
+        ccb::protocol::command_authority::dev_mcp,
+        ccb::protocol::possess_actor_cmd{ companion_handle }
+    }, sim_world );
+    REQUIRE( possess_companion.ok() );
+    CHECK( world.mode() == ccb::protocol::controller_mode::attached_actor );
+    CHECK( world.attached_actor() == companion_handle );
+    CHECK( world.effective_view_center( sim_world ) == companion_pos );
+    CHECK( world.modes().last_sequence() == 2 );
+
+    const auto restored = world.restore_primary(
+                              3, ccb::protocol::command_authority::zeus_gm, sim_world );
+    REQUIRE( restored.ok() );
+    CHECK( world.attached_actor() == local_handle );
+    CHECK( world.effective_view_center( sim_world ) == local_pos );
+
+    const std::uint64_t prompt_id = world.prompts().enqueue( ccb::protocol::prompt_request{
+        0,
+        ccb::protocol::prompt_kind::confirm_yn,
+        "Confirm",
+        "Proceed?",
+        {}
+    } );
+    CHECK( prompt_id == 1 );
+    CHECK_FALSE( world.prompts().empty() );
+
+    // Resetting the unified registry revokes actor claims AND resets mode/prompt state.
+    world.reset();
+    CHECK_FALSE( local.is_player_controlled() );
+    CHECK_FALSE( companion.is_player_controlled() );
+    CHECK_FALSE( local_lease.get() );
+    CHECK_FALSE( companion_lease.get() );
+    CHECK_FALSE( world.primary_actor().is_valid() );
+    CHECK_FALSE( world.attached_actor().is_valid() );
+    CHECK( world.mode() == ccb::protocol::controller_mode::attached_actor );
+    CHECK( world.last_sequence() == 0 );
+    CHECK( world.prompts().empty() );
 }

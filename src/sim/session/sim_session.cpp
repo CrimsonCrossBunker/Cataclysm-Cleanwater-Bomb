@@ -91,7 +91,7 @@ sim_session::sim_session( const std::size_t max_event_buffer,
 
 void sim_session::reset()
 {
-    controller_ = session_controller{};
+    controller_.reset();
     executor_ = zeus_executor( max_undo_depth_ );
     events_.clear();
     inventory_view_.reset();
@@ -114,11 +114,11 @@ core::status sim_session::submit_control( const protocol::control_command_envelo
         protocol::world_event ev;
         ev.seq = cmd.sequence;
         ev.kind = protocol::world_event_kind::controller_changed;
-        if( controller_.state().attached_actor().is_valid() ) {
-            ev.actor = controller_.state().attached_actor();
+        if( controller_.attached_actor().is_valid() ) {
+            ev.actor = controller_.attached_actor();
         }
         ev.to_pos = controller_.effective_view_center( world );
-        ev.tag = controller_.state().mode() == protocol::controller_mode::zeus_observer
+        ev.tag = controller_.mode() == protocol::controller_mode::zeus_observer
                  ? "zeus_observer"
                  : "attached_actor";
         push_event( std::move( ev ) );

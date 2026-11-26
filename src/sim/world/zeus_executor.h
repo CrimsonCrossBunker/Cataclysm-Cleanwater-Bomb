@@ -17,14 +17,14 @@ namespace ccb::sim
 
 struct zeus_spawn_result {
     bool ok = false;
-    std::vector<protocol::entity_handle> spawned;
+    std::vector<protocol::entity_ref> spawned;
     std::string error;
 };
 
 struct zeus_exec_result {
     core::status status;
     std::size_t affected = 0;
-    std::vector<protocol::entity_handle> spawned;
+    std::vector<protocol::entity_ref> spawned;
     std::string exported_lua;
 };
 

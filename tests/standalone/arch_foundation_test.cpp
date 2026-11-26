@@ -3,11 +3,11 @@
 #include "core/arch_layer.h"
 #include "protocol/commands.h"
 #include "protocol/handles.h"
-#include "sim/control/controller_state.h"
+#include "sim/control/player_control_modes.h"
 
 int main()
 {
-    ccb::sim::controller_state ctrl;
+    ccb::sim::player_control_modes ctrl;
     assert( ctrl.mode() == ccb::protocol::controller_mode::attached_actor );
     assert( !ctrl.attached_actor().is_valid() );
 

@@ -9,8 +9,8 @@
 #include "protocol/commands.h"
 #include "protocol/handles.h"
 #include "protocol/ui_model.h"
+#include "sim/control/player_control_modes.h"
 #include "sim/control/prompt_queue.h"
-#include "sim/control/session_controller.h"
 #include "sim/world/sim_world_iface.h"
 
 namespace
@@ -152,7 +152,7 @@ void test_prompt_queue()
     assert( !queue.last_resolved().has_value() );
 }
 
-void test_session_controller()
+void test_player_control_modes()
 {
     mock_sim_world world;
     world.set_turn( 42 );
@@ -167,23 +167,32 @@ void test_session_controller()
     assert( world.current_turn() == 42 );
     assert( world.list_actors_near( avatar_pos, 5 ).size() == 1 );
 
-    ccb::sim::session_controller ctrl;
-    const ccb::sim::session_controller &const_ctrl = ctrl;
-    assert( ctrl.prompts().empty() );
-    assert( const_ctrl.prompts().empty() );
-    const ccb::core::status no_primary = ctrl.restore_primary(
+    ccb::sim::player_control_modes modes;
+    const ccb::sim::player_control_modes &const_modes = modes;
+    assert( modes.prompts().empty() );
+    assert( const_modes.prompts().empty() );
+    assert( !ccb::sim::player_control_modes::has_zeus_privilege(
+                ccb::protocol::command_authority::player ) );
+    assert( ccb::sim::player_control_modes::has_zeus_privilege(
+                ccb::protocol::command_authority::zeus_gm ) );
+    assert( ccb::sim::player_control_modes::has_zeus_privilege(
+                ccb::protocol::command_authority::script_director ) );
+    assert( ccb::sim::player_control_modes::has_zeus_privilege(
+                ccb::protocol::command_authority::dev_mcp ) );
+
+    const ccb::core::status no_primary = modes.restore_primary(
             1, ccb::protocol::command_authority::zeus_gm, world );
     assert( !no_primary.ok() );
     assert( no_primary.code == ccb::core::status_code::precondition_failed );
 
-    ctrl.bind_primary_actor( avatar );
-    assert( ctrl.primary_actor() == avatar );
-    assert( ctrl.state().mode() == ccb::protocol::controller_mode::attached_actor );
-    assert( ctrl.state().attached_actor() == avatar );
-    assert( ctrl.effective_view_center( world ) == avatar_pos );
-    assert( ctrl.effective_view_radius() == 24 );
+    modes.bind_primary_actor( avatar );
+    assert( modes.primary_actor() == avatar );
+    assert( modes.mode() == ccb::protocol::controller_mode::attached_actor );
+    assert( modes.attached_actor() == avatar );
+    assert( modes.effective_view_center( world ) == avatar_pos );
+    assert( modes.effective_view_radius() == 24 );
 
-    const ccb::core::status player_release = ctrl.apply( {
+    const ccb::core::status player_release = modes.apply( {
         1,
         ccb::protocol::command_authority::player,
         ccb::protocol::release_actor_cmd{ ccb::protocol::world_coord{}, 32 }
@@ -191,62 +200,70 @@ void test_session_controller()
     assert( !player_release.ok() );
     assert( player_release.code == ccb::core::status_code::unauthorized );
 
-    const ccb::core::status zeus_release = ctrl.apply( {
+    const ccb::core::status zeus_release = modes.apply( {
         1,
         ccb::protocol::command_authority::zeus_gm,
         ccb::protocol::release_actor_cmd{ ccb::protocol::world_coord{}, 40 }
     }, world );
     assert( zeus_release.ok() );
-    assert( ctrl.state().mode() == ccb::protocol::controller_mode::zeus_observer );
-    assert( !ctrl.state().attached_actor().is_valid() );
-    assert( ctrl.state().observer_position() == avatar_pos );
-    assert( ctrl.effective_view_center( world ) == avatar_pos );
-    assert( ctrl.effective_view_radius() == 40 );
+    assert( modes.mode() == ccb::protocol::controller_mode::zeus_observer );
+    assert( !modes.attached_actor().is_valid() );
+    assert( modes.observer_position() == avatar_pos );
+    assert( modes.effective_view_center( world ) == avatar_pos );
+    assert( modes.effective_view_radius() == 40 );
 
     const ccb::protocol::world_coord moved_pos{ 18, 28, 0 };
-    const ccb::core::status move_obs = ctrl.apply( {
+    const ccb::core::status move_obs = modes.apply( {
         2,
         ccb::protocol::command_authority::dev_mcp,
         ccb::protocol::move_observer_cmd{ moved_pos, 200 }
     }, world );
     assert( move_obs.ok() );
-    assert( ctrl.state().observer_position() == moved_pos );
-    assert( ctrl.effective_view_center( world ) == moved_pos );
-    assert( ctrl.effective_view_radius() == 120 );
+    assert( modes.observer_position() == moved_pos );
+    assert( modes.effective_view_center( world ) == moved_pos );
+    assert( modes.effective_view_radius() == 120 );
 
-    const ccb::core::status possess_missing = ctrl.apply( {
+    const ccb::core::status possess_missing = modes.apply( {
         3,
         ccb::protocol::command_authority::zeus_gm,
         ccb::protocol::possess_actor_cmd{ missing }
     }, world );
     assert( !possess_missing.ok() );
     assert( possess_missing.code == ccb::core::status_code::not_found );
-    assert( ctrl.state().mode() == ccb::protocol::controller_mode::zeus_observer );
-    assert( ctrl.state().last_sequence() == 2 );
+    assert( modes.mode() == ccb::protocol::controller_mode::zeus_observer );
+    assert( modes.last_sequence() == 2 );
 
-    const ccb::core::status possess_npc = ctrl.apply( {
+    const ccb::core::status possess_npc = modes.apply( {
         3,
         ccb::protocol::command_authority::zeus_gm,
         ccb::protocol::possess_actor_cmd{ npc }
     }, world );
     assert( possess_npc.ok() );
-    assert( ctrl.state().mode() == ccb::protocol::controller_mode::attached_actor );
-    assert( ctrl.state().attached_actor() == npc );
-    assert( ctrl.effective_view_center( world ) == npc_pos );
+    assert( modes.mode() == ccb::protocol::controller_mode::attached_actor );
+    assert( modes.attached_actor() == npc );
+    assert( modes.effective_view_center( world ) == npc_pos );
 
-    const ccb::core::status player_restore = ctrl.restore_primary(
+    const ccb::core::status player_restore = modes.restore_primary(
             4, ccb::protocol::command_authority::player, world );
     assert( !player_restore.ok() );
     assert( player_restore.code == ccb::core::status_code::unauthorized );
-    assert( ctrl.state().attached_actor() == npc );
+    assert( modes.attached_actor() == npc );
 
-    const ccb::core::status zeus_restore = ctrl.restore_primary(
+    const ccb::core::status zeus_restore = modes.restore_primary(
             4, ccb::protocol::command_authority::zeus_gm, world );
     assert( zeus_restore.ok() );
-    assert( ctrl.state().mode() == ccb::protocol::controller_mode::attached_actor );
-    assert( ctrl.state().attached_actor() == avatar );
-    assert( ctrl.effective_view_center( world ) == avatar_pos );
-    assert( ctrl.state().last_sequence() == 4 );
+    assert( modes.mode() == ccb::protocol::controller_mode::attached_actor );
+    assert( modes.attached_actor() == avatar );
+    assert( modes.effective_view_center( world ) == avatar_pos );
+    assert( modes.last_sequence() == 4 );
+
+    modes.reset();
+    assert( !modes.primary_actor().is_valid() );
+    assert( !modes.attached_actor().is_valid() );
+    assert( modes.mode() == ccb::protocol::controller_mode::attached_actor );
+    assert( modes.last_sequence() == 0 );
+    assert( modes.observer_radius() == 24 );
+    assert( modes.prompts().empty() );
 }
 
 } // namespace
@@ -254,6 +271,6 @@ void test_session_controller()
 int main()
 {
     test_prompt_queue();
-    test_session_controller();
+    test_player_control_modes();
     return 0;
 }

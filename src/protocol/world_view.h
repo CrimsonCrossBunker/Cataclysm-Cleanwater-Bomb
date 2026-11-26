@@ -23,7 +23,7 @@ struct tile_cell_view {
 };
 
 struct dynamic_entity_view {
-    entity_handle handle;
+    entity_ref handle;
     std::string type_id;
     std::string display_name;
     world_coord pos;

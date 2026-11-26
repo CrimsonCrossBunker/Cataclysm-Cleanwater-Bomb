@@ -876,19 +876,18 @@ void write_world_coord( JsonOut &js, const std::string &name,
     js.end_object();
 }
 
-void write_controller_state( JsonOut &js,
-                             const ccb::sim::session_controller &ctrl,
-                             const ccb::session::live_world_adapter &world )
+void write_control_modes( JsonOut &js,
+                          const ccb::sim::player_control_modes &ctrl,
+                          const ccb::session::live_world_adapter &world )
 {
-    const ccb::sim::controller_state &st = ctrl.state();
     js.member( "ok", true );
     js.member( "mode",
-               st.mode() == ccb::protocol::controller_mode::zeus_observer
+               ctrl.mode() == ccb::protocol::controller_mode::zeus_observer
                ? "zeus_observer"
                : "attached_actor" );
-    js.member( "attached_actor", st.attached_actor().value );
+    js.member( "attached_actor", ctrl.attached_actor().value );
     js.member( "primary_actor", ctrl.primary_actor().value );
-    write_world_coord( js, "observer_pos", st.observer_position() );
+    write_world_coord( js, "observer_pos", ctrl.observer_position() );
     write_world_coord( js, "view_center", ctrl.effective_view_center( world ) );
     js.member( "view_radius", ctrl.effective_view_radius() );
     js.member( "pending_prompts" );
@@ -933,7 +932,7 @@ std::string handle_controller( const JsonObject &params )
     ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
     session.sync();
     const ccb::session::live_world_adapter &world = session.world();
-    const ccb::sim::session_controller &ctrl = session.controller();
+    const ccb::sim::player_control_modes &ctrl = session.controller();
 
     std::ostringstream os;
     JsonOut js( os );
@@ -941,7 +940,7 @@ std::string handle_controller( const JsonObject &params )
 
     if( action == "status" ) {
         js.member( "action", action );
-        write_controller_state( js, ctrl, world );
+        write_control_modes( js, ctrl, world );
     } else if( action == "list_actors" ) {
         const int radius = std::clamp( params.get_int( "radius", 24 ), 1, 120 );
         const ccb::protocol::world_coord origin = ctrl.effective_view_center( world );
@@ -967,7 +966,7 @@ std::string handle_controller( const JsonObject &params )
             resolve_target_coord( params, ctrl.effective_view_center( world ) );
         const int view_radius = params.get_int( "view_radius", ctrl.effective_view_radius() );
         ccb::protocol::control_command_envelope env;
-        env.sequence = ctrl.state().last_sequence() + 1;
+        env.sequence = ctrl.last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::release_actor_cmd{ origin, view_radius };
         const ccb::core::status res = session.submit_control( env );
@@ -975,13 +974,13 @@ std::string handle_controller( const JsonObject &params )
             throw std::runtime_error( res.message );
         }
         js.member( "action", action );
-        write_controller_state( js, ctrl, world );
+        write_control_modes( js, ctrl, world );
     } else if( action == "move_observer" ) {
         const ccb::protocol::world_coord dest =
-            resolve_target_coord( params, ctrl.state().observer_position() );
+            resolve_target_coord( params, ctrl.observer_position() );
         const int view_radius = params.get_int( "view_radius", ctrl.effective_view_radius() );
         ccb::protocol::control_command_envelope env;
-        env.sequence = ctrl.state().last_sequence() + 1;
+        env.sequence = ctrl.last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::move_observer_cmd{ dest, view_radius };
         const ccb::core::status res = session.submit_control( env );
@@ -989,14 +988,14 @@ std::string handle_controller( const JsonObject &params )
             throw std::runtime_error( res.message );
         }
         js.member( "action", action );
-        write_controller_state( js, ctrl, world );
+        write_control_modes( js, ctrl, world );
     } else if( action == "possess_actor" ) {
         if( !params.has_member( "actor_id" ) || !params.has_int( "actor_id" ) ) {
             throw std::runtime_error( "possess_actor requires integer 'actor_id'" );
         }
         const std::int64_t actor_id = params.get_int64( "actor_id" );
         ccb::protocol::control_command_envelope env;
-        env.sequence = ctrl.state().last_sequence() + 1;
+        env.sequence = ctrl.last_sequence() + 1;
         env.authority = ccb::protocol::command_authority::dev_mcp;
         env.payload = ccb::protocol::possess_actor_cmd{ ccb::protocol::actor_handle{ actor_id } };
         const ccb::core::status res = session.submit_control( env );
@@ -1004,16 +1003,16 @@ std::string handle_controller( const JsonObject &params )
             throw std::runtime_error( res.message );
         }
         js.member( "action", action );
-        write_controller_state( js, ctrl, world );
+        write_control_modes( js, ctrl, world );
     } else if( action == "restore_primary" ) {
         const ccb::core::status res = session.restore_primary(
-                                          ctrl.state().last_sequence() + 1,
+                                          ctrl.last_sequence() + 1,
                                           ccb::protocol::command_authority::dev_mcp );
         if( !res.ok() ) {
             throw std::runtime_error( res.message );
         }
         js.member( "action", action );
-        write_controller_state( js, ctrl, world );
+        write_control_modes( js, ctrl, world );
     } else {
         throw std::runtime_error( "Unknown controller action: " + action );
     }
@@ -1105,18 +1104,18 @@ std::string handle_play_command( const JsonObject &params )
     ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
     session.sync();
     const ccb::session::live_world_adapter &world = session.world();
-    const ccb::sim::session_controller &ctrl = session.controller();
+    const ccb::sim::player_control_modes &ctrl = session.controller();
 
     ccb::protocol::play_command_envelope env;
-    env.sequence = ctrl.state().last_sequence() + 1;
+    env.sequence = ctrl.last_sequence() + 1;
     env.authority = ccb::protocol::command_authority::dev_mcp;
     if( params.has_member( "actor_id" ) ) {
         if( !params.has_int( "actor_id" ) ) {
             throw std::runtime_error( "play_command 'actor_id' must be an integer" );
         }
         env.actor = ccb::protocol::actor_handle{ params.get_int64( "actor_id" ) };
-    } else if( ctrl.state().attached_actor().is_valid() ) {
-        env.actor = ctrl.state().attached_actor();
+    } else if( ctrl.attached_actor().is_valid() ) {
+        env.actor = ctrl.attached_actor();
     } else {
         env.actor = ctrl.primary_actor();
     }
@@ -1525,12 +1524,12 @@ ccb::protocol::world_target parse_target_from_obj( const JsonObject &obj,
         if( ek == ccb::protocol::entity_kind::none ) {
             throw std::runtime_error( "Entity target requires valid 'entity_kind'" );
         }
-        return ccb::protocol::entity_handle{ ek, read_uint64_member( obj, "id" ), 0 };
+        return ccb::protocol::entity_ref::from_raw( ek, read_uint64_member( obj, "id" ) );
     }
     if( !tkind.empty() ) {
         const ccb::protocol::entity_kind direct_ek = parse_entity_kind( tkind );
         if( direct_ek != ccb::protocol::entity_kind::none && obj.has_int( "id" ) ) {
-            return ccb::protocol::entity_handle{ direct_ek, read_uint64_member( obj, "id" ), 0 };
+            return ccb::protocol::entity_ref::from_raw( direct_ek, read_uint64_member( obj, "id" ) );
         }
         throw std::runtime_error( "Unknown target kind: " + tkind );
     }
@@ -1539,7 +1538,7 @@ ccb::protocol::world_target parse_target_from_obj( const JsonObject &obj,
         if( ek == ccb::protocol::entity_kind::none ) {
             throw std::runtime_error( "Entity target requires valid 'entity_kind'" );
         }
-        return ccb::protocol::entity_handle{ ek, read_uint64_member( obj, "id" ), 0 };
+        return ccb::protocol::entity_ref::from_raw( ek, read_uint64_member( obj, "id" ) );
     }
     if( obj.has_int( "actor_id" ) ) {
         return ccb::protocol::actor_handle{ obj.get_int64( "actor_id" ) };
@@ -1769,10 +1768,10 @@ std::string handle_zeus_command( const JsonObject &params )
     js.member( "lua_source", res.exported_lua );
     js.member( "spawned" );
     js.start_array();
-    for( const ccb::protocol::entity_handle &eh : res.spawned ) {
+    for( const ccb::protocol::entity_ref &eh : res.spawned ) {
         js.start_object();
-        js.member( "kind", entity_kind_name( eh.kind ) );
-        js.member( "id", eh.id );
+        js.member( "kind", entity_kind_name( eh.kind() ) );
+        js.member( "id", eh.raw_id() );
         js.end_object();
     }
     js.end_array();
@@ -1823,8 +1822,8 @@ std::string handle_world_view( const JsonObject &params )
     js.start_array();
     for( const ccb::protocol::dynamic_entity_view &e : snap.entities ) {
         js.start_object();
-        js.member( "kind", entity_kind_name( e.handle.kind ) );
-        js.member( "id", e.handle.id );
+        js.member( "kind", entity_kind_name( e.handle.kind() ) );
+        js.member( "id", e.handle.raw_id() );
         js.member( "type_id", e.type_id );
         js.member( "display_name", e.display_name );
         write_world_coord( js, "pos", e.pos );

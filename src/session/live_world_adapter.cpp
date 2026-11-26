@@ -138,15 +138,15 @@ std::vector<sim::actor_summary> live_world_adapter::list_actors_near(
     return out;
 }
 
-sim::session_controller &active_controller()
+sim::player_control_modes &active_controller()
 {
-    static sim::session_controller controller;
+    static sim::player_control_modes controller;
     return controller;
 }
 
 void reset_active_controller()
 {
-    active_controller() = sim::session_controller{};
+    active_controller().reset();
 }
 
 void sync_active_controller_with_world( const live_world_adapter &world )
@@ -160,17 +160,17 @@ void sync_active_controller_with_world( const live_world_adapter &world )
         return;
     }
     const protocol::actor_handle avatar_handle{ avatar_id.get_value() };
-    sim::session_controller &ctrl = active_controller();
+    sim::player_control_modes &ctrl = active_controller();
     if( ctrl.primary_actor().is_valid() && ctrl.primary_actor() != avatar_handle ) {
-        ctrl = sim::session_controller{};
+        ctrl.reset();
     }
     if( !ctrl.primary_actor().is_valid() ) {
         ctrl.bind_primary_actor( avatar_handle );
     }
-    if( ctrl.state().mode() == protocol::controller_mode::attached_actor &&
-        !ctrl.state().attached_actor().is_valid() ) {
+    if( ctrl.mode() == protocol::controller_mode::attached_actor &&
+        !ctrl.attached_actor().is_valid() ) {
         protocol::control_command_envelope env;
-        env.sequence = ctrl.state().last_sequence() + 1;
+        env.sequence = ctrl.last_sequence() + 1;
         env.authority = protocol::command_authority::dev_mcp;
         env.payload = protocol::possess_actor_cmd{ avatar_handle };
         ctrl.apply( env, world );

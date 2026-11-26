@@ -6,7 +6,7 @@
 #include <optional>
 #include <vector>
 
-#include "sim/control/session_controller.h"
+#include "sim/control/player_control_modes.h"
 #include "sim/world/sim_world_iface.h"
 
 namespace ccb::session
@@ -23,7 +23,7 @@ class live_world_adapter final : public sim::sim_world_iface
             protocol::world_coord origin, int radius ) const override;
 };
 
-sim::session_controller &active_controller();
+sim::player_control_modes &active_controller();
 void reset_active_controller();
 void sync_active_controller_with_world( const live_world_adapter &world );
 

@@ -23,14 +23,14 @@ class mock_body_port final : public ccb::sim::body::creature_body_iface
 {
     public:
         void set_parts(
-            const ccb::protocol::entity_handle target,
+            const ccb::protocol::entity_ref target,
             std::vector<ccb::sim::body::body_part_state> parts ) {
-            entities_[target.id] = std::move( parts );
+            entities_[target.raw_id()] = std::move( parts );
         }
 
         std::vector<ccb::sim::body::body_part_state> read_parts(
-            const ccb::protocol::entity_handle target ) const override {
-            const auto it = entities_.find( target.id );
+            const ccb::protocol::entity_ref target ) const override {
+            const auto it = entities_.find( target.raw_id() );
             if( it == entities_.end() ) {
                 return {};
             }
@@ -38,14 +38,14 @@ class mock_body_port final : public ccb::sim::body::creature_body_iface
         }
 
         ccb::sim::body::damage_application_result apply_damage(
-            const ccb::protocol::entity_handle target,
+            const ccb::protocol::entity_ref target,
             const std::string &preferred_part_id,
             const int raw_damage ) override {
             ++apply_damage_calls_;
             last_preferred_part_ = preferred_part_id;
             last_raw_damage_ = raw_damage;
 
-            const auto it = entities_.find( target.id );
+            const auto it = entities_.find( target.raw_id() );
             if( it == entities_.end() || it->second.empty() ) {
                 return {};
             }
@@ -269,7 +269,7 @@ void test_combat_validation_and_miss()
     assert( bad_throw.status.code == ccb::core::status_code::invalid_argument );
 
     world.set_next_resolution( attack_resolution_info{
-        false, 0, entity_handle{}, world_coord{}, "", "Out of ammo"
+        false, 0, entity_ref{}, world_coord{}, "", "Out of ammo"
     } );
     const combat_op_result failed_precond = execute_combat_command(
             play_command_envelope{ 6, attacker, command_authority::player, fire_weapon_cmd{ target_pos, 3 } },
@@ -281,7 +281,7 @@ void test_combat_validation_and_miss()
     assert( world.last_burst() == 3 );
 
     world.set_next_resolution( attack_resolution_info{
-        false, 0, entity_handle{}, world_coord{}, "", ""
+        false, 0, entity_ref{}, world_coord{}, "", ""
     } );
     const combat_op_result miss_res = execute_combat_command(
                                           play_command_envelope{ 7, attacker, command_authority::player, melee_attack_cmd{ target_pos, "tec_sweep" } },
@@ -307,7 +307,7 @@ void test_combat_hit_and_kill_flow()
     const actor_handle attacker{ 1 };
     const world_coord origin{ 5, 5, 0 };
     const world_coord defender_pos{ 6, 5, 0 };
-    const entity_handle defender{ entity_kind::monster, 42, 1 };
+    const entity_ref defender = entity_ref::from_monster( 42 );
 
     world.set_actor_pos( attacker, origin );
     body_port.set_parts( defender, {
@@ -331,7 +331,7 @@ void test_combat_hit_and_kill_flow()
     assert( hit_res.events[1].kind == world_event_kind::entity_damaged );
     assert( hit_res.events[1].magnitude == 20 );
     assert( hit_res.events[1].tag == "head" );
-    assert( std::get<entity_handle>( hit_res.events[1].target ) == defender );
+    assert( std::get<entity_ref>( hit_res.events[1].target ) == defender );
 
     world.set_next_resolution( attack_resolution_info{
         true, 60, defender, defender_pos, "torso", ""
@@ -350,11 +350,11 @@ void test_combat_hit_and_kill_flow()
     assert( kill_res.events[1].magnitude == 50 );
     assert( kill_res.events[1].tag == "torso" );
     assert( kill_res.events[2].kind == world_event_kind::entity_died );
-    assert( std::get<entity_handle>( kill_res.events[2].target ) == defender );
+    assert( std::get<entity_ref>( kill_res.events[2].target ) == defender );
     assert( body_port.read_parts( defender ).size() == 2 );
     assert( body_port.read_parts( defender )[1].broken() );
 
-    const entity_handle ghost_target{ entity_kind::monster, 999, 1 };
+    const entity_ref ghost_target = entity_ref::from_monster( 999 );
     world.set_next_resolution( attack_resolution_info{
         true, 15, ghost_target, defender_pos, "", ""
     } );

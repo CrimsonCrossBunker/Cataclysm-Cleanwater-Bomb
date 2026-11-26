@@ -2,9 +2,11 @@
 #ifndef CATA_SRC_PLAYER_CONTROL_H
 #define CATA_SRC_PLAYER_CONTROL_H
 
+#include <cstdint>
 #include <memory>
 
 #include "player_identity.h"
+#include "sim/control/player_control_modes.h"
 
 class Character;
 class player_control_registry;
@@ -74,6 +76,29 @@ class player_control_registry
         bool update_body( Character &actor );
         bool process_turn( Character &actor );
         void reset();
+
+        ccb::sim::player_control_modes &modes() noexcept;
+        const ccb::sim::player_control_modes &modes() const noexcept;
+
+        void bind_primary_actor( ccb::protocol::actor_handle primary );
+        ccb::protocol::actor_handle primary_actor() const noexcept;
+        ccb::protocol::controller_mode mode() const noexcept;
+        ccb::protocol::actor_handle attached_actor() const noexcept;
+        ccb::protocol::world_coord observer_position() const noexcept;
+        int effective_view_radius() const noexcept;
+        std::uint64_t last_sequence() const noexcept;
+        static constexpr bool has_zeus_privilege(
+            const ccb::protocol::command_authority auth ) noexcept {
+            return ccb::sim::player_control_modes::has_zeus_privilege( auth );
+        }
+        ccb::core::status apply_control( const ccb::protocol::control_command_envelope &cmd );
+        ccb::core::status apply_control( const ccb::protocol::control_command_envelope &cmd,
+                                         const ccb::sim::sim_world_iface &world );
+        ccb::core::status restore_primary( std::uint64_t seq, ccb::protocol::command_authority auth,
+                                           const ccb::sim::sim_world_iface &world );
+        ccb::protocol::world_coord effective_view_center( const ccb::sim::sim_world_iface &world ) const;
+        ccb::sim::prompt_queue &prompts() noexcept;
+        const ccb::sim::prompt_queue &prompts() const noexcept;
     private:
         friend class player_control_reference;
         friend struct player_control_state;

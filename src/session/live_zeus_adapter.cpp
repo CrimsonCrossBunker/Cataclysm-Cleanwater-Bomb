@@ -44,8 +44,8 @@ namespace
 {
 
 using protocol::actor_handle;
-using protocol::entity_handle;
 using protocol::entity_kind;
+using protocol::entity_ref;
 using protocol::property_value;
 using protocol::world_coord;
 using protocol::world_target;
@@ -60,9 +60,9 @@ tripoint_abs_ms to_abs( const world_coord &p ) noexcept
     return tripoint_abs_ms( p.x, p.y, p.z );
 }
 
-entity_handle make_handle( const entity_kind kind, const std::int64_t id ) noexcept
+entity_ref make_handle( const entity_kind kind, const std::int64_t id ) noexcept
 {
-    return { kind, static_cast<std::uint64_t>( id ), 0 };
+    return id > 0 ? entity_ref::from_raw( kind, static_cast<std::uint64_t>( id ) ) : entity_ref{};
 }
 
 std::string read_furn_str( const map &here, const tripoint_bub_ms &bub )
@@ -136,7 +136,7 @@ struct resolved_creature {
     monster *mon = nullptr;
     shared_ptr_fast<npc> keep_npc;
     shared_ptr_fast<monster> keep_mon;
-    entity_handle handle;
+    entity_ref handle;
 };
 
 bool resolve_target_creature( const world_target &target, resolved_creature &out, std::string &err )
@@ -149,18 +149,19 @@ bool resolve_target_creature( const world_target &target, resolved_creature &out
         out.handle = make_handle( entity_kind::character, actor->value );
         return out.creature != nullptr;
     }
-    if( const auto *ent = std::get_if<entity_handle>( &target ) ) {
+    if( const auto *ent = std::get_if<entity_ref>( &target ) ) {
         out.handle = *ent;
-        if( ent->kind == entity_kind::monster ) {
-            out.creature = out.mon = resolve_monster( ent->id, out.keep_mon, err );
+        if( ent->kind() == entity_kind::monster ) {
+            out.creature = out.mon = resolve_monster( ent->raw_id(), out.keep_mon, err );
             return out.creature != nullptr;
         }
-        if( ent->kind == entity_kind::character ) {
-            if( ent->id > static_cast<std::uint64_t>( std::numeric_limits<int>::max() ) ) {
+        if( ent->kind() == entity_kind::character ) {
+            const std::optional<int> cid = ent->as_character_id();
+            if( !cid.has_value() ) {
                 return fail_b( err, "Invalid character entity handle" );
             }
             out.creature = out.character =
-                               resolve_character( static_cast<std::int64_t>( ent->id ), out.keep_npc, err );
+                               resolve_character( static_cast<std::int64_t>( *cid ), out.keep_npc, err );
             return out.creature != nullptr;
         }
         return fail_b( err, "Unsupported entity_kind for creature lookup" );
@@ -501,11 +502,11 @@ core::status live_zeus_adapter::delete_entity( const world_target &target, const
                ? fail_st( core::status_code::invalid_argument, "Invalid actor handle" )
                : delete_npc_by_id( character_id( static_cast<int>( actor->value ) ), orders_ );
     }
-    if( const auto *ent = std::get_if<entity_handle>( &target ) ) {
-        if( ent->kind == entity_kind::monster ) {
+    if( const auto *ent = std::get_if<entity_ref>( &target ) ) {
+        if( ent->kind() == entity_kind::monster ) {
             shared_ptr_fast<monster> keep_mon;
             std::string err;
-            monster *mon = resolve_monster( ent->id, keep_mon, err );
+            monster *mon = resolve_monster( ent->raw_id(), keep_mon, err );
             if( !mon ) {
                 return fail_st( core::status_code::not_found, err );
             }
@@ -513,10 +514,11 @@ core::status live_zeus_adapter::delete_entity( const world_target &target, const
             orders_.clear_order( *ent );
             return core::status::success();
         }
-        if( ent->kind == entity_kind::character ) {
-            return ent->id > static_cast<std::uint64_t>( std::numeric_limits<int>::max() )
+        if( ent->kind() == entity_kind::character ) {
+            const std::optional<int> cid = ent->as_character_id();
+            return !cid.has_value()
                    ? fail_st( core::status_code::invalid_argument, "Invalid character handle" )
-                   : delete_npc_by_id( character_id( static_cast<int>( ent->id ) ), orders_ );
+                   : delete_npc_by_id( character_id( *cid ), orders_ );
         }
         return fail_st( core::status_code::unsupported, "Unsupported entity_kind for delete_entity" );
     }
@@ -713,7 +715,7 @@ core::status live_zeus_adapter::set_environment( const protocol::set_environment
 }
 
 protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
-    const sim::session_controller &ctrl, const int radius ) const
+    const sim::player_control_modes &ctrl, const int radius ) const
 {
     const int r = std::clamp( radius, 1, 20 );
     live_world_adapter world;
@@ -721,8 +723,8 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
     snap.turn = to_turn<std::int64_t>( calendar::turn );
     snap.origin = ctrl.effective_view_center( world );
     snap.radius = r;
-    snap.mode = ctrl.state().mode();
-    snap.active_actor = ctrl.state().attached_actor();
+    snap.mode = ctrl.mode();
+    snap.active_actor = ctrl.attached_actor();
     if( !g ) {
         return snap;
     }

@@ -37,7 +37,7 @@ struct fake_tile {
 };
 
 struct fake_entity {
-    ccb::protocol::entity_handle handle;
+    ccb::protocol::entity_ref handle;
     std::string type_id;
     ccb::protocol::world_coord pos;
     std::string faction_id;
@@ -87,7 +87,7 @@ class fake_zeus_world final : public ccb::sim::zeus_world_iface
             res.ok = true;
             for( int i = 0; i < cmd.count; ++i ) {
                 const std::uint64_t id = next_id_++;
-                const ccb::protocol::entity_handle handle{ cmd.kind, id, 0 };
+                const ccb::protocol::entity_ref handle = ccb::protocol::entity_ref::from_raw( cmd.kind, id );
                 entities_[id] = fake_entity{
                     handle,
                     cmd.type_id,
@@ -104,22 +104,22 @@ class fake_zeus_world final : public ccb::sim::zeus_world_iface
 
         ccb::core::status delete_entity( const ccb::protocol::world_target &target,
                                          const int /*radius*/ ) override {
-            if( const auto *eh = std::get_if<ccb::protocol::entity_handle>( &target ) ) {
-                if( entities_.erase( eh->id ) > 0 ) {
+            if( const auto *eh = std::get_if<ccb::protocol::entity_ref>( &target ) ) {
+                if( entities_.erase( eh->raw_id() ) > 0 ) {
                     return ccb::core::status::success();
                 }
                 return ccb::core::status::failure( ccb::core::status_code::not_found,
                                                    "Entity not found" );
             }
             return ccb::core::status::failure( ccb::core::status_code::invalid_argument,
-                                               "Expected entity_handle target" );
+                                               "Expected entity_ref target" );
         }
 
         ccb::core::status teleport_entity( const ccb::protocol::world_target &target,
                                            const ccb::protocol::world_coord &destination,
                                            ccb::protocol::world_coord &out_previous_pos ) override {
-            if( const auto *eh = std::get_if<ccb::protocol::entity_handle>( &target ) ) {
-                const auto it = entities_.find( eh->id );
+            if( const auto *eh = std::get_if<ccb::protocol::entity_ref>( &target ) ) {
+                const auto it = entities_.find( eh->raw_id() );
                 if( it == entities_.end() ) {
                     return ccb::core::status::failure( ccb::core::status_code::not_found,
                                                        "Entity not found" );
@@ -129,7 +129,7 @@ class fake_zeus_world final : public ccb::sim::zeus_world_iface
                 return ccb::core::status::success();
             }
             return ccb::core::status::failure( ccb::core::status_code::invalid_argument,
-                                               "Expected entity_handle target" );
+                                               "Expected entity_ref target" );
         }
 
         bool read_tile( const ccb::protocol::world_coord &pos,
@@ -164,8 +164,8 @@ class fake_zeus_world final : public ccb::sim::zeus_world_iface
         }
 
         ccb::core::status set_ai_order( const ccb::protocol::set_ai_order_cmd &cmd ) override {
-            if( const auto *eh = std::get_if<ccb::protocol::entity_handle>( &cmd.target ) ) {
-                const auto it = entities_.find( eh->id );
+            if( const auto *eh = std::get_if<ccb::protocol::entity_ref>( &cmd.target ) ) {
+                const auto it = entities_.find( eh->raw_id() );
                 if( it == entities_.end() ) {
                     return ccb::core::status::failure( ccb::core::status_code::not_found,
                                                        "Entity not found" );
@@ -179,7 +179,7 @@ class fake_zeus_world final : public ccb::sim::zeus_world_iface
                 return ccb::core::status::success();
             }
             return ccb::core::status::failure( ccb::core::status_code::invalid_argument,
-                                               "Expected entity_handle target" );
+                                               "Expected entity_ref target" );
         }
 
         ccb::core::status set_environment(
@@ -207,7 +207,7 @@ class fake_inspect_backend final : public ccb::sim::inspect_target_iface
     public:
         fake_inspect_backend() {
             snapshot_.target = ccb::protocol::world_target{
-                ccb::protocol::entity_handle{ ccb::protocol::entity_kind::monster, 100, 0 }
+                ccb::protocol::entity_ref::from_monster( 100 )
             };
             snapshot_.type_id = "mon_zombie";
             snapshot_.display_name = "zombie";
@@ -484,7 +484,7 @@ void test_executor_authority_and_world_edits()
     }, world );
     assert( spawn_res.status.ok() );
     assert( spawn_res.spawned.size() == 1 );
-    const ccb::protocol::entity_handle mon = spawn_res.spawned[0];
+    const ccb::protocol::entity_ref mon = spawn_res.spawned[0];
     assert( world.entity_count() == 1 );
 
     assert( exec.execute( {
@@ -498,8 +498,8 @@ void test_executor_authority_and_world_edits()
             "cult"
         }
     }, world ).status.ok() );
-    assert( world.find_entity( mon.id )->order == ccb::protocol::ai_order_kind::guard_area );
-    assert( world.find_entity( mon.id )->faction_id == "cult" );
+    assert( world.find_entity( mon.raw_id() )->order == ccb::protocol::ai_order_kind::guard_area );
+    assert( world.find_entity( mon.raw_id() )->faction_id == "cult" );
 
     const ccb::sim::zeus_exec_result tp_res = exec.execute( {
         10,
@@ -507,17 +507,17 @@ void test_executor_authority_and_world_edits()
         ccb::protocol::teleport_entity_cmd{ ccb::protocol::world_target{ mon }, { 20, 21, 1 } }
     }, world );
     assert( tp_res.status.ok() );
-    assert( world.find_entity( mon.id )->pos == ( ccb::protocol::world_coord{ 20, 21, 1 } ) );
+    assert( world.find_entity( mon.raw_id() )->pos == ( ccb::protocol::world_coord{ 20, 21, 1 } ) );
 
     assert( exec.execute( {
         11, ccb::protocol::command_authority::zeus_gm, ccb::protocol::undo_edit_cmd{ 1 }
     }, world ).status.ok() );
-    assert( world.find_entity( mon.id )->pos == ( ccb::protocol::world_coord{ 5, 5, 0 } ) );
+    assert( world.find_entity( mon.raw_id() )->pos == ( ccb::protocol::world_coord{ 5, 5, 0 } ) );
 
     assert( exec.execute( {
         12, ccb::protocol::command_authority::zeus_gm, ccb::protocol::redo_edit_cmd{ 1 }
     }, world ).status.ok() );
-    assert( world.find_entity( mon.id )->pos == ( ccb::protocol::world_coord{ 20, 21, 1 } ) );
+    assert( world.find_entity( mon.raw_id() )->pos == ( ccb::protocol::world_coord{ 20, 21, 1 } ) );
 
     // Undo teleport, then undo spawn (deletes entity), then redo spawn.
     assert( exec.execute( {
@@ -562,7 +562,7 @@ void test_executor_authority_and_world_edits()
 
     // 6. Property edit + undo/redo.
     const ccb::protocol::world_target prop_target{
-        ccb::protocol::entity_handle{ ccb::protocol::entity_kind::monster, 100, 0 }
+        ccb::protocol::entity_ref::from_monster( 100 )
     };
     assert( !exec.execute( {
         19,

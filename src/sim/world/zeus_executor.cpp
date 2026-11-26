@@ -131,12 +131,12 @@ zeus_exec_result zeus_executor::execute( const protocol::zeus_command_envelope &
             }
 
             zeus_world_iface *world_ptr = &world;
-            auto handles = std::make_shared<std::vector<protocol::entity_handle>>( sr.spawned );
+            auto handles = std::make_shared<std::vector<protocol::entity_ref>>( sr.spawned );
             const protocol::spawn_entity_cmd cmd_copy = payload;
             history_.push( undo_entry{
                 "spawn_entity:" + payload.type_id,
                 [world_ptr, handles]() -> core::status {
-for( const protocol::entity_handle &h : *handles )
+for( const protocol::entity_ref &h : *handles )
                 {
                     const core::status st = world_ptr->delete_entity(
                     protocol::world_target{ h }, 0 );

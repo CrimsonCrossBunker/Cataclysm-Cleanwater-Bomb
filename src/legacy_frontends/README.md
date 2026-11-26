@@ -44,7 +44,7 @@ must **not** link into or extend files in `src/legacy_frontends/`. Instead, fron
 bind strictly to the headless kernel and typed wire contracts:
 
 - `src/sim/session/` (`ccb::sim::sim_session`): pure headless simulation facade
-  coordinating `session_controller`, `zeus_executor`, `inspect_engine`, event ring
+  coordinating `player_control_modes`, `zeus_executor`, `inspect_engine`, event ring
   buffer, and cached UI panel state.
 - `src/session/` (`ccb::session::live_sim_session`): live world/Zeus/turn adapter
   and non-blocking `scripted_ui_prompt_handler` bridge.

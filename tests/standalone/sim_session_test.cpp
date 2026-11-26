@@ -207,8 +207,8 @@ void test_sim_session_lifecycle()
     // 1. Bind primary actor.
     session.bind_primary_actor( primary );
     assert( session.controller().primary_actor() == primary );
-    assert( session.controller().state().attached_actor() == primary );
-    assert( session.controller().state().mode() == ccb::protocol::controller_mode::attached_actor );
+    assert( session.controller().attached_actor() == primary );
+    assert( session.controller().mode() == ccb::protocol::controller_mode::attached_actor );
 
     // 2. Prompt open blocks step_if_ready.
     const std::uint64_t prompt_id = session.prompts().enqueue( ccb::protocol::prompt_request{
@@ -290,7 +290,7 @@ void test_sim_session_lifecycle()
         ccb::protocol::release_actor_cmd{ ccb::protocol::world_coord{}, 20 }
     }, sim_world );
     assert( release_st.ok() );
-    assert( session.controller().state().mode() == ccb::protocol::controller_mode::zeus_observer );
+    assert( session.controller().mode() == ccb::protocol::controller_mode::zeus_observer );
 
     // 6. Zeus brush + inspect + undo + drain_events().
     const ccb::protocol::world_coord brush_pos{ 15, 20, 0 };
@@ -327,8 +327,8 @@ void test_sim_session_lifecycle()
     const ccb::core::status restore_st = session.restore_primary(
             2, ccb::protocol::command_authority::zeus_gm, sim_world );
     assert( restore_st.ok() );
-    assert( session.controller().state().mode() == ccb::protocol::controller_mode::attached_actor );
-    assert( session.controller().state().attached_actor() == primary );
+    assert( session.controller().mode() == ccb::protocol::controller_mode::attached_actor );
+    assert( session.controller().attached_actor() == primary );
     assert( session.drain_events().size() == 1 );
 }
 

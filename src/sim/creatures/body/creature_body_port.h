@@ -42,9 +42,9 @@ class creature_body_iface
 {
     public:
         virtual ~creature_body_iface() = default;
-        virtual std::vector<body_part_state> read_parts( protocol::entity_handle target ) const = 0;
+        virtual std::vector<body_part_state> read_parts( protocol::entity_ref target ) const = 0;
         virtual damage_application_result apply_damage(
-            protocol::entity_handle target,
+            protocol::entity_ref target,
             const std::string &preferred_part_id,
             int raw_damage ) = 0;
 };

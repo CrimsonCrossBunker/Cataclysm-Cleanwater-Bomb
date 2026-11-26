@@ -44,8 +44,8 @@ namespace
 {
 
 using protocol::actor_handle;
-using protocol::entity_handle;
 using protocol::entity_kind;
+using protocol::entity_ref;
 using protocol::world_coord;
 using sim::body::body_part_state;
 using sim::body::body_part_tag;
@@ -171,22 +171,22 @@ int total_hp( const Creature &target )
     }
     return std::max( 0, target.get_hp() );
 }
-Creature *resolve_entity( const entity_handle &h, shared_ptr_fast<monster> &keep_mon )
+Creature *resolve_entity( const entity_ref &h, shared_ptr_fast<monster> &keep_mon )
 {
-    if( h.kind == entity_kind::character && h.id > 0 &&
-        h.id <= static_cast<std::uint64_t>( std::numeric_limits<int>::max() ) ) {
+    if( const std::optional<int> cid = h.as_character_id() ) {
         std::string ignored;
-        return resolve_actor( actor_handle{ static_cast<std::int64_t>( h.id ) }, ignored );
+        return resolve_actor( actor_handle{ static_cast<std::int64_t>( *cid ) }, ignored );
     }
-    if( h.kind == entity_kind::monster && h.id > 0 &&
-        h.id <= static_cast<std::uint64_t>( std::numeric_limits<int64_t>::max() ) ) {
-        keep_mon = get_creature_tracker().find_by_uid( static_cast<int64_t>( h.id ) );
+    if( const std::optional<std::uint64_t> mon_uid = h.as_monster_uid();
+        mon_uid.has_value() &&
+        *mon_uid <= static_cast<std::uint64_t>( std::numeric_limits<int64_t>::max() ) ) {
+        keep_mon = get_creature_tracker().find_by_uid( static_cast<int64_t>( *mon_uid ) );
         return keep_mon.get();
     }
     return nullptr;
 }
 struct pre_resolved_damage {
-    entity_handle target;
+    entity_ref target;
     int damage = 0;
     bool killed = false;
     std::string hit_part;
@@ -198,7 +198,7 @@ class live_body_adapter final : public sim::body::creature_body_iface
         void record_native_damage( pre_resolved_damage hit ) {
             pending_ = std::move( hit );
         }
-        std::vector<sim::body::body_part_state> read_parts( entity_handle target ) const override {
+        std::vector<sim::body::body_part_state> read_parts( entity_ref target ) const override {
             std::vector<sim::body::body_part_state> out;
             shared_ptr_fast<monster> keep_mon;
             Creature *c = resolve_entity( target, keep_mon );
@@ -213,7 +213,7 @@ class live_body_adapter final : public sim::body::creature_body_iface
             }
             return out;
         }
-        damage_application_result apply_damage( entity_handle target, const std::string &part_id,
+        damage_application_result apply_damage( entity_ref target, const std::string &part_id,
                                                 int raw_damage ) override {
             if( pending_ && pending_->target == target ) {
                 const pre_resolved_damage rec = *pending_;
@@ -249,9 +249,9 @@ void record_hit( Creature &victim, int dealt, sim::combat::attack_resolution_inf
 {
     if( monster *mon = victim.as_monster() ) {
         mon->ensure_uid();
-        info.defender = { entity_kind::monster, static_cast<std::uint64_t>( mon->uid().get_value() ), 0 };
+        info.defender = entity_ref::from_monster( static_cast<std::uint64_t>( mon->uid().get_value() ) );
     } else if( const Character *ch = victim.as_character(); ch && ch->getID().is_valid() ) {
-        info.defender = { entity_kind::character, static_cast<std::uint64_t>( ch->getID().get_value() ), 0 };
+        info.defender = entity_ref::from_character( ch->getID().get_value() );
     }
     info.defender_pos = to_wc( victim.pos_abs() );
     const bool killed = victim.is_dead_state();

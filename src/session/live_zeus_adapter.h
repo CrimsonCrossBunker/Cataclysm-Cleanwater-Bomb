@@ -3,7 +3,7 @@
 #define CATA_SRC_SESSION_LIVE_ZEUS_ADAPTER_H
 
 #include "protocol/world_view.h"
-#include "sim/control/session_controller.h"
+#include "sim/control/player_control_modes.h"
 #include "sim/creatures/ai_orders.h"
 #include "sim/inspect/inspector.h"
 #include "sim/world/zeus_executor.h"
@@ -42,7 +42,7 @@ class live_zeus_adapter final : public sim::inspect_target_iface,
             return orders_;
         }
 
-        protocol::world_view_snapshot capture_world_view( const sim::session_controller &ctrl,
+        protocol::world_view_snapshot capture_world_view( const sim::player_control_modes &ctrl,
                 int radius = 8 ) const;
 
     private:

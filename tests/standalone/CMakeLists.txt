@@ -52,7 +52,8 @@ endif()
 
 add_executable(arch_foundation_test
     arch_foundation_test.cpp
-    "${CCB_ROOT}/src/sim/control/controller_state.cpp")
+    "${CCB_ROOT}/src/sim/control/player_control_modes.cpp"
+    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp")
 target_include_directories(arch_foundation_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME arch_foundation COMMAND arch_foundation_test)
 
@@ -61,13 +62,12 @@ add_executable(protocol_contracts_test
 target_include_directories(protocol_contracts_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME protocol_contracts COMMAND protocol_contracts_test)
 
-add_executable(session_controller_test
-    session_controller_test.cpp
-    "${CCB_ROOT}/src/sim/control/session_controller.cpp"
-    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp"
-    "${CCB_ROOT}/src/sim/control/controller_state.cpp")
-target_include_directories(session_controller_test PRIVATE "${CCB_ROOT}/src")
-add_test(NAME session_controller COMMAND session_controller_test)
+add_executable(player_control_modes_test
+    player_control_modes_test.cpp
+    "${CCB_ROOT}/src/sim/control/player_control_modes.cpp"
+    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp")
+target_include_directories(player_control_modes_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME player_control_modes COMMAND player_control_modes_test)
 
 add_executable(sim_items_test
     sim_items_test.cpp
@@ -109,7 +109,8 @@ add_test(NAME ui_prompt_hook COMMAND ui_prompt_hook_test)
 add_executable(zeus_inspect_test
     zeus_inspect_test.cpp
     "${CCB_ROOT}/src/sim/inspect/inspector.cpp"
-    "${CCB_ROOT}/src/sim/control/controller_state.cpp")
+    "${CCB_ROOT}/src/sim/control/player_control_modes.cpp"
+    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp")
 target_include_directories(zeus_inspect_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME zeus_inspect COMMAND zeus_inspect_test)
 
@@ -119,16 +120,16 @@ add_executable(zeus_world_edit_test
     "${CCB_ROOT}/src/sim/world/undo_stack.cpp"
     "${CCB_ROOT}/src/sim/world/blueprint.cpp"
     "${CCB_ROOT}/src/sim/world/zeus_executor.cpp"
-    "${CCB_ROOT}/src/sim/control/controller_state.cpp")
+    "${CCB_ROOT}/src/sim/control/player_control_modes.cpp"
+    "${CCB_ROOT}/src/sim/control/prompt_queue.cpp")
 target_include_directories(zeus_world_edit_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME zeus_world_edit COMMAND zeus_world_edit_test)
 
 add_executable(sim_session_test
     sim_session_test.cpp
     "${CCB_ROOT}/src/sim/session/sim_session.cpp"
-    "${CCB_ROOT}/src/sim/control/session_controller.cpp"
+    "${CCB_ROOT}/src/sim/control/player_control_modes.cpp"
     "${CCB_ROOT}/src/sim/control/prompt_queue.cpp"
-    "${CCB_ROOT}/src/sim/control/controller_state.cpp"
     "${CCB_ROOT}/src/sim/inspect/inspector.cpp"
     "${CCB_ROOT}/src/sim/world/undo_stack.cpp"
     "${CCB_ROOT}/src/sim/world/blueprint.cpp"
