@@ -30,5 +30,5 @@ do
     definition:immune_monster_flag("FIREPROOF")
     definition:on_hit("test_fire_on_hit")
     definition:on_damage("test_fire_on_damage")
-    content.add(definition)
+    content.replace(definition)
 end

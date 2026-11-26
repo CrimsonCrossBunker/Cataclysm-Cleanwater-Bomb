@@ -85,6 +85,9 @@ struct isolated_save_world {
     restore_on_out_of_scope<quit_status> restore_quit{ g->uquit };
     restore_on_out_of_scope<bool> restore_new_game{ g->new_game };
     restore_on_out_of_scope<bool> restore_should_draw{ g->should_draw };
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    std::vector<std::shared_ptr<cata::lua_platform::runtime>> old_runtimes;
+#endif
 
     explicit isolated_save_world( const std::string &name_prefix )
         : old_savedir( PATH_INFO::savedir() )
@@ -94,6 +97,12 @@ struct isolated_save_world {
         , world_name( name_prefix ) {
         REQUIRE( world_generator != nullptr );
         REQUIRE( old_world != nullptr );
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+        {
+            const auto &active = cata::lua_platform::detail::active_runtime_values();
+            old_runtimes.assign( active.begin(), active.end() );
+        }
+#endif
 
         const std::filesystem::path temp_base = std::filesystem::temp_directory_path();
         std::error_code ec;
@@ -129,8 +138,9 @@ struct isolated_save_world {
     ~isolated_save_world() {
         cata_mp::mp_on_world_exit();
         cata_mp::get_mp_queue().clear();
+        get_avatar().clear_turn_tasks();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-        cata::lua_platform::clear_active_runtimes();
+        cata::lua_platform::set_active_runtimes( old_runtimes );
 #endif
         world_generator->set_active_world( old_world );
         if( !world_name.empty() && world_generator->has_world( world_name ) ) {

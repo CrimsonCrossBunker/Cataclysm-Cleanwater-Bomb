@@ -256,7 +256,7 @@ void islot_compostable::deserialize( const JsonObject &jo )
     mandatory( jo, was_loaded, "compost_results", results, generic_result_reader{} );
 }
 
-void islot_seed::deserialize( const JsonObject &jo, std::string_view src )
+void islot_seed::deserialize( const JsonObject &jo, std::string_view )
 {
     mandatory( jo, was_loaded, "plant_name", plant_name );
     mandatory( jo, was_loaded, "fruit", fruit_id );

@@ -21,19 +21,19 @@ ccb.runtime.handler("test_plant_overgrow", function()
 end, 1)
 
 ccb.runtime.handler("test_plant_harvest", function(payload)
-    local count = (payload and payload.numbers and payload.numbers._plant_count) or 0
+    local count = (payload and payload.numbers and payload.numbers.plant_count) or 0
     services.variables.set_global("test_harvest_count", count)
 end, 1)
 
 ccb.runtime.handler("test_plant_fertilize", function(payload)
     local fert = (payload and payload.strings and payload.strings.fertilizer_id) or ""
-    local red = (payload and payload.numbers and payload.numbers._reduction_turns) or 0
+    local red = (payload and payload.numbers and payload.numbers.reduction_turns) or 0
     services.variables.set_global("test_fertilizer", fert)
     services.variables.set_global("test_fertilize_reduction_turns", red)
 end, 1)
 
 ccb.runtime.handler("test_plant_water", function(payload)
-    local added = (payload and payload.numbers and payload.numbers._water_added) or 0
+    local added = (payload and payload.numbers and payload.numbers.water_added) or 0
     services.variables.set_global("test_water_added", added)
 end, 1)
 

@@ -654,7 +654,7 @@ plant_data::plant_data() : transform( furn_str_id::NULL_ID() ), base( furn_str_i
     growth_multiplier( 1.0f ), harvest_multiplier( 1.0f ), max_water_storage( 0 ) {}
 
 bool plant_data::load( const JsonObject &jsobj, std::string_view member,
-                       std::string_view src )
+                       std::string_view )
 {
     JsonObject j = jsobj.get_object( member );
 

@@ -115,12 +115,6 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
         return false;
     }
 
-    if( special.has_eoc() ) {
-        dialogue d( get_talker_for( get_avatar() ), nullptr );
-        if( !special.get_eoc()->test_condition( d ) ) {
-            return false;
-        }
-    }
     const point_abs_omt base = coords::project_to<coords::omt>( this->pos() );
     const tripoint_abs_omt absolute_position =
         tripoint_abs_omt{ base, p.z() } + point_rel_omt{ p.x(), p.y() };

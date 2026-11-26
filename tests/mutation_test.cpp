@@ -22,8 +22,6 @@
 #include "talker.h"
 #include "type_id.h"
 
-static const vitamin_id vitamin_mutagen( "mutagen" );
-
 static const itype_id itype_integrated_lupine_fur( "integrated_lupine_fur" );
 
 static const morale_type morale_perm_debug( "morale_perm_debug" );

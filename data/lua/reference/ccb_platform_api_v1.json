@@ -57843,7 +57843,7 @@
         "lua_name": "ActivityTypeDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 596,
+          "line": 595,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -58319,7 +58319,7 @@
         "lua_name": "EndScreenDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 591,
+          "line": 590,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -58585,7 +58585,7 @@
         "lua_name": "HelpTopicDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 602,
+          "line": 601,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -59215,7 +59215,7 @@
         "lua_name": "OverlayOrderDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 580,
+          "line": 579,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -59369,7 +59369,7 @@
         "lua_name": "PlaylistDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 611,
+          "line": 610,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -59789,7 +59789,7 @@
         "lua_name": "ScoreDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 577,
+          "line": 576,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -59859,7 +59859,7 @@
         "lua_name": "SnippetCategoryDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 606,
+          "line": 605,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -59873,7 +59873,7 @@
         "lua_name": "SoundEffectDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 615,
+          "line": 614,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -59901,7 +59901,7 @@
         "lua_name": "SpeechPoolDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 587,
+          "line": 586,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },
@@ -60391,7 +60391,7 @@
         "lua_name": "ZoneTypeDefinition",
         "registration": {
           "installer": "platform_v1.presentation_content_transaction.install_lua_api",
-          "line": 584,
+          "line": 583,
           "namespace": "ccb",
           "path": "src/lua_platform_content_presentation.cpp"
         },

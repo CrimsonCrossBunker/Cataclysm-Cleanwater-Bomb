@@ -122,6 +122,7 @@ struct plant_event_subscriber : public event_subscriber {
 
 void reset_test_globals()
 {
+    cata::lua_platform::runtime_world_ready( true );
     global_variables &globvars = get_globals();
     globvars.clear_global_values();
 }
@@ -2332,6 +2333,7 @@ TEST_CASE( "harvest_self_care_callbacks_cannot_erase_new_work_or_the_remaining_y
     class observer : public event_subscriber
     {
         public:
+            using event_subscriber::notify;
             std::function<void( const cata::event & )> callback;
             void notify( const cata::event &event ) override {
                 if( event.type() == event_type::character_consumes_item ) {
@@ -2613,6 +2615,7 @@ TEST_CASE( "plant_damage_events_can_remove_the_victim_or_start_replacement_work"
     class observer : public event_subscriber
     {
         public:
+            using event_subscriber::notify;
             std::function<void()> callback;
             int wakes = 0;
             void notify( const cata::event &event ) override {

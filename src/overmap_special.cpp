@@ -328,7 +328,7 @@ mapgen_arguments overmap_special::get_args( const mapgendata &md ) const
     return mapgen_params_.get_args( md, mapgen_parameter_scope::overmap_special );
 }
 
-void overmap_special::load( const JsonObject &jo, const std::string_view src )
+void overmap_special::load( const JsonObject &jo, const std::string_view )
 {
     // city_building is just an alias of overmap_special
     // TODO: This comparison is a hack. Separate them properly.

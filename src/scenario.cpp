@@ -109,7 +109,7 @@ void resolve_scenario_filter()
     for( const scenario_filter_layer &layer : scenario_filter_layers ) {
         ordered.push_back( &layer );
     }
-    std::stable_sort( ordered.begin(), ordered.end(), [&loader]( const auto *a, const auto *b ) {
+    std::stable_sort( ordered.begin(), ordered.end(), [&loader]( const auto * a, const auto * b ) {
         return loader.source_load_order( a->source ) < loader.source_load_order( b->source );
     } );
     sc_blacklist = {};
@@ -188,12 +188,12 @@ scenario::scenario()
 void scenario::initialize_default_calendar()
 {
     _default_start_of_cataclysm = scenario_start_time( default_start_of_cataclysm_hour,
-                                  default_start_of_cataclysm_day(),
-                                  default_start_of_cataclysm_season,
-                                  default_start_of_cataclysm_year );
+        default_start_of_cataclysm_day(),
+        default_start_of_cataclysm_season,
+        default_start_of_cataclysm_year );
     _default_start_of_game = scenario_start_time( default_start_of_game_hour,
-                             default_start_of_game_day(), default_start_of_game_season,
-                             default_start_of_game_year );
+        default_start_of_game_day(), default_start_of_game_season,
+        default_start_of_game_year );
     reset_calendar();
 }
 
@@ -277,8 +277,8 @@ void scenario::load( const JsonObject &jo, std::string_view )
             optional( jocid, was_loaded, "year", _start_of_cataclysm_year );
         }
         _default_start_of_cataclysm = scenario_start_time( _start_of_cataclysm_hour,
-                                      _start_of_cataclysm_day, _start_of_cataclysm_season,
-                                      _start_of_cataclysm_year );
+            _start_of_cataclysm_day, _start_of_cataclysm_season,
+            _start_of_cataclysm_year );
 
         int _start_of_game_hour = default_start_of_game_hour;
         int _start_of_game_day = default_start_of_game_day();
@@ -292,7 +292,7 @@ void scenario::load( const JsonObject &jo, std::string_view )
             optional( jocid, was_loaded, "year", _start_of_game_year );
         }
         _default_start_of_game = scenario_start_time( _start_of_game_hour, _start_of_game_day,
-                                 _start_of_game_season, _start_of_game_year );
+            _start_of_game_season, _start_of_game_year );
 
         reset_calendar();
     }
@@ -431,9 +431,7 @@ void scenario::check() const
     }
 
     for( const auto &e : eoc() ) {
-        if( !e.is_valid() ) {
-            debugmsg( "effect on condition %s for scenario %s does not exist", e.c_str(), id.c_str() );
-        }
+        debugmsg( "effect on condition %s for scenario %s is retired", e.c_str(), id.c_str() );
     }
 
     for( const auto &m : _missions ) {

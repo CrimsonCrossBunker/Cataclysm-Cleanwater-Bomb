@@ -20,6 +20,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "item.h"
+#include "itype.h"
 #include "json.h"
 #include "json_loader.h"
 #include "map.h"
@@ -29,6 +30,7 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "ret_val.h"
+#include "scenario.h"
 #include "stomach.h"
 #include "type_id.h"
 #include "units.h"
@@ -146,6 +148,10 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
            "[lua][platform][eoc_compat][refactor_safety]" )
 {
     const restore_on_out_of_scope restore_time( calendar::turn );
+    sol::state provider_lua;
+    provider_lua.open_libraries( sol::lib::base );
+    sol::state caller_lua;
+    caller_lua.open_libraries( sol::lib::base );
     scoped_active_runtimes runtime_scope;
     clear_map_without_vision();
     clear_npcs();
@@ -159,14 +165,12 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
     avatar &you = get_avatar();
     npc &partner = spawn_npc( you.pos_bub().xy() + point::east, "test_talker" );
 
-    sol::state provider_lua;
     sol::table provider_ccb = provider_lua.create_table();
     const auto provider = cata::lua_platform::make_runtime(
                               "eoc_provider_test", 9101, provider_lua );
     runtime_scope.owned.push_back( provider );
     cata::lua_platform::install_runtime_api( provider, provider_lua, provider_ccb );
 
-    sol::state caller_lua;
     sol::table caller_ccb = caller_lua.create_table();
     const auto caller = cata::lua_platform::make_runtime(
                             "eoc_caller_test", 9102, caller_lua );
@@ -176,29 +180,30 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
     cata::lua_platform::set_active_runtimes( { provider, caller } );
     cata::lua_platform::runtime_world_ready( true );
 
+    provider_lua["ccb"] = provider_ccb;
     provider_lua.script( R"(
         provider_calls = 0
-        saw_u = false
-        saw_npc = false
+        saw_u_calls = 0
+        saw_npc_calls = 0
+        ccb.runtime.handler("test_provider_eoc", function(payload)
+            provider_calls = provider_calls + 1
+            if payload.u ~= nil then
+                saw_u_calls = saw_u_calls + 1
+            end
+            if payload.npc ~= nil then
+                saw_npc_calls = saw_npc_calls + 1
+            end
+            local vars = payload.vars
+            vars.count = vars.count + 3.0
+            vars.label = "out"
+            vars.removed = nil
+            local accept = vars.accept
+            if type(accept) == "boolean" then
+                return accept
+            end
+            return nil
+        end)
     )" );
-    provider_ccb["runtime"]["handler"](
-    "test_provider_eoc", [&provider_lua]( const sol::table & payload ) -> sol::object {
-        provider_lua["provider_calls"] = provider_lua["provider_calls"].get<int>() + 1;
-        const sol::object u_obj = payload["u"];
-        const sol::object npc_obj = payload["npc"];
-        provider_lua["saw_u"] = u_obj.valid() && u_obj.get_type() != sol::type::nil;
-        provider_lua["saw_npc"] = npc_obj.valid() && npc_obj.get_type() != sol::type::nil;
-        sol::table vars = payload["vars"];
-        vars["count"] = vars["count"].get<double>() + 3.0;
-        vars["label"] = "out";
-        vars["removed"] = sol::lua_nil;
-        const sol::object accept = vars["accept"];
-        if( accept.valid() && accept.get_type() == sol::type::boolean )
-        {
-            return sol::make_object( provider_lua, accept.as<bool>() );
-        }
-        return sol::make_object( provider_lua, sol::lua_nil );
-    } );
 
     const auto caller_identity = cata::lua_platform::detail::runtime_handle_identity( caller );
     const std::size_t world_generation = cata::lua_platform::runtime_world_generation();
@@ -211,6 +216,7 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
             partner, { "npc", partner.getID().get_value(), 0, 0, 0, {} },
             caller_identity, world_generation );
     caller_lua["partner_handle"] = npc_handle;
+    caller_lua["ccb"] = caller_ccb;
 
     caller_lua.script( R"(
         ok_default = false
@@ -219,39 +225,22 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
         vars_label = ""
         vars_removed_present = true
         missing_errored = false
+        ccb.runtime.handler("run_eoc_caller", function(event)
+            local vars1 = { count = 2, label = "in", removed = "drop_me" }
+            local opts1 = { u = event.character, npc = partner_handle, vars = vars1 }
+            ok_default = ccb.runtime.call_eoc("test_provider_eoc", opts1)
+            vars_count = vars1.count
+            vars_label = vars1.label
+            vars_removed_present = vars1.removed ~= nil
+
+            local vars2 = { count = 10, label = "deny", accept = false }
+            local opts2 = { u = event.character, vars = vars2 }
+            ok_false = ccb.runtime.call_eoc("test_provider_eoc", opts2)
+
+            local ok, _ = pcall(ccb.runtime.call_eoc, "nonexistent_eoc_handler")
+            missing_errored = not ok
+        end)
     )" );
-    caller_ccb["runtime"]["handler"](
-    "run_eoc_caller", [&caller_lua, &caller_ccb]( const sol::table & event ) {
-        sol::table vars1 = caller_lua.create_table();
-        vars1["count"] = 2;
-        vars1["label"] = "in";
-        vars1["removed"] = "drop_me";
-        sol::table opts1 = caller_lua.create_table();
-        opts1["u"] = event["character"];
-        opts1["npc"] = caller_lua["partner_handle"];
-        opts1["vars"] = vars1;
-        caller_lua["ok_default"] =
-            caller_ccb["runtime"]["call_eoc"]( "test_provider_eoc", opts1 ).get<bool>();
-        caller_lua["vars_count"] = vars1["count"].get<double>();
-        caller_lua["vars_label"] = vars1["label"].get<std::string>();
-        const sol::object removed_obj = vars1["removed"];
-        caller_lua["vars_removed_present"] =
-            removed_obj.valid() && removed_obj.get_type() != sol::type::nil;
-
-        sol::table vars2 = caller_lua.create_table();
-        vars2["count"] = 10;
-        vars2["label"] = "deny";
-        vars2["accept"] = false;
-        sol::table opts2 = caller_lua.create_table();
-        opts2["u"] = event["character"];
-        opts2["vars"] = vars2;
-        caller_lua["ok_false"] =
-            caller_ccb["runtime"]["call_eoc"]( "test_provider_eoc", opts2 ).get<bool>();
-
-        const sol::protected_function_result missing =
-            caller_ccb["runtime"]["call_eoc"]( "nonexistent_eoc_handler" );
-        caller_lua["missing_errored"] = !missing.valid();
-    } );
 
     const sol::protected_function_result scheduled =
         caller_ccb["tasks"]["after_character_turn"]( you_handle, 0, "run_eoc_caller" );
@@ -259,8 +248,8 @@ TEST_CASE( "lua_platform_eoc_call_and_vars_dispatch",
     you.process_turn_tasks();
 
     CHECK( provider_lua["provider_calls"].get<int>() == 2 );
-    CHECK( provider_lua["saw_u"].get<bool>() );
-    CHECK( provider_lua["saw_npc"].get<bool>() );
+    CHECK( provider_lua["saw_u_calls"].get<int>() == 2 );
+    CHECK( provider_lua["saw_npc_calls"].get<int>() == 1 );
     CHECK( caller_lua["ok_default"].get<bool>() );
     CHECK_FALSE( caller_lua["ok_false"].get<bool>() );
     CHECK( caller_lua["vars_count"].get<double>() == 5.0 );
@@ -273,16 +262,18 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
            "[lua][platform][eoc_compat][tasks][save_roundtrip]" )
 {
     const restore_on_out_of_scope restore_time( calendar::turn );
+    sol::state lua;
+    lua.open_libraries( sol::lib::base );
     scoped_active_runtimes runtime_scope;
     clear_map_without_vision();
     clear_avatar();
+    get_avatar().clear_turn_tasks();
     const on_out_of_scope cleanup( []() {
         get_avatar().clear_turn_tasks();
         clear_avatar();
     } );
 
     avatar &you = get_avatar();
-    sol::state lua;
     sol::table ccb = lua.create_table();
     const auto runtime = cata::lua_platform::make_runtime(
                              "eoc_task_roundtrip_test", 9103, lua );
@@ -291,21 +282,22 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
     cata::lua_platform::set_active_runtimes( { runtime } );
     cata::lua_platform::runtime_world_ready( true );
 
+    lua["ccb"] = ccb;
     lua.script( R"(
         char_runs = 0
         followup_runs = 0
         avatar_runs = 0
+        ccb.runtime.handler("char_tick", function(event)
+            char_runs = char_runs + 1
+            ccb.tasks.after_character_turn(event.character, 2, "char_followup")
+        end)
+        ccb.runtime.handler("char_followup", function()
+            followup_runs = followup_runs + 1
+        end)
+        ccb.runtime.handler("avatar_tick", function()
+            avatar_runs = avatar_runs + 1
+        end)
     )" );
-    ccb["runtime"]["handler"]( "char_tick", [&lua, &ccb]( const sol::table & event ) {
-        lua["char_runs"] = lua["char_runs"].get<int>() + 1;
-        ccb["tasks"]["after_character_turn"]( event["character"], 2, "char_followup" );
-    } );
-    ccb["runtime"]["handler"]( "char_followup", [&lua]( const sol::table & ) {
-        lua["followup_runs"] = lua["followup_runs"].get<int>() + 1;
-    } );
-    ccb["runtime"]["handler"]( "avatar_tick", [&lua]( const sol::table & ) {
-        lua["avatar_runs"] = lua["avatar_runs"].get<int>() + 1;
-    } );
 
     const cata::lua_platform::game_handle you_handle =
         cata::lua_platform::game_handle::from_creature(
@@ -329,12 +321,12 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
     CHECK( char_json.find( "\"queued_eocs\"" ) == std::string::npos );
     CHECK( char_json.find( "\"inactive_effect_on_condition_vector\"" ) == std::string::npos );
 
-    you.lua_turn_tasks.clear();
+    avatar restored;
     CHECK_FALSE( cata::lua_platform::has_character_turn_task(
-                     you, "eoc_task_roundtrip_test", "char_tick" ) );
-    you.deserialize( json_loader::from_string( char_json ).get_object() );
+                     restored, "eoc_task_roundtrip_test", "char_tick" ) );
+    restored.deserialize( json_loader::from_string( char_json ).get_object() );
     CHECK( cata::lua_platform::has_character_turn_task(
-               you, "eoc_task_roundtrip_test", "char_tick" ) );
+               restored, "eoc_task_roundtrip_test", "char_tick" ) );
 
     calendar::turn += 1_turns;
     you.process_turn_tasks();
@@ -359,8 +351,9 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
 TEST_CASE( "lua_platform_retired_eoc_compatibility_stubs",
            "[lua][platform][eoc_compat][contract]" )
 {
-    scoped_active_runtimes runtime_scope;
     sol::state lua;
+    lua.open_libraries( sol::lib::base );
+    scoped_active_runtimes runtime_scope;
     sol::table ccb = lua.create_table();
     const auto runtime = cata::lua_platform::make_runtime(
                              "eoc_compat_stubs_test", 9104, lua );
@@ -369,18 +362,24 @@ TEST_CASE( "lua_platform_retired_eoc_compatibility_stubs",
     cata::lua_platform::set_active_runtimes( { runtime } );
     cata::lua_platform::runtime_world_ready( true );
 
+    lua["ccb"] = ccb;
     lua["services"] = ccb["services"];
-    ccb["runtime"]["handler"]( "check_stubs", [&lua]( const sol::table & ) {
-        lua.script( R"(
+    lua.script( R"(
+        eoc_id_valid = true
+        ma_eoc_total = -1
+        bio_act_total = -1
+        bio_proc_total = -1
+        bio_deact_total = -1
+        ccb.runtime.handler("check_stubs", function()
             eoc_id_valid = services.types.id("effect_on_condition", "EOC_ANY"):is_valid()
-            ma_def = services.martial_arts.definition(services.types.id("martial_art", "style_karate"))
+            local ma_def = services.martial_arts.technique_definition(services.types.id("martial_art_technique", "tec_karate_rapid"))
             ma_eoc_total = ma_def.eocs.total
-            bio_def = services.bionics.definition(services.types.id("bionic", "bio_flashlight"))
+            local bio_def = services.bionics.definition(services.types.id("bionic", "bio_flashlight"))
             bio_act_total = bio_def.activation_eocs.total
             bio_proc_total = bio_def.processing_eocs.total
             bio_deact_total = bio_def.deactivation_eocs.total
-        )" );
-    } );
+        end)
+    )" );
 
     avatar &you = get_avatar();
     const cata::lua_platform::game_handle you_handle =
@@ -399,8 +398,8 @@ TEST_CASE( "lua_platform_retired_eoc_compatibility_stubs",
     CHECK( lua["bio_deact_total"].get<int>() == 0 );
 
     cata::lua_platform::test::platform_mapgen_callback_transaction_test_fixture fixture;
-    cata::lua_platform::test::platform_mapgen_transaction_report report;
-    cata::lua_platform::test::platform_mapgen_callback_transaction transaction( fixture.data, &report );
+    platform_mapgen_transaction_report report;
+    platform_mapgen_callback_transaction transaction( fixture.data, &report );
     REQUIRE( transaction.ready() );
     const tripoint_bub_ms pos =
         cata::lua_platform::test::platform_mapgen_callback_transaction_test_fixture::position();
@@ -415,6 +414,7 @@ TEST_CASE( "legacy_eoc_save_keys_are_safely_ignored_d1",
     clear_map_without_vision();
     clear_avatar();
     avatar &you = get_avatar();
+    set_scenario( scenario::generic() );
 
     // Character::deserialize ignores legacy EOC keys while preserving lua_turn_tasks.
     you.lua_turn_tasks.push_back( { calendar::turn_zero + 42_turns, "legacy_test_mod", "kept_handler", {} } );
@@ -428,14 +428,15 @@ TEST_CASE( "legacy_eoc_save_keys_are_safely_ignored_d1",
         close_brace,
         R"(,"queued_effect_on_conditions":[{"eoc":"EOC_OLD","time":10}],"queued_eocs":[{"eoc":"EOC_OLD2","time":20}],"inactive_eocs":["EOC_INACTIVE"],"inactive_effect_on_condition_vector":["EOC_INACTIVE2"])" );
 
+    avatar restored;
     const std::string char_diag = capture_debugmsg_during( [&]() {
-        you.lua_turn_tasks.clear();
-        you.deserialize( json_loader::from_string( json ).get_object() );
+        restored.deserialize( json_loader::from_string( json ).get_object() );
     } );
+    CAPTURE( char_diag );
     CHECK( char_diag.empty() );
-    REQUIRE( you.lua_turn_tasks.size() == 1 );
-    CHECK( you.lua_turn_tasks.front().mod == "legacy_test_mod" );
-    CHECK( you.lua_turn_tasks.front().handler == "kept_handler" );
+    REQUIRE( restored.lua_turn_tasks.size() == 1 );
+    CHECK( restored.lua_turn_tasks.front().mod == "legacy_test_mod" );
+    CHECK( restored.lua_turn_tasks.front().handler == "kept_handler" );
     you.lua_turn_tasks.clear();
 
     // Portable player state loads cleanly without legacy queued_effect_on_conditions.
@@ -468,9 +469,13 @@ TEST_CASE( "test_data_lua_eoc_hook_executes", "[lua][platform][eoc_compat]" )
     cata::lua_platform::runtime_world_ready( true );
     avatar &you = get_avatar();
     item backpack( itype_test_heavy_debug_backpack );
+    REQUIRE( backpack.type->use_methods.size() == 1 );
+    const std::string &method = backpack.type->use_methods.begin()->first;
+    CHECK( method.find( "test_heavy_debug_backpack_use" ) != std::string::npos );
     const std::string diag = capture_debugmsg_during( [&]() {
-        you.invoke_item( &backpack, "effect_on_conditions" );
+        you.invoke_item( &backpack, method );
     } );
+    CAPTURE( diag );
     CHECK( diag.empty() );
 }
 #endif

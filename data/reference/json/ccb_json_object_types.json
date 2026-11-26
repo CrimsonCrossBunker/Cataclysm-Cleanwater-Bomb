@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:3e6839882ac28837779ed9641527197dc0dfc5073de10b2aa11370b75d9ab484",
+    "source_fingerprint": "sha256:70accc60ace50d20e154fab8e84a2e8ce3a0bb68be2ecfa4b2877e947ba4de5f",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -17,8 +17,8 @@
   "summary": {
     "registration_calls": 193,
     "registered_types": 192,
-    "observed_types": 72,
-    "registered_and_observed": 72,
+    "observed_types": 73,
+    "registered_and_observed": 73,
     "registered_not_observed": [
       "EXTERNAL_OPTION",
       "ITEM_BLACKLIST",
@@ -50,7 +50,6 @@
       "conduct",
       "connect_group",
       "construction_category",
-      "damage_type",
       "dimension",
       "dimension_region_layout",
       "disease_type",
@@ -143,7 +142,7 @@
     ],
     "observed_not_registered": [],
     "tracked_json_files": 97,
-    "top_level_objects": 1135,
+    "top_level_objects": 1136,
     "top_level_objects_without_string_type": 0,
     "schema_complete_types": 0
   },
@@ -2616,7 +2615,7 @@
         "examples": [
           {
             "path": "data/mods/TEST_DATA/damage_types.json",
-            "pointer": "/0"
+            "pointer": "/1"
           }
         ],
         "contract_roots": [
@@ -2671,8 +2670,13 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 0,
-        "examples": [],
+        "occurrences": 1,
+        "examples": [
+          {
+            "path": "data/mods/TEST_DATA/damage_types.json",
+            "pointer": "/0"
+          }
+        ],
         "contract_roots": [
           "data/core",
           "data/json",

@@ -595,7 +595,7 @@ class ma_buff_reader : public generic_typed_reader<ma_buff_reader>
 };
 } // namespace
 
-void martialart::load( const JsonObject &jo, std::string_view src )
+void martialart::load( const JsonObject &jo, std::string_view )
 {
     mandatory( jo, was_loaded, "name", name );
     mandatory( jo, was_loaded, "description", description );

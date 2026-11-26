@@ -134,7 +134,7 @@ static damage_info_order::info_disp read_info_disp( const std::string &s )
     }
 }
 
-void damage_type::load( const JsonObject &jo, std::string_view src )
+void damage_type::load( const JsonObject &jo, std::string_view )
 {
     mandatory( jo, was_loaded, "name", name );
     optional( jo, was_loaded, "skill", skill, skill_id::NULL_ID() );
@@ -474,9 +474,6 @@ void damage_type::ondamage_effects( Creature *source, Creature *target, bodypart
 {
     cata::lua_platform::invoke_damage_type_handler(
         id.str(), "on_damage", source, target, bp.str(), total_damage, damage_taken );
-    if( !participants_alive() ) {
-        return;
-    }
 }
 
 //This returns the damage from this damage_instance. The damage done to the target will be reduced by their armor.

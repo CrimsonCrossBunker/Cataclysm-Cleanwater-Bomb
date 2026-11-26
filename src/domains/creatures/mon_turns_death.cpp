@@ -299,16 +299,6 @@ void monster::die( map *here, Creature *nkiller )
         }
     }
 
-    if( type->mdeath_effect.eoc.has_value() ) {
-        //Not a hallucination, go process the death effects.
-        if( type->mdeath_effect.eoc.value().is_valid() ) {
-            dialogue d( killer == nullptr ? nullptr : get_talker_for( killer ), get_talker_for( *this ) );
-            type->mdeath_effect.eoc.value()->activate( d );
-        } else {
-            debugmsg( "eoc id %s is not valid", type->mdeath_effect.eoc.value().str() );
-        }
-    }
-
     cata::lua_platform::invoke_monster_death_handler(
         type->id.str(), type->mdeath_effect.lua_platform_mod,
         type->mdeath_effect.lua_platform_handler, *this, killer, pos_abs() );

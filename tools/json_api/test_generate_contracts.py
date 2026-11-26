@@ -144,7 +144,7 @@ class RepositoryParityTest(unittest.TestCase):
         payload = self.payloads["json_object_types"]
         self.assertEqual(payload["summary"]["registration_calls"], 193)
         self.assertEqual(payload["summary"]["registered_types"], 192)
-        self.assertEqual(payload["summary"]["observed_types"], 72)
+        self.assertEqual(payload["summary"]["observed_types"], 73)
         self.assertEqual(payload["summary"]["observed_not_registered"], [])
         registrations = sum(len(entry["registrations"])
                             for entry in payload["entries"])

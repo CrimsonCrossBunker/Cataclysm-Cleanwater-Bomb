@@ -31,17 +31,17 @@ sources:
 - id: json-object-types
   path: data/reference/json/ccb_json_object_types.json
   selector: type
-  source_fingerprint: sha256:3e6839882ac28837779ed9641527197dc0dfc5073de10b2aa11370b75d9ab484
+  source_fingerprint: sha256:70accc60ace50d20e154fab8e84a2e8ce3a0bb68be2ecfa4b2877e947ba4de5f
   entry_count: 192
 - id: eoc-conditions
   path: data/reference/json/ccb_eoc_conditions.json
   selector: key
-  source_fingerprint: sha256:3e6839882ac28837779ed9641527197dc0dfc5073de10b2aa11370b75d9ab484
+  source_fingerprint: sha256:70accc60ace50d20e154fab8e84a2e8ce3a0bb68be2ecfa4b2877e947ba4de5f
   entry_count: 276
 - id: eoc-effects
   path: data/reference/json/ccb_eoc_effects.json
   selector: key
-  source_fingerprint: sha256:3e6839882ac28837779ed9641527197dc0dfc5073de10b2aa11370b75d9ab484
+  source_fingerprint: sha256:70accc60ace50d20e154fab8e84a2e8ce3a0bb68be2ecfa4b2877e947ba4de5f
   entry_count: 329
 summary:
   total: 797

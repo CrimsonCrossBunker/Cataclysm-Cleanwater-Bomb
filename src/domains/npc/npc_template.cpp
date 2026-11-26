@@ -229,7 +229,7 @@ void npc::migrate_death_effects()
         }
         const auto obsolete = std::remove_if( death_eocs.begin(), death_eocs.end(),
         [legacy_id]( const effect_on_condition_id & effect ) {
-            return effect.str() == legacy_id && !effect.is_valid();
+            return effect.str() == legacy_id;
         } );
         if( obsolete != death_eocs.end() ) {
             death_eocs.erase( obsolete, death_eocs.end() );

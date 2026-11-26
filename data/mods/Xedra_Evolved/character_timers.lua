@@ -21,7 +21,12 @@ local function register(key, handler, interval, eligible, effect)
     local ready = handler .. "_ready"
     ccb.runtime.handler(ready, function(event)
         if state.get(key) == nil then
-            schedule(event.actors.character)
+            local character = event.actors.character
+            if ccb.tasks.has_character_turn(character, handler) then
+                state.set(key, "scheduled")
+            else
+                schedule(character)
+            end
         end
     end, 1)
     ccb.runtime.on("character_ready", ready)

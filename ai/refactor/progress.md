@@ -45,3 +45,17 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
 - `D1=125`, `D2=102`, `D3=86`, `D4=5`, `D5=65`
 - `B1=2`, `B2=0`, `Q4_lua_classes=1387`, `Q4_lua_functions=1804`
 
+## Phase 1
+
+### Wave 1A (WP1.1 + WP1.2 + WP1.3)
+- **WP1.1 (Control Unification)**: Eliminated legacy proxy ownership (`D5: 65 -> 0`); unified control APIs in `src/player_control.{h,cpp}` and `src/sim/control/player_control_modes.{h,cpp}` (`68961b47378`).
+  - Remaining `is_remote_player(` sites audited in `src/`: 8 code hits + 1 comment (`src/mp_gamestate.h:68`, `src/domains/multiplayer/mp_gamestate_partner.cpp:203,416`, `src/domains/npc/npc_rules_messaging.cpp:17,171,180`, `src/domains/character/char_health_stamina_weariness.cpp:244,257,289`; comment in `src/mp_world_state.h:182`).
+- **WP1.2 (Activity Handlers Retirement)**: Eliminated legacy `activity_handlers` dispatch (`D1: 125 -> 0`; `d28deaf4d34`); deleted `src/activity_handlers.{h,cpp}`, migrated `ACT_FILL_LIQUID` (`src/activities/fill_liquid_activity.{h,cpp}`), `ACT_REPAIR_ITEM` (`src/repair_activity.{h,cpp}`), and `ACT_TRAVELLING` (`src/activities/travel_activity.{h,cpp}`) to `activity_actor` + `src/activities/activity_helpers.h`.
+- **WP1.3 (C++ EOC Engine Retirement)**: Retired C++ `effect_on_condition` runtime & queues (`D2: 102 -> 0`; `12ae21ab015`); deleted `effect_on_condition.{h,cpp}` and `eoc_json_loader.{h,cpp}`; moved delayed work to `lua_turn_task` + `delayed_effect`; logged `BC-001` in `ai/refactor/behavior-changes.md` (legacy save EOC keys skipped safely on load); regenerated `data/reference/json/*`, `data/lua/reference/*`, `ai/lua-first-replacement-ledger.yml`, and synced `tools/json_api/test_generate_contracts.py` (`observed_types: 73`); preserved `Q4=(1387, 1804)`.
+- **Integration & Test Fixes**: Enforced `PCH=0` for GCC 16 transitive `.d` safety; updated `tests/eoc_test.cpp` (`sol::lib::base`, declaration order, `turn_tasks` cleanup), `tests/plant_test.cpp` (`runtime_world_ready( true )` in `reset_test_globals()`), `tests/player_helpers.cpp` (`dummy.activity = player_activity()` in `clear_character()`), `tests/refactor_save_roundtrip_test.cpp` (`isolated_save_world` saves/restores active Lua runtimes and clears turn tasks), `data/mods/TEST_DATA/plant_test.lua` (fixed `payload.numbers` keys `plant_count`/`reduction_turns`/`water_added`), `data/mods/TEST_DATA/damage_types.{json,lua}`, and `data/mods/Xedra_Evolved/character_timers.lua` (`ccb.tasks.has_character_turn` guard on `character_ready`).
+- **Wave 1A Verification**:
+  - `cataclysm` (`TILES=0`, `PCH=0`), `tests/cata_test` (`PCH=0`), `ccb_sim`, standalone `ctest` (`14/14` passed).
+  - MCP: `tools/dev_mcp/smoke_e2e.py` (`18/18`), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`8/8` x2 deterministic).
+  - Catch2 (`--rng-seed 20261125 --order lex`, compared against `ai/refactor/catch2-baseline.json`): Batch B1 (`191` cases / `676` entries: `25` known baseline, `0` new), Batch B2 (`169` cases / `282` entries: `6` known baseline, `0` unexpected; `authoritative_automove_result_retries_an_opened_door_but_not_a_blocked_or_replaced_route` verified `29/29` assertions once `clear_map()` warmed), `[xedra_evolved]` (`36/36` passed, `0` failures), isolated `lua_platform_bionic_semantics_match_legacy_character_operations` (`309` assertions passed).
+  - Updated `ai/refactor/ratchet.json` (`D1=0, D2=0, D5=0, B2=0, Q4=(1387,1804), G1=5549, G2=990, G3=885, G4=5052, F1=155, F2=512, S1=1391, S2=126, S3=27, H1_total=2552`).
+

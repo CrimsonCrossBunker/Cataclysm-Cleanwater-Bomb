@@ -2105,8 +2105,6 @@ void spell_effect::for_each_impact( const spell &sp, Creature &caster,
     }
 }
 
-void spell_effect::effect_on_condition( const spell &sp, Creature &caster,
-                                        const tripoint_bub_ms &target )
 void spell_effect::effect_on_condition( const spell &, Creature &, const tripoint_bub_ms & )
 {
 }

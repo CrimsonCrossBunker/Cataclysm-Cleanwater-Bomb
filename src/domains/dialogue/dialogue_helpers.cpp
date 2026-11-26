@@ -328,16 +328,8 @@ void run_item_eocs( const dialogue &d, bool is_npc,
             true_items.push_back( loc );
         }
     }
-    const auto run_eoc = [&d, is_npc]( item_location & loc,
-    const std::vector < effect_on_condition_id > &eocs ) {
-        for( const effect_on_condition_id &eoc : eocs ) {
-            // Check if item is outdated.
-            if( loc.get_item() ) {
-                dialogue newDialog( d.actor( is_npc )->clone(), get_talker_for( loc ),
-                                    d.get_conditionals(), d.get_context() );
-                eoc->activate( newDialog );
-            }
-        }
+    const auto run_eoc = []( item_location &,
+    const std::vector < effect_on_condition_id > & ) {
     };
     auto filter = [true_items]( const item_location & it ) {
         for( const item_location &true_it : true_items ) {

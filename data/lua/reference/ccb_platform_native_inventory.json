@@ -920,7 +920,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/lua_platform_content_presentation.cpp",
-          "line": 574
+          "line": 573
         },
         "direct_roots": [
           "ActivityTypeDefinition",
@@ -1542,7 +1542,7 @@
       "registration_name": "ActivityTypeDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 596,
+        "line": 595,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -1584,7 +1584,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 598
+                "line": 597
               }
             ]
           },
@@ -1601,7 +1601,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 599
+                "line": 598
               }
             ]
           },
@@ -1618,7 +1618,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 292
+                "line": 291
               }
             ]
           },
@@ -1635,7 +1635,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 293
+                "line": 292
               }
             ]
           },
@@ -1652,7 +1652,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 601
+                "line": 600
               }
             ]
           },
@@ -1669,7 +1669,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 600
+                "line": 599
               }
             ]
           }
@@ -7435,7 +7435,7 @@
       "registration_name": "EndScreenDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 591,
+        "line": 590,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -7477,7 +7477,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 595
+                "line": 594
               }
             ]
           },
@@ -7494,7 +7494,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 593
+                "line": 592
               }
             ]
           },
@@ -7511,7 +7511,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 594
+                "line": 593
               }
             ]
           },
@@ -7528,7 +7528,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 262
+                "line": 261
               }
             ]
           },
@@ -7545,7 +7545,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 263
+                "line": 262
               }
             ]
           }
@@ -10522,7 +10522,7 @@
       "registration_name": "HelpTopicDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 602,
+        "line": 601,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -10564,7 +10564,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 604
+                "line": 603
               }
             ]
           },
@@ -10581,7 +10581,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 330
+                "line": 329
               }
             ]
           },
@@ -10598,7 +10598,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 331
+                "line": 330
               }
             ]
           },
@@ -10615,7 +10615,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 605
+                "line": 604
               }
             ]
           }
@@ -18464,7 +18464,7 @@
       "registration_name": "OverlayOrderDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 580,
+        "line": 579,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18506,7 +18506,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 582
+                "line": 581
               }
             ]
           },
@@ -18523,7 +18523,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 583
+                "line": 582
               }
             ]
           },
@@ -18540,7 +18540,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 211
+                "line": 210
               }
             ]
           },
@@ -18557,7 +18557,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 212
+                "line": 211
               }
             ]
           }
@@ -20236,7 +20236,7 @@
       "registration_name": "PlaylistDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 611,
+        "line": 610,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -20278,7 +20278,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 613
+                "line": 612
               }
             ]
           },
@@ -20295,7 +20295,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 401
+                "line": 400
               }
             ]
           },
@@ -20312,7 +20312,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 402
+                "line": 401
               }
             ]
           },
@@ -20329,7 +20329,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 614
+                "line": 613
               }
             ]
           }
@@ -26818,7 +26818,7 @@
       "registration_name": "ScoreDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 577,
+        "line": 576,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -26860,7 +26860,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 579
+                "line": 578
               }
             ]
           },
@@ -26877,7 +26877,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 201
+                "line": 200
               }
             ]
           },
@@ -26894,7 +26894,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 202
+                "line": 201
               }
             ]
           }
@@ -28368,7 +28368,7 @@
       "registration_name": "SnippetCategoryDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 606,
+        "line": 605,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -28410,7 +28410,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 610
+                "line": 609
               }
             ]
           },
@@ -28427,7 +28427,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 608
+                "line": 607
               }
             ]
           },
@@ -28444,7 +28444,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 351
+                "line": 350
               }
             ]
           },
@@ -28461,7 +28461,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 352
+                "line": 351
               }
             ]
           },
@@ -28478,7 +28478,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 609
+                "line": 608
               }
             ]
           }
@@ -28492,7 +28492,7 @@
       "registration_name": "SoundEffectDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 615,
+        "line": 614,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -28534,7 +28534,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 618
+                "line": 617
               }
             ]
           },
@@ -28551,7 +28551,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 617
+                "line": 616
               }
             ]
           },
@@ -28568,7 +28568,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 421
+                "line": 420
               }
             ]
           },
@@ -28585,7 +28585,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 422
+                "line": 421
               }
             ]
           }
@@ -28791,7 +28791,7 @@
       "registration_name": "SpeechPoolDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 587,
+        "line": 586,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -28833,7 +28833,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 589
+                "line": 588
               }
             ]
           },
@@ -28850,7 +28850,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 590
+                "line": 589
               }
             ]
           },
@@ -28867,7 +28867,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 240
+                "line": 239
               }
             ]
           },
@@ -28884,7 +28884,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 241
+                "line": 240
               }
             ]
           }
@@ -35154,7 +35154,7 @@
       "registration_name": "ZoneTypeDefinition",
       "registration": {
         "path": "src/lua_platform_content_presentation.cpp",
-        "line": 584,
+        "line": 583,
         "installer": "platform_v1.presentation_content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -35196,7 +35196,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 586
+                "line": 585
               }
             ]
           },
@@ -35213,7 +35213,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 230
+                "line": 229
               }
             ]
           },
@@ -35230,7 +35230,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_content_presentation.cpp",
-                "line": 231
+                "line": 230
               }
             ]
           }
