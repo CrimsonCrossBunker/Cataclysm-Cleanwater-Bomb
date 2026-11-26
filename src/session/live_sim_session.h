@@ -17,7 +17,7 @@
 #include "protocol/zeus_commands.h"
 #include "session/command_router.h"
 #include "session/live_world_adapter.h"
-#include "sim/control/session_controller.h"
+#include "sim/control/player_control_modes.h"
 #include "sim/session/sim_session.h"
 #include "sim/world/zeus_executor.h"
 
@@ -55,10 +55,10 @@ class live_sim_session
             return world_;
         }
 
-        sim::session_controller &controller() noexcept {
+        sim::player_control_modes &controller() noexcept {
             return core_.controller();
         }
-        const sim::session_controller &controller() const noexcept {
+        const sim::player_control_modes &controller() const noexcept {
             return core_.controller();
         }
 

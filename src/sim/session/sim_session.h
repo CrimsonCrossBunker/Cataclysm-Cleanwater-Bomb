@@ -17,8 +17,8 @@
 #include "protocol/ui_model.h"
 #include "protocol/world_view.h"
 #include "protocol/zeus_commands.h"
+#include "sim/control/player_control_modes.h"
 #include "sim/control/prompt_queue.h"
-#include "sim/control/session_controller.h"
 #include "sim/inspect/inspector.h"
 #include "sim/world/sim_world_iface.h"
 #include "sim/world/zeus_executor.h"
@@ -42,7 +42,7 @@ class sim_session
                                        std::string & ) >;
         using step_turn_fn = std::function<core::status()>;
         using snapshot_world_view_fn = std::function <
-                                       protocol::world_view_snapshot( const session_controller &, int ) >;
+                                       protocol::world_view_snapshot( const player_control_modes &, int ) >;
 
         explicit sim_session( std::size_t max_event_buffer = 256,
                               std::size_t max_undo_depth = 64,
@@ -85,10 +85,10 @@ class sim_session
         protocol::world_view_snapshot snapshot_world_view(
             const snapshot_world_view_fn &snapshotter, int radius = 8 ) const;
 
-        session_controller &controller() noexcept {
+        player_control_modes &controller() noexcept {
             return controller_;
         }
-        const session_controller &controller() const noexcept {
+        const player_control_modes &controller() const noexcept {
             return controller_;
         }
 
@@ -119,7 +119,7 @@ class sim_session
         std::size_t max_recent_messages_ = 64;
         std::uint64_t next_event_seq_ = 1;
 
-        session_controller controller_;
+        player_control_modes controller_;
         zeus_executor executor_;
         inspect_engine inspector_;
         std::vector<protocol::world_event> events_;

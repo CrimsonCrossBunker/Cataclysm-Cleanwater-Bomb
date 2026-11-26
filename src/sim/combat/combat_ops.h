@@ -23,7 +23,7 @@ struct combat_op_result {
 struct attack_resolution_info {
     bool hit = false;
     int raw_damage = 0;
-    protocol::entity_handle defender;
+    protocol::entity_ref defender;
     protocol::world_coord defender_pos;
     std::string preferred_part;
     std::string failure_reason;

@@ -74,8 +74,8 @@ class mock_dialogue_world final : public ccb::sim::creatures::dialogue_world_ifa
 void test_ai_order_registry()
 {
     using ccb::protocol::ai_order_kind;
-    using ccb::protocol::entity_handle;
     using ccb::protocol::entity_kind;
+    using ccb::protocol::entity_ref;
     using ccb::protocol::world_coord;
     using ccb::sim::creatures::ai_order_entry;
     using ccb::sim::creatures::ai_order_registry;
@@ -84,7 +84,15 @@ void test_ai_order_registry()
     assert( registry.size() == std::size_t{ 0 } );
     assert( registry.list_orders().empty() );
 
-    const entity_handle invalid_entity{};
+    const entity_ref invalid_entity{};
+    assert( !invalid_entity.is_valid() );
+    assert( invalid_entity.kind() == entity_kind::none );
+    assert( invalid_entity.raw_id() == 0 );
+    assert( !entity_ref::from_character( 0 ).is_valid() );
+    assert( !entity_ref::from_character( -5 ).is_valid() );
+    assert( !entity_ref::from_monster( 0 ).is_valid() );
+    assert( !entity_ref::from_item( 0 ).is_valid() );
+
     registry.set_order( ai_order_entry{
         invalid_entity, ai_order_kind::patrol, world_coord{ 1, 2, 0 }, 4, "bandits"
     } );
@@ -92,45 +100,53 @@ void test_ai_order_registry()
     assert( !registry.get_order( invalid_entity ).has_value() );
     assert( !registry.clear_order( invalid_entity ) );
 
-    const entity_handle char_2{ entity_kind::character, 20, 1 };
-    const entity_handle mon_1_gen2{ entity_kind::monster, 10, 2 };
-    const entity_handle mon_1_gen1{ entity_kind::monster, 10, 1 };
+    const entity_ref char_2 = entity_ref::from_character( 20 );
+    const entity_ref mon_10 = entity_ref::from_monster( 10 );
+    const entity_ref mon_30 = entity_ref::from_monster( 30 );
+    const entity_ref item_77 = entity_ref::from_item( 77 );
+    assert( char_2.is_valid() && char_2.as_character_id() == 20 );
+    assert( !char_2.as_monster_uid().has_value() );
+    assert( mon_10.is_valid() && mon_10.as_monster_uid() == 10 );
+    assert( !mon_10.as_character_id().has_value() );
+    assert( item_77.is_valid() && item_77.as_item_uid() == 77 );
+    assert( mon_10 != mon_30 );
+    assert( mon_10 == entity_ref::from_monster( 10 ) );
 
     registry.set_order( ai_order_entry{
         char_2, ai_order_kind::guard_area, world_coord{ 5, 6, 0 }, 8, "your_followers"
     } );
     registry.set_order( ai_order_entry{
-        mon_1_gen2, ai_order_kind::attack_target, world_coord{ 9, 9, 0 }, 3, "zombie"
+        mon_30, ai_order_kind::attack_target, world_coord{ 9, 9, 0 }, 3, "zombie"
     } );
     registry.set_order( ai_order_entry{
-        mon_1_gen1, ai_order_kind::move_to, world_coord{ 1, 1, 0 }, 2, "zombie"
+        mon_10, ai_order_kind::move_to, world_coord{ 1, 1, 0 }, 2, "zombie"
     } );
     assert( registry.size() == std::size_t{ 3 } );
 
-    // Deterministic ordering by (kind, id, generation):
-    // character(1) < monster(2), then gen 1 < gen 2.
+    // Deterministic ordering by (kind, raw_id):
+    // character(1) < monster(2), then id 10 < id 30.
     const std::vector<ai_order_entry> ordered = registry.list_orders();
     assert( ordered.size() == std::size_t{ 3 } );
     assert( ordered[0].entity == char_2 );
-    assert( ordered[1].entity == mon_1_gen1 );
-    assert( ordered[2].entity == mon_1_gen2 );
+    assert( ordered[1].entity == mon_10 );
+    assert( ordered[2].entity == mon_30 );
 
     // Overwrite existing entry.
     registry.set_order( ai_order_entry{
-        mon_1_gen1, ai_order_kind::patrol, world_coord{ 7, 8, 1 }, 10, "free_merchants"
+        mon_10, ai_order_kind::patrol, world_coord{ 7, 8, 1 }, 10, "free_merchants"
     } );
     assert( registry.size() == std::size_t{ 3 } );
-    const std::optional<ai_order_entry> updated = registry.get_order( mon_1_gen1 );
+    const std::optional<ai_order_entry> updated = registry.get_order( mon_10 );
     assert( updated.has_value() );
     assert( updated->order == ai_order_kind::patrol );
     assert( updated->destination == ( world_coord{ 7, 8, 1 } ) );
     assert( updated->radius == 10 );
     assert( updated->faction_id == "free_merchants" );
 
-    assert( registry.clear_order( mon_1_gen1 ) );
-    assert( !registry.clear_order( mon_1_gen1 ) );
+    assert( registry.clear_order( mon_10 ) );
+    assert( !registry.clear_order( mon_10 ) );
     assert( registry.size() == std::size_t{ 2 } );
-    assert( !registry.get_order( mon_1_gen1 ).has_value() );
+    assert( !registry.get_order( mon_10 ).has_value() );
 }
 
 void test_dialogue_ops()

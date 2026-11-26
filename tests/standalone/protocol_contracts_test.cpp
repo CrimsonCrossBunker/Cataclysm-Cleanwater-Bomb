@@ -95,7 +95,7 @@ void test_zeus_commands()
     assert( std::holds_alternative<std::monostate>( default_del.target ) );
 
     const teleport_entity_cmd tp{
-        world_target{ entity_handle{ entity_kind::monster, 9, 1 } },
+        world_target{ entity_ref::from_monster( 9 ) },
         world_coord{ 10, 20, 0 }
     };
     assert( tp.destination == ( world_coord{ 10, 20, 0 } ) );
@@ -241,7 +241,7 @@ void test_inspect_schema()
     assert( std::holds_alternative<bool>( default_field.value ) );
 
     const inspect_snapshot snap{
-        world_target{ entity_handle{ entity_kind::monster, 33, 2 } },
+        world_target{ entity_ref::from_monster( 33 ) },
         "mon_zombie",
         "zombie",
         {
@@ -288,7 +288,7 @@ void test_world_view()
         world_coord{ 0, 0, 0 }, "t_dirt", "f_null", "fd_null", 0, 128, true
     } );
     snap.entities.push_back( dynamic_entity_view{
-        entity_handle{ entity_kind::character, 1, 1 },
+        entity_ref::from_character( 1 ),
         "avatar",
         "Survivor",
         world_coord{ 0, 0, 0 },

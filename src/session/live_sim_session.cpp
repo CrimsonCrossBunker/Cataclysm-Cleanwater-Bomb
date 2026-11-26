@@ -64,17 +64,17 @@ void live_sim_session::sync()
         return;
     }
     const protocol::actor_handle avatar_handle{ avatar_id.get_value() };
-    sim::session_controller &ctrl = core_.controller();
+    sim::player_control_modes &ctrl = core_.controller();
     if( ctrl.primary_actor().is_valid() && ctrl.primary_actor() != avatar_handle ) {
         core_.reset();
     }
     if( !ctrl.primary_actor().is_valid() ) {
         core_.bind_primary_actor( avatar_handle );
     }
-    if( ctrl.state().mode() == protocol::controller_mode::attached_actor &&
-        !ctrl.state().attached_actor().is_valid() ) {
+    if( ctrl.mode() == protocol::controller_mode::attached_actor &&
+        !ctrl.attached_actor().is_valid() ) {
         protocol::control_command_envelope env;
-        env.sequence = ctrl.state().last_sequence() + 1;
+        env.sequence = ctrl.last_sequence() + 1;
         env.authority = protocol::command_authority::dev_mcp;
         env.payload = protocol::possess_actor_cmd{ avatar_handle };
         core_.submit_control( env, world_ );
@@ -175,7 +175,7 @@ protocol::world_view_snapshot live_sim_session::capture_world_view( const int ra
 {
     sync();
     return core_.snapshot_world_view(
-    []( const sim::session_controller & ctrl, const int r ) {
+    []( const sim::player_control_modes & ctrl, const int r ) {
         return shared_live_zeus_adapter().capture_world_view( ctrl, r );
     },
     radius );

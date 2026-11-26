@@ -6,12 +6,11 @@ namespace ccb::sim::creatures
 {
 
 ai_order_registry::order_key ai_order_registry::make_key(
-    const protocol::entity_handle &entity ) noexcept
+    const protocol::entity_ref &entity ) noexcept
 {
-    return std::make_tuple(
-               static_cast<std::uint8_t>( entity.kind ),
-               entity.id,
-               entity.generation );
+    return std::make_pair(
+               static_cast<std::uint8_t>( entity.kind() ),
+               entity.raw_id() );
 }
 
 void ai_order_registry::set_order( ai_order_entry entry )
@@ -24,7 +23,7 @@ void ai_order_registry::set_order( ai_order_entry entry )
 }
 
 std::optional<ai_order_entry> ai_order_registry::get_order(
-    const protocol::entity_handle &entity ) const
+    const protocol::entity_ref &entity ) const
 {
     if( !entity.is_valid() ) {
         return std::nullopt;
@@ -36,7 +35,7 @@ std::optional<ai_order_entry> ai_order_registry::get_order(
     return it->second;
 }
 
-bool ai_order_registry::clear_order( const protocol::entity_handle &entity )
+bool ai_order_registry::clear_order( const protocol::entity_ref &entity )
 {
     if( !entity.is_valid() ) {
         return false;

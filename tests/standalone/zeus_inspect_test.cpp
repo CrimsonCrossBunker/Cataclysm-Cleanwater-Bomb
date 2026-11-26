@@ -106,10 +106,10 @@ void test_read_snapshot()
 {
     fake_inspect_backend backend;
     const ccb::protocol::world_target zombie_target{
-        ccb::protocol::entity_handle{ ccb::protocol::entity_kind::monster, 42, 1 }
+        ccb::protocol::entity_ref::from_monster( 42 )
     };
     const ccb::protocol::world_target missing_target{
-        ccb::protocol::entity_handle{ ccb::protocol::entity_kind::monster, 404, 1 }
+        ccb::protocol::entity_ref::from_monster( 404 )
     };
     backend.add_snapshot( make_sample_snapshot( zombie_target ) );
 
@@ -279,7 +279,7 @@ void test_invalid_coercion_and_rejections()
 {
     fake_inspect_backend backend;
     const ccb::protocol::world_target target{
-        ccb::protocol::entity_handle{ ccb::protocol::entity_kind::monster, 9, 2 }
+        ccb::protocol::entity_ref::from_monster( 9 )
     };
     const ccb::protocol::inspect_snapshot original = make_sample_snapshot( target );
     backend.add_snapshot( original );

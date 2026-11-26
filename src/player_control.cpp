@@ -33,6 +33,7 @@ struct player_control_state {
 struct player_control_registry::impl {
     std::shared_ptr<const player_control_scope> owner = std::make_shared<player_control_scope>();
     std::map<player_id, std::weak_ptr<player_control_state>> players;
+    ccb::sim::player_control_modes modes;
 
     std::shared_ptr<player_control_state> find_actor( const Character &actor ) const {
         if( actor.is_dead_state() ) {
@@ -202,6 +203,89 @@ void player_control_registry::reset()
     // Changing scope also invalidates controllers retained outside this table.
     impl_->owner = std::make_shared<player_control_scope>();
     impl_->players.clear();
+    impl_->modes.reset();
+}
+
+ccb::sim::player_control_modes &player_control_registry::modes() noexcept
+{
+    return impl_->modes;
+}
+
+const ccb::sim::player_control_modes &player_control_registry::modes() const noexcept
+{
+    return impl_->modes;
+}
+
+void player_control_registry::bind_primary_actor( const ccb::protocol::actor_handle primary )
+{
+    impl_->modes.bind_primary_actor( primary );
+}
+
+ccb::protocol::actor_handle player_control_registry::primary_actor() const noexcept
+{
+    return impl_->modes.primary_actor();
+}
+
+ccb::protocol::controller_mode player_control_registry::mode() const noexcept
+{
+    return impl_->modes.mode();
+}
+
+ccb::protocol::actor_handle player_control_registry::attached_actor() const noexcept
+{
+    return impl_->modes.attached_actor();
+}
+
+ccb::protocol::world_coord player_control_registry::observer_position() const noexcept
+{
+    return impl_->modes.observer_position();
+}
+
+int player_control_registry::effective_view_radius() const noexcept
+{
+    return impl_->modes.effective_view_radius();
+}
+
+std::uint64_t player_control_registry::last_sequence() const noexcept
+{
+    return impl_->modes.last_sequence();
+}
+
+ccb::core::status player_control_registry::apply_control(
+    const ccb::protocol::control_command_envelope &cmd )
+{
+    return impl_->modes.apply( cmd );
+}
+
+ccb::core::status player_control_registry::apply_control(
+    const ccb::protocol::control_command_envelope &cmd,
+    const ccb::sim::sim_world_iface &world )
+{
+    return impl_->modes.apply( cmd, world );
+}
+
+ccb::core::status player_control_registry::restore_primary(
+    const std::uint64_t seq,
+    const ccb::protocol::command_authority auth,
+    const ccb::sim::sim_world_iface &world )
+{
+    return impl_->modes.restore_primary( seq, auth, world );
+}
+
+ccb::protocol::world_coord player_control_registry::effective_view_center(
+    const ccb::sim::sim_world_iface &world ) const
+{
+    return impl_->modes.effective_view_center( world );
+}
+
+ccb::sim::prompt_queue &player_control_registry::prompts() noexcept
+{
+    return impl_->modes.prompts();
+}
+
+const ccb::sim::prompt_queue &player_control_registry::prompts() const noexcept
+{
+    return impl_->modes.prompts();
 }
 
 bool player_control_registry::update_body( Character &actor )
