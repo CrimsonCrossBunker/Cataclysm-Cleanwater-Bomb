@@ -42,7 +42,6 @@
 #include "mp_actor_binding.h"
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
-#include "npc.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "player_activity.h"

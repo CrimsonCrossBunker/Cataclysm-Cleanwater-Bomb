@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "action.h"
+#include "activities/fill_liquid_activity.h"
 #include "activity_actor_definitions.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -51,76 +52,7 @@
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
-static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 static const flag_id json_flag_FROM_FROZEN_LIQUID( "FROM_FROZEN_LIQUID" );
-
-// All serialize_liquid_source functions should add the same number of elements to the vectors of
-// the activity. This makes it easier to distinguish the values of the source and the values of the target.
-static void serialize_liquid_source( player_activity &act, const vehicle &veh, const int part_num,
-                                     const item &liquid )
-{
-    map &here = get_map();
-    act.values.push_back( static_cast<int>( liquid_source_type::VEHICLE ) );
-    act.values.push_back( part_num );
-    if( part_num != -1 ) {
-        act.coords.push_back( here.get_abs( veh.bub_part_pos( here, part_num ) ) );
-    } else {
-        act.coords.push_back( veh.pos_abs() );
-    }
-    act.str_values.push_back( serialize( liquid ) );
-}
-
-static void serialize_liquid_source( player_activity &act, const tripoint_bub_ms &pos,
-                                     const item &liquid )
-{
-    map &here = get_map();
-
-    const map_stack stack = here.i_at( pos );
-    // Need to store the *index* of the item on the ground, but it may be a virtual item from
-    // an infinite liquid source.
-    const auto iter = std::find_if( stack.begin(), stack.end(), [&]( const item & i ) {
-        return &i == &liquid;
-    } );
-    if( iter == stack.end() ) {
-        const item finite = finite_water::finite_liquid_from( here.get_abs( pos ) );
-        const liquid_source_type source_type = !finite.is_null() &&
-                                               finite.typeId() == liquid.typeId() &&
-                                               !liquid.has_infinite_charges() ?
-                                               liquid_source_type::FINITE_MAP :
-                                               liquid_source_type::INFINITE_MAP;
-        act.values.push_back( static_cast<int>( source_type ) );
-        act.values.push_back( 0 ); // dummy
-    } else {
-        act.values.push_back( static_cast<int>( liquid_source_type::MAP_ITEM ) );
-        act.values.push_back( std::distance( stack.begin(), iter ) );
-    }
-    act.coords.push_back( here.get_abs( pos ) );
-    act.str_values.push_back( serialize( liquid ) );
-}
-
-static void serialize_liquid_target( player_activity &act, const vpart_reference &vp )
-{
-    map &here = get_map();
-    act.values.push_back( static_cast<int>( liquid_target_type::VEHICLE ) );
-    act.values.push_back( 0 ); // dummy
-    act.coords.push_back( here.get_abs( vp.vehicle().bub_part_pos( here,  0 ) ) );
-    act.values.push_back( vp.part_index() ); // tank part index
-}
-
-static void serialize_liquid_target( player_activity &act, const item_location &container_item )
-{
-    act.values.push_back( static_cast<int>( liquid_target_type::CONTAINER ) );
-    act.values.push_back( 0 ); // dummy
-    act.targets.push_back( container_item );
-    act.coords.emplace_back( ); // dummy
-}
-
-static void serialize_liquid_target( player_activity &act, const tripoint_bub_ms &pos )
-{
-    act.values.push_back( static_cast<int>( liquid_target_type::MAP ) );
-    act.values.push_back( 0 ); // dummy
-    act.coords.push_back( get_map().get_abs( pos ) );
-}
 
 namespace liquid_handler
 {
@@ -239,7 +171,7 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
         }
         const int amount = std::min( liquid.charges, capacities[best_idx] );
         const int filled = container_locs[best_idx]->fill_with( liquid, amount, false, false, false,
-                           /*into_bottom=*/false, /*allow_nested=*/false );
+            /*into_bottom=*/false, /*allow_nested=*/false );
         if( !lifetime || ( source && !*source ) ) {
             return;
         }
@@ -368,7 +300,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
     menu.addentry( -1, true, 'c', _( "Pour into a container" ) );
     actions.emplace_back( [&]() {
         target.item_loc = game_menus::inv::container_for( player_character, liquid,
-                          radius, /*avoid=*/source );
+            radius, /*avoid=*/source );
         item *const cont = target.item_loc.get_item();
 
         if( cont == nullptr || cont->is_null() ) {
@@ -514,7 +446,8 @@ static bool get_liquid_target( item_location &liquid, const item *const source, 
 }
 
 static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_opt &target,
-                                     const std::function<bool()> &create_activity, bool silent )
+                                     const std::function<std::optional<fill_liquid_activity_actor>()> &create_actor,
+                                     bool silent )
 {
     // Destination selection is local UI. The transfer operation receives an
     // explicit actor and selected tank and never opens a second menu.
@@ -528,8 +461,8 @@ static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_o
         };
         const units::volume stack = 250_ml / liquid.type->stack_size;
         const std::string title = string_format( _( "Select target tank for <color_%s>%.1fL %s</color>" ),
-                                  get_all_colors().get_name( liquid.color() ),
-                                  round_up( to_liter( liquid.charges * stack ), 1 ), liquid.tname() );
+            get_all_colors().get_name( liquid.color() ),
+            round_up( to_liter( liquid.charges * stack ), 1 ), liquid.tname() );
         tank = veh_interact::select_part( get_map(), *target.veh, accepts, title );
         if( !tank ) {
             return false;
@@ -537,14 +470,15 @@ static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_o
     } else if( target.dest_opt == LD_ITEM && !target.item_loc ) {
         return false;
     }
-    if( create_activity() ) {
+    if( std::optional<fill_liquid_activity_actor> actor = create_actor() ) {
         if( tank ) {
-            serialize_liquid_target( who.activity, *tank );
+            actor->set_target( *tank );
         } else if( target.dest_opt == LD_ITEM ) {
-            serialize_liquid_target( who.activity, target.item_loc );
+            actor->set_target( target.item_loc );
         } else {
-            serialize_liquid_target( who.activity, target.pos );
+            actor->set_target( target.pos );
         }
+        who.assign_activity( *actor );
         return true;
     }
     return transfer_liquid( who, liquid, target,
@@ -570,20 +504,21 @@ bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target )
         return false;
     }
 
-    // todo: migrate ACT_FILL_LIQUID to activity_actor
     Character &player_character = get_player_character();
-    const auto create_activity = [&]() {
-        if( liquid.where() == item_location::type::vehicle ) {
-            player_character.assign_activity( ACT_FILL_LIQUID );
+    const auto create_actor = [&]() -> std::optional<fill_liquid_activity_actor> {
+        fill_liquid_activity_actor actor;
+        if( liquid.where() == item_location::type::vehicle )
+        {
             const vehicle_cursor *veh_cur = liquid.veh_cursor();
-            serialize_liquid_source( player_character.activity, veh_cur->veh, veh_cur->part, *liquid );
-            return true;
-        } else if( liquid.where() == item_location::type::map ) {
-            player_character.assign_activity( ACT_FILL_LIQUID );
-            serialize_liquid_source( player_character.activity, liquid.pos_bub( here ), *liquid );
-            return true;
-        } else {
-            return false;
+            actor.set_source( veh_cur->veh, veh_cur->part, *liquid );
+            return actor;
+        } else if( liquid.where() == item_location::type::map )
+        {
+            actor.set_source( liquid.pos_bub( here ), *liquid );
+            return actor;
+        } else
+        {
+            return std::nullopt;
         }
     };
 
@@ -595,7 +530,7 @@ bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target )
         case LD_VEH:
         case LD_KEG:
         case LD_GROUND:
-            return prepare_liquid_transfer( player_character, *liquid, target, create_activity, false );
+            return prepare_liquid_transfer( player_character, *liquid, target, create_actor, false );
         case LD_NULL:
         default:
             return false;
@@ -613,17 +548,19 @@ bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_
     }
 
     Character &player_character = get_player_character();
-    const auto create_activity = [&]() {
-        if( source_veh != nullptr ) {
-            player_character.assign_activity( ACT_FILL_LIQUID );
-            serialize_liquid_source( player_character.activity, *source_veh, part_num, liquid );
-            return true;
-        } else if( source_pos != nullptr ) {
-            player_character.assign_activity( ACT_FILL_LIQUID );
-            serialize_liquid_source( player_character.activity, *source_pos, liquid );
-            return true;
-        } else {
-            return false;
+    const auto create_actor = [&]() -> std::optional<fill_liquid_activity_actor> {
+        fill_liquid_activity_actor actor;
+        if( source_veh != nullptr )
+        {
+            actor.set_source( *source_veh, part_num, liquid );
+            return actor;
+        } else if( source_pos != nullptr )
+        {
+            actor.set_source( *source_pos, liquid );
+            return actor;
+        } else
+        {
+            return std::nullopt;
         }
     };
 
@@ -643,7 +580,7 @@ bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_
         case LD_VEH:
         case LD_KEG:
         case LD_GROUND:
-            return prepare_liquid_transfer( player_character, liquid, target, create_activity, silent );
+            return prepare_liquid_transfer( player_character, liquid, target, create_actor, silent );
         case LD_NULL:
         default:
             return false;
@@ -745,7 +682,7 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
     menu.addentry( -1, true, 'c', _( "Select a container" ) );
     actions.emplace_back( [&]() {
         target.item_loc = game_menus::inv::container_for( player_character, liquid,
-                          radius );
+            radius );
         item *const cont = target.item_loc.get_item();
 
         if( cont == nullptr || cont->is_null() ) {

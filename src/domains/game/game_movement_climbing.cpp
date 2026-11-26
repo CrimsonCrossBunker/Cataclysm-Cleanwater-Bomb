@@ -10,7 +10,6 @@
 #include <utility>
 
 #include "action.h"
-#include "activity_handlers.h"
 #include "auto_pickup.h"
 #include "avatar.h"
 #include "avatar_action.h"

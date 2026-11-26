@@ -2,7 +2,7 @@
 #include <string>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "avatar.h"
 #include "cata_catch.h"
 #include "clzones.h"

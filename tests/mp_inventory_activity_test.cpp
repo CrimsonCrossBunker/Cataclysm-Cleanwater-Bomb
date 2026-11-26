@@ -147,7 +147,9 @@
 #include "walking.h"
 #include "vertical_movement.h"
 #include "repair_activity.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
+#include "activities/fill_liquid_activity.h"
+#include "activities/repair_item_activity.h"
 #include "disassembly.h"
 #include "iuse_actor.h"
 #include "iuse.h"
@@ -318,7 +320,7 @@ TEST_CASE( "owned_sleep_validates_the_site_and_alarm_and_restores_the_attempt",
     reload_fixture fixture;
     npc &who = fixture.remote();
     const auto control = g->player_controls().claim( cata_mp::player_id( std::string( 32, 'a' ) ),
-                         who );
+        who );
     REQUIRE( control.get() == &who );
     avatar &host = get_avatar();
     map &here = get_map();
@@ -563,7 +565,7 @@ TEST_CASE( "owned_reload_obtains_external_target_and_finishes_once", "[multiplay
     reload_fixture fixture;
     npc &who = fixture.remote();
     item_location target = get_map().add_item_or_charges_ret_loc( who.pos_bub(),
-                           item( itype_id( "stanag30" ) ) );
+        item( itype_id( "stanag30" ) ) );
     const item_location ammo = loose_ammo( who, 3 );
     reload_events events;
     fixture.start( who, target, ammo, 3 );
@@ -881,7 +883,7 @@ TEST_CASE( "owned_unload_uses_explicit_liquid_container_without_host_ui",
     choice.source = fuel->all_items_top().front()->uid().get_value();
     choice.kind = LD_ITEM;
     choice.container = capture_item_source( who, item_location( map_cursor( who.pos_bub() ),
-                                            &bottle ) );
+        &bottle ) );
     const auto sources = unload_sources( *root );
     REQUIRE( sources.size() == 1 );
     unload_selection selected{ root, { sources.front().identity } };
@@ -1100,7 +1102,7 @@ TEST_CASE( "owned_insert_advances_native_list_and_saves_between_items",
     const item_location destination = who.get_wielded_item();
     const item_location first = loose_ammo( who, 5 );
     const item_location second = get_map().add_item_or_charges_ret_loc( who.pos_bub(),
-                                 item( itype_id( "9mm" ), calendar::turn, 7 ) );
+        item( itype_id( "9mm" ), calendar::turn, 7 ) );
     reload_events events;
     const std::string start = insert_request( fixture, who, destination, {{first, 5}, {second, 7}} );
     fixture.run( who, start );
@@ -1192,7 +1194,7 @@ TEST_CASE( "owned_insert_rejects_invalid_selection_and_lost_targets",
     }
     SECTION( "loose liquid cannot be picked up through insertion" ) {
         item_location liquid = get_map().add_item_or_charges_ret_loc( who.pos_bub(),
-                               item( itype_id( "water_clean" ), calendar::turn, 5 ) );
+            item( itype_id( "water_clean" ), calendar::turn, 5 ) );
         REQUIRE( liquid );
         fixture.run( who, insert_request( fixture, who, destination, {{liquid, 5}} ) );
         CHECK( liquid->charges == 5 );
@@ -1475,7 +1477,7 @@ TEST_CASE( "consumption_results_restore_needs_without_client_ingestion_or_stale_
     npc &remote = fixture.remote();
     remote.set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 2 ) );
     const std::string started = fixture.run( remote, consume_request( fixture, remote,
-                                remote.get_wielded_item() ) );
+        remote.get_wielded_item() ) );
     REQUIRE( remote.activity );
     const std::string finished = finish_consumption( remote, &fixture ).response;
     REQUIRE_FALSE( remote.activity );
@@ -1640,7 +1642,7 @@ TEST_CASE( "rejoining_player_restores_saved_inventory_and_needs_without_stale_ro
     remote.get_wielded_item()->charges = 2;
     remote.set_thirst( 24 );
     REQUIRE( cata_mp::client_apply_message( cata_mp::make_player_resume_result( remote,
-                                            fixture.inventory ) ) );
+            fixture.inventory ) ) );
     REQUIRE( cata_mp::client_apply_message( resumed ) );
     CHECK( local.get_wielded_item()->charges == 2 );
     CHECK( local.get_thirst() == 24 );
@@ -1779,7 +1781,7 @@ TEST_CASE( "current_item_replica_preserves_zero_charges_and_timers",
     CHECK( encode( restored ) == wire );
 
     CHECK_THROWS_AS( item::from_current_state( json_loader::from_string(
-                         R"({"typeid":"556","uid":0})" ).get_object() ), JsonError );
+                R"({"typeid":"556","uid":0})" ).get_object() ), JsonError );
     item rock( itype_id( "rock" ) );
     rock.charges = -1;
     const std::string rock_wire = encode( rock );
@@ -1911,9 +1913,9 @@ TEST_CASE( "item_delta_rejects_gaps_and_duplicate_ids_before_modifying_items",
     client.revision = 1;
     const auto rng = rng_get_engine();
     CHECK_THROWS_AS( cata_mp::apply_inventory_turn_update( replica,
-                     json_loader::from_string( request( 0, false ) ).get_object(), client ), JsonError );
+            json_loader::from_string( request( 0, false ) ).get_object(), client ), JsonError );
     CHECK_THROWS_AS( cata_mp::apply_inventory_turn_update( replica,
-                     json_loader::from_string( request( 1, true ) ).get_object(), client ), JsonError );
+            json_loader::from_string( request( 1, true ) ).get_object(), client ), JsonError );
     CHECK( rounds->charges == 3 );
     CHECK( client.revision == 1 );
     CHECK( rng_get_engine() == rng );
@@ -2057,7 +2059,7 @@ TEST_CASE( "client_medication_activation_submits_without_obtaining_or_consuming"
     local.stomach.empty();
     local.set_moves( 100 );
     item_location source = get_map().add_item_or_charges_ret_loc( local.pos_bub(),
-                           item( itype_id( "aspirin" ), calendar::turn, 2 ) );
+        item( itype_id( "aspirin" ), calendar::turn, 2 ) );
     REQUIRE( source );
     const int64_t uid = source->uid().get_value();
     const auto rng = rng_get_engine();
@@ -2253,7 +2255,7 @@ TEST_CASE( "firstaid_results_restore_body_and_practice_without_replaying_treatme
     healer.set_wielded_item( item( itype_id( "bfipowder" ), calendar::turn, 2 ) );
     item_location source = healer.get_wielded_item();
     const std::string started = fixture.run( healer, firstaid_request( fixture, healer, healer,
-                                source ) );
+        source ) );
     REQUIRE( cata_mp::owns_inventory_activity( healer ) );
     healer.set_moves( 100000 );
     const std::string finished = fixture.run( healer, fixture.request( healer, "step" ) );
@@ -2350,7 +2352,7 @@ TEST_CASE( "owned_craft_pending_outputs_survive_cancel_and_reject_an_old_activit
     choice.source = fuel_id;
     choice.kind = LD_ITEM;
     choice.container = capture_item_source( who, item_location( map_cursor( who.pos_bub() ),
-                                            &bottle ) );
+        &bottle ) );
     const std::string collect = fixture.request( who, "results", [&]( JsonOut & out ) {
         out.member( "liquids", std::vector<unload_liquid_choice> { choice } );
     } );
@@ -2401,9 +2403,9 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
     }
     map &here = get_map();
     item_location material = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                             item( itype_id( "2x4" ) ) );
+        item( itype_id( "2x4" ) ) );
     item_location tool = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                         tool_with_ammo( itype_id( "soldering_iron_portable" ), 100 ) );
+        tool_with_ammo( itype_id( "soldering_iron_portable" ), 100 ) );
     who.invalidate_crafting_inventory();
     craft_command selected( &recipe.obj(), 1, true, &who, who.pos_bub() );
     REQUIRE( selected.prepare() );
@@ -2480,7 +2482,7 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
         REQUIRE( actor->waiting_for() == "repeat" );
         CHECK_FALSE( workpiece );
         item_location next_material = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                                      item( itype_id( "2x4" ) ) );
+            item( itype_id( "2x4" ) ) );
         who.invalidate_crafting_inventory();
         craft_command next( &recipe.obj(), 1, true, &who, who.pos_bub() );
         REQUIRE( next.prepare() );
@@ -2535,7 +2537,7 @@ TEST_CASE( "owned_craft_keeps_component_liquid_until_its_owner_selects_a_contain
     CHECK( remaining.charges == 20 );
     CHECK( workpiece->item_counter == 0 );
     item_location destination = get_map().add_item_or_charges_ret_loc( who.pos_bub(),
-                                item( itype_id( "bottle_plastic" ) ) );
+        item( itype_id( "bottle_plastic" ) ) );
     unload_liquid_choice choice;
     choice.source = remaining.uid().get_value();
     choice.kind = LD_ITEM;
@@ -2663,7 +2665,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
         auto *planner = dynamic_cast<multi_build_construction_activity_actor *>( who.activity.actor.get() );
         REQUIRE( planner );
         const auto reason = activity_reason_info::build( do_activity_reason::CAN_DO_CONSTRUCTION,
-                            true, id.id() );
+            true, id.id() );
         REQUIRE_FALSE( planner->multi_activity_do( who, reason, here.get_abs( target ), target ) );
         REQUIRE( here.partial_con_at( target ) );
         REQUIRE( who.backlog.size() == 1 );
@@ -2990,21 +2992,23 @@ ccb.content.add(tool)
                           cata_mp::player_id( std::string( 32, '8' ) ), remote );
     const itype_id tool( "test_owned_lua_tool" );
     const itype_id apple( "apple" );
-    for( Character *actor : { static_cast<Character *>( &host ), static_cast<Character *>( &remote ) } ) {
+    for( Character *actor : {
+             static_cast<Character *>( &host ), static_cast<Character *>( &remote )
+         } ) {
         actor->lua_character_state = {};
         actor->set_wielded_item( item( tool ) );
         actor->inv->add_item( item( apple ), false, false, false );
         actor->inv->add_item( item( apple ), false, false, false );
         actor->set_moves( 1000 );
     }
-    const auto value = [&]( Character &who, const std::string &key ) {
+    const auto value = [&]( Character & who, const std::string & key ) {
         const auto &state = who.lua_character_state.for_mod( mod );
         const auto found = state.find( key );
         return found == state.end() ? int64_t( 0 ) : std::get<int64_t>( found->second );
     };
     const std::string method = "lua_platform:" + mod + ":activate";
-    const auto use_request = [&]( const item_source &source ) {
-        return fixture.request( remote, "start", [&]( JsonOut &out ) {
+    const auto use_request = [&]( const item_source & source ) {
+        return fixture.request( remote, "start", [&]( JsonOut & out ) {
             out.member( "kind", "item_use" );
             out.member( "source", source );
             out.member( "item_type", tool );
@@ -3117,14 +3121,15 @@ ccb.content.add(tool)
 }
 #endif
 
-TEST_CASE( "mp_native_item_activation_transforms_once", "[mp_inventory_activity][mp_item_activation]" )
+TEST_CASE( "mp_native_item_activation_transforms_once",
+           "[mp_inventory_activity][mp_item_activation]" )
 {
     reload_fixture fixture;
     npc &remote = fixture.remote();
     remote.set_wielded_item( item( itype_id( "grenade" ) ) );
     remote.set_moves( 1000 );
     const auto source = capture_item_source( remote, remote.get_wielded_item() );
-    const std::string request = fixture.request( remote, "start", [&]( JsonOut &out ) {
+    const std::string request = fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", source );
         out.member( "item_type", "grenade" );
@@ -3155,7 +3160,7 @@ TEST_CASE( "mp_item_activation_timer_uses_player_choice_once",
     remote.set_moves( 1000 );
     remote.set_wielded_item( item( itype_id( "c4" ) ) );
     const auto source = capture_item_source( remote, remote.get_wielded_item() );
-    const std::string request = fixture.request( remote, "start", [&]( JsonOut &out ) {
+    const std::string request = fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", source );
         out.member( "item_type", "c4" );
@@ -3208,9 +3213,11 @@ TEST_CASE( "mp_item_activation_rejects_invalid_choices_before_effects",
     remote.set_wielded_item( item( itype_id( "c4" ) ) );
     const auto source = capture_item_source( remote, remote.get_wielded_item() );
     const auto before_rng = rng_get_engine();
-    for( const std::optional<int> seconds : { std::optional<int>(), std::optional<int>( 0 ),
-            std::optional<int>( -1 ), std::optional<int>( std::numeric_limits<int>::max() ) } ) {
-        const std::string request = fixture.request( remote, "start", [&]( JsonOut &out ) {
+    for( const std::optional<int> seconds : {
+             std::optional<int>(), std::optional<int>( 0 ),
+             std::optional<int>( -1 ), std::optional<int>( std::numeric_limits<int>::max() )
+         } ) {
+        const std::string request = fixture.request( remote, "start", [&]( JsonOut & out ) {
             out.member( "kind", "item_use" );
             out.member( "source", source );
             out.member( "item_type", "c4" );
@@ -3234,7 +3241,7 @@ TEST_CASE( "mp_item_activation_rejects_invalid_choices_before_effects",
     item_activation_choices choices;
     choices.timer_seconds = 90;
     CHECK_FALSE( execute_owned_item_activation( remote, remote.get_wielded_item(), "transform",
-                 remote.pos_abs(), false, false, choices ) );
+            remote.pos_abs(), false, false, choices ) );
     CHECK( remote.get_wielded_item()->typeId() == itype_id( "grenade" ) );
     CHECK( remote.get_moves() == 1000 );
     CHECK( rng_get_engine() == before_rng );
@@ -3292,7 +3299,9 @@ TEST_CASE( "mp_adjacent_tools_complete_once_and_cancel_competing_work",
     const itype_id tool_id( method == "CROWBAR" ? "test_halligan" :
                             method == "PICKAXE" ? "pickaxe" :
                             method == "JACKHAMMER" ? "jackhammer_mining" : "test_sonic_screwdriver" );
-    for( Character *who : { static_cast<Character *>( &host ), static_cast<Character *>( &remote ) } ) {
+    for( Character *who : {
+             static_cast<Character *>( &host ), static_cast<Character *>( &remote )
+         } ) {
         item tool( tool_id );
         if( method == "JACKHAMMER" ) {
             tool.ammo_set( itype_id( "gasoline" ), 1200 );
@@ -3300,7 +3309,7 @@ TEST_CASE( "mp_adjacent_tools_complete_once_and_cancel_competing_work",
         who->set_wielded_item( std::move( tool ) );
         who->set_moves( 1000 );
     }
-    const std::string start = fixture.request( remote, "start", [&]( JsonOut &out ) {
+    const std::string start = fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( remote, remote.get_wielded_item() ) );
         out.member( "item_type", tool_id );
@@ -3364,11 +3373,13 @@ TEST_CASE( "mp_adjacent_tools_reject_bad_targets_and_lost_access",
     remote.set_wielded_item( item( itype_id( "test_halligan" ) ) );
     remote.set_moves( 1000 );
     const auto before_rng = rng_get_engine();
-    for( const tripoint_bub_ms &target : { remote.pos_bub(), tripoint_bub_ms( 64, 60, 0 ),
-                                           tripoint_bub_ms( 60, 60, 1 ) } ) {
+    for( const tripoint_bub_ms &target : {
+             remote.pos_bub(), tripoint_bub_ms( 64, 60, 0 ),
+             tripoint_bub_ms( 60, 60, 1 )
+         } ) {
         here.ter_set( target, ter_str_id( "test_t_prying1" ) );
         CHECK_FALSE( execute_owned_item_activation( remote, remote.get_wielded_item(), "CROWBAR",
-                     here.get_abs( target ), false, false ) );
+                here.get_abs( target ), false, false ) );
         CHECK_FALSE( remote.activity );
         CHECK( remote.get_moves() == 1000 );
         CHECK( rng_get_engine() == before_rng );
@@ -3414,7 +3425,8 @@ TEST_CASE( "owned_tool_target_tracks_absolute_surface_and_vehicle_identity",
     CHECK_FALSE( restored.matches( here ) );
     here.ter_set( target, ter_str_id( "t_pavement" ) );
     const auto empty = tool_activity_target::capture( here, here.get_abs( target ) );
-    vehicle *car = here.add_vehicle( vproto_id( "car" ), target, 0_degrees, 0, veh_spawn_status::UNDAMAGED );
+    vehicle *car = here.add_vehicle( vproto_id( "car" ), target, 0_degrees, 0,
+                                     veh_spawn_status::UNDAMAGED );
     REQUIRE( car );
     const auto occupied = tool_activity_target::capture( here, here.get_abs( target ) );
     CHECK( occupied.vehicle == car->uid().get_value() );
@@ -3428,7 +3440,7 @@ TEST_CASE( "owned_tool_target_tracks_absolute_surface_and_vehicle_identity",
             }
             car->part( i ).locked = true;
             const auto door = tool_activity_target::capture( here,
-                              here.get_abs( car->bub_part_pos( here, i ) ) );
+                here.get_abs( car->bub_part_pos( here, i ) ) );
             REQUIRE( door.locked_part != 0 );
             CHECK( door.matches( here ) );
             car->part( i ).locked = false;
@@ -3452,7 +3464,9 @@ TEST_CASE( "automatic_mining_is_authoritative_and_only_completed_work_queues_mov
                           cata_mp::player_id( std::string( 32, '9' ) ), remote );
     avatar &local = get_avatar();
     local.clear_destination();
-    const on_out_of_scope clear_route( [&local]() { local.clear_destination(); } );
+    const on_out_of_scope clear_route( [&local]() {
+        local.clear_destination();
+    } );
     const tripoint_bub_ms target = remote.pos_bub() + tripoint::east;
     here.ter_set( target, ter_str_id( "t_rock" ) );
     local.setpos( here, remote.pos_bub(), false );
@@ -3470,7 +3484,7 @@ TEST_CASE( "automatic_mining_is_authoritative_and_only_completed_work_queues_mov
         remote.add_effect( efftype_id( "stunned" ), 1_minutes );
     }
     const auto rng_before_start = rng_get_engine();
-    const std::string wire = fixture.request( remote, "start", [&]( JsonOut &out ) {
+    const std::string wire = fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "auto_mine" );
         out.member( "source", cata_mp::capture_item_source( remote, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -3548,7 +3562,9 @@ TEST_CASE( "automatic_and_examine_tool_entries_only_create_client_views",
     reload_fixture fixture;
     avatar &who = get_avatar();
     who.clear_destination();
-    const on_out_of_scope clear_route( [&who]() { who.clear_destination(); } );
+    const on_out_of_scope clear_route( [&who]() {
+        who.clear_destination();
+    } );
     map &here = get_map();
     const tripoint_bub_ms target = who.pos_bub() + tripoint::east;
     const override_option auto_features( "AUTO_FEATURES", "true" );
@@ -3601,7 +3617,7 @@ TEST_CASE( "examine_prying_preserves_tools_without_a_manual_use_action",
     who.set_wielded_item( item( itype_id( "nail_puller_bronze" ) ) );
     item_location tool = who.get_wielded_item();
     REQUIRE_FALSE( supports_owned_item_activation( *tool, "CROWBAR" ) );
-    const std::string start = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const std::string start = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "examine_pry" );
         out.member( "source", cata_mp::capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -3648,7 +3664,7 @@ void prepare_bionic_target( map &here, const tripoint_bub_ms &target, const bion
 std::string bionic_request( reload_fixture &fixture, Character &who, unsigned int uid,
                             const bionic_id &id, const tripoint_abs_ms &target )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", id );
@@ -3707,7 +3723,8 @@ TEST_CASE( "targeted_bionics_reject_invalid_intents_and_cancel_removed_implants"
     const unsigned int uid = prepare_targeted_bionic( remote, id );
     const tripoint_bub_ms target = remote.pos_bub() + tripoint::east;
     prepare_bionic_target( here, target, id );
-    const std::string failure = GENERATE( "far", "power", "shorted", "wrong_uid", "wrong_type", "removed_after_load" );
+    const std::string failure = GENERATE( "far", "power", "shorted", "wrong_uid", "wrong_type",
+                                          "removed_after_load" );
     CAPTURE( failure );
     if( failure == "power" ) {
         remote.set_power_level( 0_kJ );
@@ -3816,7 +3833,8 @@ TEST_CASE( "bionic_emp_affects_the_character_at_the_target_tile", "[mp_bionic]" 
 }
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-TEST_CASE( "bionic_native_hooks_keep_lua_state_on_the_acting_character", "[mp_bionic][lua][platform]" )
+TEST_CASE( "bionic_native_hooks_keep_lua_state_on_the_acting_character",
+           "[mp_bionic][lua][platform]" )
 {
     namespace platform = cata::lua_platform;
     platform::shutdown();
@@ -3826,7 +3844,9 @@ TEST_CASE( "bionic_native_hooks_keep_lua_state_on_the_acting_character", "[mp_bi
     sol::table ccb = lua.create_table();
     const std::string mod = "owned_bionic_hook";
     const auto runtime = platform::make_runtime( mod, 4110, lua );
-    const on_out_of_scope cleanup( []() { platform::shutdown(); } );
+    const on_out_of_scope cleanup( []() {
+        platform::shutdown();
+    } );
     platform::install_runtime_api( runtime, lua, ccb );
     platform::set_active_runtimes( { runtime } );
     platform::runtime_world_ready( true );
@@ -3857,7 +3877,7 @@ end)
 ccb.runtime.hook("on_bionic_activated", "activated")
 )lua", sol::script_pass_on_error );
     REQUIRE( registered.valid() );
-    const auto uses = [&]( Character &who ) {
+    const auto uses = [&]( Character & who ) {
         const auto &values = who.lua_character_state.for_mod( mod );
         const auto found = values.find( "uses" );
         return found == values.end() ? int64_t( 0 ) : std::get<int64_t>( found->second );
@@ -3874,7 +3894,7 @@ ccb.runtime.hook("on_bionic_activated", "activated")
     const tripoint_bub_ms host_target = host.pos_bub() + tripoint::east;
     prepare_bionic_target( get_map(), host_target, id );
     REQUIRE( execute_owned_bionic_action( host, host_uid, id,
-                                          { get_map().get_abs( host_target ) } ) );
+    { get_map().get_abs( host_target ) } ) );
     CHECK( uses( host ) == 1 );
     CHECK( uses( remote ) == 1 );
 }
@@ -3886,7 +3906,7 @@ namespace
 std::string bionic_switch_request( reload_fixture &fixture, Character &who, unsigned int uid,
                                    const bionic_id &id, bool enabled )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", enabled ? "bionic_activation" : "bionic_deactivation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", id );
@@ -4062,7 +4082,8 @@ TEST_CASE( "bionic_switches_reject_missing_choices_and_invalid_stops", "[mp_bion
         }
         const auto power = remote.get_power_level();
         const auto rng = rng_get_engine();
-        fixture.run( remote, bionic_switch_request( fixture, remote, shorted ? uid : uid + 100, id, false ) );
+        fixture.run( remote, bionic_switch_request( fixture, remote, shorted ? uid : uid + 100, id,
+                false ) );
         CHECK( ( *remote.find_bionic_by_uid( uid ) )->powered );
         CHECK( remote.get_power_level() == power );
         CHECK( rng_get_engine() == rng );
@@ -4071,7 +4092,8 @@ TEST_CASE( "bionic_switches_reject_missing_choices_and_invalid_stops", "[mp_bion
 
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-TEST_CASE( "bionic_switch_hooks_retain_owned_activities_and_safe_deactivation", "[mp_bionic_switch][lua][platform]" )
+TEST_CASE( "bionic_switch_hooks_retain_owned_activities_and_safe_deactivation",
+           "[mp_bionic_switch][lua][platform]" )
 {
     namespace platform = cata::lua_platform;
     platform::shutdown();
@@ -4081,7 +4103,9 @@ TEST_CASE( "bionic_switch_hooks_retain_owned_activities_and_safe_deactivation", 
     sol::table ccb = lua.create_table();
     const std::string mod = "owned_bionic_switch";
     const auto runtime = platform::make_runtime( mod, 4111, lua );
-    const on_out_of_scope cleanup( []() { platform::shutdown(); } );
+    const on_out_of_scope cleanup( []() {
+        platform::shutdown();
+    } );
     platform::install_runtime_api( runtime, lua, ccb );
     platform::set_active_runtimes( { runtime } );
     platform::runtime_world_ready( true );
@@ -4118,7 +4142,7 @@ ccb.runtime.hook("on_bionic_activated", "on")
 ccb.runtime.hook("on_bionic_deactivated", "off")
 )lua", sol::script_pass_on_error );
     REQUIRE( registered.valid() );
-    const auto value = [&]( Character &who, const std::string &key ) {
+    const auto value = [&]( Character & who, const std::string & key ) {
         const auto &values = who.lua_character_state.for_mod( mod );
         const auto found = values.find( key );
         return found == values.end() ? int64_t( 0 ) : std::get<int64_t>( found->second );
@@ -4210,7 +4234,8 @@ TEST_CASE( "native_player_feedback_keeps_private_and_observer_messages_separate"
     CHECK( recipient.feedback.pending.empty() );
 }
 
-TEST_CASE( "native_feedback_survives_full_logs_and_replays_without_advancing_gameplay_rng", "[mp_feedback]" )
+TEST_CASE( "native_feedback_survives_full_logs_and_replays_without_advancing_gameplay_rng",
+           "[mp_feedback]" )
 {
     reload_fixture fixture;
     npc &remote = fixture.remote();
@@ -4222,7 +4247,8 @@ TEST_CASE( "native_feedback_survives_full_logs_and_replays_without_advancing_gam
     }
     const size_t host_size = Messages::size();
     for( int i = 0; i < 140; ++i ) {
-        remote.add_msg_if_player( game_message_params( m_bad, gmf_bypass_cooldown ), "owner repeated message" );
+        remote.add_msg_if_player( game_message_params( m_bad, gmf_bypass_cooldown ),
+                                  "owner repeated message" );
     }
     CHECK( Messages::size() == host_size );
     REQUIRE( recipient.feedback.pending.size() == cata_mp::player_feedback_queue::max_pending );
@@ -4306,7 +4332,7 @@ namespace
 std::string martial_choice_request( reload_fixture &fixture, Character &who,
                                     const martial_style_choice &choice )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "martial_style" );
         out.member( "martial_style", choice );
     } );
@@ -4315,7 +4341,7 @@ std::string martial_choice_request( reload_fixture &fixture, Character &who,
 std::string cqb_choice_request( reload_fixture &fixture, Character &who, unsigned int uid,
                                 const martial_style_choice &choice )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", "bio_cqb" );
@@ -4384,10 +4410,10 @@ TEST_CASE( "martial_preferences_are_owned_replay_safe_and_survive_save", "[mp_ma
     CHECK( arts.auto_style );
     CHECK( arts.selected_style() == style );
     fixture.run( remote, martial_choice_request( fixture, remote,
-                 { martial_style_action::select, none } ) );
+    { martial_style_action::select, none } ) );
     CHECK( arts.selected_style() == none );
     const std::string hands = martial_choice_request( fixture, remote,
-                              { martial_style_action::toggle_hands_free, matype_id() } );
+    { martial_style_action::toggle_hands_free, matype_id() } );
     fixture.run( remote, hands );
     fixture.run( remote, hands );
     CHECK( arts.keep_hands_free );
@@ -4407,7 +4433,8 @@ TEST_CASE( "martial_preferences_are_owned_replay_safe_and_survive_save", "[mp_ma
     CHECK( restored.martial_arts_data->selected_style() == none );
 }
 
-TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_cost", "[mp_martial]" )
+TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_cost",
+           "[mp_martial]" )
 {
     reload_fixture fixture;
     npc &remote = fixture.remote();
@@ -4422,7 +4449,7 @@ TEST_CASE( "cqb_choice_uses_installed_styles_and_preserves_native_cancellation_c
     CHECK_FALSE( remote.martial_arts_data->has_martialart( karate ) );
     CHECK( remote.get_power_level() == before );
     const martial_style_action action = GENERATE( martial_style_action::select,
-                                        martial_style_action::cancel, martial_style_action::toggle_hands_free );
+        martial_style_action::cancel, martial_style_action::toggle_hands_free );
     const martial_style_choice choice{ action, action == martial_style_action::select ? karate : matype_id() };
     const std::string request = cqb_choice_request( fixture, remote, uid, choice );
     const std::string result = fixture.run( remote, request );
@@ -4472,13 +4499,13 @@ TEST_CASE( "martial_and_cqb_choices_reject_unavailable_or_wrong_action_data", "[
     fixture.run( remote, martial_choice_request( fixture, remote, choose ), false );
     CHECK( remote.martial_arts_data->selected_style() == none );
     fixture.run( remote, martial_choice_request( fixture, remote,
-                 { martial_style_action::toggle_hands_free, karate } ) );
+    { martial_style_action::toggle_hands_free, karate } ) );
     CHECK_FALSE( remote.martial_arts_data->keep_hands_free );
     const bionic_id id( "bio_cqb" );
     const unsigned int uid = prepare_targeted_bionic( remote, id );
     const auto power = remote.get_power_level();
     fixture.run( remote, cqb_choice_request( fixture, remote, uid,
-                 { martial_style_action::select, matype_id( "not_a_real_style" ) } ) );
+    { martial_style_action::select, matype_id( "not_a_real_style" ) } ) );
     CHECK_FALSE( remote.has_active_bionic( id ) );
     CHECK( remote.get_power_level() == power );
     bionic_activation_choices extra;
@@ -4489,7 +4516,8 @@ TEST_CASE( "martial_and_cqb_choices_reject_unavailable_or_wrong_action_data", "[
     CHECK_FALSE( execute_owned_bionic_action( remote, uid, id, extra, bionic_action::deactivate ) );
 }
 
-TEST_CASE( "martial_turn_projection_rejects_unknown_styles_without_partial_changes", "[mp_martial]" )
+TEST_CASE( "martial_turn_projection_rejects_unknown_styles_without_partial_changes",
+           "[mp_martial]" )
 {
     reload_fixture fixture;
     npc &remote = fixture.remote();
@@ -4630,7 +4658,7 @@ TEST_CASE( "world_bionic_requests_require_ownership_and_native_power", "[mp_worl
     const auto position = host.pos_abs();
     const auto rng = rng_get_engine();
     fixture.run( remote, bionic_switch_request( fixture, remote,
-                 failure == "wrong_uid" ? uid + 10 : uid, id, true ), failure != "unauthorized" );
+            failure == "wrong_uid" ? uid + 10 : uid, id, true ), failure != "unauthorized" );
     CHECK( remote.get_power_level() == power );
     CHECK( remote.get_moves() == 100 );
     CHECK( host.pos_abs() == position );
@@ -4729,7 +4757,8 @@ TEST_CASE( "owned_resonator_changes_terrain_once_and_projects_the_delta", "[mp_w
         CHECK( here.ter( door ) == destroyed );
         CHECK( rng_get_engine() == rng );
     }
-    const JsonValue state = json_loader::from_string( cata_mp::serialize_remote_player_state( observer ) );
+    const JsonValue state = json_loader::from_string( cata_mp::serialize_remote_player_state(
+            observer ) );
     const JsonObject data = state.get_object();
     data.allow_omitted_members();
     bool found = false;
@@ -4745,7 +4774,8 @@ TEST_CASE( "owned_resonator_changes_terrain_once_and_projects_the_delta", "[mp_w
     CHECK( found );
 }
 
-TEST_CASE( "owned_magnet_preserves_item_counts_and_projects_source_and_landing", "[mp_world_bionic]" )
+TEST_CASE( "owned_magnet_preserves_item_counts_and_projects_source_and_landing",
+           "[mp_world_bionic]" )
 {
     reload_fixture fixture;
     const override_option animations( "ANIMATION_PROJECTILES", "false" );
@@ -4768,7 +4798,9 @@ TEST_CASE( "owned_magnet_preserves_item_counts_and_projects_source_and_landing",
     const tripoint_bub_ms distant = origin + tripoint( 12, 0, 0 );
     here.furn_set( sealed, furn_str_id( "f_crate_c" ) );
     REQUIRE( here.has_flag( ter_furn_flag::TFLAG_SEALED, sealed ) );
-    for( const auto &p : { source, source, sealed, distant, origin } ) {
+    for( const auto &p : {
+             source, source, sealed, distant, origin
+         } ) {
         add_magnet_test_item( here, p );
     }
     const tripoint_bub_ms nonmetal = origin + tripoint( 4, 2, 0 );
@@ -4789,7 +4821,9 @@ TEST_CASE( "owned_magnet_preserves_item_counts_and_projects_source_and_landing",
     CHECK( activator.get_moves() == 0 );
     CHECK( activator.get_wielded_item()->uid().get_value() == wielded_uid );
     CHECK( count_magnet_test_items( here, origin ) == 5 );
-    for( const auto &p : { source, landing, sealed, distant, origin, nonmetal } ) {
+    for( const auto &p : {
+             source, landing, sealed, distant, origin, nonmetal
+         } ) {
         CHECK( here.i_at( p ).size() == 1 );
     }
     if( !local ) {
@@ -4802,14 +4836,17 @@ TEST_CASE( "owned_magnet_preserves_item_counts_and_projects_source_and_landing",
         CHECK( count_magnet_test_items( here, origin ) == 5 );
         CHECK( rng_get_engine() == rng );
     }
-    const JsonValue state = json_loader::from_string( cata_mp::serialize_remote_player_state( observer ) );
+    const JsonValue state = json_loader::from_string( cata_mp::serialize_remote_player_state(
+            observer ) );
     const JsonObject data = state.get_object();
     data.allow_omitted_members();
     int found = 0;
     for( const JsonValue &entry : data.get_array( "tile_changes" ) ) {
         const JsonObject tile = entry.get_object();
         tile.allow_omitted_members();
-        for( const auto &p : { source, landing } ) {
+        for( const auto &p : {
+                 source, landing
+             } ) {
             const tripoint_abs_ms absolute = here.get_abs( p );
             if( tile.get_int( "x" ) == absolute.x() && tile.get_int( "y" ) == absolute.y() &&
                 tile.get_int( "z" ) == absolute.z() ) {
@@ -4884,7 +4921,7 @@ item_location extraction_corpse( Character &who, int charges )
 std::string water_start_request( reload_fixture &fixture, Character &who, unsigned int uid,
                                  const item_source &corpse )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", bionic_id( "bio_water_extractor" ) );
@@ -4895,7 +4932,7 @@ std::string water_start_request( reload_fixture &fixture, Character &who, unsign
 std::string water_choice_request( reload_fixture &fixture, Character &who,
                                   const unload_liquid_choice &choice )
 {
-    return fixture.request( who, "choose", [&]( JsonOut &out ) {
+    return fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "liquid", choice );
         out.member( "allow_consequences", true );
     } );
@@ -5045,14 +5082,16 @@ TEST_CASE( "water_extraction_revalidates_corpse_and_destination_identity", "[mp_
     }
 }
 
-TEST_CASE( "water_extraction_drinks_as_owner_and_survives_callback_cancellation", "[mp_bionic_water]" )
+TEST_CASE( "water_extraction_drinks_as_owner_and_survives_callback_cancellation",
+           "[mp_bionic_water]" )
 {
     consumption_fixture fixture;
     npc &who = fixture.remote();
     const auto uid = prepare_targeted_bionic( who, bionic_id( "bio_water_extractor" ) );
     const auto corpse = extraction_corpse( who, 4 );
     fixture.run( who, water_start_request( fixture, who, uid, capture_item_source( who, corpse ) ) );
-    class cancel_on_drink : public event_subscriber {
+    class cancel_on_drink : public event_subscriber
+    {
         public:
             using event_subscriber::notify;
 
@@ -5080,7 +5119,7 @@ TEST_CASE( "water_extraction_drinks_as_owner_and_survives_callback_cancellation"
     const auto request = water_choice_request( fixture, who, choice );
     fixture.run( who, request );
     REQUIRE( observer.count == 1 );
-    CHECK( consumption.actors == std::vector<character_id>{ who.getID() } );
+    CHECK( consumption.actors == std::vector<character_id> { who.getID() } );
     CHECK_FALSE( who.activity );
     CHECK( corpse->get_var( "remaining_water", -1 ) == 3 );
     CHECK( who.get_power_level() == 180_kJ );
@@ -5112,7 +5151,8 @@ TEST_CASE( "local_water_extraction_preserves_synchronous_pour_and_cancel", "[mp_
     CHECK( corpse->get_var( "remaining_water", -1 ) == ( pour ? 0 : 4 ) );
 }
 
-TEST_CASE( "client_water_selection_is_presentation_only_and_receives_remaining_water", "[mp_bionic_water]" )
+TEST_CASE( "client_water_selection_is_presentation_only_and_receives_remaining_water",
+           "[mp_bionic_water]" )
 {
     reload_fixture fixture;
     npc &who = fixture.remote();
@@ -5120,7 +5160,7 @@ TEST_CASE( "client_water_selection_is_presentation_only_and_receives_remaining_w
     const auto uid = prepare_targeted_bionic( who, id );
     const auto corpse = extraction_corpse( who, 4 );
     const auto result = fixture.run( who, water_start_request( fixture, who, uid,
-                                     capture_item_source( who, corpse ) ) );
+        capture_item_source( who, corpse ) ) );
     avatar &local = get_avatar();
     local.setpos( get_map(), tripoint_bub_ms( 62, 60, 0 ) );
     const auto local_uid = prepare_targeted_bionic( local, id );
@@ -5129,7 +5169,8 @@ TEST_CASE( "client_water_selection_is_presentation_only_and_receives_remaining_w
     choices.water_corpse = capture_item_source( local, local_corpse );
     cata_mp::set_client_mode( true );
     const auto rng = rng_get_engine();
-    REQUIRE( local.activate_bionic( **local.find_bionic_by_uid( local_uid ), false, nullptr, &choices ) );
+    REQUIRE( local.activate_bionic( **local.find_bionic_by_uid( local_uid ), false, nullptr,
+                                    &choices ) );
     CHECK( local.get_power_level() == 200_kJ );
     CHECK( local_corpse->get_var( "remaining_water", -1 ) == 5 );
     CHECK( rng_get_engine() == rng );
@@ -5360,28 +5401,30 @@ TEST_CASE( "folding_settles_cargo_and_vehicle_before_drop_callbacks_can_replace_
     }
     itype &rock = *const_cast<itype *>( item::find_type( itype_id( "rock" ) ) );
     const restore_on_out_of_scope restore_rock( rock.drop_action );
-    rock.drop_action = use_function( "folding_cargo_drop", []( Character *actor, item *,
-                                     const tripoint_bub_ms &position ) -> std::optional<int> {
-                                         actor->set_value( "fold_cargo_seen", "yes" );
-                                         const std::string mode = actor->get_value( "fold_drop_mode" ).str();
-    if( mode == "interrupt" ) {
-    actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    } else if( mode == "destroy" ) {
-    const auto target = get_map().veh_at( position );
-        REQUIRE( target );
-        get_map().destroy_vehicle( &target->vehicle() );
-    }
-    return 1;
-                                     } );
+    rock.drop_action = use_function( "folding_cargo_drop", []( Character * actor, item *,
+    const tripoint_bub_ms & position ) -> std::optional<int> {
+        actor->set_value( "fold_cargo_seen", "yes" );
+        const std::string mode = actor->get_value( "fold_drop_mode" ).str();
+        if( mode == "interrupt" )
+    {
+        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        } else if( mode == "destroy" )
+    {
+        const auto target = get_map().veh_at( position );
+            REQUIRE( target );
+            get_map().destroy_vehicle( &target->vehicle() );
+        }
+        return 1;
+    } );
     itype &packed = *const_cast<itype *>( item::find_type( itype_id( "generic_folded_vehicle" ) ) );
     const restore_on_out_of_scope restore_packed( packed.drop_action );
-    packed.drop_action = use_function( "folding_packed_drop", []( Character *actor, item *,
-                                       const tripoint_bub_ms &position ) -> std::optional<int> {
-                                           CHECK_FALSE( get_map().veh_at( position ) );
-                                           actor->set_value( "fold_packed_seen", "yes" );
-                                           actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-                                           return std::nullopt;
-                                       } );
+    packed.drop_action = use_function( "folding_packed_drop", []( Character * actor, item *,
+    const tripoint_bub_ms & position ) -> std::optional<int> {
+        CHECK_FALSE( get_map().veh_at( position ) );
+        actor->set_value( "fold_packed_seen", "yes" );
+        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        return std::nullopt;
+    } );
     const int host_moves = host.get_moves();
     who.activity.actor->finish( who.activity, who );
     CHECK( who.get_value( "fold_cargo_seen" ).str() == "yes" );
@@ -5414,7 +5457,7 @@ TEST_CASE( "owned_unfolding_keeps_one_detached_item_and_checks_without_world_or_
     const auto origin = who.pos_bub();
     const size_t vehicles = here.get_vehicles().size();
     const auto routing = here.pathfinding_cache_revision();
-    const std::string start = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const std::string start = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", source );
         out.member( "item_type", "folded_bicycle" );
@@ -5483,7 +5526,8 @@ TEST_CASE( "unfold_start_events_cannot_leave_a_second_folded_source",
     map &here = get_map();
     get_avatar().setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
     who.set_wielded_item( item( itype_id( "folded_bicycle" ) ) );
-    class cancel_on_unfold : public event_subscriber {
+    class cancel_on_unfold : public event_subscriber
+    {
         public:
             using event_subscriber::notify;
 
@@ -5610,7 +5654,9 @@ TEST_CASE( "owned_vehicle_horn_uses_reachable_controls_and_sounds_once",
     here.add_vehicle_to_cache( target );
     target->is_locked = true;
     sounds::reset_sounds();
-    const on_out_of_scope clear_sounds( []() { sounds::reset_sounds(); } );
+    const on_out_of_scope clear_sounds( []() {
+        sounds::reset_sounds();
+    } );
 
     const auto choice = control_choice( who, *target, "horn" );
     who.setpos( here, position + tripoint_rel_ms( 2, 0, 0 ) );
@@ -5716,11 +5762,15 @@ TEST_CASE( "remote_vehicle_binding_is_per_character_and_rejects_replacement_iden
     npc &remote = fixture.remote();
     vehicle &first = owned_test_vehicle( host, tripoint_bub_ms( 45, 45, 0 ) );
     vehicle &second = owned_test_vehicle( remote, tripoint_bub_ms( 65, 65, 0 ) );
-    for( vehicle *target : { &first, &second } ) {
+    for( vehicle *target : {
+             &first, &second
+         } ) {
         REQUIRE( target->install_part( here, point_rel_ms::zero,
                                        vpart_id( "drive_by_wire_controls" ) ) >= 0 );
     }
-    for( Character *who : { static_cast<Character *>( &host ), static_cast<Character *>( &remote ) } ) {
+    for( Character *who : {
+             static_cast<Character *>( &host ), static_cast<Character *>( &remote )
+         } ) {
         item controller( itype_id( "remotevehcontrol" ) );
         controller.active = true;
         who->set_wielded_item( controller );
@@ -5790,7 +5840,7 @@ TEST_CASE( "vehicle_start_assignment_handles_removed_owner_or_vehicle",
             }
     } events( who.getID(), &target, retire_owner );
     const std::string reply = fixture.run( who, control_request( fixture, who,
-                                           control_choice( who, target, "take" ) ) );
+        control_choice( who, target, "take" ) ) );
     REQUIRE( events.fired );
     if( retire_owner ) {
         CHECK( reply.empty() );
@@ -5906,7 +5956,7 @@ TEST_CASE( "vehicle_driving_intents_reject_unowned_controls_and_mutation_uploads
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     get_avatar().setpos( here, tripoint_bub_ms( 40, 40, 0 ) );
     recipient.turn.granted_this_turn = true;
-    const auto send = [&]( const std::string &action, int dx, int dy ) {
+    const auto send = [&]( const std::string & action, int dx, int dy ) {
         std::ostringstream stream;
         JsonOut out( stream );
         out.start_object();
@@ -5921,7 +5971,7 @@ TEST_CASE( "vehicle_driving_intents_reject_unowned_controls_and_mutation_uploads
         out.end_object();
         out.end_object();
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "player",
-                                               stream.str(), recipient.admission } ) );
+                stream.str(), recipient.admission } ) );
         cata_mp::process_mp_events();
     };
     const int strength = who.get_str_base();
@@ -5997,7 +6047,7 @@ TEST_CASE( "remote_driving_feedback_and_sinking_do_not_depend_on_the_host",
     }
     SECTION( "broken driving controls stop accepting input" ) {
         const int controls = target.avail_part_with_feature( here.veh_at( who.pos_bub() )->part_index(),
-                             VPFLAG_CONTROLS );
+            VPFLAG_CONTROLS );
         REQUIRE( controls >= 0 );
         target.set_hp( target.part( controls ), 0, false );
         const auto before = rng_get_engine();
@@ -6035,7 +6085,8 @@ TEST_CASE( "owned_hotwire_uses_operator_skill_time_save_and_replay",
     avatar &host = get_avatar();
     host.setpos( here, tripoint_bub_ms( 40, 40, 0 ) );
     const int host_moves = host.get_moves();
-    const std::string request = control_request( fixture, who, control_choice( who, target, "hotwire" ) );
+    const std::string request = control_request( fixture, who, control_choice( who, target,
+        "hotwire" ) );
     fixture.run( who, request );
     REQUIRE( who.activity.id() == activity_id( "ACT_HOTWIRE_CAR" ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
@@ -6086,7 +6137,7 @@ TEST_CASE( "owned_hotwire_cancels_lost_tools_controls_and_replaced_vehicles",
     }
     SECTION( "controls destroyed" ) {
         const int controls = target.avail_part_with_feature( here.veh_at( who.pos_bub() )->part_index(),
-                             VPFLAG_CONTROLS );
+            VPFLAG_CONTROLS );
         REQUIRE( controls >= 0 );
         target.set_hp( target.part( controls ), 0, false );
     }
@@ -6196,12 +6247,14 @@ TEST_CASE( "obsolete_vehicle_toggles_cannot_upload_state_or_change_engines",
     target.engine_on = true;
     const int strength = who.get_str_base();
     const auto before = rng_get_engine();
-    for( const char *action : { "control_vehicle", "stop_engine", "toggle_engine" } ) {
+    for( const char *action : {
+             "control_vehicle", "stop_engine", "toggle_engine"
+         } ) {
         next_test_remote_turn( recipient );
         const std::string wire = test_granted_action( std::string( "{\"action\":\"" ) + action +
-                                 "\",\"char_stats\":{\"str\":999}}", recipient.turn.grant_seq );
+            "\",\"char_stats\":{\"str\":999}}", recipient.turn.grant_seq );
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "player", wire,
-                                               recipient.admission } ) );
+                recipient.admission } ) );
         cata_mp::process_mp_events();
         CHECK( target.engine_on );
         CHECK( who.in_vehicle );
@@ -6221,7 +6274,7 @@ TEST_CASE( "vehicle_alarm_operations_use_the_actual_operator",
     auto &recipient = bind_feedback_player( who, 'a', 701 );
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     const int controls = target.avail_part_with_feature( here.veh_at( who.pos_bub() )->part_index(),
-                         VPFLAG_CONTROLS );
+        VPFLAG_CONTROLS );
     REQUIRE( controls >= 0 );
     if( !target.has_security_working( here ) ) {
         REQUIRE( target.install_part( here, target.part( controls ).mount,
@@ -6253,7 +6306,8 @@ TEST_CASE( "vehicle_alarm_operations_use_the_actual_operator",
     }
     REQUIRE( selected_roll );
     rng_get_engine() = alarm_rng;
-    const std::string request = control_request( fixture, who, control_choice( who, target, "smash_alarm" ) );
+    const std::string request = control_request( fixture, who, control_choice( who, target,
+        "smash_alarm" ) );
     fixture.run( who, request );
     CHECK_FALSE( target.is_alarm_on );
     CHECK( target.part( controls ).hp() == controls_hp );
@@ -6325,7 +6379,8 @@ TEST_CASE( "owned_autopilot_follow_uses_operator_startup_and_persists_target",
     avatar &host = get_avatar();
     host.setpos( get_map(), tripoint_bub_ms( 40, 40, 0 ) );
     const int host_moves = host.get_moves();
-    const auto request = control_request( fixture, who, control_choice( who, target, "autopilot_follow" ) );
+    const auto request = control_request( fixture, who, control_choice( who, target,
+        "autopilot_follow" ) );
     fixture.run( who, request );
     REQUIRE( target.is_following );
     CHECK( target.get_follow_target() == &who );
@@ -6364,7 +6419,8 @@ TEST_CASE( "autopilot_tracks_remote_player_and_suspends_for_their_boarding",
     bind_feedback_player( who, 'a', 701 );
     vehicle &target = owned_autopilot_vehicle( who );
     target.engine_on = true;
-    fixture.run( who, control_request( fixture, who, control_choice( who, target, "autopilot_follow" ) ) );
+    fixture.run( who, control_request( fixture, who, control_choice( who, target,
+            "autopilot_follow" ) ) );
     REQUIRE( target.get_follow_target() == &who );
     avatar &host = get_avatar();
     owned_test_vehicle( host, tripoint_bub_ms( 30, 30, 0 ) );
@@ -6464,7 +6520,8 @@ TEST_CASE( "owned_autopilot_settings_validate_parts_access_and_replay",
     vehicle &target = owned_autopilot_vehicle( who );
     target.engine_on = target.autopilot_on = target.is_following = true;
     target.following_character = who.getID();
-    const auto disable = control_request( fixture, who, control_choice( who, target, "precollision_off" ) );
+    const auto disable = control_request( fixture, who, control_choice( who, target,
+        "precollision_off" ) );
     fixture.run( who, disable );
     REQUIRE_FALSE( target.precollision_on );
     const auto rng = rng_get_engine();
@@ -6472,7 +6529,8 @@ TEST_CASE( "owned_autopilot_settings_validate_parts_access_and_replay",
     CHECK_FALSE( target.precollision_on );
     CHECK( rng_get_engine() == rng );
     REQUIRE_FALSE( recipient.feedback.pending.empty() );
-    fixture.run( who, control_request( fixture, who, control_choice( who, target, "precollision_on" ) ) );
+    fixture.run( who, control_request( fixture, who, control_choice( who, target,
+            "precollision_on" ) ) );
     REQUIRE( target.precollision_on );
     const auto stop = control_choice( who, target, "autopilot_stop" );
     SECTION( "stopping uses native state and engine shutdown" ) {
@@ -6506,7 +6564,9 @@ TEST_CASE( "owned_autopilot_patrol_uses_initiating_faction_zones_and_survives_sa
     map &here = get_map();
     zone_manager &zones = zone_manager::get_manager();
     zones.clear();
-    const on_out_of_scope clear_zones( [&]() { zones.clear(); } );
+    const on_out_of_scope clear_zones( [&]() {
+        zones.clear();
+    } );
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     who.set_fac( faction_id( "free_merchants" ) );
@@ -6517,12 +6577,14 @@ TEST_CASE( "owned_autopilot_patrol_uses_initiating_faction_zones_and_survives_sa
     const auto end = here.get_abs( tripoint_bub_ms( 85, 75, 0 ) );
     zones.add( "Host patrol", zone_type_id( "VEHICLE_PATROL" ), your_fac, false, true, start, end );
     zones.cache_data();
-    fixture.run( who, control_request( fixture, who, control_choice( who, target, "autopilot_patrol" ) ) );
+    fixture.run( who, control_request( fixture, who, control_choice( who, target,
+            "autopilot_patrol" ) ) );
     CHECK_FALSE( target.is_patrolling );
     zones.add( "Operator patrol", zone_type_id( "VEHICLE_PATROL" ), who.get_faction()->id,
                false, true, start, end );
     zones.cache_data();
-    fixture.run( who, control_request( fixture, who, control_choice( who, target, "autopilot_patrol" ) ) );
+    fixture.run( who, control_request( fixture, who, control_choice( who, target,
+            "autopilot_patrol" ) ) );
     REQUIRE( target.is_patrolling );
     CHECK_FALSE( target.is_following );
     CHECK( target.patrol_faction == who.get_faction()->id );
@@ -6582,7 +6644,7 @@ vehicle &radio_vehicle( Character &who, bool advanced = true )
 std::string radio_request( reload_fixture &fixture, Character &who, const std::string &action,
                            std::optional<int64_t> uid = std::nullopt )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, who.get_wielded_item() ) );
         out.member( "item_type", "remotevehcontrol" );
@@ -6622,7 +6684,7 @@ namespace
 std::string bionic_radio_request( reload_fixture &fixture, Character &who, unsigned int uid,
                                   const std::string &action, int64_t vehicle_id )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", "bio_remote" );
@@ -6693,7 +6755,7 @@ TEST_CASE( "remote_cbm_security_saves_owner_roll_and_bills_only_success", "[mp_b
     save_reload_activity( who );
     CHECK( rng_get_engine() == scanned );
     const bool consent = GENERATE( false, true );
-    const auto answer = fixture.request( who, "choose", [&]( JsonOut &out ) {
+    const auto answer = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "remote_security", consent );
     } );
     fixture.run( who, answer );
@@ -6711,7 +6773,8 @@ TEST_CASE( "remote_cbm_security_saves_owner_roll_and_bills_only_success", "[mp_b
     CHECK( who.get_power_level() == power - ( consent ? 1_kJ : 0_kJ ) );
 }
 
-TEST_CASE( "remote_cbm_one_action_keeps_installed_identity_through_engine_start", "[mp_bionic_remote]" )
+TEST_CASE( "remote_cbm_one_action_keeps_installed_identity_through_engine_start",
+           "[mp_bionic_remote]" )
 {
     vehicle_control_fixture fixture;
     npc &who = fixture.remote();
@@ -6720,7 +6783,7 @@ TEST_CASE( "remote_cbm_one_action_keeps_installed_identity_through_engine_start"
     vehicle &target = radio_vehicle( who, false );
     const auto power = who.get_power_level();
     const auto reply = fixture.run( who, bionic_radio_request( fixture, who, uid, "action",
-                                    target.uid().get_value() ) );
+        target.uid().get_value() ) );
     auto *actor = dynamic_cast<remote_vehicle_activity_actor *>( who.activity.actor.get() );
     REQUIRE( actor );
     REQUIRE( actor->waiting_for_action() );
@@ -6742,7 +6805,7 @@ TEST_CASE( "remote_cbm_one_action_keeps_installed_identity_through_engine_start"
         choice.vehicle_id = target.uid().get_value();
         choice.position = target.get_avail_parts( "CTRL_ELECTRONIC" ).begin()->pos_abs();
         choice.action = "start";
-        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "vehicle_control", choice );
         } ) );
         REQUIRE( who.activity.id() == activity_id( "ACT_START_ENGINES" ) );
@@ -6773,7 +6836,7 @@ TEST_CASE( "remote_cbm_radio_signals_spend_only_operators_time_and_power", "[mp_
     const auto host_power = get_avatar().get_power_level();
     const int host_moves = get_avatar().get_moves();
     const int button = GENERATE( 1, 2, 3, 4 );
-    const auto request = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto request = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", "bio_remote" );
@@ -6818,7 +6881,7 @@ item_location toy_car( map &here, const tripoint_bub_ms &position )
 
 std::string toy_radio_request( reload_fixture &fixture, Character &who, int choice )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, who.get_wielded_item() ) );
         out.member( "item_type", "radiocontrol" );
@@ -6831,7 +6894,7 @@ std::string toy_radio_request( reload_fixture &fixture, Character &who, int choi
 std::string toy_drive_request( reload_fixture &fixture, Character &who,
                                const radio_car_binding &binding, const point_rel_ms &direction )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "radio_car_drive" );
         out.member( "car", binding.car );
         out.member( "position", binding.position );
@@ -6992,7 +7055,8 @@ TEST_CASE( "radio_car_legacy_binding_and_turn_projection_keep_absolute_identity"
     CHECK( rng_get_engine() == rng );
 }
 
-TEST_CASE( "radio_car_cbm_binding_uses_installed_operator_and_deactivates_cleanly", "[mp_radio_car]" )
+TEST_CASE( "radio_car_cbm_binding_uses_installed_operator_and_deactivates_cleanly",
+           "[mp_radio_car]" )
 {
     vehicle_control_fixture fixture;
     map &here = get_map();
@@ -7001,7 +7065,7 @@ TEST_CASE( "radio_car_cbm_binding_uses_installed_operator_and_deactivates_cleanl
     const unsigned int uid = prepare_targeted_bionic( who, type );
     const item_location car = toy_car( here, who.pos_bub() + point_rel_ms( 2, 0 ) );
     const auto power = who.get_power_level();
-    const auto request = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto request = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", type );
@@ -7114,7 +7178,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
         rng( 0, 0 );
         canceled_rng = rng_get_engine();
     }
-    const auto answer = fixture.request( who, "choose", [&]( JsonOut &out ) {
+    const auto answer = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "remote_security", consent );
     } );
     fixture.run( who, answer );
@@ -7163,7 +7227,7 @@ TEST_CASE( "one_remote_vehicle_action_keeps_native_startup_without_granting_driv
     choice.vehicle_id = target.uid().get_value();
     choice.position = target.get_avail_parts( "CTRL_ELECTRONIC" ).begin()->pos_abs();
     choice.action = "start";
-    const std::string action = fixture.request( who, "choose", [&]( JsonOut &out ) {
+    const std::string action = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "vehicle_control", choice );
     } );
     fixture.run( who, action );
@@ -7227,7 +7291,7 @@ TEST_CASE( "local_remote_controller_retains_native_invocation_result_and_charge"
     choices.remote_vehicle_uid = target.uid().get_value();
     // invoke_item returns whether the item itself was consumed, not success.
     CHECK_FALSE( who.Character::invoke_item( controller.get_item(), "REMOTEVEH", who.pos_bub(),
-                 who.get_moves(), &choices ) );
+            who.get_moves(), &choices ) );
     CHECK( controller->ammo_remaining() == before - 1 );
     CHECK( controller->active );
     CHECK( resolve_remote_vehicle( who, get_map() ) == &target );
@@ -7254,7 +7318,7 @@ TEST_CASE( "local_vehicle_menu_requires_its_live_remote_controller_outside_reach
     }
     target.build_interact_menu( menu, &here, controls, false );
     const std::vector<veh_menu_item> entries = menu.get_items();
-    const auto stop = std::find_if( entries.begin(), entries.end(), []( const veh_menu_item &entry ) {
+    const auto stop = std::find_if( entries.begin(), entries.end(), []( const veh_menu_item & entry ) {
         return entry._hotkey_action == "TOGGLE_ENGINE";
     } );
     REQUIRE( stop != entries.end() );
@@ -7284,7 +7348,7 @@ TEST_CASE( "saved_remote_security_scan_never_uses_a_replacement_controller",
     who.remove_weapon();
     controller = remote_controller( who );
     const int ammo = controller->ammo_remaining();
-    fixture.run( who, fixture.request( who, "choose", []( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "choose", []( JsonOut & out ) {
         out.member( "remote_security", true );
     } ) );
     CHECK_FALSE( who.activity );
@@ -7345,7 +7409,8 @@ TEST_CASE( "owned_vehicle_device_choices_are_read_only_and_replay_once",
     }
     const auto initial_rng = rng_get_engine();
     const auto options = vehicle_electronics_options( who, here, target );
-    const auto lights = std::find_if( options.begin(), options.end(), []( const vehicle_electronics_option &option ) {
+    const auto lights = std::find_if( options.begin(),
+    options.end(), []( const vehicle_electronics_option & option ) {
         return option.choice.system == "CONE_LIGHT";
     } );
     REQUIRE( lights != options.end() );
@@ -7353,7 +7418,8 @@ TEST_CASE( "owned_vehicle_device_choices_are_read_only_and_replay_once",
     CHECK( lights->choice.enabled );
     require_lights( target, false );
     CHECK( rng_get_engine() == initial_rng );
-    const auto request = control_request( fixture, who, electronic_choice( who, target, "CONE_LIGHT", true ) );
+    const auto request = control_request( fixture, who, electronic_choice( who, target, "CONE_LIGHT",
+        true ) );
     fixture.run( who, request );
     require_lights( target, true );
     CHECK( here.get_cache_ref( who.posz() ).lightmap_dirty );
@@ -7362,7 +7428,8 @@ TEST_CASE( "owned_vehicle_device_choices_are_read_only_and_replay_once",
     fixture.run( who, request );
     require_lights( target, true );
     CHECK( rng_get_engine() == rng );
-    fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "CONE_LIGHT", false ) ) );
+    fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "CONE_LIGHT",
+            false ) ) );
     require_lights( target, false );
     CHECK_FALSE( who.controlling_vehicle );
     CHECK_FALSE( get_avatar().controlling_vehicle );
@@ -7415,17 +7482,20 @@ TEST_CASE( "owned_camera_and_reactor_commands_validate_power_and_hardware_identi
     SECTION( "camera state is explicit and refreshes visibility" ) {
         REQUIRE( target.install_part( here, point_rel_ms::zero, vpart_id( "cam_control" ) ) >= 0 );
         target.camera_on = false;
-        const auto request = control_request( fixture, who, electronic_choice( who, target, "camera", true ) );
+        const auto request = control_request( fixture, who, electronic_choice( who, target, "camera",
+            true ) );
         fixture.run( who, request );
         CHECK( target.camera_on );
         CHECK( here.get_cache_ref( who.posz() ).seen_cache_dirty );
         fixture.run( who, request );
         CHECK( target.camera_on );
-        fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "camera", false ) ) );
+        fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "camera",
+                false ) ) );
         CHECK_FALSE( target.camera_on );
         target.discharge_battery( here, target.fuel_left( here, itype_id( "battery" ) ) );
         REQUIRE( target.fuel_left( here, itype_id( "battery" ) ) == 0 );
-        fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "camera", true ) ) );
+        fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "camera",
+                true ) ) );
         CHECK_FALSE( target.camera_on );
     }
     SECTION( "removed reactor never addresses its replacement" ) {
@@ -7475,18 +7545,22 @@ TEST_CASE( "owned_motorized_doors_keep_native_blocking_locking_and_group_rules",
     get_avatar().setpos( here, tripoint_bub_ms( 30, 30, 0 ) );
     fixture.run( who, control_request( fixture, who, close ) );
     CHECK_FALSE( target.part( door ).open );
-    fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "door_lock", true, id ) ) );
+    fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "door_lock", true,
+            id ) ) );
     CHECK( target.part( door ).locked );
-    const auto all_open = control_request( fixture, who, electronic_choice( who, target, "doors_open", true ) );
+    const auto all_open = control_request( fixture, who, electronic_choice( who, target, "doors_open",
+        true ) );
     fixture.run( who, all_open );
     CHECK_FALSE( target.part( door ).locked );
     CHECK( target.part( door ).open );
     fixture.run( who, all_open );
     CHECK( target.part( door ).open );
-    fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "doors_and_curtains_close", false ) ) );
+    fixture.run( who, control_request( fixture, who, electronic_choice( who, target,
+            "doors_and_curtains_close", false ) ) );
     CHECK_FALSE( target.part( door ).open );
     target.remove_part( target.part( motor ) );
-    fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "door_open", true, id ) ) );
+    fixture.run( who, control_request( fixture, who, electronic_choice( who, target, "door_open", true,
+            id ) ) );
     CHECK_FALSE( target.part( door ).open );
 }
 
@@ -7506,7 +7580,7 @@ TEST_CASE( "remote_one_shot_electronics_uses_the_authorized_controller_once",
     auto choice = electronic_choice( who, target, "CONE_LIGHT", true );
     choice.position = target.get_avail_parts( "REMOTE_CONTROLS" ).begin()->pos_abs();
     const int ammo = controller->ammo_remaining();
-    const auto request = fixture.request( who, "choose", [&]( JsonOut &out ) {
+    const auto request = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "vehicle_control", choice );
     } );
     fixture.run( who, request );
@@ -7532,7 +7606,8 @@ TEST_CASE( "native_electronics_menu_dispatches_the_same_operator_command",
     target.build_electronics_menu( here, menu );
     require_lights( target, false );
     const auto entries = menu.get_items();
-    const auto lights = std::find_if( entries.begin(), entries.end(), []( const veh_menu_item &entry ) {
+    const auto lights = std::find_if( entries.begin(),
+    entries.end(), []( const veh_menu_item & entry ) {
         return entry._hotkey_action == "TOGGLE_HEADLIGHT";
     } );
     REQUIRE( lights != entries.end() );
@@ -7549,13 +7624,15 @@ TEST_CASE( "planter_enabling_reads_the_operator_environment_instead_of_the_host"
     npc &who = fixture.remote();
     map &here = get_map();
     vehicle &target = electronic_vehicle( who );
-    const int planter = target.install_part( here, next_electronic_mount( target ), vpart_id( "seed_drill" ) );
+    const int planter = target.install_part( here, next_electronic_mount( target ),
+        vpart_id( "seed_drill" ) );
     REQUIRE( planter >= 0 );
     who.setpos( here, tripoint_bub_ms( 50, 50, 0 ), false );
     here.ter_set( who.pos_bub(), ter_str_id( "t_greenhouse_tilled" ) );
     get_avatar().setpos( here, tripoint_bub_ms( 30, 30, -1 ), false );
     REQUIRE( warm_enough_to_plant( who.pos_bub(), itype_id( "seed_buckwheat" ) ).success() );
-    REQUIRE_FALSE( warm_enough_to_plant( get_avatar().pos_bub(), itype_id( "seed_buckwheat" ) ).success() );
+    REQUIRE_FALSE( warm_enough_to_plant( get_avatar().pos_bub(),
+                                         itype_id( "seed_buckwheat" ) ).success() );
     CHECK( can_enable_vehicle_part( who, here, target, target.part( planter ) ) );
     CHECK_FALSE( target.can_enable( here, target.part( planter ) ) );
     // Ordinary soil must forecast temperature without advancing wind or gameplay RNG.
@@ -7590,7 +7667,8 @@ int install_test_appliance( Character &who, vehicle &target, const std::string &
     REQUIRE( index >= 0 );
     target.part( index ).enabled = false;
     here.add_vehicle_to_cache( &target );
-    who.setpos( here, here.get_bub( target.abs_part_pos( target.part( index ) ) ) + tripoint_rel_ms( 0, 1, 0 ) );
+    who.setpos( here, here.get_bub( target.abs_part_pos( target.part( index ) ) ) + tripoint_rel_ms( 0,
+            1, 0 ) );
     who.set_moves( 100 );
     return index;
 }
@@ -7615,7 +7693,7 @@ vehicle_control_selection appliance_choice( Character &who, vehicle &target, int
     choice.appliance->part_id = target.part( part ).get_base().uid().get_value();
     choice.appliance->enabled = enabled;
     if( detergent ) {
-        choice.appliance->detergent = comp_selection<item_comp>{from, item_comp( itype_id( "detergent" ), 5 )};
+        choice.appliance->detergent = comp_selection<item_comp> {from, item_comp( itype_id( "detergent" ), 5 )};
     }
     return choice;
 }
@@ -7645,11 +7723,13 @@ TEST_CASE( "owned_washer_uses_operator_supplies_and_never_duplicates_start_costs
     get_avatar().i_add( item( itype_id( "detergent" ), calendar::turn, 20 ) );
     const auto rng = rng_get_engine();
     const auto query = query_vehicle_appliance( who, get_map(), target,
-                       target.abs_part_pos( target.part( machine ) ), target.part( machine ).get_base().uid().get_value() );
+        target.abs_part_pos( target.part( machine ) ),
+        target.part( machine ).get_base().uid().get_value() );
     REQUIRE( query );
     REQUIRE( query->appliance );
     REQUIRE( query->appliance->detergent );
-    REQUIRE( valid_vehicle_appliance_selection( who, get_map(), target, query->position, *query->appliance ) );
+    REQUIRE( valid_vehicle_appliance_selection( who, get_map(), target, query->position,
+            *query->appliance ) );
     CHECK_FALSE( target.part( machine ).enabled );
     CHECK( target.fuel_left( get_map(), itype_id( "water" ) ) == 100 );
     CHECK( who.charges_of( itype_id( "detergent" ) ) == 10 );
@@ -7667,7 +7747,8 @@ TEST_CASE( "owned_washer_uses_operator_supplies_and_never_duplicates_start_costs
     fixture.run( who, control_request( fixture, who, *query ) );
     CHECK( target.fuel_left( get_map(), itype_id( "water" ) ) == 76 );
     CHECK( who.charges_of( itype_id( "detergent" ) ) == 5 );
-    fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine, false ) ) );
+    fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine,
+            false ) ) );
     CHECK_FALSE( target.part( machine ).enabled );
     CHECK( who.charges_of( itype_id( "detergent" ) ) == 5 );
 }
@@ -7771,7 +7852,8 @@ TEST_CASE( "owned_autoclave_preserves_sterilization_preconditions",
     fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine, true ) ) );
     CHECK( target.part( machine ).enabled == valid );
     CHECK( target.fuel_left( get_map(), itype_id( "water" ) ) == ( valid ? 92 : 100 ) );
-    CHECK( target.get_items( target.part( machine ) ).only_item().age() == ( valid ? 0_turns : 30_minutes ) );
+    CHECK( target.get_items( target.part( machine ) ).only_item().age() ==
+           ( valid ? 0_turns : 30_minutes ) );
 }
 
 TEST_CASE( "owned_cooker_checks_power_and_resets_nested_food_progress",
@@ -7810,11 +7892,13 @@ TEST_CASE( "owned_weather_station_start_and_cancel_reuse_native_timer",
     fixture.run( who, start );
     CHECK( target.part( machine ).enabled );
     REQUIRE( target.get_items( target.part( machine ) ).size() == 1 );
-    CHECK( target.get_items( target.part( machine ) ).only_item().typeId() == itype_id( "mws_weather_data_incomplete" ) );
+    CHECK( target.get_items( target.part( machine ) ).only_item().typeId() ==
+           itype_id( "mws_weather_data_incomplete" ) );
     CHECK( target.get_items( target.part( machine ) ).only_item().age() == 0_turns );
     fixture.run( who, start );
     CHECK( target.get_items( target.part( machine ) ).size() == 1 );
-    fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine, false ) ) );
+    fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine,
+            false ) ) );
     CHECK_FALSE( target.part( machine ).enabled );
 }
 
@@ -7826,7 +7910,8 @@ TEST_CASE( "owned_boiler_outside_its_dimension_never_destroys_cargo",
     bind_feedback_player( who, 'a', 701 );
     vehicle &target = electronic_vehicle( who );
     const int machine = install_test_appliance( who, target, "ap_nl_safehouse_boiler" );
-    REQUIRE( target.add_item( get_map(), target.part( machine ), item( itype_id( "rock" ), calendar::turn ) ) );
+    REQUIRE( target.add_item( get_map(), target.part( machine ), item( itype_id( "rock" ),
+            calendar::turn ) ) );
     const int battery = target.fuel_left( get_map(), itype_id( "battery" ) );
     fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine, true ) ) );
     CHECK( target.get_items( target.part( machine ) ).size() == 1 );
@@ -7846,7 +7931,8 @@ TEST_CASE( "native_appliance_callback_uses_owned_command_and_stable_hardware_ide
     // Adding supplies can wield them and spend the fixture's initial moves.
     who.set_moves( 100 );
     veh_menu menu( target, "appliances" );
-    add_vehicle_appliance_menu( menu, get_map(), target, target.abs_part_pos( target.part( machine ) ) );
+    add_vehicle_appliance_menu( menu, get_map(), target,
+                                target.abs_part_pos( target.part( machine ) ) );
     const auto entries = menu.get_items();
     REQUIRE( entries.size() == 1 );
     CHECK_FALSE( target.part( machine ).enabled );
@@ -7861,7 +7947,8 @@ TEST_CASE( "native_appliance_callback_uses_owned_command_and_stable_hardware_ide
 
 namespace
 {
-int test_water_tank( vehicle &target, const itype_id &type = itype_id( "water_clean" ), int amount = 4 )
+int test_water_tank( vehicle &target, const itype_id &type = itype_id( "water_clean" ),
+                     int amount = 4 )
 {
     for( const vpart_reference &part : target.get_all_parts() ) {
         if( part.part().is_tank() ) {
@@ -7955,7 +8042,8 @@ TEST_CASE( "owned_faucet_transfer_revalidates_access_and_source_each_turn",
     const int tank = test_water_tank( target );
     item_location bottle = who.i_add( item( itype_id( "bottle_plastic" ), calendar::turn ) );
     who.set_moves( 100 );
-    fixture.run( who, control_request( fixture, who, fill_water_choice( who, target, tap, tank, bottle ) ) );
+    fixture.run( who, control_request( fixture, who, fill_water_choice( who, target, tap, tank,
+            bottle ) ) );
     REQUIRE( who.activity );
     SECTION( "faucet removed" ) {
         target.remove_part( target.part( tap ) );
@@ -8134,8 +8222,8 @@ TEST_CASE( "legacy_actorless_liquid_save_still_executes_its_native_transfer",
     destination.dest_opt = LD_ITEM;
     destination.item_loc = bottle;
     REQUIRE( liquid_handler::perform_liquid_transfer( base->only_item(), nullptr, &target,
-             tank, nullptr, destination, true ) );
-    REQUIRE_FALSE( who.activity.actor );
+            tank, nullptr, destination, true ) );
+    REQUIRE( who.activity.actor );
     std::ostringstream encoded;
     JsonOut out( encoded );
     who.activity.serialize( out );
@@ -8144,7 +8232,7 @@ TEST_CASE( "legacy_actorless_liquid_save_still_executes_its_native_transfer",
     restored.deserialize( value.get_object() );
     who.activity = std::move( restored );
     REQUIRE( who.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
-    REQUIRE_FALSE( who.activity.actor );
+    REQUIRE( who.activity.actor );
     CHECK( who.activity.execution() == activity_execution::local );
     who.activity.do_turn( who );
     REQUIRE_FALSE( bottle->empty() );
@@ -8178,7 +8266,8 @@ vehicle_control_selection heating_choice( Character &who, vehicle &target,
     return choice;
 }
 
-std::pair<std::string, std::string> finish_vehicle_heating( reload_fixture &fixture, Character &who )
+std::pair<std::string, std::string> finish_vehicle_heating( reload_fixture &fixture,
+        Character &who )
 {
     REQUIRE( is_vehicle_heating( who.activity ) );
     for( int turn = 0; who.activity.moves_left > 100 && turn < 2000; ++turn ) {
@@ -8209,7 +8298,8 @@ TEST_CASE( "mounted_heating_owns_food_power_duration_and_saved_completion",
     const std::string host = needs_state( get_avatar() );
     const units::mass mass = food->count_by_charges() ? food->weight( false, false ) / food->charges :
                              food->weight( false, false );
-    const auto required = heating_requirements_for_weight( 0_gram, mass, food->volume( false, true, 1 ) );
+    const auto required = heating_requirements_for_weight( 0_gram, mass, food->volume( false, true,
+        1 ) );
     const int battery = target.fuel_left( get_map(), itype_id( "battery" ) );
     const auto rng = rng_get_engine();
     CHECK( valid_vehicle_heating( who, get_map(), target, choice.position, *choice.heating ) );
@@ -8225,7 +8315,7 @@ TEST_CASE( "mounted_heating_owns_food_power_duration_and_saved_completion",
     CHECK_FALSE( who.activity );
     CHECK( target.fuel_left( get_map(), itype_id( "battery" ) ) ==
            battery - required.ammo * itype_id( "hotplate" )->charges_to_use() );
-    const auto hot = who.items_with( []( const item &it ) {
+    const auto hot = who.items_with( []( const item & it ) {
         return it.typeId() == itype_id( "apple" ) && it.has_own_flag( flag_HOT );
     } );
     REQUIRE( hot.size() == 1 );
@@ -8333,15 +8423,28 @@ TEST_CASE( "mounted_heating_rejects_forged_requests_before_consuming_resources",
     item_location food = drinking_source( who );
     vehicle &target = electronic_vehicle( who );
     auto choice = heating_choice( who, target, food );
-    SECTION( "wrong tool identity" ) { ++choice.heating->installed_tool; }
-    SECTION( "missing hardware" ) { choice.heating->part = 0; }
-    SECTION( "unavailable method" ) { choice.heating->method = "HEAT_ALL_ITEMS"; }
-    SECTION( "oversized portion" ) { choice.heating->items.front().second = 999; }
-    SECTION( "duplicate item" ) { choice.heating->items.push_back( choice.heating->items.front() ); }
-    SECTION( "another player's item" ) {
-        choice.heating->items.front().first = capture_item_source( get_avatar(), drinking_source( get_avatar() ) );
+    SECTION( "wrong tool identity" ) {
+        ++choice.heating->installed_tool;
     }
-    SECTION( "locked electric vehicle" ) { target.is_locked = true; }
+    SECTION( "missing hardware" ) {
+        choice.heating->part = 0;
+    }
+    SECTION( "unavailable method" ) {
+        choice.heating->method = "HEAT_ALL_ITEMS";
+    }
+    SECTION( "oversized portion" ) {
+        choice.heating->items.front().second = 999;
+    }
+    SECTION( "duplicate item" ) {
+        choice.heating->items.push_back( choice.heating->items.front() );
+    }
+    SECTION( "another player's item" ) {
+        choice.heating->items.front().first = capture_item_source( get_avatar(),
+            drinking_source( get_avatar() ) );
+    }
+    SECTION( "locked electric vehicle" ) {
+        target.is_locked = true;
+    }
     const int battery = target.fuel_left( get_map(), itype_id( "battery" ) );
     fixture.run( who, control_request( fixture, who, choice ) );
     CHECK_FALSE( who.activity );
@@ -8407,7 +8510,7 @@ TEST_CASE( "legacy_portable_heating_actor_still_loads_and_finishes",
     who.set_moves( 100 );
     who.activity.do_turn( who );
     CHECK_FALSE( who.activity );
-    CHECK( who.items_with( []( const item &it ) {
+    CHECK( who.items_with( []( const item & it ) {
         return it.typeId() == itype_id( "apple" ) && it.has_own_flag( flag_HOT );
     } ).size() == 1 );
 }
@@ -8418,7 +8521,8 @@ TEST_CASE( "item_source_search_range_remains_native_operation_owned",
     appliance_fixture fixture;
     npc &who = fixture.remote();
     const tripoint_bub_ms location = who.pos_bub() + tripoint_rel_ms( 2, 0, 0 );
-    item &placed = get_map().add_item_or_charges( location, item( itype_id( "apple" ), calendar::turn, 1 ) );
+    item &placed = get_map().add_item_or_charges( location, item( itype_id( "apple" ), calendar::turn,
+        1 ) );
     item_location source( map_cursor( location ), &placed );
     const auto identity = capture_item_source( who, source );
     CHECK_FALSE( resolve_item_source( who, get_map(), identity ) );
@@ -8448,7 +8552,7 @@ TEST_CASE( "mounted_hotplate_charges_startup_once_and_preserves_legacy_position_
     const int initial = item( tool ).ammo_required();
     REQUIRE( initial > 0 );
     const auto required = heating_requirements_for_weight( 0_gram,
-                          food->weight( false, false ) / food->charges, food->volume( false, true, 1 ) );
+        food->weight( false, false ) / food->charges, food->volume( false, true, 1 ) );
     const std::string start = control_request( fixture, who, choice );
     fixture.run( who, start );
     REQUIRE( is_vehicle_heating( who.activity ) );
@@ -8502,9 +8606,10 @@ item_location repair_fixture_tool( Character &who )
     return result;
 }
 
-std::string repair_start_request( reload_fixture &fixture, Character &who, const item_location &tool )
+std::string repair_start_request( reload_fixture &fixture, Character &who,
+                                  const item_location &tool )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -8525,7 +8630,7 @@ repair_activity_choice repair_choice( Character &who, const item_location &targe
 std::string repair_choose_request( reload_fixture &fixture, Character &who,
                                    const repair_activity_choice &choice )
 {
-    return fixture.request( who, "choose", [&]( JsonOut &out ) {
+    return fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "repair_choice", choice );
     } );
 }
@@ -8610,7 +8715,7 @@ TEST_CASE( "repair_menu_keeps_the_selected_workpiece_across_remote_choices_and_s
     item_location target = repair_fixture_target( who );
     const item_location tool = repair_fixture_tool( who );
     const item_repair::repair_target workpiece = item_repair::capture_target( who, target );
-    const auto start = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto start = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "repair_selected" );
         out.member( "tool", capture_item_source( who, tool ) );
         out.member( "method", "repair_metal" );
@@ -8682,10 +8787,18 @@ TEST_CASE( "owned_repair_rejects_another_players_items_and_unavailable_material_
     SECTION( "another player's target" ) {
         choice.target = capture_item_source( get_avatar(), repair_fixture_target( get_avatar() ) );
     }
-    SECTION( "unrelated component type" ) { choice.material.comp.type = itype_id( "apple" ); }
-    SECTION( "unavailable nearby components" ) { choice.material.use_from = usage_from::map; }
-    SECTION( "invalid repeat mode" ) { choice.repeat = 2; }
-    SECTION( "refitting a rigid pot" ) { choice.repeat = static_cast<int>( repair_repeat::REFIT_ONCE ); }
+    SECTION( "unrelated component type" ) {
+        choice.material.comp.type = itype_id( "apple" );
+    }
+    SECTION( "unavailable nearby components" ) {
+        choice.material.use_from = usage_from::map;
+    }
+    SECTION( "invalid repeat mode" ) {
+        choice.repeat = 2;
+    }
+    SECTION( "refitting a rigid pot" ) {
+        choice.repeat = static_cast<int>( repair_repeat::REFIT_ONCE );
+    }
     const auto random_before = rng_get_engine();
     fixture.run( who, repair_choose_request( fixture, who, choice ) );
     CHECK( repair_actor( who ).waiting );
@@ -8716,12 +8829,14 @@ TEST_CASE( "mounted_repair_bills_the_selected_vehicle_once_and_keeps_inventory_t
     const auto step = fixture.request( who, "step" );
     fixture.run( who, step );
     REQUIRE( repair_actor( who ).waiting );
-    CHECK( car.fuel_left( get_map(), itype_id( "battery" ) ) == before - carried_tool->ammo_required() );
+    CHECK( car.fuel_left( get_map(),
+                          itype_id( "battery" ) ) == before - carried_tool->ammo_required() );
     CHECK( carried_tool->ammo_remaining() == 1000 );
     CHECK( who.charges_of( itype_id( "steel_chunk" ) ) == 9 );
     CHECK( target->damage() == itype::damage_scale );
     fixture.run( who, step );
-    CHECK( car.fuel_left( get_map(), itype_id( "battery" ) ) == before - carried_tool->ammo_required() );
+    CHECK( car.fuel_left( get_map(),
+                          itype_id( "battery" ) ) == before - carried_tool->ammo_required() );
 }
 
 TEST_CASE( "mounted_repair_rechecks_hardware_access_and_materials_before_attempting",
@@ -8736,8 +8851,12 @@ TEST_CASE( "mounted_repair_rechecks_hardware_access_and_materials_before_attempt
     fixture.run( who, repair_choose_request( fixture, who, repair_choice( who, target ) ) );
     REQUIRE_FALSE( repair_actor( who ).waiting );
     const int before = car.fuel_left( get_map(), itype_id( "battery" ) );
-    SECTION( "owner moved away" ) { who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 8, 0, 0 ) ); }
-    SECTION( "locked vehicle" ) { car.is_locked = true; }
+    SECTION( "owner moved away" ) {
+        who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 8, 0, 0 ) );
+    }
+    SECTION( "locked vehicle" ) {
+        car.is_locked = true;
+    }
     SECTION( "removed hardware" ) {
         for( const vpart_reference &part : car.get_all_parts() ) {
             if( part.part().get_base().uid().get_value() == selected.repair->part ) {
@@ -8756,7 +8875,7 @@ TEST_CASE( "mounted_repair_rechecks_hardware_access_and_materials_before_attempt
         }
     }
     SECTION( "material moved out of reach" ) {
-        for( item *component : who.items_with( []( const item &it ) {
+        for( item *component : who.items_with( []( const item & it ) {
         return it.typeId() == itype_id( "steel_chunk" );
         } ) ) {
             item_location( who, component ).remove_item();
@@ -8815,20 +8934,22 @@ TEST_CASE( "actorless_legacy_repair_still_loads_and_completes",
     npc &who = fixture.remote();
     const item_location target = repair_fixture_target( who );
     const item_location tool = repair_fixture_tool( who );
-    who.assign_activity( activity_id( "ACT_REPAIR_ITEM" ), 100 );
-    who.activity.targets = { tool, target };
-    who.activity.str_values = { "repair_metal" };
-    who.activity.values = { static_cast<int>( repair_repeat::ONCE ) };
+    player_activity legacy( activity_id( "ACT_REPAIR_ITEM" ), 100 );
+    legacy.targets = { tool, target };
+    legacy.str_values = { "repair_metal" };
+    legacy.values = { static_cast<int>( repair_repeat::ONCE ) };
     std::ostringstream encoded;
     JsonOut out( encoded );
-    who.activity.serialize( out );
+    legacy.serialize( out );
     JsonValue value = json_loader::from_string( encoded.str() );
     player_activity restored;
     restored.deserialize( value.get_object() );
     REQUIRE( restored.id() == activity_id( "ACT_REPAIR_ITEM" ) );
-    REQUIRE_FALSE( restored.actor );
+    auto *repair = dynamic_cast<repair_item_activity_actor *>( restored.actor.get() );
+    REQUIRE( repair != nullptr );
+    repair->set_no_menu( true );
     who.activity = std::move( restored );
-    repair_item_finish( &who.activity, &who, true );
+    who.activity.actor->finish( who.activity, who );
     CHECK_FALSE( who.activity );
     CHECK( target->damage() == itype::damage_scale );
     CHECK( tool->ammo_remaining() == 1000 - tool->ammo_required() );
@@ -8890,7 +9011,8 @@ TEST_CASE( "mounted_multimag_repair_consumes_each_bound_resource_once",
     const item_location target = repair_fixture_target( who );
     vehicle &car = electronic_vehicle( who );
     test_water_tank( car, itype_id( "gasoline" ), 1000 );
-    const auto selected = mounted_repair_choice( who, car, itype_id( "test_owned_multimag_repair_tool" ) );
+    const auto selected = mounted_repair_choice( who, car,
+        itype_id( "test_owned_multimag_repair_tool" ) );
     const int battery = car.fuel_left( get_map(), itype_id( "battery" ) );
     const int fuel = car.fuel_left( get_map(), itype_id( "gasoline" ) );
     fixture.run( who, control_request( fixture, who, selected ) );
@@ -8973,7 +9095,8 @@ TEST_CASE( "owned_vehicle_tool_transfers_follow_the_operator_and_ignore_repeated
     CHECK( who.get_moves() == moves );
     CHECK_FALSE( resolve_item_source( who, get_map(), *attach.toolstation->source ) );
     CHECK( target.get_tools( target.part( station ) ).front().damage() == itype::damage_scale );
-    CHECK( target.get_tools( target.part( station ) ).front().get_var( "station_test_owner" ) == "remote" );
+    CHECK( target.get_tools( target.part( station ) ).front().get_var( "station_test_owner" ) ==
+           "remote" );
     fixture.run( who, request );
     fixture.run( who, control_request( fixture, who, attach ) );
     REQUIRE( target.get_tools( target.part( station ) ).size() == 1 );
@@ -8984,7 +9107,7 @@ TEST_CASE( "owned_vehicle_tool_transfers_follow_the_operator_and_ignore_repeated
     fixture.run( who, removal );
     CHECK( target.get_tools( target.part( station ) ).empty() );
     REQUIRE( who.amount_of( itype_id( "welder" ) ) == 1 );
-    const auto received = who.items_with( []( const item &candidate ) {
+    const auto received = who.items_with( []( const item & candidate ) {
         return candidate.typeId() == itype_id( "welder" );
     } );
     REQUIRE( received.size() == 1 );
@@ -9008,7 +9131,8 @@ TEST_CASE( "owned_vehicle_tool_attachment_revalidates_item_rules_and_player_acce
     REQUIRE( tool );
     auto choice = station_choice( who, target, station );
     choice.toolstation->source = capture_item_source( who, tool );
-    REQUIRE( valid_vehicle_tool_selection( who, get_map(), target, choice.position, *choice.toolstation ) );
+    REQUIRE( valid_vehicle_tool_selection( who, get_map(), target, choice.position,
+                                           *choice.toolstation ) );
     SECTION( "another player's tool" ) {
         get_avatar().set_wielded_item( empty_station_tool() );
         choice.toolstation->source = capture_item_source( get_avatar(), get_avatar().get_wielded_item() );
@@ -9032,10 +9156,18 @@ TEST_CASE( "owned_vehicle_tool_attachment_revalidates_item_rules_and_player_acce
     SECTION( "owner moved out of reach" ) {
         who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 6, 0, 0 ) );
     }
-    SECTION( "station identity changed" ) { ++choice.toolstation->part_id; }
-    SECTION( "station removed" ) { target.remove_part( target.part( station ) ); }
-    SECTION( "attach and detach supplied together" ) { choice.toolstation->tool_id = tool->uid().get_value(); }
-    SECTION( "wrong command action" ) { choice.action = "start"; }
+    SECTION( "station identity changed" ) {
+        ++choice.toolstation->part_id;
+    }
+    SECTION( "station removed" ) {
+        target.remove_part( target.part( station ) );
+    }
+    SECTION( "attach and detach supplied together" ) {
+        choice.toolstation->tool_id = tool->uid().get_value();
+    }
+    SECTION( "wrong command action" ) {
+        choice.action = "start";
+    }
     SECTION( "vehicle belongs to someone else" ) {
         who.set_fac( faction_id( "free_merchants" ) );
         target.set_owner( get_avatar() );
@@ -9062,7 +9194,8 @@ TEST_CASE( "owned_vehicle_tool_detachment_rejects_stale_or_foreign_hardware",
     SECTION( "same type replaced the selected tool" ) {
         target.get_tools( target.part( station ) ).clear();
         target.get_tools( target.part( station ) ).push_back( empty_station_tool() );
-        REQUIRE( target.get_tools( target.part( station ) ).front().uid().get_value() != choice.toolstation->tool_id );
+        REQUIRE( target.get_tools( target.part( station ) ).front().uid().get_value() !=
+                 choice.toolstation->tool_id );
     }
     SECTION( "tool belongs to another station" ) {
         const int other = install_test_appliance( who, target, "veh_tools_workshop" );
@@ -9070,9 +9203,15 @@ TEST_CASE( "owned_vehicle_tool_detachment_rejects_stale_or_foreign_hardware",
         choice.toolstation->tool_id = target.get_tools( target.part( other ) ).front().uid().get_value();
         who.setpos( get_map(), get_map().get_bub( choice.position ) );
     }
-    SECTION( "no installed identity" ) { choice.toolstation->tool_id = 0; }
-    SECTION( "hardware removed" ) { target.remove_part( target.part( station ) ); }
-    SECTION( "out of reach" ) { who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 6, 0, 0 ) ); }
+    SECTION( "no installed identity" ) {
+        choice.toolstation->tool_id = 0;
+    }
+    SECTION( "hardware removed" ) {
+        target.remove_part( target.part( station ) );
+    }
+    SECTION( "out of reach" ) {
+        who.setpos( get_map(), who.pos_bub() + tripoint_rel_ms( 6, 0, 0 ) );
+    }
     const size_t installed = target.get_tools( target.part( station ) ).size();
     fixture.run( who, control_request( fixture, who, choice ) );
     CHECK( target.get_tools( target.part( station ) ).size() == installed );
@@ -9119,7 +9258,7 @@ TEST_CASE( "vehicle_tool_menu_does_not_eject_items_before_an_explicit_detach",
     const int64_t identity = target.get_tools( target.part( station ) ).front().uid().get_value();
     veh_menu menu( target, "toolstation" );
     target.build_interact_menu( menu, &get_map(), get_map().get_bub( target.abs_part_pos(
-                                    target.part( station ) ) ), false );
+                target.part( station ) ) ), false );
     REQUIRE( target.get_tools( target.part( station ) ).size() == 1 );
     CHECK( target.get_tools( target.part( station ) ).front().uid().get_value() == identity );
     CHECK( who.amount_of( itype_id( "rock" ) ) == 0 );
@@ -9152,7 +9291,7 @@ TEST_CASE( "mounted_towels_clean_only_the_operator_and_do_not_repeat_requests",
     vehicle &target = electronic_vehicle( who );
     const bool installed = GENERATE( false, true );
     const int part = install_test_appliance( who, target,
-                     installed ? "veh_tools_kitchen" : "towel_hanger" );
+        installed ? "veh_tools_kitchen" : "towel_hanger" );
     if( installed ) {
         target.get_tools( target.part( part ) ).emplace_back( itype_id( "towel" ) );
     }
@@ -9294,7 +9433,8 @@ TEST_CASE( "portable_weather_and_towels_use_the_same_owned_native_callbacks",
     bind_feedback_player( who, 'a', 701 );
     who.set_wielded_item( item( itype_id( "towel" ) ) );
     who.add_effect( efftype_id( "slimed" ), 10_minutes );
-    CHECK( execute_owned_item_activation( who, who.get_wielded_item(), "TOWEL", who.pos_abs(), false, false ) );
+    CHECK( execute_owned_item_activation( who, who.get_wielded_item(), "TOWEL", who.pos_abs(), false,
+                                          false ) );
     CHECK_FALSE( who.has_effect( efftype_id( "slimed" ) ) );
     CHECK( who.get_wielded_item()->is_filthy() );
     CHECK( who.get_wielded_item()->has_flag( flag_WET ) );
@@ -9320,7 +9460,7 @@ item_location portable_saw( Character &who )
 
 std::string saw_request( reload_fixture &fixture, Character &who, const tripoint_abs_ms &target )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, who.get_wielded_item() ) );
         out.member( "item_type", who.get_wielded_item()->typeId() );
@@ -9340,7 +9480,8 @@ vehicle_control_selection mounted_saw_choice( Character &who, vehicle &car,
     REQUIRE( source );
     choice.tool_use = source->tool;
     choice.tool_use->target = who.pos_abs() + tripoint( 0, 1, 0 );
-    get_map().furn_set( get_map().get_bub( *choice.tool_use->target ), furn_str_id( "test_f_hacksaw2" ) );
+    get_map().furn_set( get_map().get_bub( *choice.tool_use->target ),
+                        furn_str_id( "test_f_hacksaw2" ) );
     REQUIRE( valid_vehicle_tool_use( who, get_map(), car, choice.position, *choice.tool_use ) );
     return choice;
 }
@@ -9360,7 +9501,8 @@ TEST_CASE( "owned_sawing_preserves_progress_and_bills_the_selected_source_once",
     const int power = car.battery_left( get_map() );
     const int personal = carried->ammo_remaining();
     const int host_moves = get_avatar().get_moves();
-    const auto request = mounted ? control_request( fixture, who, choice ) : saw_request( fixture, who, target );
+    const auto request = mounted ? control_request( fixture, who, choice ) : saw_request( fixture, who,
+        target );
     fixture.run( who, request );
     REQUIRE( who.activity.id() == activity_id( "ACT_HACKSAW" ) );
     CHECK( who.activity.execution() == activity_execution::authoritative );
@@ -9416,7 +9558,8 @@ TEST_CASE( "owned_sawing_cancels_stale_hardware_and_changed_targets_without_char
             }
         }
     } else if( failure == "target" ) {
-        get_map().furn_set( get_map().get_bub( *choice.tool_use->target ), furn_str_id( "test_f_hacksaw3" ) );
+        get_map().furn_set( get_map().get_bub( *choice.tool_use->target ),
+                            furn_str_id( "test_f_hacksaw3" ) );
     } else if( failure == "range" ) {
         who.setpos( get_map(), tripoint_bub_ms( 30, 30, 0 ) );
     } else {
@@ -9635,7 +9778,8 @@ TEST_CASE( "saw_resume_progress_is_set_before_callbacks_and_does_not_overwrite_r
     fixture.run( who, fixture.request( who, "step" ) );
     const int remaining = who.activity.moves_left;
     fixture.run( who, fixture.request( who, "cancel" ) );
-    class replace_on_resume : public event_subscriber {
+    class replace_on_resume : public event_subscriber
+    {
         public:
             using event_subscriber::notify;
 
@@ -9720,7 +9864,8 @@ TEST_CASE( "owned_turret_configuration_is_explicit_and_does_not_take_another_dri
     npc &who = fixture.remote();
     vehicle &car = fixture.rig( who );
     const int index = fixture.install( car );
-    const int control = car.install_part( get_map(), point_rel_ms::zero, vpart_id( "controls_turret" ) );
+    const int control = car.install_part( get_map(), point_rel_ms::zero,
+                                          vpart_id( "controls_turret" ) );
     REQUIRE( control >= 0 );
     avatar &driver = get_avatar();
     driver.setpos( get_map(), who.pos_bub() );
@@ -10097,7 +10242,7 @@ TEST_CASE( "owned_bionic_weapon_uses_the_operators_disposition_and_restores_its_
     const int64_t held = who.get_wielded_item()->uid().get_value();
     const auto power = who.get_power_level();
     const auto host_power = host.get_power_level();
-    const std::string request = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const std::string request = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", id );
@@ -10259,7 +10404,7 @@ TEST_CASE( "owned_spell_waits_for_its_caster_and_finishes_once_after_save_restor
     const int host_health = host.get_hp();
     const int host_mana = host.magic->available_mana();
     reload_events events;
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "spell" );
         out.member( "spell", id );
     } ) );
@@ -10277,7 +10422,7 @@ TEST_CASE( "owned_spell_waits_for_its_caster_and_finishes_once_after_save_restor
     const int64_t host_casting_revision = fixture.inventory.revision;
     spell_casting_choice choice;
     choice.target = who.pos_abs();
-    const std::string request = fixture.request( who, "choose", [&]( JsonOut &out ) {
+    const std::string request = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "spell_choice", choice );
     } );
     const int64_t choice_request = fixture.sequence;
@@ -10324,7 +10469,7 @@ TEST_CASE( "owned_spell_rejects_unlearned_and_stale_targets_without_spending_res
     const spell_id id( "test_eoc_spell" );
     const int initial_mana = who.magic->available_mana();
     const auto initial_rng = rng_get_engine();
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "spell" );
         out.member( "spell", id );
         out.member( "always_succeeds", true );
@@ -10335,7 +10480,7 @@ TEST_CASE( "owned_spell_rejects_unlearned_and_stale_targets_without_spending_res
     CHECK( rng_get_engine() == initial_rng );
 
     prepare_owned_test_spell( who, id );
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "spell" );
         out.member( "spell", id );
     } ) );
@@ -10345,7 +10490,7 @@ TEST_CASE( "owned_spell_rejects_unlearned_and_stale_targets_without_spending_res
     spell_casting_choice choice;
     choice.target = get_avatar().pos_abs();
     who.set_moves( 100 );
-    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "spell_choice", choice );
     } ) );
     REQUIRE( who.activity );
@@ -10394,7 +10539,8 @@ TEST_CASE( "spellbook_callbacks_run_once_for_the_requesting_player_and_views_kee
     const spell_id id( "test_eoc_spell" );
     prepare_owned_test_spell( who, id ).set_message( no_translation( "Casting snapshot message" ) );
     prepare_owned_test_spell( get_avatar(), id );
-    class spellbook_events : public event_subscriber {
+    class spellbook_events : public event_subscriber
+    {
             Character &owner;
         public:
             using event_subscriber::notify;
@@ -10411,7 +10557,7 @@ TEST_CASE( "spellbook_callbacks_run_once_for_the_requesting_player_and_views_kee
                 }
             }
     } events( who );
-    const std::string request = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const std::string request = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "spellbook" );
         out.member( "recast", false );
     } );
@@ -10472,7 +10618,7 @@ TEST_CASE( "bionic_spells_wait_for_the_operators_target_instead_of_using_npc_ai"
     const unsigned int uid = prepare_targeted_bionic( who, id );
     const auto power = who.get_power_level();
     const auto host_power = host.get_power_level();
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "bionic_activation" );
         out.member( "bionic_uid", uid );
         out.member( "bionic_type", id );
@@ -10482,7 +10628,7 @@ TEST_CASE( "bionic_spells_wait_for_the_operators_target_instead_of_using_npc_ai"
     spell_casting_choice choice;
     choice.target = host.pos_abs();
     who.set_moves( 100 );
-    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "spell_choice", choice );
     } ) );
     CHECK_FALSE( who.activity );
@@ -10517,7 +10663,7 @@ TEST_CASE( "item_spell_completion_consumes_one_unit_and_rejects_a_lost_casting_i
     who.set_moves( 100 );
     spell_casting_choice choice;
     choice.target = who.pos_abs();
-    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "spell_choice", choice );
     } ) );
     CHECK_FALSE( who.activity );
@@ -10550,7 +10696,7 @@ item_location equip_cutting_tool( Character &who, bool torch )
 std::string cutting_request( reload_fixture &fixture, Character &who,
                              const item_location &tool, bool torch, const tripoint_abs_ms &target )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -10699,7 +10845,9 @@ TEST_CASE( "personal_zone_queries_keep_each_operator_origin_and_scope_independen
     bind_feedback_player( second, 'b', 702 );
     zone_manager &zones = zone_manager::get_manager();
     zones.clear();
-    const on_out_of_scope cleanup( [&]() { zones.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        zones.clear();
+    } );
     const faction_id fac = first.get_faction_id();
     REQUIRE( second.get_faction_id() == fac );
     const zone_type_id type( "LOOT_UNSORTED" );
@@ -10712,8 +10860,10 @@ TEST_CASE( "personal_zone_queries_keep_each_operator_origin_and_scope_independen
     const tripoint_abs_ms shared = first.pos_abs() + tripoint( 3, 0, 0 );
     REQUIRE( zones.add( "Shared static", type, fac, false, true, shared, shared,
                         nullptr, true, nullptr, false ) );
-    auto first_query = zone_query_context::for_character( first, first.pos_abs(), zone_scope::personal_only );
-    auto second_query = zone_query_context::for_character( second, second.pos_abs(), zone_scope::personal_only );
+    auto first_query = zone_query_context::for_character( first, first.pos_abs(),
+        zone_scope::personal_only );
+    auto second_query = zone_query_context::for_character( second, second.pos_abs(),
+        zone_scope::personal_only );
     std::ostringstream saved;
     JsonOut saved_out( saved );
     zones.get_zones( fac ).front().get().serialize( saved_out );
@@ -10723,12 +10873,13 @@ TEST_CASE( "personal_zone_queries_keep_each_operator_origin_and_scope_independen
     CHECK( restored.matches_query( first_query ) );
     CHECK_FALSE( restored.matches_query( second_query ) );
     const auto first_points = zones.get_near( type, first.pos_abs(), 20, nullptr, fac, &first_query );
-    const auto second_points = zones.get_near( type, second.pos_abs(), 20, nullptr, fac, &second_query );
-    CHECK( first_points == std::unordered_set<tripoint_abs_ms>{ first.pos_abs() + first_offset } );
-    CHECK( second_points == std::unordered_set<tripoint_abs_ms>{ second.pos_abs() + second_offset } );
+    const auto second_points = zones.get_near( type, second.pos_abs(), 20, nullptr, fac,
+        &second_query );
+    CHECK( first_points == std::unordered_set<tripoint_abs_ms> { first.pos_abs() + first_offset } );
+    CHECK( second_points == std::unordered_set<tripoint_abs_ms> { second.pos_abs() + second_offset } );
     first_query.scope = zone_scope::static_only;
     CHECK( zones.get_near( type, first.pos_abs(), 20, nullptr, fac, &first_query ) ==
-           std::unordered_set<tripoint_abs_ms>{ shared } );
+           std::unordered_set<tripoint_abs_ms> { shared } );
     // A separate operator can recache or move without shifting this job.
     second.setpos( get_map(), tripoint_bub_ms( 62, 62, 0 ) );
     zones.cache_data();
@@ -10747,12 +10898,14 @@ TEST_CASE( "owned_zone_sort_keeps_personal_anchor_and_scope_across_save_and_trav
     bind_feedback_player( who, 'a', 701 );
     zone_manager &zones = zone_manager::get_manager();
     zones.clear();
-    const on_out_of_scope cleanup( [&]() { zones.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        zones.clear();
+    } );
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_rel_ms offset( 1, 0, 0 );
     REQUIRE( zones.add( "Mine", zone_type_id( "LOOT_UNSORTED" ), who.get_faction_id(),
                         false, true, offset, offset, nullptr, who.getID() ) );
-    const auto request = fixture.request( who, "start", []( JsonOut &out ) {
+    const auto request = fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::personal_only ) );
     } );
@@ -10769,7 +10922,7 @@ TEST_CASE( "owned_zone_sort_keeps_personal_anchor_and_scope_across_save_and_trav
     actor = dynamic_cast<zone_sort_activity_actor *>( who.activity.actor.get() );
     REQUIRE( actor );
     actor->stage_init( who.activity, who );
-    CHECK( actor->get_coord_set() == std::unordered_set<tripoint_abs_ms>{ origin + offset } );
+    CHECK( actor->get_coord_set() == std::unordered_set<tripoint_abs_ms> { origin + offset } );
     CHECK( who.activity.execution() == activity_execution::authoritative );
     CHECK_FALSE( get_avatar().activity );
 }
@@ -10784,20 +10937,23 @@ TEST_CASE( "owned_zone_sort_moves_items_once_without_toggling_other_players_zone
     get_avatar().setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
     zone_manager &zones = zone_manager::get_manager();
     zones.clear();
-    const on_out_of_scope cleanup( [&]() { zones.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        zones.clear();
+    } );
     const tripoint_abs_ms source = who.pos_abs() + tripoint( 1, 0, 0 );
     const tripoint_abs_ms destination = who.pos_abs() + tripoint( 0, 1, 0 );
     const faction_id fac = who.get_faction_id();
     REQUIRE( zones.add( "Input", zone_type_id( "LOOT_UNSORTED" ), fac, false, true, source, source,
                         nullptr, true, nullptr, false ) );
-    REQUIRE( zones.add( "Output", zone_type_id( "LOOT_DEFAULT" ), fac, false, true, destination, destination,
+    REQUIRE( zones.add( "Output", zone_type_id( "LOOT_DEFAULT" ), fac, false, true, destination,
+                        destination,
                         nullptr, true, nullptr, false ) );
     const tripoint_rel_ms personal( 1, 0, 0 );
     REQUIRE( zones.add( "Host", zone_type_id( "LOOT_UNSORTED" ), fac, false, true, personal, personal,
                         nullptr, get_avatar().getID() ) );
     here.add_item_or_charges( here.get_bub( source ), item( itype_id( "rock" ) ) );
     const int host_moves = get_avatar().get_moves();
-    const auto start = fixture.request( who, "start", []( JsonOut &out ) {
+    const auto start = fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } );
@@ -10831,7 +10987,9 @@ TEST_CASE( "remote_sorting_uses_its_held_cart_without_sorting_transport_cargo",
     get_avatar().setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
     zone_manager &zones = zone_manager::get_manager();
     zones.clear();
-    const on_out_of_scope cleanup( [&]() { zones.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        zones.clear();
+    } );
     const auto source = who.pos_bub() + tripoint::east;
     const auto destination = who.pos_bub() + tripoint::south;
     vehicle *cart = here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
@@ -10849,7 +11007,7 @@ TEST_CASE( "remote_sorting_uses_its_held_cart_without_sorting_transport_cargo",
                         here.get_abs( source ), here.get_abs( source ), nullptr, true, nullptr, false ) );
     REQUIRE( zones.add( "Output", zone_type_id( "LOOT_DEFAULT" ), fac, false, true,
                         here.get_abs( destination ), here.get_abs( destination ), nullptr, false ) );
-    fixture.run( who, fixture.request( who, "start", []( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } ) );
@@ -10877,7 +11035,9 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     who.set_str_base( 50 );
     zone_manager &zones = zone_manager::get_manager();
     zones.clear();
-    const on_out_of_scope cleanup( [&]() { zones.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        zones.clear();
+    } );
     const auto source = who.pos_bub() + tripoint::east;
     const auto destination = who.pos_bub() + tripoint( 5, 0, 0 );
     vehicle *cart = here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
@@ -10895,7 +11055,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
                         here.get_abs( source ), here.get_abs( source ), nullptr, true ) );
     REQUIRE( zones.add( "Output", zone_type_id( "LOOT_DEFAULT" ), fac, false, true,
                         here.get_abs( destination ), here.get_abs( destination ), nullptr, false ) );
-    fixture.run( who, fixture.request( who, "start", []( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } ) );
@@ -10907,7 +11067,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     actor->stage_do( who.activity, who );
     REQUIRE( who.get_moves() <= 0 );
     REQUIRE( cargo->items().size() == 1 );
-    REQUIRE( activity_handlers::activity_item_owned_by( (*cargo->items().begin()), who ) );
+    REQUIRE( activity_helpers::activity_item_owned_by( ( *cargo->items().begin() ), who ) );
     REQUIRE( here.i_at( destination ).empty() );
     save_reload_activity( who );
     bool deliver = true;
@@ -10923,7 +11083,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
         REQUIRE_FALSE( other.activity );
         CHECK( cargo->items().size() == 1 );
         CHECK( here.i_at( destination ).empty() );
-        CHECK( activity_handlers::activity_item_owned_by( (*cargo->items().begin()), who ) );
+        CHECK( activity_helpers::activity_item_owned_by( ( *cargo->items().begin() ), who ) );
     }
     SECTION( "cart replaced at the old handhold" ) {
         deliver = false;
@@ -10990,7 +11150,7 @@ TEST_CASE( "saved_vehicle_item_locations_follow_identity_after_a_cart_moves",
     REQUIRE( cargo );
     const auto added = cart->add_item( here, cargo->part(), item( itype_id( "test_apple" ) ) );
     REQUIRE( added );
-    item_location location( vehicle_cursor( *cart, cargo->part_index() ), &**added );
+    item_location location( vehicle_cursor( *cart, cargo->part_index() ), & **added );
     std::ostringstream stream;
     JsonOut out( stream );
     location.serialize( out );
@@ -11048,7 +11208,9 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
     REQUIRE( capacity > 20 );
     int reserved_space = 10;
     SECTION( "only part of the source fits" ) {}
-    SECTION( "none of the source fits" ) { reserved_space = 0; }
+    SECTION( "none of the source fits" ) {
+        reserved_space = 0;
+    }
     item filler( ammunition );
     filler.charges = capacity - reserved_space;
     here.add_item( destination, filler );
@@ -11101,25 +11263,29 @@ TEST_CASE( "sorting_drop_callbacks_cannot_commit_a_replaced_or_modified_source",
     }
     itype &type = *const_cast<itype *>( item::find_type( itype_id( "556" ) ) );
     const restore_on_out_of_scope restore_drop( type.drop_action );
-    type.drop_action = use_function( "sorting_source_change", []( Character *actor, item *value,
-                                     const tripoint_bub_ms & ) -> std::optional<int> {
-                                         map &here = get_map();
-                                         const auto source = actor->pos_bub() + tripoint::east;
-                                         const std::string mode = actor->get_value( "sorting_drop_mode" ).str();
-    if( mode == "consume" ) {
-    value->charges = 0;
-    return 1;
-}
-if( mode == "replace" ) {
-    here.i_clear( source );
-        here.add_item( source, item( itype_id( "556" ), calendar::turn, 20 ) );
-    } else if( mode == "modify" ) {
-    here.i_at( source ).begin()->set_var( "sorting_callback_change", "retained" );
-    } else {
-        map_meddler::set_abs_sub( here, here.get_abs_sub() );
-    }
-    return std::nullopt;
-                                     } );
+    type.drop_action = use_function( "sorting_source_change", []( Character * actor, item * value,
+    const tripoint_bub_ms & ) -> std::optional<int> {
+        map &here = get_map();
+        const auto source = actor->pos_bub() + tripoint::east;
+        const std::string mode = actor->get_value( "sorting_drop_mode" ).str();
+        if( mode == "consume" )
+        {
+            value->charges = 0;
+            return 1;
+        }
+        if( mode == "replace" )
+        {
+            here.i_clear( source );
+            here.add_item( source, item( itype_id( "556" ), calendar::turn, 20 ) );
+        } else if( mode == "modify" )
+        {
+            here.i_at( source ).begin()->set_var( "sorting_callback_change", "retained" );
+        } else
+        {
+            map_meddler::set_abs_sub( here, here.get_abs_sub() );
+        }
+        return std::nullopt;
+    } );
     CHECK( here.transfer_item_or_charges( destination, source, *source, who ) == expected );
     CHECK( static_cast<bool>( source ) == original_survives );
     CHECK( here.i_at( destination ).empty() );
@@ -11145,7 +11311,9 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
     host.setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
     zone_manager &zones = zone_manager::get_manager();
     zones.clear();
-    const on_out_of_scope cleanup( [&]() { zones.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        zones.clear();
+    } );
     const bool consumed = GENERATE( false, true );
     const bool restart_sorting = GENERATE( false, true );
     who.set_value( "sorting_drop_restart", restart_sorting ? "yes" : "no" );
@@ -11155,7 +11323,8 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
     vehicle *cart = nullptr;
     item_location original;
     SECTION( "adjacent ground transfer" ) {
-        original = item_location( map_cursor( source ), &here.add_item( source, item( itype_id( "rock" ) ) ) );
+        original = item_location( map_cursor( source ), &here.add_item( source,
+            item( itype_id( "rock" ) ) ) );
     }
     SECTION( "saved pending cargo transfer" ) {
         destination = who.pos_bub() + tripoint( 5, 0, 0 );
@@ -11167,7 +11336,7 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
         REQUIRE( cargo );
         const auto added = cart->add_item( here, cargo->part(), item( itype_id( "rock" ) ) );
         REQUIRE( added );
-        original = item_location( vehicle_cursor( *cart, cargo->part_index() ), &**added );
+        original = item_location( vehicle_cursor( *cart, cargo->part_index() ), & **added );
         who.grab( object_type::VEHICLE, tripoint_rel_ms::east );
     }
     const auto faction = who.get_faction_id();
@@ -11175,7 +11344,7 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
                         here.get_abs( source ), here.get_abs( source ), nullptr, true ) );
     REQUIRE( zones.add( "Output", zone_type_id( "LOOT_DEFAULT" ), faction, false, true,
                         here.get_abs( destination ), here.get_abs( destination ), nullptr, true ) );
-    fixture.run( who, fixture.request( who, "start", []( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } ) );
@@ -11187,23 +11356,25 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
         who.set_moves( 1 );
         actor->stage_do( who.activity, who );
         REQUIRE( original );
-        REQUIRE( activity_handlers::activity_item_owned_by( *original, who ) );
+        REQUIRE( activity_helpers::activity_item_owned_by( *original, who ) );
         save_reload_activity( who );
     }
     itype &type = *const_cast<itype *>( item::find_type( itype_id( "rock" ) ) );
     const restore_on_out_of_scope restore_drop( type.drop_action );
-    type.drop_action = use_function( "sorting_activity_replacement", []( Character *actor, item *,
-                                     const tripoint_bub_ms & ) -> std::optional<int> {
-                                         actor->set_value( "sorting_drop_seen", "yes" );
-                                         actor->cancel_activity();
-    if( actor->get_value( "sorting_drop_restart" ).str() == "yes" ) {
-    actor->assign_activity( zone_sort_activity_actor( zone_scope::static_only ) );
-    } else {
-        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    }
-    return actor->get_value( "sorting_drop_consumed" ).str() == "yes" ?
-           std::make_optional( 1 ) : std::nullopt;
-                                     } );
+    type.drop_action = use_function( "sorting_activity_replacement", []( Character * actor, item *,
+    const tripoint_bub_ms & ) -> std::optional<int> {
+        actor->set_value( "sorting_drop_seen", "yes" );
+        actor->cancel_activity();
+        if( actor->get_value( "sorting_drop_restart" ).str() == "yes" )
+    {
+        actor->assign_activity( zone_sort_activity_actor( zone_scope::static_only ) );
+        } else
+        {
+            actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        }
+        return actor->get_value( "sorting_drop_consumed" ).str() == "yes" ?
+        std::make_optional( 1 ) : std::nullopt;
+    } );
     const int host_moves = host.get_moves();
     who.set_moves( 1000 );
     REQUIRE( who.activity.actor );
@@ -11234,7 +11405,9 @@ TEST_CASE( "sorting_auto_wield_commits_its_source_before_acquisition_events",
     get_avatar().setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
     zone_manager &zones = zone_manager::get_manager();
     zones.clear();
-    const on_out_of_scope cleanup( [&]() { zones.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        zones.clear();
+    } );
     const bool replace_weapon = GENERATE( false, true );
     const auto source = who.pos_bub() + tripoint::east;
     const auto destination = who.pos_bub() + tripoint( 5, 0, 0 );
@@ -11245,11 +11418,12 @@ TEST_CASE( "sorting_auto_wield_commits_its_source_before_acquisition_events",
                         here.get_abs( source ), here.get_abs( source ), nullptr, true ) );
     REQUIRE( zones.add( "Output", zone_type_id( "LOOT_DEFAULT" ), faction, false, true,
                         here.get_abs( destination ), here.get_abs( destination ), nullptr, true ) );
-    fixture.run( who, fixture.request( who, "start", []( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_sort" );
         out.member( "scope", static_cast<int>( zone_scope::static_only ) );
     } ) );
-    class replace_on_wield : public event_subscriber {
+    class replace_on_wield : public event_subscriber
+    {
         public:
             using event_subscriber::notify;
 
@@ -11324,7 +11498,9 @@ TEST_CASE( "zone_edit_draft_does_not_mutate_world_options_or_cache",
     bind_feedback_player( who, 'a', 701 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     const auto options = make_shared_fast<loot_options>();
     options->set_mark( "rock" );
     const tripoint_abs_ms position = who.pos_abs() + tripoint( 1, 0, 0 );
@@ -11333,7 +11509,7 @@ TEST_CASE( "zone_edit_draft_does_not_mutate_world_options_or_cache",
     REQUIRE( live );
     const zone_edit_definition original = zone_edit_definition::capture( *live );
     const auto original_points = manager.get_near( zone_type_id( "LOOT_CUSTOM" ), position, 5,
-                                 nullptr, who.get_faction_id() );
+        nullptr, who.get_faction_id() );
     {
         zone_edit_session editor( who, manager );
         REQUIRE( editor.finish().empty() );
@@ -11344,7 +11520,8 @@ TEST_CASE( "zone_edit_draft_does_not_mutate_world_options_or_cache",
         REQUIRE( draft.set_name( "Changed" ) );
         draft.set_enabled( false );
         dynamic_cast<loot_options &>( draft.get_options() ).set_mark( "stick" );
-        draft.set_position( std::make_pair( position + tripoint( 2, 0, 0 ), position + tripoint( 2, 0, 0 ) ) );
+        draft.set_position( std::make_pair( position + tripoint( 2, 0, 0 ), position + tripoint( 2, 0,
+                0 ) ) );
         draft.toggle_display();
         const zone_edit_batch batch = editor.finish();
         REQUIRE( batch.changes.size() == 1 );
@@ -11372,7 +11549,9 @@ TEST_CASE( "zone_edit_session_keeps_owners_and_originals_for_combined_submit",
     bind_feedback_player( second, 'b', 702 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     const zone_type_id type( "LOOT_UNSORTED" );
     const faction_id fac = first.get_faction_id();
     const tripoint_rel_ms offset( 1, 0, 0 );
@@ -11390,8 +11569,8 @@ TEST_CASE( "zone_edit_session_keeps_owners_and_originals_for_combined_submit",
     REQUIRE( editor.swap( drafts.front(), drafts.back() ) );
     REQUIRE( drafts.front().get().set_name( "Renamed shared" ) );
     const zone_edit_batch reordered = editor.finish();
-    CHECK( reordered.expected_order == std::vector<std::string>{ first_id, shared_id } );
-    CHECK( reordered.order == std::vector<std::string>{ shared_id, first_id } );
+    CHECK( reordered.expected_order == std::vector<std::string> { first_id, shared_id } );
+    CHECK( reordered.order == std::vector<std::string> { shared_id, first_id } );
     REQUIRE( reordered.changes.size() == 1 );
     REQUIRE( reordered.changes.front().before );
     CHECK( reordered.changes.front().before->name == "Shared" );
@@ -11451,7 +11630,9 @@ TEST_CASE( "zone_edit_authority_applies_a_combined_draft_and_preserves_other_own
     bind_feedback_player( other, 'b', 702 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     const zone_type_id type( "LOOT_UNSORTED" );
     const tripoint_rel_ms offset( 1, 0, 0 );
     const faction_id fac = who.get_faction_id();
@@ -11485,7 +11666,7 @@ TEST_CASE( "zone_edit_authority_applies_a_combined_draft_and_preserves_other_own
     CHECK( live[2].get().get_identity() == owned_id );
     CHECK( live[2].get().get_name() == "Renamed mine" );
     CHECK( live[2].get().get_personal_owner() == who.getID() );
-    CHECK( std::none_of( live.begin(), live.end(), [&]( const zone_manager::ref_zone_data &entry ) {
+    CHECK( std::none_of( live.begin(), live.end(), [&]( const zone_manager::ref_zone_data & entry ) {
         return entry.get().get_identity() == shared_id;
     } ) );
     CHECK_FALSE( zone_edit_session::apply( who, manager, batch ) );
@@ -11502,7 +11683,9 @@ TEST_CASE( "zone_edit_rejects_conflicts_and_invalid_choices_before_any_mutation"
     bind_feedback_player( other, 'b', 702 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     const zone_type_id type( "LOOT_UNSORTED" );
     const faction_id fac = who.get_faction_id();
     const tripoint_rel_ms offset( 1, 0, 0 );
@@ -11564,13 +11747,15 @@ TEST_CASE( "zone_editor_projection_and_request_replay_keep_world_authority",
     bind_feedback_player( other, 'b', 702 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     const zone_type_id type( "LOOT_UNSORTED" );
     const faction_id fac = who.get_faction_id();
     const tripoint_rel_ms offset( 1, 0, 0 );
     REQUIRE( manager.add( "Mine", type, fac, false, true, offset, offset, nullptr, who.getID() ) );
     REQUIRE( manager.add( "Theirs", type, fac, false, true, offset, offset, nullptr, other.getID() ) );
-    const std::string query = fixture.request( who, "start", []( JsonOut &out ) {
+    const std::string query = fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_query" );
     } );
     const auto rng_before = rng_get_engine();
@@ -11583,7 +11768,7 @@ TEST_CASE( "zone_editor_projection_and_request_replay_keep_world_authority",
     REQUIRE( editor->get_zones().front().get().set_name( "Edited from server view" ) );
     CHECK( manager.get_zones( fac ).front().get().get_name() == "Mine" );
     CHECK( rng_get_engine() == rng_before );
-    const std::string edit = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const std::string edit = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "zone_edit" );
         out.member( "zones", editor->finish() );
     } );
@@ -11608,7 +11793,9 @@ TEST_CASE( "vehicle_zone_edits_resolve_exact_cargo_and_do_not_replay_creation",
     vehicle &car = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     int cargo_index = -1;
     for( const vpart_reference &part : car.get_avail_parts( "CARGO" ) ) {
         cargo_index = part.part_index();
@@ -11621,7 +11808,7 @@ TEST_CASE( "vehicle_zone_edits_resolve_exact_cargo_and_do_not_replay_creation",
                       location, location );
     zone_edit_session creator( who, manager );
     creator.add( layout, car.uid().get_value(), part_id );
-    const std::string create = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const std::string create = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "zone_edit" );
         out.member( "zones", creator.finish() );
     } );
@@ -11687,7 +11874,9 @@ TEST_CASE( "zone_work_scan_cache_belongs_to_one_job_and_observes_zone_edits",
     bind_feedback_player( who, 'a', 701 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     const auto position = who.pos_abs();
     REQUIRE( manager.add( "Work", zone_type_id( "MOPPING" ), who.get_faction_id(), false, true,
                           position, position, nullptr, true, nullptr, false ) );
@@ -11731,7 +11920,9 @@ TEST_CASE( "zone_fetch_preserves_parent_origin_and_runtime_requirements_across_s
     bind_feedback_player( who, 'a', 701 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_rel_ms offset( 10, 0, 0 );
     const tripoint_abs_ms source = origin + offset;
@@ -11744,9 +11935,10 @@ TEST_CASE( "zone_fetch_preserves_parent_origin_and_runtime_requirements_across_s
     save_reload_activity( who );
     who.setpos( here, here.get_bub( origin + tripoint( 0, 2, 0 ) ) );
     const requirement_data requirements( {}, {}, { { item_comp( itype_id( "rock" ), 1 ) } } );
-    const requirement_id requirement = multi_activity_actor::hash_and_cache_requirement_data( requirements );
+    const requirement_id requirement = multi_activity_actor::hash_and_cache_requirement_data(
+                                           requirements );
     who.assign_activity( fetch_required_activity_actor( requirement, do_activity_reason::NO_COMPONENTS,
-                         destination, origin ) );
+            destination, origin ) );
     REQUIRE( who.backlog.size() == 1 );
     REQUIRE( who.backlog.front().id() == activity_id( "ACT_MULTIPLE_CONSTRUCTION" ) );
     CHECK( active_zone_query( who ).origin == origin );
@@ -11754,11 +11946,12 @@ TEST_CASE( "zone_fetch_preserves_parent_origin_and_runtime_requirements_across_s
     auto *actor = dynamic_cast<fetch_required_activity_actor *>( who.activity.actor.get() );
     REQUIRE( actor );
     CHECK( actor->query_for( who ).origin == origin );
-    CHECK( actor->multi_activity_locations( who ) == std::unordered_set<tripoint_abs_ms>{ source } );
+    CHECK( actor->multi_activity_locations( who ) == std::unordered_set<tripoint_abs_ms> { source } );
     // Travel and a global recache must not move the personal material source.
     who.setpos( here, here.get_bub( source + tripoint( -1, 0, 0 ) ) );
     manager.cache_data();
-    REQUIRE( actor->fetch_activity( who, here.get_bub( source ), activity_id( "ACT_FETCH_REQUIRED" ) ) );
+    REQUIRE( actor->fetch_activity( who, here.get_bub( source ),
+                                    activity_id( "ACT_FETCH_REQUIRED" ) ) );
     CHECK( here.i_at( here.get_bub( source ) ).empty() );
     REQUIRE( here.i_at( here.get_bub( destination ) ).size() == 1 );
     CHECK( here.i_at( here.get_bub( destination ) ).begin()->typeId() == itype_id( "rock" ) );
@@ -11782,7 +11975,9 @@ TEST_CASE( "zone_action_query_and_dispatch_use_the_actual_owner_and_do_not_repla
     bind_feedback_player( other, 'b', 702 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     const tripoint_rel_ms offset( 1, 0, 0 );
     const zone_type_id type( "MOPPING" );
     REQUIRE( manager.add( "Other", type, who.get_faction_id(), false, true,
@@ -11791,7 +11986,7 @@ TEST_CASE( "zone_action_query_and_dispatch_use_the_actual_owner_and_do_not_repla
     REQUIRE( manager.add( "Mine", type, who.get_faction_id(), false, true,
                           offset, offset, nullptr, who.getID() ) );
     const int host_moves = get_avatar().get_moves();
-    const auto query = fixture.request( who, "start", []( JsonOut &out ) {
+    const auto query = fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_query" );
         out.member( "zone_actions", true );
     } );
@@ -11803,7 +11998,7 @@ TEST_CASE( "zone_action_query_and_dispatch_use_the_actual_owner_and_do_not_repla
     CHECK( menu->has_near( type, who.pos_abs(), MAX_VIEW_DISTANCE ) );
     CHECK_FALSE( who.activity );
     CHECK_FALSE( start_owned_zone_work( who, "unknown action" ) );
-    const auto request = fixture.request( who, "start", []( JsonOut &out ) {
+    const auto request = fixture.request( who, "start", []( JsonOut & out ) {
         out.member( "kind", "zone_work" );
         out.member( "zone_action", "mop" );
     } );
@@ -11829,7 +12024,9 @@ TEST_CASE( "zone_unload_rechecks_owner_and_zone_after_planning",
     bind_feedback_player( other, 'b', 702 );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     auto options = make_shared_fast<unload_options>();
     options->deserialize( json_loader::from_string(
                               R"({"mark":"","mods":false,"molle":false,"sparse_only":false,"sparse_threshold":20,"always_unload":true})" ).get_object() );
@@ -11844,7 +12041,8 @@ TEST_CASE( "zone_unload_rechecks_owner_and_zone_after_planning",
     item bag( itype_id( "backpack" ) );
     REQUIRE( bag.put_in( item( itype_id( "rock" ) ), pocket_type::CONTAINER ).success() );
     const item_location owned = here.add_item_or_charges_ret_loc( here.get_bub( origin + mine ), bag );
-    const item_location foreign = here.add_item_or_charges_ret_loc( here.get_bub( origin + theirs ), bag );
+    const item_location foreign = here.add_item_or_charges_ret_loc( here.get_bub( origin + theirs ),
+        bag );
     REQUIRE( owned );
     REQUIRE( foreign );
     REQUIRE( start_owned_zone_work( who, "unload" ) );
@@ -11925,8 +12123,8 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
     REQUIRE( container.fill_with( fuel, 100 ) == 100 );
     const item_location source = here.add_item_or_charges_ret_loc( who.pos_bub(), container );
     who.assign_activity( vehicle_activity_actor( VEHICLE_REFILL, 1_seconds, target,
-                         target->abs_part_pos( original_index ), tripoint_rel_ms::zero, original_index,
-                         tank_type, source ) );
+            target->abs_part_pos( original_index ), tripoint_rel_ms::zero, original_index,
+            tank_type, source ) );
     who.activity.set_execution( activity_execution::authoritative );
     save_reload_activity( who );
     bool should_refill = false;
@@ -11982,8 +12180,8 @@ TEST_CASE( "vehicle_work_saved_operator_cannot_be_reassigned_to_another_player",
     vehicle &target = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
     const int index = 0;
     who.assign_activity( vehicle_activity_actor( VEHICLE_REPAIR, 1_seconds, &target,
-                         target.abs_part_pos( index ), tripoint_rel_ms::zero, index,
-                         target.part( index ).info().id ) );
+            target.abs_part_pos( index ), tripoint_rel_ms::zero, index,
+            target.part( index ).info().id ) );
     who.activity.set_execution( activity_execution::authoritative );
     save_reload_activity( who );
     player_activity stolen = who.activity;
@@ -12000,9 +12198,9 @@ TEST_CASE( "batch_butchery_skips_a_disappeared_corpse_before_initializing_it",
     bind_feedback_player( who, 'a', 701 );
     map &here = get_map();
     item_location remaining = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                              item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     item_location vanished = here.add_item_or_charges_ret_loc( who.pos_bub() + tripoint::east,
-                             item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     butchery_data continuing( remaining, butcher_type::QUICK );
     continuing.progress = 1_seconds;
     continuing.time_to_butcher = 10_seconds;
@@ -12033,8 +12231,8 @@ TEST_CASE( "zone_item_claims_distinguish_same_named_players_and_survive_renaming
     map &here = get_map();
     const auto at = first.pos_bub() + tripoint::east;
     item_location corpse = here.add_item_or_charges_ret_loc( at,
-                           item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
-    activity_handlers::reserve_activity_item( first, corpse );
+        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+    activity_helpers::reserve_activity_item( first, corpse );
     multi_butchery_activity_actor planner;
     CHECK( planner.multi_activity_can_do( second, at ).reason == do_activity_reason::NO_COMPONENTS );
     CHECK( planner.multi_activity_can_do( first, at ).reason == do_activity_reason::NEEDS_BUTCHERING );
@@ -12043,22 +12241,22 @@ TEST_CASE( "zone_item_claims_distinguish_same_named_players_and_survive_renaming
     corpse->serialize( out );
     item restored;
     restored.deserialize( json_loader::from_string( stream.str() ).get_object() );
-    CHECK( activity_handlers::activity_item_owned_by( restored, first ) );
-    CHECK_FALSE( activity_handlers::activity_item_owned_by( restored, second ) );
+    CHECK( activity_helpers::activity_item_owned_by( restored, first ) );
+    CHECK_FALSE( activity_helpers::activity_item_owned_by( restored, second ) );
     first.name = "Renamed Damon";
     // A stale handle in someone else's cleanup list must not release this claim.
     second.may_activity_occupancy_after_end_items_loc.push_back( corpse );
-    activity_handlers::clean_may_activity_occupancy_items_var( second );
-    CHECK( activity_handlers::activity_item_owned_by( *corpse, first ) );
-    activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( first );
+    activity_helpers::clean_may_activity_occupancy_items_var( second );
+    CHECK( activity_helpers::activity_item_owned_by( *corpse, first ) );
+    activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( first );
     CHECK_FALSE( corpse->has_var( "activity_owner_id" ) );
     CHECK_FALSE( corpse->has_var( "activity_var" ) );
     CHECK( planner.multi_activity_can_do( second, at ).reason == do_activity_reason::NEEDS_BUTCHERING );
     // Compatibility with a legacy name-only save; re-reserving upgrades the mark.
     corpse->set_var( "activity_var", second.name );
-    activity_handlers::reserve_activity_item( second, corpse );
+    activity_helpers::reserve_activity_item( second, corpse );
     CHECK( corpse->has_var( "activity_owner_id" ) );
-    CHECK( activity_handlers::activity_item_owned_by( *corpse, second ) );
+    CHECK( activity_helpers::activity_item_owned_by( *corpse, second ) );
 }
 
 TEST_CASE( "different_players_reserved_materials_do_not_merge_into_one_stack",
@@ -12070,8 +12268,8 @@ TEST_CASE( "different_players_reserved_materials_do_not_merge_into_one_stack",
     first.name = second.name = "Damon";
     item first_material( itype_id( "nail" ), calendar::turn, 20 );
     item second_material = first_material;
-    activity_handlers::mark_activity_item( first_material, first );
-    activity_handlers::mark_activity_item( second_material, second );
+    activity_helpers::mark_activity_item( first_material, first );
+    activity_helpers::mark_activity_item( second_material, second );
     map &here = get_map();
     const auto position = first.pos_bub() + tripoint::east;
     item_location first_stack = here.add_item_or_charges_ret_loc( position, first_material );
@@ -12081,8 +12279,8 @@ TEST_CASE( "different_players_reserved_materials_do_not_merge_into_one_stack",
     REQUIRE( here.i_at( position ).size() == 2 );
     CHECK( first_stack->charges == 20 );
     CHECK( second_stack->charges == 20 );
-    activity_handlers::clear_activity_item( *first_stack );
-    activity_handlers::clear_activity_item( *second_stack );
+    activity_helpers::clear_activity_item( *first_stack );
+    activity_helpers::clear_activity_item( *second_stack );
     CHECK( first_stack->stacks_with( *second_stack ) );
 }
 
@@ -12188,7 +12386,7 @@ TEST_CASE( "owned_reading_rejects_stale_sources_and_unrelated_learners",
         book.remove_item();
     }
     SECTION( "book reserved by another player" ) {
-        activity_handlers::mark_activity_item( *book, get_avatar() );
+        activity_helpers::mark_activity_item( *book, get_avatar() );
     }
     SECTION( "selected learner is not participating" ) {
         continuous = true;
@@ -12217,7 +12415,8 @@ TEST_CASE( "read_completion_stops_when_a_read_event_removes_the_book",
     item_location ereader;
     who.assign_activity( read_activity_actor( 1_minutes, book, ereader ) );
     REQUIRE( who.activity );
-    class remove_book_on_read : public event_subscriber {
+    class remove_book_on_read : public event_subscriber
+    {
         public:
             using event_subscriber::notify;
 
@@ -12264,7 +12463,7 @@ TEST_CASE( "study_preferences_keep_same_named_players_separate_after_rename_and_
     study_zone_options restored;
     restored.deserialize( json_loader::from_string( stream.str() ).get_object() );
     REQUIRE( restored.get_skill_preferences( who ) );
-    CHECK( *restored.get_skill_preferences( who ) == std::set<skill_id>{ skill_id( "fabrication" ) } );
+    CHECK( *restored.get_skill_preferences( who ) == std::set<skill_id> { skill_id( "fabrication" ) } );
     REQUIRE( restored.get_skill_preferences( other ) );
     CHECK( restored.get_skill_preferences( other )->empty() );
 }
@@ -12279,14 +12478,16 @@ TEST_CASE( "owned_study_rechecks_preferences_and_zone_before_starting_a_child",
     map &here = get_map();
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     auto options = make_shared_fast<study_zone_options>();
     options->set_skill_preferences( who, { skill_id( "fabrication" ) } );
     const auto position = who.pos_abs();
     REQUIRE( manager.add( "Study", zone_type_id( "STUDY_ZONE" ), who.get_faction_id(), false, true,
                           position, position, options, true, nullptr, false ) );
     const item_location book = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                               item( itype_id( "test_textbook_fabrication" ) ) );
+        item( itype_id( "test_textbook_fabrication" ) ) );
     who.set_moves( 100 );
     REQUIRE( start_owned_zone_work( who, "study" ) );
     auto *planner = dynamic_cast<multi_study_activity_actor *>( who.activity.actor.get() );
@@ -12327,7 +12528,9 @@ TEST_CASE( "automatic_study_uses_the_selected_ebook_reader_battery",
     who.i_add( item( itype_id( "test_lamp" ) ) );
     zone_manager &manager = zone_manager::get_manager();
     manager.clear();
-    const on_out_of_scope cleanup( [&]() { manager.clear(); } );
+    const on_out_of_scope cleanup( [&]() {
+        manager.clear();
+    } );
     auto options = make_shared_fast<study_zone_options>();
     const auto position = who.pos_abs();
     REQUIRE( manager.add( "Study", zone_type_id( "STUDY_ZONE" ), who.get_faction_id(), false, true,
@@ -12360,11 +12563,11 @@ TEST_CASE( "zone_item_movement_cost_uses_the_operator_capacity",
     const item load( itype_id( "rock" ) );
     const tripoint_bub_ms source = who.pos_bub();
     const tripoint_bub_ms destination = source + tripoint( 5, 0, 0 );
-    const int empty_capacity = activity_handlers::move_cost( who, load, source, destination );
+    const int empty_capacity = activity_helpers::move_cost( who, load, source, destination );
     get_avatar().worn.wear_item( get_avatar(), item( itype_id( "backpack" ) ), false, false );
-    CHECK( activity_handlers::move_cost( who, load, source, destination ) == empty_capacity );
+    CHECK( activity_helpers::move_cost( who, load, source, destination ) == empty_capacity );
     who.worn.wear_item( who, item( itype_id( "backpack" ) ), false, false );
-    CHECK( activity_handlers::move_cost( who, load, source, destination ) < empty_capacity );
+    CHECK( activity_helpers::move_cost( who, load, source, destination ) < empty_capacity );
 }
 
 TEST_CASE( "grab_state_belongs_to_the_character_and_survives_save_and_projection",
@@ -12448,11 +12651,11 @@ TEST_CASE( "hauling_rejects_foreign_sources_and_reassigned_jobs",
         load = other.get_wielded_item();
     }
     SECTION( "another player reserved the ground item" ) {
-        activity_handlers::mark_activity_item( *load, other );
+        activity_helpers::mark_activity_item( *load, other );
     }
     SECTION( "serialized job assigned to a different operator" ) {
         assign_authoritative_activity( who, move_items_activity_actor( { load }, { 0 }, false,
-                             tripoint_rel_ms::zero, true ) );
+                tripoint_rel_ms::zero, true ) );
         who.set_moves( 0 );
         who.activity.actor->do_turn( who.activity, who );
         save_activity( who );
@@ -12465,7 +12668,7 @@ TEST_CASE( "hauling_rejects_foreign_sources_and_reassigned_jobs",
         return;
     }
     assign_authoritative_activity( who, move_items_activity_actor( { load }, { 0 }, false,
-                         tripoint_rel_ms::zero, true ) );
+            tripoint_rel_ms::zero, true ) );
     who.set_moves( 100000 );
     who.activity.actor->do_turn( who.activity, who );
     CHECK_FALSE( who.activity );
@@ -12486,16 +12689,24 @@ TEST_CASE( "grab_commands_resolve_the_selected_object_on_the_authority",
     const auto choice = query_grab( who, here, target );
     REQUIRE( choice );
     CHECK( who.get_grab_type() == object_type::NONE );
-    const auto wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "grab" );
         out.member( "grab", *choice );
     } );
     bool accepted = false;
     bool authorized = true;
-    SECTION( "current adjacent furniture" ) { accepted = true; }
-    SECTION( "target changed while choosing" ) { here.furn_set( target, furn_str_id( "f_crate_o" ) ); }
-    SECTION( "operator walked away" ) { who.setpos( here, who.pos_bub() + tripoint( -3, 0, 0 ) ); }
-    SECTION( "unowned connection" ) { authorized = false; }
+    SECTION( "current adjacent furniture" ) {
+        accepted = true;
+    }
+    SECTION( "target changed while choosing" ) {
+        here.furn_set( target, furn_str_id( "f_crate_o" ) );
+    }
+    SECTION( "operator walked away" ) {
+        who.setpos( here, who.pos_bub() + tripoint( -3, 0, 0 ) );
+    }
+    SECTION( "unowned connection" ) {
+        authorized = false;
+    }
     fixture.run( who, wire, authorized );
     CHECK( ( who.get_grab_type() == object_type::FURNITURE ) == accepted );
     CHECK( get_avatar().get_grab_type() == object_type::NONE );
@@ -12528,12 +12739,16 @@ TEST_CASE( "grab_vehicle_choice_rejects_replacement_at_the_same_tile",
     auto choice = query_grab( who, here, target );
     REQUIRE( choice );
     bool accepted = false;
-    SECTION( "unchanged part" ) { accepted = true; }
+    SECTION( "unchanged part" ) {
+        accepted = true;
+    }
     SECTION( "another vehicle with identical parts" ) {
         here.destroy_vehicle( veh );
         veh = create();
     }
-    SECTION( "another part ID" ) { ++choice->part_id; }
+    SECTION( "another part ID" ) {
+        ++choice->part_id;
+    }
     CHECK( execute_grab( who, here, *choice ) == accepted );
     CHECK( ( who.get_grab_type() == object_type::VEHICLE ) == accepted );
     CHECK( here.veh_at( target ) );
@@ -12594,7 +12809,7 @@ TEST_CASE( "hauling_selection_splits_only_on_authority_and_rejects_stale_or_dupl
     map &here = get_map();
     const auto position = who.pos_bub();
     item_location load = here.add_item_or_charges_ret_loc( position,
-                         item( itype_id( "nail" ), calendar::turn, 100 ) );
+        item( itype_id( "nail" ), calendar::turn, 100 ) );
     hauling_selection choice;
     choice.action = "select";
     choice.position = who.pos_abs();
@@ -12602,18 +12817,24 @@ TEST_CASE( "hauling_selection_splits_only_on_authority_and_rejects_stale_or_dupl
     CHECK( load->charges == 100 );
     CHECK_FALSE( who.is_hauling() );
     bool accepted = false;
-    SECTION( "partial ground stack" ) { accepted = true; }
-    SECTION( "same source twice" ) { choice.items.push_back( choice.items.front() ); }
-    SECTION( "more than available" ) { choice.items.front().quantity = 101; }
+    SECTION( "partial ground stack" ) {
+        accepted = true;
+    }
+    SECTION( "same source twice" ) {
+        choice.items.push_back( choice.items.front() );
+    }
+    SECTION( "more than available" ) {
+        choice.items.front().quantity = 101;
+    }
     SECTION( "another player reserved it" ) {
-        activity_handlers::mark_activity_item( *load, get_avatar() );
+        activity_helpers::mark_activity_item( *load, get_avatar() );
     }
     SECTION( "source is now carried" ) {
         who.set_wielded_item( *load );
         load.remove_item();
         load = who.get_wielded_item();
     }
-    const std::string wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const std::string wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "haul" );
         out.member( "haul", choice );
     } );
@@ -12643,7 +12864,7 @@ TEST_CASE( "hauling_preferences_and_turn_projection_do_not_toggle_native_gamepla
     get_avatar().stop_hauling();
     get_avatar().setpos( here, who.pos_bub() );
     const item_location load = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                               item( itype_id( "test_rock" ) ) );
+        item( itype_id( "test_rock" ) ) );
     hauling_selection choice;
     choice.position = who.pos_abs();
     choice.action = "all";
@@ -12653,7 +12874,7 @@ TEST_CASE( "hauling_preferences_and_turn_projection_do_not_toggle_native_gamepla
     choice.filter = "rock";
     REQUIRE( execute_hauling( who, here, choice ) );
     const item_location extra = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                                item( itype_id( "nail" ), calendar::turn, 100 ) );
+        item( itype_id( "nail" ), calendar::turn, 100 ) );
     std::ostringstream stream;
     JsonOut out( stream );
     who.store_turn_state( out );
@@ -12738,7 +12959,9 @@ TEST_CASE( "continued_vehicle_drag_keeps_the_saved_vehicle_and_part_identity",
     JsonOut save_out( saved );
     who.serialize( save_out );
     bool unchanged = false;
-    SECTION( "the same saved handhold" ) { unchanged = true; }
+    SECTION( "the same saved handhold" ) {
+        unchanged = true;
+    }
     SECTION( "a replacement vehicle at the same point" ) {
         here.destroy_vehicle( veh );
         veh = create();
@@ -12791,13 +13014,13 @@ TEST_CASE( "moving_shared_furniture_invalidates_other_players_old_hold",
     first.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     second.grab( object_type::FURNITURE, tripoint_rel_ms::south );
     assign_authoritative_activity( first, move_furniture_activity_actor( tripoint_rel_ms::east, false,
-                           walk_move_choices{} ) );
+            walk_move_choices{} ) );
     assign_authoritative_activity( second, move_furniture_activity_actor( tripoint_rel_ms::south, false,
-                            walk_move_choices{} ) );
+            walk_move_choices{} ) );
     REQUIRE( first.activity );
     REQUIRE( second.activity );
     second.activity.set_execution( GENERATE( activity_execution::local,
-                                           activity_execution::authoritative ) );
+            activity_execution::authoritative ) );
     save_activity( second );
     first.activity.actor->finish( first.activity, first );
     REQUIRE( here.furn( target + tripoint::east ) == furn_str_id( "f_chair" ) );
@@ -12830,7 +13053,7 @@ TEST_CASE( "saved_furniture_activity_does_not_take_over_a_new_grab",
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     who.assign_activity( move_furniture_activity_actor( tripoint_rel_ms::east, false ) );
     who.activity.set_execution( GENERATE( activity_execution::local,
-                                        activity_execution::authoritative ) );
+                                          activity_execution::authoritative ) );
     save_activity( who );
     player_activity stale = who.activity;
     who.cancel_activity();
@@ -12932,7 +13155,7 @@ TEST_CASE( "furniture_activity_rejects_reassignment_and_replaced_target_after_re
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     who.assign_activity( move_furniture_activity_actor( tripoint_rel_ms::east, false ) );
     who.activity.set_execution( GENERATE( activity_execution::local,
-                                        activity_execution::authoritative ) );
+                                          activity_execution::authoritative ) );
     save_activity( who );
     SECTION( "another body receives the saved job" ) {
         npc &other = fixture.remote();
@@ -12988,10 +13211,10 @@ TEST_CASE( "vehicle_loaded_furniture_uses_the_same_saved_activity_and_operator",
     who.set_str_base( 50 );
     who.grab( object_type::FURNITURE_ON_VEHICLE, tripoint_rel_ms::east );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
-                         walk_move_choices{} ) );
+            walk_move_choices{} ) );
     REQUIRE( who.activity );
     who.activity.set_execution( GENERATE( activity_execution::local,
-                                        activity_execution::authoritative ) );
+                                          activity_execution::authoritative ) );
     save_activity( who );
     who.activity.actor->finish( who.activity, who );
     CHECK( who.pos_bub() == target );
@@ -13029,7 +13252,7 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
     here.furn_set( target, furn_str_id( "f_chair" ) );
     who.grab( object_type::FURNITURE, tripoint_rel_ms::east );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
-                         walk_move_choices{} ) );
+            walk_move_choices{} ) );
     REQUIRE( who.activity );
     who.activity.actor->finish( who.activity, who );
     REQUIRE( who.pos_bub() == target );
@@ -13037,10 +13260,10 @@ TEST_CASE( "furniture_hold_follows_loading_and_unloading_across_consecutive_step
     REQUIRE( who.validate_grab( here ) );
     CHECK( veh->part( trunk ).get_base().get_var( "tied_down_furniture" ) == "f_chair" );
     assign_authoritative_activity( who, move_furniture_activity_actor( tripoint_rel_ms::east, false,
-                         walk_move_choices{} ) );
+            walk_move_choices{} ) );
     REQUIRE( who.activity );
     who.activity.set_execution( GENERATE( activity_execution::local,
-                                        activity_execution::authoritative ) );
+                                          activity_execution::authoritative ) );
     save_activity( who );
     who.activity.actor->finish( who.activity, who );
     CHECK( who.pos_bub() == deck );
@@ -13089,7 +13312,9 @@ TEST_CASE( "shared_walking_hooks_bind_the_operator_and_revalidate_hook_mutations
     sol::table ccb = lua.create_table();
     const std::string mod = "owned_walking_hook";
     const auto runtime = platform::make_runtime( mod, 4111, lua );
-    const on_out_of_scope cleanup( []() { platform::shutdown(); } );
+    const on_out_of_scope cleanup( []() {
+        platform::shutdown();
+    } );
     platform::install_runtime_api( runtime, lua, ccb );
     platform::set_active_runtimes( { runtime } );
     platform::runtime_world_ready( true );
@@ -13160,12 +13385,24 @@ TEST_CASE( "walking_intents_validate_authority_origin_and_unit_direction_before_
     bool authorized = true;
     bool accepted = false;
     std::string mode = "walk";
-    SECTION( "current request and duplicate replay" ) { accepted = true; }
-    SECTION( "unowned player" ) { authorized = false; }
-    SECTION( "stale source tile" ) { submitted_origin += tripoint_rel_ms::west; }
-    SECTION( "multi tile teleport" ) { direction = tripoint_rel_ms( 5, 0, 0 ); }
-    SECTION( "client supplied vertical motion" ) { direction = tripoint_rel_ms( 1, 0, 1 ); }
-    SECTION( "unknown movement mode" ) { mode = "not_a_movement_mode"; }
+    SECTION( "current request and duplicate replay" ) {
+        accepted = true;
+    }
+    SECTION( "unowned player" ) {
+        authorized = false;
+    }
+    SECTION( "stale source tile" ) {
+        submitted_origin += tripoint_rel_ms::west;
+    }
+    SECTION( "multi tile teleport" ) {
+        direction = tripoint_rel_ms( 5, 0, 0 );
+    }
+    SECTION( "client supplied vertical motion" ) {
+        direction = tripoint_rel_ms( 1, 0, 1 );
+    }
+    SECTION( "unknown movement mode" ) {
+        mode = "not_a_movement_mode";
+    }
     who.set_moves( 1000 );
     const int stamina = who.get_stamina();
     const int host_moves = host.get_moves();
@@ -13173,7 +13410,7 @@ TEST_CASE( "walking_intents_validate_authority_origin_and_unit_direction_before_
     const int cost = who.run_cost( here.combined_movecost( who.pos_bub(), destination ), false );
     walk_move_choices choices;
     choices.destination = here.get_abs( destination );
-    const std::string wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const std::string wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "walk" );
         out.member( "origin", submitted_origin );
         out.member( "direction", direction );
@@ -13219,7 +13456,7 @@ TEST_CASE( "walking_authority_derives_ramp_height_from_terrain",
     walk_move_choices choices;
     choices.destination = here.get_abs( upper );
     who.set_moves( 1000 );
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "walk" );
         out.member( "origin", who.pos_abs() );
         out.member( "direction", tripoint_rel_ms::east );
@@ -13242,7 +13479,9 @@ TEST_CASE( "walking_request_runs_native_furniture_activity_on_the_requesting_pla
     const auto origin = who.pos_bub();
     const auto chair = origin + tripoint::east;
     const auto destination = chair + tripoint::east;
-    for( const auto &p : { origin, chair, destination } ) {
+    for( const auto &p : {
+             origin, chair, destination
+         } ) {
         here.ter_set( p, ter_id( "t_floor" ) );
     }
     here.furn_set( chair, furn_str_id( "f_chair" ) );
@@ -13251,7 +13490,7 @@ TEST_CASE( "walking_request_runs_native_furniture_activity_on_the_requesting_pla
     walk_move_choices choices;
     choices.destination = here.get_abs( chair );
     who.set_moves( 1000 );
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "walk" );
         out.member( "origin", who.pos_abs() );
         out.member( "direction", tripoint_rel_ms::east );
@@ -13322,7 +13561,7 @@ TEST_CASE( "walking_uses_native_injured_leg_and_player_mode_transition_rules",
         who.set_part_hp_cur( bodypart_id( "leg_r" ), 0 );
     }
     const int switch_cost = who.move_mode_switch_cost( who.current_movement_mode(),
-                            move_mode_id( requested_mode ) );
+        move_mode_id( requested_mode ) );
     who.set_stamina( who.get_stamina_max() );
     const int stamina = who.get_stamina();
     walk_move_choices choices;
@@ -13335,7 +13574,7 @@ TEST_CASE( "walking_uses_native_injured_leg_and_player_mode_transition_rules",
     const int walking_cost = who.run_cost( here.combined_movecost( origin, destination ), false );
     who.set_movement_mode( old_mode );
     who.set_moves( 1000 );
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "walk" );
         out.member( "origin", who.pos_abs() );
         out.member( "direction", tripoint_rel_ms::east );
@@ -13564,20 +13803,34 @@ TEST_CASE( "vertical_intents_revalidate_stairs_and_cannot_force_client_teleports
     bool authorized = true;
     bool accepted = false;
     std::string mode = "walk";
-    SECTION( "current stairs and replay" ) { accepted = true; }
-    SECTION( "unowned player" ) { authorized = false; }
-    SECTION( "stale source" ) { choice.origin += tripoint_rel_ms::east; }
-    SECTION( "multi floor direction" ) { choice.direction = -2; }
-    SECTION( "horizontal movement is not a vertical operation" ) { choice.direction = 0; }
-    SECTION( "unknown movement mode" ) { mode = "not_a_movement_mode"; }
-    SECTION( "changed landing" ) { choice.choices.landing = here.get_abs( destination + tripoint::east ); }
+    SECTION( "current stairs and replay" ) {
+        accepted = true;
+    }
+    SECTION( "unowned player" ) {
+        authorized = false;
+    }
+    SECTION( "stale source" ) {
+        choice.origin += tripoint_rel_ms::east;
+    }
+    SECTION( "multi floor direction" ) {
+        choice.direction = -2;
+    }
+    SECTION( "horizontal movement is not a vertical operation" ) {
+        choice.direction = 0;
+    }
+    SECTION( "unknown movement mode" ) {
+        mode = "not_a_movement_mode";
+    }
+    SECTION( "changed landing" ) {
+        choice.choices.landing = here.get_abs( destination + tripoint::east );
+    }
     SECTION( "removed stairs cannot be bypassed by a client force flag" ) {
         here.ter_set( origin, ter_id( "t_floor" ) );
     }
     const auto host_position = host.pos_abs();
     const auto map_origin = here.get_abs_sub();
     const int host_moves = host.get_moves();
-    const auto wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_move" );
         out.member( "vertical", choice );
         out.member( "mode", mode );
@@ -13656,7 +13909,9 @@ TEST_CASE( "vehicle_ladder_requests_bind_the_part_and_recompute_the_descent",
     choice.part = veh->part( part ).get_base().uid().get_value();
     choice.choices.landing = choice.target;
     bool accepted = false;
-    SECTION( "current three story ladder derives a two level landing" ) { accepted = true; }
+    SECTION( "current three story ladder derives a two level landing" ) {
+        accepted = true;
+    }
     SECTION( "part replaced at the same mount" ) {
         veh->remove_part( veh->part( part ) );
         REQUIRE( veh->part( part ).removed );
@@ -13670,7 +13925,7 @@ TEST_CASE( "vehicle_ladder_requests_bind_the_part_and_recompute_the_descent",
     }
     const int host_moves = get_avatar().get_moves();
     const auto map_origin = here.get_abs_sub();
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_move" );
         out.member( "vertical", choice );
         out.member( "mode", "walk" );
@@ -13726,7 +13981,7 @@ TEST_CASE( "climb_preview_is_read_only_and_request_rechecks_the_selected_owners_
         who.use_amount( grapnel, 1 );
         accepted = false;
     }
-    const auto wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_move" );
         out.member( "vertical", choice );
         out.member( "mode", "walk" );
@@ -13766,14 +14021,17 @@ TEST_CASE( "vertical_preview_uses_authoritative_geometry_without_spending_a_turn
     bool accepted = true;
     auto submitted_origin = who.pos_abs();
     SECTION( "native destination differs from the tile directly below" ) {}
-    SECTION( "unowned query" ) { authorized = false; accepted = false; }
+    SECTION( "unowned query" ) {
+        authorized = false;
+        accepted = false;
+    }
     SECTION( "moved while query was pending" ) {
         submitted_origin += tripoint_rel_ms::east;
         accepted = false;
     }
     const auto before = rng_get_engine();
     const int stamina = who.get_stamina();
-    const auto result = fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto result = fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_query" );
         out.member( "origin", submitted_origin );
         out.member( "direction", -1 );
@@ -13794,7 +14052,7 @@ TEST_CASE( "vertical_preview_uses_authoritative_geometry_without_spending_a_turn
         const auto choice = prompt.options.front().selection;
         CHECK( prompt.origin == who.pos_abs() );
         CHECK( choice.choices.landing == here.get_abs( destination ) );
-        fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "vertical_move" );
             out.member( "vertical", choice );
             out.member( "mode", "walk" );
@@ -13824,25 +14082,36 @@ TEST_CASE( "ledge_jump_intents_recheck_the_gap_and_use_only_the_requesting_playe
     who.setpos( here, origin, false );
     who.set_moves( 1000 );
     auto prompt = make_ledge_move_prompt( who, here, ledge );
-    const auto jump = std::find_if( prompt.options.begin(), prompt.options.end(), []( const auto &entry ) {
+    const auto jump = std::find_if( prompt.options.begin(),
+    prompt.options.end(), []( const auto & entry ) {
         return entry.selection.action == "ledge_jump";
     } );
     REQUIRE( jump != prompt.options.end() );
     auto choice = jump->selection;
     bool accepted = false;
     bool authorized = true;
-    SECTION( "native jump" ) { accepted = true; }
-    SECTION( "unowned jump" ) { authorized = false; }
-    SECTION( "landing disappeared" ) { here.ter_set( landing, ter_id( "t_open_air" ) ); }
-    SECTION( "landing is obstructed" ) { here.ter_set( landing, ter_id( "t_wall" ) ); }
-    SECTION( "client changed the landing" ) { choice.choices.landing = here.get_abs( landing + tripoint::east ); }
+    SECTION( "native jump" ) {
+        accepted = true;
+    }
+    SECTION( "unowned jump" ) {
+        authorized = false;
+    }
+    SECTION( "landing disappeared" ) {
+        here.ter_set( landing, ter_id( "t_open_air" ) );
+    }
+    SECTION( "landing is obstructed" ) {
+        here.ter_set( landing, ter_id( "t_wall" ) );
+    }
+    SECTION( "client changed the landing" ) {
+        choice.choices.landing = here.get_abs( landing + tripoint::east );
+    }
     SECTION( "operator is too weak even when host is strong" ) {
         who.set_str_base( 1 );
         host.set_str_base( 40 );
     }
     const int host_moves = host.get_moves();
     const auto map_origin = here.get_abs_sub();
-    const auto wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_move" );
         out.member( "vertical", choice );
         out.member( "mode", "walk" );
@@ -13871,11 +14140,11 @@ TEST_CASE( "ordinary_walking_cannot_replace_a_ledge_choice_with_danger_consent",
     here.ter_set( ledge + tripoint::below, ter_id( "t_floor" ) );
     who.setpos( here, origin, false );
     const auto hazards = g->get_dangerous_tile( who, ledge );
-    REQUIRE( hazards == std::vector<std::string>{ "ledge" } );
+    REQUIRE( hazards == std::vector<std::string> { "ledge" } );
     walk_move_choices choice;
     choice.destination = here.get_abs( ledge );
     choice.allow_danger = true;
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "walk" );
         out.member( "origin", who.pos_abs() );
         out.member( "direction", tripoint_rel_ms::east );
@@ -13911,7 +14180,7 @@ TEST_CASE( "ledge_fall_requires_explicit_consent_and_runs_the_operators_native_g
     choice.choices.allow_one_way = confirmed;
     const int host_moves = host.get_moves();
     const auto map_origin = here.get_abs_sub();
-    const auto wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_move" );
         out.member( "vertical", choice );
         out.member( "mode", "walk" );
@@ -13956,7 +14225,7 @@ TEST_CASE( "glide_choice_preview_does_not_try_to_escape_restraints",
     CHECK( unused.get_type() == activity_id( "ACT_GLIDE" ) );
     CHECK_FALSE( who.has_effect( efftype_id( "gliding" ) ) );
     const auto prompt = make_ledge_move_prompt( who, here, ledge );
-    CHECK( std::any_of( prompt.options.begin(), prompt.options.end(), []( const auto &entry ) {
+    CHECK( std::any_of( prompt.options.begin(), prompt.options.end(), []( const auto & entry ) {
         return entry.selection.action == "ledge_glide";
     } ) );
     CHECK( rng_get_engine() == rng_before );
@@ -13990,7 +14259,7 @@ TEST_CASE( "saved_glide_belongs_to_its_operator_and_cancel_cleans_only_that_flig
     choice.target = here.get_abs( origin + tripoint::east );
     choice.direction = -1;
     choice.action = "ledge_glide";
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_move" );
         out.member( "vertical", choice );
         out.member( "mode", "walk" );
@@ -14054,7 +14323,8 @@ TEST_CASE( "glide_start_callback_preserves_its_replacement_activity_and_removes_
     who.set_mutation( trait_id( "WINGS_BIRD" ) );
     REQUIRE( who.can_glide() );
     who.set_moves( 1000 );
-    class replace_on_start : public event_subscriber {
+    class replace_on_start : public event_subscriber
+    {
         public:
             using event_subscriber::notify;
 
@@ -14076,7 +14346,7 @@ TEST_CASE( "glide_start_callback_preserves_its_replacement_activity_and_removes_
     choice.target = here.get_abs( ledge );
     choice.direction = -1;
     choice.action = "ledge_glide";
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_move" );
         out.member( "vertical", choice );
         out.member( "mode", "walk" );
@@ -14106,7 +14376,7 @@ TEST_CASE( "owned_safe_cracking_keeps_the_operator_and_the_saved_safe",
     REQUIRE( here.furn_set( safe, locked ) );
     safe_interaction choice{ safe_action::crack, who.pos_abs(), here.get_abs( safe ), locked };
     const auto request = [&]() {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "safe_interaction" );
             out.member( "safe", choice );
         } );
@@ -14205,7 +14475,7 @@ TEST_CASE( "owned_pit_cover_uses_one_charge_of_the_selected_plank",
                                       here.get_abs( pit ), open,
                                       capture_item_source( who, item_location( map_cursor( supply ), &stock ) ) };
     const auto request = [&]() {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "terrain_examine" );
             out.member( "examine", choice );
         } );
@@ -14274,7 +14544,7 @@ TEST_CASE( "owned_curtain_removal_consumes_the_window_state_before_dropping_mate
     const terrain_examine_selection choice{ terrain_examine_action::remove_curtains, who.pos_abs(),
                                             here.get_abs( window ), open_window, std::nullopt };
     const auto request = [&]() {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "terrain_examine" );
             out.member( "examine", choice );
         } );
@@ -14322,7 +14592,8 @@ TEST_CASE( "reaching_deployed_furniture_below_uses_owned_choices_and_rejects_sta
     const auto rng = rng_get_engine();
     const auto prompt = make_ledge_move_prompt( who, here, ledge );
     CHECK( rng_get_engine() == rng );
-    const auto reach = std::find_if( prompt.options.begin(), prompt.options.end(), []( const auto &entry ) {
+    const auto reach = std::find_if( prompt.options.begin(),
+    prompt.options.end(), []( const auto & entry ) {
         return entry.selection.action == "ledge_reach";
     } );
     REQUIRE( reach != prompt.options.end() );
@@ -14333,13 +14604,27 @@ TEST_CASE( "reaching_deployed_furniture_below_uses_owned_choices_and_rejects_sta
     deployed_furniture_selection choice{ reach->selection.origin, reach->selection.target, reach->selection.furniture };
     bool accepted = false;
     bool authorized = true;
-    SECTION( "owner pulls up one item" ) { accepted = true; }
-    SECTION( "no authority" ) { authorized = false; }
-    SECTION( "no action grant" ) { who.set_moves( 0 ); }
-    SECTION( "operator moved since selection" ) { who.setpos( here, origin + tripoint::west, false ); }
-    SECTION( "furniture replaced" ) { here.furn_set( below, furn_str_id( "f_chair" ) ); }
-    SECTION( "floor now blocks reach" ) { here.ter_set( ledge, ter_id( "t_floor" ) ); }
-    SECTION( "target forged two floors down" ) { choice.target += tripoint::below; }
+    SECTION( "owner pulls up one item" ) {
+        accepted = true;
+    }
+    SECTION( "no authority" ) {
+        authorized = false;
+    }
+    SECTION( "no action grant" ) {
+        who.set_moves( 0 );
+    }
+    SECTION( "operator moved since selection" ) {
+        who.setpos( here, origin + tripoint::west, false );
+    }
+    SECTION( "furniture replaced" ) {
+        here.furn_set( below, furn_str_id( "f_chair" ) );
+    }
+    SECTION( "floor now blocks reach" ) {
+        here.ter_set( ledge, ter_id( "t_floor" ) );
+    }
+    SECTION( "target forged two floors down" ) {
+        choice.target += tripoint::below;
+    }
     SECTION( "arbitrary furniture is not recoverable" ) {
         here.furn_set( below, furn_str_id( "f_chair" ) );
         choice.furniture = furn_str_id( "f_chair" );
@@ -14348,7 +14633,7 @@ TEST_CASE( "reaching_deployed_furniture_below_uses_owned_choices_and_rejects_sta
     const auto actor_origin = who.pos_abs();
     const auto map_origin = here.get_abs_sub();
     const int moves = who.get_moves();
-    const auto wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "take_down_furniture" );
         out.member( "furniture", choice );
     } );
@@ -14364,7 +14649,9 @@ TEST_CASE( "reaching_deployed_furniture_below_uses_owned_choices_and_rejects_sta
     CHECK( here.furn( below ).id() == ( accepted ? furn_str_id::NULL_ID() : expected_furniture ) );
     const auto count_recovered = [&]() {
         const auto items = here.i_at( origin );
-        return std::count_if( items.begin(), items.end(), [&]( const item &it ) { return it.typeId() == recovered; } );
+        return std::count_if( items.begin(), items.end(), [&]( const item & it ) {
+            return it.typeId() == recovered;
+        } );
     };
     CHECK( count_recovered() == ( accepted ? 1 : 0 ) );
     fixture.run( who, wire, authorized );
@@ -14411,10 +14698,11 @@ TEST_CASE( "deployed_furniture_drop_callbacks_use_operator_and_cannot_recover_th
     }
     itype &ladder = *const_cast<itype *>( item::find_type( itype_id( "stepladder" ) ) );
     const restore_on_out_of_scope restore_drop( ladder.drop_action );
-    ladder.drop_action = use_function( "owned_furniture_drop", []( Character *actor, item *,
+    ladder.drop_action = use_function( "owned_furniture_drop", []( Character * actor, item *,
     const tripoint_bub_ms & ) -> std::optional<int> {
-        if( !actor->maybe_get_value( "furniture_drop_seen" ) ) {
-            actor->set_value( "furniture_drop_seen", "1" );
+        if( !actor->maybe_get_value( "furniture_drop_seen" ) )
+    {
+        actor->set_value( "furniture_drop_seen", "1" );
             actor->mod_moves( -7 );
             map &here = get_map();
             const auto below = actor->pos_bub( here ) + tripoint( 1, 0, -1 );
@@ -14430,7 +14718,7 @@ TEST_CASE( "deployed_furniture_drop_callbacks_use_operator_and_cannot_recover_th
     } );
     const int host_moves = host.get_moves();
     const int actor_moves = who.get_moves();
-    const auto wire = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto wire = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "take_down_furniture" );
         out.member( "furniture", choice );
     } );
@@ -14440,9 +14728,9 @@ TEST_CASE( "deployed_furniture_drop_callbacks_use_operator_and_cannot_recover_th
     CHECK( host.get_moves() == host_moves );
     CHECK_FALSE( host.maybe_get_value( "furniture_drop_seen" ) );
     CHECK( here.furn( below ).id() == furn_str_id( "f_aluminum_stepladder" ) );
-    const auto count_ladders = [&]( const tripoint_bub_ms &position ) {
+    const auto count_ladders = [&]( const tripoint_bub_ms & position ) {
         const auto items = here.i_at( position );
-        return std::count_if( items.begin(), items.end(), []( const item &it ) {
+        return std::count_if( items.begin(), items.end(), []( const item & it ) {
             return it.typeId() == itype_id( "stepladder" );
         } );
     };
@@ -14453,7 +14741,7 @@ TEST_CASE( "deployed_furniture_drop_callbacks_use_operator_and_cannot_recover_th
                           here.get_abs( landing ) ) != fixture.reload.changed_tiles.end() );
     }
     const auto value = json_loader::from_string( cata_mp::serialize_remote_player_state( recipient,
-                       fixture.reload.changed_tiles ) );
+        fixture.reload.changed_tiles ) );
     const auto message = value.get_object();
     message.allow_omitted_members();
     bool received = false;
@@ -14510,8 +14798,12 @@ TEST_CASE( "peek_viewpoints_belong_to_the_map_and_never_restore_a_stale_characte
     SECTION( "normal scope exit" ) {}
     bool relocate = false;
     bool replace_context = false;
-    SECTION( "actor relocated by a callback or replica update" ) { relocate = true; }
-    SECTION( "map context replaced" ) { replace_context = true; }
+    SECTION( "actor relocated by a callback or replica update" ) {
+        relocate = true;
+    }
+    SECTION( "map context replaced" ) {
+        replace_context = true;
+    }
     const auto rng = rng_get_engine();
     {
         const scoped_map_viewpoint outer( here, who, here.get_abs( first ), true );
@@ -14640,7 +14932,7 @@ TEST_CASE( "owned_ledge_peek_pays_once_and_synchronizes_the_selected_floor",
     const int moves = who.get_moves();
     const int host_moves = get_avatar().get_moves();
     const auto rng = rng_get_engine();
-    const auto request = [&]( JsonOut &out ) {
+    const auto request = [&]( JsonOut & out ) {
         out.member( "kind", "ledge_peek" );
         out.member( "origin", origin );
         out.member( "ledge", here.get_abs( ledge ) );
@@ -14755,7 +15047,7 @@ TEST_CASE( "stair_peek_query_and_payment_never_execute_vertical_movement",
     const auto rng = rng_get_engine();
     const int stamina = who.get_stamina();
     const auto result = json_loader::from_string( fixture.run( who,
-    fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vertical_query" );
         out.member( "origin", who.pos_abs() );
         out.member( "direction", -1 );
@@ -14770,7 +15062,7 @@ TEST_CASE( "stair_peek_query_and_payment_never_execute_vertical_movement",
     CHECK( choice.action == "peek" );
     CHECK( choice.target == here.get_abs( destination ) );
     CHECK( who.get_moves() == 1000 );
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "peek" );
         out.member( "origin", choice.origin );
         out.member( "target", choice.target );
@@ -14905,14 +15197,14 @@ TEST_CASE( "remote_monster_names_require_a_live_observation_and_replicate_withou
     REQUIRE( critter );
     const auto nid = g->multiplayer_session().replication.entity_ids.assign( *critter );
     peer.inventory_activity.peek = cata_mp::authorize_ledge_peek( who, here, who.pos_abs(),
-                                   here.get_abs( ledge ), 31 );
+        here.get_abs( ledge ), 31 );
     REQUIRE( peer.inventory_activity.peek );
     peer.inventory_activity.peek->z_range = 0;
     peer.turn.granted_this_turn = false; // A nickname is free even while AP recovers.
     const int moves = who.get_moves();
     const auto rng = rng_get_engine();
     const std::string name = "watcher \"below\"";
-    const auto send = [&]( int64_t request, const std::string &nickname ) {
+    const auto send = [&]( int64_t request, const std::string & nickname ) {
         std::ostringstream text;
         JsonOut out( text );
         out.start_object();
@@ -15267,13 +15559,14 @@ namespace
 std::string fire_request( reload_fixture &fixture, Character &who, const item_location &tool,
                           const tripoint_bub_ms &target, const item_location &tinder = item_location() )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
         out.member( "method", "firestarter" );
         out.member( "target", get_map().get_abs( target ) );
-        out.member( "fire_target", tool_activity_target::capture( get_map(), get_map().get_abs( target ) ) );
+        out.member( "fire_target", tool_activity_target::capture( get_map(),
+                get_map().get_abs( target ) ) );
         if( tinder ) {
             out.member( "fire_tinder", capture_item_source( who, tinder ) );
         }
@@ -15370,7 +15663,7 @@ TEST_CASE( "owned_fireplace_actions_keep_fuel_tools_and_recovery_with_the_acting
                                 std::nullopt, std::nullopt };
     const auto submit = [&]() {
         who.set_moves( 100 );
-        fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "fireplace" );
             out.member( "fireplace", choice );
         } ) );
@@ -15439,7 +15732,7 @@ TEST_CASE( "owned_fireplace_actions_keep_fuel_tools_and_recovery_with_the_acting
         REQUIRE( here.add_field( tile, fire, 1 ) );
         deployed_furniture_selection teardown{ who.pos_abs(), here.get_abs( tile ), brazier };
         const auto request = [&]() {
-            return fixture.request( who, "start", [&]( JsonOut &out ) {
+            return fixture.request( who, "start", [&]( JsonOut & out ) {
                 out.member( "kind", "take_down_furniture" );
                 out.member( "furniture", teardown );
             } );
@@ -15490,7 +15783,8 @@ TEST_CASE( "owned_fire_uses_the_selected_tinder_once_and_rejects_replaced_tinder
         save_reload_activity( who );
         if( outcome == "replace" ) {
             tinder.remove_item();
-            tinder = item_location( map_cursor( supply ), &here.add_item( supply, item( itype_id( "twig" ) ) ) );
+            tinder = item_location( map_cursor( supply ), &here.add_item( supply,
+                item( itype_id( "twig" ) ) ) );
         }
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, outcome == "cancel" ? "cancel" : "step" ) );
@@ -15509,7 +15803,8 @@ TEST_CASE( "owned_fire_uses_the_selected_tinder_once_and_rejects_replaced_tinder
         }
         CHECK_FALSE( who.activity );
     }
-    CHECK( static_cast<bool>( here.get_field( target, field_type_id( "fd_fire" ) ) ) == ( outcome == "finish" ) );
+    CHECK( static_cast<bool>( here.get_field( target,
+            field_type_id( "fd_fire" ) ) ) == ( outcome == "finish" ) );
     CHECK( tool->ammo_remaining() == ( outcome == "finish" ? 99 : 100 ) );
     CHECK_FALSE( get_avatar().activity );
 }
@@ -15522,7 +15817,8 @@ TEST_CASE( "client_fire_selection_does_not_clear_or_spend_from_a_smoking_rack",
     map &here = get_map();
     const auto target = who.pos_bub() + tripoint::east;
     here.furn_set( target, furn_str_id( "f_smoking_rack" ) );
-    item_location contents( map_cursor( target ), &here.add_item( target, item( itype_id( "rock" ) ) ) );
+    item_location contents( map_cursor( target ), &here.add_item( target,
+            item( itype_id( "rock" ) ) ) );
     who.set_wielded_item( item( itype_id( "lighter" ) ) );
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
@@ -15549,7 +15845,9 @@ TEST_CASE( "owned_item_moving_conserves_charges_and_uses_the_selected_cargo_afte
     const auto origin = who.pos_bub();
     const auto ground = origin + tripoint::west;
     const auto cargo = origin + tripoint::east;
-    for( const auto &pos : { ground, origin, cargo } ) {
+    for( const auto &pos : {
+             ground, origin, cargo
+         } ) {
         here.ter_set( pos, ter_id( "t_floor" ) );
     }
     vehicle *veh = here.add_vehicle( vproto_id( "none" ), cargo, 0_degrees, 0,
@@ -15567,14 +15865,14 @@ TEST_CASE( "owned_item_moving_conserves_charges_and_uses_the_selected_cargo_afte
     who.set_wielded_item( item( nail, calendar::turn, 60 ) );
     const auto carried = who.get_wielded_item();
     REQUIRE( carried );
-    const auto start = [&]( const item_move_selection &selection ) {
+    const auto start = [&]( const item_move_selection & selection ) {
         who.set_moves( 100 );
-        fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "item_move" );
             out.member( "move", selection );
         } ) );
     };
-    const auto endpoint = [&]( const tripoint_bub_ms &pos ) {
+    const auto endpoint = [&]( const tripoint_bub_ms & pos ) {
         return tool_activity_target::capture( here, here.get_abs( pos ) );
     };
     const auto step = [&]() {
@@ -15651,11 +15949,11 @@ TEST_CASE( "owned_appliance_conversion_uses_the_registered_device_and_client_dir
     here.ter_set( tile, ter_id( "t_floor" ) );
     REQUIRE( here.furn_set( tile, furniture ) );
     appliance_conversion_selection choice{ who.pos_abs(),
-        tool_activity_target::capture( here, here.get_abs( tile ) ), itype_id( "standing_lamp" ),
-        directed ? std::make_optional( 90.0 ) : std::nullopt
-    };
+                                           tool_activity_target::capture( here, here.get_abs( tile ) ), itype_id( "standing_lamp" ),
+                                           directed ? std::make_optional( 90.0 ) : std::nullopt
+                                         };
     const auto request = [&]() {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "appliance_conversion" );
             out.member( "conversion", choice );
         } );
@@ -15705,10 +16003,10 @@ TEST_CASE( "owned_arc_furnace_finishes_only_the_observed_legacy_batch",
     const itype_id rock( "rock" );
     here.add_item_unprocessed( tile, item( rock ) );
     arc_furnace::completion choice{ who.pos_abs(),
-        tool_activity_target::capture( here, here.get_abs( tile ) ), { { batch.uid().get_value(), 4 } }
-    };
+    tool_activity_target::capture( here, here.get_abs( tile ) ), { { batch.uid().get_value(), 4 } }
+                                  };
     const auto request = [&]() {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "finish_arc_furnace" );
             out.member( "furnace", choice );
         } );
@@ -15756,12 +16054,13 @@ TEST_CASE( "owned_stook_checks_the_selected_batch_and_waits_for_all_grain",
     REQUIRE( here.is_outside( tile ) );
     const auto wheat_birthday = calendar::turn - 5_days;
     const auto buckwheat_birthday = calendar::turn - 1_days;
-    item &wheat = here.add_item_unprocessed( tile, item( itype_id( "wheat_stalks" ), wheat_birthday, 2 ) );
+    item &wheat = here.add_item_unprocessed( tile, item( itype_id( "wheat_stalks" ), wheat_birthday,
+        2 ) );
     here.add_item_unprocessed( tile, item( itype_id( "buckwheat_stalks" ), buckwheat_birthday, 3 ) );
     const auto stand = stook::inspect( who, here, tile, stook::operation::stand );
     REQUIRE( stand );
-    const auto request = [&]( const stook::command &command ) {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto request = [&]( const stook::command & command ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "stook" );
             out.member( "stook", command );
         } );
@@ -15776,8 +16075,8 @@ TEST_CASE( "owned_stook_checks_the_selected_batch_and_waits_for_all_grain",
 
     calendar::turn += 10_days;
     stook::command early{ stook::operation::harvest, who.pos_abs(),
-        tool_activity_target::capture( here, here.get_abs( tile ) ), stand->batch
-    };
+                          tool_activity_target::capture( here, here.get_abs( tile ) ), stand->batch
+                        };
     fixture.run( who, request( early ) );
     CHECK( here.furn( tile ) == drying );
     CHECK_FALSE( stook::inspect( who, here, tile, stook::operation::harvest ) );
@@ -15849,8 +16148,8 @@ TEST_CASE( "owned_furniture_autoclave_validates_water_batch_and_cycle",
     auto start = autoclave::inspect( who, here, tile, autoclave::operation::start );
     REQUIRE( start );
     start->components = { { usage_from::both, item_comp( water, 64 ) } };
-    const auto request = [&]( const autoclave::command &command ) {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto request = [&]( const autoclave::command & command ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "autoclave" );
             out.member( "autoclave", command );
         } );
@@ -15877,8 +16176,8 @@ TEST_CASE( "owned_furniture_autoclave_validates_water_batch_and_cycle",
     CHECK( packed.age() == 0_turns );
 
     const autoclave::command early{ autoclave::operation::finish, who.pos_abs(),
-        tool_activity_target::capture( here, here.get_abs( tile ) ), start->batch, {}, {}
-    };
+                                    tool_activity_target::capture( here, here.get_abs( tile ) ), start->batch, {}, {}
+                                  };
     fixture.run( who, request( early ) );
     CHECK( here.furn( tile ) == running );
     CHECK( packed.has_flag( unsterile ) );
@@ -15910,15 +16209,15 @@ TEST_CASE( "owned_mill_loads_once_brakes_and_finishes_on_the_native_clock",
     REQUIRE( here.is_outside( tile ) );
     who.set_wielded_item( item( rice, calendar::turn, 20 ) );
 
-    const auto request = [&]( const mill::command &command ) {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto request = [&]( const mill::command & command ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "mill" );
             out.member( "mill", command );
         } );
     };
     mill::command load = mill::inspect( who, here, tile );
     load.action = mill::operation::load;
-    load.input = comp_selection<item_comp>{ usage_from::player, item_comp( rice, 10 ) };
+    load.input = comp_selection<item_comp> { usage_from::player, item_comp( rice, 10 ) };
     const std::string load_request = request( load );
     fixture.run( who, load_request );
     fixture.run( who, load_request );
@@ -15985,7 +16284,7 @@ TEST_CASE( "owned_furniture_reload_checks_capacity_and_moves_only_the_selected_s
     choice.target = tool_activity_target::capture( here, here.get_abs( station ) );
     choice.type = charcoal;
     const auto request = [&]() {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "furniture_reload" );
             out.member( "reload", choice );
         } );
@@ -16058,7 +16357,7 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
     choice.target = tool_activity_target::capture( here, here.get_abs( tile ) );
     const auto submit = [&]() {
         who.set_moves( 100 );
-        fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "keg" );
             out.member( "keg", choice );
         } ) );
@@ -16175,9 +16474,9 @@ TEST_CASE( "owned_fermentation_conserves_supplies_and_resumes_exact_bottling",
     REQUIRE( container );
     const item_location supply( container, &container->only_item() );
 
-    const auto submit = [&]( const fermentation_vessel::command &command ) {
+    const auto submit = [&]( const fermentation_vessel::command & command ) {
         who.set_moves( 100 );
-        fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "fermentation" );
             out.member( "vessel", command );
         } ) );
@@ -16206,7 +16505,7 @@ TEST_CASE( "owned_fermentation_conserves_supplies_and_resumes_exact_bottling",
 
     const auto finish = capture( operation::finish );
     const time_duration fermentation_time = fermentation_vessel::duration( here.furn( target ),
-                                            here.i_at( target ).only_item() );
+        here.i_at( target ).only_item() );
     REQUIRE( fermentation_time > 0_turns );
     submit( finish );
     CHECK( here.i_at( target ).only_item().typeId() == feed );
@@ -16231,7 +16530,7 @@ TEST_CASE( "owned_fermentation_conserves_supplies_and_resumes_exact_bottling",
     REQUIRE( result.typeId() == product );
     REQUIRE( result.charges == batch_size );
     const int first_pour = std::min( batch_size,
-                           std::max( 1, result.charges_per_volume( units::from_liter( 4.0F / 6.0F ) ) ) );
+                                     std::max( 1, result.charges_per_volume( units::from_liter( 4.0F / 6.0F ) ) ) );
     REQUIRE( first_pour < batch_size );
     submit( finish );
     CHECK( here.i_at( target ).only_item().charges == batch_size );
@@ -16289,7 +16588,7 @@ TEST_CASE( "owned_smoking_rack_moves_exact_supplies_and_rejects_a_stale_quench",
 
     const itype_id charcoal( "charcoal" );
     const itype_id meat( "meat" );
-    const auto count_on = [&]( const tripoint_bub_ms &pos, const itype_id &type ) {
+    const auto count_on = [&]( const tripoint_bub_ms & pos, const itype_id & type ) {
         int total = 0;
         for( const item &it : here.i_at( pos ) ) {
             if( it.typeId() == type ) {
@@ -16298,9 +16597,9 @@ TEST_CASE( "owned_smoking_rack_moves_exact_supplies_and_rejects_a_stale_quench",
         }
         return total;
     };
-    const auto send = [&]( const smoking_rack::command &command ) {
+    const auto send = [&]( const smoking_rack::command & command ) {
         who.set_moves( 100 );
-        fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "smoking_rack" );
             out.member( "rack", command );
         } ) );
@@ -16371,7 +16670,7 @@ TEST_CASE( "owned_smoking_rack_moves_exact_supplies_and_rejects_a_stale_quench",
     CHECK( count_on( origin, meat ) == food_count );
     const deployed_furniture_selection takedown{ who.pos_abs(), here.get_abs( target ), idle };
     who.set_moves( 100 );
-    fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "take_down_furniture" );
         out.member( "furniture", takedown );
     } ) );
@@ -16393,15 +16692,15 @@ TEST_CASE( "owned_kiln_checks_the_operator_and_completes_the_same_batch_once",
     REQUIRE( here.furn_set( target, idle ) );
     here.add_item( target, item( itype_id( "log" ) ) );
 
-    const auto submit = [&]( const charcoal_kiln::command &command ) {
+    const auto submit = [&]( const charcoal_kiln::command & command ) {
         who.set_moves( 100 );
-        fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "kiln" );
             out.member( "kiln", command );
         } ) );
     };
     const auto ignite = charcoal_kiln::capture( who, here, target,
-                        charcoal_kiln::operation::fire_bionic );
+        charcoal_kiln::operation::fire_bionic );
     submit( ignite );
     REQUIRE( here.furn( target ) == idle );
     REQUIRE( here.i_at( target ).size() == 1 );
@@ -16442,7 +16741,8 @@ TEST_CASE( "owned_kiln_checks_the_operator_and_completes_the_same_batch_once",
     ++stale_batch.batch;
     submit( stale_batch );
     REQUIRE( here.furn( target ) == firing );
-    item_location unrelated( map_cursor( target ), &here.add_item( target, item( itype_id( "rock" ) ) ) );
+    item_location unrelated( map_cursor( target ), &here.add_item( target,
+            item( itype_id( "rock" ) ) ) );
     REQUIRE( unrelated );
     submit( inspect );
     REQUIRE( here.furn( target ) == idle );
@@ -16481,7 +16781,7 @@ TEST_CASE( "client_kiln_ignition_waits_for_authoritative_state",
     const auto rng = rng_get_engine();
     cata_mp::set_client_mode( true );
     REQUIRE( cata_mp::client_kiln_command( charcoal_kiln::capture( who, here, target,
-                                          charcoal_kiln::operation::fire_bionic ) ) );
+            charcoal_kiln::operation::fire_bionic ) ) );
     CHECK( cata_mp::inventory_activity_view( who.activity ) );
     CHECK( here.furn( target ) == idle );
     CHECK( wood );
@@ -16494,7 +16794,7 @@ namespace
 std::string salvage_request( reload_fixture &fixture, Character &who, const item_location &tool,
                              const salvage_selection &selection )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -16504,11 +16804,12 @@ std::string salvage_request( reload_fixture &fixture, Character &who, const item
     } );
 }
 
-int salvage_count( Character *who, map &here, const tripoint_bub_ms &position, const itype_id &type )
+int salvage_count( Character *who, map &here, const tripoint_bub_ms &position,
+                   const itype_id &type )
 {
     int count = 0;
     if( who ) {
-        who->visit_items( [&]( item *it, item * ) {
+        who->visit_items( [&]( item * it, item * ) {
             if( it->typeId() == type ) {
                 count += it->count();
             }
@@ -16548,7 +16849,8 @@ TEST_CASE( "owned_salvage_consumes_only_the_selected_item_and_publishes_yield_on
     auto position = who.pos_bub() + tripoint::east;
     item_location original;
     SECTION( "ground" ) {
-        original = item_location( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+        original = item_location( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     }
     SECTION( "carried" ) {
         position = who.pos_bub();
@@ -16564,7 +16866,7 @@ TEST_CASE( "owned_salvage_consumes_only_the_selected_item_and_publishes_yield_on
         REQUIRE( cargo );
         const auto added = cart->add_item( here, cargo->part(), item( itype_id( "blanket" ) ) );
         REQUIRE( added );
-        original = item_location( vehicle_cursor( *cart, cargo->part_index() ), &**added );
+        original = item_location( vehicle_cursor( *cart, cargo->part_index() ), & **added );
     }
     REQUIRE( original );
     const auto expected = salvage_actor::salvage_results( original, 1.0 );
@@ -16601,13 +16903,15 @@ TEST_CASE( "owned_salvage_rejects_a_changed_source_or_unconfirmed_equipment",
     item_location tool = who.i_add( item( itype_id( "knife_huge" ) ) );
     REQUIRE( tool.held_by( who ) );
     const auto position = who.pos_bub() + tripoint::east;
-    item_location original( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+    item_location original( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     salvage_selection selection;
     selection.target = capture_item_source( who, original );
     selection.type = original->typeId();
     SECTION( "same_type_replacement" ) {
         original.remove_item();
-        original = item_location( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+        original = item_location( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     }
     SECTION( "transformed_original" ) {
         original->convert( itype_id( "tshirt" ) );
@@ -16699,23 +17003,25 @@ TEST_CASE( "salvage_drop_callbacks_leave_the_complete_yield_after_replacing_work
     who.set_wielded_item( item( itype_id( "knife_huge" ) ) );
     item_location tool = who.get_wielded_item();
     const auto position = who.pos_bub() + tripoint::east;
-    item_location original( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+    item_location original( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     const auto expected = salvage_actor::salvage_results( original, 1.0 );
-    const auto chosen = std::find_if( expected.begin(), expected.end(), []( const auto &entry ) {
+    const auto chosen = std::find_if( expected.begin(), expected.end(), []( const auto & entry ) {
         return entry.second > 0;
     } );
     REQUIRE( chosen != expected.end() );
     itype &material = *const_cast<itype *>( item::find_type( chosen->first ) );
     const restore_on_out_of_scope restore_drop( material.drop_action );
-    material.drop_action = use_function( "salvage_drop_interruption", []( Character *actor, item *,
-                                         const tripoint_bub_ms &where ) -> std::optional<int> {
-    for( const item &it : get_map().i_at( where ) ) {
-    CHECK( it.typeId() != itype_id( "blanket" ) );
-    }
-    actor->set_value( "salvage_drop_seen", "yes" );
-    actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    return std::nullopt;
-                                         } );
+    material.drop_action = use_function( "salvage_drop_interruption", []( Character * actor, item *,
+    const tripoint_bub_ms & where ) -> std::optional<int> {
+for( const item &it : get_map().i_at( where ) )
+    {
+        CHECK( it.typeId() != itype_id( "blanket" ) );
+        }
+        actor->set_value( "salvage_drop_seen", "yes" );
+        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        return std::nullopt;
+    } );
     salvage_selection selection;
     selection.target = capture_item_source( who, original );
     selection.type = original->typeId();
@@ -16755,7 +17061,7 @@ salvage_selection select_salvage( Character &who, const item_location &target )
 std::string salvage_batch_request( reload_fixture &fixture, Character &who,
                                    const item_location &tool, const std::vector<salvage_selection> &targets )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -16782,18 +17088,21 @@ TEST_CASE( "bulk_salvage_saves_the_original_queue_and_pays_each_cut_once",
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     const auto position = who.pos_bub();
-    item_location first( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
-    item_location second( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+    item_location first( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
+    item_location second( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     const auto expected = salvage_actor::salvage_results( first, 1.0 );
     const std::string start = salvage_batch_request( fixture, who, tool,
-                              { select_salvage( who, first ), select_salvage( who, second ) } );
+    { select_salvage( who, first ), select_salvage( who, second ) } );
     fixture.run( who, start );
     REQUIRE( who.activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
     CHECK( first );
     CHECK( second );
     CHECK( tool->ammo_remaining() == 100 );
     fixture.run( who, start );
-    item_location later( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+    item_location later( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     save_reload_activity( who );
     const std::string first_step = fixture.request( who, "step" );
     fixture.run( who, first_step );
@@ -16833,10 +17142,12 @@ TEST_CASE( "bulk_salvage_cancels_without_redirecting_the_tool_or_sources",
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     const auto position = who.pos_bub();
-    item_location first( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
-    item_location second( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+    item_location first( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
+    item_location second( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     fixture.run( who, salvage_batch_request( fixture, who, tool,
-                 { select_salvage( who, first ), select_salvage( who, second ) } ) );
+    { select_salvage( who, first ), select_salvage( who, second ) } ) );
     REQUIRE( who.activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
     save_reload_activity( who );
     bool copied = false;
@@ -16848,7 +17159,8 @@ TEST_CASE( "bulk_salvage_cancels_without_redirecting_the_tool_or_sources",
     }
     SECTION( "source_replacement" ) {
         first.remove_item();
-        first = item_location( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+        first = item_location( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     }
     SECTION( "operator_left_work_tile" ) {
         who.setpos( here, position + tripoint::east, false );
@@ -16895,10 +17207,12 @@ TEST_CASE( "bulk_salvage_keeps_remaining_items_when_a_drop_callback_replaces_wor
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     const auto position = who.pos_bub();
-    item_location first( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
-    item_location second( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+    item_location first( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
+    item_location second( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     const auto expected = salvage_actor::salvage_results( first, 1.0 );
-    const auto chosen = std::find_if( expected.begin(), expected.end(), []( const auto &entry ) {
+    const auto chosen = std::find_if( expected.begin(), expected.end(), []( const auto & entry ) {
         return entry.second > 0;
     } );
     REQUIRE( chosen != expected.end() );
@@ -16910,19 +17224,20 @@ TEST_CASE( "bulk_salvage_keeps_remaining_items_when_a_drop_callback_replaces_wor
         who.set_value( "replace_salvage_tool", "yes" );
         replaced_tool = true;
     }
-    material.drop_action = use_function( "bulk_salvage_interruption", []( Character *actor, item *,
-                                         const tripoint_bub_ms & ) -> std::optional<int> {
-    if( actor->get_value( "replace_salvage_tool" ).str() == "yes" ) {
-    item_location old = actor->get_wielded_item();
-        old.remove_item();
-        actor->set_wielded_item( item( itype_id( "lighter" ) ) );
-        actor->get_wielded_item()->ammo_set( itype_id( "butane" ), 100 );
-    }
-    actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    return std::nullopt;
-                                         } );
+    material.drop_action = use_function( "bulk_salvage_interruption", []( Character * actor, item *,
+    const tripoint_bub_ms & ) -> std::optional<int> {
+        if( actor->get_value( "replace_salvage_tool" ).str() == "yes" )
+        {
+            item_location old = actor->get_wielded_item();
+            old.remove_item();
+            actor->set_wielded_item( item( itype_id( "lighter" ) ) );
+            actor->get_wielded_item()->ammo_set( itype_id( "butane" ), 100 );
+        }
+        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        return std::nullopt;
+    } );
     fixture.run( who, salvage_batch_request( fixture, who, tool,
-                 { select_salvage( who, first ), select_salvage( who, second ) } ) );
+    { select_salvage( who, first ), select_salvage( who, second ) } ) );
     REQUIRE( who.activity.id() == activity_id( "ACT_LONGSALVAGE" ) );
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
@@ -16947,7 +17262,8 @@ TEST_CASE( "client_bulk_salvage_sends_choices_without_cutting_or_spending_charge
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     const auto position = who.pos_bub();
-    item_location target( map_cursor( position ), &here.add_item( position, item( itype_id( "blanket" ) ) ) );
+    item_location target( map_cursor( position ), &here.add_item( position,
+            item( itype_id( "blanket" ) ) ) );
     item_activation_choices choices;
     choices.salvage_batch = { select_salvage( who, target ) };
     cata_mp::set_client_mode( true );
@@ -16976,7 +17292,7 @@ butchery_selection select_butchery( Character &who, const item_location &corpse,
 std::string butchery_request( reload_fixture &fixture, Character &who,
                               const std::vector<butchery_selection> &corpses )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "butcher" );
         out.member( "corpses", corpses );
     } );
@@ -16994,12 +17310,12 @@ TEST_CASE( "owned_butchery_reserves_and_processes_only_its_operators_corpse",
     const int host_moves = get_avatar().get_moves();
     who.set_wielded_item( item( itype_id( "knife_huge" ) ) );
     item_location corpse = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                           item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     const auto selection = select_butchery( who, corpse );
     const std::string start = butchery_request( fixture, who, { selection } );
     fixture.run( who, start );
     REQUIRE( who.activity.id() == activity_id( "ACT_DISMEMBER" ) );
-    CHECK( activity_handlers::activity_item_owned_by( *corpse, who ) );
+    CHECK( activity_helpers::activity_item_owned_by( *corpse, who ) );
     const auto generation = who.activity.identity_generation();
     fixture.run( who, start );
     CHECK( who.activity.identity_generation() == generation );
@@ -17037,12 +17353,12 @@ TEST_CASE( "owned_butchery_rejects_stale_or_forged_selections_before_mutation",
     map &here = get_map();
     who.set_wielded_item( item( itype_id( "knife_huge" ) ) );
     item_location corpse = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                           item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     std::vector<butchery_selection> selected{ select_butchery( who, corpse ) };
     SECTION( "replaced_original" ) {
         corpse.remove_item();
         corpse = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                 item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+            item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     }
     SECTION( "wrong_monster_type" ) {
         selected.front().type = mtype_id( "mon_deer" );
@@ -17061,7 +17377,7 @@ TEST_CASE( "owned_butchery_rejects_stale_or_forged_selections_before_mutation",
     fixture.run( who, butchery_request( fixture, who, selected ) );
     CHECK_FALSE( who.activity );
     CHECK( corpse );
-    CHECK_FALSE( activity_handlers::activity_item_owned_by( *corpse, who ) );
+    CHECK_FALSE( activity_helpers::activity_item_owned_by( *corpse, who ) );
     CHECK( rng_get_engine() == rng );
     CHECK( who.get_moves() == moves );
 }
@@ -17075,7 +17391,7 @@ TEST_CASE( "saved_butchery_stops_for_wrong_body_location_or_corpse_and_releases_
     map &here = get_map();
     who.set_wielded_item( item( itype_id( "knife_huge" ) ) );
     item_location corpse = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                           item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     fixture.run( who, butchery_request( fixture, who, { select_butchery( who, corpse ) } ) );
     REQUIRE( who.activity );
     save_reload_activity( who );
@@ -17103,7 +17419,7 @@ TEST_CASE( "saved_butchery_stops_for_wrong_body_location_or_corpse_and_releases_
         other.activity.actor->do_turn( other.activity, other );
         CHECK_FALSE( other.activity );
         CHECK( who.activity );
-        CHECK( activity_handlers::activity_item_owned_by( *corpse, who ) );
+        CHECK( activity_helpers::activity_item_owned_by( *corpse, who ) );
         copied = true;
     }
     if( !copied ) {
@@ -17111,7 +17427,7 @@ TEST_CASE( "saved_butchery_stops_for_wrong_body_location_or_corpse_and_releases_
         fixture.run( who, fixture.request( who, "step" ) );
         CHECK_FALSE( who.activity );
         if( corpse ) {
-            CHECK_FALSE( activity_handlers::activity_item_owned_by( *corpse, who ) );
+            CHECK_FALSE( activity_helpers::activity_item_owned_by( *corpse, who ) );
             CHECK( corpse->is_corpse() );
         }
     }
@@ -17125,7 +17441,7 @@ TEST_CASE( "client_butchery_choice_does_not_start_native_work_or_claim_a_corpse"
     map &here = get_map();
     who.set_wielded_item( item( itype_id( "knife_huge" ) ) );
     item_location corpse = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                           item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
+        item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn ) );
     cata_mp::set_client_mode( true );
     who.set_moves( 100 );
     const auto rng = rng_get_engine();
@@ -17134,7 +17450,7 @@ TEST_CASE( "client_butchery_choice_does_not_start_native_work_or_claim_a_corpse"
     REQUIRE( cata_mp::client_start_butchery( choices ) );
     CHECK( cata_mp::inventory_activity_view( who.activity ) );
     CHECK( corpse );
-    CHECK_FALSE( activity_handlers::activity_item_owned_by( *corpse, who ) );
+    CHECK_FALSE( activity_helpers::activity_item_owned_by( *corpse, who ) );
     CHECK( rng_get_engine() == rng );
 }
 
@@ -17148,14 +17464,16 @@ TEST_CASE( "harvest_drop_interruption_keeps_the_complete_yield_and_consumes_the_
     who.set_wielded_item( item( itype_id( "knife_huge" ) ) );
     who.set_skill_level( skill_id( "survival" ), 10 );
     who.set_dex_base( 12 );
-    for( const char *id : { "prof_butchering_basic", "prof_butchering_adv",
-                            "prof_skinning_basic", "prof_skinning_adv" } ) {
+    for( const char *id : {
+             "prof_butchering_basic", "prof_butchering_adv",
+             "prof_skinning_basic", "prof_skinning_adv"
+         } ) {
         who.add_proficiency( proficiency_id( id ) );
     }
     const auto position = who.pos_bub();
     const auto prepare = [&]() {
         item_location corpse = here.add_item_or_charges_ret_loc( position,
-                               item::make_corpse( mtype_id( "mon_deer" ), calendar::turn ) );
+            item::make_corpse( mtype_id( "mon_deer" ), calendar::turn ) );
         butchery_data work( corpse, butcher_type::QUICK );
         butchery_activity_actor calculation( work );
         calculation.calculate_butchery_data( who, work );
@@ -17181,20 +17499,23 @@ TEST_CASE( "harvest_drop_interruption_keeps_the_complete_yield_and_consumes_the_
         who.set_value( "retire_harvester", "yes" );
         retired = true;
     }
-    material.drop_action = use_function( "harvest_source_settled", []( Character *actor, item *,
-                                         const tripoint_bub_ms &pos ) -> std::optional<int> {
-                                             REQUIRE( actor );
-                                             CHECK( actor->is_npc() );
-    for( const item &value : get_map().i_at( pos ) ) {
-    CHECK_FALSE( value.is_corpse() );
-    }
-    if( actor->get_value( "retire_harvester" ).str() == "yes" ) {
-    g->remove_npc( actor->getID() );
-    } else {
-        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    }
-    return std::nullopt;
-                                         } );
+    material.drop_action = use_function( "harvest_source_settled", []( Character * actor, item *,
+    const tripoint_bub_ms & pos ) -> std::optional<int> {
+        REQUIRE( actor );
+        CHECK( actor->is_npc() );
+for( const item &value : get_map().i_at( pos ) )
+    {
+        CHECK_FALSE( value.is_corpse() );
+        }
+        if( actor->get_value( "retire_harvester" ).str() == "yes" )
+    {
+        g->remove_npc( actor->getID() );
+        } else
+        {
+            actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        }
+        return std::nullopt;
+    } );
     rng_get_engine() = rng;
     destroy_the_carcass( work, who );
     CHECK_FALSE( work.corpse );
@@ -17219,7 +17540,7 @@ TEST_CASE( "bleeding_marks_the_original_and_returns_real_saved_blood_sources",
     who.set_skill_level( skill_id( "survival" ), 10 );
     who.set_dex_base( 12 );
     item_location corpse = here.add_item_or_charges_ret_loc( who.pos_bub(),
-                           item::make_corpse( mtype_id( "mon_deer" ), calendar::turn ) );
+        item::make_corpse( mtype_id( "mon_deer" ), calendar::turn ) );
     REQUIRE( corpse );
     corpse->set_item_temperature( 20_C );
     butchery_data work( corpse, butcher_type::BLEED );
@@ -17256,10 +17577,10 @@ TEST_CASE( "unprocessed_result_publication_defers_item_processing_until_native_p
     itype &type = *const_cast<itype *>( item::find_type( itype_id( "meat" ) ) );
     const restore_on_out_of_scope restore_countdown( type.countdown_action );
     type.countdown_action = use_function( "result_processing_probe", []( Character *, item *,
-                                          const tripoint_bub_ms & ) -> std::optional<int> {
-                                              get_avatar().set_value( "processed_result", "yes" );
-                                              return std::nullopt;
-                                          } );
+    const tripoint_bub_ms & ) -> std::optional<int> {
+        get_avatar().set_value( "processed_result", "yes" );
+        return std::nullopt;
+    } );
     item result( itype_id( "meat" ), calendar::turn );
     result.active = true;
     result.countdown_point = calendar::turn;
@@ -17288,13 +17609,13 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
     REQUIRE( here.furn_set( position + tripoint::east, furn_str_id( "f_butcher_rack" ) ) );
     who.invalidate_crafting_inventory();
     item_location corpse = here.add_item_or_charges_ret_loc( position,
-                           item::make_corpse( mtype_id( "mon_deer" ), calendar::turn ) );
+        item::make_corpse( mtype_id( "mon_deer" ), calendar::turn ) );
     REQUIRE( corpse );
     corpse->set_item_temperature( 20_C );
     // Resume the native saved progress at completion; no timing shortcut in production.
     corpse->set_var( butcher_progress_var( butcher_type::BLEED ), 1.0 );
     fixture.run( who, butchery_request( fixture, who,
-                                        { select_butchery( who, corpse, butcher_type::BLEED ) } ) );
+    { select_butchery( who, corpse, butcher_type::BLEED ) } ) );
     REQUIRE( who.activity );
     who.set_moves( 100 );
     const std::string response = fixture.run( who, fixture.request( who, "step" ) );
@@ -17334,10 +17655,11 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
     choice.container = capture_item_source( who, bottle );
     who.set_moves( 100 );
     SECTION( "partial_fill_save_then_cancel_preserves_every_charge" ) {
-        const int capacity = bottle->get_remaining_capacity_for_liquid( *actor->pending_liquid( who ), true );
+        const int capacity = bottle->get_remaining_capacity_for_liquid( *actor->pending_liquid( who ),
+            true );
         REQUIRE( capacity > 0 );
         REQUIRE( capacity < initial );
-        const std::string choose = fixture.request( who, "choose", [&]( JsonOut &out ) {
+        const std::string choose = fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "liquid", choice );
         } );
         fixture.run( who, choose );
@@ -17355,7 +17677,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
         item_location second_bottle( map_cursor( position ),
                                      &here.add_item( position, item( itype_id( "bottle_plastic" ) ) ) );
         choice.container = capture_item_source( who, second_bottle );
-        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "liquid", choice );
         } ) );
         CHECK( who.get_moves() == 100 );
@@ -17373,7 +17695,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
         } else {
             ++choice.source;
         }
-        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "liquid", choice );
         } ) );
         CHECK( bottle->empty() );
@@ -17397,7 +17719,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
         item replacement( *source );
         source.remove_item();
         here.add_item_unprocessed( position, std::move( replacement ), true );
-        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "liquid", choice );
         } ) );
         fixture.run( who, fixture.request( who, "step" ) );
@@ -17414,7 +17736,7 @@ namespace
 std::string disassembly_request( reload_fixture &fixture, Character &who,
                                  const std::vector<disassembly_selection> &selected, bool recursive = false )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "disassemble" );
         out.member( "disassembly", selected );
         out.member( "recursive", recursive );
@@ -17450,8 +17772,8 @@ TEST_CASE( "owned_disassembly_saves_original_queue_and_preparation_without_host_
     CHECK( who.activity.identity_generation() == generation );
     CHECK( first );
     CHECK( second );
-    CHECK( activity_handlers::activity_item_owned_by( *first, who ) );
-    CHECK_FALSE( activity_handlers::activity_item_owned_by( *second, who ) );
+    CHECK( activity_helpers::activity_item_owned_by( *first, who ) );
+    CHECK_FALSE( activity_helpers::activity_item_owned_by( *second, who ) );
     const JsonValue value = json_loader::from_string( response );
     const JsonObject state = value.get_object();
     state.allow_omitted_members();
@@ -17464,7 +17786,7 @@ TEST_CASE( "owned_disassembly_saves_original_queue_and_preparation_without_host_
     disassembly_preparation preparation;
     preparation.source = first_id;
     preparation.placement = craft_placement::work_on_ground;
-    const std::string choose = fixture.request( who, "choose", [&]( JsonOut &out ) {
+    const std::string choose = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "disassembly_choice", preparation );
     } );
     who.set_moves( 100 );
@@ -17490,12 +17812,12 @@ TEST_CASE( "owned_disassembly_saves_original_queue_and_preparation_without_host_
     REQUIRE( actor );
     REQUIRE( actor->pending_preparation( who ) );
     CHECK( actor->pending_preparation( who )->source.path.back() == second_id );
-    CHECK( activity_handlers::activity_item_owned_by( *second, who ) );
+    CHECK( activity_helpers::activity_item_owned_by( *second, who ) );
     who.set_moves( 0 );
     fixture.run( who, fixture.request( who, "cancel" ) );
     CHECK_FALSE( who.activity );
     CHECK( second );
-    CHECK_FALSE( activity_handlers::activity_item_owned_by( *second, who ) );
+    CHECK_FALSE( activity_helpers::activity_item_owned_by( *second, who ) );
     CHECK_FALSE( get_avatar().activity );
 }
 
@@ -17524,7 +17846,7 @@ TEST_CASE( "owned_disassembly_rejects_forged_originals_and_preparation_before_co
         prepare = true;
     }
     fixture.run( who, disassembly_request( fixture, who, failure == "duplicate" ?
-                                           std::vector<disassembly_selection>{ selected, selected } : std::vector<disassembly_selection>{ selected } ) );
+                                           std::vector<disassembly_selection> { selected, selected } : std::vector<disassembly_selection> { selected } ) );
     if( prepare ) {
         REQUIRE( who.activity );
         disassembly_preparation choice;
@@ -17540,7 +17862,7 @@ TEST_CASE( "owned_disassembly_rejects_forged_originals_and_preparation_before_co
         } else {
             ++choice.source;
         }
-        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "disassembly_choice", choice );
         } ) );
         const auto *actor = dynamic_cast<disassemble_activity_actor *>( who.activity.actor.get() );
@@ -17578,14 +17900,14 @@ TEST_CASE( "saved_disassembly_claims_belong_to_one_operator_and_release_after_di
         CHECK_FALSE( copy->apply_preparation( other, choice ) );
         other.activity.actor->do_turn( other.activity, other );
         CHECK_FALSE( other.activity );
-        CHECK( activity_handlers::activity_item_owned_by( *original, who ) );
+        CHECK( activity_helpers::activity_item_owned_by( *original, who ) );
         CHECK( who.activity );
     }
     SECTION( "moving_beyond_interaction_range_releases_the_original_claim" ) {
         who.setpos( get_map(), who.pos_bub() + tripoint( 4, 0, 0 ), false );
         fixture.run( who, fixture.request( who, "step" ) );
         CHECK_FALSE( who.activity );
-        CHECK_FALSE( activity_handlers::activity_item_owned_by( *original, who ) );
+        CHECK_FALSE( activity_helpers::activity_item_owned_by( *original, who ) );
     }
     CHECK( original );
 }
@@ -17603,7 +17925,7 @@ TEST_CASE( "client_disassembly_selects_without_wielding_consuming_or_claiming",
     REQUIRE( who.disassemble( original, false, true ) );
     CHECK( original );
     CHECK( cata_mp::inventory_activity_view( who.activity ) );
-    CHECK_FALSE( activity_handlers::activity_item_owned_by( *original, who ) );
+    CHECK_FALSE( activity_helpers::activity_item_owned_by( *original, who ) );
     CHECK_FALSE( who.has_weapon() );
     CHECK( who.get_moves() == 0 );
     CHECK( g->multiplayer_session().client_inventory_activity.pending_request > 0 );
@@ -17623,7 +17945,7 @@ item_location prepare_disassembly_work( reload_fixture &fixture, Character &who,
     choice.placement = craft_placement::work_on_ground;
     REQUIRE( validate_disassembly_preparation( who, capture_disassembly( who, original, 1 ), choice ) );
     who.set_moves( 100 );
-    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "disassembly_choice", choice );
     } ) );
     auto *actor = dynamic_cast<disassemble_activity_actor *>( who.activity.actor.get() );
@@ -17677,7 +17999,7 @@ TEST_CASE( "disassembly_publishes_workpiece_and_removed_mod_before_unwield_callb
     disassembly_preparation choice;
     choice.source = original->uid().get_value();
     choice.placement = craft_placement::work_on_ground;
-    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+    fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "disassembly_choice", choice );
     } ) );
     REQUIRE( events.fired );
@@ -17714,21 +18036,23 @@ TEST_CASE( "disassembly_drop_interruption_keeps_complete_native_yield_after_sour
     if( retire ) {
         who.set_value( "retire_disassembly", "yes" );
     }
-    cotton.drop_action = use_function( "settled_disassembly", []( Character *actor, item *,
-                                       const tripoint_bub_ms &position ) -> std::optional<int> {
-                                           REQUIRE( actor );
-                                           CHECK( actor->is_npc() );
-                                           CHECK( salvage_count( nullptr, get_map(), position, itype_id( "disassembly" ) ) == 0 );
-                                           CHECK( salvage_count( nullptr, get_map(), position, itype_id( "cotton_patchwork" ) ) == 100 );
-                                           CHECK( salvage_count( nullptr, get_map(), position, itype_id( "string_36" ) ) == 1 );
-                                           get_avatar().set_value( "disassembly_drop_callback", "yes" );
-    if( actor->get_value( "retire_disassembly" ).str() == "yes" ) {
-    g->remove_npc( actor->getID() );
-    } else {
-        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    }
-    return std::nullopt;
-                                       } );
+    cotton.drop_action = use_function( "settled_disassembly", []( Character * actor, item *,
+    const tripoint_bub_ms & position ) -> std::optional<int> {
+        REQUIRE( actor );
+        CHECK( actor->is_npc() );
+        CHECK( salvage_count( nullptr, get_map(), position, itype_id( "disassembly" ) ) == 0 );
+        CHECK( salvage_count( nullptr, get_map(), position, itype_id( "cotton_patchwork" ) ) == 100 );
+        CHECK( salvage_count( nullptr, get_map(), position, itype_id( "string_36" ) ) == 1 );
+        get_avatar().set_value( "disassembly_drop_callback", "yes" );
+        if( actor->get_value( "retire_disassembly" ).str() == "yes" )
+    {
+        g->remove_npc( actor->getID() );
+        } else
+        {
+            actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        }
+        return std::nullopt;
+    } );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK( get_avatar().get_value( "disassembly_drop_callback" ).str() == "yes" );
@@ -17783,7 +18107,7 @@ TEST_CASE( "disassembly_liquid_components_save_and_fill_once_with_remainder_on_c
     choice.kind = LD_ITEM;
     choice.container = capture_item_source( who, bottle );
     who.set_moves( 100 );
-    const std::string fill = fixture.request( who, "choose", [&]( JsonOut &out ) {
+    const std::string fill = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "liquid", choice );
     } );
     fixture.run( who, fill );
@@ -17814,7 +18138,7 @@ item_location chopping_tool( Character &who )
 std::string chopping_request( reload_fixture &fixture, Character &who,
                               const item_location &tool, bool tree, const tripoint_bub_ms &position )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -17857,14 +18181,15 @@ TEST_CASE( "remote_tree_chopping_waits_for_saved_owner_direction_then_finishes_o
              tripoint_rel_ms::zero, tripoint_rel_ms( 2, 0, 0 ), tripoint_rel_ms( 1, 0, 1 ),
              tripoint_rel_ms( std::numeric_limits<int>::min(), 0, 0 )
          } ) {
-        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
             out.member( "tree_direction", direction );
         } ) );
         CHECK( who.activity );
         CHECK( who.get_moves() == moves );
         CHECK( here.ter( position ) == ter_str_id( "t_tree" ) );
     }
-    class tree_events : public event_subscriber {
+    class tree_events : public event_subscriber
+    {
             character_id owner;
         public:
             using event_subscriber::notify;
@@ -17880,7 +18205,7 @@ TEST_CASE( "remote_tree_chopping_waits_for_saved_owner_direction_then_finishes_o
                 }
             }
     } events( who );
-    const std::string choice = fixture.request( who, "choose", [&]( JsonOut &out ) {
+    const std::string choice = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "tree_direction", tripoint_rel_ms( 1, 0, 0 ) );
     } );
     fixture.run( who, choice );
@@ -17951,22 +18276,24 @@ TEST_CASE( "chopping_logs_publishes_native_yield_before_interrupted_drop_and_can
     who.set_value( "retire_chopper", retire ? "yes" : "no" );
     itype &log = *const_cast<itype *>( item::find_type( itype_id( "log" ) ) );
     const restore_on_out_of_scope restore_drop( log.drop_action );
-    log.drop_action = use_function( "settled_chopping", []( Character *actor, item *,
-                                    const tripoint_bub_ms &position ) -> std::optional<int> {
-                                        REQUIRE( actor );
-                                        CHECK( actor->is_npc() );
-                                        CHECK( get_map().ter( position ) == ter_str_id( "t_dirt" ) );
-                                        const int logs = salvage_count( nullptr, get_map(), position, itype_id( "log" ) );
-                                        CHECK( logs >= 2 );
-                                        CHECK( logs <= 3 );
-                                        get_avatar().set_value( "chopping_drop_callback", std::to_string( logs ) );
-    if( actor->get_value( "retire_chopper" ).str() == "yes" ) {
-    g->remove_npc( actor->getID() );
-    } else {
-        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    }
-    return std::nullopt;
-                                    } );
+    log.drop_action = use_function( "settled_chopping", []( Character * actor, item *,
+    const tripoint_bub_ms & position ) -> std::optional<int> {
+        REQUIRE( actor );
+        CHECK( actor->is_npc() );
+        CHECK( get_map().ter( position ) == ter_str_id( "t_dirt" ) );
+        const int logs = salvage_count( nullptr, get_map(), position, itype_id( "log" ) );
+        CHECK( logs >= 2 );
+        CHECK( logs <= 3 );
+        get_avatar().set_value( "chopping_drop_callback", std::to_string( logs ) );
+        if( actor->get_value( "retire_chopper" ).str() == "yes" )
+    {
+        g->remove_npc( actor->getID() );
+        } else
+        {
+            actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        }
+        return std::nullopt;
+    } );
     who.activity.moves_left = 1;
     who.set_moves( 1000 );
     const std::string step = fixture.request( who, "step" );
@@ -18023,7 +18350,7 @@ namespace
 std::string plank_request( reload_fixture &fixture, Character &who, const item_location &tool,
                            const lumber_selection &selection )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -18099,7 +18426,7 @@ TEST_CASE( "plank_choices_and_saved_work_do_not_adopt_another_source_or_operator
         selected.lumber = choice;
         selected.radio = 1;
         CHECK_FALSE( execute_owned_item_activation( who, tool, "LUMBER", who.pos_abs(), false,
-                     false, selected ) );
+                false, selected ) );
         CHECK( log );
     }
     SECTION( "saved work cancels on source or owner displacement" ) {
@@ -18140,7 +18467,7 @@ TEST_CASE( "plank_completion_keeps_native_yields_when_drop_callbacks_replace_or_
     auto tool = chopping_tool( who );
     const auto log = plank_log( who );
     fixture.run( who, plank_request( fixture, who, tool,
-                                     { capture_item_source( who, log ), false } ) );
+    { capture_item_source( who, log ), false } ) );
     REQUIRE( who.activity );
     save_reload_activity( who );
     const auto position = who.pos_bub();
@@ -18157,22 +18484,24 @@ TEST_CASE( "plank_completion_keeps_native_yields_when_drop_callbacks_replace_or_
     itype &splinter = *const_cast<itype *>( item::find_type( itype_id( "splinter" ) ) );
     const restore_on_out_of_scope restore_plank( plank.drop_action );
     const restore_on_out_of_scope restore_splinter( splinter.drop_action );
-    const use_function drop( "settled_planks", []( Character *actor, item *,
-                             const tripoint_bub_ms &position ) -> std::optional<int> {
-                                 REQUIRE( actor );
-                                 CHECK( salvage_count( nullptr, get_map(), position, itype_id( "log" ) ) == 0 );
-                                 CHECK( std::to_string( salvage_count( nullptr, get_map(), position, itype_id( "2x4" ) ) ) ==
-                                        get_avatar().get_value( "expected_planks" ).str() );
-                                 CHECK( std::to_string( salvage_count( nullptr, get_map(), position, itype_id( "splinter" ) ) ) ==
-                                        get_avatar().get_value( "expected_splinters" ).str() );
-                                 get_avatar().set_value( "plank_drop_callback", "yes" );
-    if( actor->get_value( "retire_plank_worker" ).str() == "yes" ) {
-    g->remove_npc( actor->getID() );
-    } else {
-        actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
-    }
-    return std::nullopt;
-                             } );
+    const use_function drop( "settled_planks", []( Character * actor, item *,
+    const tripoint_bub_ms & position ) -> std::optional<int> {
+        REQUIRE( actor );
+        CHECK( salvage_count( nullptr, get_map(), position, itype_id( "log" ) ) == 0 );
+        CHECK( std::to_string( salvage_count( nullptr, get_map(), position, itype_id( "2x4" ) ) ) ==
+               get_avatar().get_value( "expected_planks" ).str() );
+        CHECK( std::to_string( salvage_count( nullptr, get_map(), position, itype_id( "splinter" ) ) ) ==
+               get_avatar().get_value( "expected_splinters" ).str() );
+        get_avatar().set_value( "plank_drop_callback", "yes" );
+        if( actor->get_value( "retire_plank_worker" ).str() == "yes" )
+        {
+            g->remove_npc( actor->getID() );
+        } else
+        {
+            actor->assign_activity( player_activity( activity_id( "ACT_WAIT" ), 100 ) );
+        }
+        return std::nullopt;
+    } );
     plank.drop_action = drop;
     splinter.drop_action = drop;
     // Invoke completion directly so the comparison uses the native yield rolls,
@@ -18244,7 +18573,8 @@ TEST_CASE( "plank_start_does_not_overwrite_an_activity_created_by_consuming_the_
     REQUIRE( log );
     REQUIRE( who.get_wielded_item() == log );
     who.set_moves( 100 );
-    class replace_on_unwield : public event_subscriber {
+    class replace_on_unwield : public event_subscriber
+    {
             Character &owner;
         public:
             using event_subscriber::notify;
@@ -18263,7 +18593,7 @@ TEST_CASE( "plank_start_does_not_overwrite_an_activity_created_by_consuming_the_
             }
     } events( who );
     const std::string start = plank_request( fixture, who, tool,
-                              { capture_item_source( who, log ), false } );
+    { capture_item_source( who, log ), false } );
     fixture.run( who, start );
     CHECK( events.called );
     CHECK_FALSE( log );
@@ -18286,7 +18616,7 @@ TEST_CASE( "tilling_uses_the_requesting_operator_and_original_ground_after_save"
     const tripoint_bub_ms position( 61, 60, 0 );
     here.ter_set( position, ter_str_id( greenhouse ? "t_greenhouse" : "t_dirt" ) );
     const int host_moves = get_avatar().get_moves();
-    const auto request = fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto request = fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", capture_item_source( who, tool ) );
         out.member( "item_type", tool->typeId() );
@@ -18421,7 +18751,7 @@ TEST_CASE( "farming_requests_spend_the_operator_resources_and_reject_stale_or_re
     remote.i_add( bottle );
     host.i_add( bottle );
     const auto choice = capture_farming_command( remote, here, here.get_abs( plot ),
-                        farming_action::water );
+        farming_action::water );
     REQUIRE( choice.seed );
     const auto encode = [&]( const farming_command & command ) {
         return fixture.request( remote, "start", [&]( JsonOut & out ) {
@@ -18482,8 +18812,8 @@ TEST_CASE( "wild_plant_requests_create_owned_work_and_reject_replayed_or_stale_t
     const tripoint_bub_ms plot = remote.pos_bub() + tripoint::east;
     here.ter_set( plot, ter_str_id( "t_underbrush" ) );
     const auto choice = capture_farming_command( remote, here, here.get_abs( plot ),
-                        farming_action::forage );
-    const std::string request = fixture.request( remote, "start", [&]( JsonOut &out ) {
+        farming_action::forage );
+    const std::string request = fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "farming" );
         out.member( "farm", choice );
     } );
@@ -18534,11 +18864,11 @@ TEST_CASE( "special_vegetation_requests_settle_the_remote_choice_only_once",
         REQUIRE( iexamine_helper::can_drink_nectar( remote ) );
         here.furn_set( plot, furn_str_id( "f_flower_marloss" ) );
         farming_command choice = capture_farming_command( remote, here, here.get_abs( plot ),
-                                 farming_action::flower );
+            farming_action::flower );
         choice.drink = true;
         choice.pick = false;
         remote.set_moves( 100 );
-        const std::string request = fixture.request( remote, "start", [&]( JsonOut &out ) {
+        const std::string request = fixture.request( remote, "start", [&]( JsonOut & out ) {
             out.member( "kind", "farming" );
             out.member( "farm", choice );
         } );
@@ -18558,8 +18888,8 @@ TEST_CASE( "special_vegetation_requests_settle_the_remote_choice_only_once",
     SECTION( "fungal_flower_is_removed_before_native_spores_and_cannot_be_replayed" ) {
         here.furn_set( plot, furn_str_id( "f_flower_fungal" ) );
         const auto choice = capture_farming_command( remote, here, here.get_abs( plot ),
-                            farming_action::fungus );
-        const std::string request = fixture.request( remote, "start", [&]( JsonOut &out ) {
+            farming_action::fungus );
+        const std::string request = fixture.request( remote, "start", [&]( JsonOut & out ) {
             out.member( "kind", "farming" );
             out.member( "farm", choice );
         } );
@@ -18597,7 +18927,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     choice.tap = capture_item_source( remote, before.tap );
     choice.container = capture_item_source( remote, selected );
     const int handling_cost = remote.item_handling_cost( *selected );
-    const std::string add = fixture.request( remote, "start", [&]( JsonOut &out ) {
+    const std::string add = fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "farming" );
         out.member( "farm", choice );
     } );
@@ -18617,7 +18947,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     item_location competing( map_cursor( supply ), &competitor );
     choice.container = capture_item_source( remote, competing );
     remote.set_moves( 100 );
-    fixture.run( remote, fixture.request( remote, "start", [&]( JsonOut &out ) {
+    fixture.run( remote, fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "farming" );
         out.member( "farm", choice );
     } ) );
@@ -18638,7 +18968,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     liquid.kind = LD_ITEM;
     liquid.container = capture_item_source( remote, receiver_location );
     choice.sap_destination = liquid;
-    const std::string collect = fixture.request( remote, "start", [&]( JsonOut &out ) {
+    const std::string collect = fixture.request( remote, "start", [&]( JsonOut & out ) {
         out.member( "kind", "farming" );
         out.member( "farm", choice );
     } );
@@ -18796,7 +19126,7 @@ TEST_CASE( "server_owned_dialogue_session_drives_mission_assignment_and_synchron
     } );
     REQUIRE( done_it != accepted_prompt.options.end() );
     const int done_index = static_cast<int>( std::distance( accepted_prompt.options.begin(),
-                           done_it ) );
+        done_it ) );
     const std::string done_req = fixture.request( remote, "choose", [&]( JsonOut & out ) {
         out.member( "dialogue_session", static_cast<int64_t>( accepted_prompt.session_id ) );
         out.member( "response_revision", static_cast<int64_t>( accepted_prompt.response_revision ) );
@@ -18834,7 +19164,7 @@ TEST_CASE( "server_owned_dialogue_trade_requotes_before_moving_stock",
     const tripoint_bub_ms stock_tile = merchant.pos_bub();
     const tripoint_abs_ms stock_position = here.get_abs( stock_tile );
     REQUIRE( zone_manager::get_manager().add( "Test shop stock", zone_type_id( "LOOT_UNSORTED" ),
-             merchant.get_fac_id(), false, true, stock_position, stock_position ) );
+            merchant.get_fac_id(), false, true, stock_position, stock_position ) );
     merchant.shop_restock();
 
     const itype_id hammer( "hammer" );
@@ -19260,8 +19590,8 @@ TEST_CASE( "server_owned_item_offer_validates_the_source_and_armor_confirmation"
         out.member( "kind", "dialogue" );
         out.member( "target_npc", recipient.getID().get_value() );
     } ) ) );
-    const auto choose_response = [&]( const cata_mp::dialogue_view_prompt &prompt,
-    const std::string &text ) {
+    const auto choose_response = [&]( const cata_mp::dialogue_view_prompt & prompt,
+    const std::string & text ) {
         const auto option = std::find_if( prompt.options.begin(), prompt.options.end(),
         [&]( const cata_mp::dialogue_view_option & entry ) {
             return entry.selectable && entry.text == text;
@@ -19472,7 +19802,7 @@ TEST_CASE( "radio_dialogue_requires_the_requesting_players_contact_and_radio",
     const auto call = [&]() {
         remote.set_moves( 100 );
         return json_loader::from_string( fixture.run( remote, fixture.request( remote, "start",
-        [&]( JsonOut &out ) {
+        [&]( JsonOut & out ) {
             out.member( "kind", "dialogue" );
             out.member( "target_npc", provider.getID().get_value() );
             out.member( "radio_contact", true );
@@ -19503,7 +19833,7 @@ TEST_CASE( "radio_dialogue_requires_the_requesting_players_contact_and_radio",
 
     remote.faction_representatives.clear();
     const JsonValue disconnected = json_loader::from_string( fixture.run( remote,
-    fixture.request( remote, "choose", [&]( JsonOut &out ) {
+    fixture.request( remote, "choose", [&]( JsonOut & out ) {
         out.member( "dialogue_session", static_cast<int64_t>( prompt.session_id ) );
         out.member( "response_revision", static_cast<int64_t>( prompt.response_revision ) );
         out.member( "response_index", 1 );
@@ -19529,7 +19859,7 @@ TEST_CASE( "owned_wear_queue_keeps_operator_and_item_identity_across_save",
     const auto shirt_intent = cata_mp::make_equipment_intent( who, who.get_wielded_item(), "wear" );
     const auto pants_intent = cata_mp::make_equipment_intent( who, pants, "wear" );
     const auto start = [&]( const std::vector<cata_mp::equipment_intent> &selection ) {
-        fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "wear" );
             out.member( "equipment", selection );
         } ) );
@@ -19571,7 +19901,7 @@ std::string smash_request( reload_fixture &fixture, Character &who,
 {
     map &here = get_map();
     const tripoint_bub_ms position = here.get_bub( target );
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "smash" );
         out.member( "origin", origin );
         out.member( "target", target );
@@ -19631,7 +19961,7 @@ TEST_CASE( "owned_smash_uses_host_strength_and_keeps_confirmed_work_at_its_origi
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
         CHECK( here.get_map_damage( position ) == initial_damage );
-        fixture.run( who, fixture.request( who, "choose", []( JsonOut &out ) {
+        fixture.run( who, fixture.request( who, "choose", []( JsonOut & out ) {
             out.member( "confirm", true );
         } ) );
         CHECK( here.get_map_damage( position ) == initial_damage );
@@ -19716,8 +20046,8 @@ TEST_CASE( "ground_food_is_harvested_and_consumed_by_the_requesting_actor",
     const ter_str_id tall_grass( "t_grass_tall" );
     here.ter_set( position, long_grass );
     const auto selection = ground_food_target::capture( here, position );
-    const auto start = [&]( const ground_food_target &target ) {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto start = [&]( const ground_food_target & target ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "consume_ground" );
             out.member( "ground", target );
             out.member( "allow_consequences", true );
@@ -19766,12 +20096,12 @@ TEST_CASE( "ground_food_is_harvested_and_consumed_by_the_requesting_actor",
     fixture.run( who, step );
     CHECK( who.stomach.contains() > empty );
     CHECK( get_avatar().stomach.contains() == host_stomach );
-    CHECK( consumed.actors == std::vector<character_id>{ who.getID() } );
+    CHECK( consumed.actors == std::vector<character_id> { who.getID() } );
     CHECK( here.ter( position ) == ( replace ? tall_grass : grazed ) );
     CHECK( static_cast<bool>( who.activity ) == !replace );
     fixture.run( who, step );
     fixture.run( who, harvest );
-    CHECK( consumed.actors == std::vector<character_id>{ who.getID() } );
+    CHECK( consumed.actors == std::vector<character_id> { who.getID() } );
     CHECK( here.ter( position ) == ( replace ? tall_grass : grazed ) );
 }
 
@@ -19780,7 +20110,7 @@ namespace
 std::string vehicle_work_request( reload_fixture &fixture, Character &who,
                                   const vehicle_work_selection &selection )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "vehicle_work" );
         out.member( "work", selection );
         out.member( "duration", 0 );
@@ -19940,7 +20270,7 @@ TEST_CASE( "owned_vehicle_install_rechecks_native_requirements_and_times_work_on
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK( target->part( index ).variant == selection.variant );
-    CHECK( fixture.reload.refresh_vehicle_snapshots == std::vector<int64_t>{ selection.vehicle_uid } );
+    CHECK( fixture.reload.refresh_vehicle_snapshots == std::vector<int64_t> { selection.vehicle_uid } );
 }
 
 TEST_CASE( "vehicle_management_changes_only_the_authenticated_vehicle_and_actor_inventory",
@@ -19982,7 +20312,7 @@ TEST_CASE( "vehicle_management_changes_only_the_authenticated_vehicle_and_actor_
         request.management->owner = target->get_owner();
         execute();
         CHECK( target->name == "Supply truck" );
-        CHECK( fixture.reload.refresh_vehicle_snapshots == std::vector<int64_t>{ request.vehicle_id } );
+        CHECK( fixture.reload.refresh_vehicle_snapshots == std::vector<int64_t> { request.vehicle_id } );
 
         request.management->operation = "relabel";
         request.management->text = "Manifest";
@@ -19992,7 +20322,7 @@ TEST_CASE( "vehicle_management_changes_only_the_authenticated_vehicle_and_actor_
         --request.management->part_id;
         execute();
         CHECK( vpart_position( *target, frame ).get_label() == std::optional<std::string>( "Manifest" ) );
-        CHECK( fixture.reload.refresh_vehicle_snapshots == std::vector<int64_t>{ request.vehicle_id } );
+        CHECK( fixture.reload.refresh_vehicle_snapshots == std::vector<int64_t> { request.vehicle_id } );
     }
 
     SECTION( "solid fuel is taken once and delivered to the requesting actor" ) {
@@ -20047,7 +20377,7 @@ vehicle_cable_endpoint cable_part_endpoint( const vehicle &veh )
 std::string cable_use_request( reload_fixture &fixture, Character &who, const itype_id &cord,
                                const item_source &source, const cable_link_selection &choice )
 {
-    return fixture.request( who, "start", [&]( JsonOut &out ) {
+    return fixture.request( who, "start", [&]( JsonOut & out ) {
         out.member( "kind", "item_use" );
         out.member( "source", source );
         out.member( "item_type", cord );
@@ -20069,11 +20399,11 @@ TEST_CASE( "owned_appliance_plug_checks_both_ports_and_applies_the_native_grid_o
     const tripoint_bub_ms origin = who.pos_bub();
     vehicle *source = make_unconnected_appliance( who, here, origin + tripoint::east, merge );
     vehicle *destination = make_unconnected_appliance( who, here,
-                           origin + ( merge ? tripoint::south : tripoint::west ), merge );
+        origin + ( merge ? tripoint::south : tripoint::west ), merge );
     const appliance_connection_selection selection{ who.pos_abs(), cable_part_endpoint( *source ),
             cable_part_endpoint( *destination ) };
-    const auto request = [&]( const appliance_connection_selection &choice ) {
-        return fixture.request( who, "start", [&]( JsonOut &out ) {
+    const auto request = [&]( const appliance_connection_selection & choice ) {
+        return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "plug_appliance" );
             out.member( "connection", choice );
         } );
@@ -20099,7 +20429,7 @@ TEST_CASE( "owned_appliance_plug_checks_both_ports_and_applies_the_native_grid_o
         REQUIRE( cable.link_to( *destination, destination->part( 0 ).mount,
                                 link_state::vehicle_battery ).success() );
         laid_cable = here.add_item_or_charges( origin + tripoint::north,
-                                              std::move( cable ) ).get_safe_reference();
+                                               std::move( cable ) ).get_safe_reference();
         REQUIRE( laid_cable );
     }
 
@@ -20155,7 +20485,7 @@ TEST_CASE( "owned_handheld_cable_keeps_the_first_port_and_spends_only_the_origin
     REQUIRE( spool );
     const item_source identity = capture_item_source( who, spool );
     REQUIRE_FALSE( identity.path.empty() );
-    const auto request = [&]( const cable_link_selection &choice, const item_source &source ) {
+    const auto request = [&]( const cable_link_selection & choice, const item_source & source ) {
         return cable_use_request( fixture, who, cord, source, choice );
     };
 
@@ -20252,7 +20582,7 @@ TEST_CASE( "owned_tow_cable_uses_two_current_parts_and_the_selected_towing_direc
     map &here = get_map();
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
-    const auto frame = [&]( const tripoint_bub_ms &pos ) {
+    const auto frame = [&]( const tripoint_bub_ms & pos ) {
         vehicle *veh = here.add_vehicle( vproto_id( "none" ), pos, 0_degrees, 0,
                                          veh_spawn_status::UNDAMAGED );
         REQUIRE( veh );
@@ -20547,7 +20877,7 @@ TEST_CASE( "replicated_tank_deltas_keep_liquid_identity_for_the_next_sip",
     const int64_t vehicle_uid = target->uid().get_value();
     const int64_t liquid_uid = target->part( tank ).get_base().only_item().uid().get_value();
     const auto absolute = here.get_abs( position );
-    const auto row = [&]( const std::string &payload ) {
+    const auto row = [&]( const std::string & payload ) {
         return R"({"type":"vehicle_step","vehicles":[{"nid":1,"uid":)" + std::to_string( vehicle_uid ) +
                R"(,"x":)" + std::to_string( absolute.x() ) + R"(,"y":)" + std::to_string( absolute.y() ) +
                R"(,"z":)" + std::to_string( absolute.z() ) + payload + "}]}";
@@ -20598,9 +20928,9 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
     const item_repair::mending_selection selection{ item_repair::capture_target( who, target ),
             fault, fix };
     REQUIRE( selection.target.source.kind == "vehicle_part" );
-    const auto start = [&]( const item_repair::mending_selection &choice ) {
+    const auto start = [&]( const item_repair::mending_selection & choice ) {
         who.set_moves( 100 );
-        return fixture.run( who, fixture.request( who, "start", [&]( JsonOut &out ) {
+        return fixture.run( who, fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "mend_fault" );
             out.member( "mend", choice );
             out.member( "duration", 0 );

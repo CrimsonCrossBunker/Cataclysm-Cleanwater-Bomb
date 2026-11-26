@@ -10,7 +10,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/travel_activity.h"
 #include "activity_item_handling.h"
 #include "activity_type.h"
 #include "auto_pickup.h"
@@ -128,7 +128,6 @@
 #include "zzip.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
-static const activity_id ACT_TRAVELLING( "ACT_TRAVELLING" );
 static const efftype_id effect_gliding( "gliding" );
 static const itype_id itype_grapnel( "grapnel" );
 static const itype_id itype_rope_30( "rope_30" );
@@ -146,7 +145,7 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
         if( ccb::internal::game_split::cancel_auto_move( u, text ) ) {
             return true;
         } else {
-            u.set_destination( u.get_auto_move_route(), player_activity( ACT_TRAVELLING ) );
+            u.set_destination( u.get_auto_move_route(), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
@@ -230,7 +229,7 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
         if( ccb::internal::game_split::cancel_auto_move( u, text ) ) {
             return true;
         } else {
-            u.set_destination( u.get_auto_move_route(), player_activity( ACT_TRAVELLING ) );
+            u.set_destination( u.get_auto_move_route(), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
@@ -281,7 +280,7 @@ bool game::cancel_activity_query( const std::string &text )
         if( ccb::internal::game_split::cancel_auto_move( u, text ) ) {
             return true;
         } else if( u.has_distant_destination() ) {
-            u.set_destination( u.get_auto_move_route(), player_activity( ACT_TRAVELLING ) );
+            u.set_destination( u.get_auto_move_route(), player_activity( travel_activity_actor() ) );
             return false;
         }
     }

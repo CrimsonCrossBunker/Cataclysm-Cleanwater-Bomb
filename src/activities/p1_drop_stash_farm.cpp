@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "activity_liquid_handling.h"
 #include "avatar.h"
@@ -61,7 +61,6 @@
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
 #include "north_america_soil.h"
-#include "npc.h"
 #include "omdata.h"
 #include "output.h"
 #include "overmap.h"
@@ -481,7 +480,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
     item &seed = used_seed.front();
     seed.set_age( 0_turns );
     if( seed.has_var( "activity_var" ) ) {
-        activity_handlers::clear_activity_item( seed );
+        activity_helpers::clear_activity_item( seed );
     }
     seed.set_flag( json_flag_HIDDEN_ITEM );
     iexamine::set_plant_water( seed, 0 );

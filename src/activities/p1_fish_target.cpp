@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_liquid_handling.h"
 #include "avatar_action.h"
 #include "bionics.h"
@@ -83,7 +83,7 @@ static void rod_fish( Character &who, const std::vector<monster *> &fishables )
         item corpse = item::make_corpse( corpse_type.id,
                                          calendar::turn + rng( 0_turns,
                                              3_hours ) );
-        activity_handlers::mark_activity_item( corpse, who );
+        activity_helpers::mark_activity_item( corpse, who );
         item_location loc = here.add_item_or_charges_ret_loc( who.pos_bub(), corpse );
         who.add_msg_if_player( m_good, _( "You caught a %s." ), corpse_type.nname() );
         if( loc ) {

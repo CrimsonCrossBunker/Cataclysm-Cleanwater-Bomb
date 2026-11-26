@@ -1,4 +1,4 @@
-#include "activity_handlers.h" // IWYU pragma: associated
+#include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activity_item_handling.h" // IWYU pragma: associated
 
 #include <line.h>
@@ -181,7 +181,7 @@ static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_
     std::vector<butchery_data> bd;
     for( item &elem : items ) {
         if( elem.is_corpse() &&
-            !activity_handlers::activity_item_reserved_for_other( elem, you ) ) {
+            !activity_helpers::activity_item_reserved_for_other( elem, you ) ) {
             const mtype corpse = *elem.get_mtype();
             if( corpse.size > creature_size::medium && reason != do_activity_reason::NEEDS_BIG_BUTCHERING ) {
                 continue;
@@ -579,7 +579,7 @@ bool multi_disassemble_activity_actor::multi_activity_do( Character &you,
         for( item &elem : items ) {
             if( elem.is_disassemblable() ) {
                 // Disassemble the checked one.
-                if( activity_handlers::activity_item_owned_by( elem, you ) ) {
+                if( activity_helpers::activity_item_owned_by( elem, you ) ) {
                     const recipe &r = ( elem.typeId() == itype_disassembly ) ? elem.get_making() :
                                       recipe_dictionary::get_uncraft( elem.typeId() );
                     int const qty = std::max( 1, elem.typeId() == itype_disassembly ? elem.get_making_batch_size() :

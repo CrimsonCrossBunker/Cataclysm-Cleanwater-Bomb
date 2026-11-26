@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_liquid_handling.h"
 #include "avatar.h"
 #include "cached_options.h"

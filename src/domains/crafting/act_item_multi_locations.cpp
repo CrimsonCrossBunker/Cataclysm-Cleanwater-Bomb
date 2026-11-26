@@ -1,4 +1,4 @@
-#include "activity_handlers.h" // IWYU pragma: associated
+#include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activity_item_handling.h" // IWYU pragma: associated
 
 #include <line.h>

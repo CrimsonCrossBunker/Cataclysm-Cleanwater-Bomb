@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "character.h"
 #include "coordinates.h"
 #include "core/item_fwd.h"

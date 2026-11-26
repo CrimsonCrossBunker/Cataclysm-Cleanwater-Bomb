@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_liquid_handling.h"
 #include "avatar.h"
 #include "avatar_action.h"
@@ -101,7 +101,7 @@ bool read_activity_actor::cancel_if_invalid( player_activity &act, Character &wh
         operator_id = who.getID();
     }
     const auto accessible = [&]( const item_location & source ) {
-        return source && !activity_handlers::activity_item_reserved_for_other( *source, who ) &&
+        return source && !activity_helpers::activity_item_reserved_for_other( *source, who ) &&
                ( source.carrier() ? source.carrier() == &who :
                  rl_dist( source.pos_bub( get_map() ), who.pos_bub() ) <= 1 );
     };

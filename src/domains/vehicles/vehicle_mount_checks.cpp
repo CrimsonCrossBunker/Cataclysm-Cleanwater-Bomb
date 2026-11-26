@@ -40,7 +40,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "activity_handlers.h"
 #include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"

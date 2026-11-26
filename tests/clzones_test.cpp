@@ -50,7 +50,6 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
-#include "activity_handlers.h"
 #include "pickup.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );

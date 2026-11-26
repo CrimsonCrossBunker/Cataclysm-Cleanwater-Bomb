@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_liquid_handling.h"
 #include "avatar.h"
 #include "cached_options.h"
@@ -239,7 +239,7 @@ item_location Character::create_in_progress_disassembly( item_location target,
     }
     item work = resume ? item( original ) :
                 item( &recipe_dictionary::get_uncraft( original.typeId() ), quantity, stripped );
-    activity_handlers::clear_activity_item( work );
+    activity_helpers::clear_activity_item( work );
     std::optional < craft_placement > placement;
     if( preparation ) {
         placement = preparation->placement;

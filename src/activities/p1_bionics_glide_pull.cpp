@@ -43,7 +43,6 @@
 #include "martialarts.h"
 #include "messages.h"
 #include "mtype.h"
-#include "npc.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
@@ -58,7 +57,6 @@
 #include "type_id.h"
 #include "veh_type.h"
 #include "veh_utils.h"
-#include "vehicle.h"
 #include "vpart_range.h"
 #include "weather_type.h"
 

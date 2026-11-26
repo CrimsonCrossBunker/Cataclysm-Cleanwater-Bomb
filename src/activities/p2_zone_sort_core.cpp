@@ -64,7 +64,7 @@ bool zone_sort_activity_actor::owns_picked_item( const Character &who,
         const item_location &loc ) const
 {
     if( !loc || loc->count() <= 0 ||
-        activity_handlers::activity_item_reserved_for_other( *loc, who ) ) {
+        activity_helpers::activity_item_reserved_for_other( *loc, who ) ) {
         return false;
     }
     if( loc.carrier() ) {
@@ -99,8 +99,8 @@ void zone_sort_activity_actor::prune_picked_items( Character &who )
         if( owns_picked_item( who, loc ) ) {
             return false;
         }
-        if( loc && activity_handlers::activity_item_owned_by( *loc, who ) ) {
-            activity_handlers::clear_activity_item( *loc );
+        if( loc && activity_helpers::activity_item_owned_by( *loc, who ) ) {
+            activity_helpers::clear_activity_item( *loc );
         }
         return true;
     } ), picked_up_stuff.end() );
@@ -113,8 +113,8 @@ void zone_sort_activity_actor::prune_picked_items( Character &who )
 void zone_sort_activity_actor::release_picked_items( Character &who )
 {
     for( item_location &loc : picked_up_stuff ) {
-        if( loc && activity_handlers::activity_item_owned_by( *loc, who ) ) {
-            activity_handlers::clear_activity_item( *loc );
+        if( loc && activity_helpers::activity_item_owned_by( *loc, who ) ) {
+            activity_helpers::clear_activity_item( *loc );
         }
     }
     picked_up_stuff.clear();

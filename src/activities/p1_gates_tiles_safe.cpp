@@ -36,7 +36,6 @@
 #include "martialarts.h"
 #include "messages.h"
 #include "mtype.h"
-#include "npc.h"
 #include "npctalk.h"
 #include "omdata.h"
 #include "overmap.h"

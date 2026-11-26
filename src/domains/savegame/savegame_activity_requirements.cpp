@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 
+#include "activities/fill_liquid_activity.h"
+#include "activities/repair_item_activity.h"
+#include "activities/travel_activity.h"
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
 #include "activity_type.h"
@@ -25,6 +28,7 @@
 static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 static const activity_id ACT_MIGRATION_CANCEL( "ACT_MIGRATION_CANCEL" );
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
+static const activity_id ACT_TRAVELLING( "ACT_TRAVELLING" );
 
 // TODO: investigate serializing other members of the Creature class hierarchy
 static void serialize( const weak_ptr_fast<monster> &obj, JsonOut &jsout )
@@ -139,17 +143,17 @@ void player_activity::deserialize( const JsonObject &data )
 
     const bool has_actor = activity_actors::deserialize_functions.find( type ) !=
                            activity_actors::deserialize_functions.end();
+    const bool missing_actor = data.has_null( "actor" ) || !data.has_member( "actor" );
+    const bool convertible_legacy = type == ACT_FILL_LIQUID || type == ACT_REPAIR_ITEM ||
+                                    type == ACT_TRAVELLING;
 
     // Handle migration of pre-activity_actor activities
     // ACT_MIGRATION_CANCEL will clear the backlog and reset npc state
     // this may cause inconvenience but should avoid any lasting damage to npcs
-    // Vehicle faucets have an actor; other liquid sources retain their legacy handler.
-    const bool legacy_handler = type == ACT_FILL_LIQUID || type == ACT_REPAIR_ITEM;
-    if( is_obsolete || ( has_actor && !legacy_handler &&
-                         ( data.has_null( "actor" ) || !data.has_member( "actor" ) ) ) ) {
+    if( is_obsolete || ( has_actor && !convertible_legacy && missing_actor ) ) {
         actor = std::make_unique<migration_cancel_activity_actor>( type );
         type = ACT_MIGRATION_CANCEL;
-    } else {
+    } else if( !missing_actor ) {
         data.read( "actor", actor );
     }
 
@@ -173,6 +177,16 @@ void player_activity::deserialize( const JsonObject &data )
     str_values = data.get_string_array( "str_values" );
     data.read( "auto_resume", auto_resume );
     data.read( "monsters", monsters );
+
+    if( convertible_legacy && !actor ) {
+        if( type == ACT_FILL_LIQUID ) {
+            actor = fill_liquid_activity_actor::from_legacy_activity( *this );
+        } else if( type == ACT_REPAIR_ITEM ) {
+            actor = repair_item_activity_actor::from_legacy_activity( *this );
+        } else if( type == ACT_TRAVELLING ) {
+            actor = std::make_unique<travel_activity_actor>();
+        }
+    }
 
 }
 

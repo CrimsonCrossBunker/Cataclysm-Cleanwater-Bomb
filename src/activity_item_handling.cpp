@@ -1,4 +1,4 @@
-#include "activity_handlers.h" // IWYU pragma: associated
+#include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activity_item_handling.h" // IWYU pragma: associated
 
 #include <line.h>
@@ -452,9 +452,9 @@ static double get_capacity_fraction( int capacity, int volume )
     return fr;
 }
 
-int activity_handlers::move_cost_inv( const Character &who, const item &it,
-                                      const tripoint_bub_ms &src,
-                                      const tripoint_bub_ms &dest )
+int activity_helpers::move_cost_inv( const Character &who, const item &it,
+                                     const tripoint_bub_ms &src,
+                                     const tripoint_bub_ms &dest )
 {
     // to prevent potentially ridiculous number
     const int MAX_COST = 500;
@@ -485,7 +485,7 @@ int activity_handlers::move_cost_inv( const Character &who, const item &it,
     return std::min( pickup_cost + drop_cost + move_cost, MAX_COST );
 }
 
-int activity_handlers::move_cost_cart(
+int activity_helpers::move_cost_cart(
     const Character &who, const item &it, const tripoint_bub_ms &src, const tripoint_bub_ms &dest,
     const units::volume &capacity )
 {
@@ -514,8 +514,8 @@ int activity_handlers::move_cost_cart(
     return std::min( pickup_cost + drop_cost + move_cost, MAX_COST );
 }
 
-int activity_handlers::move_cost( const Character &who, const item &it,
-                                  const tripoint_bub_ms &src, const tripoint_bub_ms &dest )
+int activity_helpers::move_cost( const Character &who, const item &it,
+                                 const tripoint_bub_ms &src, const tripoint_bub_ms &dest )
 {
     if( zone_sorting::grabbed_cart( who, get_map() ) ) {
         const tripoint_bub_ms cart_position = who.pos_bub() + who.grab_point;
@@ -526,7 +526,7 @@ int activity_handlers::move_cost( const Character &who, const item &it,
     return move_cost_inv( who, it, src, dest );
 }
 
-bool activity_handlers::activity_item_owned_by( const item &it, const Character &who )
+bool activity_helpers::activity_item_owned_by( const item &it, const Character &who )
 {
     if( it.has_var( "activity_owner_id" ) ) {
         return activity_item_owned_by( it, who.getID() );
@@ -535,31 +535,31 @@ bool activity_handlers::activity_item_owned_by( const item &it, const Character 
     return it.has_var( "activity_var" ) && it.get_var( "activity_var" ) == who.name;
 }
 
-bool activity_handlers::activity_item_owned_by( const item &it, character_id owner )
+bool activity_helpers::activity_item_owned_by( const item &it, character_id owner )
 {
     return owner.is_valid() && it.has_var( "activity_owner_id" ) &&
            it.get_var( "activity_owner_id" ) == std::to_string( owner.get_value() );
 }
 
-bool activity_handlers::activity_item_reserved_for_other( const item &it, const Character &who )
+bool activity_helpers::activity_item_reserved_for_other( const item &it, const Character &who )
 {
     return ( it.has_var( "activity_owner_id" ) || it.has_var( "activity_var" ) ) &&
            !activity_item_owned_by( it, who );
 }
 
-void activity_handlers::mark_activity_item( item &it, const Character &who )
+void activity_helpers::mark_activity_item( item &it, const Character &who )
 {
     it.set_var( "activity_var", who.name );
     it.set_var( "activity_owner_id", std::to_string( who.getID().get_value() ) );
 }
 
-void activity_handlers::clear_activity_item( item &it )
+void activity_helpers::clear_activity_item( item &it )
 {
     it.erase_var( "activity_var" );
     it.erase_var( "activity_owner_id" );
 }
 
-void activity_handlers::reserve_activity_item( Character &you, item_location loc )
+void activity_helpers::reserve_activity_item( Character &you, item_location loc )
 {
     if( !loc || activity_item_reserved_for_other( *loc, you ) ) {
         return;
@@ -571,7 +571,7 @@ void activity_handlers::reserve_activity_item( Character &you, item_location loc
     }
 }
 
-void activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now(
+void activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now(
     Character &you )
 {
     if( you.is_player_controlled() && !you.activity && !you.get_destination_activity() &&
@@ -579,7 +579,7 @@ void activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_
         clean_may_activity_occupancy_items_var( you );
     }
 }
-void activity_handlers::clean_may_activity_occupancy_items_var( Character &you )
+void activity_helpers::clean_may_activity_occupancy_items_var( Character &you )
 {
     for( item_location &loc : you.may_activity_occupancy_after_end_items_loc ) {
         if( loc && activity_item_owned_by( *loc, you ) ) {

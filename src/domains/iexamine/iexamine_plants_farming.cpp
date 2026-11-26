@@ -19,7 +19,7 @@
 #include <utility>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "ammo.h"
 #include "arc_furnace.h"
 #include "autoclave.h"
@@ -494,13 +494,13 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     std::vector<item_location> products;
     for( item &value : get_harvest_items( seed_type.obj(), plant_count, seed_count, true ) ) {
         if( from_activity ) {
-            activity_handlers::mark_activity_item( value, you );
+            activity_helpers::mark_activity_item( value, you );
         }
         item &stored = here.add_item_unprocessed( here.get_bub( origin ), std::move( value ) );
         if( !stored.is_null() ) {
             products.emplace_back( map_cursor( origin ), &stored );
             if( from_activity ) {
-                activity_handlers::reserve_activity_item( you, products.back() );
+                activity_helpers::reserve_activity_item( you, products.back() );
             }
         }
     }
@@ -533,7 +533,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
             here.transfer_item_or_charges( here.get_bub( origin ), product, item( *product ),
                                            you, 1, true, &placed );
             if( from_activity && lifetime && context && placed ) {
-                activity_handlers::reserve_activity_item( you, placed );
+                activity_helpers::reserve_activity_item( you, placed );
             }
         }
     }

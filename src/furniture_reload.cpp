@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <utility>
 
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "ammo.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -148,7 +148,7 @@ bool execute( Character &who, map &here, const command &choice,
     if( !source || source->typeId() != choice.type || source->charges <= 0 ||
         !accepts( here.furn( tile ).obj(), *source ) || !source->is_owned_by( who, true ) ||
         !can_remove_from_item_pockets( who, source ) ||
-        activity_handlers::activity_item_reserved_for_other( *source, who ) ) {
+        activity_helpers::activity_item_reserved_for_other( *source, who ) ) {
         return false;
     }
     if( loading && !source.held_by( who ) &&

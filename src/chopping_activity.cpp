@@ -83,7 +83,7 @@ bool start_chopping_work( Character &who, const item_location &tool,
         }
     }
     player_activity proposed = tree ? player_activity( chop_tree_activity_actor( moves, tool,
-                               automatic ) ) :
+        automatic ) ) :
                                player_activity( chop_logs_activity_actor( moves, tool ) );
     proposed.placement = position;
     proposed.set_execution( activity_execution::authoritative );
@@ -188,8 +188,8 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
     std::vector<item_location> results;
     for( const auto &entry : {
     std::pair<itype_id, int> { itype_id( "log" ), logs },
-    { itype_id( "stick_long" ), sticks }, { itype_id( "splinter" ), splinters }
-         } ) {
+{ itype_id( "stick_long" ), sticks }, { itype_id( "splinter" ), splinters }
+       } ) {
         for( int i = 0; i < entry.second; ++i ) {
             item &stored = here.add_item_unprocessed( position, item( entry.first, calendar::turn ) );
             if( !stored.is_null() ) {
@@ -351,7 +351,7 @@ bool available_log( Character &who, const item_location &log )
 {
     map &here = get_map();
     return log && log->typeId() == itype_id( "log" ) && log->count() > 0 &&
-           !activity_handlers::activity_item_reserved_for_other( *log, who ) &&
+           !activity_helpers::activity_item_reserved_for_other( *log, who ) &&
            craft_reservation::usable_by_automation( *log ) &&
            resolve_item_source( who, here, capture_item_source( who, log ) ) == log &&
            ( log.held_by( who ) || here.clear_path( who.pos_bub(), log.pos_bub( here ), 1, 1, 100 ) );
@@ -540,11 +540,11 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
     }
     if( planks > 0 ) {
         who.add_msg_if_player( m_good, n_gettext( "You produce %d plank.", "You produce %d planks.",
-                               planks ), planks );
+                planks ), planks );
     }
     if( scraps > 0 ) {
         who.add_msg_if_player( m_good, n_gettext( "You produce %d splinter.", "You produce %d splinters.",
-                               scraps ), scraps );
+                scraps ), scraps );
     }
     if( planks < max_planks / 2 ) {
         who.add_msg_if_player( m_bad, _( "You waste a lot of the wood." ) );

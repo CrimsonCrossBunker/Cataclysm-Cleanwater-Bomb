@@ -48,7 +48,6 @@
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
 #include "mtype.h"
-#include "npc.h"
 #include "omdata.h"
 #include "output.h"
 #include "overmap.h"

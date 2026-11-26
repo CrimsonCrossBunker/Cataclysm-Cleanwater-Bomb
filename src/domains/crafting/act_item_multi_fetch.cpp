@@ -1,4 +1,4 @@
-#include "activity_handlers.h" // IWYU pragma: associated
+#include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activity_item_handling.h" // IWYU pragma: associated
 
 #include <line.h>
@@ -462,8 +462,8 @@ bool fetch_required_activity_actor::fetch_activity(
                     } else {
                         leftovers.charges = 0;
                     }
-                    activity_handlers::mark_activity_item( it, you );
-                    activity_handlers::reserve_activity_item( you, you.i_add( it ) );
+                    activity_helpers::mark_activity_item( it, you );
+                    activity_helpers::reserve_activity_item( you, you.i_add( it ) );
                     if( you.is_npc() ) {
                         if( pickup_count == 1 ) {
                             const std::string item_name = it.tname();

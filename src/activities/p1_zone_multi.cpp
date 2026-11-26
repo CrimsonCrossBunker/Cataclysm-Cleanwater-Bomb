@@ -10,7 +10,7 @@
 #include <unordered_set>
 #include <vector>
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "activity_liquid_handling.h"
 #include "avatar.h"
@@ -246,7 +246,7 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
         }
 
         // do we have requirements for this activity stage? if so, are they satisfied?
-        // see activity_handlers.h enum for requirement_check_result
+        // see activity_helpers.h enum for requirement_check_result
         req_fail_reason = requirement_failure_reasons();
         const requirement_check_result req_res = check_requirements( you, act_info, src, src_bub, src_set,
             check_only );

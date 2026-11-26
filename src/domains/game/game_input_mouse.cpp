@@ -13,7 +13,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "activity_item_handling.h"
 #include "activity_type.h"
 #include "android_ui_mode.h"

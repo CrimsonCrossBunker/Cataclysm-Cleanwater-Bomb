@@ -20,6 +20,7 @@
 #include <variant>
 #include <vector>
 
+#include "activities/fill_liquid_activity.h"
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
 #include "avatar.h"
@@ -69,8 +70,6 @@
 #include "cata_scope_helpers.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
-
-static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 
 namespace cata_mp
 {
@@ -470,7 +469,8 @@ bool client_vehicle_control( const vehicle_control_selection &choice )
                           choice.water->operation == "siphon_drink" ) ) {
         view = player_activity( consume_activity_actor::client_view() );
     } else if( choice.action == "siphon" ) {
-        view = player_activity( ACT_FILL_LIQUID, 1 );
+        view = player_activity( fill_liquid_activity_actor() );
+        view.moves_total = view.moves_left = 1;
     }
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( view ) ) {

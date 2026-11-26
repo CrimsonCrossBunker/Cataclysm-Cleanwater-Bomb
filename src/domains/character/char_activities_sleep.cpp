@@ -159,7 +159,6 @@
 
 
 static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
-static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 static const activity_id ACT_FISH( "ACT_FISH" );
 static const activity_id ACT_GAME( "ACT_GAME" );
 static const activity_id ACT_HAND_CRANK( "ACT_HAND_CRANK" );
@@ -168,7 +167,6 @@ static const activity_id ACT_MEDITATE( "ACT_MEDITATE" );
 static const activity_id ACT_MOVE_ITEMS( "ACT_MOVE_ITEMS" );
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
 static const activity_id ACT_READ( "ACT_READ" );
-static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 static const activity_id ACT_SOCIALIZE( "ACT_SOCIALIZE" );
 static const activity_id ACT_STUDY_SPELL( "ACT_STUDY_SPELL" );
 static const activity_id ACT_TREE_COMMUNION( "ACT_TREE_COMMUNION" );
@@ -285,9 +283,7 @@ void Character::assign_activity( const activity_id &type, int moves, int index, 
 {
     // This is not a perfect safety net, but I don't know of another way to get all activity actors and what activity_ids might be associated with them.
     for( const auto &actor_ptr : activity_actors::deserialize_functions ) {
-        // Liquid transfers and repair retain actorless activities for legacy callers and saves.
-        if( actor_ptr.first == type && type != ACT_FILL_LIQUID &&
-            type != ACT_REPAIR_ITEM ) {
+        if( actor_ptr.first == type ) {
             debugmsg( "Tried to assign generic activity %s to activity that has an actor!", type.c_str() );
             return;
         }

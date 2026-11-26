@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "calendar.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -123,7 +123,7 @@ bool available_supply( Character &who, const item_location &supply )
     return supply && supply.held_by( who ) && is_pourable( *supply ) &&
            supply->is_owned_by( who, true ) && can_remove_from_item_pockets( who, supply ) &&
            ( !supply.has_parent() || supply.parent_item()->can_unload() ) &&
-           !activity_handlers::activity_item_reserved_for_other( *supply, who );
+           !activity_helpers::activity_item_reserved_for_other( *supply, who );
 }
 
 bool execute( Character &who, map &here, const command &choice, bool remote,
@@ -139,7 +139,7 @@ bool execute( Character &who, map &here, const command &choice, bool remote,
     const tripoint_bub_ms tile = here.get_bub( position );
     const item_location batch = resolve_furniture_item( here, position, choice.batch );
     if( choice.batch && ( !batch || !batch->is_owned_by( who, true ) ||
-                          activity_handlers::activity_item_reserved_for_other( *batch, who ) ) ) {
+                          activity_helpers::activity_item_reserved_for_other( *batch, who ) ) ) {
         return false;
     }
     if( choice.action == operation::recover ) {

@@ -1,6 +1,6 @@
 #include "fireplace.h"
 
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "bionics.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -38,7 +38,7 @@ const firestarter_actor *firestarter_for( const item_location &tool )
 bool available_fireplace_supply( Character &who, const item_location &loc )
 {
     return loc && loc->is_owned_by( who, true ) && can_remove_from_item_pockets( who, loc ) &&
-           !activity_handlers::activity_item_reserved_for_other( *loc, who );
+           !activity_helpers::activity_item_reserved_for_other( *loc, who );
 }
 
 } // namespace
@@ -200,7 +200,7 @@ bool execute_fireplace_selection( Character &who, map &here, const fireplace_sel
     }
 
     item_location tool = choice.tool ? resolve_item_source( who, here, *choice.tool,
-                         pickup_range ) : item_location();
+        pickup_range ) : item_location();
     const firestarter_actor *method = firestarter_for( tool );
     if( !method || tool->is_broken() || !available_fireplace_supply( who, tool ) ||
         ( !tool.held_by( who ) && tool.pos_abs() == choice.target.position ) ) {

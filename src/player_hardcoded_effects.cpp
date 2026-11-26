@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"

@@ -18,7 +18,7 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "bionics.h"
 #include "body_part_set.h"
 #include "bodypart.h"

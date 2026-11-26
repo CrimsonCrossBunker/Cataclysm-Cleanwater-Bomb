@@ -5,9 +5,10 @@
 #include <set>
 #include <utility>
 
-#include "activity_handlers.h"
+#include "activities/repair_item_activity.h"
 #include "cached_options.h"
 #include "calendar.h"
+#include "cata_utility.h"
 #include "line.h"
 #include "units.h"
 #include "cata_scope_helpers.h"
@@ -40,6 +41,53 @@
 
 namespace
 {
+static const ammotype ammo_battery( "battery" );
+
+using I = std::underlying_type_t<repair_repeat>;
+constexpr bool operator>=( const I &lhs, const repair_repeat &rhs )
+{
+    return lhs >= static_cast<I>( rhs );
+}
+
+constexpr bool operator<=( const I &lhs, const repair_repeat &rhs )
+{
+    return lhs <= static_cast<I>( rhs );
+}
+
+constexpr I operator-( const repair_repeat &lhs, const repair_repeat &rhs )
+{
+    return static_cast<I>( lhs ) - static_cast<I>( rhs );
+}
+
+repair_repeat repeat_menu( const std::string &title, repair_repeat last_selection,
+                           const bool can_refit )
+{
+    uilist rmenu;
+    rmenu.text = title;
+
+    rmenu.addentry( static_cast<int>( repair_repeat::ONCE ), true, '1',
+                    can_refit ? _( "Attempt to refit or repair once" ) : _( "Attempt to repair once" ) );
+    rmenu.addentry( static_cast<int>( repair_repeat::FULL ), true, '2',
+                    can_refit ? _( "Repeat until refitted and fully repaired" ) : _( "Repeat until fully repaired" ) );
+    rmenu.addentry( static_cast<int>( repair_repeat::EVENT ), true, '3',
+                    can_refit ? _( "Refit or repair until success/failure/level up" ) :
+                    _( "Repair until success/failure/level up" ) );
+    rmenu.addentry( static_cast<int>( repair_repeat::REFIT_ONCE ), can_refit, '4',
+                    _( "Attempt to refit once" ) );
+    rmenu.addentry( static_cast<int>( repair_repeat::REFIT_FULL ), can_refit, '5',
+                    _( "Repeat until refitted" ) );
+    rmenu.addentry( static_cast<int>( repair_repeat::INIT ), true, '6', _( "Back to item selection" ) );
+
+    rmenu.selected = last_selection - repair_repeat::ONCE;
+    rmenu.query();
+
+    if( rmenu.ret >= repair_repeat::INIT && rmenu.ret <= repair_repeat::REFIT_FULL ) {
+        return static_cast<repair_repeat>( rmenu.ret );
+    }
+
+    return repair_repeat::CANCEL;
+}
+
 bool repeating( int value )
 {
     return value == static_cast<int>( repair_repeat::ONCE ) ||
@@ -202,6 +250,88 @@ std::optional<repair_tool_source> mounted_source( vehicle &target, const tripoin
 }
 } // namespace
 
+repair_repeat query_repair_repeat( Character &who, const item &tool, const item &fix,
+                                   const repair_item_actor &actor, repair_repeat previous )
+{
+    map &here = get_map();
+    const bool can_refit = fix.has_flag( flag_VARSIZE ) && !fix.has_flag( flag_FIT );
+    const int level = who.get_skill_level( actor.used_skill );
+    repair_item_actor::repair_type action_type = actor.default_action( who, fix, level );
+    if( action_type == repair_item_actor::RT_NOTHING ) {
+        who.add_msg_if_player( _( "You won't learn anything more by doing that." ) );
+    }
+
+    const std::pair<float, float> chance = actor.repair_chance( who, fix, action_type );
+    if( chance.first <= 0.0f ) {
+        action_type = repair_item_actor::RT_PRACTICE;
+    }
+
+    std::string title = string_format( _( "%s %s\n" ),
+                                       repair_item_actor::action_description( action_type ),
+                                       fix.tname() );
+    ammotype current_ammo;
+    std::string ammo_name;
+    if( tool.has_flag( flag_USE_UPS ) || tool.has_link_data() ) {
+        ammo_name = _( "battery" );
+        current_ammo = ammo_battery;
+    } else if( tool.has_flag( flag_USES_BIONIC_POWER ) ) {
+        ammo_name = _( "bionic power" );
+
+    } else {
+        const itype_id ammo_id = tool.ammo_current().is_null()
+                                 ? tool.ammo_default() : tool.ammo_current();
+        if( const std::optional<ammotype> at = item::ammotype_of( ammo_id ) ) {
+            current_ammo = *at;
+        }
+        ammo_name = item::nname( tool.ammo_current() );
+    }
+
+    int ammo_remaining = tool.ammo_remaining_linked( here, &who );
+
+    std::set<itype_id> valid_entries = actor.get_valid_repair_materials( fix );
+    const temp_crafting_inventory &crafting_inv = who.crafting_inventory();
+    std::function<bool( const item & )> filter;
+    if( fix.is_filthy() ) {
+        filter = []( const item & component ) {
+            return component.allow_crafting_component();
+        };
+    } else {
+        filter = is_crafting_component;
+    }
+    std::vector<std::string> material_list;
+    for( const auto &component_id : valid_entries ) {
+        if( item::count_by_charges( component_id ) ) {
+            if( crafting_inv.has_charges( component_id, 1 ) ) {
+                material_list.push_back( string_format( _( "%s (%d)" ), item::nname( component_id ),
+                                                        crafting_inv.charges_of( component_id ) ) );
+            }
+        } else if( crafting_inv.has_amount( component_id, 1, false, filter ) ) {
+            material_list.push_back( string_format( _( "%s (%d)" ), item::nname( component_id ),
+                                                    crafting_inv.amount_of( component_id, false ) ) );
+        }
+    }
+
+    const int per_use = tool.expected_cost_per_use();
+    title += tool.is_tool() && tool.has_flag( flag_USES_NEARBY_AMMO )
+             ? string_format( _( "Charges: <color_light_blue>%d</color> %s (%d per use)\n" ),
+                              ammo_remaining,
+                              ammo_name,
+                              per_use )
+             : string_format( _( "Charges: <color_light_blue>%d/%d</color> %s (%d per use)\n" ),
+                              ammo_remaining, tool.ammo_capacity( current_ammo, true ),
+                              ammo_name,
+                              per_use );
+    title += string_format( _( "Materials available: %s\n" ), string_join( material_list, ", " ) );
+    title += string_format( _( "Skill used: <color_light_blue>%s (%d)</color>\n" ),
+                            actor.used_skill.obj().name(), level );
+    title += string_format( _( "Success chance: <color_light_blue>%.1f</color>%%\n" ),
+                            100.0f * chance.first );
+    title += string_format( _( "Damage chance: <color_light_blue>%.1f</color>%%" ),
+                            100.0f * chance.second );
+
+    return repeat_menu( title, previous, can_refit );
+}
+
 void repair_tool_source::serialize( JsonOut &out ) const
 {
     out.start_object();
@@ -270,7 +400,7 @@ void repair_activity_actor::do_turn( player_activity &act, Character &who )
     }
     // Preserve native vision/exertion-adjusted progress. Resource and target
     // validation happens before choosing and immediately before each attempt.
-    activity_handlers::repair_item_do_turn( &act, &who );
+    advance_repair_item_moves( act, who );
 }
 
 bool repair_activity_actor::apply_choice( Character &who, const repair_activity_choice &selected )
@@ -326,7 +456,7 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
     const auto generation = act.identity_generation();
     const int old_level = who.get_skill_level( tool->action->used_skill );
     const auto attempt = tool->action->repair( who, *tool->tool, target,
-                         refitting( selected.repeat ), &selected.material );
+        refitting( selected.repeat ), &selected.material );
     if( !lifetime ) {
         return;
     }
@@ -415,7 +545,7 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
             return std::nullopt;
         }
         const repair_repeat repeat = query_repair_repeat( who, *tool->tool, *target, *tool->action,
-                                     previous );
+            previous );
         if( repeat == repair_repeat::CANCEL ) {
             return std::nullopt;
         }
@@ -425,7 +555,7 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
             continue;
         }
         const int count = std::max<int>( 1, std::ceil( target->base_volume() *
-                                         tool->action->cost_scaling / 250_ml ) );
+            tool->action->cost_scaling / 250_ml ) );
         std::vector<item_comp> alternatives;
         for( const itype_id &type : tool->action->get_valid_repair_materials( *target ) ) {
             alternatives.emplace_back( type, count );
@@ -547,7 +677,7 @@ bool execute_vehicle_repair( Character &who, const repair_tool_source &source )
 namespace
 {
 std::set<std::pair<itype_id, std::string>> repair_tools( const vehicle &target,
-                                        const tripoint_abs_ms &position )
+        const tripoint_abs_ms &position )
 {
     std::set<std::pair<itype_id, std::string>> result;
     const auto add = [&]( const itype_id & type ) {
@@ -591,7 +721,7 @@ std::optional<vehicle_control_selection> query_vehicle_repair( Character &who, m
         menu.title = _( "Select a repair tool" );
         for( size_t i = 0; i < options.size(); ++i ) {
             menu.addentry( i, true, MENU_AUTOASSIGN, string_format( "%s: %s",
-                           options[i].first->nname( 1 ), options[i].first->get_use( options[i].second )->get_name() ) );
+                options[i].first->nname( 1 ), options[i].first->get_use( options[i].second )->get_name() ) );
         }
         menu.query();
         selected = menu.ret;

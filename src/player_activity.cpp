@@ -15,8 +15,8 @@
 #include <limits>
 #include <memory>
 
+#include "activities/activity_helpers.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "activity_type.h"
 #include "avatar.h"
 #include "bodypart.h"
@@ -286,7 +286,7 @@ void player_activity::do_turn( Character &you )
         if( !character_reference ) {
             return;
         }
-        activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
+        activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
         return;
     }
     // first to ensure sync with actor
@@ -372,7 +372,7 @@ void player_activity::do_turn( Character &you )
         return;
     }
     if( !*this ) {
-        activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
+        activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
         return;
     }
 
@@ -386,7 +386,7 @@ void player_activity::do_turn( Character &you )
         }
         // We may have canceled this via a message interrupt.
         if( type.is_null() ) {
-            activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
+            activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
             return;
         }
     }
@@ -402,13 +402,6 @@ void player_activity::do_turn( Character &you )
 
         // if an activity was assigned during this activity, stop processing immediately
         if( *this && ( prior_act_id != id() || prior_identity != identity_generation() ) ) {
-            return;
-        }
-    } else {
-        // Use the legacy turn function
-        type->call_do_turn( this, &you );
-        if( !character_reference ||
-            ( *this && identity_generation() != dispatched_identity ) ) {
             return;
         }
     }
@@ -481,7 +474,7 @@ void player_activity::do_turn( Character &you )
                 return;
             }
         }
-        activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
+        activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
         return;
     }
     if( *this && type->rooted() ) {
@@ -529,10 +522,7 @@ void player_activity::do_turn( Character &you )
             if( *this && actor ) {
                 actor->finish( *this, you );
             } else if( *this ) {
-                if( !type->call_finish( this, &you ) ) {
-                    // "Finish" is never a misnomer for any activity without a finish function
-                    set_to_null();
-                }
+                set_to_null();
             }
             if( !character_reference ||
                 ( *this && identity_generation() != finished_identity ) ) {
@@ -558,7 +548,7 @@ void player_activity::do_turn( Character &you )
     // backlog  (in npc::do_player_activity()), which results is (!you.activity) && (!you.get_destination_activity())
     // is true here not meaning that mult_activity ends, so npc's activity_var cannot be handled here.
     // only avatar's activity_var is erased in player_activity::do_turn.
-    activity_handlers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
+    activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
 }
 
 void player_activity::canceled( Character &who )
@@ -576,7 +566,7 @@ void player_activity::canceled( Character &who )
             return;
         }
     }
-    activity_handlers::clean_may_activity_occupancy_items_var( who );
+    activity_helpers::clean_may_activity_occupancy_items_var( who );
     if( !view_only ) {
         get_event_bus().send<event_type::character_finished_activity>( who.getID(), type, true );
         if( !lifetime || ( *this && identity_generation() != identity ) ) {
@@ -731,3 +721,20 @@ std::map<distraction_type, std::string> player_activity::get_distractions() cons
     }
     return res;
 }
+
+namespace activity_helpers
+{
+
+bool resume_for_multi_activities( Character &you )
+{
+    if( !you.backlog.empty() ) {
+        player_activity &back_act = you.backlog.front();
+        if( back_act.is_multi_type() ) {
+            you.assign_activity( back_act );
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace activity_helpers

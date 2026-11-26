@@ -4,7 +4,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"

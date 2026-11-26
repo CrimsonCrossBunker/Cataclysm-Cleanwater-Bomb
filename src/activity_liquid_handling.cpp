@@ -19,7 +19,7 @@
 #include "mp_gamestate.h"
 #include "player_activity.h"
 
-namespace activity_handlers
+namespace activity_liquid_handling
 {
 const item *pending_activity_liquid( Character &who, const std::vector<item_location> &pending )
 {
@@ -66,7 +66,7 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     const int before = source->charges;
     if( choice.kind == LD_GROUND && !finite_water::can_pour_into( choice.position ) ) {
         const int moved = here.transfer_item_or_charges( destination.pos, source, item( *source ), who, 1,
-                          true );
+            true );
         if( moved > 0 && lifetime && context ) {
             who.mod_moves( -100 );
         }
@@ -122,7 +122,7 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
         const activity_actor *const actor = who.activity.actor.get();
         const item liquid( *pending.back() );
         const auto choice = query_liquid_destination( liquid, nullptr, pending.back()->uid().get_value(),
-                            true );
+            true );
         if( lifetime && context && who.activity.identity_generation() == generation &&
             who.activity.actor.get() == actor ) {
             if( choice.kind == LD_NULL ) {
@@ -134,4 +134,4 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
     }
     return true;
 }
-} // namespace activity_handlers
+} // namespace activity_liquid_handling

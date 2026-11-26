@@ -23,7 +23,7 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_liquid_handling.h"
 #include "avatar.h"
 #include "cached_options.h"
@@ -698,7 +698,7 @@ void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_l
         if( who.is_player_controlled() && ( !who.is_avatar() || cata_mp::is_client_mode() ) ) {
             return; // Only the operator's frontend may choose a destination.
         }
-        if( !activity_handlers::process_activity_liquids( who, liquids ) ) {
+        if( !activity_liquid_handling::process_activity_liquids( who, liquids ) ) {
             return;
         }
     }
