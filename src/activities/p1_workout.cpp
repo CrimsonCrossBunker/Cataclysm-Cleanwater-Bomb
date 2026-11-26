@@ -33,7 +33,6 @@
 #include "uilist.h"
 #include "veh_type.h"
 #include "veh_utils.h"
-#include "vehicle.h"
 #include "vpart_range.h"
 
 static const activity_id ACT_WORKOUT_ACTIVE( "ACT_WORKOUT_ACTIVE" );

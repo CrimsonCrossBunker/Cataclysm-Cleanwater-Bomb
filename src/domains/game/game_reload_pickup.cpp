@@ -10,7 +10,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "activity_item_handling.h"
 #include "auto_pickup.h"
 #include "avatar.h"

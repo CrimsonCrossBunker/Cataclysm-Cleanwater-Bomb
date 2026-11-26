@@ -33,7 +33,6 @@
 #include "achievement.h"
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "auto_pickup.h"
 #include "avatar.h"
 #include "basecamp.h"

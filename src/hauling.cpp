@@ -4,7 +4,7 @@
 #include <set>
 #include <utility>
 
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "character.h"
 #include "flag.h"
 #include "item.h"
@@ -88,7 +88,7 @@ bool execute_hauling( Character &who, map &here, const hauling_selection &choice
     std::vector<item_location> available = here.get_haulable_items( who.pos_bub() );
     available.erase( std::remove_if( available.begin(),
     available.end(), [&]( const item_location & loc ) {
-        return activity_handlers::activity_item_reserved_for_other( *loc, who );
+        return activity_helpers::activity_item_reserved_for_other( *loc, who );
     } ), available.end() );
     std::vector<item_location> selected;
     if( choice.action == "all" ) {

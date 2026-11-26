@@ -15,7 +15,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "activity_type.h"
 #include "auto_pickup.h"
@@ -634,7 +634,7 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
     std::vector<item_location> candidate_items = here.get_haulable_items( pos );
     candidate_items.erase( std::remove_if( candidate_items.begin(), candidate_items.end(),
     [&]( const item_location & candidate ) {
-        return activity_handlers::activity_item_reserved_for_other( *candidate, who );
+        return activity_helpers::activity_item_reserved_for_other( *candidate, who );
     } ), candidate_items.end() );
     // Find target items and quantities thereof for the new activity
     who.trim_haul_list( candidate_items );

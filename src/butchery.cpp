@@ -12,7 +12,7 @@
 #include <memory>
 #include <utility>
 
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_actor_definitions.h"
 #include "cata_scope_helpers.h"
 #include "character_action_guard.h"
@@ -312,7 +312,7 @@ bool accessible_butchery_corpse( Character &who, const item_location &corpse )
 {
     map &here = get_map();
     return corpse && corpse->is_corpse() &&
-           !activity_handlers::activity_item_reserved_for_other( *corpse, who ) &&
+           !activity_helpers::activity_item_reserved_for_other( *corpse, who ) &&
            resolve_item_source( who, here, capture_item_source( who, corpse ) ) == corpse &&
            ( corpse.held_by( who ) || ( here.accessible_items( corpse.pos_bub( here ) ) &&
                                         here.clear_path( who.pos_bub(), corpse.pos_bub( here ), 1, 1, 100 ) ) );
@@ -795,7 +795,7 @@ static std::vector<item> create_charge_items( const itype *drop, int count,
             obj.set_fault( flt, false, nullptr, true );
         }
         if( !you.backlog.empty() && you.backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
-            activity_handlers::mark_activity_item( obj, you );
+            activity_helpers::mark_activity_item( obj, you );
 
         }
         objs.push_back( obj );
@@ -821,7 +821,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
     const time_duration moves_total = bt.time_to_butcher;
 
     const int tool_quality = you.max_quality( action == butcher_type::DISSECT ? qual_CUT_FINE :
-                             qual_BUTCHER, pickup_range );
+        qual_BUTCHER, pickup_range );
 
     //all BUTCHERY types - FATAL FAILURE
     if( action != butcher_type::DISSECT &&
@@ -862,7 +862,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
         for( item *item : corpse_item.all_items_top( pocket_type::CORPSE ) ) {
             dissectable_num++;
             const int skill_level = butchery_dissect_skill_level( you, tool_quality,
-                                    item->dropped_from );
+                item->dropped_from );
             const int butchery = roll_butchery_dissect( skill_level, you.get_dex(), tool_quality );
             dissectable_practice += ( 4 + butchery );
             int roll = butchery - corpse_item.damage_level();
@@ -1076,7 +1076,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
                     obj.remove_fault( flt );
                 }
                 if( !you.backlog.empty() && you.backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
-                    activity_handlers::mark_activity_item( obj, you );
+                    activity_helpers::mark_activity_item( obj, you );
                 }
                 for( int i = 0; i != roll; ++i ) {
                     products.push_back( { obj, corpse_loc } );
@@ -1112,14 +1112,14 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
         }
         const itype_id &leftover_id = mt.harvest->leftovers;
         const int item_charges = monster_weight_remaining / to_gram( item::find_type(
-                                     leftover_id )->weight );
+                leftover_id )->weight );
         if( item_charges > 0 ) {
             item ruined_parts( leftover_id, calendar::turn );
             ruined_parts.set_mtype( &mt );
             ruined_parts.set_item_temperature( corpse_item.temperature );
             ruined_parts.set_rot( corpse_item.get_rot() );
             if( !you.backlog.empty() && you.backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
-                activity_handlers::mark_activity_item( ruined_parts, you );
+                activity_helpers::mark_activity_item( ruined_parts, you );
             }
             for( int i = 0; i < item_charges; ++i ) {
                 products.push_back( { ruined_parts, corpse_loc } );
@@ -1162,7 +1162,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
         }
     } else {
         you.practice( skill_survival, std::max( 0, practice ), std::max( mt.size - creature_size::medium,
-                      0 ) + 4 );
+                0 ) + 4 );
         if( !continuing() ) {
             return std::nullopt;
         }
@@ -1313,7 +1313,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
         item quarter( original );
         quarter.set_flag( flag_QUARTERED );
         quarter.set_flag( flag_SKINNED );
-        activity_handlers::clear_activity_item( quarter );
+        activity_helpers::clear_activity_item( quarter );
         quarter.erase_var( butcher_progress_var( action ) );
         quarter.erase_var( butcher_progress_time_var() );
         for( int i = 0; i < 3; ++i ) {
@@ -1331,7 +1331,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     bool field_dress_success = false;
     if( *result && action == butcher_type::FIELD_DRESS ) {
         field_dress_success = roll_butchery_dissect( round( you.get_average_skill_level( skill_survival ) ),
-                              you.get_dex(), you.max_quality( qual_BUTCHER, pickup_range ) ) > 0;
+            you.get_dex(), you.max_quality( qual_BUTCHER, pickup_range ) ) > 0;
     }
     target->erase_var( butcher_progress_var( action ) );
     target->erase_var( butcher_progress_time_var() );
@@ -1365,8 +1365,8 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     const on_out_of_scope retire_claims( [&]() {
         if( !lifetime ) {
             for( item_location &location : claimed ) {
-                if( location && activity_handlers::activity_item_owned_by( *location, owner ) ) {
-                    activity_handlers::clear_activity_item( *location );
+                if( location && activity_helpers::activity_item_owned_by( *location, owner ) ) {
+                    activity_helpers::clear_activity_item( *location );
                 }
             }
         }
@@ -1375,12 +1375,12 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     std::vector<item_location> blood;
     for( butchery_product &product : products ) {
         item &value = here.add_item_unprocessed( product.position, std::move( product.value ),
-                      product.collect_liquid );
+            product.collect_liquid );
         if( value.is_null() ) {
             continue; // Native blacklist, unloaded tile or destructive terrain.
         }
         item_location location( map_cursor( product.position ), &value );
-        if( activity_handlers::activity_item_owned_by( *location, owner ) ) {
+        if( activity_helpers::activity_item_owned_by( *location, owner ) ) {
             claimed.push_back( location );
             you.may_activity_occupancy_after_end_items_loc.push_back( location );
         }
@@ -1414,7 +1414,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
             item_location destination;
             here.transfer_item_or_charges( location.pos_bub( here ), location, item( *location ), you, 1, true,
                                            &destination );
-            if( destination && activity_handlers::activity_item_owned_by( *destination, owner ) ) {
+            if( destination && activity_helpers::activity_item_owned_by( *destination, owner ) ) {
                 claimed.push_back( destination );
                 if( lifetime ) {
                     you.may_activity_occupancy_after_end_items_loc.push_back( destination );
@@ -1424,7 +1424,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
         if( !continuing() ) {
             return blood;
         }
-        if( location && activity_handlers::activity_item_owned_by( *location, you ) ) {
+        if( location && activity_helpers::activity_item_owned_by( *location, you ) ) {
             you.may_activity_occupancy_after_end_items_loc.push_back( location );
         }
     }
@@ -1469,7 +1469,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     const char *message = action == butcher_type::QUICK ? "harvest_drop_default_quick_butcher" :
                           action == butcher_type::FULL ? "harvest_drop_default_full_butcher" :
                           action == butcher_type::FIELD_DRESS ? ( field_dress_success ?
-                                  "harvest_drop_default_field_dress_success" : "harvest_drop_default_field_dress_failed" ) :
+                              "harvest_drop_default_field_dress_success" : "harvest_drop_default_field_dress_failed" ) :
                           action == butcher_type::SKIN ? "harvest_drop_default_skinning" :
                           action == butcher_type::BLEED ? "harvest_drop_default_bleed" :
                           action == butcher_type::DISMEMBER ? "harvest_drop_default_dismember" :

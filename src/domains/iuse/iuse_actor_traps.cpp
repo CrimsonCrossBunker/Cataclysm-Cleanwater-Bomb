@@ -26,7 +26,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "avatar.h" // IWYU pragma: keep
 #include "bionics.h"
 #include "bodypart.h"

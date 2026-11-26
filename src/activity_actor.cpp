@@ -7,6 +7,9 @@
 #include "liquid_transfer.h"
 #include "player_activity.h"
 #include "string_formatter.h"
+#include "activities/fill_liquid_activity.h"
+#include "activities/repair_item_activity.h"
+#include "activities/travel_activity.h"
 #include "bionic_water_activity.h"
 #include "remote_vehicle_activity.h"
 #include "repair_activity.h"
@@ -120,6 +123,7 @@ static const activity_id ACT_TENT_DECONSTRUCT( "ACT_TENT_DECONSTRUCT" );
 static const activity_id ACT_TENT_PLACE( "ACT_TENT_PLACE" );
 static const activity_id ACT_TOOLMOD_ADD( "ACT_TOOLMOD_ADD" );
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
+static const activity_id ACT_TRAVELLING( "ACT_TRAVELLING" );
 static const activity_id ACT_TREE_COMMUNION( "ACT_TREE_COMMUNION" );
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const activity_id ACT_UNLOAD( "ACT_UNLOAD" );
@@ -195,7 +199,7 @@ deserialize_functions = {
     { ACT_FERTILIZE_PLANT, &fertilize_plant_activity_actor::deserialize },
     { ACT_FETCH_REQUIRED, &fetch_required_activity_actor::deserialize },
     { ACT_FIELD_DRESS, &butchery_activity_actor::deserialize },
-    { ACT_FILL_LIQUID, &deserialize_owned_liquid_transfer },
+    { ACT_FILL_LIQUID, &fill_liquid_activity_actor::deserialize },
     { ACT_FIND_MOUNT, &find_mount_activity_actor::deserialize },
     { ACT_FIRSTAID, &firstaid_activity_actor::deserialize },
     { ACT_FISH, &fish_activity_actor::deserialize },
@@ -212,7 +216,7 @@ deserialize_functions = {
     { ACT_HAND_CRANK, &hand_crank_activity_actor::deserialize },
     { ACT_HARVEST, &harvest_activity_actor::deserialize},
     { ACT_HEATING, &heat_activity_actor::deserialize },
-    { ACT_REPAIR_ITEM, &repair_activity_actor::deserialize },
+    { ACT_REPAIR_ITEM, &repair_item_activity_actor::deserialize },
     { ACT_HOTWIRE_CAR, &hotwire_car_activity_actor::deserialize },
     { ACT_INSERT_ITEM, &insert_item_activity_actor::deserialize },
     { ACT_INVOKE_ITEM, &invoke_item_activity_actor::deserialize },
@@ -271,6 +275,7 @@ deserialize_functions = {
     { ACT_TENT_PLACE, &tent_placement_activity_actor::deserialize },
     { ACT_TOOLMOD_ADD, &toolmod_add_activity_actor::deserialize },
     { ACT_TRAIN, &training_activity_actor::deserialize },
+    { ACT_TRAVELLING, &travel_activity_actor::deserialize },
     { ACT_TREE_COMMUNION, &tree_communion_activity_actor::deserialize },
     { ACT_TRY_SLEEP, &try_sleep_activity_actor::deserialize },
     { ACT_UNLOAD, &unload_activity_actor::deserialize },

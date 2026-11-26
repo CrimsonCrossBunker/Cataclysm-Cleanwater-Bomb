@@ -19,7 +19,6 @@
 #include <utility>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "ammo.h"
 #include "arc_furnace.h"
 #include "autoclave.h"

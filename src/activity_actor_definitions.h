@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "action.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "activity_type.h"
 #include "butchery.h"
@@ -167,7 +167,7 @@ class zone_activity_actor : public activity_actor
 * 1) when travelling to a destination zone tile, storing this multi-activity in Character::destination_activity,
 *    which is restarted when the player reaches the destination
 * 2) when doing the single-tile activity, backlogging a copy of the multi-activity actor in Character::backlog,
-*    which is then restarted from the single-tile activity with activity_handlers::resume_for_multi_activities()
+*    which is then restarted from the single-tile activity with activity_helpers::resume_for_multi_activities()
 * Clones of one job share its transient scan progress; independent jobs never share it.
 *
 * TODO: unify zone_activity_actor and multi_zone_activity_actor?
@@ -907,7 +907,7 @@ class bookbinder_copy_activity_actor: public activity_actor
 
         bool can_resume_with_internal( const activity_actor &other, const Character & ) const override {
             const bookbinder_copy_activity_actor &act = static_cast<const bookbinder_copy_activity_actor &>
-                    ( other );
+                ( other );
             return rec_id == act.rec_id && book_binder == act.book_binder;
         }
 
@@ -3212,7 +3212,7 @@ class reel_cable_activity_actor : public activity_actor
         bool can_resume_with_internal( const activity_actor &other,
                                        const Character &/*who*/ ) const override {
             const reel_cable_activity_actor &actor = static_cast<const reel_cable_activity_actor &>
-                    ( other );
+                ( other );
             if( owned_cable || actor.owned_cable ) {
                 return owned_cable && actor.owned_cable && operator_id == actor.operator_id &&
                        owned_cable->path == actor.owned_cable->path && cable == actor.cable;

@@ -1,4 +1,4 @@
-#include "activity_handlers.h" // IWYU pragma: associated
+#include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activity_item_handling.h" // IWYU pragma: associated
 
 #include <line.h>
@@ -384,7 +384,7 @@ activity_reason_info multi_butchery_activity_actor::multi_activity_can_do( Chara
     for( const item &i : here.i_at( src_loc ) ) {
         // make sure nobody else is working on that corpse right now
         if( i.is_corpse() &&
-            !activity_handlers::activity_item_reserved_for_other( i, you ) ) {
+            !activity_helpers::activity_item_reserved_for_other( i, you ) ) {
             const mtype corpse = *i.get_mtype();
             if( corpse.size > creature_size::medium ) {
                 big_count += 1;

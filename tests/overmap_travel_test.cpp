@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "action.h"
-#include "activity_handlers.h"
+#include "activities/travel_activity.h"
 #include "avatar.h"
 #include "avatar_action.h"
 #include "cata_catch.h"
@@ -25,7 +25,6 @@
 #include "type_id.h"
 #include "walking.h"
 
-static const activity_id ACT_TRAVELLING( "ACT_TRAVELLING" );
 static const activity_id ACT_WAIT( "ACT_WAIT" );
 
 static const ter_str_id ter_t_floor( "t_floor" );
@@ -49,7 +48,7 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
     const tripoint_abs_omt dest_omt = next_omt + tripoint_rel_omt( step.raw() );
     const tripoint_abs_ms start_mid = midpoint( project_bounds<coords::ms>( start_omt ) );
     const tripoint_bub_ms waypoint = here.get_bub( clamp( start_mid,
-                                     project_bounds<coords::ms>( next_omt ) ) );
+        project_bounds<coords::ms>( next_omt ) ) );
     const bool final_waypoint = GENERATE( false, true );
     const tripoint_bub_ms target = final_waypoint ?
                                    here.get_bub( midpoint( project_bounds<coords::ms>( next_omt ) ) ) : waypoint;
@@ -76,8 +75,8 @@ TEST_CASE( "overmap_travel_near_blocked_waypoint", "[pathfinding][overmap][activ
     if( final_waypoint ) {
         dummy.omt_path.erase( dummy.omt_path.begin() );
     }
-    dummy.assign_activity( ACT_TRAVELLING );
-    activity_handlers::travel_do_turn( &dummy.activity, &dummy );
+    dummy.assign_activity( travel_activity_actor() );
+    dummy.activity.do_turn( dummy );
     CHECK( dummy.has_destination() );
     const std::vector<tripoint_bub_ms> &route = dummy.get_auto_move_route();
     if( !route.empty() ) {
@@ -100,9 +99,9 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
     const restore_on_out_of_scope restore_safe_mode( g->safe_mode );
     g->safe_mode = SAFE_MODE_OFF;
     const tripoint_rel_ms direction = GENERATE( tripoint_rel_ms::north,
-                                      tripoint_rel_ms::east, tripoint_rel_ms::south, tripoint_rel_ms::west,
-                                      tripoint_rel_ms::north_east, tripoint_rel_ms::south_east,
-                                      tripoint_rel_ms::south_west, tripoint_rel_ms::north_west );
+        tripoint_rel_ms::east, tripoint_rel_ms::south, tripoint_rel_ms::west,
+        tripoint_rel_ms::north_east, tripoint_rel_ms::south_east,
+        tripoint_rel_ms::south_west, tripoint_rel_ms::north_west );
     const int start = GENERATE( 66, 71 );
     const int distance = GENERATE( 1, 2, 30 );
     CAPTURE( direction, start, distance );

@@ -7,7 +7,7 @@
 #include <utility>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "character.h"
 #include "cata_utility.h"
 #include "crafting.h"
@@ -106,7 +106,7 @@ void disassembly_preparation::deserialize( const JsonObject &data )
 
 bool accessible_disassembly( Character &who, const item_location &target )
 {
-    if( !target || activity_handlers::activity_item_reserved_for_other( *target, who ) ||
+    if( !target || activity_helpers::activity_item_reserved_for_other( *target, who ) ||
         ( target.carrier() && !target.held_by( who ) ) ) {
         return false;
     }
@@ -156,7 +156,7 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
         return std::nullopt;
     }
     disassembly_selection selected = capture_disassembly( who, target,
-                                     target->count_by_charges() ? target->charges : 1 );
+        target->count_by_charges() ? target->charges : 1 );
     const bool player = who.is_avatar();
     if( target->is_favorite && ( !player ||
                                  !who.query_yn( _( "You're going to disassemble favorited item.\nAre you sure?" ) ) ) ) {
@@ -236,7 +236,7 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     const requirement_data requirements = uncraft_recipe( *target ).disassembly_requirements();
     for( const auto &group : requirements.get_tools() ) {
         choice.tools.push_back( who.select_tool_component( group, 1, nearby, true, true,
-                                who.is_avatar() ) );
+                who.is_avatar() ) );
     }
     return validate_disassembly_preparation( who, selected, choice ) ?
            std::make_optional( choice ) : std::nullopt;

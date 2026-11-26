@@ -8,12 +8,10 @@
 #include <utility>
 
 #include "activity_actor.h"
-#include "activity_handlers.h"
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
-#include "sounds.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -147,50 +145,13 @@ void activity_type::check_consistency()
         }
         const bool has_actor = activity_actors::deserialize_functions.find( pair.second.id_ ) !=
                                activity_actors::deserialize_functions.end();
-        const bool has_turn_func = activity_handlers::do_turn_functions.find( pair.second.id_ ) !=
-                                   activity_handlers::do_turn_functions.end();
 
         if( pair.second.based_on_ == based_on_type::NEITHER &&
-            !has_turn_func && !has_actor && !pair.second.has_lua_turn_handler() ) {
-            debugmsg( "%s needs a turn handler or activity actor if it's not based on time or speed.",
+            !has_actor && !pair.second.has_lua_turn_handler() ) {
+            debugmsg( "%s needs an activity actor or Lua turn handler if it's not based on time or speed.",
                       pair.second.id_.c_str() );
         }
     }
-
-    for( const auto &pair : activity_handlers::do_turn_functions ) {
-        if( activity_type_all.find( pair.first ) == activity_type_all.end() ) {
-            debugmsg( "The do_turn function %s doesn't correspond to a valid activity_type.",
-                      pair.first.c_str() );
-        }
-    }
-
-    for( const auto &pair : activity_handlers::finish_functions ) {
-        if( activity_type_all.find( pair.first ) == activity_type_all.end() ) {
-            debugmsg( "The finish_function %s doesn't correspond to a valid activity_type",
-                      pair.first.c_str() );
-        }
-    }
-}
-
-void activity_type::call_do_turn( player_activity *act, Character *you ) const
-{
-    const auto &pair = activity_handlers::do_turn_functions.find( id_ );
-    if( pair != activity_handlers::do_turn_functions.end() ) {
-        pair->second( act, you );
-    }
-}
-
-bool activity_type::call_finish( player_activity *act, Character *you ) const
-{
-    const auto &pair = activity_handlers::finish_functions.find( id_ );
-    if( pair != activity_handlers::finish_functions.end() ) {
-        pair->second( act, you );
-        // kill activity sounds at finish
-        sfx::end_activity_sounds();
-        return true;
-    }
-
-    return false;
 }
 
 void activity_type::reset()

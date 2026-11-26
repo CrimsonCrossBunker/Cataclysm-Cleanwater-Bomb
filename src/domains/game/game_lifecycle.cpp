@@ -13,7 +13,6 @@
 #include "achievement.h"
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "activity_item_handling.h"
 #include "android_ui_mode.h"
 #include "avatar.h"

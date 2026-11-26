@@ -1,11 +1,9 @@
 #pragma once
-#ifndef CATA_SRC_ACTIVITY_HANDLERS_H
-#define CATA_SRC_ACTIVITY_HANDLERS_H
+#ifndef CATA_SRC_ACTIVITIES_ACTIVITY_HELPERS_H
+#define CATA_SRC_ACTIVITIES_ACTIVITY_HELPERS_H
 
 #include <algorithm>
-#include <functional>
 #include <list>
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -21,7 +19,6 @@ class character_id;
 class item;
 class item_location;
 class map;
-class player_activity;
 
 template<typename Point, typename Container>
 std::vector<Point> get_sorted_tiles_by_distance( const Point &center, const Container &tiles )
@@ -182,25 +179,11 @@ std::vector<item_location> put_into_vehicle_or_drop_ret_locs( Character &you, it
 std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
                                         const std::list<item> &items,
                                         map *here, const tripoint_bub_ms &where );
-// used in unit tests to avoid triggering user input
-void repair_item_finish( player_activity *act, Character *you, bool no_menu );
 
-namespace activity_handlers
+namespace activity_helpers
 {
 
 bool resume_for_multi_activities( Character &you );
-
-/** activity_do_turn functions: */
-void fill_liquid_do_turn( player_activity *act, Character *you );
-void repair_item_do_turn( player_activity *act, Character *you );
-void travel_do_turn( player_activity *act, Character *you );
-
-// defined in activity_handlers.cpp
-extern const std::map< activity_id, std::function<void( player_activity *, Character * )> >
-do_turn_functions;
-
-/** activity_finish functions: */
-void repair_item_finish( player_activity *act, Character *you );
 
 int move_cost( const Character &who, const item &it, const tripoint_bub_ms &src,
                const tripoint_bub_ms &dest );
@@ -219,10 +202,7 @@ void clear_activity_item( item &it );
 void reserve_activity_item( Character &you, item_location loc );
 void clean_may_activity_occupancy_items_var( Character &you );
 void clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( Character &you );
-// defined in activity_handlers.cpp
-extern const std::map< activity_id, std::function<void( player_activity *, Character * )> >
-finish_functions;
 
-} // namespace activity_handlers
+} // namespace activity_helpers
 
-#endif // CATA_SRC_ACTIVITY_HANDLERS_H
+#endif // CATA_SRC_ACTIVITIES_ACTIVITY_HELPERS_H

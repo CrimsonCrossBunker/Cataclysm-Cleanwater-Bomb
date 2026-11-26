@@ -597,7 +597,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             // items afterwards
             if( you.is_npc() && !you.is_player_controlled() ) {
                 for( item &it : resulting_items ) {
-                    activity_handlers::mark_activity_item( it, you );
+                    activity_helpers::mark_activity_item( it, you );
                 }
             }
             // Finally, put all the results somewhere (we wanted to wait until this

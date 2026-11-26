@@ -42,7 +42,7 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "avatar_action.h"
 #include "construction.h"
 #include "craft_command.h"
@@ -256,7 +256,7 @@ bool start_read( Character &who, map &here, const JsonObject &request )
     request.read( "book", identity, true );
     item_location book = resolve_item_source( who, here, identity );
     if( !book || !book->is_book() || book->get_use( "learn_spell" ) ||
-        activity_handlers::activity_item_reserved_for_other( *book, who ) ) {
+        activity_helpers::activity_item_reserved_for_other( *book, who ) ) {
         return false;
     }
     item_location ereader;
@@ -264,7 +264,7 @@ bool start_read( Character &who, map &here, const JsonObject &request )
         request.read( "ereader", identity, true );
         ereader = resolve_item_source( who, here, identity );
         if( !ereader || !ereader->ammo_sufficient( &who ) ||
-            activity_handlers::activity_item_reserved_for_other( *ereader, who ) ||
+            activity_helpers::activity_item_reserved_for_other( *ereader, who ) ||
             !ereader->has_item( *book ) ) {
             return false;
         }

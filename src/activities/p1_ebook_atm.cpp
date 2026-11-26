@@ -25,7 +25,6 @@
 #include "map.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "npc.h"
 #include "omdata.h"
 #include "output.h"
 #include "overmap.h"

@@ -6,7 +6,6 @@
 #include <iterator>
 #include <string>
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "activity_item_handling.h"
 #include "avatar_action.h"
 #include "bionics.h"
@@ -43,7 +42,6 @@
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
 #include "mtype.h"
-#include "npc.h"
 #include "omdata.h"
 #include "output.h"
 #include "overmap.h"

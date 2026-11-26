@@ -7,7 +7,7 @@
 #include <set>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "contents_change_handler.h"
@@ -73,7 +73,7 @@ item_location resolve_movable( Character &who, map &here, const item_move_select
     }
     item_location source = resolve_item_source( who, here, identity );
     if( !source || source->count() < quantity || !who.can_drop( *source ).success() ||
-        activity_handlers::activity_item_reserved_for_other( *source, who ) ||
+        activity_helpers::activity_item_reserved_for_other( *source, who ) ||
         ( !source->is_owned_by( who, true ) &&
           who.get_value( "THIEF_MODE" ).str() != "THIEF_STEAL" ) ||
         ( !selection.dropping && !source->made_of_from_type( phase_id::SOLID ) ) ||
@@ -167,7 +167,7 @@ int place_item( Character &who, map &here, const item_move_selection &selection,
         // was replaced by an event, or which does not fit there.
         if( destination_available ) {
             const item_location placed = here.add_item_or_charges_ret_loc( here.get_bub(
-                                             selection.target.position ), portion, true );
+                    selection.target.position ), portion, true );
             if( placed ) {
                 craft_relocated( placed );
                 return count;
@@ -190,7 +190,7 @@ int place_item( Character &who, map &here, const item_move_selection &selection,
     if( !portion.count_by_charges() || portion.charges > 0 ) {
         item_location placed;
         const int dropped = here.transfer_item_or_charges( dest, source, std::move( portion ),
-                            who, 1, true, &placed );
+            who, 1, true, &placed );
         if( placed ) {
             craft_relocated( placed );
         }
@@ -320,7 +320,7 @@ void do_owned_item_move( Character &who, player_activity &activity, item_move_se
             portion.charges = quantity;
         }
         const int distance = std::max( 1, static_cast<int>( trig_dist( source.pos_bub( here ),
-                                       here.get_bub( endpoint.target.position ) ) ) );
+            here.get_bub( endpoint.target.position ) ) ) );
         const int cost = endpoint.dropping ? source.obtain_cost( who, quantity ) :
                          Pickup::cost_to_move_item( who, portion ) * distance /
                          who.exertion_adjusted_move_multiplier( activity.exertion_level() );

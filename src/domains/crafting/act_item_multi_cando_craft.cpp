@@ -1,4 +1,4 @@
-#include "activity_handlers.h" // IWYU pragma: associated
+#include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activity_item_handling.h" // IWYU pragma: associated
 
 #include <line.h>
@@ -266,7 +266,7 @@ activity_reason_info multi_study_activity_actor::multi_activity_can_do( Characte
 
     item_location book = ccb::internal::crafting_split::find_study_book( abspos, you );
     if( book ) {
-        activity_handlers::reserve_activity_item( you, book );
+        activity_helpers::reserve_activity_item( you, book );
         return activity_reason_info::ok( do_activity_reason::NEEDS_BOOK_TO_LEARN );
     }
 
@@ -492,11 +492,11 @@ activity_reason_info multi_disassemble_activity_actor::multi_activity_can_do( Ch
     requirement_data req;
     for( item &i : here.i_at( src_loc ) ) {
         // Skip items marked by other ppl.
-        if( activity_handlers::activity_item_reserved_for_other( i, you ) ) {
+        if( activity_helpers::activity_item_reserved_for_other( i, you ) ) {
             continue;
         }
         //unmark the item before check
-        activity_handlers::clear_activity_item( i );
+        activity_helpers::clear_activity_item( i );
         if( i.is_disassemblable() ) {
             // Are the requirements fulfilled?
             const recipe &r = recipe_dictionary::get_uncraft( ( i.typeId() == itype_disassembly ) ?
@@ -520,7 +520,7 @@ activity_reason_info multi_disassemble_activity_actor::multi_activity_can_do( Ch
                 continue;
             }
             // check passed, mark the item
-            activity_handlers::reserve_activity_item( you, item_location( map_cursor( src_loc ), &i ) );
+            activity_helpers::reserve_activity_item( you, item_location( map_cursor( src_loc ), &i ) );
             return activity_reason_info::ok( do_activity_reason::NEEDS_DISASSEMBLE );
         }
     }

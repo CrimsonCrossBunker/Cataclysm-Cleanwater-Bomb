@@ -72,7 +72,7 @@ void disassemble_activity_actor::reserve_next( Character &who )
     if( !pending.empty() ) {
         const item_location next = resolve_disassembly( who, pending.back() );
         if( next ) {
-            activity_handlers::reserve_activity_item( who, next );
+            activity_helpers::reserve_activity_item( who, next );
             reserved_original = next;
         }
     }
@@ -186,8 +186,8 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
     const character_id owner = operator_id;
     item_location original_claim = original;
     const on_out_of_scope release_claim( [&]() {
-        if( original_claim && activity_handlers::activity_item_owned_by( *original_claim, owner ) ) {
-            activity_handlers::clear_activity_item( *original_claim );
+        if( original_claim && activity_helpers::activity_item_owned_by( *original_claim, owner ) ) {
+            activity_helpers::clear_activity_item( *original_claim );
         }
     } );
     std::vector<item_location> liquids;
@@ -210,7 +210,7 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
     moves_total = duration * selected->quantity;
     who.activity.moves_total = moves_total;
     who.activity.moves_left = std::max( 1, moves_total );
-    activity_handlers::reserve_activity_item( who, target );
+    activity_helpers::reserve_activity_item( who, target );
     activity_override = rec.exertion_level();
     cached_workbench_multiplier = 0;
     use_cached_workbench_multiplier = false;
@@ -221,14 +221,15 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
 const item *disassemble_activity_actor::pending_liquid( Character &who ) const
 {
     return who.getID() == operator_id && who.pos_abs() == origin ?
-           activity_handlers::pending_activity_liquid( who, pending_liquids ) : nullptr;
+           activity_liquid_handling::pending_activity_liquid( who, pending_liquids ) : nullptr;
 }
 
 bool disassemble_activity_actor::apply_liquid_choice( Character &who,
         const unload_liquid_choice &choice, bool allow_consequences )
 {
     return pending_liquid( who ) &&
-           activity_handlers::apply_activity_liquid_choice( who, pending_liquids, choice, allow_consequences );
+           activity_liquid_handling::apply_activity_liquid_choice( who, pending_liquids, choice,
+                   allow_consequences );
 }
 
 void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
@@ -240,7 +241,7 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
     }
     if( !pending_liquids.empty() ) {
         act.moves_left = std::max( 1, act.moves_left );
-        if( activity_handlers::process_activity_liquids( who, pending_liquids ) ) {
+        if( activity_liquid_handling::process_activity_liquids( who, pending_liquids ) ) {
             return;
         }
     }
@@ -339,11 +340,11 @@ void disassemble_activity_actor::canceled( player_activity &, Character &who )
     if( operator_id != who.getID() ) {
         return;
     }
-    if( target && activity_handlers::activity_item_owned_by( *target, who ) ) {
-        activity_handlers::clear_activity_item( *target );
+    if( target && activity_helpers::activity_item_owned_by( *target, who ) ) {
+        activity_helpers::clear_activity_item( *target );
     }
-    if( reserved_original && activity_handlers::activity_item_owned_by( *reserved_original, who ) ) {
-        activity_handlers::clear_activity_item( *reserved_original );
+    if( reserved_original && activity_helpers::activity_item_owned_by( *reserved_original, who ) ) {
+        activity_helpers::clear_activity_item( *reserved_original );
     }
 }
 

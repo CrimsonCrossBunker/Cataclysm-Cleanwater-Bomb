@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "avatar.h"
 #include "bionics.h"

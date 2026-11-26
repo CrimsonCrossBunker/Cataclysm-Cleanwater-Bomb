@@ -9,7 +9,7 @@ class item;
 class item_location;
 struct unload_liquid_choice;
 
-namespace activity_handlers
+namespace activity_liquid_handling
 {
 // Results are real saved map items. The owning activity validates its operator
 // before calling these helpers; cancellation never deletes unhandled liquid.

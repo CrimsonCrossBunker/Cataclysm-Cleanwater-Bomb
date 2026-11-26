@@ -6,7 +6,7 @@
 #include <memory>
 
 #include "activity_actor.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "craft_reservation.h"
 
 #include "character.h"
@@ -50,7 +50,7 @@ bool available_furniture_liquid( Character &who, const item_location &batch, con
 {
     return batch && batch.where() == item_location::type::map && !batch.has_parent() &&
            batch->typeId() == type && batch->is_owned_by( who, true ) &&
-           !activity_handlers::activity_item_reserved_for_other( *batch, who );
+           !activity_helpers::activity_item_reserved_for_other( *batch, who );
 }
 
 bool resolve_furniture_destination( Character &who, map &here, const item &liquid,
@@ -71,7 +71,7 @@ bool resolve_furniture_destination( Character &who, map &here, const item &liqui
     }
     return choice.kind != LD_ITEM ||
            ( destination.item_loc->is_owned_by( who, true ) &&
-             !activity_handlers::activity_item_reserved_for_other( *destination.item_loc, who ) );
+             !activity_helpers::activity_item_reserved_for_other( *destination.item_loc, who ) );
 }
 
 void dispense_furniture_liquid( player_activity &activity, Character &who,
@@ -99,7 +99,7 @@ void dispense_furniture_liquid( player_activity &activity, Character &who,
     const tripoint_abs_ms position = source.position;
     const itype_id type = batch->typeId();
     const int amount = std::min( batch->charges, std::max( 1,
-                                 batch->charges_per_volume( units::from_liter( 4.0F / 6.0F ) ) ) );
+        batch->charges_per_volume( units::from_liter( 4.0F / 6.0F ) ) ) );
     item portion( *batch );
     portion.charges = amount;
     int unpoured;

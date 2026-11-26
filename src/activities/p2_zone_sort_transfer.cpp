@@ -50,13 +50,13 @@ static int transfer_sorted_item( Character &who, item_location source,
     }
     map &here = get_map();
     item copy( *source );
-    activity_handlers::clear_activity_item( copy );
+    activity_helpers::clear_activity_item( copy );
     const int count = copy.count();
     for( const vpart_reference &cargo : zone_sorting::cargo_parts_at( destination ) ) {
         const vehicle_cursor *current = source.veh_cursor();
         if( current && &current->veh == &cargo.vehicle() &&
             current->part == static_cast<std::ptrdiff_t>( cargo.part_index() ) ) {
-            activity_handlers::clear_activity_item( *source );
+            activity_helpers::clear_activity_item( *source );
             return count; // The carrier has reached the item's destination.
         }
         if( cargo.vehicle().add_item( here, cargo.part(), copy ) ) {
@@ -68,7 +68,7 @@ static int transfer_sorted_item( Character &who, item_location source,
         return 0;
     }
     if( source.where() == item_location::type::map && source.pos_bub( here ) == destination ) {
-        activity_handlers::clear_activity_item( *source );
+        activity_helpers::clear_activity_item( *source );
         return count;
     }
     if( drop_callback ) {
@@ -345,7 +345,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
                                       &thisitem );
         cargo_vehicle_id = src_vp->vehicle().uid().get_value();
         cargo_grab_generation = you.grab_generation();
-        activity_handlers::reserve_activity_item( you, thisitem_loc );
+        activity_helpers::reserve_activity_item( you, thisitem_loc );
         virtual_pickup_active = true;
         you.mod_moves( -batch_handling_cost( you, thisitem ) );
         return thisitem_loc;
@@ -354,7 +354,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
     // Physical pickup: copy item to cart or inventory, remove from source.
     item copy_thisitem( thisitem );
     // Keep a pending sorting batch separate from ordinary cargo stacks.
-    activity_handlers::mark_activity_item( copy_thisitem, you );
+    activity_helpers::mark_activity_item( copy_thisitem, you );
     if( zone_sorting::grabbed_cart( you, here ) ) {
         const tripoint_bub_ms cart_position = you.pos_bub() + you.grab_point;
         if( std::optional<vpart_reference> ovp = here.veh_at( cart_position ).cargo() ) {
@@ -405,7 +405,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
         if( !lifetime || !context || you.activity.identity_generation() != activity_generation ||
             you.activity.actor.get() != this ) {
             if( thisitem_loc ) {
-                activity_handlers::clear_activity_item( *thisitem_loc );
+                activity_helpers::clear_activity_item( *thisitem_loc );
             }
             return std::nullopt;
         }
@@ -422,7 +422,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
         // Acquisition succeeded, but a callback consumed or replaced the item.
         return std::nullopt;
     }
-    activity_handlers::reserve_activity_item( you, thisitem_loc );
+    activity_helpers::reserve_activity_item( you, thisitem_loc );
     return thisitem_loc;
 }
 

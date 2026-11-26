@@ -26,7 +26,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "avatar.h" // IWYU pragma: keep
 #include "bionics.h"
 #include "bodypart.h"
@@ -550,7 +549,7 @@ std::optional<int> cast_spell_actor::use( Character *p, item &it, map *here,
                             time_duration::from_moves<int>( casting.casting_time( *p ) ),
                             casting.id(), std::nullopt, spell_level,
                             no_fail, it.has_flag( flag_USE_PLAYER_ENERGY ), *source ) );
-    // Actual handling of charges_to_use is in activity_handlers::spellcasting_finish
+    // Actual handling of charges_to_use is in spellcasting_activity_actor::finish
     return 0;
 }
 

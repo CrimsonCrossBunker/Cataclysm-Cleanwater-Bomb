@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "activity_liquid_handling.h"
 #include "advanced_inv.h"
@@ -35,7 +35,6 @@
 #include "point.h"
 #include "units.h"
 #include "veh_utils.h"
-#include "vehicle.h"
 #include "vpart_range.h"
 
 void move_items_activity_actor::do_turn( player_activity &act, Character &who )
@@ -85,7 +84,7 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
         // Check that we can pick it up.
         if( !target->made_of_from_type( phase_id::SOLID ) ||
             ( target.carrier() && target.carrier() != &who ) ||
-            activity_handlers::activity_item_reserved_for_other( *target, who ) ) {
+            activity_helpers::activity_item_reserved_for_other( *target, who ) ) {
             continue;
         }
         // Spill out any invalid contents first

@@ -447,8 +447,8 @@ void butchery_activity_actor::release_corpses( Character &who )
         return;
     }
     for( butchery_data &work : bd ) {
-        if( work.corpse && activity_handlers::activity_item_owned_by( *work.corpse, who ) ) {
-            activity_handlers::clear_activity_item( *work.corpse );
+        if( work.corpse && activity_helpers::activity_item_owned_by( *work.corpse, who ) ) {
+            activity_helpers::clear_activity_item( *work.corpse );
         }
     }
 }
@@ -467,7 +467,7 @@ void butchery_activity_actor::start( player_activity &act, Character &who )
         }
     }
     if( !bd.empty() && accessible_butchery_corpse( who, bd.back().corpse ) ) {
-        activity_handlers::reserve_activity_item( who, bd.back().corpse );
+        activity_helpers::reserve_activity_item( who, bd.back().corpse );
     }
 }
 
@@ -525,7 +525,7 @@ bool butchery_activity_actor::initiate_butchery( player_activity &act, Character
         return false;
     }
     // Requirements and consent precede any corpse mutation.
-    activity_handlers::reserve_activity_item( you, this_bd.corpse );
+    activity_helpers::reserve_activity_item( you, this_bd.corpse );
     this_bd.corpse->spill_contents( &here, this_bd.corpse.pos_bub( here ) );
     if( !unchanged() || !accessible_butchery_corpse( you, this_bd.corpse ) ||
         ( this_bd.corpse_type && this_bd.corpse->get_mtype()->id != *this_bd.corpse_type ) ) {
@@ -584,14 +584,15 @@ const activity_id &butchery_activity_actor::get_type() const
 const item *butchery_activity_actor::pending_liquid( Character &who ) const
 {
     return who.getID() == operator_id && who.pos_abs() == origin ?
-           activity_handlers::pending_activity_liquid( who, pending_blood ) : nullptr;
+           activity_liquid_handling::pending_activity_liquid( who, pending_blood ) : nullptr;
 }
 
 bool butchery_activity_actor::apply_liquid_choice( Character &who,
         const unload_liquid_choice &choice, bool allow_consequences )
 {
     return pending_liquid( who ) &&
-           activity_handlers::apply_activity_liquid_choice( who, pending_blood, choice, allow_consequences );
+           activity_liquid_handling::apply_activity_liquid_choice( who, pending_blood, choice,
+                   allow_consequences );
 }
 
 void butchery_activity_actor::do_turn( player_activity &act, Character &you )
@@ -606,7 +607,7 @@ void butchery_activity_actor::do_turn( player_activity &act, Character &you )
     }
     if( !pending_blood.empty() ) {
         act.moves_left = 1;
-        if( activity_handlers::process_activity_liquids( you, pending_blood ) ) {
+        if( activity_liquid_handling::process_activity_liquids( you, pending_blood ) ) {
             return;
         }
     }
@@ -616,8 +617,8 @@ void butchery_activity_actor::do_turn( player_activity &act, Character &you )
     }
     butchery_data *this_bd = &bd.back();
     const auto discard_current = [&]() {
-        if( this_bd->corpse && activity_handlers::activity_item_owned_by( *this_bd->corpse, you ) ) {
-            activity_handlers::clear_activity_item( *this_bd->corpse );
+        if( this_bd->corpse && activity_helpers::activity_item_owned_by( *this_bd->corpse, you ) ) {
+            activity_helpers::clear_activity_item( *this_bd->corpse );
         }
         bd.pop_back();
         act.moves_left = bd.empty() ? 0 : 1;
@@ -629,7 +630,7 @@ void butchery_activity_actor::do_turn( player_activity &act, Character &you )
         discard_current();
         return;
     }
-    activity_handlers::reserve_activity_item( you, this_bd->corpse );
+    activity_helpers::reserve_activity_item( you, this_bd->corpse );
     if( !this_bd->corpse_type ) {
         this_bd->corpse_type = this_bd->corpse->get_mtype()->id;
     }
@@ -651,8 +652,8 @@ void butchery_activity_actor::do_turn( player_activity &act, Character &you )
         // Keep the claim through all yield callbacks, even if the operator or
         // activity is retired. A partial operation leaves its corpse reusable.
         const on_out_of_scope release( [&]() {
-            if( completed.corpse && activity_handlers::activity_item_owned_by( *completed.corpse, owner ) ) {
-                activity_handlers::clear_activity_item( *completed.corpse );
+            if( completed.corpse && activity_helpers::activity_item_owned_by( *completed.corpse, owner ) ) {
+                activity_helpers::clear_activity_item( *completed.corpse );
             }
         } );
         const auto blood = destroy_the_carcass( completed, you );
@@ -685,7 +686,7 @@ void butchery_activity_actor::canceled( player_activity &, Character &who )
         butchery_data &work = bd.back();
         if( work.corpse && work.corpse->is_corpse() &&
             ( !work.corpse_type || work.corpse->get_mtype()->id == *work.corpse_type ) &&
-            activity_handlers::activity_item_owned_by( *work.corpse, who ) &&
+            activity_helpers::activity_item_owned_by( *work.corpse, who ) &&
             work.time_to_butcher > 0_seconds ) {
             work.corpse->set_var( butcher_progress_var( work.b_type ),
                                   work.progress / work.time_to_butcher );

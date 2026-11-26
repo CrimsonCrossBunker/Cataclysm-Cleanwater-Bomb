@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "activity_handlers.h"
+#include "activities/activity_helpers.h"
 #include "avatar.h"
 #include "calendar.h"
 #include "cata_catch.h"

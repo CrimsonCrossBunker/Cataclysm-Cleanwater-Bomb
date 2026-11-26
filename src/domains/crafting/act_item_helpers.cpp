@@ -1,4 +1,4 @@
-#include "activity_handlers.h" // IWYU pragma: associated
+#include "activities/activity_helpers.h" // IWYU pragma: associated
 #include "activity_item_handling.h" // IWYU pragma: associated
 
 #include <line.h>
@@ -116,7 +116,7 @@ static bool is_valid_study_book( const item_location &book, const Character &you
                                  const std::set<skill_id> *skill_prefs, bool ignore_darkness = false )
 {
     if( !book || !book->is_book() || book->get_use( "learn_spell" ) ||
-        activity_handlers::activity_item_reserved_for_other( *book, you ) ) {
+        activity_helpers::activity_item_reserved_for_other( *book, you ) ) {
         return false;
     }
     // Automatic study stops once the operator can no longer learn from this book.
@@ -130,7 +130,7 @@ static bool is_valid_study_book( const item_location &book, const Character &you
     if( book.is_efile() ) {
         const item_location device = book.parent_item();
         if( !device->ammo_sufficient( &you ) ||
-            activity_handlers::activity_item_reserved_for_other( *device, you ) ) {
+            activity_helpers::activity_item_reserved_for_other( *device, you ) ) {
             return false;
         }
     }
@@ -144,7 +144,7 @@ static bool is_valid_study_book( const item_location &book, const Character &you
 static item_location find_study_book_in( item_location location, const Character &you,
         const std::set<skill_id> *skills, bool ignore_darkness = false )
 {
-    if( !location || activity_handlers::activity_item_reserved_for_other( *location, you ) ) {
+    if( !location || activity_helpers::activity_item_reserved_for_other( *location, you ) ) {
         return {};
     }
     if( is_valid_study_book( location, you, skills, ignore_darkness ) ) {
@@ -213,7 +213,7 @@ bool start_automatic_reading( Character &you, item_location book )
         cata_mp::client_start_read( book, ereader, true, you.getID().get_value() ) ) {
         return true;
     }
-    activity_handlers::reserve_activity_item( you, book );
+    activity_helpers::reserve_activity_item( you, book );
     player_activity activity( read_activity_actor( you.time_to_read( *book, *reader ), book, ereader,
             true, you.getID().get_value() ) );
     activity.set_execution( you.activity.execution() );
@@ -272,15 +272,15 @@ void act_move_item( Character &you, item &it, const int quantity, const tripoint
     map &here = get_map();
     // Check that we can pick it up.
     if( !it.made_of_from_type( phase_id::LIQUID ) ) {
-        you.mod_moves( -activity_handlers::move_cost( you, it, src, dest ) );
+        you.mod_moves( -activity_helpers::move_cost( you, it, src, dest ) );
         if( activity_to_restore == ACT_FETCH_REQUIRED ) {
-            activity_handlers::mark_activity_item( it, you );
+            activity_helpers::mark_activity_item( it, you );
         }
         const std::vector<item_location> moved = put_into_vehicle_or_drop_ret_locs(
                 you, item_drop_reason::deliberate, { it }, &here, dest );
         if( activity_to_restore == ACT_FETCH_REQUIRED ) {
             for( const item_location &loc : moved ) {
-                activity_handlers::reserve_activity_item( you, loc );
+                activity_helpers::reserve_activity_item( you, loc );
             }
         }
         // Remove from map or vehicle.

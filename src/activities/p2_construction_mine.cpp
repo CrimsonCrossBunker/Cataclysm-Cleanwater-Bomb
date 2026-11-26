@@ -450,7 +450,7 @@ void mine_activity_actor::finish( player_activity &act, Character &who )
     }
     if( !who.backlog.empty() && who.backlog.front().id() == ACT_MULTIPLE_MINE ) {
         for( item &elem : here.i_at( pos ) ) {
-            activity_handlers::mark_activity_item( elem, who );
+            activity_helpers::mark_activity_item( elem, who );
             who.may_activity_occupancy_after_end_items_loc.emplace_back( map_cursor{ here.get_abs( pos ) },
                     &elem );
         }

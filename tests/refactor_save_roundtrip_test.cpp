@@ -8,6 +8,9 @@
 #include <system_error>
 #include <vector>
 
+#include "activities/fill_liquid_activity.h"
+#include "activities/repair_item_activity.h"
+#include "activities/travel_activity.h"
 #include "avatar.h"
 #include "basecamp.h"
 #include "calendar.h"
@@ -24,8 +27,11 @@
 #include "faction.h"
 #include "filesystem.h"
 #include "game.h"
+#include "handle_liquid.h"
 #include "item.h"
 #include "item_location.h"
+#include "json.h"
+#include "json_loader.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"
@@ -40,11 +46,14 @@
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
+#include "player_activity.h"
 #include "player_control.h"
 #include "player_helpers.h"
 #include "pocket_type.h"
 #include "point.h"
+#include "repair_activity.h"
 #include "rng.h"
+#include "string_formatter.h"
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
@@ -507,3 +516,189 @@ TEST_CASE( "lua_mod_persistent_state_save_roundtrip_preserves_world_and_characte
     CHECK( rt_after->tasks.front().handler_id == "tick_handler" );
 }
 #endif
+
+TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization",
+           "[refactor_safety][save_roundtrip][activity]" )
+{
+    SECTION( "fill_liquid_activity_actor_roundtrip" ) {
+        isolated_save_world env( "refactor_save_fill_liquid" );
+        avatar &you = get_avatar();
+        map &here = get_map();
+        const std::string save_id = "refactor_roundtrip_fill_liquid";
+        you.set_save_id( save_id );
+
+        const tripoint_bub_ms pos( 60, 60, 0 );
+        here.ter_set( pos, ter_id( "t_floor" ) );
+        you.setpos( here, pos );
+        const item_location bottle = you.i_add( item( itype_id( "bottle_plastic" ), calendar::turn ) );
+        REQUIRE( bottle );
+        item water( itype_id( "water" ), calendar::turn, 2 );
+        item &ground_water = here.add_item_or_charges( pos, water );
+        REQUIRE( ground_water.charges == 2 );
+
+        liquid_dest_opt dest;
+        dest.dest_opt = LD_ITEM;
+        dest.item_loc = bottle;
+        REQUIRE( liquid_handler::perform_liquid_transfer( ground_water, &pos, nullptr, -1, nullptr,
+                dest, true ) );
+        REQUIRE( you.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+        REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( you.activity.actor.get() ) != nullptr );
+
+        env.save_and_reload( save_id );
+
+        avatar &reloaded = get_avatar();
+        REQUIRE( reloaded.activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
+        REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( reloaded.activity.actor.get() ) !=
+                 nullptr );
+        reloaded.set_moves( 100 );
+        reloaded.activity.do_turn( reloaded );
+        CHECK( get_map().i_at( reloaded.pos_bub() ).empty() );
+        REQUIRE( reloaded.get_wielded_item() );
+        REQUIRE_FALSE( reloaded.get_wielded_item()->empty() );
+        CHECK( reloaded.get_wielded_item()->only_item().charges == 2 );
+    }
+
+    SECTION( "repair_item_activity_actor_roundtrip" ) {
+        isolated_save_world env( "refactor_save_repair_item" );
+        avatar &you = get_avatar();
+        map &here = get_map();
+        const std::string save_id = "refactor_roundtrip_repair_item";
+        you.set_save_id( save_id );
+        set_time_to_day();
+        calendar::turn += 1_turns;
+
+        const tripoint_bub_ms pos( 60, 60, 0 );
+        here.ter_set( pos, ter_id( "t_floor" ) );
+        you.setpos( here, pos );
+        you.set_skill_level( skill_id( "tailor" ), 10 );
+
+        item &thread = here.add_item_or_charges( pos, item( itype_id( "thread" ), calendar::turn, 400 ) );
+        item &tailor = here.add_item_or_charges( pos, item( itype_id( "tailors_kit" ), calendar::turn ) );
+        item_location tailor_loc( map_cursor( pos ), &tailor );
+        tailor.reload( you, item_location( map_cursor( pos ), &thread ), 400 );
+        REQUIRE( tailor.ammo_remaining() > 0 );
+        item leather( itype_id( "leather" ), calendar::turn, 10 );
+        you.i_add_or_drop( leather, 10 );
+
+        item baseball( itype_id( "test_baseball" ), calendar::turn );
+        baseball.set_damage( 1000 );
+        REQUIRE( you.wield( baseball ) );
+        item_location fix_loc = you.get_wielded_item();
+        REQUIRE( fix_loc );
+
+        repair_item_activity_actor actor( "repair_fabric", repair_repeat::FULL, tailor_loc, fix_loc,
+                                          true );
+        you.assign_activity( actor );
+        REQUIRE( you.activity.id() == activity_id( "ACT_REPAIR_ITEM" ) );
+        REQUIRE( dynamic_cast<const repair_item_activity_actor *>( you.activity.actor.get() ) != nullptr );
+
+        env.save_and_reload( save_id );
+
+        avatar &reloaded = get_avatar();
+        set_time_to_day();
+        calendar::turn += 1_turns;
+        REQUIRE( reloaded.activity.id() == activity_id( "ACT_REPAIR_ITEM" ) );
+        auto *reloaded_actor = dynamic_cast<repair_item_activity_actor *>( reloaded.activity.actor.get() );
+        REQUIRE( reloaded_actor != nullptr );
+        reloaded_actor->set_no_menu( true );
+        for( int iter = 0; iter < 200 && reloaded.activity &&
+             reloaded.activity.id() == activity_id( "ACT_REPAIR_ITEM" ); ++iter ) {
+            reloaded.set_moves( 100 );
+            reloaded.activity.moves_left = 0;
+            reloaded.activity.do_turn( reloaded );
+            calendar::turn += 1_turns;
+        }
+        CHECK_FALSE( reloaded.activity );
+        REQUIRE( reloaded.get_wielded_item() );
+        CHECK( reloaded.get_wielded_item()->damage() < 1000 );
+    }
+
+    SECTION( "travel_activity_actor_roundtrip" ) {
+        isolated_save_world env( "refactor_save_travel" );
+        avatar &you = get_avatar();
+        map &here = get_map();
+        const std::string save_id = "refactor_roundtrip_travel";
+        you.set_save_id( save_id );
+
+        const tripoint_bub_ms pos( 60, 60, 0 );
+        for( int dx = -2; dx <= 24; ++dx ) {
+            for( int dy = -2; dy <= 2; ++dy ) {
+                here.ter_set( pos + tripoint( dx, dy, 0 ), ter_id( "t_floor" ) );
+            }
+        }
+        you.setpos( here, pos );
+        const tripoint_abs_omt start_omt = you.pos_abs_omt();
+        const tripoint_abs_omt next_omt = start_omt + tripoint_rel_omt::east;
+        you.omt_path = { next_omt, start_omt };
+        you.assign_activity( travel_activity_actor() );
+        REQUIRE( you.activity.id() == activity_id( "ACT_TRAVELLING" ) );
+        REQUIRE( dynamic_cast<const travel_activity_actor *>( you.activity.actor.get() ) != nullptr );
+
+        env.save_and_reload( save_id );
+
+        avatar &reloaded = get_avatar();
+        REQUIRE( reloaded.activity.id() == activity_id( "ACT_TRAVELLING" ) );
+        REQUIRE( dynamic_cast<const travel_activity_actor *>( reloaded.activity.actor.get() ) != nullptr );
+        reloaded.activity.do_turn( reloaded );
+        CHECK_FALSE( reloaded.activity );
+        CHECK( reloaded.has_destination() );
+        CHECK( reloaded.get_destination_activity().id() == activity_id( "ACT_TRAVELLING" ) );
+        CHECK( dynamic_cast<const travel_activity_actor *>
+               ( reloaded.peek_destination_activity().actor.get() ) != nullptr );
+        reloaded.clear_destination();
+        reloaded.omt_path.clear();
+    }
+
+    SECTION( "actorless_legacy_travel_deserializes_to_travel_activity_actor" ) {
+        JsonValue legacy_json = json_loader::from_string(
+                                    R"({"type":"ACT_TRAVELLING","actor":null,"moves_total":0,"moves_left":0})" );
+        player_activity restored;
+        restored.deserialize( legacy_json.get_object() );
+        CHECK( restored.id() == activity_id( "ACT_TRAVELLING" ) );
+        CHECK( dynamic_cast<const travel_activity_actor *>( restored.actor.get() ) != nullptr );
+    }
+
+    SECTION( "actorless_legacy_fill_liquid_deserializes_to_fill_liquid_activity_actor" ) {
+        clear_avatar();
+        clear_map_without_vision();
+        avatar &you = get_avatar();
+        map &here = get_map();
+        const tripoint_bub_ms pos( 60, 60, 0 );
+        here.ter_set( pos, ter_id( "t_floor" ) );
+        you.setpos( here, pos );
+        const item_location bottle = you.i_add( item( itype_id( "bottle_plastic" ), calendar::turn ) );
+        REQUIRE( bottle );
+        here.add_item_or_charges( pos, item( itype_id( "water" ), calendar::turn, 2 ) );
+
+        std::ostringstream target_json;
+        {
+            JsonOut out( target_json );
+            out.start_array();
+            out.write( bottle );
+            out.end_array();
+        }
+        std::ostringstream coords_json;
+        {
+            JsonOut out( coords_json );
+            out.start_array();
+            out.write( here.get_abs( pos ) );
+            out.write( tripoint_abs_ms() );
+            out.end_array();
+        }
+        const std::string encoded = string_format(
+                                        R"({"type":"ACT_FILL_LIQUID","actor":null,"values":[%d,0,%d,0],"str_values":[""],"coords":%s,"targets":%s})",
+                                        static_cast<int>( liquid_source_type::MAP_ITEM ),
+                                        static_cast<int>( liquid_target_type::CONTAINER ),
+                                        coords_json.str(), target_json.str() );
+        JsonValue legacy_json = json_loader::from_string( encoded );
+        player_activity restored;
+        restored.deserialize( legacy_json.get_object() );
+        REQUIRE( restored.id() == activity_id( "ACT_FILL_LIQUID" ) );
+        REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( restored.actor.get() ) != nullptr );
+        you.activity = std::move( restored );
+        you.set_moves( 100 );
+        you.activity.do_turn( you );
+        REQUIRE_FALSE( bottle->empty() );
+        CHECK( bottle->only_item().charges == 2 );
+    }
+}

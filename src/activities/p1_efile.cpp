@@ -6,7 +6,6 @@
 #include <string>
 #include <vector>
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -35,7 +34,6 @@
 #include "martialarts.h"
 #include "messages.h"
 #include "mtype.h"
-#include "npc.h"
 #include "npctalk.h"
 #include "omdata.h"
 #include "output.h"

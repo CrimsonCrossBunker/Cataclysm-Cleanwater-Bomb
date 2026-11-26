@@ -10,7 +10,6 @@
 #include <vector>
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "activity_handlers.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "calendar.h"
@@ -40,7 +39,6 @@
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
-#include "npc.h"
 #include "npctalk.h"
 #include "overmap.h"
 #include "overmap_ui.h"
