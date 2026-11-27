@@ -7,10 +7,8 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "cata_scope_helpers.h"
-#include "character.h"
 #include "creature_tracker.h"
 #include "game.h"
-#include "item.h"
 #include "item_consumption.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -18,6 +16,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "map.h"
 #include "line.h"
 #include "mp_gamestate.h"
@@ -27,7 +26,6 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "translations.h"
-#include "uilist.h"
 
 const heal_actor *healing_action( const item_location &source )
 {
@@ -119,24 +117,23 @@ void select_client_healing( Character &healer, const item_location &source,
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     if( !patient ) {
         std::vector<safe_reference<Creature>> candidates{ healer.get_safe_reference() };
-        uilist menu;
-        menu.title = _( "Treat whom?" );
-        menu.addentry( 0, true, -1, _( "Yourself" ) );
+        std::vector<std::string> labels{ _( "Yourself" ) };
         map &here = get_map();
         for( const tripoint_bub_ms &pos : here.points_in_radius( healer.pos_bub(), 1 ) ) {
             Character *other = get_creature_tracker().creature_at<Character>( pos );
             if( other && other != &healer && !other->is_dead_state() ) {
-                menu.addentry( static_cast<int>( candidates.size() ), true, -1, other->disp_name() );
+                labels.push_back( other->disp_name() );
                 candidates.push_back( other->get_safe_reference() );
             }
         }
         if( candidates.size() > 1 ) {
-            menu.query();
-            if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= candidates.size() ||
-                !candidates[menu.ret] ) {
+            const int picked = ccb::legacy_frontends::menus::choose_item_label(
+                                   "item_healing::treat_whom", _( "Treat whom?" ), labels, true );
+            if( picked < 0 || static_cast<size_t>( picked ) >= candidates.size() ||
+                !candidates[picked] ) {
                 return;
             }
-            patient = candidates[menu.ret]->as_character();
+            patient = candidates[picked]->as_character();
         } else {
             patient = &healer;
         }

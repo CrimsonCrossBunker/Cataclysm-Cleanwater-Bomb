@@ -12,14 +12,13 @@
 #include "rng.h"
 #include "veh_interact.h"
 #include "vpart_position.h"
-#include "character.h"
 #include "flag.h"
 #include "game_constants.h"
-#include "item.h"
 #include "item_insert.h"
 #include "item_pocket.h"
 #include "item_uid.h"
 #include "json.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "line.h"
 #include "liquid_transfer.h"
 #include "map.h"
@@ -28,7 +27,6 @@
 #include "safe_reference.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "uilist.h"
 #include "vehicle.h"
 #include "vpart_range.h"
 
@@ -114,7 +112,8 @@ std::optional<unload_selection> query_unload_selection( const item_location &roo
         for( const item_location &target : targets ) {
             labels.push_back( target->tname() );
         }
-        picked = uilist( _( "Unload what?" ), labels );
+        picked = ccb::legacy_frontends::menus::choose_item_label(
+                     "item_unload::select_target", _( "Unload what?" ), labels, true );
         if( picked < 0 || static_cast<size_t>( picked ) >= targets.size() ) {
             return std::nullopt;
         }
@@ -127,7 +126,8 @@ std::optional<unload_selection> query_unload_selection( const item_location &roo
             labels.push_back( source.label );
         }
         labels.emplace_back( _( "All" ) );
-        picked = uilist( _( "Unload which source?" ), labels );
+        picked = ccb::legacy_frontends::menus::choose_item_label(
+                     "item_unload::select_source", _( "Unload which source?" ), labels, true );
         if( picked < 0 || static_cast<size_t>( picked ) > sources.size() ) {
             return std::nullopt;
         }

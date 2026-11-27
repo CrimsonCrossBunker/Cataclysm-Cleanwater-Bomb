@@ -12,7 +12,7 @@
 #include "bodypart.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "crafting.h"
 #include "debug.h"
@@ -204,9 +204,8 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
                 const std::string prompt_msg = string_format(
                                                    _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
                                                    holster->tname() );
-                const std::optional<bool> headless_choice =
-                    ccb::core::try_headless_confirm_yn( "p1_insert_item::wield_to_fit", prompt_msg );
-                if( ( headless_choice ? *headless_choice : query_yn( prompt_msg ) ) &&
+                if( ccb::legacy_frontends::menus::confirm_item_yn(
+                        "p1_insert_item::wield_to_fit", prompt_msg ) &&
                     // wield the container
                     carrier->wield( *holster.get_item() ) ) {
                     holster = carrier->get_wielded_item();
@@ -292,9 +291,8 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         const std::string prompt_msg = string_format(
                                            _( "The parent container does not have enough space to fit more than %i %s.  Would you like to first wield %s to fit more?" ),
                                            max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() );
-        const std::optional<bool> headless_choice =
-            ccb::core::try_headless_confirm_yn( "p1_insert_item::wield_to_fit_charges", prompt_msg );
-        if( ( headless_choice ? *headless_choice : query_yn( prompt_msg ) ) &&
+        if( ccb::legacy_frontends::menus::confirm_item_yn(
+                "p1_insert_item::wield_to_fit_charges", prompt_msg ) &&
             // wield the container
             carrier->wield( *holster.get_item() ) ) {
             holster = carrier->get_wielded_item();

@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -112,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -132,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -493,29 +490,18 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
     //find photo gallery file, add if doesn't exist
     item *edevice_photos = it->get_photo_gallery();
 
-    int choice = UILIST_CANCEL;
-    const std::string cam_title = _( "What to do with camera?" );
     const bool has_photos = edevice_photos != nullptr;
     const std::string view_label = has_photos ? _( "View photos" ) : _( "No photos in memory" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { c_shot, "take_photo", _( "Take a photo" ), true },
-            { c_view, "view_photos", view_label, has_photos },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::camera", cam_title, options, true ) ) {
-            if( *chosen == c_shot || ( *chosen == c_view && has_photos ) ) {
-                choice = *chosen;
-            }
-        }
-    } else {
-        uilist amenu;
-        amenu.text = cam_title;
-        amenu.addentry( c_shot, true, 't', _( "Take a photo" ) );
-        amenu.addentry( c_view, has_photos, 'v', view_label );
-
-        amenu.query();
-        choice = amenu.ret;
+    ccb::legacy_frontends::menus::item_menu_config cam_cfg;
+    cam_cfg.title = _( "What to do with camera?" );
+    cam_cfg.desc = cam_cfg.title;
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> cam_options = {
+        { c_shot, "take_photo", _( "Take a photo" ), true, 't', {}, {}, {} },
+        { c_view, "view_photos", view_label, has_photos, 'v', {}, {}, {} },
+    };
+    int choice = ccb::legacy_frontends::menus::choose_item_menu( "iuse::camera", cam_cfg, cam_options );
+    if( choice != c_shot && !( choice == c_view && has_photos ) ) {
+        choice = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
     }
 
     if( choice < 0 ) {

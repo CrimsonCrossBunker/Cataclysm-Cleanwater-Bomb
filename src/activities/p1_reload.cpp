@@ -15,7 +15,7 @@
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "event.h"
@@ -57,7 +57,6 @@
 #include "shearing.h"
 #include "sounds.h"
 #include "string_formatter.h"
-#include "uilist.h"
 #include "units.h"
 #include "veh_interact.h"
 #include "veh_type.h"
@@ -280,25 +279,17 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         // changed the pockets since then; retain the item safely without a
         // remote operation opening a menu on the host.
         reload_ret = 2;
-    } else if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 1, "wield", wield_label, wield_check },
-            { 2, "drop", drop_label, true },
-        };
-        const std::optional<int> choice = ccb::core::try_headless_choose(
-                                              "p1_reload::overflow", prompt_text, options, true );
-        if( choice && *choice == 1 && wield_check ) {
-            reload_ret = 1;
-        } else {
-            reload_ret = 2;
-        }
     } else {
-        uilist reload_query;
-        reload_query.text = prompt_text;
-        reload_query.addentry( 1, wield_check, 'w', "%s", wield_label );
-        reload_query.addentry( 2, true, 'd', "%s", drop_label );
-        reload_query.query();
-        reload_ret = reload_query.ret;
+        ccb::legacy_frontends::menus::item_menu_config cfg;
+        cfg.title = prompt_text;
+        cfg.desc = prompt_text;
+        const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+            { 1, "wield", wield_label, wield_check, 'w', {}, {} },
+            { 2, "drop", drop_label, true, 'd', {}, {} },
+        };
+        const int chosen = ccb::legacy_frontends::menus::choose_item_menu(
+                               "p1_reload::overflow", cfg, options );
+        reload_ret = ( chosen == 1 && wield_check ) ? 1 : 2;
     }
 
     switch( reload_ret ) {

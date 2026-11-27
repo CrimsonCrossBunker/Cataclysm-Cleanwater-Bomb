@@ -25,7 +25,7 @@
 #include "character_id.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "creature_tracker.h"
@@ -94,9 +94,8 @@ static void debug_drop_list( const std::vector<drop_or_stash_item_info> &items )
         }
         res += string_format( "Drop %d %s\n", it.count(), loc->display_name( it.count() ) );
     }
-    if( !ccb::core::try_headless_notify_popup( "p1_drop_stash_farm::debug_drop_list", res ) ) {
-        popup( res, PF_GET_KEY );
-    }
+    ccb::legacy_frontends::menus::notify_item_popup(
+        "p1_drop_stash_farm::debug_drop_list", res, true );
 }
 
 static bool is_bulk_unload( const item_location &lhs, const item_location &rhs )

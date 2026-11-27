@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -110,7 +110,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -130,7 +129,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -502,9 +500,8 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
     inv_s.set_hint( _( "To clean x items, type a number before selecting." ) );
     if( inv_s.empty() ) {
         const std::string msg = _( "You have nothing to clean." );
-        if( !ccb::core::try_headless_notify_popup( "iuse::clean_nothing", msg ) ) {
-            popup( msg, PF_GET_KEY );
-        } else {
+        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                "iuse::clean_nothing", msg, true ) ) {
             p->add_msg_if_player( m_info, msg );
         }
         return std::nullopt;

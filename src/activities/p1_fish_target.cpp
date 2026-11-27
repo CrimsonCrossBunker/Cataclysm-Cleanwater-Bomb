@@ -16,7 +16,7 @@
 #include "charcoal_kiln.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "event.h"
@@ -26,8 +26,6 @@
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
-#include "input_popup.h"
-#include "inventory_ui.h"
 #include "item_location.h"
 #include "itype.h"
 #include "iuse.h"
@@ -275,25 +273,13 @@ bool target_practice_activity_actor::check_character_and_gun( Character &who )
 
 bool target_practice_activity_actor::get_round_qty()
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<double> choice = ccb::core::try_headless_number_input(
-                "p1_fish_target::round_qty", _( "How many rounds to fire?" ), 0.0 );
-        if( !choice ) {
-            return false;
-        }
-        rounds_planned = std::min( static_cast<int>( *choice ), 500 );
-        return true;
-    }
-
-    number_input_popup<int> popup( 45, 0, _( "How many rounds to fire?" ) );
-    popup.set_description( _( "Enter the number of rounds (500 max):" ) );
-
-    rounds_planned = std::min( popup.query(), 500 );
-
-    if( popup.cancelled() ) {
+    const std::optional<int> choice = ccb::legacy_frontends::menus::prompt_item_int(
+            "p1_fish_target::round_qty", _( "How many rounds to fire?" ), 45, 0,
+            _( "Enter the number of rounds (500 max):" ) );
+    if( !choice ) {
         return false;
     }
-
+    rounds_planned = std::min( *choice, 500 );
     return true;
 }
 

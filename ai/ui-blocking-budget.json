@@ -26,28 +26,28 @@
       "min_headless_guards": 0
     },
     "src/activities/p1_consume_sleep_unload.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p1_craft.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p1_drop_stash_farm.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p1_ebook_atm.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p1_efile.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/activities/p1_fish_target.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p1_gates_tiles_safe.cpp": {
       "max_legacy_calls": 0,
@@ -58,8 +58,8 @@
       "min_headless_guards": 0
     },
     "src/activities/p1_insert_item.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p1_locks_cutting.cpp": {
       "max_legacy_calls": 0,
@@ -74,8 +74,8 @@
       "min_headless_guards": 0
     },
     "src/activities/p1_reload.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p1_robot_furn.cpp": {
       "max_legacy_calls": 0,
@@ -86,16 +86,16 @@
       "min_headless_guards": 0
     },
     "src/activities/p1_workout.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 8
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p1_zone_multi.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/activities/p2_butcher_pulp.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p2_construction_mine.cpp": {
       "max_legacy_calls": 0,
@@ -106,12 +106,12 @@
       "min_headless_guards": 0
     },
     "src/activities/p2_equipment_mods.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p2_farming_forage.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/activities/p2_fire_heat.cpp": {
       "max_legacy_calls": 0,
@@ -1178,140 +1178,140 @@
       "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_deploy.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_effects.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_equipment.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_firestarter.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_heal.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_link_cables.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_link_up.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_misc.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 4
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_mods.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_repair.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_salvage.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_sew.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_transform.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_actor_traps.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_animals_fishing.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_books_binders.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 7
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_camera.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_camera_scene.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_drugs.cpp": {
-      "max_legacy_calls": 6,
-      "min_headless_guards": 7
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_efile.cpp": {
-      "max_legacy_calls": 7,
-      "min_headless_guards": 11
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_explosives.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_gear.cpp": {
-      "max_legacy_calls": 6,
-      "min_headless_guards": 7
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_heating.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 4
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_helpers.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_leisure.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 6
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_medical.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_multicooker.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_radio_devices.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_radio_remote.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 4
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_robots_capture.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 6
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_sensors_power.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_tools_craft.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_tools_dig.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/iuse/iuse_washing.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/map/map_bash_execute.cpp": {
       "max_legacy_calls": 0,
@@ -1366,8 +1366,8 @@
       "min_headless_guards": 0
     },
     "src/domains/map/map_items_consume.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/map/map_items_process.cpp": {
       "max_legacy_calls": 0,
@@ -2018,12 +2018,12 @@
       "min_headless_guards": 25
     },
     "src/iuse.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 8
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/iuse_actor.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 10
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/magic.cpp": {
       "max_legacy_calls": 8,
@@ -2070,12 +2070,12 @@
       "min_headless_guards": 21
     },
     "src/pickup.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 4
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/player_activity.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/ranged.cpp": {
       "max_legacy_calls": 0,

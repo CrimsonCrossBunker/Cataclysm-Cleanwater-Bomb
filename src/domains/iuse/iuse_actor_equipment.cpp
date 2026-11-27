@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -609,21 +606,9 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
 
     item *internal_item = nullptr;
     if( opts.size() > 1 ) {
-        int ret = UILIST_CANCEL;
         const std::string title = string_format( _( "Use %s" ), it.tname() );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( opts.size() );
-            for( size_t i = 0; i < opts.size(); ++i ) {
-                options.push_back( { static_cast<int>( i ), std::to_string( i ), opts[i], true } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iuse_actor::holster", title, options, true ) ) {
-                ret = *chosen;
-            }
-        } else {
-            ret = uilist( title, opts );
-        }
+        int ret = ccb::legacy_frontends::menus::choose_item_label(
+                      "iuse_actor::holster", title, opts, true );
         if( ret < 0 || static_cast<size_t>( ret ) >= opts.size() ) {
             pos = -2;
         } else {

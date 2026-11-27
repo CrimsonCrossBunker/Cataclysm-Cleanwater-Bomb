@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -112,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -132,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -177,19 +174,12 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
     const std::vector<std::string> geiger_opts = {
         _( "Scan yourself or other person" ), _( "Scan the ground" ), _( "Turn continuous scan on" )
     };
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "scan_person", geiger_opts[0], true },
-            { 1, "scan_ground", geiger_opts[1], true },
-            { 2, "continuous", geiger_opts[2], true },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::geiger", title, options, true ) ) {
-            ch = *chosen;
-        }
-    } else {
-        ch = uilist( title, geiger_opts );
-    }
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+        { 0, "scan_person", geiger_opts[0], true, -1, {}, {}, {} },
+        { 1, "scan_ground", geiger_opts[1], true, -1, {}, {}, {} },
+        { 2, "continuous", geiger_opts[2], true, -1, {}, {}, {} },
+    };
+    ch = ccb::legacy_frontends::menus::choose_item_menu( "iuse::geiger", title, options, true );
     creature_tracker &creatures = get_creature_tracker();
     switch( ch ) {
         case 0: {
@@ -549,9 +539,7 @@ std::optional<int> iuse::calories_intake_tracker( Character *p, item *it, const 
                                    p->as_avatar()->get_daily_ingested_kcal( false ),
                                    p->as_avatar()->get_daily_ingested_kcal( true ) ) );
         p->add_msg_if_player( m_neutral, msg );
-        if( !ccb::core::try_headless_notify_popup( "iuse::calorie_check", msg ) ) {
-            popup( msg );
-        }
+        ccb::legacy_frontends::menus::notify_item_popup( "iuse::calorie_check", msg );
     }
     return 1;
 }

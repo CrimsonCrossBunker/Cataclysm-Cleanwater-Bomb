@@ -50,7 +50,6 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -80,9 +79,7 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item.h"
 #include "item_contents.h"
 #include "item_location.h"
@@ -92,6 +89,7 @@
 #include "itype.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "line.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
@@ -119,7 +117,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -140,7 +137,6 @@
 #include "try_parse_integer.h"
 #include "type_id.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -364,9 +360,8 @@ class exosuit_interact
                 //~ Modular exoskeletons require pocket restrictions to insert modules. %s = pocket name.
                 const std::string msg = string_format( _( "%s doesn't define any restrictions for modules!" ),
                                                        get_pocket_name( pkt ) );
-                if( !ccb::core::try_headless_notify_popup( "iuse::exosuit_no_restrictions", msg ) ) {
-                    popup( msg );
-                } else {
+                if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                        "iuse::exosuit_no_restrictions", msg ) ) {
                     add_msg( m_info, msg );
                 }
                 return 0;
@@ -390,32 +385,20 @@ class exosuit_interact
                                              mod_it->active ? _( "Deactivate the %s" ) : _( "Activate the %s" ), mod_name );
                 const std::string opt3 = string_format( _( "Reload the %s" ), mod_name );
                 const std::string opt4 = string_format( _( "Unload the %s" ), mod_name );
-                int ret = UILIST_CANCEL;
-                if( ccb::core::has_active_ui_prompt_hook() ) {
-                    const std::vector<ccb::core::ui_prompt_option> options = {
-                        { 0, "unload_all", opt0, true },
-                        { 1, "replace", opt1, true },
-                        { 2, "toggle_activate", opt2, can_activate },
-                        { 3, "reload", opt3, can_reload_mod },
-                        { 4, "unload_mod", opt4, can_unload_mod },
-                    };
-                    if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                            "iuse::exosuit_existing_mod", menu_title, options, true ) ) {
-                        if( *chosen >= 0 && *chosen < static_cast<int>( options.size() ) &&
-                            options[*chosen].enabled ) {
-                            ret = *chosen;
-                        }
-                    }
-                } else {
-                    uilist amenu;
-                    amenu.text = menu_title;
-                    amenu.addentry( -1, true, MENU_AUTOASSIGN, opt0 );
-                    amenu.addentry( -1, true, MENU_AUTOASSIGN, opt1 );
-                    amenu.addentry( -1, can_activate, MENU_AUTOASSIGN, opt2 );
-                    amenu.addentry( -1, can_reload_mod, MENU_AUTOASSIGN, opt3 );
-                    amenu.addentry( -1, can_unload_mod, MENU_AUTOASSIGN, opt4 );
-                    amenu.query();
-                    ret = amenu.ret;
+                ccb::legacy_frontends::menus::item_menu_config cfg;
+                cfg.title = menu_title;
+                cfg.desc = menu_title;
+                const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+                    { 0, "unload_all", opt0, true, -1, {}, {}, {} },
+                    { 1, "replace", opt1, true, -1, {}, {}, {} },
+                    { 2, "toggle_activate", opt2, can_activate, -1, {}, {}, {} },
+                    { 3, "reload", opt3, can_reload_mod, -1, {}, {}, {} },
+                    { 4, "unload_mod", opt4, can_unload_mod, -1, {}, {}, {} },
+                };
+                int ret = ccb::legacy_frontends::menus::choose_item_menu(
+                              "iuse::exosuit_existing_mod", cfg, options );
+                if( ret >= 0 && ( ret >= static_cast<int>( options.size() ) || !options[ret].enabled ) ) {
+                    ret = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
                 }
                 item_location loc_it;
                 item_location held = c.get_wielded_item();
@@ -476,9 +459,8 @@ class exosuit_interact
             if( candidates.empty() ) {
                 //~ The player has nothing that fits in the modular exoskeleton's pocket
                 const std::string msg = _( "You don't have anything compatible with this module!" );
-                if( !ccb::core::try_headless_notify_popup( "iuse::exosuit_no_compatible_modules", msg ) ) {
-                    popup( msg );
-                } else {
+                if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                        "iuse::exosuit_no_compatible_modules", msg ) ) {
                     add_msg( m_info, msg );
                 }
                 return 0;
@@ -487,25 +469,13 @@ class exosuit_interact
             //~ Prompt the player to select an item to attach to the modular exoskeleton's pocket (%s)
             const std::string attach_title = string_format( _( "Which module to attach to the %s?" ),
                 get_pocket_name( pkt ) );
-            int ret = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( candidates.size() );
-                for( size_t i = 0; i < candidates.size(); ++i ) {
-                    options.push_back( { static_cast<int>( i ), std::to_string( i ), candidates[i]->tname(), true } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "iuse::exosuit_attach_module", attach_title, options, true ) ) {
-                    ret = *chosen;
-                }
-            } else {
-                uilist imenu( attach_title, {} );
-                for( const item_location &i : candidates ) {
-                    imenu.addentry( -1, true, MENU_AUTOASSIGN, i->tname() );
-                }
-                imenu.query();
-                ret = imenu.ret;
+            std::vector<std::string> candidate_labels;
+            candidate_labels.reserve( candidates.size() );
+            for( const item_location &i : candidates ) {
+                candidate_labels.push_back( i->tname() );
             }
+            const int ret = ccb::legacy_frontends::menus::choose_item_label(
+                                "iuse::exosuit_attach_module", attach_title, candidate_labels, true );
             if( ret < 0 || static_cast<size_t>( ret ) >= candidates.size() ) {
                 // Cancelled
                 return 0;
@@ -570,25 +540,13 @@ std::optional<int> iuse::handle_ground_graffiti( Character &p, item *it, const s
 {
     const std::string default_text = here->has_graffiti_at( where ) ? here->graffiti_at(
                                          where ) : std::string();
-    std::string message;
-    bool cancelled = false;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
-                "iuse::graffiti", prefix, default_text ) ) {
-            message = *input;
-        } else {
-            cancelled = true;
-        }
-    } else {
-        string_input_popup_imgui popup( 50, default_text );
-        popup.set_description( prefix + " " + _( "(To delete, clear the text and confirm)" ) );
-        popup.set_identifier( "graffiti" );
-        message = popup.query();
-        cancelled = popup.cancelled();
-    }
-    if( cancelled ) {
+    const std::optional<std::string> input = ccb::legacy_frontends::menus::prompt_item_text_imgui(
+                "iuse::graffiti", 50, default_text, {},
+                prefix + " " + _( "(To delete, clear the text and confirm)" ), "graffiti" );
+    if( !input ) {
         return std::nullopt;
     }
+    const std::string &message = *input;
 
     bool grave = here->ter( where ) == ter_t_grave_new;
     int move_cost;

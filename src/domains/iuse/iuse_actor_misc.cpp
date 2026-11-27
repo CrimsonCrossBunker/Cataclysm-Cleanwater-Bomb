@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -172,27 +169,13 @@ std::optional<RGBColor> paint_vehicle_select_color()
         return localized_compare( a.second, b.second );
     } );
 
-    int ret = UILIST_CANCEL;
-    const std::string title = _( "Choose paint color" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( colors.size() );
-        for( size_t i = 0; i < colors.size(); ++i ) {
-            options.push_back( { static_cast<int>( i ), std::to_string( i ), colors[i].second, true } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse_actor::paint_vehicle_color", title, options, true ) ) {
-            ret = *chosen;
-        }
-    } else {
-        uilist menu;
-        menu.title = title;
-        for( size_t i = 0; i < colors.size(); ++i ) {
-            menu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, colors[i].second );
-        }
-        menu.query();
-        ret = menu.ret;
+    std::vector<std::string> labels;
+    labels.reserve( colors.size() );
+    for( const auto &entry : colors ) {
+        labels.push_back( entry.second );
     }
+    const int ret = ccb::legacy_frontends::menus::choose_item_label(
+                        "iuse_actor::paint_vehicle_color", _( "Choose paint color" ), labels, true );
     if( ret < 0 || ret >= static_cast<int>( colors.size() ) ) {
         return std::nullopt;
     }
@@ -234,25 +217,14 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     const RGBColor color = chosen.value();
 
     // Two-corner rectangular area selection (mirrors debug_menu.cpp kill_area()).
-    std::optional<static_popup> corner_popup;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        add_msg( m_info, "%s", _( "Select first corner." ) );
-    } else {
-        corner_popup.emplace();
-        corner_popup->on_top( true );
-        corner_popup->message( "%s", _( "Select first corner." ) );
-    }
+    ccb::legacy_frontends::menus::scoped_item_banner corner_banner( _( "Select first corner." ) );
 
     tripoint_bub_ms center = pos;
     const look_around_result first = g->look_around( false, center, center, false, true, false );
     if( !first.position ) {
         return std::nullopt;
     }
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        add_msg( m_info, "%s", _( "Select second corner." ) );
-    } else if( corner_popup ) {
-        corner_popup->message( "%s", _( "Select second corner." ) );
-    }
+    corner_banner.set_message( _( "Select second corner." ) );
     const look_around_result second = g->look_around( false, center, first.position.value(), true, true,
         false );
     if( !second.position ) {

@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -312,9 +309,8 @@ std::optional<int> weigh_self_actor::use( Character *p, item &, map *,
     if( weight > convert_weight( max_weight ) ) {
         const std::string msg = string_format( _( "ERROR: Max weight of %.0f %s exceeded" ),
                                                convert_weight( max_weight ), weight_units() );
-        if( !ccb::core::try_headless_notify_popup( "iuse_actor::weigh_self_overweight", msg ) ) {
-            popup( msg );
-        } else {
+        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                "iuse_actor::weigh_self_overweight", msg ) ) {
             add_msg( m_info, msg );
         }
     } else {
@@ -322,9 +318,8 @@ std::optional<int> weigh_self_actor::use( Character *p, item &, map *,
         p->set_value( "last_weighting_time", to_turn<int>( calendar::turn ) );
 
         const std::string msg = string_format( "%.0f %s", weight, weight_units() );
-        if( !ccb::core::try_headless_notify_popup( "iuse_actor::weigh_self_result", msg ) ) {
-            popup( msg );
-        } else {
+        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                "iuse_actor::weigh_self_result", msg ) ) {
             add_msg( m_info, msg );
         }
     }

@@ -7,7 +7,7 @@
 
 #include "character_action_guard.h"
 #include "character_id.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "debug.h"
@@ -30,7 +30,6 @@
 #include "rng.h"
 #include "translations.h"
 #include "trap.h"
-#include "uilist.h"
 #include "farming.h"
 #include "submap.h"
 
@@ -356,18 +355,16 @@ std::optional<itype_id> multi_farm_activity_actor::query_fertilizer( Character &
     // Choose fertilizer from list
     int f_index = 0;
     if( f_types.size() > 1 ) {
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( f_names.size() );
-            for( std::size_t i = 0; i < f_names.size(); ++i ) {
-                options.push_back( { static_cast<int>( i ), f_types[i].str(), f_names[i], true } );
-            }
-            f_index = ccb::core::try_headless_choose(
-                          "p2_farming_forage::choose_fertilizer",
-                          _( "Use which fertilizer?" ), options, true ).value_or( -1 );
-        } else {
-            f_index = uilist( _( "Use which fertilizer?" ), f_names );
+        std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+        options.reserve( f_names.size() );
+        for( std::size_t i = 0; i < f_names.size(); ++i ) {
+            options.push_back( {
+                static_cast<int>( i ), f_types[i].str(), f_names[i], true, -1, {}, {}
+            } );
         }
+        f_index = ccb::legacy_frontends::menus::choose_item_menu(
+                      "p2_farming_forage::choose_fertilizer",
+                      _( "Use which fertilizer?" ), options, true );
     }
     if( f_index < 0 || static_cast<std::size_t>( f_index ) >= f_types.size() ) {
         return std::nullopt;

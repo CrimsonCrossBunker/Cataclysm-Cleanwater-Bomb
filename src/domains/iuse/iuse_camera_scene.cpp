@@ -77,7 +77,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -111,7 +110,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -131,7 +129,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"

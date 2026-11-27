@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -93,7 +92,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -107,7 +105,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"

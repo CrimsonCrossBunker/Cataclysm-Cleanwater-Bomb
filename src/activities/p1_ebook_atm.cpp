@@ -6,7 +6,7 @@
 #include "bionics.h"
 #include "calendar.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "event.h"
@@ -239,9 +239,8 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
             &item::is_cash_card );
         if( cash_cards.empty() ) {
             const std::string msg = _( "You do not have a cash card." );
-            if( !ccb::core::try_headless_notify_popup( "p1_ebook_atm::no_cash_card", msg ) ) {
-                popup( msg );
-            } else {
+            if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                    "p1_ebook_atm::no_cash_card", msg ) ) {
                 who.add_msg_if_player( m_info, msg );
             }
             act.set_to_null();
@@ -272,9 +271,8 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         if( value > destination_cash_card->ammo_capacity( ammo_money ) -
             destination_cash_card->ammo_remaining() ) {
             const std::string msg = _( "Destination card is full." );
-            if( !ccb::core::try_headless_notify_popup( "p1_ebook_atm::card_full", msg ) ) {
-                popup( msg );
-            } else {
+            if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                    "p1_ebook_atm::card_full", msg ) ) {
                 who.add_msg_if_player( m_info, msg );
             }
             act.set_to_null();

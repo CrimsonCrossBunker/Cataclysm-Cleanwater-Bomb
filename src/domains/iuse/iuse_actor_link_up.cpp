@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -219,10 +216,10 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     vehicle *t_veh = it.has_link_data() ? it.link().t_veh.get() : nullptr;
 
     std::string prompt_text;
-    std::vector<ccb::core::ui_prompt_option> prompt_options;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> prompt_options;
     const auto add_link_option = [&prompt_options]( int retval, bool enabled,
     const std::string & label ) {
-        prompt_options.push_back( { retval, std::to_string( retval ), label, enabled } );
+        prompt_options.push_back( { retval, std::to_string( retval ), label, enabled, -1, {}, {}, {} } );
     };
 
     if( !is_cable_item || it.has_no_links() ) {
@@ -370,26 +367,20 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     if( targets.size() == 1 ) {
         return prompt_options.front().retval;
     }
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              "iuse_actor::link_up_action", prompt_text, prompt_options, true );
-        if( !chosen || *chosen < 0 ) {
-            return -1;
-        }
-        for( const ccb::core::ui_prompt_option &opt : prompt_options ) {
-            if( opt.enabled && opt.retval == *chosen ) {
-                return *chosen;
-            }
-        }
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.title = prompt_text;
+    cfg.desc = prompt_text;
+    const int chosen = ccb::legacy_frontends::menus::choose_item_menu(
+                           "iuse_actor::link_up_action", cfg, prompt_options );
+    if( chosen < 0 ) {
         return -1;
     }
-    uilist link_menu;
-    link_menu.text = prompt_text;
-    for( const ccb::core::ui_prompt_option &opt : prompt_options ) {
-        link_menu.addentry( opt.retval, opt.enabled, -1, opt.label );
+    for( const ccb::legacy_frontends::menus::item_menu_option &opt : prompt_options ) {
+        if( opt.enabled && opt.retval == chosen ) {
+            return chosen;
+        }
     }
-    link_menu.query();
-    return link_menu.ret;
+    return -1;
 }
 
 std::optional<int> link_up_actor::use( Character *p, item &it, map *here,

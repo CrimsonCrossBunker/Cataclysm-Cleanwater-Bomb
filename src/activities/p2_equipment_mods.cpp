@@ -8,7 +8,7 @@
 
 #include "avatar_action.h"
 #include "character_action_guard.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "enums.h"
@@ -26,7 +26,6 @@
 #include "rng.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
-#include "uilist.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const activity_id ACT_WEAR( "ACT_WEAR" );
@@ -169,24 +168,13 @@ void haircut_activity_actor::finish( player_activity &act, Character &who )
     who.add_msg_if_player( _( "You give your hair a trim." ) );
     who.add_morale( morale_haircut, 3, 3, 480_minutes, 3_minutes );
     if( who.is_avatar() ) {
-        int choice = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 0, "hair", _( "Change hairstyle" ), true },
-                { 1, "facial_hair", _( "Change facial hairstyle" ), true },
-            };
-            choice = ccb::core::try_headless_choose(
-                         "p2_equipment_mods::haircut_finish",
-                         _( "Change what?" ), options, true ).value_or( UILIST_CANCEL );
-        } else {
-            uilist amenu;
-            amenu.title = _( "Change what?" );
-            amenu.addentry( 0, true, MENU_AUTOASSIGN, _( "Change hairstyle" ) );
-            amenu.addentry( 1, true, MENU_AUTOASSIGN, _( "Change facial hairstyle" ) );
-
-            amenu.query();
-            choice = amenu.ret;
-        }
+        const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+            { 0, "hair", _( "Change hairstyle" ), true, -1, {}, {} },
+            { 1, "facial_hair", _( "Change facial hairstyle" ), true, -1, {}, {} },
+        };
+        const int choice = ccb::legacy_frontends::menus::choose_item_menu(
+                               "p2_equipment_mods::haircut_finish",
+                               _( "Change what?" ), options, true );
         if( choice == 0 ) {
             who.customize_appearance( customize_appearance_choice::HAIR );
         } else if( choice == 1 ) {

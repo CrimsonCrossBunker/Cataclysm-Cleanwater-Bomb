@@ -4,10 +4,8 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
-#include <imgui/imgui.h>
 #include <iuse.h>
 #include <ret_val.h>
 #include <translation.h>
@@ -31,7 +29,6 @@
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
-#include "cata_imgui.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "charcoal_kiln.h"
@@ -42,7 +39,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -64,7 +60,6 @@
 #include "generic_factory.h"
 #include "hsv_color.h"
 #include "iexamine.h"
-#include "input_popup.h"
 #include "item.h"
 #include "item_healing.h"
 #include "item_components.h"
@@ -73,6 +68,7 @@
 #include "item_pocket.h"
 #include "item_transformation.h"
 #include "itype.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "localized_comparator.h"
 #include "magic.h"
 #include "magic_enchantment.h"
@@ -100,7 +96,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -114,7 +109,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -194,25 +188,13 @@ bool inscribe_actor::item_inscription( item &tool, item &cut ) const
         INSCRIPTION_NOTE,
     };
 
-    int inscription_ret = UILIST_CANCEL;
     const std::string meaning_title = string_format( _( "%s meaning?" ), verb );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { INSCRIPTION_LABEL, "label", _( "It's a label" ), true },
-            { INSCRIPTION_NOTE, "note", _( "It's a note" ), true },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse_actor::inscribe_meaning", meaning_title, options, true ) ) {
-            inscription_ret = *chosen;
-        }
-    } else {
-        uilist menu;
-        menu.text = meaning_title;
-        menu.addentry( INSCRIPTION_LABEL, true, -1, _( "It's a label" ) );
-        menu.addentry( INSCRIPTION_NOTE, true, -1, _( "It's a note" ) );
-        menu.query();
-        inscription_ret = menu.ret;
-    }
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> meaning_options = {
+        { INSCRIPTION_LABEL, "label", _( "It's a label" ), true },
+        { INSCRIPTION_NOTE, "note", _( "It's a note" ), true },
+    };
+    const int inscription_ret = ccb::legacy_frontends::menus::choose_item_menu(
+                                    "iuse_actor::inscribe_meaning", meaning_title, meaning_options, true );
 
     std::string carving;
     std::string carving_tool;
@@ -237,26 +219,13 @@ bool inscribe_actor::item_inscription( item &tool, item &cut ) const
 
     const std::string default_text = hasnote ? cut.get_var( carving ) : std::string();
     const std::string prompt_label = string_format( _( "%s what?" ), verb );
-    std::string message;
-    bool cancelled = false;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
-                "iuse_actor::inscribe_item", prompt_label, default_text ) ) {
-            message = *input;
-        } else {
-            cancelled = true;
-        }
-    } else {
-        string_input_popup_imgui popup( 50, default_text );
-        popup.set_label( prompt_label );
-        popup.set_description( messageprefix );
-        popup.set_identifier( "inscribe_item" );
-        message = popup.query();
-        cancelled = popup.cancelled();
-    }
-    if( cancelled ) {
+    const std::optional<std::string> input = ccb::legacy_frontends::menus::prompt_item_text_imgui(
+                "iuse_actor::inscribe_item", 50, default_text, prompt_label,
+                messageprefix, "inscribe_item" );
+    if( !input.has_value() ) {
         return false;
     }
+    const std::string &message = *input;
     if( message.empty() ) {
         cut.erase_var( carving );
         cut.erase_var( carving_tool );
@@ -286,25 +255,12 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     int choice = INT_MAX;
     if( on_terrain && on_items ) {
         const std::string target_title = string_format( _( "%s on what?" ), verb );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 0, "terrain", _( "The terrain" ), true },
-                { 1, "item", _( "An item" ), true },
-            };
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iuse_actor::inscribe_target", target_title, options, true ) ) {
-                choice = *chosen;
-            } else {
-                choice = UILIST_CANCEL;
-            }
-        } else {
-            uilist imenu;
-            imenu.text = target_title;
-            imenu.addentry( 0, true, MENU_AUTOASSIGN, _( "The terrain" ) );
-            imenu.addentry( 1, true, MENU_AUTOASSIGN, _( "An item" ) );
-            imenu.query();
-            choice = imenu.ret;
-        }
+        const std::vector<ccb::legacy_frontends::menus::item_menu_option> target_options = {
+            { 0, "terrain", _( "The terrain" ), true },
+            { 1, "item", _( "An item" ), true },
+        };
+        choice = ccb::legacy_frontends::menus::choose_item_menu(
+                     "iuse_actor::inscribe_target", target_title, target_options, true );
     } else if( on_terrain ) {
         choice = 0;
     } else {
@@ -413,33 +369,36 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         p->add_msg_if_player( m_bad, _( "What's the point of studying?  (Your morale is too low!)" ) );
         return std::nullopt;
     }
-    std::vector<uilist_entry> uilist_initializer;
-    spellbook_callback sp_cb;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> spell_options;
+    spell_options.reserve( spells.size() );
     bool know_it_all = true;
-    for( const std::string &sp_id_str : spells ) {
+    for( size_t i = 0; i < spells.size(); ++i ) {
+        const std::string &sp_id_str = spells[i];
         const spell_id sp_id( sp_id_str );
-        sp_cb.add_spell( sp_id );
-        uilist_entry entry( sp_id.obj().name.translated() );
+        ccb::legacy_frontends::menus::item_menu_option opt;
+        opt.retval = static_cast<int>( i );
+        opt.id = sp_id_str;
+        opt.label = sp_id.obj().name.translated();
         if( p->magic->knows_spell( sp_id ) ) {
             const spell sp = p->magic->get_spell( sp_id );
-            entry.ctxt = string_format( _( "Level %u" ), sp.get_level() );
+            opt.ctxt = string_format( _( "Level %u" ), sp.get_level() );
             if( sp.is_max_level( *p ) || ( sp.max_book_level().has_value() &&
                                            sp.get_level() >= sp.max_book_level() ) ) {
-                entry.ctxt += _( " (Max)" );
-                entry.enabled = false;
+                opt.ctxt += _( " (Max)" );
+                opt.enabled = false;
             } else {
                 know_it_all = false;
             }
         } else {
             if( p->magic->can_learn_spell( *p, sp_id ) ) {
-                entry.ctxt = _( "Study to Learn" );
+                opt.ctxt = _( "Study to Learn" );
                 know_it_all = false;
             } else {
-                entry.ctxt = _( "Can't learn!" );
-                entry.enabled = false;
+                opt.ctxt = _( "Can't learn!" );
+                opt.enabled = false;
             }
         }
-        uilist_initializer.emplace_back( entry );
+        spell_options.emplace_back( std::move( opt ) );
     }
 
     if( know_it_all ) {
@@ -447,34 +406,10 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         return std::nullopt;
     }
 
-    int action = UILIST_CANCEL;
-    const std::string study_title = _( "Study a spell:" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( uilist_initializer.size() );
-        for( size_t i = 0; i < uilist_initializer.size(); ++i ) {
-            options.push_back( {
-                static_cast<int>( i ),
-                spells[i],
-                uilist_initializer[i].txt,
-                uilist_initializer[i].enabled
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse_actor::learn_spell", study_title, options, true ) ) {
-            action = *chosen;
-        }
-    } else {
-        uilist spellbook_uilist;
-        spellbook_uilist.entries = uilist_initializer;
-        spellbook_uilist.desired_bounds = { -1.0, -1.0, 80 * ImGui::CalcTextSize( "X" ).x, 24 * ImGui::GetTextLineHeightWithSpacing() };
-        spellbook_uilist.callback = &sp_cb;
-        spellbook_uilist.title = study_title;
-        spellbook_uilist.query();
-        action = spellbook_uilist.ret;
-    }
+    const int action = ccb::legacy_frontends::menus::choose_spellbook_spell(
+                           "iuse_actor::learn_spell", _( "Study a spell:" ), spells, spell_options );
     if( action < 0 || static_cast<size_t>( action ) >= spells.size() ||
-        !uilist_initializer[action].enabled ) {
+        !spell_options[action].enabled ) {
         return std::nullopt;
     }
     const spell_id selected_spell( spells[action] );
@@ -490,21 +425,9 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
             to_string( ui_times[4] ),
             _( "Until you gain a spell level" )
         };
-        int ui_index = UILIST_CANCEL;
-        const std::string duration_title = _( "Spend how long studying?" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( ui_entries.size() );
-            for( size_t i = 0; i < ui_entries.size(); ++i ) {
-                options.push_back( { static_cast<int>( i ), std::to_string( i ), ui_entries[i], true } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iuse_actor::learn_spell_duration", duration_title, options, true ) ) {
-                ui_index = *chosen;
-            }
-        } else {
-            ui_index = uilist( duration_title, ui_entries );
-        }
+        const int ui_index = ccb::legacy_frontends::menus::choose_item_label(
+                                 "iuse_actor::learn_spell_duration", _( "Spend how long studying?" ),
+                                 ui_entries, true );
         if( ui_index < 0 || static_cast<size_t>( ui_index ) >= ui_entries.size() ) {
             return std::nullopt;
         }

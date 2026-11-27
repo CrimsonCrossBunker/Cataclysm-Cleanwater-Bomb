@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -283,12 +280,8 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     bool bury = false;
     if( could_bury && has_shovel && is_diggable ) {
         const std::string bury_msg = bury_question.translated();
-        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "iuse_actor::place_trap_bury", bury_msg ) ) {
-            bury = *ans;
-        } else {
-            bury = query_yn( "%s", bury_msg );
-        }
+        bury = ccb::legacy_frontends::menus::confirm_item_yn(
+                   "iuse_actor::place_trap_bury", bury_msg );
     }
     const place_trap_actor::data &data = bury ? buried_data : unburied_data;
 

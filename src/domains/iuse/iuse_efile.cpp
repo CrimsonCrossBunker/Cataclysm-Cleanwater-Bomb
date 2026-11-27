@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -112,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -132,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -223,9 +220,8 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
                 a->use( current_efile );
             } else {
                 const std::string msg = _( "This device has no files!" );
-                if( !ccb::core::try_headless_notify_popup( "iuse::manage_efiles_empty", msg ) ) {
-                    popup( msg );
-                } else {
+                if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                        "iuse::manage_efiles_empty", msg ) ) {
                     add_msg( m_info, msg );
                 }
             }
@@ -283,31 +279,27 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         menu_opts.push_back( { efd_wipe, true, 'W', _( "Wipe files from devices" ) } );
     }
 
-    int choice = UILIST_CANCEL;
-    const std::string menu_title = _( "Select operation:" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( menu_opts.size() );
-        for( const efile_menu_opt &opt : menu_opts ) {
-            options.push_back( { opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled } );
+    ccb::legacy_frontends::menus::item_menu_config efile_cfg;
+    efile_cfg.title = _( "Select operation:" );
+    efile_cfg.desc = efile_cfg.title;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> efile_options;
+    efile_options.reserve( menu_opts.size() );
+    for( const efile_menu_opt &opt : menu_opts ) {
+        efile_options.push_back( {
+            opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled, opt.hotkey, {}, {}, {}
+        } );
+    }
+    int choice = ccb::legacy_frontends::menus::choose_item_menu(
+                     "iuse::manage_efiles", efile_cfg, efile_options );
+    bool valid_efile_choice = false;
+    for( const efile_menu_opt &opt : menu_opts ) {
+        if( opt.enabled && opt.retval == choice ) {
+            valid_efile_choice = true;
+            break;
         }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::manage_efiles", menu_title, options, true ) ) {
-            for( const efile_menu_opt &opt : menu_opts ) {
-                if( opt.enabled && opt.retval == *chosen ) {
-                    choice = *chosen;
-                    break;
-                }
-            }
-        }
-    } else {
-        uilist amenu;
-        amenu.text = menu_title;
-        for( const efile_menu_opt &opt : menu_opts ) {
-            amenu.addentry( opt.retval, opt.enabled, opt.hotkey, opt.label );
-        }
-        amenu.query();
-        choice = amenu.ret;
+    }
+    if( !valid_efile_choice ) {
+        choice = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
     }
 
     efile_action new_action = efile_action::EF_INVALID;
@@ -466,41 +458,9 @@ static bool show_photo_selection( Character &p, item &it, const std::string &var
         menu_labels.push_back( std::move( menu_str ) );
     }
 
-    const std::string menu_title = _( "Photos saved on camera:" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( menu_labels.size() );
-        for( size_t i = 0; i < menu_labels.size(); ++i ) {
-            options.push_back( { static_cast<int>( i ), std::to_string( i ), menu_labels[i], true } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::show_photo_selection", menu_title, options, true ) ) {
-            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < descriptions.size() ) {
-                const std::string &desc = descriptions[*chosen];
-                ccb::core::try_headless_notify_popup( "iuse::show_photo_selection_desc", desc );
-                add_msg( m_info, "%s", desc );
-            }
-        }
-        return true;
-    }
-
-    uilist pmenu;
-    pmenu.text = menu_title;
-    for( size_t i = 0; i < menu_labels.size(); ++i ) {
-        pmenu.addentry( static_cast<int>( i ), true, -1, menu_labels[i].c_str() );
-    }
-
-    int choice;
-    do {
-        pmenu.query();
-        choice = pmenu.ret;
-
-        if( choice < 0 ) {
-            break;
-        }
-        popup( "%s", descriptions[choice].c_str() );
-
-    } while( true );
+    ccb::legacy_frontends::menus::browse_item_descriptions(
+        "iuse::show_photo_selection", "iuse::show_photo_selection_desc",
+        _( "Photos saved on camera:" ), menu_labels, descriptions );
     return true;
 }
 
@@ -508,25 +468,15 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
 {
     enum { c_photos, c_monsters };
 
-    int choice = UILIST_CANCEL;
-    const std::string view_title = _( "View which photos?" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { c_photos, "general", _( "General" ), true },
-            { c_monsters, "monsters", _( "Monsters" ), true },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::view_photos", view_title, options, true ) ) {
-            choice = *chosen;
-        }
-    } else {
-        uilist amenu;
-        amenu.text = view_title;
-        amenu.addentry( c_photos, true, 'g', _( "General" ) );
-        amenu.addentry( c_monsters, true, 'm', _( "Monsters" ) );
-        amenu.query();
-        choice = amenu.ret;
-    }
+    ccb::legacy_frontends::menus::item_menu_config view_cfg;
+    view_cfg.title = _( "View which photos?" );
+    view_cfg.desc = view_cfg.title;
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> view_options = {
+        { c_photos, "general", _( "General" ), true, 'g', {}, {}, {} },
+        { c_monsters, "monsters", _( "Monsters" ), true, 'm', {}, {}, {} },
+    };
+    const int choice = ccb::legacy_frontends::menus::choose_item_menu(
+                           "iuse::view_photos", view_cfg, view_options );
 
     if( c_photos == choice ) {
         show_photo_selection( *p, *it, "CAMERA_EXTENDED_PHOTOS" );
@@ -564,42 +514,9 @@ std::optional<int> iuse::view_photos( Character *p, item *it, const tripoint_bub
             menu_labels.push_back( std::move( menu_str ) );
         }
 
-        const std::string mon_title = _( "Your collection of monsters:" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( menu_labels.size() );
-            for( size_t i = 0; i < menu_labels.size(); ++i ) {
-                options.push_back( { static_cast<int>( i ), std::to_string( i ), menu_labels[i], true } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iuse::view_monster_photos", mon_title, options, true ) ) {
-                if( *chosen >= 0 && static_cast<size_t>( *chosen ) < descriptions.size() ) {
-                    const std::string &desc = descriptions[*chosen];
-                    ccb::core::try_headless_notify_popup( "iuse::view_monster_photo_desc", desc );
-                    add_msg( m_info, "%s", desc );
-                }
-            }
-            return std::nullopt;
-        }
-
-        uilist pmenu;
-        pmenu.text = mon_title;
-        for( size_t i = 0; i < menu_labels.size(); ++i ) {
-            pmenu.addentry( static_cast<int>( i ), true, -1, menu_labels[i].c_str() );
-        }
-
-        int mon_choice;
-        do {
-            pmenu.query();
-            mon_choice = pmenu.ret;
-
-            if( mon_choice < 0 ) {
-                break;
-            }
-
-            popup( "%s", descriptions[mon_choice].c_str() );
-
-        } while( true );
+        ccb::legacy_frontends::menus::browse_item_descriptions(
+            "iuse::view_monster_photos", "iuse::view_monster_photo_desc",
+            _( "Your collection of monsters:" ), menu_labels, descriptions );
         return std::nullopt;
     }
     return std::nullopt;

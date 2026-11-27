@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -111,7 +110,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -131,7 +129,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -159,18 +156,11 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
     } );
     const std::string title = _( "Using RC car:" );
     const std::string second_opt = bomb_it == nullptr ? _( "Put a bomb to car" ) : bomb_it->tname();
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "turn_on", _( "Turn on" ), true },
-            { 1, bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::radiocar", title, options, true ) ) {
-            choice = *chosen;
-        }
-    } else {
-        choice = uilist( title, { _( "Turn on" ), second_opt } );
-    }
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+        { 0, "turn_on", _( "Turn on" ), true, -1, {}, {}, {} },
+        { 1, bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true, -1, {}, {}, {} },
+    };
+    choice = ccb::legacy_frontends::menus::choose_item_menu( "iuse::radiocar", title, options, true );
     if( choice < 0 ) {
         return std::nullopt;
     }
@@ -336,17 +326,14 @@ int iuse::query_radiocontrol( const item &controller )
         car_action,
         _( "Press red button" ), _( "Press blue button" ), _( "Press green button" )
     };
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, controller.active ? "stop_car" : "control_car", rc_opts[0], true },
-            { 1, "red_button", rc_opts[1], true },
-            { 2, "blue_button", rc_opts[2], true },
-            { 3, "green_button", rc_opts[3], true },
-        };
-        return ccb::core::try_headless_choose(
-                   "iuse::radiocontrol", title, options, true ).value_or( UILIST_CANCEL );
-    }
-    return uilist( title, rc_opts );
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+        { 0, controller.active ? "stop_car" : "control_car", rc_opts[0], true, -1, {}, {}, {} },
+        { 1, "red_button", rc_opts[1], true, -1, {}, {}, {} },
+        { 2, "blue_button", rc_opts[2], true, -1, {}, {}, {} },
+        { 3, "green_button", rc_opts[3], true, -1, {}, {}, {} },
+    };
+    return ccb::legacy_frontends::menus::choose_item_menu(
+               "iuse::radiocontrol", title, options, true );
 
 }
 

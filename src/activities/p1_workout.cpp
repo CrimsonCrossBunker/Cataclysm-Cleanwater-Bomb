@@ -5,7 +5,7 @@
 #include "bodypart.h"
 #include "calendar.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "debug.h"
 #include "event.h"
 #include "field_type.h"
@@ -28,7 +28,6 @@
 #include "sounds.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vpart_range.h"
@@ -90,36 +89,32 @@ void workout_activity_actor::start( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    int intensity_choice = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 1, "light", pgettext( "training intensity", "Light" ), true },
-            { 2, "moderate", pgettext( "training intensity", "Moderate" ), true },
-            { 3, "active", pgettext( "training intensity", "Active" ), true },
-            { 4, "high", pgettext( "training intensity", "High" ), true },
-        };
-        intensity_choice = ccb::core::try_headless_choose(
-                               "p1_workout::intensity",
-                               _( "Choose training intensity:" ), options, true ).value_or( UILIST_CANCEL );
-    } else {
-        uilist workout_query;
-        workout_query.desc_enabled = true;
-        workout_query.text =
-            _( "Physical effort determines workout efficiency, but also rate of exhaustion." );
-        workout_query.title = _( "Choose training intensity:" );
-        workout_query.addentry_desc( 1, true, 'l', pgettext( "training intensity", "Light" ),
-                                     _( "Light exercise comparable in intensity to walking, but more focused and methodical." ) );
-        workout_query.addentry_desc( 2, true, 'm', pgettext( "training intensity", "Moderate" ),
-                                     _( "Moderate exercise without excessive exertion, but with enough effort to break a sweat." ) );
-        workout_query.addentry_desc( 3, true, 'a', pgettext( "training intensity", "Active" ),
-                                     _( "Active exercise with full involvement.  Strenuous, but in a controlled manner." ) );
-        workout_query.addentry_desc( 4, true, 'h', pgettext( "training intensity", "High" ),
-                                     _( "High intensity exercise with maximum effort and full power.  Exhausting in the long run." ) );
-        workout_query.query();
-        intensity_choice = workout_query.ret;
-    }
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.desc_enabled = true;
+    cfg.desc = _( "Physical effort determines workout efficiency, but also rate of exhaustion." );
+    cfg.title = _( "Choose training intensity:" );
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+        {
+            1, "light", pgettext( "training intensity", "Light" ), true, 'l',
+            _( "Light exercise comparable in intensity to walking, but more focused and methodical." ), {}
+        },
+        {
+            2, "moderate", pgettext( "training intensity", "Moderate" ), true, 'm',
+            _( "Moderate exercise without excessive exertion, but with enough effort to break a sweat." ), {}
+        },
+        {
+            3, "active", pgettext( "training intensity", "Active" ), true, 'a',
+            _( "Active exercise with full involvement.  Strenuous, but in a controlled manner." ), {}
+        },
+        {
+            4, "high", pgettext( "training intensity", "High" ), true, 'h',
+            _( "High intensity exercise with maximum effort and full power.  Exhausting in the long run." ), {}
+        },
+    };
+    const int intensity_choice = ccb::legacy_frontends::menus::choose_item_menu(
+                                     "p1_workout::intensity", cfg, options );
     switch( intensity_choice ) {
-        case UILIST_CANCEL:
+        case ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL:
             act.set_to_null();
             act_id = activity_id::NULL_ID();
             return;
@@ -141,16 +136,9 @@ void workout_activity_actor::start( player_activity &act, Character &who )
             intensity_modifier = 1;
             break;
     }
-    int length = 0;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<double> choice = ccb::core::try_headless_number_input(
-                "p1_workout::start_duration", _( "Train for how long (minutes): " ), 0.0 );
-        if( choice ) {
-            length = static_cast<int>( *choice );
-        }
-    } else {
-        query_int( length, false, _( "Train for how long (minutes): " ) );
-    }
+    const int length = ccb::legacy_frontends::menus::prompt_item_query_int(
+                           "p1_workout::start_duration", _( "Train for how long (minutes): " ),
+                           false ).value_or( 0 );
     if( length > 0 ) {
         duration = length * 1_minutes;
     } else {
@@ -232,28 +220,18 @@ bool workout_activity_actor::query_keep_training( player_activity &act, Characte
         return true;
     }
     int length = 0;
-    int keep_choice = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 1, "stop", _( "Stop training." ), true },
-            { 2, "continue", _( "Continue training." ), true },
-            { 3, "continue_always", _( "Continue training and don't ask again." ), true },
-        };
-        keep_choice = ccb::core::try_headless_choose(
-                          "p1_workout::keep_training",
-                          _( "You have finished your training cycle, keep training?" ),
-                          options, true ).value_or( UILIST_CANCEL );
-    } else {
-        uilist workout_query;
-        workout_query.text = _( "You have finished your training cycle, keep training?" );
-        workout_query.addentry( 1, true, 'S', _( "Stop training." ) );
-        workout_query.addentry( 2, true, 'c', _( "Continue training." ) );
-        workout_query.addentry( 3, true, 'C', _( "Continue training and don't ask again." ) );
-        workout_query.query();
-        keep_choice = workout_query.ret;
-    }
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.title = _( "You have finished your training cycle, keep training?" );
+    cfg.desc = _( "You have finished your training cycle, keep training?" );
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+        { 1, "stop", _( "Stop training." ), true, 'S', {}, {} },
+        { 2, "continue", _( "Continue training." ), true, 'c', {}, {} },
+        { 3, "continue_always", _( "Continue training and don't ask again." ), true, 'C', {}, {} },
+    };
+    const int keep_choice = ccb::legacy_frontends::menus::choose_item_menu(
+                                "p1_workout::keep_training", cfg, options );
     switch( keep_choice ) {
-        case UILIST_CANCEL:
+        case ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL:
         case 1:
             act_id = activity_id::NULL_ID();
             act.set_to_null();
@@ -266,15 +244,9 @@ bool workout_activity_actor::query_keep_training( player_activity &act, Characte
             return true;
         case 2:
         default:
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                const std::optional<double> choice = ccb::core::try_headless_number_input(
-                        "p1_workout::continue_duration", _( "Train for how long (minutes): " ), 0.0 );
-                if( choice ) {
-                    length = static_cast<int>( *choice );
-                }
-            } else {
-                query_int( length, false, _( "Train for how long (minutes): " ) );
-            }
+            length = ccb::legacy_frontends::menus::prompt_item_query_int(
+                         "p1_workout::continue_duration", _( "Train for how long (minutes): " ),
+                         false ).value_or( 0 );
             elapsed += act.moves_total - act.moves_left;
             duration = 0_minutes;
             if( length > 0 ) {

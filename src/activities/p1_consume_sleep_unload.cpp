@@ -18,7 +18,7 @@
 #include "smoking_rack.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "creature.h"
 #include "enums.h"
 #include "event.h"
@@ -47,7 +47,6 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "veh_interact.h"
 #include "veh_utils.h"
@@ -320,29 +319,18 @@ void try_sleep_activity_actor::query_keep_trying( player_activity &act, Characte
         return;
     }
 
-    int sleep_choice = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 1, "stop", _( "Stop trying to fall asleep and get up." ), true },
-            { 2, "continue", _( "Continue trying to fall asleep." ), true },
-            { 3, "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true },
-        };
-        sleep_choice = ccb::core::try_headless_choose(
-                           "p1_consume_sleep_unload::keep_trying_sleep",
-                           _( "You have trouble sleeping, keep trying?" ),
-                           options, true ).value_or( UILIST_CANCEL );
-    } else {
-        uilist sleep_query;
-        sleep_query.text = _( "You have trouble sleeping, keep trying?" );
-        sleep_query.addentry( 1, true, 'S', _( "Stop trying to fall asleep and get up." ) );
-        sleep_query.addentry( 2, true, 'c', _( "Continue trying to fall asleep." ) );
-        sleep_query.addentry( 3, true, 'C',
-                              _( "Continue trying to fall asleep and don't ask again." ) );
-        sleep_query.query();
-        sleep_choice = sleep_query.ret;
-    }
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.title = _( "You have trouble sleeping, keep trying?" );
+    cfg.desc = _( "You have trouble sleeping, keep trying?" );
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+        { 1, "stop", _( "Stop trying to fall asleep and get up." ), true, 'S', {}, {} },
+        { 2, "continue", _( "Continue trying to fall asleep." ), true, 'c', {}, {} },
+        { 3, "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true, 'C', {}, {} },
+    };
+    const int sleep_choice = ccb::legacy_frontends::menus::choose_item_menu(
+                                 "p1_consume_sleep_unload::keep_trying_sleep", cfg, options );
     switch( sleep_choice ) {
-        case UILIST_CANCEL:
+        case ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL:
         case 1:
             act.set_to_null();
             who.set_movement_mode( move_mode_walk );

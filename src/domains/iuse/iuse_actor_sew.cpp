@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -295,28 +292,19 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         mod_entries.push_back( { index++, enab, std::move( prompt ), std::move( desc ) } );
     }
 
-    int choice = UILIST_CANCEL;
-    const std::string menu_title = _( "How do you want to modify it?" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( mod_entries.size() );
-        for( const sew_mod_entry &entry : mod_entries ) {
-            options.push_back( { entry.index, std::to_string( entry.index ), entry.prompt, entry.enab } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse_actor::sew_advanced", menu_title, options, true ) ) {
-            choice = *chosen;
-        }
-    } else {
-        uilist tmenu;
-        tmenu.text = menu_title;
-        for( const sew_mod_entry &entry : mod_entries ) {
-            tmenu.addentry_desc( entry.index, entry.enab, MENU_AUTOASSIGN, entry.prompt, entry.desc );
-        }
-        tmenu.desc_enabled = true;
-        tmenu.query();
-        choice = tmenu.ret;
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.title = _( "How do you want to modify it?" );
+    cfg.desc = cfg.title;
+    cfg.desc_enabled = true;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    options.reserve( mod_entries.size() );
+    for( const sew_mod_entry &entry : mod_entries ) {
+        options.push_back( {
+            entry.index, std::to_string( entry.index ), entry.prompt, entry.enab, -1, entry.desc, {}
+        } );
     }
+    const int choice = ccb::legacy_frontends::menus::choose_item_menu(
+                           "iuse_actor::sew_advanced", cfg, options );
 
     if( choice < 0 || choice >= static_cast<int>( clothing_mods.size() ) ||
         !mod_entries[choice].enab ) {
@@ -329,9 +317,8 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     // If the picked mod already exists, player wants to destroy it
     if( mod.has_own_flag( the_mod ) ) {
         const std::string prompt_msg = _( "Are you sure?  You will not gain any materials back." );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iuse_actor::sew_advanced_destroy", prompt_msg );
-        if( ans ? *ans : query_yn( prompt_msg ) ) {
+        if( ccb::legacy_frontends::menus::confirm_item_yn(
+                "iuse_actor::sew_advanced_destroy", prompt_msg ) ) {
             mod.unset_flag( the_mod );
         }
         mod.update_clothing_mod_val();

@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -112,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -132,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -564,21 +561,13 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
 
     int time = 0;
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    bool got_value = false;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<double> val = ccb::core::try_headless_number_input(
-                                              "iuse::mininuke_timer", prompt_msg, 0.0 );
-        if( val && std::isfinite( *val ) && *val >= 0.0 && *val <= static_cast<double>( INT_MAX ) ) {
-            time = static_cast<int>( *val );
-            got_value = true;
-        }
-    } else {
-        got_value = query_int( time, false, prompt_msg );
-    }
-    if( !got_value || time <= 0 ) {
+    const std::optional<int> timer_opt = ccb::legacy_frontends::menus::prompt_item_query_int(
+            "iuse::mininuke_timer", prompt_msg, false );
+    if( !timer_opt || *timer_opt <= 0 ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
     }
+    time = *timer_opt;
     p->add_msg_if_player( _( "You set the timer to %s." ),
                           to_string( time_duration::from_turns( time ) ) );
     get_event_bus().send<event_type::activates_mininuke>( p->getID() );
@@ -640,10 +629,8 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
     if( foe != nullptr && !foe->is_enemy() ) {
         const std::string prompt_msg = string_format( _( "Do you really want to shock %s?" ),
             target->disp_name() );
-        const std::optional<bool> ans = p->is_avatar()
-                                        ? ccb::core::try_headless_confirm_yn( "iuse::tazer_friendly", prompt_msg )
-                                        : std::nullopt;
-        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                *p, "iuse::tazer_friendly", prompt_msg ) ) {
             return std::nullopt;
         }
     }

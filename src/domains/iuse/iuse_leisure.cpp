@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -112,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -132,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -341,43 +338,24 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
             } );
         } );
 
-        int game_choice = UILIST_CANCEL;
-        const std::string menu_title = _( "What do you want to play?" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options = {
-                { 1, "robotfindskitten", _( "robotfindskitten" ), true },
-                { 2, "snake", _( "S N A K E" ), true },
-                { 3, "sokoban", _( "Sokoban" ), true },
-                { 4, "minesweeper", _( "Minesweeper" ), true },
-                { 5, "lightson", _( "Lights on!" ), true },
-            };
-            if( friends_w_game.empty() ) {
-                options.push_back( { 6, "play_anything", _( "Play anything for a while" ), true } );
-            } else {
-                options.push_back( { 6, "play_friends", _( "Play something with friends" ), true } );
-                options.push_back( { 7, "play_alone", _( "Play something alone" ), true } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iuse::portable_game", menu_title, options, true ) ) {
-                game_choice = *chosen;
-            }
+        ccb::legacy_frontends::menus::item_menu_config game_cfg;
+        game_cfg.title = _( "What do you want to play?" );
+        game_cfg.desc = game_cfg.title;
+        std::vector<ccb::legacy_frontends::menus::item_menu_option> game_options = {
+            { 1, "robotfindskitten", _( "robotfindskitten" ), true, '1', {}, {}, {} },
+            { 2, "snake", _( "S N A K E" ), true, '2', {}, {}, {} },
+            { 3, "sokoban", _( "Sokoban" ), true, '3', {}, {}, {} },
+            { 4, "minesweeper", _( "Minesweeper" ), true, '4', {}, {}, {} },
+            { 5, "lightson", _( "Lights on!" ), true, '5', {}, {}, {} },
+        };
+        if( friends_w_game.empty() ) {
+            game_options.push_back( { 6, "play_anything", _( "Play anything for a while" ), true, '6', {}, {}, {} } );
         } else {
-            uilist as_m;
-            as_m.text = menu_title;
-            as_m.entries.emplace_back( 1, true, '1', _( "robotfindskitten" ) );
-            as_m.entries.emplace_back( 2, true, '2', _( "S N A K E" ) );
-            as_m.entries.emplace_back( 3, true, '3', _( "Sokoban" ) );
-            as_m.entries.emplace_back( 4, true, '4', _( "Minesweeper" ) );
-            as_m.entries.emplace_back( 5, true, '5', _( "Lights on!" ) );
-            if( friends_w_game.empty() ) {
-                as_m.entries.emplace_back( 6, true, '6', _( "Play anything for a while" ) );
-            } else {
-                as_m.entries.emplace_back( 6, true, '6', _( "Play something with friends" ) );
-                as_m.entries.emplace_back( 7, true, '7', _( "Play something alone" ) );
-            }
-            as_m.query();
-            game_choice = as_m.ret;
+            game_options.push_back( { 6, "play_friends", _( "Play something with friends" ), true, '6', {}, {}, {} } );
+            game_options.push_back( { 7, "play_alone", _( "Play something alone" ), true, '7', {}, {}, {} } );
         }
+        const int game_choice = ccb::legacy_frontends::menus::choose_item_menu(
+                                    "iuse::portable_game", game_cfg, game_options );
 
         bool w_friends = false;
         switch( game_choice ) {
@@ -526,9 +504,7 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
                                    p->as_avatar()->get_daily_spent_kcal( true ) ) );
         //TODO add whatever else makes sense (steps, sleep quality, health level approximation?)
         p->add_msg_if_player( m_neutral, msg );
-        if( !ccb::core::try_headless_notify_popup( "iuse::fitness_check", msg ) ) {
-            popup( msg );
-        }
+        ccb::legacy_frontends::menus::notify_item_popup( "iuse::fitness_check", msg );
     }
     return 1;
 }
@@ -652,30 +628,8 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     if( w_friends ) {
         const char *qstr = fcount > 1 ? _( "Play the %s with your friends?" ) :
                            _( "Play the %s with your friend?" );
-        std::string res;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::string prompt_msg = string_format( qstr, it->tname() );
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 0, "FRIENDS", _( "Friends" ), true },
-                { 1, "ME", _( "Me" ), true },
-                { 2, "CANCEL", _( "Cancel" ), true },
-            };
-            const int chosen = ccb::core::try_headless_choose(
-                                   "iuse::entertain_friends", prompt_msg, options, true ).value_or( 2 );
-            if( chosen == 0 ) {
-                res = "FRIENDS";
-            } else if( chosen == 1 ) {
-                res = "ME";
-            } else {
-                res = "CANCEL";
-            }
-        } else {
-            res = query_popup()
-                  .context( "FRIENDS_ME_CANCEL" )
-                  .message( qstr, it->tname() )
-                  .option( "FRIENDS" ).option( "ME" ).option( "CANCEL" )
-                  .query().action;
-        }
+        const std::string res = ccb::legacy_frontends::menus::prompt_friends_me_cancel(
+                                    "iuse::entertain_friends", string_format( qstr, it->tname() ) );
         if( res == "FRIENDS" ) {
             if( fcount > 1 ) {
                 add_msg( n_gettext( "You and your %d friend start playing.",
@@ -701,9 +655,7 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     } // else, fall through to playing alone
 
     const std::string play_prompt = string_format( _( "Play a game with the %s?" ), it->tname() );
-    const std::optional<bool> play_ans = ccb::core::try_headless_confirm_yn(
-            "iuse::entertain_alone", play_prompt );
-    if( play_ans ? *play_ans : query_yn( play_prompt ) ) {
+    if( ccb::legacy_frontends::menus::confirm_item_yn( "iuse::entertain_alone", play_prompt ) ) {
         p->add_msg_if_player( _( "You start playing." ) );
         assign_game_activity( p );
     } else {

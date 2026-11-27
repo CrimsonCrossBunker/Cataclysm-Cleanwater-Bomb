@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -186,10 +183,8 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
     if( theft ) {
         const std::string prompt_msg =
             _( "Cutting these items may anger the people who own them, continue?" );
-        const std::optional<bool> ans = who.is_avatar()
-                                        ? ccb::core::try_headless_confirm_yn( "iuse_actor::salvage_theft", prompt_msg )
-                                        : std::nullopt;
-        if( ans ? !*ans : !who.query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                who, "iuse_actor::salvage_theft", prompt_msg ) ) {
             return false;
         }
     }
@@ -379,18 +374,12 @@ bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) 
         // Softer warnings at the end so we don't ask permission and then tell them no.
         if( &it == p->get_wielded_item().get_item() ) {
             const std::string prompt_msg = _( "You are wielding that, are you sure?" );
-            if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                    "iuse_actor::salvage_wielded", prompt_msg ) ) {
-                return *ans;
-            }
-            return query_yn( prompt_msg );
+            return ccb::legacy_frontends::menus::confirm_item_yn(
+                       "iuse_actor::salvage_wielded", prompt_msg );
         } else if( p->is_worn( it ) ) {
             const std::string prompt_msg = _( "You're wearing that, are you sure?" );
-            if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                    "iuse_actor::salvage_worn", prompt_msg ) ) {
-                return *ans;
-            }
-            return query_yn( prompt_msg );
+            return ccb::legacy_frontends::menus::confirm_item_yn(
+                       "iuse_actor::salvage_worn", prompt_msg );
         }
     }
 

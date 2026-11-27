@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -112,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -132,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -521,8 +518,7 @@ std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
     const std::string prompt_msg = string_format(
                                        _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
                                        colorize( it->tname(), it->color_in_inventory() ) );
-    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( "iuse::seed_eat", prompt_msg );
-    if( ans ? *ans : query_yn( prompt_msg ) ) {
+    if( ccb::legacy_frontends::menus::confirm_item_yn( "iuse::seed_eat", prompt_msg ) ) {
         return 1; //This eats the seed object.
     }
     return std::nullopt;

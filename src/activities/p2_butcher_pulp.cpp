@@ -8,7 +8,7 @@
 #include "butchery_requirements.h"
 #include "character_action_guard.h"
 #include "character_id.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "enums.h"
@@ -151,11 +151,8 @@ bool pulp_activity_actor::can_pulp( item &corpse, Character &you )
         }
         const std::string prompt_msg =
             _( "Pulping one or more corpses in this pile would take too much time.  Continue?" );
-        const std::optional<bool> headless_choice =
-            you.is_avatar()
-            ? ccb::core::try_headless_confirm_yn( "p2_butcher_pulp::can_pulp", prompt_msg )
-            : std::nullopt;
-        if( headless_choice ? *headless_choice : you.query_yn( prompt_msg ) ) {
+        if( ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                you, "p2_butcher_pulp::can_pulp", prompt_msg ) ) {
             too_long_to_pulp = true;
         } else {
             too_long_to_pulp_interrupted = true;

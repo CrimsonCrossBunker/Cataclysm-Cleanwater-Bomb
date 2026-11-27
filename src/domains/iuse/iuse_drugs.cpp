@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -77,7 +77,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -110,7 +109,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -130,7 +128,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -245,10 +242,8 @@ std::optional<int> iuse::mycus( Character *person, item *food, const tripoint_bu
 std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
 {
     const std::string prompt_msg = _( "Are you sure you want to drink… this?" );
-    const std::optional<bool> ans = p->is_avatar()
-                                    ? ccb::core::try_headless_confirm_yn( "iuse::sewage", prompt_msg )
-                                    : std::nullopt;
-    if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+            *p, "iuse::sewage", prompt_msg ) ) {
         return std::nullopt;
     }
 
@@ -480,18 +475,14 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
     // TODO: Add more effects?
     if( it->made_of( phase_id::LIQUID ) ) {
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to drink it?" );
-        const std::optional<bool> ans = p->is_avatar()
-                                        ? ccb::core::try_headless_confirm_yn( "iuse::blech_drink", prompt_msg )
-                                        : std::nullopt;
-        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                *p, "iuse::blech_drink", prompt_msg ) ) {
             return std::nullopt;
         }
     } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to eat it?" );
-        const std::optional<bool> ans = p->is_avatar()
-                                        ? ccb::core::try_headless_confirm_yn( "iuse::blech_eat", prompt_msg )
-                                        : std::nullopt;
-        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                *p, "iuse::blech_eat", prompt_msg ) ) {
             return std::nullopt;
         }
     }
@@ -531,18 +522,14 @@ std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tr
         }
         if( it->made_of( phase_id::LIQUID ) ) {
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to drink it?" );
-            const std::optional<bool> ans = p->is_avatar()
-                                            ? ccb::core::try_headless_confirm_yn( "iuse::blech_unclean_drink", prompt_msg )
-                                            : std::nullopt;
-            if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                    *p, "iuse::blech_unclean_drink", prompt_msg ) ) {
                 return std::nullopt;
             }
         } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to eat it?" );
-            const std::optional<bool> ans = p->is_avatar()
-                                            ? ccb::core::try_headless_confirm_yn( "iuse::blech_unclean_eat", prompt_msg )
-                                            : std::nullopt;
-            if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                    *p, "iuse::blech_unclean_eat", prompt_msg ) ) {
                 return std::nullopt;
             }
         }
@@ -598,21 +585,13 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
         return std::nullopt;
     }
 
-    int mutation_index = UILIST_CANCEL;
-    const std::string title = _( "Choose a mutation to purify: " );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( valid_names.size() );
-        for( size_t i = 0; i < valid_names.size(); ++i ) {
-            options.push_back( { static_cast<int>( i ), valid[i].str(), valid_names[i], true } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::purify_smart", title, options, true ) ) {
-            mutation_index = *chosen;
-        }
-    } else {
-        mutation_index = uilist( title, valid_names );
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    options.reserve( valid_names.size() );
+    for( size_t i = 0; i < valid_names.size(); ++i ) {
+        options.push_back( { static_cast<int>( i ), valid[i].str(), valid_names[i], true, -1, {}, {}, {} } );
     }
+    const int mutation_index = ccb::legacy_frontends::menus::choose_item_menu(
+                                   "iuse::purify_smart", _( "Choose a mutation to purify: " ), options, true );
     // Because valid_names doesn't start with a space,
     // include one here to prettify the output
     if( mutation_index < 0 || static_cast<size_t>( mutation_index ) >= valid.size() ) {

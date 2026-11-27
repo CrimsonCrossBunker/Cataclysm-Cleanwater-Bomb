@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -112,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -132,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -196,19 +193,13 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
     const std::vector<std::string> signal_labels = {
         _( "\"Red\"" ), _( "\"Blue\"" ), _( "\"Green\"" )
     };
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "red", signal_labels[0], true },
-            { 1, "blue", signal_labels[1], true },
-            { 2, "green", signal_labels[2], true },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::radio_mod", title, options, true ) ) {
-            choice = *chosen;
-        }
-    } else {
-        choice = uilist( title, signal_labels );
-    }
+    const std::vector<ccb::legacy_frontends::menus::item_menu_option> signal_options = {
+        { 0, "red", signal_labels[0], true, -1, {}, {}, {} },
+        { 1, "blue", signal_labels[1], true, -1, {}, {}, {} },
+        { 2, "green", signal_labels[2], true, -1, {}, {}, {} },
+    };
+    choice = ccb::legacy_frontends::menus::choose_item_menu(
+                 "iuse::radio_mod", title, signal_options, true );
 
     flag_id newtag;
     std::string colorname;
@@ -429,9 +420,8 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
     std::vector<radio_tower_reference> options = overmap_buffer.find_all_radio_stations();
     if( options.empty() ) {
         const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations" )->translated();
-        if( !ccb::core::try_headless_notify_popup( "iuse::radio_scan_no_stations", msg ) ) {
-            popup( msg );
-        } else {
+        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                "iuse::radio_scan_no_stations", msg ) ) {
             add_msg( m_info, msg );
         }
     }
@@ -457,27 +447,18 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
         add_msg_debug( debugmode::DF_RADIO, "  %d: %d at (%d %d) str [%d/%d]", i + 1, tref.tower->frequency,
                        dbgpos.x(), dbgpos.y(), tref.signal_strength, tref.tower->strength );
     }
-    int sel = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> prompt_opts;
-        prompt_opts.reserve( station_names.size() );
-        for( size_t i = 0; i < station_names.size(); ++i ) {
-            prompt_opts.push_back( { static_cast<int>( i ), std::to_string( i ), station_names[i], true } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::radio_scan", scan_title, prompt_opts, true ) ) {
-            sel = *chosen;
-        }
-    } else {
-        uilist scanlist;
-        scanlist.title = scan_title;
-        scanlist.desc_enabled = true;
-        for( size_t i = 0; i < station_names.size(); ++i ) {
-            scanlist.addentry_desc( i, true, MENU_AUTOASSIGN, station_names[i], station_descs[i] );
-        }
-        scanlist.query();
-        sel = scanlist.ret;
+    ccb::legacy_frontends::menus::item_menu_config scan_cfg;
+    scan_cfg.title = scan_title;
+    scan_cfg.desc_enabled = true;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> prompt_opts;
+    prompt_opts.reserve( station_names.size() );
+    for( size_t i = 0; i < station_names.size(); ++i ) {
+        prompt_opts.push_back( {
+            static_cast<int>( i ), std::to_string( i ), station_names[i], true, -1, station_descs[i], {}, {}
+        } );
     }
+    const int sel = ccb::legacy_frontends::menus::choose_item_menu(
+                        "iuse::radio_scan", scan_cfg, prompt_opts );
     if( sel >= 0 && static_cast<size_t>( sel ) < options.size() ) {
         it->frequency = options[sel].tower->frequency;
     }

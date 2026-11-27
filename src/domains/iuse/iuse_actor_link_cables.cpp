@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -91,7 +90,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -105,7 +103,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -393,10 +390,8 @@ bool link_up_actor::confirm_cable_extension( Character &who, item_location cable
                                            _( "The %1$s can't contain the %2$s with the %3$s attached.  Continue?" ),
                                            work->receiver.parent_item()->type_name(), work->receiver->type_name(),
                                            work->extension->type_name() );
-        const std::optional<bool> ans = who.is_avatar()
-                                        ? ccb::core::try_headless_confirm_yn( "iuse_actor::cable_extension_spill", prompt_msg )
-                                        : std::nullopt;
-        allow_spill = ans ? *ans : who.query_yn( prompt_msg );
+        allow_spill = ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                          who, "iuse_actor::cable_extension_spill", prompt_msg );
     } else {
         allow_spill = false;
     }

@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -355,9 +352,8 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
         const std::string prompt_msg = string_format(
                                            _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
                                            it.tname(), height );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iuse_actor::deploy_furn_height", prompt_msg );
-        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_item_yn(
+                "iuse_actor::deploy_furn_height", prompt_msg ) ) {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }
     }

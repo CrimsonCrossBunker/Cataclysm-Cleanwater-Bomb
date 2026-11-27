@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -112,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -132,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -308,31 +305,26 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
         }
     }
 
-    int choice = UILIST_CANCEL;
-    const std::string menu_title = _( "Welcome to the RobotChef3000.  Choose option:" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( cooker_opts.size() );
-        for( const cooker_opt &opt : cooker_opts ) {
-            options.push_back( { opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled } );
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.title = _( "Welcome to the RobotChef3000.  Choose option:" );
+    cfg.desc = cfg.title;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    options.reserve( cooker_opts.size() );
+    for( const cooker_opt &opt : cooker_opts ) {
+        options.push_back( {
+            opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled, opt.hotkey, {}, {}, {}
+        } );
+    }
+    int choice = ccb::legacy_frontends::menus::choose_item_menu( "iuse::multi_cooker", cfg, options );
+    bool valid_choice = false;
+    for( const cooker_opt &opt : cooker_opts ) {
+        if( opt.enabled && opt.retval == choice ) {
+            valid_choice = true;
+            break;
         }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse::multi_cooker", menu_title, options, true ) ) {
-            for( const cooker_opt &opt : cooker_opts ) {
-                if( opt.enabled && opt.retval == *chosen ) {
-                    choice = *chosen;
-                    break;
-                }
-            }
-        }
-    } else {
-        uilist menu;
-        menu.text = menu_title;
-        for( const cooker_opt &opt : cooker_opts ) {
-            menu.addentry( opt.retval, opt.enabled, opt.hotkey, opt.label );
-        }
-        menu.query();
-        choice = menu.ret;
+    }
+    if( !valid_choice ) {
+        choice = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
     }
 
     if( choice < 0 ) {
@@ -341,9 +333,8 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
 
     if( mc_stop == choice ) {
         const std::string stop_prompt = _( "Really stop cooking?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iuse::multi_cooker_stop", stop_prompt );
-        if( ans ? *ans : query_yn( stop_prompt ) ) {
+        if( ccb::legacy_frontends::menus::confirm_item_yn(
+                "iuse::multi_cooker_stop", stop_prompt ) ) {
             it->active = false;
             it->erase_var( "DISH" );
             it->erase_var( "COOKTIME" );
@@ -436,31 +427,22 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
             }
         }
 
-        int meal_choice = UILIST_CANCEL;
-        const std::string meal_title = _( "Choose desired meal:" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( meal_opts.size() );
-            for( size_t i = 0; i < meal_opts.size(); ++i ) {
-                options.push_back( {
-                    meal_opts[i].retval, dishes[i]->ident().str(), meal_opts[i].label, meal_opts[i].enabled
-                } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iuse::multi_cooker_meal", meal_title, options, true ) ) {
-                if( *chosen >= 0 && static_cast<size_t>( *chosen ) < dishes.size() &&
-                    meal_opts[*chosen].enabled ) {
-                    meal_choice = *chosen;
-                }
-            }
-        } else {
-            uilist dmenu;
-            dmenu.text = meal_title;
-            for( const meal_opt &opt : meal_opts ) {
-                dmenu.addentry( opt.retval, opt.enabled, -1, opt.label );
-            }
-            dmenu.query();
-            meal_choice = dmenu.ret;
+        ccb::legacy_frontends::menus::item_menu_config meal_cfg;
+        meal_cfg.title = _( "Choose desired meal:" );
+        meal_cfg.desc = meal_cfg.title;
+        std::vector<ccb::legacy_frontends::menus::item_menu_option> meal_options;
+        meal_options.reserve( meal_opts.size() );
+        for( size_t i = 0; i < meal_opts.size(); ++i ) {
+            meal_options.push_back( {
+                meal_opts[i].retval, dishes[i]->ident().str(), meal_opts[i].label,
+                meal_opts[i].enabled, -1, {}, {}, {}
+            } );
+        }
+        int meal_choice = ccb::legacy_frontends::menus::choose_item_menu(
+                              "iuse::multi_cooker_meal", meal_cfg, meal_options );
+        if( meal_choice >= 0 &&
+            ( static_cast<size_t>( meal_choice ) >= dishes.size() || !meal_opts[meal_choice].enabled ) ) {
+            meal_choice = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
         }
 
         if( meal_choice < 0 || static_cast<size_t>( meal_choice ) >= dishes.size() ) {

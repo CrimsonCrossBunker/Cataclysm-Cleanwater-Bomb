@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -111,7 +111,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -131,7 +130,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -164,9 +162,8 @@ std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_m
     } else if( p->has_active_bionic( bio_tools ) && p->get_power_level() > 10_kJ ) {
         const std::string prompt_msg =
             _( "There is no fire around; use your integrated toolset instead?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iuse::heat_food_bionic", prompt_msg );
-        if( ans ? *ans : query_yn( prompt_msg ) ) {
+        if( ccb::legacy_frontends::menus::confirm_item_yn(
+                "iuse::heat_food_bionic", prompt_msg ) ) {
             if( heat_solid_items( p, it, p->pos_bub() ) ) {
                 p->mod_power_level( -10_kJ );
                 return 0;
@@ -280,30 +277,18 @@ static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_sele
                     p->add_msg_if_player( m_info, _( "The appliance doesn't have enough power." ) );
                     return std::nullopt;
                 }
-                int ret = UILIST_CANCEL;
-                const std::string title = _( "Select a built-in heater." );
-                if( ccb::core::has_active_ui_prompt_hook() ) {
-                    std::vector<ccb::core::ui_prompt_option> options;
-                    options.reserve( pseudo_tools.size() );
-                    for( const auto &[n, i] : pseudo_tools ) {
-                        options.push_back( { n, std::to_string( n ), i->nname( 1 ), available[n] } );
-                    }
-                    if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                            "iuse::mounted_heating", title, options, true ) ) {
-                        if( *chosen >= 0 && static_cast<size_t>( *chosen ) < pseudo_tools.size() &&
-                            available[*chosen] ) {
-                            ret = *chosen;
-                        }
-                    }
-                } else {
-                    uilist app_menu;
-                    app_menu.title = title;
-                    for( const auto &[n, i] : pseudo_tools ) {
-                        app_menu.addentry( n, available[n], MENU_AUTOASSIGN, i->nname( 1 ) );
-                    }
-                    app_menu.selected = std::distance( available.begin(), first_available );
-                    app_menu.query();
-                    ret = app_menu.ret;
+                ccb::legacy_frontends::menus::item_menu_config cfg;
+                cfg.title = _( "Select a built-in heater." );
+                cfg.initial_selected = static_cast<int>( std::distance( available.begin(), first_available ) );
+                std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+                options.reserve( pseudo_tools.size() );
+                for( const auto &[n, i] : pseudo_tools ) {
+                    options.push_back( { n, std::to_string( n ), i->nname( 1 ), available[n], -1, {}, {} } );
+                }
+                int ret = ccb::legacy_frontends::menus::choose_item_menu(
+                              "iuse::mounted_heating", cfg, options );
+                if( ret >= 0 && ( static_cast<size_t>( ret ) >= pseudo_tools.size() || !available[ret] ) ) {
+                    ret = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
                 }
                 if( ret < 0 || static_cast<size_t>( ret ) >= pseudo_tools.size() ) {
                     p->add_msg_if_player( m_info, _( "You haven't selected any heater." ) );
@@ -511,9 +496,8 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
         inv_s.set_hint( _( "To heat x items, type a number before selecting." ) );
         if( inv_s.empty() ) {
             const std::string msg = _( "You have nothing to heat." );
-            if( !ccb::core::try_headless_notify_popup( "iuse::heat_nothing", msg ) ) {
-                popup( msg, PF_GET_KEY );
-            } else {
+            if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                    "iuse::heat_nothing", msg, true ) ) {
                 p->add_msg_if_player( m_info, msg );
             }
             return {};

@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -237,20 +234,13 @@ bool iuse_transform::query_activation_choices( item_activation_choices &choices 
     if( !set_timer ) {
         return true;
     }
-    int seconds = 0;
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<double> val = ccb::core::try_headless_number_input(
-                                              "iuse_actor::iuse_transform_timer", prompt_msg, 0.0 );
-        if( !val || !std::isfinite( *val ) || *val <= 0.0 ||
-            *val > static_cast<double>( std::numeric_limits<int>::max() ) ) {
-            return false;
-        }
-        seconds = static_cast<int>( *val );
-    } else if( !query_int( seconds, false, prompt_msg ) ) {
+    const std::optional<int> seconds = ccb::legacy_frontends::menus::prompt_item_query_int(
+                                           "iuse_actor::iuse_transform_timer", prompt_msg, false );
+    if( !seconds || *seconds <= 0 ) {
         return false;
     }
-    choices.timer_seconds = seconds;
+    choices.timer_seconds = *seconds;
     return valid_activation_choices( choices );
 }
 

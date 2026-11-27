@@ -19,7 +19,6 @@
 #include "vehicle_heating.h"
 #include "liquid_transfer.h"
 #include "vpart_position.h"
-#include "inventory_ui.h"
 #include "game_inventory.h"
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );

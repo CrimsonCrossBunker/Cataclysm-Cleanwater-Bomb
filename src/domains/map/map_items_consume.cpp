@@ -1,5 +1,5 @@
 #include "map_internal.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/item_prompts.h"
 
 
 // Crafting/item finding functions
@@ -156,32 +156,13 @@ std::list<item> map::use_amount( const std::vector<tripoint_bub_ms> &reachable_p
         while( quantity != static_cast<int>( locs.size() ) && quantity > 0 && !locs.empty() ) {
             //~ Select components from the map to consume. %d = number of components left to consume.
             const std::string title = string_format( _( "Select which component to use (%d left)" ), quantity );
-            int choice = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( locs.size() );
-                for( size_t i = 0; i < locs.size(); ++i ) {
-                    const item_location &loc = locs[i];
-                    options.push_back( {
-                        static_cast<int>( i ),
-                        std::to_string( i ),
-                        loc->display_name() + " (" + loc.describe() + ")",
-                        true
-                    } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "map::use_amount", title, options, true ) ) {
-                    choice = *chosen;
-                }
-            } else {
-                uilist imenu;
-                imenu.title = title;
-                for( const item_location &loc : locs ) {
-                    imenu.addentry( loc->display_name() + " (" + loc.describe() + ")" );
-                }
-                imenu.query();
-                choice = imenu.ret;
+            std::vector<std::string> labels;
+            labels.reserve( locs.size() );
+            for( const item_location &loc : locs ) {
+                labels.push_back( loc->display_name() + " (" + loc.describe() + ")" );
             }
+            const int choice = ccb::legacy_frontends::menus::choose_item_label(
+                                   "map::use_amount", title, labels, true );
             if( choice < 0 || static_cast<size_t>( choice ) >= locs.size() ) {
                 break;
             }

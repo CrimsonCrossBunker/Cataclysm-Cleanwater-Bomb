@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -77,7 +77,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -111,7 +110,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -131,7 +129,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -208,35 +205,26 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             return std::nullopt;
         }
 
-        const std::string title = _( "Welcome to hackPRO!" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 0, "iff_override", rc_opts[0], true },
-                { 1, "passive", rc_opts[1], true },
-                { 2, "combat", rc_opts[2], true },
-            };
-            choice = ccb::core::try_headless_choose(
-                         "iuse::robotcontrol_computer", title, options, true ).value_or( UILIST_CANCEL );
-        } else {
-            choice = uilist( title, rc_opts );
-        }
+        const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+            { 0, "iff_override", rc_opts[0], true, -1, {}, {}, {} },
+            { 1, "passive", rc_opts[1], true, -1, {}, {}, {} },
+            { 2, "combat", rc_opts[2], true, -1, {}, {}, {} },
+        };
+        choice = ccb::legacy_frontends::menus::choose_item_menu(
+                     "iuse::robotcontrol_computer", _( "Welcome to hackPRO!" ), options, true );
     } else {
         if( !it->ammo_sufficient( p ) ) {
             p->add_msg_if_player( _( "The %s lacks charge to function." ), it->tname() );
             return std::nullopt;
         }
-        const std::string title = _( "You prepare to manipulate nearby robots!" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 0, "iff_override", rc_opts[0], true },
-                { 1, "passive", rc_opts[1], true },
-                { 2, "combat", rc_opts[2], true },
-            };
-            choice = ccb::core::try_headless_choose(
-                         "iuse::robotcontrol_magic", title, options, true ).value_or( UILIST_CANCEL );
-        } else {
-            choice = uilist( title, rc_opts );
-        }
+        const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+            { 0, "iff_override", rc_opts[0], true, -1, {}, {}, {} },
+            { 1, "passive", rc_opts[1], true, -1, {}, {}, {} },
+            { 2, "combat", rc_opts[2], true, -1, {}, {}, {} },
+        };
+        choice = ccb::legacy_frontends::menus::choose_item_menu(
+                     "iuse::robotcontrol_magic", _( "You prepare to manipulate nearby robots!" ),
+                     options, true );
     }
     switch( choice ) {
         case 0: { // attempt to make a robot friendly
@@ -261,29 +249,14 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
                 p->add_msg_if_player( m_info, _( "No enemy robots in range." ) );
                 return 1;
             }
-            int picked_idx = UILIST_CANCEL;
-            const std::string pick_title = _( "Choose an endpoint to hack." );
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( mons.size() );
-                for( size_t i = 0; i < mons.size(); ++i ) {
-                    options.push_back( { static_cast<int>( i ), std::to_string( i ), mons[i]->name(), true } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "iuse::robotcontrol_pick_robot", pick_title, options, true ) ) {
-                    picked_idx = *chosen;
-                }
-            } else {
-                uilist pick_robot;
-                pick_robot.text = pick_title;
-                for( size_t i = 0; i < mons.size(); ++i ) {
-                    pick_robot.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, mons[i]->name() );
-                }
-                pointmenu_cb callback( locations );
-                pick_robot.callback = &callback;
-                pick_robot.query();
-                picked_idx = pick_robot.ret;
+            std::vector<std::string> mon_names;
+            mon_names.reserve( mons.size() );
+            for( const shared_ptr_fast<monster> &m : mons ) {
+                mon_names.push_back( m->name() );
             }
+            const int picked_idx = ccb::legacy_frontends::menus::choose_item_at_points(
+                                       "iuse::robotcontrol_pick_robot",
+                                       _( "Choose an endpoint to hack." ), mon_names, locations );
             if( picked_idx < 0 || static_cast<size_t>( picked_idx ) >= mons.size() ) {
                 p->add_msg_if_player( m_info, _( "Never mind" ) );
                 return 1;

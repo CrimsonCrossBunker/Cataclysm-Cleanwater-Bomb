@@ -24,7 +24,7 @@
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
@@ -48,7 +48,6 @@
 #include "talker.h"
 #include "translation.h"
 #include "translations.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -413,28 +412,18 @@ void player_activity::do_turn( Character &you )
 
         auto_resume = true;
         if( you.is_avatar() && !ignoreQuery ) {
-            int tired_choice = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                const std::vector<ccb::core::ui_prompt_option> options = {
-                    { 1, "continue", _( "Continue after a break." ), true },
-                    { 2, "maybe_later", _( "Maybe later." ), true },
-                    { 3, "finish_it", _( "Finish it." ), true },
-                };
-                tired_choice = ccb::core::try_headless_choose(
-                                   "player_activity::stamina_check",
-                                   _( "You struggle to continue.  Keep trying?" ),
-                                   options, true ).value_or( UILIST_CANCEL );
-            } else {
-                uilist tired_query;
-                tired_query.text = _( "You struggle to continue.  Keep trying?" );
-                tired_query.addentry( 1, true, 'c', _( "Continue after a break." ) );
-                tired_query.addentry( 2, true, 'm', _( "Maybe later." ) );
-                tired_query.addentry( 3, true, 'f', _( "Finish it." ) );
-                tired_query.query();
-                tired_choice = tired_query.ret;
-            }
+            ccb::legacy_frontends::menus::item_menu_config cfg;
+            cfg.title = _( "You struggle to continue.  Keep trying?" );
+            cfg.desc = _( "You struggle to continue.  Keep trying?" );
+            const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
+                { 1, "continue", _( "Continue after a break." ), true, 'c', {}, {} },
+                { 2, "maybe_later", _( "Maybe later." ), true, 'm', {}, {} },
+                { 3, "finish_it", _( "Finish it." ), true, 'f', {}, {} },
+            };
+            const int tired_choice = ccb::legacy_frontends::menus::choose_item_menu(
+                                         "player_activity::stamina_check", cfg, options );
             switch( tired_choice ) {
-                case UILIST_CANCEL:
+                case ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL:
                 case 2:
                     auto_resume = false;
                     if( travel_activity ) {

@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -78,7 +78,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -111,7 +110,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -131,7 +129,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -166,10 +163,8 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
     if( !bionic.get_item()->faults.empty() ) {
         const std::string prompt_msg =
             _( "This CBM is faulty.  You should mend it first.  Do you want to try?" );
-        const std::optional<bool> ans = p->is_avatar()
-                                        ? ccb::core::try_headless_confirm_yn( "iuse::pack_cbm_mend", prompt_msg )
-                                        : std::nullopt;
-        if( ans ? *ans : p->query_yn( prompt_msg ) ) {
+        if( ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                *p, "iuse::pack_cbm_mend", prompt_msg ) ) {
             p->mend_item( std::move( bionic ) );
         }
         return 0;
@@ -523,9 +518,8 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
         bool proceed = !p->is_armed();
         if( !proceed ) {
             const std::string prompt_msg = string_format( msg.c_str(), it->tname() );
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "iuse::wield_before_use", prompt_msg );
-            proceed = ans ? *ans : query_yn( prompt_msg );
+            proceed = ccb::legacy_frontends::menus::confirm_item_yn(
+                          "iuse::wield_before_use", prompt_msg );
         }
         if( proceed ) {
             if( !p->wield( *it ) ) {

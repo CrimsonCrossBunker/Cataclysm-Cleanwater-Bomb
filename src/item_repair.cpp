@@ -10,11 +10,11 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "fault.h"
-#include "item.h"
 #include "item_consumption.h"
 #include "itype.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "map.h"
 #ifdef MP_ENABLED
     #include "mp_client_conn.h"
@@ -198,9 +198,11 @@ bool confirm_target_ownership( Character &who, const item_location &target,
         }
         const vehicle &veh = cursor->veh;
         if( veh.has_owner() && !veh.is_owned_by( who ) ) {
-            if( !who.query_yn(
-                    _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                    veh.get_owner_name() ) ) {
+            const std::string prompt_msg = string_format(
+                                               _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                               veh.get_owner_name() );
+            if( !ccb::legacy_frontends::menus::confirm_actor_item_yn(
+                    who, "item_repair::vehicle_theft", prompt_msg ) ) {
                 return false;
             }
             selection.allow_theft = true;

@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -77,7 +77,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -111,7 +110,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h" // For play_game
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -131,7 +129,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -429,9 +426,7 @@ std::optional<int> iuse::poison( Character *p, item *it, const tripoint_bub_ms &
             return std::nullopt;
         }
         const std::string prompt_msg = _( "Are you sure you want to eat this?  It looks poisonous…" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iuse::poison", prompt_msg );
-        if( ans ? !*ans : !p->query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_item_yn( "iuse::poison", prompt_msg ) ) {
             return std::nullopt;
         }
     }
@@ -528,9 +523,8 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
     bool vampire = false;
     units::temperature blood_temp = units::from_kelvin( -1.0f ); //kelvins
     const std::string draw_prompt = _( "Draw your own blood?" );
-    const std::optional<bool> draw_ans = ccb::core::try_headless_confirm_yn(
-            "iuse::vacutainer_draw_blood", draw_prompt );
-    if( draw_ans ? *draw_ans : query_yn( draw_prompt ) ) {
+    if( ccb::legacy_frontends::menus::confirm_item_yn(
+            "iuse::vacutainer_draw_blood", draw_prompt ) ) {
         p->add_msg_if_player( m_info, _( "You drew your own blood…" ) );
         drew_blood = true;
         blood_temp = units::from_celsius( 37 );

@@ -39,7 +39,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +92,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +105,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -196,9 +194,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     }
     if( target_is_firewood && !confirmed ) {
         const std::string prompt_msg = _( "Do you really want to burn your firewood source?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iuse_actor::firestarter_firewood", prompt_msg );
-        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_item_yn(
+                "iuse_actor::firestarter_firewood", prompt_msg ) ) {
             return start_type::NONE;
         }
     }
@@ -217,9 +214,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
             if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
                 const std::string prompt_msg =
                     _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." );
-                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                    "iuse_actor::firestarter_adjacent_container", prompt_msg );
-                if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+                if( !ccb::legacy_frontends::menus::confirm_item_yn(
+                        "iuse_actor::firestarter_adjacent_container", prompt_msg ) ) {
                     return start_type::NONE;
                 } else {
                     // Don't ask multiple times if they say no and there are multiple fireplaces
@@ -238,9 +234,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     if( !confirmed && has_unactivated_brazier ) {
         const std::string prompt_msg =
             _( "There's a brazier there but you haven't set it up to contain the fire.  Continue?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iuse_actor::firestarter_unactivated_brazier", prompt_msg );
-        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_item_yn(
+                "iuse_actor::firestarter_unactivated_brazier", prompt_msg ) ) {
             return start_type::NONE;
         }
     }

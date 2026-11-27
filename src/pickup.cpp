@@ -21,7 +21,7 @@
 #include "cata_scope_helpers.h"
 #include "crafting.h"
 #include "contents_change_handler.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
@@ -46,12 +46,10 @@
 #include "pimpl.h"
 #include "player_activity.h"
 #include "point.h"
-#include "popup.h"
 #include "ret_val.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 
 using ItemCount = std::pair<item, int>;
@@ -98,39 +96,27 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
     empty_it.get_contents().clear_items();
     const bool can_pickup = u.can_stash( empty_it ) && u.can_pickWeight( empty_it );
 
-    int choice = CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        if( it.is_bucket_nonempty() ) {
-            options.push_back( { WIELD, "WIELD", string_format( _( "Wield %s" ), it.display_name() ), true } );
-            options.push_back( {
-                SPILL, "SPILL",
-                string_format( _( "Spill contents of %s, then pick up %s" ), it.tname(), it.display_name() ),
-                can_pickup
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "pickup::problematic_pickup", explain, options, true ) ) {
-            const bool valid = std::any_of( options.begin(), options.end(),
-            [&chosen]( const ccb::core::ui_prompt_option & opt ) {
-                return opt.enabled && opt.retval == *chosen;
-            } );
-            choice = valid ? *chosen : CANCEL;
-        }
-    } else {
-        uilist amenu;
-
-        amenu.text = explain;
-
-        if( it.is_bucket_nonempty() ) {
-            amenu.addentry( WIELD, true, 'w', _( "Wield %s" ), it.display_name() );
-            amenu.addentry( SPILL, can_pickup, 's', _( "Spill contents of %s, then pick up %s" ),
-                            it.tname(), it.display_name() );
-        }
-
-        amenu.query();
-        choice = amenu.ret;
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.title = explain;
+    cfg.desc = explain;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    if( it.is_bucket_nonempty() ) {
+        options.push_back( {
+            WIELD, "WIELD", string_format( _( "Wield %s" ), it.display_name() ), true, 'w', {}, {}
+        } );
+        options.push_back( {
+            SPILL, "SPILL",
+            string_format( _( "Spill contents of %s, then pick up %s" ), it.tname(), it.display_name() ),
+            can_pickup, 's', {}, {}
+        } );
     }
+    const int chosen = ccb::legacy_frontends::menus::choose_item_menu(
+                           "pickup::problematic_pickup", cfg, options );
+    const bool valid = std::any_of( options.begin(), options.end(),
+    [&chosen]( const ccb::legacy_frontends::menus::item_menu_option & opt ) {
+        return opt.enabled && opt.retval == chosen;
+    } );
+    const int choice = valid ? chosen : CANCEL;
 
     if( choice <= CANCEL || choice >= NUM_ANSWERS ) {
         return CANCEL;
@@ -142,48 +128,11 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
 bool Pickup::query_thief( const item &it )
 {
     const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
-    const auto &allow_key = force_uc ? input_context::disallow_lower_case_or_non_modified_letters
-                            : input_context::allow_all_keys;
     const std::string stealing_prompt = string_format(
                                             _( "Picking up %s will be considered stealing from %s, continue?" ), it.display_name(),
                                             it.get_owner_name() );
-    std::string answer;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "YES", _( "Yes" ), true },
-            { 1, "NO", _( "No" ), true },
-            { 2, "ALWAYS", _( "Always" ), true },
-            { 3, "NEVER", _( "Never" ), true }
-        };
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              "pickup::query_thief", stealing_prompt, options, false );
-        if( !chosen.has_value() || *chosen < 0 || *chosen == 1 ) {
-            answer = "NO";
-        } else if( *chosen == 0 ) {
-            answer = "YES";
-        } else if( *chosen == 2 ) {
-            answer = "ALWAYS";
-        } else if( *chosen == 3 ) {
-            answer = "NEVER";
-        } else {
-            answer = "NO";
-        }
-    } else {
-        answer = query_popup()
-                 .preferred_keyboard_mode( keyboard_mode::keycode )
-                 .allow_cancel( false )
-                 .context( "YES_NO_ALWAYS_NEVER" )
-                 .message( "%s", force_uc && !is_keycode_mode_supported()
-                           ? stealing_prompt + _( "  (Case sensitive)" )
-                           : stealing_prompt )
-                 .option( "YES", allow_key ) // yes, steal all items in this location that is selected
-                 .option( "NO", allow_key ) // no, pick up only what is free
-                 .option( "ALWAYS", allow_key ) // Yes, steal all items and stop asking me this question
-                 .option( "NEVER", allow_key ) // no, only grab free item and never ask me again
-                 .cursor( 1 ) // default to the second option `NO`
-                 .query()
-                 .action; // retrieve the input action
-    }
+    const std::string answer = ccb::legacy_frontends::menus::prompt_yes_no_always_never(
+                                   "pickup::query_thief", stealing_prompt, force_uc );
     // Get faction info for item so we can set steal persist
     const faction_id owner = it.get_owner();
     faction *owner_fac = g->faction_manager_ptr->get( owner, false );

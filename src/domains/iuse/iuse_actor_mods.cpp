@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -39,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -92,7 +91,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -106,7 +104,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -307,35 +304,18 @@ std::optional<int> molle_detach_actor::use( Character *p, item &it,
 {
 
     std::vector<const item *> items_attached = it.get_contents().get_added_pockets();
-    int ret = UILIST_CANCEL;
-    const std::string prompt_text = _( "Remove which accessory?" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( items_attached.size() );
-        for( size_t i = 0; i != items_attached.size(); ++i ) {
-            options.push_back( {
-                static_cast<int>( i ),
-                std::to_string( i ),
-                items_attached[i]->tname(),
-                true
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse_actor::molle_detach", prompt_text, options, true ) ) {
-            ret = *chosen;
-        }
-    } else {
-        uilist prompt;
-        prompt.text = prompt_text;
-
-        for( size_t i = 0; i != items_attached.size(); ++i ) {
-            prompt.addentry( uilist_entry( i, true, -1, items_attached[i]->tname(),
-                                           c_white, items_attached[i]->color_in_inventory() ) );
-        }
-
-        prompt.query();
-        ret = prompt.ret;
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.title = _( "Remove which accessory?" );
+    cfg.desc = cfg.title;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    options.reserve( items_attached.size() );
+    for( size_t i = 0; i != items_attached.size(); ++i ) {
+        options.push_back( {
+            static_cast<int>( i ), std::to_string( i ), items_attached[i]->tname(), true, -1, {}, {}
+        } );
     }
+    const int ret = ccb::legacy_frontends::menus::choose_item_menu(
+                        "iuse_actor::molle_detach", cfg, options );
 
     if( ret >= 0 && static_cast<size_t>( ret ) < items_attached.size() ) {
         p->i_add( it.get_contents().remove_pocket( ret ) );
@@ -472,12 +452,8 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
         if( !confirmed ) {
             const std::string prompt_msg =
                 _( "Are you sure?  You may be lacking the skills needed to reattach this modification." );
-            if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                    "iuse_actor::detach_gunmod_skill", prompt_msg ) ) {
-                confirmed = *ans;
-            } else {
-                confirmed = query_yn( prompt_msg );
-            }
+            confirmed = ccb::legacy_frontends::menus::confirm_item_yn(
+                            "iuse_actor::detach_gunmod_skill", prompt_msg );
         }
         if( confirmed ) {
             if( game_menus::inv::compare_item_menu( it, gun_copy, _( "Remove modification?" ) ).show() ) {
@@ -541,36 +517,22 @@ std::optional<int> modify_gunmods_actor::use( Character *p, item &it,
         }
     }
 
-    int ret = UILIST_CANCEL;
-    const std::string prompt_text = _( "Modify which part" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( mods.size() );
-        for( size_t i = 0; i != mods.size(); ++i ) {
-            options.push_back( {
-                static_cast<int>( i ),
-                std::to_string( i ),
-                string_format( "%s: %s", mods[i]->tname(),
-                mods[i]->get_use( "transform" )->get_name() ),
-                true
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iuse_actor::modify_gunmods", prompt_text, options, true ) ) {
-            ret = *chosen;
-        }
-    } else {
-        uilist prompt;
-        prompt.text = prompt_text;
-
-        for( size_t i = 0; i != mods.size(); ++i ) {
-            prompt.addentry( i, true, -1, string_format( "%s: %s", mods[i]->tname(),
-                mods[i]->get_use( "transform" )->get_name() ) );
-        }
-
-        prompt.query();
-        ret = prompt.ret;
+    ccb::legacy_frontends::menus::item_menu_config cfg;
+    cfg.title = _( "Modify which part" );
+    cfg.desc = cfg.title;
+    std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
+    options.reserve( mods.size() );
+    for( size_t i = 0; i != mods.size(); ++i ) {
+        options.push_back( {
+            static_cast<int>( i ),
+            std::to_string( i ),
+            string_format( "%s: %s", mods[i]->tname(),
+            mods[i]->get_use( "transform" )->get_name() ),
+            true, -1, {}, {}
+        } );
     }
+    const int ret = ccb::legacy_frontends::menus::choose_item_menu(
+                        "iuse_actor::modify_gunmods", cfg, options );
 
     if( ret >= 0 && static_cast<size_t>( ret ) < mods.size() ) {
         // set gun to default in case this changes anything

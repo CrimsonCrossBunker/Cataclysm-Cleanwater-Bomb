@@ -162,6 +162,19 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - MCP & Perf: `tools/dev_mcp/smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`), `bench_refactor_perf.py --skip-rebuild --sim-runs 1` (`mean_ms_per_turn = 16.730634`, `<= 17.805` cap, `monsters_cleared=137`).
   - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `D4: 5 -> 0`, `G1: 5415 -> 5399`, `G2: 984 -> 977`, `G3: 487 -> 482`, `U1: 792 -> 784`, `U2: 728 -> 719`, `U3: 1195 -> 1188`, `T1: 649 -> 642`, `T2: 1095`, `F1: 152 -> 148`, `F2: 497 -> 496`, `H1_total: 1213 -> 1210`, `Q4=(1387, 1804)`.
 
+### WP3.2: `InventorySystem` and `items` / `iuse` / `activities` UI Prompt Decoupling
+- **Core Changes**:
+  - Added `ccb::domains::items::InventorySystem` (`src/domains/items/inventory_system.{h,cpp}`) handling `PickupCmd` and `execute_pickup_selection(...)` via `Pickup::do_pickup(..., Pickup::interaction::unattended)` with `WorldMutationLog` (`DomainEventKind::item_transferred`, `tag="pickup"`) and zero `game.h` / `avatar.h` / `g->` dependencies inside `src/domains/items/inventory_system.*`.
+  - Extracted item/iuse/activity UI prompts into `src/legacy_frontends/menus/item_prompts.{h,cpp}` (`confirm_item_yn`, `confirm_actor_item_yn`, `notify_item_popup`, `notify_item_popup_or_headless`, `choose_item_menu`, `choose_item_label`, `choose_item_at_points`, `choose_spellbook_spell`, `browse_item_descriptions`, `prompt_item_int`, `prompt_item_query_int`, `prompt_item_string`, `prompt_item_text_imgui`, `prompt_yes_no_always_never`, `prompt_friends_me_cancel`, `scoped_item_banner`).
+  - Decoupled all 12 `src/activities/*.cpp` prompt sites, all 34 `src/domains/iuse/*.cpp` files, `src/iuse.cpp`, `src/iuse_actor.cpp`, `src/pickup.cpp`, `src/player_activity.cpp`, `src/domains/map/map_items_consume.cpp`, `src/item_unload.cpp`, `src/item_healing.cpp`, and `src/item_repair.cpp` (`U1 = U2 = 0` across these modules), stripped `core/ui_prompt_hook.h` and unused UI includes, and tightened 45 entries in `ai/ui-blocking-budget.json` to `0/0`.
+  - Added 2 Catch2 regression cases in `tests/inventory_system_test.cpp` (`[inventory_system][refactor_safety]`).
+- **Verification**:
+  - Static checks: `check_arch_boundaries.py --check --strict-target` (`0 errors, 0 warnings`), `check_ui_blocking.py --check` (`0 errors`, `legacy_calls=344, headless_guards=537`).
+  - Incremental WP build: `cataclysm` and `tests/cata_test` built cleanly via `safe-build` (`tests/build/` absent, `build/obj-tests-saved/` intact).
+  - Catch2 (cgroup-isolated): `[inventory_system],[refactor_safety]` passed (`535 assertions in 19 test cases`); `[pickup],[wield],[iuse],[iuse_actor],[unload],[repair]` hit only the 2 pre-existing `catch2-baseline.json` failures (`refit_item_inside_spillable_container`, `carried_item_snapshot_preserves_identity_and_rejects_partial_input`; 0 new failures).
+  - MCP checks: `tools/dev_mcp/smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`, 18/18 checks, 0 errors), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`).
+  - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `G4: 5036 -> 5032`, `U1: 784 -> 681`, `U2: 719 -> 562`, `U3: 1188 -> 1065`, `T1: 642 -> 632`, `F2: 496 -> 493`, `H1_total: 1210 -> 1207`, `Q4=(1387, 1804)`.
+
 
 
 
