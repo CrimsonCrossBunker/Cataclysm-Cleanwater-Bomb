@@ -138,6 +138,15 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - MCP: `smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`) and `scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED`, `CROSS-RUN DETERMINISM CHECK PASSED!`).
   - `check_refactor_completion.py --compile-commands build/compile-db/compile_commands.json --wp --update-ratchet` and `--phase 2`: `Overall: PASSED` (zero regressions across all 26 metrics: `G1=5415, G4=5036, F1=152, F2=497, S1=1282, H1_total=1213, D1=0, D2=0, D5=0, B2=0, Q4=(1387, 1804)`).
 
+### Phase 2 Exit Gate (L5/L6 Verification & Tag)
+- **Lua & CMake Contracts**: `check_platform_native_inventory.py` (`184` Platform v1 export roots), `check_platform_contract.py`, `check_platform_coverage.py`, `check_luals_declarations.py` (`1387` classes, `1804` methods, `8032` fields), and `check_cmake_contract.py` all passed (`exit code 0`).
+- **L5 Full Catch2 Sweep** (`/tmp/phase2_l5_report.json`):
+  - Executed `4,115/4,115` tests sequentially across 8 cgroup-isolated `env PATH=` batches (`missing_count=0`, `crashes=[]`): `3,967` passed, `141` pre-existing baseline failures reproduced, `20` baseline failures now passing, `1` known pre-existing baseline-failed `src/uilist.cpp:452` abort (`glide_choice_preview_does_not_try_to_escape_restraints`), and all `7` initial batch-noise failures passed isolated (`unexpected_after_isolated_recheck=[]`) -> `0` new regressions vs Phase 0 baseline.
+- **L6 Simulation Benchmark** (`bench_refactor_perf.py --skip-rebuild`, 3 runs x 1,000 turns, seed `20261125`):
+  - `mean_ms_per_turn = 17.521345` (`min=17.319321, median=17.460354, max=17.784361, stdev=0.238444`, within `<= 110%` cap `17.805` vs Phase 0 baseline `16.186161`; `monsters_cleared=137`, `0` debugmsg errors).
+- **Phase 2 Gate (`check_refactor_completion.py --compile-commands build/compile-db/compile_commands.json --phase 2`, `ast=libclang`)**: `Overall: PASSED` (`G1=5415, G2=984, G3=487, G4=5036, U1=792, U2=728, U3=1195, T1=649, T2=1095, F1=152, F2=497, S1=1282, S2=89, S3=25, H1_total=1213, D1=0, D2=0, D3=86, D4=5, D5=0, B1=2, B2=0, Q4=(1387, 1804)`). Tagged `r-phase2-done`.
+
+
 
 
 
