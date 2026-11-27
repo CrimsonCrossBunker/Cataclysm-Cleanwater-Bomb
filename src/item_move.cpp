@@ -13,7 +13,6 @@
 #include "contents_change_handler.h"
 #include "crafting.h"
 #include "flag.h"
-#include "item.h"
 #include "item_pocket.h"
 #include "item_stack.h"
 #include "json.h"

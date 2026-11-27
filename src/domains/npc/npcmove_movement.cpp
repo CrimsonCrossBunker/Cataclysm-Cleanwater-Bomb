@@ -1,3 +1,4 @@
+#include "domains/movement/movement_system.h"
 #include "npc_internal.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
@@ -241,7 +242,6 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
     }
 
     // Boarding moving vehicles is fine, unboarding isn't
-    bool moved = false;
     if( const optional_vpart_position vp = here.veh_at( pos ) ) {
         const optional_vpart_position ovp = here.veh_at( p );
         if( vp->vehicle().is_moving() &&
@@ -252,135 +252,10 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
         }
     }
 
-    Character &player_character = get_player_character();
-    if( p.z() != pos.z() ) {
-        // Z-level move
-        // For now just teleport to the destination
-        // TODO: Make it properly find the tile to move to
-        if( is_mounted() ) {
-            move_pause();
-            return;
-        }
-        mod_moves( -get_speed() );
-        moved = true;
-    } else if( has_effect( effect_stumbled_into_invisible ) &&
-               here.has_field_at( p, field_fd_last_known ) && !sees( here, player_character ) &&
-               attitude_to( player_character ) == Attitude::HOSTILE ) {
-        attack_air( p );
-        move_pause();
-    } else if( here.passable_through( p ) && !here.has_flag( ter_furn_flag::TFLAG_DOOR, p ) ) {
-        bool diag = trigdist && pos.x() != p.x() && pos.y() != p.y();
-        if( is_mounted() ) {
-            const double base_moves = run_cost( here.combined_movecost( pos, p ),
-                                                diag, p ) * 100.0 / mount_speed();
-            const double encumb_moves = get_weight() / 4800.0_gram;
-            mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
-            if( mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-                mounted_creature->use_mech_power( 1_kJ );
-            }
-        } else {
-            mod_moves( -run_cost( here.combined_movecost( pos, p ), diag, p ) );
-        }
-        moved = true;
-    } else if( here.open_door( *this, p, !here.is_outside( pos ), true ) ) {
-        if( !is_hallucination() ) { // hallucinations don't open doors
-            here.open_door( *this, p, !here.is_outside( pos ) );
-            mod_moves( -get_speed() );
-        } else { // hallucinations teleport through doors
-            mod_moves( -get_speed() );
-            moved = true;
-        }
-    } else if( doors::can_unlock_door( here, *this, tripoint_bub_ms( pt ) ) ) {
-        if( !is_hallucination() ) {
-            doors::unlock_door( here, *this, tripoint_bub_ms( pt ) );
-        } else {
-            mod_moves( -get_speed() );
-            moved = true;
-        }
-    } else if( get_dex() > 1 && here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_CLIMBABLE, p ) ) {
-        ///\EFFECT_DEX_NPC increases chance to climb CLIMBABLE furniture or terrain
-        int climb = get_dex();
-        if( one_in( climb ) ) {
-            add_msg_if_npc( m_neutral, _( "%1$s tries to climb the %2$s but slips." ), get_name(),
-                            here.tername( p ) );
-            mod_moves( -get_speed() * 4 );
-        } else {
-            add_msg_if_npc( m_neutral, _( "%1$s climbs over the %2$s." ), get_name(), here.tername( p ) );
-            mod_moves( ( -get_speed() * 5 ) - ( rng( 0, climb ) * 20 ) );
-            moved = true;
-        }
-    } else if( !no_bashing && !smash_ability().empty() && here.is_bashable( p ) &&
-               here.bash_rating( smash_ability(), p ) > 0 &&
-               !craft_reservation::bashing_would_break_reservation( here, *this, p ) ) {
-        mod_moves( -get_speed() * 0.8 );
-        here.bash( p, smash_ability() );
-    } else {
-        if( attitude == NPCATT_MUG ||
-            attitude == NPCATT_KILL ||
-            attitude == NPCATT_WAIT_FOR_LEAVE ) {
-            set_attitude( NPCATT_FLEE_TEMP );
-        }
-
-        set_moves( 0 );
-    }
-
-    if( moved ) {
-        make_footstep_noise();
-        const tripoint_bub_ms old_pos = pos;
-        if( in_vehicle ) {
-            here.unboard_vehicle( old_pos );
-        }
-        setpos( here, p );
-        if( old_pos.x() - p.x() < 0 ) {
-            facing = FacingDirection::RIGHT;
-        } else {
-            facing = FacingDirection::LEFT;
-        }
-        if( is_mounted() ) {
-            if( mounted_creature->pos_abs() != pos_abs() ) {
-                mounted_creature->setpos( pos_abs() );
-                mounted_creature->facing = facing;
-                mounted_creature->process_triggers();
-                here.creature_in_field( *mounted_creature );
-                here.creature_on_trap( *mounted_creature );
-            }
-        }
-        if( here.has_flag( ter_furn_flag::TFLAG_UNSTABLE, pos ) &&
-            !here.has_vehicle_floor( pos ) ) {
-            add_effect( effect_bouldering, 1_turns, true );
-        } else if( has_effect( effect_bouldering ) ) {
-            remove_effect( effect_bouldering );
-        }
-
-        if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_SIGHT, pos ) ) {
-            add_effect( effect_no_sight, 1_turns, true );
-        } else if( has_effect( effect_no_sight ) ) {
-            remove_effect( effect_no_sight );
-        }
-
-        // Close doors behind self (if you can)
-        if( ( rules.has_flag( ally_rule::close_doors ) && is_player_ally() ) && !is_hallucination() ) {
-            assign_activity( close_tile_activity_actor( old_pos ) );
-        }
-        // Lock doors as well
-        if( ( rules.has_flag( ally_rule::lock_doors ) && is_player_ally() ) && !is_hallucination() ) {
-            doors::lock_door( here, *this, old_pos );
-        }
-
-        if( here.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-            here.board_vehicle( p, this );
-        }
-        here.creature_on_trap( *this );
-        here.creature_in_field( *this );
-
-        if( will_be_cramped_in_vehicle_tile( here, here.get_abs( p ) ) ) {
-            if( !has_effect( effect_cramped_space ) ) {
-                add_msg_if_player_sees( *this, m_warning,
-                                        string_format( _( "%s has to really cram their huge body to fit." ), disp_name() ) );
-            }
-            add_effect( effect_cramped_space, 2_turns, true );
-        }
-    }
+    bool aborted = false;
+    ccb::domains::movement::default_movement_system().execute_npc_step(
+        *this, here, p, tripoint_bub_ms( pt ), no_bashing, aborted );
+    ( void )aborted;
 }
 
 

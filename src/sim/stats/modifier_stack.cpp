@@ -1,6 +1,7 @@
 #include "sim/stats/modifier_stack.h"
 
 #include <algorithm>
+#include <array>
 #include <tuple>
 #include <utility>
 
@@ -9,37 +10,67 @@ namespace ccb::sim
 namespace
 {
 
-template<typename StoredVec>
-std::vector<std::size_t> collect_op_indices( const StoredVec &entries, const ModifierOp op )
+constexpr int op_eval_bucket( const ModifierOp op ) noexcept
 {
-    std::vector<std::size_t> idxs;
-    for( std::size_t i = 0; i < entries.size(); ++i ) {
-        if( entries[i].entry.op == op ) {
-            idxs.push_back( i );
-        }
+    switch( op ) {
+        case ModifierOp::override_zero:
+            return 0;
+        case ModifierOp::flat_add:
+            return 1;
+        case ModifierOp::post_flat_multiply:
+        case ModifierOp::post_flat_divide:
+            return 2;
+        case ModifierOp::post_mult_flat_add:
+            return 3;
+        case ModifierOp::min_clamp:
+            return 4;
+        case ModifierOp::max_clamp:
+            return 5;
     }
-    std::sort( idxs.begin(), idxs.end(), [&entries]( const std::size_t a, const std::size_t b ) {
-        return std::tie( entries[a].entry.priority, entries[a].insertion_order ) <
-               std::tie( entries[b].entry.priority, entries[b].insertion_order );
-    } );
-    return idxs;
+    return 6;
 }
 
-template<typename StoredVec>
-std::vector<std::size_t> collect_scale_indices( const StoredVec &entries )
+template<typename SlotT, typename StoredVec>
+double apply_ordered_indices( const SlotT &slot, const StoredVec &entries,
+                              const std::size_t *const idxs, const std::size_t count,
+                              std::vector<ModifierEntry> *const out_applied )
 {
-    std::vector<std::size_t> idxs;
-    for( std::size_t i = 0; i < entries.size(); ++i ) {
-        const ModifierOp op = entries[i].entry.op;
-        if( op == ModifierOp::post_flat_multiply || op == ModifierOp::post_flat_divide ) {
-            idxs.push_back( i );
+    if( count > 0 && entries[idxs[0]].entry.op == ModifierOp::override_zero ) {
+        if( out_applied != nullptr ) {
+            out_applied->push_back( entries[idxs[0]].entry );
+        }
+        return 0.0;
+    }
+    double val = slot.base_value;
+    for( std::size_t k = 0; k < count; ++k ) {
+        const ModifierEntry &e = entries[idxs[k]].entry;
+        switch( e.op ) {
+            case ModifierOp::override_zero:
+                break;
+            case ModifierOp::flat_add:
+            case ModifierOp::post_mult_flat_add:
+                val += e.value;
+                break;
+            case ModifierOp::post_flat_multiply:
+                val *= e.value;
+                break;
+            case ModifierOp::post_flat_divide:
+                if( e.value != 0.0 ) {
+                    val /= e.value;
+                }
+                break;
+            case ModifierOp::min_clamp:
+                val = std::max( val, e.value );
+                break;
+            case ModifierOp::max_clamp:
+                val = std::min( val, e.value );
+                break;
+        }
+        if( out_applied != nullptr ) {
+            out_applied->push_back( e );
         }
     }
-    std::sort( idxs.begin(), idxs.end(), [&entries]( const std::size_t a, const std::size_t b ) {
-        return std::tie( entries[a].entry.priority, entries[a].insertion_order ) <
-               std::tie( entries[b].entry.priority, entries[b].insertion_order );
-    } );
-    return idxs;
+    return val;
 }
 
 } // namespace
@@ -165,50 +196,41 @@ EvaluatedStat ModifierStack::evaluate_detailed( const StatId stat ) const
 double ModifierStack::evaluate_slot( const StatSlot &slot,
                                      std::vector<ModifierEntry> *const out_applied ) const
 {
-    const auto zeros = collect_op_indices( slot.entries, ModifierOp::override_zero );
-    if( !zeros.empty() ) {
-        if( out_applied != nullptr ) {
-            out_applied->push_back( slot.entries[zeros.front()].entry );
-        }
-        return 0.0;
+    const std::size_t n = slot.entries.size();
+    if( n == 0 ) {
+        return slot.base_value;
     }
-    double val = slot.base_value;
-    for( const std::size_t i : collect_op_indices( slot.entries, ModifierOp::flat_add ) ) {
-        val += slot.entries[i].entry.value;
-        if( out_applied != nullptr ) {
-            out_applied->push_back( slot.entries[i].entry );
-        }
+    if( n == 1 ) {
+        const std::size_t idx0 = 0;
+        return apply_ordered_indices( slot, slot.entries, &idx0, 1, out_applied );
     }
-    for( const std::size_t i : collect_scale_indices( slot.entries ) ) {
-        const ModifierEntry &e = slot.entries[i].entry;
-        if( e.op == ModifierOp::post_flat_multiply ) {
-            val *= e.value;
-        } else if( e.value != 0.0 ) {
-            val /= e.value;
+
+    auto cmp = [&entries = slot.entries]( const std::size_t a, const std::size_t b ) {
+        return std::make_tuple( op_eval_bucket( entries[a].entry.op ), entries[a].entry.priority,
+                                entries[a].insertion_order ) <
+               std::make_tuple( op_eval_bucket( entries[b].entry.op ), entries[b].entry.priority,
+                                entries[b].insertion_order );
+    };
+
+    constexpr std::size_t kStackCap = 64;
+    if( n <= kStackCap ) {
+        std::array<std::size_t, kStackCap> stack_idxs{};
+        for( std::size_t i = 0; i < n; ++i ) {
+            if( out_applied == nullptr && slot.entries[i].entry.op == ModifierOp::override_zero ) {
+                return 0.0;
+            }
+            stack_idxs[i] = i;
         }
-        if( out_applied != nullptr ) {
-            out_applied->push_back( e );
-        }
+        std::sort( stack_idxs.begin(), stack_idxs.begin() + static_cast<std::ptrdiff_t>( n ), cmp );
+        return apply_ordered_indices( slot, slot.entries, stack_idxs.data(), n, out_applied );
     }
-    for( const std::size_t i : collect_op_indices( slot.entries, ModifierOp::post_mult_flat_add ) ) {
-        val += slot.entries[i].entry.value;
-        if( out_applied != nullptr ) {
-            out_applied->push_back( slot.entries[i].entry );
-        }
+
+    std::vector<std::size_t> heap_idxs( n );
+    for( std::size_t i = 0; i < n; ++i ) {
+        heap_idxs[i] = i;
     }
-    for( const std::size_t i : collect_op_indices( slot.entries, ModifierOp::min_clamp ) ) {
-        val = std::max( val, slot.entries[i].entry.value );
-        if( out_applied != nullptr ) {
-            out_applied->push_back( slot.entries[i].entry );
-        }
-    }
-    for( const std::size_t i : collect_op_indices( slot.entries, ModifierOp::max_clamp ) ) {
-        val = std::min( val, slot.entries[i].entry.value );
-        if( out_applied != nullptr ) {
-            out_applied->push_back( slot.entries[i].entry );
-        }
-    }
-    return val;
+    std::sort( heap_idxs.begin(), heap_idxs.end(), cmp );
+    return apply_ordered_indices( slot, slot.entries, heap_idxs.data(), n, out_applied );
 }
 
 } // namespace ccb::sim

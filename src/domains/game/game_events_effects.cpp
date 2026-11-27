@@ -20,7 +20,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
@@ -48,6 +47,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/movement_prompts.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_loader.h"
@@ -88,7 +88,6 @@
 #include "start_location.h"
 #include "stats_tracker.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "submap.h"
 #include "surroundings_menu.h"
 #include "talker.h"
@@ -98,7 +97,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "units.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
@@ -659,57 +657,8 @@ std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tri
         debugmsg( "point_selection_menu called with empty point set" );
         return std::nullopt;
     }
-
-    if( pts.size() == 1 ) {
-        return pts[0];
-    }
-
-    const tripoint_bub_ms upos = get_player_character().pos_bub();
-    const std::string title = _( "Climb where?" );
-    std::vector<std::string> labels;
-    labels.reserve( pts.size() );
-    for( const tripoint_bub_ms &pt : pts ) {
-        // TODO: Sort the menu so that it can be used with numpad directions
-        const std::string &dir_arrow = direction_arrow( direction_from( upos.xy(), pt.xy() ) );
-        const std::string &dir_name = direction_name( direction_from( upos.xy(), pt.xy() ) );
-        const std::string &up_or_down = up ? _( "Climb up %s (%s)" ) : _( "Climb down %s (%s)" );
-        // TODO: Inform player what is on said tile
-        // But don't just print terrain name (in many cases it will be "open air")
-        labels.push_back( string_format( up_or_down, dir_name, dir_arrow ) );
-    }
-
-    int ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( labels.size() );
-        for( size_t idx = 0; idx < labels.size(); ++idx ) {
-            options.push_back( {
-                static_cast<int>( idx ), std::to_string( idx ), labels[idx], true
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "game::point_selection_menu", title, options, true ) ) {
-            if( ccb::internal::game_split::is_valid_headless_choice( options, *chosen ) ) {
-                ret = *chosen;
-            }
-        }
-    } else {
-        uilist pmenu;
-        pmenu.title = title;
-        int num = 0;
-        for( const std::string &label : labels ) {
-            pmenu.addentry( num++, true, MENU_AUTOASSIGN, "%s", label );
-        }
-
-        pmenu.query();
-        ret = pmenu.ret;
-    }
-
-    if( ret < 0 || static_cast<size_t>( ret ) >= pts.size() ) {
-        return std::nullopt;
-    }
-
-    return pts[ret];
+    return ccb::legacy_frontends::menus::select_point_menu(
+               get_player_character().pos_bub(), pts, up );
 }
 namespace cata_event_dispatch
 {

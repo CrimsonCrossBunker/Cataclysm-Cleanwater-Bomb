@@ -7,7 +7,6 @@
 #include "coordinates.h"
 #include "flexbuffer_json.h"
 #include "int_id.h"
-#include "item.h"
 #include "item_uid.h"
 #include "json.h"
 #include "map.h"

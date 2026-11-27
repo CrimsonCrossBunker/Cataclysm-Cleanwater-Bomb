@@ -27,6 +27,7 @@
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
+#include "domains/movement/movement_system.h"
 #include "editmap.h"
 #include "enums.h"
 #include "event.h"
@@ -80,7 +81,6 @@
 #include "rng.h"
 #include "scent_map.h"
 #include "sounds.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -109,7 +109,7 @@ static const trait_id trait_MASOCHIST_MED( "MASOCHIST_MED" );
 
 bool game::phasing_move( const tripoint_bub_ms &dest_loc, const bool via_ramp )
 {
-    return phasing_move( get_avatar(), dest_loc, via_ramp );
+    return phasing_move( u, dest_loc, via_ramp );
 }
 
 bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp )
@@ -207,7 +207,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
 
 bool game::phasing_move_enchant( const tripoint_bub_ms &dest_loc, const int phase_distance )
 {
-    return phasing_move_enchant( get_avatar(), dest_loc, phase_distance );
+    return phasing_move_enchant( u, dest_loc, phase_distance );
 }
 
 bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc,
@@ -298,17 +298,17 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
 
 bool game::can_move_furniture( tripoint_bub_ms fdest, const tripoint_rel_ms &dp )
 {
-    return can_move_furniture( get_avatar(), fdest, dp );
+    return can_move_furniture( u, fdest, dp );
 }
 
 int game::grabbed_furn_move_time( const tripoint_rel_ms &dp )
 {
-    return grabbed_furn_move_time( get_avatar(), dp );
+    return grabbed_furn_move_time( u, dp );
 }
 
 bool game::grabbed_furn_move( const tripoint_rel_ms &dp )
 {
-    return grabbed_furn_move( get_avatar(), dp );
+    return grabbed_furn_move( u, dp );
 }
 
 bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const tripoint_rel_ms &dp )
@@ -626,7 +626,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
 
 bool game::grabbed_move( const tripoint_rel_ms &dp, const bool via_ramp, bool stairs_move )
 {
-    return grabbed_move( get_avatar(), dp, via_ramp, stairs_move );
+    return grabbed_move( u, dp, via_ramp, stairs_move );
 }
 
 bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool via_ramp,
@@ -638,7 +638,7 @@ bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool v
 
     // vehicle: pulling, pushing, or moving around the grabbed object.
     if( who.get_grab_type() == object_type::VEHICLE ) {
-        return grabbed_veh_move_helper( who, dp, stairs_move );
+        return ccb::internal::game_split::dispatch_grabbed_veh_move( who, dp, stairs_move );
     }
 
     if( who.get_grab_type() == object_type::FURNITURE ||
@@ -658,3 +658,84 @@ bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool v
     who.grab( object_type::NONE );
     return false;
 }
+
+bool game::walk_move( const tripoint_bub_ms &dest_loc, const bool via_ramp,
+                      const bool furniture_move )
+{
+    return walk_move( u, dest_loc, via_ramp, furniture_move );
+}
+
+bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp,
+                      const bool furniture_move, const walk_move_choices *choices )
+{
+    return ccb::domains::movement::default_movement_system().execute_walk(
+               who, dest_loc, via_ramp, furniture_move, choices );
+}
+
+void game::vertical_move( int movez, bool force, bool peeking )
+{
+    vertical_move( u, movez, force, peeking );
+}
+
+void game::vertical_move( Character &who, int movez, bool force, bool peeking,
+                          const vertical_move_choices *choices )
+{
+    ccb::domains::movement::default_movement_system().execute_vertical(
+        who, movez, force, peeking, choices );
+}
+
+namespace ccb::internal::game_split
+{
+
+bool dispatch_grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool via_ramp,
+                            const bool stairs_move, const walk_move_choices *const choices )
+{
+    if( who.get_grab_type() == object_type::NONE ) {
+        return false;
+    }
+    if( who.get_grab_type() == object_type::VEHICLE ) {
+        return ccb::internal::game_split::dispatch_grabbed_veh_move( who, dp, stairs_move );
+    }
+    if( who.get_grab_type() == object_type::FURNITURE ||
+        who.get_grab_type() == object_type::FURNITURE_ON_VEHICLE ) {
+        const activity_execution execution = who.activity.execution();
+        const character_action_guard lifetime( who );
+        who.assign_activity( move_furniture_activity_actor( dp, via_ramp,
+                choices ? std::make_optional( *choices ) : std::nullopt ) );
+        if( lifetime ) {
+            who.activity.set_execution( execution );
+        }
+        return true;
+    }
+    who.add_msg_if_player( m_info, _( "Nothing at grabbed point %d,%d,%d or bad grabbed object type." ),
+                           who.grab_point.x(), who.grab_point.y(), who.grab_point.z() );
+    who.grab( object_type::NONE );
+    return false;
+}
+
+bool phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp )
+{
+    return g->phasing_move( who, dest_loc, via_ramp );
+}
+
+bool phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc, const int phase_distance )
+{
+    return g->phasing_move_enchant( who, dest_loc, phase_distance );
+}
+
+point_rel_sm place_character( Character &who, const tripoint_bub_ms &dest_loc )
+{
+    return g->place_character( who, dest_loc );
+}
+
+bool vertical_shift( const int dest_z )
+{
+    return g->vertical_shift( dest_z );
+}
+
+void update_map( Character &who, const bool z_level_changed )
+{
+    g->update_map( who, z_level_changed );
+}
+
+} // namespace ccb::internal::game_split

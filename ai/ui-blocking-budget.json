@@ -9,8 +9,8 @@
     "src/input_popup.cpp"
   ],
   "totals": {
-    "legacy_calls": 452,
-    "headless_guards": 703
+    "legacy_calls": 448,
+    "headless_guards": 694
   },
   "files": {
     "src/activities/p1_aim_ranged.cpp": {
@@ -170,8 +170,8 @@
       "min_headless_guards": 12
     },
     "src/avatar_action.cpp": {
-      "max_legacy_calls": 6,
-      "min_headless_guards": 10
+      "max_legacy_calls": 4,
+      "min_headless_guards": 5
     },
     "src/basecamp.cpp": {
       "max_legacy_calls": 3,
@@ -830,8 +830,8 @@
       "min_headless_guards": 0
     },
     "src/domains/game/game_events_effects.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_helpers.cpp": {
       "max_legacy_calls": 3,
@@ -886,18 +886,10 @@
       "min_headless_guards": 0
     },
     "src/domains/game/game_movement_hazards.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_movement_place.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/game/game_movement_stairs.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/domains/game/game_movement_walk.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },

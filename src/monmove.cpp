@@ -25,17 +25,16 @@
 #include "bionics.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
+#include "domains/movement/movement_system.h"
 #include "effect.h"
 #include "enums.h"
 #include "field.h"
 #include "field_type.h"
 #include "game.h"
 #include "gates.h"
-#include "item.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
 #include "map.h"
@@ -1381,11 +1380,8 @@ void monster::move()
 
             // is there an openable door?
             if( can_open_doors &&
-                here.open_door( *this, candidate, !here.is_outside( pos_bub() ), true ) ) {
-                consider( { candidate_abs, monster_step_kind::door } );
-                continue;
-            } else if( can_open_doors && doors::can_unlock_door( here, *this, candidate ) ) {
-                doors::unlock_door( here, *this, candidate );
+                ccb::domains::movement::default_movement_system().probe_monster_door(
+                    *this, here, candidate ) != ccb::domains::movement::monster_door_probe::none ) {
                 consider( { candidate_abs, monster_step_kind::door } );
                 continue;
             }
@@ -1425,23 +1421,12 @@ void monster::move()
     // Finished logic section.  By this point, we should have chosen a square to
     //  move to (moved = true).
     if( moved ) { // Actual effects of moving to the square we've chosen
-        monster_movement_plan movement_plan( *this, here,
-        { next_step, destination, pacified, can_open_doors } );
-        const monster_movement_result result = movement_plan.commit( movement_plan.proposal(), here );
+        const monster_movement_result result =
+            ccb::domains::movement::default_movement_system().execute_monster_step(
+                *this, here, next_step, destination, pacified,
+                can_open_doors, drag_to, dragged_foe );
         if( result == monster_movement_result::stale || result == monster_movement_result::cancelled ) {
             return;
-        }
-        if( result == monster_movement_result::blocked ) {
-            mod_moves( -get_speed() ); // Avoid retrying an unchanged blocked action forever.
-        }
-        if( has_effect( effect_dragging ) && dragged_foe != nullptr ) {
-
-            if( !dragged_foe->has_effect( effect_grabbed ) ) {
-                dragged_foe = nullptr;
-                remove_effect( effect_dragging );
-            } else if( drag_to != pos_abs() && creatures.creature_at( drag_to ) == nullptr ) {
-                dragged_foe->move_to( drag_to );
-            }
         }
     } else {
         moves = 0;

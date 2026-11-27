@@ -28,7 +28,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
@@ -96,7 +95,6 @@
 #include "sounds.h"
 #include "start_location.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -294,7 +292,7 @@ static void autopulp_or_butcher( avatar &u )
 
 point_rel_sm game::place_player( const tripoint_bub_ms &dest_loc, bool quick )
 {
-    return place_character( get_avatar(), dest_loc, quick );
+    return place_character( u, dest_loc, quick );
 }
 
 point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_loc, bool quick )

@@ -7,18 +7,17 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "creature_tracker.h"
 #include "cata_scope_helpers.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "climbing.h"
+#include "domains/game/game_internal.h"
 #include "flag.h"
 #include "game.h"
-#include "item.h"
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"
+#include "legacy_frontends/menus/movement_prompts.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -30,7 +29,6 @@
 #include "string_formatter.h"
 #include "rng.h"
 #include "translations.h"
-#include "uilist.h"
 #include "weather.h"
 #include "vehicle.h"
 #include "vehicle_uid.h"
@@ -186,66 +184,66 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
         who.add_msg_if_player( title );
         return std::nullopt;
     }
-    size_t selected = 0;
-    if( options.size() != 1 || !options.front().enabled ) {
-        uilist menu;
-        menu.text = title;
-        for( size_t i = 0; i < options.size(); ++i ) {
-            menu.addentry( i, options[i].enabled, MENU_AUTOASSIGN, options[i].label );
+
+    std::vector<ccb::legacy_frontends::menus::vertical_prompt_option_view> views;
+    views.reserve( options.size() );
+    for( const vertical_move_option &opt : options ) {
+        views.push_back( {
+            opt.label,
+            opt.confirmation,
+            opt.enabled,
+            opt.one_way,
+            opt.unwield,
+            opt.blocker,
+            opt.danger,
+            opt.detach_vine,
+            opt.drag
+        } );
+    }
+
+    ccb::legacy_frontends::menus::vertical_prompt_decision decision;
+    const auto char_confirm = [&]( const std::string & message ) {
+        return who.query_yn( message );
+    };
+    std::optional<item_disposition> chosen_unwield;
+    int64_t chosen_wielded_uid = 0;
+    const auto unwield_fn = [&]() {
+        const auto weapon = who.get_wielded_item();
+        if( !weapon ) {
+            return false;
         }
-        menu.query();
-        if( !unchanged() || menu.ret < 0 || static_cast<size_t>( menu.ret ) >= options.size() ) {
+        chosen_unwield = query_item_disposition( who, weapon,
+                         _( "Put your two-handed weapon away before climbing?" ) );
+        chosen_wielded_uid = weapon->uid().get_value();
+        return chosen_unwield.has_value();
+    };
+    if( !ccb::legacy_frontends::menus::query_vertical_move_options(
+            title, views, unchanged, char_confirm, unwield_fn, decision ) ||
+        decision.selected_index >= options.size() ) {
+        return std::nullopt;
+    }
+    vertical_move_selection choice = options[decision.selected_index].selection;
+    const auto &option = options[decision.selected_index];
+    if( option.unwield ) {
+        if( !chosen_unwield || chosen_wielded_uid != choice.choices.wielded_uid ) {
             return std::nullopt;
         }
-        selected = menu.ret;
+        choice.choices.unwield = chosen_unwield;
     }
-    const auto &option = options[selected];
-    if( !option.enabled ) {
-        return std::nullopt;
-    }
-    auto choice = option.selection;
-    const auto confirm = [&]( const std::string & message ) {
-        return who.query_yn( message ) && unchanged();
-    };
-    if( !option.confirmation.empty() && !confirm( option.confirmation ) ) {
-        return std::nullopt;
-    }
-    if( option.one_way ) {
+    if( decision.allow_one_way ) {
         choice.choices.allow_one_way = true;
     }
-    if( option.unwield ) {
-        const auto weapon = who.get_wielded_item();
-        if( !weapon || weapon->uid().get_value() != choice.choices.wielded_uid ) {
-            return std::nullopt;
-        }
-        choice.choices.unwield = query_item_disposition( who, weapon,
-                                 _( "Put your two-handed weapon away before climbing?" ) );
-        if( !choice.choices.unwield || !unchanged() ) {
-            return std::nullopt;
-        }
-    }
-    if( option.blocker ) {
-        if( !confirm( _( "There is someone on the stairs.  Attempt to push past?" ) ) ) {
-            return std::nullopt;
-        }
+    if( decision.allow_blocker ) {
         choice.choices.allow_blocker = true;
     }
-    if( option.danger ) {
-        if( !confirm( _( "There appears to be a dangerous field at your destination.  Continue?" ) ) ) {
-            return std::nullopt;
-        }
+    if( decision.allow_danger ) {
         choice.choices.allow_danger = true;
     }
     if( option.detach_vine ) {
-        choice.choices.detach_vine = who.query_yn(
-                                         _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) );
-        if( !unchanged() ) {
-            return std::nullopt;
-        }
+        choice.choices.detach_vine = decision.detach_vine;
     }
     if( option.drag ) {
-        choice.choices.drag_direction = choose_direction(
-                                            _( "Select a direction to push grabbed object towards." ) );
+        choice.choices.drag_direction = decision.drag_direction;
     }
     return unchanged() ? std::make_optional( choice ) : std::nullopt;
 }
@@ -261,11 +259,8 @@ vertical_move_prompt make_climb_down_prompt( Character &who, map &here,
         square_dist( who.pos_bub( here ).xy(), ledge.xy() ) > 1 ) {
         return prompt;
     }
-    // This fills menu data only: no host input or simulation is performed.
-    uilist menu;
-    g->climb_down_menu_gen( who, ledge, menu );
-    for( const auto &entry : menu.entries ) {
-        const int_id<climbing_aid> aid( entry.retval - 0x1000 );
+    for( const auto &entry : ccb::internal::game_split::collect_climb_down_options( who, ledge ) ) {
+        const int_id<climbing_aid> aid( entry.encoded_id - 0x1000 );
         if( !aid.is_valid() ) {
             continue;
         }
@@ -276,7 +271,7 @@ vertical_move_prompt make_climb_down_prompt( Character &who, map &here,
         choice.direction = -1;
         choice.action = "climb";
         choice.aid = aid.id();
-        option.label = entry.txt;
+        option.label = entry.text;
         const auto risk = g->climb_down_prompt( who, ledge, choice.aid );
         option.enabled = entry.enabled && risk.has_value();
         if( risk ) {

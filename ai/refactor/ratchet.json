@@ -118,28 +118,28 @@
   "last": {
     "function_metrics_mode": "libclang",
     "metrics": {
-      "G1": 5415,
-      "G2": 984,
-      "G3": 487,
+      "G1": 5399,
+      "G2": 977,
+      "G3": 482,
       "G4": 5036,
-      "U1": 792,
-      "U2": 728,
-      "U3": 1195,
-      "T1": 649,
+      "U1": 784,
+      "U2": 719,
+      "U3": 1188,
+      "T1": 642,
       "T2": 1095,
       "T3_item_methods": 851,
       "T3_item_forbidden_methods": 91,
       "T3_dispatch_chains": 4,
-      "F1": 152,
-      "F2": 497,
+      "F1": 148,
+      "F2": 496,
       "S1": 1282,
       "S2": 89,
       "S3": 25,
-      "H1_total": 1213,
+      "H1_total": 1210,
       "D1": 0,
       "D2": 0,
       "D3": 86,
-      "D4": 5,
+      "D4": 0,
       "D5": 0,
       "B1": 2,
       "B2": 0,
@@ -148,14 +148,14 @@
     },
     "details": {
       "H1_per_header": {
-        "character.h": 304,
-        "map.h": 302,
-        "item.h": 267,
-        "vehicle.h": 169,
-        "npc.h": 171
+        "character.h": 300,
+        "map.h": 306,
+        "item.h": 259,
+        "vehicle.h": 172,
+        "npc.h": 173
       },
       "root_forbidden_ui_and_lua": 0,
-      "domains_lua_platform_includes": 294
+      "domains_lua_platform_includes": 290
     }
   }
 }

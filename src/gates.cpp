@@ -14,7 +14,6 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -24,7 +23,6 @@
 #include "game.h" // TODO: This is a circular dependency
 #include "generic_factory.h"
 #include "iexamine.h"
-#include "item.h"
 #include "itype.h"
 #include "line.h"
 #include "lua_platform_content.h"

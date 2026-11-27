@@ -540,32 +540,34 @@ void game::climb_down_menu_gen( const tripoint_bub_ms &examp, uilist &cmenu )
 
 void game::climb_down_menu_gen( Character &you, const tripoint_bub_ms &examp, uilist &cmenu )
 {
-    // NOTE this menu may be merged with the iexamine::ledge menu, manage keys carefully!
+    for( const ccb::internal::game_split::climb_down_option_entry &opt :
+         ccb::internal::game_split::collect_climb_down_options( you, examp ) ) {
+        cmenu.addentry( opt.encoded_id, opt.enabled, opt.hotkey, opt.text );
+    }
+}
 
+std::vector<ccb::internal::game_split::climb_down_option_entry>
+ccb::internal::game_split::collect_climb_down_options( Character &you,
+        const tripoint_bub_ms &examp )
+{
+    std::vector<ccb::internal::game_split::climb_down_option_entry> entries;
     map &here = get_map();
 
     if( !here.valid_move( you.pos_bub(), examp, false, true ) ) {
-        // Can't move horizontally to the ledge
-        return;
+        return entries;
     }
 
-    // Scan the height of the drop and what's in the way.
     const climbing_aid::fall_scan fall( examp );
-
     add_msg_debug( debugmode::DF_IEXAMINE, "Ledge height %d", fall.height );
     if( fall.height == 0 ) {
         you.add_msg_if_player( _( "You can't climb down there." ) );
-        return;
+        return entries;
     }
 
-    // This is used to mention object names.  TODO make this more flexible.
-    std::string target_disp_name = here.disp_name( fall.pos_furniture_or_floor() );
-
+    const std::string target_disp_name = here.disp_name( fall.pos_furniture_or_floor() );
     climbing_aid::condition_list conditions = climbing_aid::detect_conditions( you, examp );
-
     climbing_aid::aid_list aids = climbing_aid::list( conditions );
 
-    // Debug:
     {
         add_msg_debug( debugmode::DF_IEXAMINE, "Climbing aid conditions: %d", conditions.size() );
         for( climbing_aid::condition &cond : conditions ) {
@@ -585,31 +587,30 @@ void game::climb_down_menu_gen( Character &you, const tripoint_bub_ms &examp, ui
         const int effective_max_height = ccb::internal::game_split::effective_vehicle_ladder_climb_height(
                                              *aid, conditions,
                                              aid->down.max_height );
-        // Enable climbing aid unless it would deploy furniture in occupied tiles.
         bool enable_aid = true;
         if( aid->down.deploys_furniture() &&
             fall.height_until_furniture < std::min( fall.height, effective_max_height ) ) {
-            // Can't deploy because it would overwrite existing furniture.
             enable_aid = false;
         }
-
-        // Certain climbing aids can't be used for partial descent.
         if( !aid->down.allow_remaining_height && effective_max_height < fall.height ) {
-            // TODO this check could block the safest non-deploying aid!
             enable_aid = false;
         }
 
         int hotkey = aid->down.menu_hotkey;
         if( hotkey == 0 ) {
-            // Deployables require a hotkey def and we only show one non-deployable; use 'c' for it.
             hotkey = 'c';
         }
 
-        std::string text_translated = enable_aid ?
-                                      aid->down.menu_text.translated() : aid->down.menu_cant.translated();
-        cmenu.addentry( climb_affordance_menu_encode( aid->id ), enable_aid, hotkey,
-                        string_format( text_translated, target_disp_name ) );
+        const std::string text_translated = enable_aid ?
+                                            aid->down.menu_text.translated() : aid->down.menu_cant.translated();
+        entries.push_back( {
+            climb_affordance_menu_encode( aid->id ),
+            enable_aid,
+            hotkey,
+            string_format( text_translated, target_disp_name )
+        } );
     }
+    return entries;
 }
 
 bool game::climb_down_menu_pick( const tripoint_bub_ms &examp, int retval )

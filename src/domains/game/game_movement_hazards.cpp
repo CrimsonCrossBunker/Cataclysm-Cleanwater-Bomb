@@ -34,7 +34,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
@@ -51,6 +50,7 @@
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
+#include "legacy_frontends/menus/movement_prompts.h"
 #include "item_activation.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -106,7 +106,6 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "trap.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -298,7 +297,7 @@ bool game::disable_robot( const tripoint_bub_ms &p )
     const mtype_id mid = critter.type->id;
     const itype_id mon_item_id = critter.type->revert_to_itype;
     if( !mon_item_id.is_empty() &&
-        ccb::internal::game_split::confirm_yn_or_headless( "game::disable_robot",
+        ccb::legacy_frontends::menus::confirm_movement_yn( "game::disable_robot",
                 string_format( _( "Deactivate the %s?" ), critter.name() ) ) ) {
         const disable_activity_actor actor( p, disable_activity_actor::get_disable_turns(), false );
         u.assign_activity( actor );
@@ -306,24 +305,11 @@ bool game::disable_robot( const tripoint_bub_ms &p )
     }
     // Manhacks are special, they have their own menu here.
     if( mid == mon_manhack ) {
-        int choice = UILIST_CANCEL;
         const std::string title = _( "Reprogram the manhack?" );
         const std::string opt_label = critter.has_effect( effect_docile )
                                       ? _( "Engage targets." )
                                       : _( "Follow me." );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 0, "0", opt_label, true }
-            };
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "game::reprogram_manhack", title, options, true ) ) {
-                choice = *chosen == 0 ? 0 : UILIST_CANCEL;
-            }
-        } else {
-            choice = uilist( title, { opt_label } );
-        }
-
-        if( choice == 0 ) {
+        if( ccb::legacy_frontends::menus::query_reprogram_manhack_menu( title, opt_label ) ) {
             u.assign_activity( disable_activity_actor( p, disable_activity_actor::get_disable_turns(),
                     true ) );
         }
@@ -339,13 +325,13 @@ bool game::is_dangerous_tile( const tripoint_bub_ms &dest_loc ) const
 bool game::prompt_dangerous_tile( const tripoint_bub_ms &dest_loc,
                                   std::vector<std::string> *harmful_stuff ) const
 {
-    return prompt_dangerous_tile( get_avatar(), dest_loc, harmful_stuff );
+    return prompt_dangerous_tile( u, dest_loc, harmful_stuff );
 }
 
 std::vector<std::string> game::get_dangerous_tile( const tripoint_bub_ms &dest_loc,
         const size_t max ) const
 {
-    return get_dangerous_tile( get_avatar(), dest_loc, max );
+    return get_dangerous_tile( u, dest_loc, max );
 }
 
 bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc,
@@ -371,9 +357,10 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
     }
 
     if( !harmful_stuff->empty() && !skip_confirmation &&
-        !ccb::internal::game_split::character_confirm_yn_or_headless( who, "game::prompt_dangerous_tile",
-                string_format( _( "Really step into %s?" ),
-                               enumerate_as_string( *harmful_stuff ) ) ) ) {
+        ( !who.is_avatar() || !ccb::legacy_frontends::menus::confirm_movement_yn(
+              "game::prompt_dangerous_tile",
+              string_format( _( "Really step into %s?" ),
+                             enumerate_as_string( *harmful_stuff ) ) ) ) ) {
         return false;
     }
     if( !harmful_stuff->empty() && who.is_mounted() && here.is_open_air( dest_loc ) ) {
@@ -509,7 +496,7 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
 }
 void game::on_move_effects()
 {
-    on_move_effects( get_avatar() );
+    on_move_effects( u );
 }
 
 void game::on_move_effects( Character &who )
@@ -674,3 +661,75 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
     activity.set_execution( who.activity.execution() );
     who.assign_activity( activity );
 }
+
+namespace ccb::internal::game_split
+{
+
+std::vector<std::string> get_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc )
+{
+    return g->get_dangerous_tile( who, dest_loc );
+}
+
+bool prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc,
+                            std::vector<std::string> *const harmful_stuff )
+{
+    return g->prompt_dangerous_tile( who, dest_loc, harmful_stuff );
+}
+
+bool check_safe_mode_allowed()
+{
+    return g->check_safe_mode_allowed();
+}
+
+bool has_no_seen_monsters()
+{
+    return g->mostseen == 0;
+}
+
+bool disable_robot( const tripoint_bub_ms &dest_loc )
+{
+    return g->disable_robot( dest_loc );
+}
+
+void on_move_effects( Character &who )
+{
+    g->on_move_effects( who );
+}
+
+void start_hauling( Character &who, const tripoint_bub_ms &oldpos )
+{
+    g->start_hauling( who, oldpos );
+}
+
+autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
+        const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &old_abs_pos )
+{
+    if( g->safe_mode != SAFE_MODE_ON ) {
+        return autopeek_outcome::continue_move;
+    }
+    here.build_map_cache( dest_loc.z() );
+    here.update_visibility_cache( dest_loc.z() );
+    g->mon_info_update();
+    if( g->check_safe_mode_allowed() || you.is_hauling() ) {
+        return autopeek_outcome::continue_move;
+    }
+    const bool ignore_enemy = ccb::legacy_frontends::menus::run_autopeek_prompt( [&]() {
+        const tripoint_bub_ms src_loc = here.get_bub( old_abs_pos );
+        tripoint_bub_ms center( src_loc.x(), src_loc.y(), dest_loc.z() );
+        const look_around_result result =
+            g->look_around( false, center, center, false, false, true );
+        return result.peek_action == PA_MOVE;
+    } );
+    if( !ignore_enemy ) {
+        return autopeek_outcome::revert_move;
+    }
+    you.add_msg_if_player( m_info, _( "Ignoring enemy!" ) );
+    for( auto &elem : you.as_avatar()->get_mon_visible().new_seen_mon ) {
+        monster &critter = *elem;
+        critter.ignoring = rl_dist( you.pos_bub(), critter.pos_bub() );
+    }
+    g->set_safe_mode( SAFE_MODE_ON );
+    return autopeek_outcome::ignored_enemy;
+}
+
+} // namespace ccb::internal::game_split

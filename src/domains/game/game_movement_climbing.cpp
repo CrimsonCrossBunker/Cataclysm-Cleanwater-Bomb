@@ -21,10 +21,10 @@
 #include "character_martial_arts.h"
 #include "climbing.h"
 #include "clzones.h"
+#include "color.h"
 #include "computer.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
@@ -43,6 +43,7 @@
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
+#include "legacy_frontends/menus/movement_prompts.h"
 #include "item_activation.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -124,7 +125,7 @@ static const trait_id trait_BADKNEES( "BADKNEES" );
 float game::slip_down_chance( climb_maneuver maneuver, climbing_aid_id aid_id,
                               bool show_chance_messages )
 {
-    return slip_down_chance( get_avatar(), maneuver, aid_id, show_chance_messages );
+    return slip_down_chance( u, maneuver, aid_id, show_chance_messages );
 }
 
 float game::slip_down_chance( const Character &who, climb_maneuver, climbing_aid_id aid_id,
@@ -277,7 +278,7 @@ float game::slip_down_chance( const Character &who, climb_maneuver, climbing_aid
 bool game::slip_down( climb_maneuver maneuver, climbing_aid_id aid_id,
                       bool show_chance_messages )
 {
-    return slip_down( get_avatar(), maneuver, aid_id, show_chance_messages );
+    return slip_down( u, maneuver, aid_id, show_chance_messages );
 }
 
 bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id aid_id,
@@ -312,15 +313,15 @@ void game::climb_down( const tripoint_bub_ms &examp )
     if( cata_mp::client_query_vertical_move( -1, get_map().get_abs( examp ) ) ) {
         return;
     }
-    if( const auto choice = query_climb_down( get_avatar(), get_map(), examp ) ) {
-        execute_vertical_move( get_avatar(), get_map(), *choice );
+    if( const auto choice = query_climb_down( u, get_map(), examp ) ) {
+        execute_vertical_move( u, get_map(), *choice );
     }
 }
 
 void game::climb_down_using( const tripoint_bub_ms &examp, climbing_aid_id aid_id,
                              bool deploy_affordance )
 {
-    climb_down_using( get_avatar(), examp, aid_id, deploy_affordance, false );
+    climb_down_using( u, examp, aid_id, deploy_affordance, false );
 }
 
 bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,
@@ -536,8 +537,9 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     if( !confirmed ) {
         const auto prompt = climb_down_prompt( you, examp, aid_id );
         if( !prompt || ( !prompt->empty() &&
-                         !ccb::internal::game_split::character_confirm_yn_or_headless( you, "game::climb_down",
-                                 *prompt ) ) ) {
+                         ( !you.is_avatar() ||
+                           !ccb::legacy_frontends::menus::confirm_movement_yn( "game::climb_down",
+                                   *prompt ) ) ) ) {
             return;
         }
     }
@@ -607,7 +609,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     // Descent: perform one slip check per level.
     tripoint_bub_ms descent_pos = here.get_bub( ledge_position );
     for( int i = 0; i < fall.height && i < effective_max_height; ++i ) {
-        if( g->slip_down( you, climb_maneuver::down, aid_id, false ) ) {
+        if( slip_down( you, climb_maneuver::down, aid_id, false ) ) {
             // The player has slipped and probably fallen.
             return;
         }
@@ -666,7 +668,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     }
 
     // vertical_move with force=true triggers traps at the end of the move.
-    g->vertical_move( you, -descended_levels, true );
+    vertical_move( you, -descended_levels, true );
     if( !lifetime ) {
         return;
     }
@@ -676,8 +678,52 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
             you.add_msg_if_player( _( "You climb down and stand on the water's surface." ) );
         } else {
             you.set_underwater( true );
-            g->water_affect_items( you );
+            water_affect_items( you );
             you.add_msg_if_player( _( "You climb down and dive underwater." ) );
         }
     }
 }
+
+namespace ccb::internal::game_split
+{
+
+bool slip_down( Character &who, const bool climbing_up, const climbing_aid_id &aid )
+{
+    return g->slip_down( who, climbing_up ? game::climb_maneuver::up : game::climb_maneuver::down, aid );
+}
+
+std::optional<tripoint_bub_ms> find_or_make_stairs( Character &who, map &here, const int z_after,
+        bool &rope_ladder, const bool peeking, const tripoint_bub_ms &pos,
+        const vertical_move_choices *const choices )
+{
+    return g->find_or_make_stairs( who, here, z_after, rope_ladder, peeking, pos, choices );
+}
+
+void draw_sprint_trail_anim( const tripoint_bub_ms &oldpos, const char *const anim_id,
+                             const char *const glyph )
+{
+    g->draw_async_anim( oldpos, anim_id, glyph, c_light_gray );
+}
+
+bool is_tileset_isometric()
+{
+    return g->is_tileset_isometric();
+}
+
+void draw_hit_mon( const tripoint_bub_ms &dest_loc, const monster &critter, const bool dead,
+                   const int dam_dealt, Character *const attacker )
+{
+    g->draw_hit_mon( dest_loc, critter, dead, dam_dealt, attacker );
+}
+
+void open_npc_menu( npc &np )
+{
+    g->npc_menu( np );
+}
+
+void moving_vehicle_dismount( Character &who, const tripoint_bub_ms &dest_loc )
+{
+    g->moving_vehicle_dismount( who, dest_loc );
+}
+
+} // namespace ccb::internal::game_split

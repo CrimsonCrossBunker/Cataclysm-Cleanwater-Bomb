@@ -14,9 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "damage.h"

@@ -19,6 +19,7 @@
 #include "vehicle_uid.h"
 #include "cata_assert.h"
 #include "debug.h"
+#include "domains/game/game_internal.h"
 #include "map.h"
 #include "messages.h"
 #include "monster.h"
@@ -412,15 +413,28 @@ bool game::grabbed_veh_move( const tripoint_rel_ms &dp )
     return grabbed_veh_move( get_avatar(), dp );
 }
 
+namespace
+{
+bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp );
+bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp );
+} // namespace
+
 bool game::grabbed_veh_move_helper( Character &who, const tripoint_rel_ms &dp, bool stairs_move )
 {
     if( stairs_move ) {
-        return grabbed_veh_move_stairs( who, dp );
+        return grabbed_veh_move_stairs_impl( who, dp );
     }
-    return grabbed_veh_move( who, dp );
+    return grabbed_veh_move_impl( who, dp );
 }
 
 bool game::grabbed_veh_move_stairs( Character &who, const tripoint_rel_ms &dp )
+{
+    return grabbed_veh_move_stairs_impl( who, dp );
+}
+
+namespace
+{
+bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
 {
     map &here = get_map();
     if( who.get_grab_type() != object_type::VEHICLE || !who.validate_grab( here ) ) {
@@ -535,8 +549,16 @@ bool game::grabbed_veh_move_stairs( Character &who, const tripoint_rel_ms &dp )
 
     return true;
 }
+} // namespace
 
 bool game::grabbed_veh_move( Character &who, const tripoint_rel_ms &dp )
+{
+    return grabbed_veh_move_impl( who, dp );
+}
+
+namespace
+{
+bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
 {
     map &here = get_map();
     if( who.get_grab_type() != object_type::VEHICLE || !who.validate_grab( here ) ) {
@@ -904,3 +926,17 @@ bool game::grabbed_veh_move( Character &who, const tripoint_rel_ms &dp )
     return false;
 
 }
+} // namespace
+
+namespace ccb::internal::game_split
+{
+
+bool dispatch_grabbed_veh_move( Character &who, const tripoint_rel_ms &dp, bool stairs_move )
+{
+    if( stairs_move ) {
+        return grabbed_veh_move_stairs_impl( who, dp );
+    }
+    return grabbed_veh_move_impl( who, dp );
+}
+
+} // namespace ccb::internal::game_split

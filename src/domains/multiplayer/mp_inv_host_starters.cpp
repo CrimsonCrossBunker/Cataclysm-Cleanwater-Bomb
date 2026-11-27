@@ -27,6 +27,8 @@
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
+#include "domains/game/legacy_command_bridge.h"
+#include "domains/movement/movement_system.h"
 #include "mp_gamestate.h"
 #include "mp_world_session.h"
 #include "player_activity.h"
@@ -408,7 +410,11 @@ void start_movement( Character &who, map &here, const JsonObject &request, bool 
     if( vertical ) {
         execute_vertical_move( who, here, vertical_choice );
     } else {
-        avatar_action::move( who, here, direction, &choices );
+        const ccb::protocol::WalkMoveCmd cmd =
+            ccb::domains::game::to_walk_move_cmd( choices, direction.x(), direction.y(), direction.z() );
+        ccb::protocol::WorldCommand world_cmd;
+        world_cmd.payload = cmd;
+        ccb::domains::movement::default_movement_system().execute( world_cmd, who, here );
     }
 }
 } // namespace ccb::internal::mp_split

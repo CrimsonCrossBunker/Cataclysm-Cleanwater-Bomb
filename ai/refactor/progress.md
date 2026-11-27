@@ -146,6 +146,23 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - `mean_ms_per_turn = 17.521345` (`min=17.319321, median=17.460354, max=17.784361, stdev=0.238444`, within `<= 110%` cap `17.805` vs Phase 0 baseline `16.186161`; `monsters_cleared=137`, `0` debugmsg errors).
 - **Phase 2 Gate (`check_refactor_completion.py --compile-commands build/compile-db/compile_commands.json --phase 2`, `ast=libclang`)**: `Overall: PASSED` (`G1=5415, G2=984, G3=487, G4=5036, U1=792, U2=728, U3=1195, T1=649, T2=1095, F1=152, F2=497, S1=1282, S2=89, S3=25, H1_total=1213, D1=0, D2=0, D3=86, D4=5, D5=0, B1=2, B2=0, Q4=(1387, 1804)`). Tagged `r-phase2-done`.
 
+## Phase 3: Domain System Unification & UI Blocking Elimination
+
+### WP3.1: `MovementSystem` Unification, `D4` Zeroing, and Movement UI Prompt Decoupling
+- **Core Changes**:
+  - Added unified `ccb::domains::movement::MovementSystem` (`src/domains/movement/movement_system.h`, `movement_walk.cpp`, `movement_avatar.cpp`, `movement_vertical.cpp`, `movement_actors.cpp`) with zero `game.h` / `avatar.h` / `g->` dependencies inside `src/domains/movement/`.
+  - Consolidated all 5 movement paths (`game::walk_move`, `game::vertical_move`, `avatar_action::move`, `monster::move()` door/step/drag, `npc::move_to()`, and `mp_inv_host_starters` `WalkMoveCmd` dispatch) through `MovementSystem`, recording `WorldMutationLog` (`entity_moved`) events.
+  - Extracted movement UI prompts into `src/legacy_frontends/menus/movement_prompts.{h,cpp}` (`confirm_movement_yn`, `confirm_water_affect_items`, `confirm_non_hostile_melee`, `query_reprogram_manhack_menu`, `select_point_menu`, `query_vertical_move_options`, `prompt_push_direction`, `run_autopeek_prompt`) and decoupled movement-slice `domains/game/` + `vertical_movement.cpp` + `avatar_action.cpp` callers.
+  - Consolidated thin `game::walk_move` / `game::vertical_move` stubs into `src/domains/game/game_movement_grab_phase.cpp` (removing `game_movement_walk.cpp` and `game_movement_stairs.cpp`), replaced `game::` internal `get_avatar()`/`g->` calls with `u`/`this`, trimmed redundant `H1`/`G3` includes across the movement slice, and optimized `ModifierStack::evaluate_slot()` zero-allocation fast paths (`18/18` standalone ctest).
+  - Added 5 Catch2 test cases in `tests/movement_system_test.cpp` (`[movement_system][refactor_safety]`).
+- **Verification**:
+  - Static checks: `check_arch_boundaries.py --check --strict-target` (`0 errors, 0 warnings`), `check_ui_blocking.py --check` (`0 errors`, `legacy_calls=447, headless_guards=694`), `check_project_metadata.py` (`valid`), `unittest discover tools/agent` (`205 tests OK`).
+  - Builds: `cataclysm`, `cataclysm-tiles`, and `tests/cata_test` all compiled and linked cleanly (`tests/build/` absent, `build/obj-tests-saved/` intact).
+  - Catch2 (cgroup-isolated): `[movement_system],[refactor_safety]` (`523 assertions in 17 test cases`), movement golden suite (`3319 assertions in 67 test cases`), multiplayer suite (`1051 assertions in 27 test cases`) — all passed.
+  - MCP & Perf: `tools/dev_mcp/smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`), `bench_refactor_perf.py --skip-rebuild --sim-runs 1` (`mean_ms_per_turn = 16.730634`, `<= 17.805` cap, `monsters_cleared=137`).
+  - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `D4: 5 -> 0`, `G1: 5415 -> 5399`, `G2: 984 -> 977`, `G3: 487 -> 482`, `U1: 792 -> 784`, `U2: 728 -> 719`, `U3: 1195 -> 1188`, `T1: 649 -> 642`, `T2: 1095`, `F1: 152 -> 148`, `F2: 497 -> 496`, `H1_total: 1213 -> 1210`, `Q4=(1387, 1804)`.
+
+
 
 
 

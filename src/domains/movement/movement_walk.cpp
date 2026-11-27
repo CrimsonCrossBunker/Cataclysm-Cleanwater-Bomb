@@ -1,0 +1,660 @@
+#include "domains/movement/movement_system.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "calendar.h"
+#include "character.h"
+#include "character_action_guard.h"
+#include "creature.h"
+#include "creature_tracker.h"
+#include "debug.h"
+#include "domains/game/game_internal.h"
+#include "effect.h"
+#include "enums.h"
+#include "event_bus.h"
+#include "field.h"
+#include "field_type.h"
+#include "game_constants.h"
+#include "gates.h"
+#include "iexamine.h"
+#include "legacy_frontends/menus/movement_prompts.h"
+#include "lua_platform_hooks.h"
+#include "map.h"
+#include "mapdata.h"
+#include "monster.h"
+#include "move_mode.h"
+#include "mtype.h"
+#include "options.h"
+#include "output.h"
+#include "rng.h"
+#include "sim/world/world_mutation_log.h"
+#include "sounds.h"
+#include "translations.h"
+#include "type_id.h"
+#include "vehicle.h"
+#include "vehicle_uid.h"
+#include "vpart_position.h"
+#include "vpart_range.h"
+#include "walking.h"
+
+namespace ccb::domains::movement
+{
+namespace
+{
+
+const efftype_id effect_cramped_space( "cramped_space" );
+const efftype_id effect_took_xanax( "took_xanax" );
+
+const json_character_flag json_flag_NYCTOPHOBIA( "NYCTOPHOBIA" );
+const json_character_flag json_flag_PHASE_MOVEMENT( "PHASE_MOVEMENT" );
+
+const proficiency_id proficiency_prof_parkour( "prof_parkour" );
+
+const trait_id trait_LEG_TENT_BRACE( "LEG_TENT_BRACE" );
+const trait_id trait_M_IMMUNE( "M_IMMUNE" );
+
+bool check_walk_passage_and_mount( Character &who, const map &here,
+                                   const tripoint_bub_ms &dest_loc, const bool via_ramp )
+{
+    if( here.has_flag_ter( ter_furn_flag::TFLAG_SMALL_PASSAGE, dest_loc ) ) {
+        if( who.get_size() > creature_size::medium ) {
+            who.add_msg_if_player( m_warning, _( "You can't fit there." ) );
+            return false;
+        }
+        if( who.is_mounted() && who.mounted_creature->get_size() > creature_size::medium ) {
+            who.add_msg_if_player( m_warning, _( "Your mount can't fit there." ) );
+            return false;
+        }
+    }
+
+    const tripoint_bub_ms pos = who.pos_bub( here );
+    const int ramp_adjust = via_ramp ? pos.z() : dest_loc.z();
+    const float dest_light_level = here.ambient_light_at(
+                                       tripoint_bub_ms( point_bub_ms( dest_loc.xy() ), ramp_adjust ) );
+    const float nyctophobia_threshold = LIGHT_AMBIENT_LIT - 3.0f;
+    if( who.has_flag( json_flag_NYCTOPHOBIA ) && !who.has_effect( effect_took_xanax ) &&
+        !who.is_running() && dest_light_level < nyctophobia_threshold ) {
+        who.add_msg_if_player( m_bad,
+                               _( "It's so dark and scary in there!  You can't force yourself to walk into this tile.  Switch to running movement mode to move there." ) );
+        return false;
+    }
+
+    if( who.is_mounted() ) {
+        monster *mons = who.mounted_creature.get();
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
+            who.add_msg_if_player( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
+                                   mons->get_name() );
+            return false;
+        }
+        if( !mons->move_effects( false ) ) {
+            who.add_msg_if_player( m_bad, _( "You cannot move as your %s isn't able to move." ),
+                                   mons->get_name() );
+            return false;
+        }
+    }
+    return true;
+}
+
+struct WalkGrabState {
+    bool pushing = false;
+    bool pulling = false;
+    bool shifting_furniture = false;
+    bool grabbed = false;
+    bool grabbed_has_wheels = false;
+    int64_t expected_grab_vehicle = 0;
+    object_type expected_grab_type = object_type::NONE;
+    uint64_t expected_grab_generation = 0;
+    tripoint_rel_ms expected_grab_point;
+    furn_id expected_grab_furniture;
+    int64_t grabbed_vehicle_id = 0;
+    int64_t grabbed_part_id = 0;
+    tripoint_bub_ms furn_pos;
+    tripoint_bub_ms furn_dest;
+};
+
+WalkGrabState inspect_walk_grab_state( Character &who, const map &here,
+                                       const tripoint_bub_ms &pos, const tripoint_bub_ms &dest_loc,
+                                       const bool furniture_move )
+{
+    WalkGrabState st;
+    const optional_vpart_position vp_there = here.veh_at( dest_loc );
+    const optional_vpart_position vp_grab = here.veh_at( pos + who.grab_point );
+    const vehicle *grabbed_vehicle = veh_pointer_or_null( vp_grab );
+    st.expected_grab_vehicle = grabbed_vehicle ? grabbed_vehicle->uid().get_value() : 0;
+    st.expected_grab_type = who.get_grab_type();
+    st.expected_grab_generation = who.grab_generation();
+    st.expected_grab_point = who.grab_point;
+    st.expected_grab_furniture = here.furn( pos + who.grab_point );
+    st.furn_pos = pos + who.grab_point;
+    st.furn_dest = dest_loc + who.grab_point.xy();
+    st.grabbed = st.expected_grab_type != object_type::NONE;
+    if( st.grabbed ) {
+        const tripoint_rel_ms dp = dest_loc - pos;
+        st.pushing = dp.xy() == who.grab_point.xy();
+        st.pulling = dp.xy() == -who.grab_point.xy();
+    }
+    if( st.grabbed && st.expected_grab_type == object_type::FURNITURE ) {
+        if( here.has_furn( pos + who.grab_point ) ) {
+            st.shifting_furniture = !st.pushing && !st.pulling;
+        } else {
+            st.grabbed = false;
+        }
+    } else if( st.grabbed && st.expected_grab_type == object_type::VEHICLE ) {
+        if( !vp_grab ) {
+            st.grabbed = false;
+        } else if( vp_there && !st.pushing && !here.impassable( dest_loc ) &&
+                   !empty( grabbed_vehicle->get_avail_parts( VPFLAG_OBSTACLE ) ) &&
+                   &vp_there->vehicle() == grabbed_vehicle ) {
+            who.add_msg_if_player( m_warning, _( "You move into the %s, releasing it." ),
+                                   grabbed_vehicle->name );
+            who.grab( object_type::NONE );
+            st.grabbed = false;
+        }
+    } else if( st.grabbed && st.expected_grab_type != object_type::FURNITURE_ON_VEHICLE ) {
+        st.grabbed = false;
+    }
+    if( who.grab_point != tripoint_rel_ms::zero && !st.grabbed && !furniture_move ) {
+        debugmsg( "Can't find grabbed object." );
+        who.grab( object_type::NONE );
+    }
+    if( vp_grab && st.grabbed && who.get_grab_type() == object_type::VEHICLE ) {
+        st.grabbed_has_wheels = grabbed_vehicle && !grabbed_vehicle->wheelcache.empty();
+        st.grabbed_vehicle_id = grabbed_vehicle ? grabbed_vehicle->uid().get_value() : 0;
+        st.grabbed_part_id =
+            vp_grab->vehicle().part( vp_grab->part_index() ).get_base().uid().get_value();
+    }
+    return st;
+}
+
+bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
+                                  const tripoint_bub_ms &dest_loc, const bool via_ramp,
+                                  const std::function<bool()> &still_at_origin )
+{
+    const bool has_player = cata::lua_platform::has_native_hook( "on_player_try_move" );
+    const bool has_char = cata::lua_platform::has_native_hook( "on_character_try_move" );
+    if( !has_player && !has_char ) {
+        return true;
+    }
+    const auto mount = who.is_mounted() ? who.mounted_creature : shared_ptr_fast<monster>();
+    cata::lua_platform::native_callback_arguments payload = {
+        { "player", static_cast<const Character *>( &who ) },
+        { "from", cata::lua_platform::native_callback_point{ "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
+        { "to", cata::lua_platform::native_callback_point{ "bub_ms", tripoint_rel_ms( dest_loc.x(), dest_loc.y(), dest_loc.z() ) } },
+        { "movement_mode", who.current_movement_mode().str() },
+        { "via_ramp", via_ramp },
+        { "mounted", mount != nullptr },
+        { "mount", static_cast<const Creature *>( mount.get() ) }
+    };
+    bool allowed = true;
+    if( has_player ) {
+        allowed = cata::lua_platform::dispatch_native_hook( "on_player_try_move", payload ) && allowed;
+    }
+    if( !still_at_origin() || who.mounted_creature != mount ) {
+        return false;
+    }
+    if( has_char ) {
+        payload.front().name = "character";
+        allowed = cata::lua_platform::dispatch_native_hook( "on_character_try_move", payload ) && allowed;
+    }
+    return allowed && still_at_origin() && who.mounted_creature == mount;
+}
+
+bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_loc,
+                         const walk_move_choices *const choices, const bool shifting_furniture,
+                         const bool pushing, bool &out_handled_without_move )
+{
+    out_handled_without_move = false;
+    if( shifting_furniture || pushing ) {
+        return true;
+    }
+    std::vector<std::string> harmful_stuff =
+        ccb::internal::game_split::get_dangerous_tile( who, dest_loc );
+    if( harmful_stuff.empty() ) {
+        return true;
+    }
+    const tripoint_abs_ms dest_loc_abs = here.get_abs( dest_loc );
+    if( choices && harmful_stuff.size() == 1 && harmful_stuff.front() == "ledge" ) {
+        return false;
+    }
+    if( choices || !who.is_avatar() ) {
+        return choices && choices->allow_danger && choices->confirms( dest_loc_abs ) &&
+               !( who.is_mounted() && here.is_open_air( dest_loc ) );
+    }
+    if( harmful_stuff.size() == 1 && harmful_stuff[0] == "ledge" ) {
+        iexamine::ledge( who, tripoint_bub_ms( dest_loc ) );
+        out_handled_without_move = true;
+        return true;
+    }
+    const std::string policy = get_option<std::string>( "DANGEROUS_TERRAIN_WARNING_PROMPT" );
+    if( policy == "ALWAYS" &&
+        !ccb::internal::game_split::prompt_dangerous_tile( who, dest_loc, &harmful_stuff ) ) {
+        out_handled_without_move = true;
+        return true;
+    }
+    if( policy == "RUNNING" &&
+        ( !who.is_running() ||
+          !ccb::internal::game_split::prompt_dangerous_tile( who, dest_loc, &harmful_stuff ) ) ) {
+        who.add_msg_if_player( m_warning,
+                               _( "Stepping into that %1$s looks risky.  Run into it if you wish to enter anyway." ),
+                               enumerate_as_string( harmful_stuff ) );
+        out_handled_without_move = true;
+        return true;
+    }
+    if( policy == "CROUCHING" &&
+        ( !who.is_crouching() ||
+          !ccb::internal::game_split::prompt_dangerous_tile( who, dest_loc, &harmful_stuff ) ) ) {
+        who.add_msg_if_player( m_warning,
+                               _( "Stepping into that %1$s looks risky.  Crouch and move into it if you wish to enter anyway." ),
+                               enumerate_as_string( harmful_stuff ) );
+        out_handled_without_move = true;
+        return true;
+    }
+    if( policy == "NEVER" && !who.is_running() ) {
+        who.add_msg_if_player( m_warning,
+                               _( "Stepping into that %1$s looks risky.  Run into it if you wish to enter anyway." ),
+                               enumerate_as_string( harmful_stuff ) );
+        out_handled_without_move = true;
+        return true;
+    }
+    return true;
+}
+
+void report_slow_walk( Character &who, map &here, const tripoint_bub_ms &pos,
+                       const tripoint_bub_ms &dest_loc, const int mcost_from )
+{
+    const optional_vpart_position vp_here = here.veh_at( pos );
+    const optional_vpart_position vp_there = here.veh_at( dest_loc );
+    const int mcost_to = here.move_cost( dest_loc );
+    const bool fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos ) ||
+                        here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, dest_loc );
+    const bool slowed = ( ( !who.has_proficiency( proficiency_prof_parkour ) && ( mcost_to > 2 ||
+                            mcost_from > 2 ) ) ||
+                          mcost_to > 4 || mcost_from > 4 ) ||
+                        ( !who.has_trait( trait_M_IMMUNE ) && fungus );
+    if( !slowed || who.is_mounted() ) {
+        return;
+    }
+    const bool dest_slower = mcost_to >= mcost_from;
+    const optional_vpart_position &vp = dest_slower ? vp_there : vp_here;
+    const tripoint_bub_ms &tile = dest_slower ? dest_loc : pos;
+    const char *msg = dest_slower ? _( "Moving onto this %s is slow!" )
+                      : _( "Moving off of this %s is slow!" );
+    if( auto displayed_part = vp.part_displayed() ) {
+        who.add_msg_if_player( m_warning, msg, displayed_part->part().name() );
+        if( who.is_avatar() ) {
+            sfx::do_obstacle( displayed_part->part().info().id.str() );
+        }
+    } else {
+        who.add_msg_if_player( m_warning, msg, here.name( tile ) );
+        if( who.is_avatar() ) {
+            sfx::do_obstacle( here.has_furn( tile ) ? here.furn( tile ).id().str()
+                              : here.ter( tile ).id().str() );
+        }
+    }
+}
+
+void draw_sprint_trail( const tripoint_bub_ms &pos, const tripoint_bub_ms &oldpos )
+{
+    if( !get_option<bool>( "ANIMATIONS" ) ) {
+        return;
+    }
+    const char *anim_id = nullptr;
+    const char *glyph = nullptr;
+    if( pos.y() < oldpos.y() ) {
+        if( pos.x() < oldpos.x() ) {
+            anim_id = "run_nw";
+            glyph = "\\";
+        } else if( pos.x() == oldpos.x() ) {
+            anim_id = "run_n";
+            glyph = "|";
+        } else {
+            anim_id = "run_ne";
+            glyph = "/";
+        }
+    } else if( pos.y() == oldpos.y() ) {
+        if( pos.x() < oldpos.x() ) {
+            anim_id = "run_w";
+            glyph = "-";
+        } else {
+            anim_id = "run_e";
+            glyph = "-";
+        }
+    } else {
+        if( pos.x() < oldpos.x() ) {
+            anim_id = "run_sw";
+            glyph = "/";
+        } else if( pos.x() == oldpos.x() ) {
+            anim_id = "run_s";
+            glyph = "|";
+        } else {
+            anim_id = "run_se";
+            glyph = "\\";
+        }
+    }
+    ccb::internal::game_split::draw_sprint_trail_anim( oldpos, anim_id, glyph );
+}
+
+bool apply_walk_cost_and_noise( Character &who, map &here, const tripoint_bub_ms &pos,
+                                const tripoint_bub_ms &dest_loc, const int mcost,
+                                const int mcost_from, const bool grabbed_has_wheels,
+                                const std::function<bool()> &still_at_origin )
+{
+    const bool diag = trigdist && pos.x() != dest_loc.x() && pos.y() != dest_loc.y();
+    const int previous_moves = who.get_moves();
+    if( who.is_mounted() ) {
+        monster *crit = who.mounted_creature.get();
+        if( !crit->has_flag( mon_flag_RIDEABLE_MECH ) &&
+            ( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_MOUNTABLE, dest_loc ) ||
+              here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_BARRICADABLE_DOOR, dest_loc ) ||
+              here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_OPENCLOSE_INSIDE, dest_loc ) ||
+              here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_BARRICADABLE_DOOR_DAMAGED, dest_loc ) ||
+              here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_BARRICADABLE_DOOR_REINFORCED, dest_loc ) ) ) {
+            who.add_msg_if_player( m_warning, _( "You cannot pass obstacles whilst mounted." ) );
+            return false;
+        }
+        const double crit_speed = who.mount_speed();
+        const double base_moves = who.run_cost( mcost, diag, dest_loc ) * 100.0 / crit_speed;
+        const double encumb_moves = who.get_weight() / 4800.0_gram;
+        who.mod_moves( -static_cast<int>( std::ceil( base_moves + encumb_moves ) ) );
+        crit->use_mech_power( who.current_movement_mode()->mech_power_use() );
+    } else {
+        who.mod_moves( -who.run_cost( mcost, diag, dest_loc ) );
+        who.burn_move_stamina( ( grabbed_has_wheels ? 0.50 : 1.0 ) *
+                               ( previous_moves - who.get_moves() ) );
+    }
+    if( !still_at_origin() ) {
+        return true;
+    }
+
+    who.recoil = MAX_RECOIL;
+    who.last_target_pos = std::nullopt;
+    report_slow_walk( who, here, pos, dest_loc, mcost_from );
+    if( !who.is_mounted() && who.has_trait( trait_LEG_TENT_BRACE ) && who.is_barefoot() &&
+        !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, dest_loc ) &&
+        one_in( 80 + who.get_dex() + who.get_int() ) ) {
+        who.add_msg_if_player( _( "Your tentacles stick to the ground, but you pull them free." ) );
+        who.mod_sleepiness( 1 );
+    }
+    who.make_footstep_noise();
+    if( to_turns<int>( calendar::turn - who.last_pocket_noise ) >
+        std::max( static_cast<int>( 10 - who.activity_level() ), 1 ) ) {
+        who.make_clatter_sound();
+        who.last_pocket_noise = calendar::turn;
+    }
+    if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_HIDE_PLACE, dest_loc ) ) {
+        who.add_msg_if_player( m_good, _( "You are hiding in the %s." ), here.name( dest_loc ) );
+    }
+    return true;
+}
+
+void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos,
+                           const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &dest_loc_abs,
+                           const bool furniture_move, const WalkGrabState &grab_st,
+                           const character_action_guard &lifetime,
+                           ccb::sim::WorldMutationLog *const log )
+{
+    tripoint_bub_ms oldpos = pos;
+    const tripoint_abs_ms old_abs_pos = here.get_abs( oldpos );
+    const bool moving = dest_loc != oldpos;
+    const point_rel_sm submap_shift = ccb::internal::game_split::place_character( who, dest_loc );
+    const point_rel_ms ms_shift = coords::project_to<coords::ms>( submap_shift );
+    oldpos = oldpos - ms_shift.raw();
+    if( !lifetime ) {
+        return;
+    }
+    if( moving && who.pos_abs() != old_abs_pos ) {
+        cata_event_dispatch::character_moves( old_abs_pos, who, here );
+        if( !lifetime ) {
+            return;
+        }
+        if( who.is_avatar() && who.is_running() ) {
+            draw_sprint_trail( pos, oldpos );
+        }
+        detail::record_move_mutation( log, who, old_abs_pos, who.pos_abs() );
+    }
+
+    if( furniture_move ) {
+        who.grab_point.z() -= pos.z() - oldpos.z();
+    }
+    if( grab_st.grabbed_vehicle_id != 0 && who.get_grab_type() == object_type::VEHICLE ) {
+        vehicle *live = vehicle::find_vehicle_by_uid( here, grab_st.grabbed_vehicle_id );
+        bool found = false;
+        if( live ) {
+            for( const vpart_reference &part : live->get_all_parts() ) {
+                if( part.part().get_base().uid().get_value() == grab_st.grabbed_part_id ) {
+                    who.grab_point.z() = part.pos_abs().z() - who.posz();
+                    found = true;
+                    break;
+                }
+            }
+        }
+        if( !found ) {
+            who.grab( object_type::NONE );
+        }
+    }
+    if( grab_st.pulling ) {
+        const tripoint_bub_ms shifted_furn_pos = grab_st.furn_pos - ms_shift;
+        const tripoint_bub_ms shifted_furn_dest = grab_st.furn_dest - ms_shift;
+        const time_duration fire_age = here.get_field_age( shifted_furn_pos, fd_fire );
+        const int fire_intensity = here.get_field_intensity( shifted_furn_pos, fd_fire );
+        here.remove_field( shifted_furn_pos, fd_fire );
+        here.set_field_intensity( shifted_furn_dest, fd_fire, fire_intensity );
+        here.set_field_age( shifted_furn_dest, fd_fire, fire_age );
+    }
+    if( who.is_hauling() ) {
+        ccb::internal::game_split::start_hauling( who, oldpos );
+    }
+    if( who.will_be_cramped_in_vehicle_tile( here, dest_loc_abs ) ) {
+        if( who.get_size() == creature_size::huge ) {
+            who.add_msg_if_player( m_warning, _( "You barely fit in this tiny human vehicle." ) );
+        } else if( who.get_total_volume() > who.get_base_volume() ) {
+            who.add_msg_if_player( m_warning,
+                                   _( "All the stuff you're carrying isn't making it any easier to move in here." ) );
+        }
+        who.add_effect( effect_cramped_space, 2_turns, true );
+    }
+    ccb::internal::game_split::on_move_effects( who );
+}
+
+} // namespace
+
+namespace detail
+{
+
+void record_move_mutation( ccb::sim::WorldMutationLog *const log, const Character &actor,
+                           const tripoint_abs_ms &old_abs, const tripoint_abs_ms &new_abs )
+{
+    if( log == nullptr || old_abs == new_abs ) {
+        return;
+    }
+    const protocol::entity_ref ref = protocol::entity_ref::from_character( actor.getID().get_value() );
+    log->entity_changed( ref );
+    ccb::sim::DomainEvent ev;
+    ev.kind = ccb::sim::DomainEventKind::entity_moved;
+    ev.actor = ref;
+    ev.from_pos = protocol::world_coord{ old_abs.x(), old_abs.y(), old_abs.z() };
+    ev.to_pos = protocol::world_coord{ new_abs.x(), new_abs.y(), new_abs.z() };
+    ev.tag = new_abs.to_string_writable();
+    log->emit( std::move( ev ) );
+}
+
+} // namespace detail
+
+MovementSystem &default_movement_system()
+{
+    static MovementSystem instance;
+    return instance;
+}
+
+bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_loc,
+                                   const bool via_ramp, const bool furniture_move,
+                                   const walk_move_choices *const choices,
+                                   ccb::sim::WorldMutationLog *const log ) const
+{
+    map &here = get_map();
+    creature_tracker &creatures = get_creature_tracker();
+    const character_action_guard lifetime( who );
+    if( !lifetime || !here.inbounds( dest_loc ) ) {
+        return false;
+    }
+    if( !furniture_move && who.get_grab_type() != object_type::NONE && !who.validate_grab( here ) ) {
+        who.grab( object_type::NONE );
+    }
+    if( const Character *occupant = creatures.creature_at<Character>( dest_loc ) ) {
+        if( occupant != &who ) {
+            return false;
+        }
+    }
+    const tripoint_abs_ms original_position = who.pos_abs();
+    const auto still_at_origin = [&]() {
+        return lifetime && who.pos_abs() == original_position;
+    };
+    const auto permitted_vehicle = [&]( vehicle & target ) {
+        if( choices || !who.is_avatar() ) {
+            if( target.has_owner() && !target.is_owned_by( who ) &&
+                ( !choices || !choices->permits_theft( target ) ) ) {
+                return false;
+            }
+            return target.handle_potential_theft( who, false, false ) && still_at_origin();
+        }
+        return target.handle_potential_theft( who ) && still_at_origin();
+    };
+    if( who.has_flag( json_flag_PHASE_MOVEMENT ) ) {
+        ccb::internal::game_split::place_character( who, dest_loc );
+        detail::record_move_mutation( log, who, original_position, who.pos_abs() );
+        return true;
+    }
+    if( !check_walk_passage_and_mount( who, here, dest_loc, via_ramp ) ) {
+        return false;
+    }
+    const tripoint_bub_ms pos = who.pos_bub( here );
+    const tripoint_abs_ms dest_loc_abs = here.get_abs( dest_loc );
+    const WalkGrabState grab_st = inspect_walk_grab_state( who, here, pos, dest_loc, furniture_move );
+
+    std::vector<field_type_id> impassable_field_ids = here.get_impassable_field_type_ids_at(
+                dest_loc );
+    if( ( !here.passable_skip_fields( dest_loc ) ||
+          ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) &&
+        !grab_st.pushing && !grab_st.shifting_furniture ) {
+        const optional_vpart_position vp_there = here.veh_at( dest_loc );
+        if( vp_there && who.mounted_creature &&
+            who.mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) &&
+            permitted_vehicle( vp_there->vehicle() ) ) {
+            tripoint_rel_ms diff = dest_loc - pos;
+            diff.x() += diff.x() < 0 ? -2 : ( diff.x() > 0 ? 2 : 0 );
+            diff.y() += diff.y() < 0 ? -2 : ( diff.y() > 0 ? 2 : 0 );
+            who.mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
+        } else if( who.is_avatar() && vp_there &&
+                   vp_there->vehicle().part_has_lock( vp_there->part_index() ) ) {
+            if( doors::can_unlock_door( here, who, dest_loc ) ) {
+                doors::unlock_door( here, who, dest_loc );
+            } else {
+                iexamine::locked_object( who, dest_loc );
+            }
+        }
+        return false;
+    }
+
+    if( const optional_vpart_position vp_grab = here.veh_at( pos + who.grab_point );
+        choices && vp_grab && who.get_grab_type() == object_type::VEHICLE &&
+        vp_grab->vehicle().has_owner() && !vp_grab->vehicle().is_owned_by( who ) &&
+        !choices->permits_theft( vp_grab->vehicle() ) ) {
+        return false;
+    }
+    if( const optional_vpart_position vp_there = here.veh_at( dest_loc );
+        vp_there && !permitted_vehicle( vp_there->vehicle() ) ) {
+        return false;
+    }
+    if( !still_at_origin() ) {
+        return false;
+    }
+    if( const optional_vpart_position vp_there = here.veh_at( dest_loc );
+        who.is_mounted() && !grab_st.pushing && vp_there ) {
+        who.add_msg_if_player( m_warning, _( "You cannot board a vehicle whilst riding." ) );
+        return false;
+    }
+    who.set_underwater( false );
+    if( !dispatch_lua_try_move_hooks( who, pos, dest_loc, via_ramp, still_at_origin ) ) {
+        return false;
+    }
+
+    const optional_vpart_position vp_grab_now = here.veh_at( pos + who.grab_point );
+    const vehicle *grabbed_vehicle = veh_pointer_or_null( vp_grab_now );
+    impassable_field_ids = here.get_impassable_field_type_ids_at( dest_loc );
+    if( !still_at_origin() ||
+        ( !grab_st.pushing && !grab_st.shifting_furniture &&
+          ( !here.passable_skip_fields( dest_loc ) ||
+            ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) ) ) {
+        return false;
+    }
+    if( grab_st.grabbed && ( ( !furniture_move && !who.grab_matches( here ) ) ||
+                             who.grab_generation() != grab_st.expected_grab_generation ||
+                             who.get_grab_type() != grab_st.expected_grab_type ||
+                             who.grab_point != grab_st.expected_grab_point ||
+                             ( grab_st.expected_grab_type == object_type::VEHICLE &&
+                               ( !grabbed_vehicle ||
+                                 grabbed_vehicle->uid().get_value() != grab_st.expected_grab_vehicle ) ) ||
+                             ( grab_st.expected_grab_type == object_type::FURNITURE &&
+                               here.furn( pos + who.grab_point ) != grab_st.expected_grab_furniture ) ) ) {
+        return false;
+    }
+
+    bool danger_handled = false;
+    if( !check_walk_dangers( who, here, dest_loc, choices, grab_st.shifting_furniture,
+                             grab_st.pushing, danger_handled ) ) {
+        return false;
+    }
+    if( danger_handled ) {
+        return true;
+    }
+    if( !still_at_origin() ) {
+        return false;
+    }
+    if( const Character *occupant = creatures.creature_at<Character>( dest_loc ) ) {
+        if( occupant != &who ) {
+            return false;
+        }
+    }
+
+    const int mcost_from = here.move_cost( pos );
+    int modifier = 0;
+    if( grab_st.grabbed && who.get_grab_type() == object_type::FURNITURE &&
+        ( pos + who.grab_point ) == dest_loc ) {
+        modifier = -here.furn( dest_loc ).obj().movecost;
+    }
+    const int mcost = here.combined_movecost( pos, dest_loc,
+                      grab_st.grabbed ? grabbed_vehicle : nullptr, modifier, via_ramp, false,
+                      !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
+
+    if( !furniture_move &&
+        ccb::internal::game_split::dispatch_grabbed_move( who, dest_loc - pos, via_ramp, false,
+                choices ) ) {
+        detail::record_move_mutation( log, who, original_position, who.pos_abs() );
+        return true;
+    }
+    if( mcost == 0 ) {
+        return false;
+    }
+    if( !still_at_origin() ) {
+        return true;
+    }
+    if( !apply_walk_cost_and_noise( who, here, pos, dest_loc, mcost, mcost_from,
+                                    grab_st.grabbed_has_wheels, still_at_origin ) ) {
+        return false;
+    }
+    if( !still_at_origin() ) {
+        return true;
+    }
+    commit_walk_position( who, here, pos, dest_loc, dest_loc_abs, furniture_move, grab_st, lifetime,
+                          log );
+    return true;
+}
+
+} // namespace ccb::domains::movement

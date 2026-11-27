@@ -40,7 +40,7 @@ void swim( map &m, avatar &you, const tripoint_bub_ms &p );
 void swim( map &m, Character &you, const tripoint_bub_ms &p,
            const walk_move_choices *choices );
 
-bool confirm_non_hostile_melee_attack( avatar &you, const monster &critter );
+bool confirm_non_hostile_melee_attack( Character &you, const monster &critter );
 void autoattack( avatar &you, map &m );
 void active_technique( avatar &you, map &m );
 /** Whether the currently wielded weapon offers a usable mounted charge. */
