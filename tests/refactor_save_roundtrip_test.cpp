@@ -469,7 +469,7 @@ TEST_CASE( "lua_mod_persistent_state_save_roundtrip_preserves_world_and_characte
     const on_out_of_scope clear_runtimes_before_lua_destruction( []() {
         platform::clear_active_runtimes();
     } );
-    platform::clear_active_runtimes();
+    platform::set_active_runtimes( {} );
     const restore_on_out_of_scope restore_char_lua( get_avatar().lua_character_state );
     get_avatar().lua_character_state = {};
 

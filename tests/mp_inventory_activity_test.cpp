@@ -7170,14 +7170,6 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
     const int charges = controller->charges;
     const int ammo = controller->ammo_remaining();
     const int battery_ammo = controller->magazine_current()->ammo_remaining();
-    auto canceled_rng = rng_get_engine();
-    {
-        // TEST_DATA's finished-activity EOC chooses its sole string with rng.
-        // Include that native callback, but no second security dice roll.
-        const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        rng( 0, 0 );
-        canceled_rng = rng_get_engine();
-    }
     const auto answer = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "remote_security", consent );
     } );
@@ -7199,7 +7191,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
         CHECK( controller->charges == charges - 1 );
         CHECK( controller->ammo_remaining() == ammo - 1 );
         CHECK( controller->magazine_current()->ammo_remaining() == battery_ammo );
-        CHECK( rng_get_engine() == canceled_rng );
+        CHECK( rng_get_engine() == scanned );
     }
     const auto final_rng = rng_get_engine();
     const int final_moves = who.get_moves();

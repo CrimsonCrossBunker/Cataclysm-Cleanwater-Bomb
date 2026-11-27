@@ -428,7 +428,11 @@ void npc::die( map *here, Creature *nkiller )
     } );
     overmap_buffer.platform_unregister_npc( *this );
     retire_npc_lifetime( *this );
+    const safe_reference<Creature> self_ref = get_safe_reference();
     Character::die( here, nkiller );
+    if( !self_ref ) {
+        return;
+    }
 
     if( !quiet_death ) {
         if( is_hallucination() || lifespan_end ) {

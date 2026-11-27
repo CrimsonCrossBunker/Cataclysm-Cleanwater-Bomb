@@ -70,6 +70,7 @@
 #include "point.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "safe_reference.h"
 #include "skill.h"
 #include "sleep.h"
 #include "sounds.h"
@@ -394,12 +395,22 @@ void Character::die( map *, Creature *nkiller )
     if( has_effect( effect_beartrap ) ) {
         inv->add_item( item( itype_beartrap, calendar::turn_zero ) );
     }
+    const safe_reference<Creature> self_ref = get_safe_reference();
+    const bool has_killer = nkiller != nullptr;
+    safe_reference<Creature> killer_ref;
+    if( has_killer ) {
+        killer_ref = nkiller->get_safe_reference();
+    }
     mission::on_creature_death( *this );
+    if( !self_ref ) {
+        return;
+    }
+    const Creature *live_killer = has_killer ? killer_ref.get() : nullptr;
 
     cata::lua_platform::dispatch_native_hook(
     "on_character_death", {
         { "character", static_cast<const Character *>( this ) },
-        { "killer", static_cast<const Creature *>( nkiller ) }
+        { "killer", live_killer }
     } );
 }
 
