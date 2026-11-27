@@ -1,0 +1,4 @@
+# Monotonic shrink-only allowlist for legacy_runtime() calls (R-Plan v2 WP2.1).
+# Do not add new callers here; remove entries as domains migrate to explicit WorldRuntime&.
+src/domains/game/game_helpers.cpp
+src/domains/game/legacy_runtime.h

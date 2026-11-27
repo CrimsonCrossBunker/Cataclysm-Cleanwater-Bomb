@@ -5,9 +5,11 @@
 #include <chrono>
 #include <ctime>
 #include <exception>
+#include <functional>
 #include <memory>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <utility>
 
 #include "achievement.h"
@@ -101,6 +103,10 @@
 #include "scenario.h"
 #include "scent_map.h"
 #include "scores_ui.h"
+#include "sim/world/content_database.h"
+#include "sim/world/sim_config.h"
+#include "sim/world/simulation_region.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "stats_tracker.h"
 #include "surroundings_menu.h"
@@ -216,6 +222,35 @@ game::game() :
     // initialised at this point (the SDL backend will be created later,
     // after init_ui() sets up the SDL window and tilecontext).
     render_backend_ptr = create_render_backend();
+    content_db_ptr = std::make_unique<ccb::sim::ContentDatabase>( ccb::sim::ContentDatabase::empty() );
+    sim_config_ptr = std::make_unique<ccb::sim::SimConfig>( ccb::sim::SimConfig::defaults() );
+    primary_region_ptr = std::make_unique<ccb::sim::SimulationRegion>(
+                             ccb::sim::ObserverId::primary() );
+    primary_region_ptr->bind( &m, &scent, ccb::protocol::world_coord{}, 11 );
+    ccb::sim::WorldRuntimeServices services;
+    services.content = content_db_ptr.get();
+    services.config = sim_config_ptr.get();
+    services.primary_map = &m;
+    services.active_map = &current_map;
+    services.primary_scent = &scent;
+    services.creatures = &*critter_tracker;
+    services.weather = &weather;
+    services.events = &*event_bus_ptr;
+    services.timed_events = &timed_events;
+    services.stats = &*stats_tracker_ptr;
+    services.achievements = &*achievements_tracker_ptr;
+    services.memorial = &*memorial_logger_ptr;
+    services.globals = &global_variables_instance;
+    services.item_wakeups = &*item_wakeup_manager_ptr;
+    services.controls = &*player_controls_ptr;
+    services.npc_lifetimes = &*npc_lifetimes_ptr;
+    services.primary_avatar = &u;
+    services.player_view = &u;
+    services.active_scenario = scen;
+    world_runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, 1 );
+    world_runtime_ptr->regions().register_primary( primary_region_ptr.get() );
+    world_runtime_ptr->bind_owner_thread(
+        static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) ) );
     // do nothing, everything that was in here is moved to init_data() which is called immediately after g = new game; in main.cpp
     // The reason for this move is so that g is not uninitialized when it gets to installing the parts into vehicles.
 }
@@ -231,6 +266,16 @@ void game::bind_local_player_control()
         return;
     }
     *local_player_control_ptr = player_controls_ptr->claim( u.get_player_id(), u );
+}
+
+ccb::sim::WorldRuntime &game::runtime()
+{
+    return *world_runtime_ptr;
+}
+
+const ccb::sim::WorldRuntime &game::runtime() const
+{
+    return *world_runtime_ptr;
 }
 
 game::~game()

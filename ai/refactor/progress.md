@@ -107,4 +107,22 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - Incremental rebuild (`src/character.h` comment touch, `PCH=0`, `CCB_MAX_JOBS=3`, `ODIR=build/obj-release`): `4388.759554s` across `967` transitive units (`~4.54s/unit`, direct `H1(character.h)` reduced `595 -> 304`, `-48.9%`; post-restore warm noop `0` units compiled).
 - **Phase 1 Gate (`check_refactor_completion.py --compile-commands build/compile-db/compile_commands.json --phase 1`, `ast=libclang`)**: `Overall: PASSED` (`D1=0, D2=0, D5=0, root_forbidden_ui_and_lua=0, H1_total=1213 <= 1790, Q4=(1387, 1804), B2=0`). Tagged `r-phase1-done`.
 
+## Phase 2
+
+### Wave 2A (WP2.1 + WP2.2 + WP2.6): WorldRuntime, SimulationRegion, IScriptHookRegistry & ContentDatabase
+- Implemented:
+  - L0 forward declaration header: `src/core/world_services_fwd.h` (0 includes).
+  - L1 runtime/services & content/config: `src/sim/world/world_runtime.{h,cpp}` (`TurnClock`, `RandomSource`, `SeededRandomSource`, `WorldRuntimeServices`, `WorldRuntime`), `src/sim/world/simulation_region.{h,cpp}` (`ObserverId`, `SimulationRegion`, `SimulationRegionRegistry`), `src/sim/world/content_database.{h,cpp}`, `src/sim/world/sim_config.{h,cpp}`, `src/sim/scripting/script_hook_registry.{h,cpp}` (`IScriptHookRegistry`, `NullScriptHookRegistry`, `mount_default_script_hook_registry`).
+  - L2 Lua hook adapter & lifecycle mount/unmount: `src/scripting/lua_platform/lua_script_hook_adapter.{h,cpp}`, wired in `src/scripting/lua_platform/rt_services/lifecycle.cpp` and `src/scripting/lua_platform/loader/mod_lifecycle.cpp`.
+  - Session & legacy game integration: `src/mp_world_session.{h,cpp}` (`SimulationRegion` backing active regions), `src/domains/game/legacy_runtime.h`, `src/game.h`, `src/domains/game/game_lifecycle.cpp`, `src/domains/game/game_helpers.cpp`.
+  - Governance & L1 boundary enforcement: `ai/refactor/legacy-runtime-allowlist.txt`, `ai/refactor/sim-thread-boundary.md`, `tools/agent/check_arch_boundaries.py`, `tools/agent/test_arch_boundaries.py`.
+  - Standalone tests: `tests/standalone/world_runtime_test.cpp` registered in `tests/standalone/CMakeLists.txt`.
+- Verified:
+  - `ctest --test-dir build/standalone --output-on-failure`: `100% tests passed out of 15` (including `world_runtime`).
+  - `python3 tools/agent/check_arch_boundaries.py --check --strict-target`: `Architecture boundary check passed (0 errors, 0 warnings)`.
+  - Sequential `safe-build` (`cataclysm`, `cataclysm-tiles`, `tests/cata_test`): all 3 compiled and linked (`exit code 0`), `tests/build` absent and `build/obj-tests-saved` intact.
+  - Catch2 (`--rng-seed 20261125 --order lex`): `[refactor_safety]` passed (`All tests passed (376 assertions in 9 test cases)`).
+  - `python3 tools/agent/check_refactor_completion.py --compile-commands build/compile-db/compile_commands.json --wp --update-ratchet` and `--phase 2`: `Overall: PASSED` (`G1=5415, G4=5036, S1=1282, H1_total=1213, D1=0, D2=0, D5=0, B2=0, Q4=(1387, 1804)`).
+
+
 

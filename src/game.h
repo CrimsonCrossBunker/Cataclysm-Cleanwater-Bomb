@@ -50,6 +50,14 @@ namespace cata_mp
 struct world_session;
 } // namespace cata_mp
 
+namespace ccb::sim
+{
+class SimulationRegion;
+class WorldRuntime;
+struct ContentDatabase;
+struct SimConfig;
+} // namespace ccb::sim
+
 extern std::unique_ptr<game> g;
 
 extern const int savegame_version;
@@ -218,6 +226,9 @@ class game
         cata_mp::world_session &multiplayer_session() {
             return *multiplayer_session_ptr;
         }
+
+        ccb::sim::WorldRuntime &runtime();
+        const ccb::sim::WorldRuntime &runtime() const;
 
         npc_lifetime_registry &npc_lifetimes() {
             return *npc_lifetimes_ptr;
@@ -1314,6 +1325,10 @@ class game
         pimpl<npc_lifetime_registry> npc_lifetimes_ptr; // NOLINT(cata-serialize)
         pimpl<player_control_registry> player_controls_ptr; // NOLINT(cata-serialize)
         pimpl<player_control> local_player_control_ptr; // NOLINT(cata-serialize)
+        std::unique_ptr<ccb::sim::ContentDatabase> content_db_ptr; // NOLINT(cata-serialize)
+        std::unique_ptr<ccb::sim::SimConfig> sim_config_ptr; // NOLINT(cata-serialize)
+        std::unique_ptr<ccb::sim::SimulationRegion> primary_region_ptr; // NOLINT(cata-serialize)
+        std::unique_ptr<ccb::sim::WorldRuntime> world_runtime_ptr; // NOLINT(cata-serialize)
 
         map &m; // NOLINT(cata-serialize)
         // 'current_map' will be identical to 'm' as you can save only at the top of the main loop.

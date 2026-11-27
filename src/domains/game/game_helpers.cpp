@@ -24,7 +24,9 @@
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "debug_capture.h"
+#include "domains/game/legacy_runtime.h"
 #include "editmap.h"
+#include "sim/world/world_runtime.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "flag.h"
@@ -298,58 +300,65 @@ int effective_vehicle_ladder_climb_height( const climbing_aid &aid,
     return 0;
 }
 } // namespace ccb::internal::game_split
+
+ccb::sim::WorldRuntime &legacy_runtime()
+{
+    return g->runtime();
+}
+
 achievements_tracker &get_achievements()
 {
-    return g->achievements();
+    return *legacy_runtime().services().achievements;
 }
 
 Character &get_player_character()
 {
-    return g->u;
+    return *legacy_runtime().services().primary_avatar;
 }
 
 viewer &get_player_view()
 {
-    return g->u;
+    return *legacy_runtime().services().player_view;
 }
 
 avatar &get_avatar()
 {
-    return g->u;
+    return *legacy_runtime().services().primary_avatar;
 }
 
 map &get_map()
 {
-    return g->current_map.get_map();
+    return legacy_runtime().services().active_map->get_map();
 }
 
 map &reality_bubble()
 {
-    return g->m;
+    return *legacy_runtime().services().primary_map;
 }
 
 creature_tracker &get_creature_tracker()
 {
-    return *g->critter_tracker;
+    return *legacy_runtime().services().creatures;
 }
 
 event_bus &get_event_bus()
 {
-    return g->events();
+    return *legacy_runtime().services().events;
 }
 
 memorial_logger &get_memorial()
 {
-    return g->memorial();
+    return *legacy_runtime().services().memorial;
 }
 
 const scenario *get_scenario()
 {
-    return g->scen;
+    return legacy_runtime().scenario_ptr();
 }
 void set_scenario( const scenario *new_scenario )
 {
     g->scen = new_scenario;
+    legacy_runtime().set_scenario( new_scenario );
 }
 
 scent_map &get_scent()
@@ -360,30 +369,30 @@ scent_map &get_scent()
             return *regional;
         }
     }
-    return g->scent;
+    return *legacy_runtime().services().primary_scent;
 }
 
 stats_tracker &get_stats()
 {
-    return g->stats();
+    return *legacy_runtime().services().stats;
 }
 
 timed_event_manager &get_timed_events()
 {
-    return g->timed_events;
+    return *legacy_runtime().services().timed_events;
 }
 
 item_wakeup_manager &get_item_wakeups()
 {
-    return *g->item_wakeup_manager_ptr;
+    return *legacy_runtime().services().item_wakeups;
 }
 
 weather_manager &get_weather()
 {
-    return g->weather;
+    return *legacy_runtime().services().weather;
 }
 
 global_variables &get_globals()
 {
-    return g->global_variables_instance;
+    return *legacy_runtime().services().globals;
 }

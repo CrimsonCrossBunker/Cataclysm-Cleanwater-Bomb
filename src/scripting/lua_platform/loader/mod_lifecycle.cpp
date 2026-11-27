@@ -77,6 +77,7 @@ extern "C" {
 #include "recipe_dictionary.h"
 #include "regional_settings.h"
 #include "scenario.h"
+#include "scripting/lua_platform/lua_script_hook_adapter.h"
 #include "start_location.h"
 #include "subbodypart.h"
 #include "trap.h"
@@ -439,6 +440,7 @@ void shutdown()
     flush_bytecode_cache();
     flush_static_fb_cache();
     discard_prepared_mods();
+    unmount_lua_script_hook_registry();
     clear_active_runtimes();
     s.active_states.clear();
 }

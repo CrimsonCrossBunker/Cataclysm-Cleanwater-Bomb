@@ -13,9 +13,26 @@
 
 namespace cata_mp
 {
+namespace
+{
+
+bool probe_map_submap( const map *terrain, const ccb::protocol::world_coord &sm )
+{
+    return terrain != nullptr &&
+           terrain->has_loaded_submap( tripoint_abs_sm( sm.x, sm.y, sm.z ) );
+}
+
+ccb::protocol::world_coord to_world_coord( const tripoint_abs_sm &pos ) noexcept
+{
+    return ccb::protocol::world_coord{ pos.x(), pos.y(), pos.z() };
+}
+
+} // namespace
+
 resident_region::resident_region( const game &owner, const player_id &identity ) :
     player( identity ), terrain( std::make_unique<map>() ),
-    scent( std::make_unique<scent_map>( owner ) )
+    scent( std::make_unique<scent_map>( owner ) ),
+    region( ccb::sim::ObserverId{ identity.str(), false } )
 {
     terrain->main_cleanup_override( false );
     scent->reset();
@@ -78,15 +95,19 @@ resident_region &world_session::load_region( const game &owner, map &primary,
     }
     auto region = std::make_unique<resident_region>( owner, player );
     map &terrain = *region->terrain;
+    const tripoint_abs_sm origin = center - point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE );
     // Shared submaps are already live and must not age twice.
     const map_simulation_regions loaded = simulation_regions( primary );
     {
         const swap_map context( terrain );
-        terrain.load( center - point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE ), true, false, &loaded );
+        terrain.load( origin, true, false, &loaded );
     }
     if( !terrain.has_loaded_submap( center ) ) {
         throw std::runtime_error( "Could not load the center of the resident region" );
     }
+    region->region.bind( region->terrain.get(), region->scent.get(),
+                         to_world_coord( terrain.get_abs_sub() ),
+                         terrain.getmapsize(), true, &probe_map_submap );
     return *regions_.emplace( player, std::move( region ) ).first->second;
 }
 
@@ -110,6 +131,7 @@ void world_session::recenter_region( map &primary, resident_region &region,
         terrain.save( &loaded );
         terrain.load( origin, true, false, &loaded );
         region.scent->reset();
+        region.region.set_origin( to_world_coord( terrain.get_abs_sub() ) );
         return;
     }
     for( point_rel_sm remaining = displacement; remaining != point_rel_sm::zero; ) {
@@ -125,6 +147,7 @@ void world_session::recenter_region( map &primary, resident_region &region,
         terrain.vertical_shift( center.z() );
         region.scent->reset();
     }
+    region.region.set_origin( to_world_coord( terrain.get_abs_sub() ) );
 }
 
 void world_session::retire_region( map &primary, const player_id &player )
@@ -145,14 +168,15 @@ void world_session::retire_region( map &primary, const player_id &player )
     views.emplace_back( terrain );
     const map_simulation_regions remaining( std::move( views ) );
     terrain.save( &remaining );
+    retiring->second->region.deactivate();
     regions_.erase( retiring );
 }
 
 scent_map *world_session::scent_for( const map &terrain ) const
 {
     for( const auto &entry : regions_ ) {
-        if( entry.second->terrain.get() == &terrain ) {
-            return entry.second->scent.get();
+        if( entry.second->region.raw_map() == &terrain ) {
+            return entry.second->region.scent();
         }
     }
     return nullptr;
@@ -168,13 +192,33 @@ std::vector<std::reference_wrapper<resident_region>> world_session::active_regio
     return result;
 }
 
+std::vector<ccb::sim::SimulationRegion *> world_session::active_simulation_regions(
+    map &primary, scent_map *const primary_scent ) const
+{
+    if( !primary_region_.is_primary() ) {
+        primary_region_.set_observer( ccb::sim::ObserverId::primary() );
+    }
+    primary_region_.bind( &primary, primary_scent, to_world_coord( primary.get_abs_sub() ),
+                          primary.getmapsize(), true, &probe_map_submap );
+    std::vector<ccb::sim::SimulationRegion *> result;
+    result.reserve( 1 + regions_.size() );
+    result.push_back( &primary_region_ );
+    for( const auto &entry : regions_ ) {
+        result.push_back( &entry.second->region );
+    }
+    return result;
+}
+
 std::vector<std::reference_wrapper<map>> world_session::active_maps( map &primary ) const
 {
     std::vector<std::reference_wrapper<map>> result;
-    result.reserve( 1 + regions_.size() );
-    visit_resident_maps( primary, [&]( map & terrain ) {
-        result.emplace_back( terrain );
-    } );
+    const std::vector<ccb::sim::SimulationRegion *> sim_regions = active_simulation_regions( primary );
+    result.reserve( sim_regions.size() );
+    for( ccb::sim::SimulationRegion *region : sim_regions ) {
+        if( map *terrain = region->raw_map() ) {
+            result.emplace_back( *terrain );
+        }
+    }
     return result;
 }
 
@@ -190,12 +234,10 @@ map_simulation_regions world_session::simulation_regions( const map &primary ) c
 
 map *world_session::loaded_map_at( map &primary, const tripoint_abs_sm &position ) const
 {
-    if( primary.has_loaded_submap( position ) ) {
-        return &primary;
-    }
-    for( const auto &entry : regions_ ) {
-        if( entry.second->terrain->has_loaded_submap( position ) ) {
-            return entry.second->terrain.get();
+    const ccb::protocol::world_coord coord = to_world_coord( position );
+    for( ccb::sim::SimulationRegion *region : active_simulation_regions( primary ) ) {
+        if( region->covers_submap( coord ) ) {
+            return region->raw_map();
         }
     }
     return nullptr;
@@ -233,6 +275,7 @@ void world_session::reset_state( bool preserve_pending_client )
     replication = {};
     remote_players.clear();
     regions_.clear();
+    primary_region_.deactivate();
     pending_support.clear();
     host_waiting_for_clients = false;
     last_monmove_ms = 0;

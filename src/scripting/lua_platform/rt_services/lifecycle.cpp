@@ -21,6 +21,7 @@
 #include "lua_platform_trade.h"
 #include "lua_platform_world.h"
 #include "mod_tileset.h"
+#include "scripting/lua_platform/lua_script_hook_adapter.h"
 
 namespace cata::lua_platform
 {
@@ -231,6 +232,11 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
     cata::lua_platform::dialogue::clear_response_callbacks(
         cata::lua_platform::dialogue::response_callback_origin::platform );
     active_runtimes = values;
+    if( active_runtimes.empty() ) {
+        unmount_lua_script_hook_registry();
+    } else {
+        mount_lua_script_hook_registry();
+    }
 }
 
 void hot_swap_active_runtimes(

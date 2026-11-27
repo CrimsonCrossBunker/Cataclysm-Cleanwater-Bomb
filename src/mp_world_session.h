@@ -21,6 +21,7 @@
 #include "mp_player_view.h"
 #include "mp_player_feedback.h"
 #include "mp_world_state.h"
+#include "sim/world/simulation_region.h"
 
 class game;
 class map;
@@ -37,6 +38,14 @@ struct resident_region {
     player_id player;
     std::unique_ptr<map> terrain;
     std::unique_ptr<scent_map> scent;
+    ccb::sim::SimulationRegion region;
+
+    ccb::sim::SimulationRegion &as_simulation_region() noexcept {
+        return region;
+    }
+    const ccb::sim::SimulationRegion &as_simulation_region() const noexcept {
+        return region;
+    }
 };
 
 // One authenticated player's control, turn and replication state. Neither a
@@ -110,6 +119,8 @@ struct world_session {
         void retire_region( map &primary, const player_id &player );
         scent_map *scent_for( const map &terrain ) const;
         std::vector<std::reference_wrapper<resident_region>> active_regions() const;
+        std::vector<ccb::sim::SimulationRegion *> active_simulation_regions(
+            map &primary, scent_map *primary_scent = nullptr ) const;
         map_simulation_regions simulation_regions( const map &primary ) const;
         std::vector<std::reference_wrapper<map>> active_maps( map &primary ) const;
         // Absolute positions keep pending support work valid when views scroll.
@@ -134,6 +145,7 @@ struct world_session {
     private:
         // Stable player IDs make overlap priority independent of transport IDs.
         std::map<player_id, std::unique_ptr<resident_region>> regions_;
+        mutable ccb::sim::SimulationRegion primary_region_;
         void reset_state( bool preserve_pending_client );
 };
 } // namespace cata_mp

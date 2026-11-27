@@ -113,6 +113,23 @@ FORBIDDEN_SIM_SYMBOL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("get_input_event()", re.compile(r"\bget_input_event\s*\(")),
 )
 
+FORBIDDEN_SIM_THREADING_HEADERS = frozenset({
+    "thread",
+    "mutex",
+    "shared_mutex",
+    "thread_pool.h",
+})
+
+FORBIDDEN_SIM_THREADING_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("std::thread", re.compile(r"\bstd::thread\b")),
+    ("std::jthread", re.compile(r"\bstd::jthread\b")),
+    ("std::async", re.compile(r"\bstd::async\b")),
+    ("std::mutex", re.compile(r"\bstd::mutex\b")),
+    ("std::shared_mutex", re.compile(r"\bstd::shared_mutex\b")),
+)
+
+LEGACY_RUNTIME_CALL_RE = re.compile(r"\blegacy_runtime\s*\(")
+
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s*(?P<quote>["<])(?P<path>[^">]+)[">]')
 SOURCE_SUFFIXES = frozenset({".h", ".hpp", ".c", ".cc", ".cpp"})
 
@@ -211,6 +228,25 @@ def _is_forbidden_system_header(inc_path: str) -> bool:
     return False
 
 
+def _is_forbidden_threading_header(inc_path: str) -> bool:
+    return (
+        inc_path in FORBIDDEN_SIM_THREADING_HEADERS
+        or Path(inc_path).name in FORBIDDEN_SIM_THREADING_HEADERS
+    )
+
+
+def _load_list_file(path: Path) -> list[str]:
+    if not path.is_file():
+        return []
+    entries: list[str] = []
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        entries.append(line)
+    return entries
+
+
 def _is_legacy_frontend_header(inc_path: str) -> bool:
     return (
         inc_path in LEGACY_FRONTEND_HEADERS
@@ -225,6 +261,7 @@ def _check_modular_file(
     text: str,
     report: BoundaryReport,
     strict_target: bool,
+    is_promoted_l1: bool = False,
 ) -> None:
     lines = text.splitlines()
     line_count = len(lines)
@@ -242,22 +279,41 @@ def _check_modular_file(
             else:
                 report.warnings.append(msg)
 
+    strict_l1 = current_rank <= LAYER_RANKS["sim"] or is_promoted_l1
+
     for lineno, raw_line in enumerate(lines, start=1):
         match = INCLUDE_RE.match(raw_line)
         if not match:
             continue
         quote = match.group("quote")
         inc = match.group("path")
+        inc_name = Path(inc).name
 
-        if (current_rank <= LAYER_RANKS["sim"] or layer == "domains") and _is_forbidden_system_header(inc):
+        if strict_l1 and _is_forbidden_threading_header(inc):
+            report.errors.append(
+                f"{rel_posix}:{lineno}: forbidden threading header '{inc}' in L0/L1 '{layer}'"
+            )
+            continue
+
+        if (strict_l1 or layer == "domains") and _is_forbidden_system_header(inc):
             report.errors.append(
                 f"{rel_posix}:{lineno}: forbidden UI/render system header <{inc}> in layer '{layer}'"
             )
             continue
 
-        if layer in ("core", "protocol", "sim", "session") and _is_legacy_frontend_header(inc):
+        if (layer in ("core", "protocol", "sim", "session") or is_promoted_l1) and _is_legacy_frontend_header(inc):
             report.errors.append(
                 f"{rel_posix}:{lineno}: layer '{layer}' must not include legacy frontend header \"{inc}\""
+            )
+            continue
+
+        if is_promoted_l1 and (
+            inc_name.startswith("mp_")
+            or inc_name.startswith("lua_platform")
+            or inc_name in ("game.h", "avatar.h", "output.h", "input.h", "output_ui.h")
+        ):
+            report.errors.append(
+                f"{rel_posix}:{lineno}: promoted L1 '{layer}' must not include upward/legacy header \"{inc}\""
             )
             continue
 
@@ -271,7 +327,7 @@ def _check_modular_file(
 
         if layer == "domains" and (
             inc in FORBIDDEN_DOMAINS_UI_HEADERS
-            or Path(inc).name in FORBIDDEN_DOMAINS_UI_HEADERS
+            or inc_name in FORBIDDEN_DOMAINS_UI_HEADERS
         ):
             report.errors.append(
                 f"{rel_posix}:{lineno}: layer 'domains' must not include UI/render header \"{inc}\""
@@ -282,6 +338,11 @@ def _check_modular_file(
             continue
 
         top_seg = inc.split("/", 1)[0]
+        if is_promoted_l1 and top_seg in ("scripting", "session", "legacy_frontends"):
+            report.errors.append(
+                f"{rel_posix}:{lineno}: promoted L1 upward layer include '{inc}'"
+            )
+            continue
         if top_seg in LAYER_RANKS:
             target_rank = LAYER_RANKS[top_seg]
             if target_rank > current_rank:
@@ -301,13 +362,18 @@ def _check_modular_file(
                     f"{rel_posix}:{lineno}: layer 'sim' must not include legacy header \"{inc}\""
                 )
 
-    if current_rank <= LAYER_RANKS["sim"]:
+    if strict_l1:
         stripped = strip_comments_and_strings(text)
         for lineno, code_line in enumerate(stripped.splitlines(), start=1):
             for label, pat in FORBIDDEN_SIM_SYMBOL_PATTERNS:
                 if pat.search(code_line):
                     report.errors.append(
                         f"{rel_posix}:{lineno}: forbidden global/UI symbol '{label}' in layer '{layer}'"
+                    )
+            for label, pat in FORBIDDEN_SIM_THREADING_PATTERNS:
+                if pat.search(code_line):
+                    report.errors.append(
+                        f"{rel_posix}:{lineno}: forbidden threading symbol '{label}' in L0/L1 '{layer}'"
                     )
 
 
@@ -330,12 +396,23 @@ def check_repository(root: Path, strict_target: bool = False) -> BoundaryReport:
         report.errors.append(f"Missing src/ directory under {root}")
         return report
 
+    l1_promoted = set(_load_list_file(root / "ai/refactor/l1-promoted-domains.txt"))
+    legacy_runtime_allowlist_path = root / "ai/refactor/legacy-runtime-allowlist.txt"
+    has_legacy_runtime_allowlist = legacy_runtime_allowlist_path.is_file()
+    legacy_runtime_allowlist = set(_load_list_file(legacy_runtime_allowlist_path))
+
     for layer in LAYER_RANKS:
         layer_dir = src_dir / layer
         for path in _iter_src_files(layer_dir):
-            rel = path.relative_to(root).as_posix()
+            rel_path = path.relative_to(root)
+            rel = rel_path.as_posix()
+            parts = path.relative_to(src_dir).parts
+            promoted_l1 = (
+                (layer == "activities" and "activities" in l1_promoted)
+                or (layer == "domains" and len(parts) >= 2 and parts[1] in l1_promoted)
+            )
             text = path.read_text(encoding="utf-8", errors="replace")
-            _check_modular_file(rel, layer, text, report, strict_target)
+            _check_modular_file(rel, layer, text, report, strict_target, is_promoted_l1=promoted_l1)
 
     for render3d_cpp in (
         src_dir / "render3d.cpp",
@@ -370,12 +447,19 @@ def check_repository(root: Path, strict_target: bool = False) -> BoundaryReport:
             continue
         rel_posix = path.relative_to(root).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
+        stripped_all = strip_comments_and_strings(text) if has_legacy_runtime_allowlist else ""
         for lineno, raw_line in enumerate(text.splitlines(), start=1):
             m = INCLUDE_RE.match(raw_line)
             if m and m.group("path") == "render3d.h" and rel_posix not in RENDER3D_ALLOWED_CALLERS:
                 report.errors.append(
                     f"{rel_posix}:{lineno}: frozen header \"render3d.h\" included by non-legacy caller"
                 )
+        if has_legacy_runtime_allowlist and rel_posix not in legacy_runtime_allowlist:
+            for lineno, code_line in enumerate(stripped_all.splitlines(), start=1):
+                if LEGACY_RUNTIME_CALL_RE.search(code_line):
+                    report.errors.append(
+                        f"{rel_posix}:{lineno}: legacy_runtime() call outside legacy-runtime-allowlist.txt"
+                    )
 
     return report
 

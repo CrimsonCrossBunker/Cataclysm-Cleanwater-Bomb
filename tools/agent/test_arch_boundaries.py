@@ -228,6 +228,66 @@ class ArchBoundariesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "obj-lua"):
                 check_repository(bad_root)
 
+    def test_promoted_l1_domain_enforces_strict_rules(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_l1prom_") as tmp:
+            base = Path(tmp)
+            write_fixture(base, "ai/refactor/l1-promoted-domains.txt", "core\nprotocol\nsim\nclean_dom\n")
+            write_fixture(
+                base,
+                "src/domains/clean_dom/ok.cpp",
+                '#include "sim/world/world_runtime.h"\nint ok_fn() { return 1; }\n',
+            )
+            self.assertEqual(check_repository(base, strict_target=True).errors, [])
+
+            write_fixture(
+                base,
+                "src/domains/clean_dom/bad.cpp",
+                '#include "mp_gamestate.h"\n#include "lua_platform_hooks.h"\n'
+                '#include "scripting/foo.h"\n#include "uilist.h"\n'
+                'void bad() { get_map(); }\n',
+            )
+            report = check_repository(base, strict_target=True)
+            joined = "\n".join(report.errors)
+            self.assertIn("mp_gamestate.h", joined)
+            self.assertIn("lua_platform_hooks.h", joined)
+            self.assertIn("scripting/foo.h", joined)
+            self.assertIn("uilist.h", joined)
+            self.assertIn("get_map()", joined)
+
+    def test_legacy_runtime_allowlist_and_sim_threading_ban(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_arch_rt_") as tmp:
+            base = Path(tmp)
+            write_fixture(
+                base,
+                "ai/refactor/legacy-runtime-allowlist.txt",
+                "src/domains/game/game_helpers.cpp\n",
+            )
+            write_fixture(
+                base,
+                "src/domains/game/game_helpers.cpp",
+                "void ok() { legacy_runtime(); }\n",
+            )
+            write_fixture(
+                base,
+                "src/domains/items/unlisted.cpp",
+                "void bad() { legacy_runtime(); }\n",
+            )
+            write_fixture(
+                base,
+                "src/sim/threaded.cpp",
+                '#include <thread>\n#include "thread_pool.h"\n'
+                "void bad_thread() { std::thread t; std::mutex m; }\n",
+            )
+            report = check_repository(base)
+            joined = "\n".join(report.errors)
+            self.assertNotIn("src/domains/game/game_helpers.cpp", joined)
+            self.assertIn("src/domains/items/unlisted.cpp", joined)
+            self.assertIn("legacy-runtime-allowlist.txt", joined)
+            self.assertIn("forbidden threading header 'thread'", joined)
+            self.assertIn("forbidden threading header 'thread_pool.h'", joined)
+            self.assertIn("std::thread", joined)
+            self.assertIn("std::mutex", joined)
+
 
 if __name__ == "__main__":
     unittest.main()

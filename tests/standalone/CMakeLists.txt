@@ -136,3 +136,13 @@ add_executable(sim_session_test
     "${CCB_ROOT}/src/sim/world/zeus_executor.cpp")
 target_include_directories(sim_session_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME sim_session COMMAND sim_session_test)
+
+add_executable(world_runtime_test
+    world_runtime_test.cpp
+    "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
+    "${CCB_ROOT}/src/sim/world/content_database.cpp"
+    "${CCB_ROOT}/src/sim/world/sim_config.cpp"
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
+target_include_directories(world_runtime_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME world_runtime COMMAND world_runtime_test)

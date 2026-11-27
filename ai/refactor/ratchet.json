@@ -118,7 +118,7 @@
   "last": {
     "function_metrics_mode": "libclang",
     "metrics": {
-      "G1": 5430,
+      "G1": 5415,
       "G2": 984,
       "G3": 487,
       "G4": 5036,
