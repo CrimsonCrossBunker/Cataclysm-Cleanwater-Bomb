@@ -42,10 +42,7 @@ Character *resolve_live_character( const protocol::actor_handle actor )
 
 } // namespace
 
-live_sim_session::live_sim_session()
-    : prompt_handler_( core::ui_prompt_fallback_policy::first_enabled )
-{
-}
+live_sim_session::live_sim_session() = default;
 
 void live_sim_session::mirror_active_controller() const
 {

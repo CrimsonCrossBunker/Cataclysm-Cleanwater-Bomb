@@ -10,8 +10,13 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "item_location.h"
+#include "units.h"
 
+class basecamp;
+class Character;
 class static_popup;
+class tinymap;
 
 namespace ccb::legacy_frontends::menus
 {
@@ -144,6 +149,51 @@ void show_gameplay_progress_popup(
     std::unique_ptr<static_popup> &wait_popup, const std::string &wait_message );
 
 void reset_gameplay_wait_popup( std::unique_ptr<static_popup> &wait_popup );
+
+void redraw_gameplay_ui();
+void redraw_invalidated_gameplay_ui();
+
+class scoped_gameplay_world_gen_wait
+{
+    public:
+        explicit scoped_gameplay_world_gen_wait( const std::string &msg );
+        ~scoped_gameplay_world_gen_wait();
+        scoped_gameplay_world_gen_wait( const scoped_gameplay_world_gen_wait & ) = delete;
+        scoped_gameplay_world_gen_wait &operator=( const scoped_gameplay_world_gen_wait & ) = delete;
+
+    private:
+        struct impl;
+        std::unique_ptr<impl> pimpl_;
+};
+
+void show_gameplay_scrollable_text( const std::string &title, const std::string &text );
+
+drop_locations select_basecamp_equipment(
+    const basecamp &camp,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &title,
+    const std::string &column_title,
+    const std::string &msg_empty );
+
+drop_locations select_give_basecamp_equipment(
+    basecamp &camp,
+    Character *pc,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &msg,
+    const std::string &title,
+    units::volume &total_volume,
+    units::mass &total_mass );
+
+drop_locations select_get_basecamp_equipment(
+    basecamp &camp,
+    tinymap *target_bay,
+    const tripoint_omt_ms &target,
+    Character *pc,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &msg,
+    const std::string &title,
+    units::volume &total_volume,
+    units::mass &total_mass );
 
 } // namespace ccb::legacy_frontends::menus
 

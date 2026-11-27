@@ -5,7 +5,7 @@
 
 #include "cata_scope_helpers.h"
 #include "catacharset.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "generic_factory.h"
 #include "input.h"
 #include "input_context.h"

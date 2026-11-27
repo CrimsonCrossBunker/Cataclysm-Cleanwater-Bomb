@@ -77,7 +77,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -435,19 +434,19 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
         to_heat = {{loc, 1}};
     } else if( multiple == true ) {
         available_volume = it->max_containable_volume();
-        const inventory_filter_preset preset( [liquid_items,
-        solid_items]( const item_location & location ) {
+        const auto filter = [liquid_items, solid_items]( const item_location & location ) {
             return location->has_temperature() && !location->has_own_flag( flag_HOT ) &&
                    ( ( liquid_items && location->made_of_from_type( phase_id::LIQUID ) && location.has_parent() ) ||
                      ( solid_items && !location->made_of_from_type( phase_id::LIQUID ) ) );
-        } );
+        };
         auto make_raw_stats = [available_volume,
                                heater_data]( const std::vector<std::pair<item_location, int>> &locs
-        ) {
+        ) -> std::vector<std::pair<std::string, std::string>> {
             units::volume used_volume = 0_ml;
             units::mass frozen_weight = 0_gram;
             units::mass not_frozen_weight = 0_gram;
-            for( const auto &pair : locs ) {
+            for( const auto &pair : locs )
+            {
                 used_volume +=  pair.first->volume( false, true, pair.second );
                 units::mass item_weight = 0_gram;
                 if( pair.first->count_by_charges() ) {
@@ -481,28 +480,16 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
             const std::string ammo = string_join( display_stat( "", required.ammo * heater_data.heating_effect,
                 heater_data.available_heater,
                 to_string ), "" );
-            using stats = inventory_selector::stats;
-            return inventory_selector::convert_stats_to_header_stats( stats{{
-                    {{ _( "Container" ), volume }},
-                    {{ _( "Fuel" ), ammo }},
-                    {{ _( "Estimated time" ), time }}
-                }} );
+            return {
+                { _( "Container" ), volume },
+                { _( "Fuel" ), ammo },
+                { _( "Estimated time" ), time }
+            };
         };
-        inventory_multiselector inv_s( *p, preset, _( "ITEMS TO HEAT" ),
-                                       make_raw_stats, /*allow_select_contained=*/true );
-        inv_s.add_character_items( *p );
-        inv_s.add_nearby_items( pickup_range );
-        inv_s.set_title( _( "Heat menu" ) );
-        inv_s.set_hint( _( "To heat x items, type a number before selecting." ) );
-        if( inv_s.empty() ) {
-            const std::string msg = _( "You have nothing to heat." );
-            if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
-                    "iuse::heat_nothing", msg, true ) ) {
-                p->add_msg_if_player( m_info, msg );
-            }
-            return {};
-        }
-        to_heat = inv_s.execute();
+        to_heat = ccb::legacy_frontends::menus::prompt_item_multiselect_nearby(
+                      *p, filter, make_raw_stats, _( "ITEMS TO HEAT" ), _( "Heat menu" ),
+                      _( "To heat x items, type a number before selecting." ),
+                      "iuse::heat_nothing", _( "You have nothing to heat." ), pickup_range );
         if( to_heat.empty() ) {
             return {};
         }

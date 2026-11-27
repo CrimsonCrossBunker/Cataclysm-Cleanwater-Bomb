@@ -2,13 +2,17 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_INTERACTION_INTERACTION_UI_BRIDGE_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_INTERACTION_INTERACTION_UI_BRIDGE_H
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "coordinates.h"
+#include "item_location.h"
 #include "lua_platform_sol.h"
+
+class Character;
 
 namespace cata::lua_platform
 {
@@ -83,6 +87,19 @@ int choose_simple_menu_ui(
     const std::string &title, const std::vector<std::string> &labels, bool allow_cancel );
 
 void notify_interaction_popup_ui( const char *source, const std::string &message );
+
+item_location choose_inventory_item_ui(
+    Character &who, const std::string &title,
+    const std::function<bool( const item_location & )> &filter );
+
+drop_locations choose_inventory_items_ui(
+    Character &who, const std::string &title,
+    const std::function<bool( const item_location & )> &filter );
+
+drop_locations choose_map_inventory_items_ui(
+    Character &who, const std::string &title,
+    const std::vector<tripoint_bub_ms> &positions, bool accessible, bool multiple,
+    const std::function<bool( const item_location & )> &filter );
 #endif
 
 } // namespace cata::lua_platform

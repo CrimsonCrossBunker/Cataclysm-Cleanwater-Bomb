@@ -52,15 +52,8 @@ LEGACY_FRONTEND_HEADERS = frozenset({
     "render3d.h",
 })
 
-# Frozen pre-existing legacy UI header inclusions in src/scripting/ (must only shrink).
-# Covers the 4 double-quoted inclusions plus items_internal.h's pre-existing <inventory_ui.h>.
-SCRIPTING_LEGACY_UI_ALLOWLIST = frozenset({
-    "src/scripting/lua_platform/content_items/types_items.h",
-    "src/scripting/lua_platform/creatures/creatures_internal.h",
-    "src/scripting/lua_platform/items/items_internal.h",
-    "src/scripting/lua_platform/loader/static_fb_dispatch.cpp",
-    "src/scripting/lua_platform/rt_services/install_world_extras.cpp",
-})
+# Frozen pre-existing legacy UI header inclusions in src/scripting/ (emptied in WP3.7a).
+SCRIPTING_LEGACY_UI_ALLOWLIST: frozenset[str] = frozenset()
 
 SIM_ALLOWED_LEGACY_HEADERS: frozenset[str] = frozenset()
 

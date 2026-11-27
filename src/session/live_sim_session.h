@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "core/arch_layer.h"
-#include "core/ui_prompt_hook.h"
 #include "protocol/commands.h"
 #include "protocol/handles.h"
 #include "protocol/inspect_schema.h"
@@ -69,13 +68,6 @@ class live_sim_session
             return core_.executor();
         }
 
-        core::scripted_ui_prompt_handler &prompt_handler() noexcept {
-            return prompt_handler_;
-        }
-        const core::scripted_ui_prompt_handler &prompt_handler() const noexcept {
-            return prompt_handler_;
-        }
-
         core::status submit_control( const protocol::control_command_envelope &cmd );
         core::status restore_primary( std::uint64_t seq, protocol::command_authority auth );
 
@@ -99,7 +91,6 @@ class live_sim_session
 
         sim::sim_session core_;
         live_world_adapter world_;
-        core::scripted_ui_prompt_handler prompt_handler_;
 };
 
 live_sim_session &shared_live_sim_session();

@@ -16,13 +16,13 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "character_id.h"
-#include "crafting_gui.h"
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
 #include "global_vars.h"
 #include "item_components.h"
 #include "itype.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapgendata.h"
@@ -539,12 +539,11 @@ void basecamp::start_crafting( const mission_id &miss_id )
     form_crafting_inventory( get_camp_map() );
 
 
-    std::pair<Character *, const recipe *> crafter_recipe_pair = select_crafter_and_crafting_recipe(
-            num_to_make, recipe_id(), &dummy, "", true, &_inv );
-    if( !crafter_recipe_pair.second ) {
+    const recipe *making = ccb::legacy_frontends::menus::select_camp_crafting_recipe(
+                               num_to_make, &dummy, &_inv );
+    if( !making ) {
         return; // player aborted crafting
     }
-    const recipe *making = crafter_recipe_pair.second;
 
     // validates if we have anywhere to place liquid
     form_storage_zones( get_camp_map(), bb_pos );

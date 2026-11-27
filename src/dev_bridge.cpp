@@ -43,7 +43,6 @@
 #include "character_id.h"
 #include "coordinates.h"
 #include "core/arch_layer.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
@@ -56,6 +55,7 @@
 #include "itype.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "lua_platform_loader.h"
 #include "map.h"
 #include "messages.h"
@@ -1332,6 +1332,13 @@ std::string handle_step_turn( const JsonObject &params )
     return os.str();
 }
 
+ccb::core::scripted_ui_prompt_handler &dev_bridge_prompt_handler()
+{
+    static ccb::core::scripted_ui_prompt_handler handler(
+        ccb::core::ui_prompt_fallback_policy::first_enabled );
+    return handler;
+}
+
 std::string handle_prompt_control( const JsonObject &params )
 {
     const std::string action = params.get_string( "action", "" );
@@ -1339,8 +1346,7 @@ std::string handle_prompt_control( const JsonObject &params )
         throw std::runtime_error( "prompt_control requires non-empty 'action'" );
     }
 
-    ccb::core::scripted_ui_prompt_handler &handler =
-        ccb::session::shared_live_sim_session().prompt_handler();
+    ccb::core::scripted_ui_prompt_handler &handler = dev_bridge_prompt_handler();
     std::ostringstream os;
     JsonOut js( os );
     js.start_object();
@@ -1901,33 +1907,33 @@ void execute_queued_command( const std::shared_ptr<queued_command> &cmd )
             result_json = handle_screen_text();
         } else if( cmd->method == "debug_action" ) {
             ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &ccb::session::shared_live_sim_session().prompt_handler() );
+                &dev_bridge_prompt_handler() );
             result_json = handle_debug_action( params );
         } else if( cmd->method == "controller" ) {
             ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &ccb::session::shared_live_sim_session().prompt_handler() );
+                &dev_bridge_prompt_handler() );
             result_json = handle_controller( params );
         } else if( cmd->method == "play_command" ) {
             ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &ccb::session::shared_live_sim_session().prompt_handler() );
+                &dev_bridge_prompt_handler() );
             result_json = handle_play_command( params );
         } else if( cmd->method == "step_turn" ) {
             ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &ccb::session::shared_live_sim_session().prompt_handler() );
+                &dev_bridge_prompt_handler() );
             result_json = handle_step_turn( params );
         } else if( cmd->method == "prompt_control" ) {
             result_json = handle_prompt_control( params );
         } else if( cmd->method == "zeus_inspect" ) {
             ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &ccb::session::shared_live_sim_session().prompt_handler() );
+                &dev_bridge_prompt_handler() );
             result_json = handle_zeus_inspect( params );
         } else if( cmd->method == "zeus_command" ) {
             ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &ccb::session::shared_live_sim_session().prompt_handler() );
+                &dev_bridge_prompt_handler() );
             result_json = handle_zeus_command( params );
         } else if( cmd->method == "world_view" ) {
             ccb::core::scoped_ui_prompt_hook prompt_guard(
-                &ccb::session::shared_live_sim_session().prompt_handler() );
+                &dev_bridge_prompt_handler() );
             result_json = handle_world_view( params );
         } else {
             cmd->response_promise.set_value(

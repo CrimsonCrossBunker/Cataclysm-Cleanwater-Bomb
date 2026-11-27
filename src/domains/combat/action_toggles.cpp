@@ -63,7 +63,6 @@
 #include "help.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "inventory_ui.h"
 #include "itype.h"
 #include "iuse.h"
 #include "legacy_frontends/menus/combat_prompts.h"

@@ -6,7 +6,7 @@
 
 #include "action.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "debug.h"
 #include "input_context.h"
 #include "input_enums.h"
@@ -248,11 +248,13 @@ void open_debug_mode_menu()
     };
 
     auto debugmode_entry_setup = []( uilist_entry & entry, bool active ) -> void {
-        if( active ) {
-            entry.extratxt.txt = entry.hotkey->short_description() + " " + _( "A" );
+        if( active )
+    {
+        entry.extratxt.txt = entry.hotkey->short_description() + " " + _( "A" );
             entry.extratxt.color = c_white_green;
             entry.text_color = c_green;
-        } else {
+        } else
+        {
             entry.extratxt.txt = entry.hotkey->short_description() + " ";
             entry.extratxt.color = c_unset;
             entry.text_color = c_light_gray;
@@ -292,7 +294,7 @@ void open_debug_mode_menu()
         entry.extratxt.left = 1;
 
         const bool active = debugmode::enabled_filters.count( static_cast<debugmode::debug_filter>
-                            ( i ) ) == 1;
+            ( i ) ) == 1;
 
         if( toggle_value && active ) {
             toggle_value = false;
@@ -329,7 +331,7 @@ void open_debug_mode_menu()
         } else if( dbmenu.ret > 1 ) {
             uilist_entry &entry = dbmenu.entries[dbmenu.ret];
             const auto filter_iter = debugmode::enabled_filters.find( static_cast<debugmode::debug_filter>
-                                     ( dbmenu.ret - 2 ) );
+                ( dbmenu.ret - 2 ) );
             const bool active = filter_iter != debugmode::enabled_filters.end();
             debugmode_entry_setup( entry, !active );
             if( active ) {

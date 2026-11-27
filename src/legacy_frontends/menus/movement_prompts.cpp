@@ -2,7 +2,7 @@
 
 #include "action.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "distraction_manager.h"
 #include "input.h"
 #include "options.h"
@@ -226,11 +226,11 @@ std::optional<tripoint_bub_ms> select_point_menu( const tripoint_bub_ms &origin,
 }
 
 bool query_vertical_move_options( const std::string &title,
-                                const std::vector<vertical_prompt_option_view> &options,
-                                const std::function<bool()> &unchanged,
-                                const std::function<bool( const std::string & )> &char_confirm,
-                                const std::function<bool()> &resolve_unwield,
-                                vertical_prompt_decision &out_decision )
+                                  const std::vector<vertical_prompt_option_view> &options,
+                                  const std::function<bool()> &unchanged,
+                                  const std::function<bool( const std::string & )> &char_confirm,
+                                  const std::function<bool()> &resolve_unwield,
+                                  vertical_prompt_decision &out_decision )
 {
     if( options.empty() ) {
         return false;

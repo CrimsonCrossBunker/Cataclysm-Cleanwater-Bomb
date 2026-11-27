@@ -97,7 +97,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "ui_manager.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -144,16 +143,7 @@ target_handler::trajectory target_ui::run()
     } );
     g->add_draw_callback( target_ui_cb );
 
-    ui_adaptor ui;
-    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
-        init_window_and_input();
-        position_ui_window( ui );
-    } );
-    ui.mark_resize();
-
-    ui.on_redraw( [&]( const ui_adaptor & ) {
-        draw_ui_window();
-    } );
+    std::shared_ptr<void> ui_session = create_ui_session();
 
     // Handle multi-turn aiming
     std::string action;

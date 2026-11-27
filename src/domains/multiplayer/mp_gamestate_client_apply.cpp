@@ -32,6 +32,7 @@
 #include "coordinates.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_server.h"
@@ -49,7 +50,6 @@
 #include "kill_statistics.h"
 #include "monster.h"
 #include "mutation.h"
-#include "ui_manager.h"
 #include "output.h"
 #include "sounds.h"
 #include "vehicle.h"
@@ -262,7 +262,7 @@ bool client_apply_message( const std::string &msg )
             jo.allow_omitted_members();
             apply_vehicle_sync( jo );
             g->invalidate_main_ui_adaptor();
-            ui_manager::redraw();
+            ccb::legacy_frontends::menus::redraw_gameplay_ui();
             refresh_display();
         } catch( const JsonError &e ) {
             mp_log( "[cdda-mp] vehicle_step parse error: " + std::string( e.what() ) );

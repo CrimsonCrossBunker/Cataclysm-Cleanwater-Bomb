@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -233,11 +234,12 @@ sol::table choose_inventory_item(
                allowed.count( location.get_item() ) > 0;
     };
     const item_location selected =
-        game_menus::inv::titled_filter_menu(
-            filter, *character,
+        choose_inventory_item_ui(
+            *character,
             inventory_selection_title(
                 requested_title, "Select an item.",
-                std::string( api_name ) ) );
+                std::string( api_name ) ),
+            filter );
     const inventory_selection_candidate *match =
         selected ? find_selection_candidate(
             candidates, selected.get_item() ) : nullptr;
@@ -291,11 +293,12 @@ sol::table choose_inventory_items(
                allowed.count( location.get_item() ) > 0;
     };
     const drop_locations selected =
-        game_menus::inv::titled_multi_filter_menu(
-            filter, *character,
+        choose_inventory_items_ui(
+            *character,
             inventory_selection_title(
                 requested_title, "Select items.",
-                std::string( api_name ) ) );
+                std::string( api_name ) ),
+            filter );
     sol::table items = state.create_table(
                            static_cast<int>( selected.size() ), 0 );
     std::size_t output_index = 0;
@@ -363,24 +366,13 @@ sol::table choose_map_inventory_items(
         return location.get_item() != nullptr &&
                allowed.count( location.get_item() ) > 0;
     };
-    inventory_filter_preset preset( filter );
+    const drop_locations selected = choose_map_inventory_items_ui(
+                                        *character, options.title, positions, options.accessible, multiple, filter );
     if( !multiple ) {
-        inventory_pick_selector selector( *character, preset );
-        selector.set_title( options.title );
-        selector.set_display_stats( false );
-        selector.clear_items();
-        for( const tripoint_bub_ms &position : positions ) {
-            if( options.accessible ) {
-                selector.add_map_items( position );
-            } else {
-                selector.add_inaccessible_map_items( position );
-            }
-        }
-        const item_location selected = selector.empty() ?
-                                       item_location() : selector.execute();
+        const item_location chosen = selected.empty() ? item_location() : selected.front().first;
         const inventory_selection_candidate *match =
-            selected ? find_selection_candidate(
-                candidates, selected.get_item() ) : nullptr;
+            chosen ? find_selection_candidate(
+                candidates, chosen.get_item() ) : nullptr;
         sol::table value = state.create_table();
         value["accepted"] = match != nullptr;
         value["cancelled"] = match == nullptr;
@@ -398,19 +390,6 @@ sol::table choose_map_inventory_items(
                        state, std::move( value ) ) );
     }
 
-    inventory_multiselector selector( *character, preset );
-    selector.set_title( options.title );
-    selector.set_display_stats( false );
-    selector.clear_items();
-    for( const tripoint_bub_ms &position : positions ) {
-        if( options.accessible ) {
-            selector.add_map_items( position );
-        } else {
-            selector.add_inaccessible_map_items( position );
-        }
-    }
-    const drop_locations selected = selector.empty() ?
-                                    drop_locations() : selector.execute();
     sol::table items = state.create_table(
                            static_cast<int>( selected.size() ), 0 );
     std::size_t output_index = 0;

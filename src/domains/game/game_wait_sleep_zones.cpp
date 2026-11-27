@@ -105,7 +105,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "ui_helpers.h"
-#include "ui_manager.h"
 #include "uistate.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
@@ -168,7 +167,7 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
         return true;
     }
 
-    ui_manager::redraw();
+    ccb::legacy_frontends::menus::redraw_gameplay_ui();
     refresh_display();
 
     return false;
@@ -196,7 +195,7 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
         activity.ignore_distraction( type );
     }
 
-    ui_manager::redraw();
+    ccb::legacy_frontends::menus::redraw_gameplay_ui();
     refresh_display();
 
     return false;

@@ -3,7 +3,7 @@
 #include <cstddef>
 
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_stdlib.h"
 #include "input_enums.h"

@@ -1,5 +1,5 @@
 #include "dialogue_internal.h"
-#include "crafting_gui.h"
+#include "recipe_categories.h"
 
 static const trait_id trait_HALLUCINATION( "HALLUCINATION" );
 

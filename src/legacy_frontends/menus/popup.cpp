@@ -8,7 +8,7 @@
 #include "cata_imgui.h"
 #include "catacharset.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "imgui/imgui.h"
 #include "input_context.h"
 #include "output.h"

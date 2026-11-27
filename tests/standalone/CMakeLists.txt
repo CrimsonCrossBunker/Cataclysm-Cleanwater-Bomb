@@ -102,7 +102,7 @@ add_test(NAME sim_creatures COMMAND sim_creatures_test)
 
 add_executable(ui_prompt_hook_test
     ui_prompt_hook_test.cpp
-    "${CCB_ROOT}/src/core/ui_prompt_hook.cpp")
+    "${CCB_ROOT}/src/legacy_frontends/ui_prompt_hook.cpp")
 target_include_directories(ui_prompt_hook_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME ui_prompt_hook COMMAND ui_prompt_hook_test)
 

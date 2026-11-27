@@ -6,7 +6,7 @@
 
 #include "avatar.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "input.h"
 #include "input_context.h"
 #include "input_popup.h"
@@ -625,6 +625,41 @@ void show_gameplay_progress_popup(
 void reset_gameplay_wait_popup( std::unique_ptr<static_popup> &wait_popup )
 {
     wait_popup.reset();
+}
+
+void redraw_gameplay_ui()
+{
+    ui_manager::redraw();
+}
+
+void redraw_invalidated_gameplay_ui()
+{
+    ui_manager::redraw_invalidated();
+}
+
+struct scoped_gameplay_world_gen_wait::impl {
+    background_pane background;
+    static_popup popup;
+};
+
+scoped_gameplay_world_gen_wait::scoped_gameplay_world_gen_wait( const std::string &msg )
+    : pimpl_( std::make_unique<impl>() )
+{
+    pimpl_->popup.message( "%s", msg );
+    ui_manager::redraw();
+    refresh_display();
+}
+
+scoped_gameplay_world_gen_wait::~scoped_gameplay_world_gen_wait() = default;
+
+void show_gameplay_scrollable_text( const std::string &title, const std::string &text )
+{
+    const auto new_win = []() {
+        return catacurses::newwin( FULL_SCREEN_HEIGHT, FULL_SCREEN_WIDTH,
+                                   point( std::max( 0, ( TERMX - FULL_SCREEN_WIDTH ) / 2 ),
+                                          std::max( 0, ( TERMY - FULL_SCREEN_HEIGHT ) / 2 ) ) );
+    };
+    scrollable_text( new_win, title, text );
 }
 
 } // namespace ccb::legacy_frontends::menus

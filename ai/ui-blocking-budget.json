@@ -1,18 +1,23 @@
 {
   "schema_version": 1,
   "require_global_hooks": true,
+  "zero_tolerance": true,
   "global_entry_points": [
-    "src/output.cpp",
+    "src/legacy_frontends/output_modals.cpp",
     "src/legacy_frontends/menus/popup.cpp",
     "src/legacy_frontends/menus/uilist.cpp",
-    "src/string_input_popup.cpp",
-    "src/input_popup.cpp"
+    "src/legacy_frontends/menus/string_input_popup.cpp",
+    "src/legacy_frontends/menus/input_popup.cpp"
   ],
   "totals": {
-    "legacy_calls": 448,
-    "headless_guards": 694
+    "legacy_calls": 0,
+    "headless_guards": 0
   },
   "files": {
+    "src/activities/fill_liquid_activity.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/activities/p1_aim_ranged.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -158,6 +163,14 @@
       "min_headless_guards": 0
     },
     "src/activities/p2_zone_unload.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/repair_item_activity.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/activities/travel_activity.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -441,6 +454,10 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/combat/combat_system.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/combat/melee_attack.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -502,6 +519,10 @@
       "min_headless_guards": 0
     },
     "src/domains/combat/ranged_throwing.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/computer/computer_fsm.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -638,6 +659,10 @@
       "min_headless_guards": 0
     },
     "src/domains/creatures/creature_body_queries.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/creatures/creature_capabilities.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -913,6 +938,14 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
+    "src/domains/game/legacy_command_bridge.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/iexamine/autodoc_fsm.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
     "src/domains/iexamine/iexamine_appliances.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -978,6 +1011,10 @@
       "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_workbench.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/items/inventory_system.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1450,6 +1487,22 @@
       "min_headless_guards": 0
     },
     "src/domains/missions/mission_helpers.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/movement/movement_actors.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/movement/movement_avatar.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/movement/movement_vertical.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/movement/movement_walk.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2037,14 +2090,6 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/scripting/lua_platform/lua_platform_interaction.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/mission_companion.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -2078,6 +2123,14 @@
       "min_headless_guards": 0
     },
     "src/ranged.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/scripting/lua_platform/lua_platform_interaction.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },

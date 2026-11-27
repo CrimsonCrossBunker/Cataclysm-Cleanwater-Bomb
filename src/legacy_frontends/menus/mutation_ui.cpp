@@ -14,7 +14,7 @@
 #include "cata_imgui.h"
 #include "cata_utility.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "cursesdef.h"
 #include "dialogue.h"
 #include "domains/systems/systems_internal.h"
@@ -95,16 +95,16 @@ static void show_mutations_titlebar( const catacurses::window &window,
     if( menu_mode == mutation_menu_mode::activating ) {
         desc += colorize( _( "Activating" ),
                           c_green ) + "  " + shortcut_desc( _( "%s Examine, " ),
-                                  ctxt.get_desc( "TOGGLE_EXAMINE" ) );
+                              ctxt.get_desc( "TOGGLE_EXAMINE" ) );
     }
     if( menu_mode == mutation_menu_mode::examining ) {
         desc += colorize( _( "Examining" ),
                           c_light_blue ) + "  " + shortcut_desc( _( "%s Activate, " ),
-                                  ctxt.get_desc( "TOGGLE_EXAMINE" ) );
+                              ctxt.get_desc( "TOGGLE_EXAMINE" ) );
     }
     if( menu_mode == mutation_menu_mode::hiding ) {
         desc += colorize( _( "Hiding" ), c_cyan ) + "  " + shortcut_desc( _( "%s Activate, " ),
-                ctxt.get_desc( "TOGGLE_EXAMINE" ) );
+            ctxt.get_desc( "TOGGLE_EXAMINE" ) );
     }
     if( menu_mode != mutation_menu_mode::reassigning ) {
         desc += shortcut_desc( _( "%s Reassign, " ), ctxt.get_desc( "REASSIGN" ) );
@@ -423,10 +423,10 @@ void avatar::power_mutations()
                     case mutation_menu_mode::reassigning: {
                         query_popup pop;
                         pop.message( _( "%s; enter new letter." ), mutation_name( mut_id ) )
-                        .preferred_keyboard_mode( keyboard_mode::keychar )
-                        .context( "POPUP_WAIT" )
-                        .allow_cancel( true )
-                        .allow_anykey( true );
+                           .preferred_keyboard_mode( keyboard_mode::keychar )
+                           .context( "POPUP_WAIT" )
+                           .allow_cancel( true )
+                           .allow_anykey( true );
 
                         bool pop_exit = false;
                         while( !pop_exit ) {
@@ -595,10 +595,10 @@ void avatar::power_mutations()
                         case mutation_menu_mode::reassigning: {
                             query_popup pop;
                             pop.message( _( "%s; enter new letter." ), mutation_name( mut_id ) )
-                            .preferred_keyboard_mode( keyboard_mode::keychar )
-                            .context( "POPUP_WAIT" )
-                            .allow_cancel( true )
-                            .allow_anykey( true );
+                               .preferred_keyboard_mode( keyboard_mode::keychar )
+                               .context( "POPUP_WAIT" )
+                               .allow_cancel( true )
+                               .allow_anykey( true );
 
                             bool pop_exit = false;
                             while( !pop_exit ) {
@@ -991,12 +991,14 @@ spell &known_magic::select_spell( Character &guy )
     [&guy, this]( spell * left, spell * right ) -> int {
         const bool l_fav = guy.magic->is_favorite( left->id() );
         const bool r_fav = guy.magic->is_favorite( right->id() );
-        if( l_fav != r_fav ) {
+        if( l_fav != r_fav )
+        {
             return l_fav > r_fav;
         }
         const int l_invlet = get_invlet( left->id() );
         const int r_invlet = get_invlet( right->id() );
-        if( l_invlet != r_invlet ) {
+        if( l_invlet != r_invlet )
+        {
             return inv_chars.ordinal( l_invlet ) < inv_chars.ordinal( r_invlet );
         }
         return strcmp( left->name().c_str(), right->name().c_str() ) < 0;
@@ -1073,14 +1075,16 @@ spell &known_magic::select_spell( Character &guy )
 
     spell_menu.set_category_filter( [&guy, known_spells_sorted]( const uilist_entry & entry,
     const std::string & key )->bool {
-        if( key == "all" ) {
+        if( key == "all" )
+        {
             return true;
-        } else if( key == "favorites" ) {
+        } else if( key == "favorites" )
+        {
             return guy.magic->is_favorite( known_spells_sorted[entry.retval]->id() );
         }
         return ( known_spells_sorted[entry.retval]->spell_class().is_valid() ||
                  known_spells_sorted[entry.retval]->spell_class() == trait_NONE ) &&
-               known_spells_sorted[entry.retval]->spell_class().str() == key;
+        known_spells_sorted[entry.retval]->spell_class().str() == key;
     } );
     if( !favorites.empty() ) {
         spell_menu.set_category( "favorites" );

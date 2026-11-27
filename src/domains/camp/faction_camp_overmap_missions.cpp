@@ -11,9 +11,9 @@
 #include "calendar.h"
 #include "game_inventory.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_location.h"
 #include "itype.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "line.h"
 #include "map.h"
 #include "mapgen_functions.h"
@@ -199,16 +199,16 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
         pf::simple_path<tripoint_abs_omt> path = overmap_buffer.get_travel_path( omt_pos, forest,
             overmap_path_params::for_npc() );
         Character *pc = &get_player_character();
-        const inventory_filter_preset preset( []( const item_location & location ) {
+        const auto equipment_filter = []( const item_location & location ) {
             return !location->can_revive() && !location->will_spill();
-        } );
+        };
 
         units::volume total_volume;
         units::mass total_mass;
 
-        drop_locations losing_equipment = give_equipment( pc, preset,
-            _( "These are the items you've selected so far." ), _( "Select items to send" ), total_volume,
-            total_mass );
+        drop_locations losing_equipment = ccb::legacy_frontends::menus::select_give_basecamp_equipment(
+                                              *this, pc, equipment_filter, _( "These are the items you've selected so far." ),
+                                              _( "Select items to send" ), total_volume, total_mass );
 
         const int trips = om_carry_weight_to_trips( total_mass, total_volume );
         const time_duration build_time = 6_hours;
@@ -246,16 +246,16 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         pf::simple_path<tripoint_abs_omt> path = overmap_buffer.get_travel_path( omt_pos, forest,
             overmap_path_params::for_npc() );
         Character *pc = &get_player_character();
-        const inventory_filter_preset preset( []( const item_location & location ) {
+        const auto equipment_filter = []( const item_location & location ) {
             return !location->can_revive() && !location->will_spill();
-        } );
+        };
 
         units::volume total_export_volume;
         units::mass total_export_mass;
 
-        drop_locations losing_equipment = give_equipment( pc, preset,
-            _( "These are the items you've selected so far." ), _( "Select items to send" ),
-            total_export_volume, total_export_mass );
+        drop_locations losing_equipment = ccb::legacy_frontends::menus::select_give_basecamp_equipment(
+                                              *this, pc, equipment_filter, _( "These are the items you've selected so far." ),
+                                              _( "Select items to send" ), total_export_volume, total_export_mass );
 
         //Check items in improvised shelters at hide site
         tinymap target_bay;
@@ -266,9 +266,10 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         units::volume total_import_volume;
         units::mass total_import_mass;
 
-        drop_locations gaining_equipment = get_equipment( &target_bay, relay_site_stash, pc, preset,
-            _( "These are the items you've selected so far." ), _( "Select items to bring back" ),
-            total_import_volume, total_import_mass );
+        drop_locations gaining_equipment = ccb::legacy_frontends::menus::select_get_basecamp_equipment(
+                                               *this, &target_bay, relay_site_stash, pc, equipment_filter,
+                                               _( "These are the items you've selected so far." ), _( "Select items to bring back" ),
+                                               total_import_volume, total_import_mass );
 
         if( !losing_equipment.empty() || !gaining_equipment.empty() ) {
             // After calculating round trips for each direction, only the greater one is used.

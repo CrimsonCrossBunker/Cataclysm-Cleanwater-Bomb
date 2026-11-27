@@ -14,9 +14,11 @@
 
 #include "avatar.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
+#include "game_inventory.h"
 #include "input_popup.h"
+#include "inventory_ui.h"
 #include "lua_platform_interaction.h"
 #include "output.h"
 #include "overmap_ui.h"
@@ -275,6 +277,59 @@ std::vector<std::string> prepare_game_interaction_menu(
         ids.push_back( std::move( choice.id ) );
     }
     return ids;
+}
+
+item_location choose_inventory_item_ui(
+    Character &who, const std::string &title,
+    const std::function<bool( const item_location & )> &filter )
+{
+    return game_menus::inv::titled_filter_menu( filter, who, title );
+}
+
+drop_locations choose_inventory_items_ui(
+    Character &who, const std::string &title,
+    const std::function<bool( const item_location & )> &filter )
+{
+    return game_menus::inv::titled_multi_filter_menu( filter, who, title );
+}
+
+drop_locations choose_map_inventory_items_ui(
+    Character &who, const std::string &title,
+    const std::vector<tripoint_bub_ms> &positions, const bool accessible, const bool multiple,
+    const std::function<bool( const item_location & )> &filter )
+{
+    inventory_filter_preset preset( filter );
+    if( !multiple ) {
+        inventory_pick_selector selector( who, preset );
+        selector.set_title( title );
+        selector.set_display_stats( false );
+        selector.clear_items();
+        for( const tripoint_bub_ms &position : positions ) {
+            if( accessible ) {
+                selector.add_map_items( position );
+            } else {
+                selector.add_inaccessible_map_items( position );
+            }
+        }
+        const item_location selected = selector.empty() ?
+                                       item_location() : selector.execute();
+        if( !selected ) {
+            return {};
+        }
+        return { { selected, 1 } };
+    }
+    inventory_multiselector selector( who, preset );
+    selector.set_title( title );
+    selector.set_display_stats( false );
+    selector.clear_items();
+    for( const tripoint_bub_ms &position : positions ) {
+        if( accessible ) {
+            selector.add_map_items( position );
+        } else {
+            selector.add_inaccessible_map_items( position );
+        }
+    }
+    return selector.empty() ? drop_locations() : selector.execute();
 }
 
 } // namespace cata::lua_platform

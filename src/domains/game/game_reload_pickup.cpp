@@ -38,7 +38,6 @@
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_activation.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -319,38 +318,6 @@ void game::reload( item_location &loc, bool prompt, bool empty )
     }
 }
 
-
-namespace
-{
-class reload_selector_preset : public inventory_selector_preset
-{
-    public:
-        explicit reload_selector_preset() : you( get_avatar() ) {
-            _pk_type = { pocket_type::CONTAINER, pocket_type::MOD };
-        }
-        bool is_shown( const item_location &location ) const override {
-            return !location.is_invisible_installed_gunmod( ) &&
-                   you.rate_action_reload( *location ) == hint_rating::good;
-        }
-    private:
-        const Character &you;
-};
-} // namespace
-
-// Reload something.
-void game::reload_item()
-{
-    const reload_selector_preset preset;
-    item_location item_loc = inv_map_splice( preset,
-        _( "Reload item" ), 1, _( "You have nothing to reload." ) );
-
-    if( !item_loc ) {
-        add_msg( _( "Never mind." ) );
-        return;
-    }
-
-    reload( item_loc );
-}
 
 void game::reload_wielded( bool prompt )
 {

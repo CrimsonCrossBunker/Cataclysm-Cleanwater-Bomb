@@ -33,6 +33,7 @@
 #include "game.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_server.h"
@@ -51,7 +52,6 @@
 #include "itype.h"
 #include "mutation.h"
 #include "path_info.h"
-#include "ui_manager.h"
 #include "output.h"
 #include "mp_protocol.h"
 #include "mp_player_identity.h"
@@ -441,7 +441,7 @@ void client_process_incoming()
         const std::chrono::steady_clock::time_point r0 = std::chrono::steady_clock::now();
         g->invalidate_main_ui_adaptor();
         const std::chrono::steady_clock::time_point r1 = std::chrono::steady_clock::now();
-        ui_manager::redraw();
+        ccb::legacy_frontends::menus::redraw_gameplay_ui();
         const std::chrono::steady_clock::time_point r2 = std::chrono::steady_clock::now();
         refresh_display();
         const std::chrono::steady_clock::time_point r3 = std::chrono::steady_clock::now();

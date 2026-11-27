@@ -1,7 +1,7 @@
 #define MP_ENABLED
 #include "map_internal.h"
 #include "mp_gamestate.h"
-#include "ui_manager.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
@@ -646,7 +646,7 @@ vehicle *map::move_vehicle( vehicle &veh, const tripoint_rel_ms &dp, const tiler
     // the vehicle was seen before or after the move.
     if( !player_character.activity && ( seen || sees_veh( player_character, veh, true ) ) ) {
         g->invalidate_main_ui_adaptor();
-        ui_manager::redraw_invalidated();
+        ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
         handle_key_blocking_activity();
     }
     return &veh;

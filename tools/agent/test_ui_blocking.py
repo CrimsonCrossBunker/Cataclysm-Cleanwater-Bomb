@@ -25,7 +25,7 @@ from check_ui_blocking import (  # noqa: E402
 
 
 HOOK_STUB = (
-    '#include "core/ui_prompt_hook.h"\n'
+    '#include "legacy_frontends/ui_prompt_hook.h"\n'
     "bool probe() {\n"
     "    return ccb::core::has_active_ui_prompt_hook();\n"
     "}\n"
@@ -526,6 +526,69 @@ class UiBlockingAuditTests(unittest.TestCase):
                     "src/domains/camp/unguarded.cpp" in err
                     and "exceeds budget" in err
                     for err in budgeted_fail.errors
+                )
+            )
+
+    def test_zero_tolerance_mode_rejects_any_legacy_calls_or_guards(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_ui_zt_") as tmp:
+            base = Path(tmp)
+            populate_all_global_hooks(base)
+            write_fixture(base, "src/do_turn.cpp", "void turn() {}\n")
+            write_budget(base, zero_tolerance=True)
+
+            ok_report = check_repository(base)
+            self.assertTrue(ok_report.passed, msg=ok_report.errors)
+            self.assertTrue(ok_report.zero_tolerance)
+
+            # Even a guarded legacy call in unbudgeted domains/ fails zero_tolerance.
+            write_fixture(
+                base,
+                "src/domains/crafting/craft_ui.cpp",
+                '#include "legacy_frontends/ui_prompt_hook.h"\n'
+                "void craft_prompt() {\n"
+                '    if (ccb::core::try_headless_confirm_yn("c", "q")) { return; }\n'
+                '    query_yn("q");\n'
+                "}\n",
+            )
+            guarded_fail = check_repository(base)
+            self.assertFalse(guarded_fail.passed)
+            self.assertTrue(
+                any(
+                    "src/domains/crafting/craft_ui.cpp" in err
+                    and "zero_tolerance" in err
+                    for err in guarded_fail.errors
+                )
+            )
+
+            # Removing the domain leak restores pass; introducing only a guard fails.
+            (base / "src/domains/crafting/craft_ui.cpp").unlink()
+            write_fixture(
+                base,
+                "src/do_turn.cpp",
+                '#include "legacy_frontends/ui_prompt_hook.h"\n'
+                "void turn() { ccb::core::has_active_ui_prompt_hook(); }\n",
+            )
+            guard_fail = check_repository(base)
+            self.assertFalse(guard_fail.passed)
+            self.assertTrue(
+                any(
+                    "src/do_turn.cpp" in err and "headless_guards" in err
+                    for err in guard_fail.errors
+                )
+            )
+
+            # Non-zero budget entry (e.g., max_legacy_calls: 1) also fails in zero_tolerance.
+            write_fixture(base, "src/do_turn.cpp", "void turn() {}\n")
+            budget_file = base / "ai/ui-blocking-budget.json"
+            budget_data = json.loads(budget_file.read_text(encoding="utf-8"))
+            budget_data["files"]["src/do_turn.cpp"]["max_legacy_calls"] = 1
+            budget_file.write_text(json.dumps(budget_data), encoding="utf-8")
+            nonzero_budget_fail = check_repository(base)
+            self.assertFalse(nonzero_budget_fail.passed)
+            self.assertTrue(
+                any(
+                    "src/do_turn.cpp" in err and "zero_tolerance budget" in err
+                    for err in nonzero_budget_fail.errors
                 )
             )
 

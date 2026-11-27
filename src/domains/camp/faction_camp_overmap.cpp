@@ -16,7 +16,6 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_group.h"
 #include "item_location.h"
 #include "map.h"
@@ -451,119 +450,6 @@ std::string camp_trip_description( const time_duration &total_time,
 
 
 } // namespace ccb::internal::camp_split
-
-drop_locations basecamp::give_basecamp_equipment( inventory_filter_preset &preset,
-        const std::string &title, const std::string &column_title, const std::string &msg_empty ) const
-{
-    inventory_multiselector inv_s( get_player_character(), preset, column_title );
-
-    inv_s.add_basecamp_items( *this );
-    inv_s.set_title( title );
-
-    if( inv_s.empty() ) {
-        notify_popup_or_headless( "basecamp::give_basecamp_equipment", msg_empty, PF_GET_KEY );
-        return {};
-    }
-    drop_locations selected = inv_s.execute();
-    return selected;
-}
-
-drop_locations basecamp::give_equipment( Character *pc, const inventory_filter_preset &preset,
-        const std::string &msg, const std::string &title, units::volume &total_volume,
-        units::mass &total_mass )
-{
-    auto make_raw_stats = [&total_volume,
-                           &total_mass]( const std::vector<std::pair<item_location, int>> &locs
-    ) {
-        total_volume = 0_ml;
-        for( const auto &pair : locs ) {
-            total_volume += pair.first->volume( false, true, pair.second );
-        }
-
-        total_mass = 0_gram;
-        for( const auto &pair : locs ) {
-            total_mass += pair.first->weight();
-        }
-
-        auto to_string = []( int val ) -> std::string {
-            if( val == INT_MAX )
-            {
-                return pgettext( "short for infinity", "inf" );
-            }
-            return string_format( "%3d", val );
-        };
-        using stats = inventory_selector::stats;
-        return inventory_selector::convert_stats_to_header_stats( stats{ {
-                display_stat( _( "Volume (L)" ), total_volume.value() / 1000, INT_MAX, to_string ),
-                display_stat( _( "Weight (kg)" ), total_mass.value() / 1000000, INT_MAX, to_string )
-            } } );
-    };
-
-    inventory_multiselector inv_s( *pc, preset, msg,
-                                   make_raw_stats, /*allow_select_contained =*/ true );
-
-    inv_s.add_character_items( *pc );
-    inv_s.add_nearby_items( pickup_range );
-    inv_s.set_title( title );
-    inv_s.set_hint( _( "To select items, type a number before selecting." ) );
-
-    if( inv_s.empty() ) {
-        notify_popup_or_headless(
-            "basecamp::give_equipment", _( "You have nothing to send." ), PF_GET_KEY );
-        return {};
-    }
-    drop_locations selected = inv_s.execute();
-    return selected;
-}
-
-drop_locations basecamp::get_equipment( tinymap *target_bay, const tripoint_omt_ms &target,
-                                        Character *pc,
-                                        const inventory_filter_preset &preset,
-                                        const std::string &msg, const std::string &title, units::volume &total_volume,
-                                        units::mass &total_mass )
-{
-    auto make_raw_stats = [&total_volume,
-                           &total_mass]( const std::vector<std::pair<item_location, int>> &locs
-    ) {
-        total_volume = 0_ml;
-        for( const auto &pair : locs ) {
-            total_volume += pair.first->volume( false, true, pair.second );
-        }
-
-        total_mass = 0_gram;
-        for( const auto &pair : locs ) {
-            total_mass += pair.first->weight();
-        }
-
-        auto to_string = []( int val ) -> std::string {
-            if( val == INT_MAX )
-            {
-                return pgettext( "short for infinity", "inf" );
-            }
-            return string_format( "%3d", val );
-        };
-        using stats = inventory_selector::stats;
-        return inventory_selector::convert_stats_to_header_stats( stats{ {
-                display_stat( _( "Volume (L)" ), total_volume.value() / 1000, INT_MAX, to_string ),
-                display_stat( _( "Weight (kg)" ), total_mass.value() / 1000000, INT_MAX, to_string )
-            } } );
-    };
-
-    inventory_multiselector inv_s( *pc, preset, msg,
-                                   make_raw_stats, /*allow_select_contained =*/ true );
-
-    inv_s.add_remote_map_items( target_bay, target );
-    inv_s.set_title( title );
-    inv_s.set_hint( _( "To select items, type a number before selecting." ) );
-
-    if( inv_s.empty() ) {
-        notify_popup_or_headless(
-            "basecamp::get_equipment", _( "You have nothing to retrieve." ), PF_GET_KEY );
-        return {};
-    }
-    drop_locations selected = inv_s.execute();
-    return selected;
-}
 
 bool basecamp::validate_sort_points()
 {

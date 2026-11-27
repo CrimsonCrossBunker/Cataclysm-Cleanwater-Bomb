@@ -30,7 +30,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
@@ -64,6 +63,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "level_cache.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
@@ -95,7 +95,6 @@
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
-#include "popup.h"
 #include "power_network.h"
 #include "profession.h"
 #include "recipe.h"
@@ -108,14 +107,12 @@
 #include "scent_map.h"
 #include "sounds.h"
 #include "start_location.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -163,11 +160,8 @@ bool game::start_game()
     dimension_prefix = dimension_world_default;
     overmap_buffer.init_region_layout();
 
-    background_pane background;
-    static_popup popup;
-    popup.message( "%s", _( "Please wait as we build your world" ) );
-    ui_manager::redraw();
-    refresh_display();
+    ccb::legacy_frontends::menus::scoped_gameplay_world_gen_wait world_gen_wait(
+        _( "Please wait as we build your world" ) );
 
     load_master();
     if( north_america::offer_starting_city() ) {

@@ -225,9 +225,10 @@ class target_ui
         bool narrow = false;
 
         void init_window_and_input();
-        // Implemented in src/ranged.cpp (touches catacurses::window / TERMX / TERMY).
+        // Implemented in src/ranged.cpp (touches catacurses::window / TERMX / TERMY / ui_adaptor).
         void init_window_layout();
         void position_ui_window( ui_adaptor &ui );
+        std::shared_ptr<void> create_ui_session();
 
         bool handle_cursor_movement( const std::string &action, bool &skip_redraw );
         bool set_cursor_pos( const tripoint_bub_ms &new_pos );

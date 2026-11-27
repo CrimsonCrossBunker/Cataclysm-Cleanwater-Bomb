@@ -12,7 +12,7 @@
 #include "ascii_art.h"
 #include "character_modifier.h"
 #include "construction.h"
-#include "crafting_gui.h"
+#include "recipe_categories.h"
 #include "fault.h"
 #include "field_type.h"
 #include "harvest.h"

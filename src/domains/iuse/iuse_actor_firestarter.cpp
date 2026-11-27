@@ -4,7 +4,6 @@
 
 #include "item_activation.h"
 #include "item_source.h"
-#include "inventory_ui.h"
 
 #include <color.h>
 #include <iuse.h>
@@ -383,14 +382,12 @@ bool firestarter_actor::query_fire_choices( Character &who, const item &tool, ma
     }
     choices.fire_target = tool_activity_target::capture( here, here.get_abs( position ) );
     if( needs_tinder ) {
-        inventory_filter_preset preset( []( const item_location & loc ) {
+        const item_location tinder = ccb::legacy_frontends::menus::prompt_item_pick_nearby(
+                                         who,
+        []( const item_location & loc ) {
             return loc->has_flag( flag_TINDER );
-        } );
-        inventory_pick_selector selector( who, preset );
-        selector.add_nearby_items( pickup_range );
-        selector.add_character_items( who );
-        selector.set_title( _( "Select tinder to use for lighting a fire" ) );
-        const item_location tinder = selector.empty() ? item_location() : selector.execute();
+        },
+        _( "Select tinder to use for lighting a fire" ), pickup_range );
         if( !lifetime || !context || who.pos_abs() != origin || !tinder ||
             !choices.fire_target->matches( here ) ) {
             return false;

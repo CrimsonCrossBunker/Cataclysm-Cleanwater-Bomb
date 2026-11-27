@@ -5,7 +5,7 @@
 #include <cstddef>
 
 #include "avatar.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
 #include "input_popup.h"
 #include "output.h"

@@ -47,6 +47,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/movement_prompts.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
@@ -96,7 +97,6 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
 #include "units.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
@@ -608,7 +608,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         if( animate && ( seen || u.sees( here,  *c ) ) ) {
             invalidate_main_ui_adaptor();
             inp_mngr.pump_events();
-            ui_manager::redraw_invalidated();
+            ccb::legacy_frontends::menus::redraw_invalidated_gameplay_ui();
             refresh_display();
         }
     }

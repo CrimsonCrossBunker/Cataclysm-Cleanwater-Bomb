@@ -177,6 +177,7 @@ class ArchBoundariesTests(unittest.TestCase):
     def test_scripting_forbids_new_legacy_frontend_headers_outside_allowlist(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_arch_scr_") as tmp:
             base = Path(tmp)
+            write_fixture(base, "src/scripting/clean_file.cpp", "void ok() {}\n")
             for rel in sorted(SCRIPTING_LEGACY_UI_ALLOWLIST):
                 write_fixture(base, rel, '#include "crafting_gui.h"\n#include <inventory_ui.h>\n')
             ok_report = check_repository(base)

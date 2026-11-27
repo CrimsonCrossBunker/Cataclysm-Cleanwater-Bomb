@@ -59,7 +59,7 @@ extern "C" {
 #include "calendar.h"
 #include "color.h"
 #include "coordinates.h"
-#include "crafting_gui.h"
+#include "recipe_categories.h"
 #include "creature.h"
 #include "debug.h"
 #include "effect.h"

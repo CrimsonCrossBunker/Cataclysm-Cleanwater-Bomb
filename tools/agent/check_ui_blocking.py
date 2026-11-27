@@ -26,11 +26,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BUDGET_REL = Path("ai/ui-blocking-budget.json")
 
 GLOBAL_ENTRY_POINTS: tuple[str, ...] = (
-    "src/output.cpp",
+    "src/legacy_frontends/output_modals.cpp",
     "src/legacy_frontends/menus/popup.cpp",
     "src/legacy_frontends/menus/uilist.cpp",
-    "src/string_input_popup.cpp",
-    "src/input_popup.cpp",
+    "src/legacy_frontends/menus/string_input_popup.cpp",
+    "src/legacy_frontends/menus/input_popup.cpp",
 )
 
 ROOT_CORE_FILES: tuple[str, ...] = (
@@ -125,6 +125,7 @@ class AuditReport:
     files: list[FileScanResult] = field(default_factory=list)
     budget_files: dict[str, dict[str, int]] = field(default_factory=dict)
     require_global_hooks: bool = True
+    zero_tolerance: bool = False
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -218,7 +219,9 @@ def scan_repository(root: Path) -> AuditReport:
     return report
 
 
-def build_budget_payload(report: AuditReport) -> dict[str, object]:
+def build_budget_payload(
+    report: AuditReport, zero_tolerance: bool = False
+) -> dict[str, object]:
     files_map = {
         item.path: {
             "max_legacy_calls": item.legacy_calls,
@@ -229,6 +232,7 @@ def build_budget_payload(report: AuditReport) -> dict[str, object]:
     return {
         "schema_version": 1,
         "require_global_hooks": True,
+        "zero_tolerance": zero_tolerance,
         "global_entry_points": list(GLOBAL_ENTRY_POINTS),
         "totals": {
             "legacy_calls": report.total_legacy_calls,
@@ -238,7 +242,11 @@ def build_budget_payload(report: AuditReport) -> dict[str, object]:
     }
 
 
-def write_budget(root: Path, budget_path: Path | None = None) -> Path:
+def write_budget(
+    root: Path,
+    budget_path: Path | None = None,
+    zero_tolerance: bool = False,
+) -> Path:
     resolved_root = root.resolve()
     ensure_no_obj_lua(resolved_root)
     target = (
@@ -248,7 +256,7 @@ def write_budget(root: Path, budget_path: Path | None = None) -> Path:
     )
     ensure_no_obj_lua(target)
     report = scan_repository(resolved_root)
-    payload = build_budget_payload(report)
+    payload = build_budget_payload(report, zero_tolerance=zero_tolerance)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
         json.dumps(payload, indent=2) + "\n",
@@ -276,7 +284,9 @@ def check_repository(
 
     budget = json.loads(target.read_text(encoding="utf-8"))
     require_hooks = bool(budget.get("require_global_hooks", True))
+    zero_tolerance = bool(budget.get("zero_tolerance", False))
     report.require_global_hooks = require_hooks
+    report.zero_tolerance = zero_tolerance
 
     if require_hooks:
         for hook in report.global_hooks:
@@ -300,7 +310,14 @@ def check_repository(
     for item in report.files:
         entry = raw_files.get(item.path)
         if entry is None:
-            if item.path.startswith(("src/domains/", "src/activities/")):
+            if zero_tolerance:
+                if item.legacy_calls > 0 or item.headless_guards > 0:
+                    report.errors.append(
+                        f"{item.path}: unbudgeted file violates zero_tolerance "
+                        f"(legacy_calls={item.legacy_calls}, "
+                        f"headless_guards={item.headless_guards})"
+                    )
+            elif item.path.startswith(("src/domains/", "src/activities/")):
                 if item.legacy_calls > item.headless_guards:
                     report.errors.append(
                         f"{item.path}: unbudgeted file has "
@@ -325,6 +342,22 @@ def check_repository(
                 f"{item.path}: headless_guards {item.headless_guards} "
                 f"below minimum {min_guards}"
             )
+        if zero_tolerance:
+            if max_legacy > 0 or min_guards > 0:
+                report.errors.append(
+                    f"{item.path}: zero_tolerance budget must be 0/0 "
+                    f"(got {max_legacy}/{min_guards})"
+                )
+            if item.legacy_calls > 0 and item.legacy_calls <= max_legacy:
+                report.errors.append(
+                    f"{item.path}: legacy_calls {item.legacy_calls} "
+                    f"violates zero_tolerance limit 0"
+                )
+            if item.headless_guards > 0:
+                report.errors.append(
+                    f"{item.path}: headless_guards {item.headless_guards} "
+                    f"not permitted in zero_tolerance mode"
+                )
 
     for rel in sorted(raw_files):
         if rel not in scanned_by_path:
@@ -338,10 +371,15 @@ def check_repository(
 def _file_audit_status(
     item: FileScanResult,
     budget_files: dict[str, dict[str, int]],
+    zero_tolerance: bool = False,
 ) -> tuple[str, str]:
     entry = budget_files.get(item.path)
     if entry is None:
         budget_str = "- / -"
+        if zero_tolerance:
+            if item.legacy_calls > 0 or item.headless_guards > 0:
+                return budget_str, "FAIL (unbudgeted)"
+            return budget_str, "OK (unbudgeted)"
         if item.path.startswith(("src/domains/", "src/activities/")):
             if item.legacy_calls > item.headless_guards:
                 return budget_str, "FAIL (unbudgeted)"
@@ -357,6 +395,14 @@ def _file_audit_status(
         failures.append("legacy")
     if item.headless_guards < min_guards:
         failures.append("guards")
+    if zero_tolerance and (
+        max_legacy > 0
+        or min_guards > 0
+        or item.legacy_calls > 0
+        or item.headless_guards > 0
+    ):
+        if "legacy" not in failures and "guards" not in failures:
+            failures.append("zero_tolerance")
     if failures:
         return budget_str, f"FAIL ({','.join(failures)})"
     return budget_str, "OK"
@@ -382,7 +428,9 @@ def format_summary_table(report: AuditReport) -> str:
 
     rows: list[tuple[str, str, str, str, str]] = []
     for item in report.files:
-        budget_str, status = _file_audit_status(item, report.budget_files)
+        budget_str, status = _file_audit_status(
+            item, report.budget_files, zero_tolerance=report.zero_tolerance
+        )
         rows.append(
             (
                 item.path,
@@ -453,6 +501,7 @@ def report_to_json(report: AuditReport) -> str:
     payload = {
         "ok": report.passed,
         "require_global_hooks": report.require_global_hooks,
+        "zero_tolerance": report.zero_tolerance,
         "global_hooks": {
             "present": report.global_hooks_present,
             "total": len(GLOBAL_ENTRY_POINTS),
@@ -513,13 +562,23 @@ def main() -> int:
         action="store_true",
         help="Emit machine-readable JSON output.",
     )
+    parser.add_argument(
+        "--zero-tolerance",
+        action="store_true",
+        help="With --write-budget, emit zero_tolerance: true.",
+    )
     args = parser.parse_args()
 
     resolved_root = args.root.resolve()
     if args.write_budget:
-        written = write_budget(resolved_root)
+        written = write_budget(
+            resolved_root, zero_tolerance=bool(args.zero_tolerance)
+        )
         report = scan_repository(resolved_root)
-        payload = build_budget_payload(report)
+        payload = build_budget_payload(
+            report, zero_tolerance=bool(args.zero_tolerance)
+        )
+        report.zero_tolerance = bool(args.zero_tolerance)
         raw_files = payload["files"]
         if isinstance(raw_files, dict):
             report.budget_files = raw_files

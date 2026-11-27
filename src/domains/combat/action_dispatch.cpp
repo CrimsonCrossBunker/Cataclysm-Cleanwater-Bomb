@@ -64,7 +64,6 @@
 #include "help.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "inventory_ui.h"
 #include "item.h"
 #include "itype.h"
 #include "iuse.h"

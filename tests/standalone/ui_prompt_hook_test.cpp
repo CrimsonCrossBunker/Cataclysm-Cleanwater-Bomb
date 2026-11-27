@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 
 namespace
 {

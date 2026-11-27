@@ -78,7 +78,6 @@
 #include "sounds.h"
 #include "start_location.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -86,7 +85,6 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "trap.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -235,20 +233,6 @@ void game::set_driving_view_offset( const point_rel_ms &p )
     driving_view_offset = p;
     u.view_offset.raw() +=
                      driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
-}
-// A little helper to draw footstep glyphs.
-static void draw_footsteps( const catacurses::window &window, const tripoint_rel_ms &offset )
-{
-    wattron( window, c_yellow );
-    for( const tripoint_bub_ms &footstep : sounds::get_footstep_markers() ) {
-        char glyph = '?';
-        if( footstep.z() != offset.z() ) { // Here z isn't an offset, but a coordinate
-            glyph = footstep.z() > offset.z() ? '^' : 'v';
-        }
-
-        mvwaddch( window, footstep.raw().xy() + offset.raw().xy(), glyph );
-    }
-    wattroff( window, c_yellow );
 }
 void game::init_draw_async_anim_curses( const tripoint_bub_ms &p, const std::string &ncstr,
                                         const nc_color &nccol )
@@ -476,81 +460,6 @@ void game::draw_vehicle_guidance()
         }
     }
 }
-void game::draw_panels( bool force_draw )
-{
-    static int previous_turn = -1;
-    const int current_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
-    const bool draw_this_turn = current_turn > previous_turn || force_draw;
-    panel_manager &mgr = panel_manager::get_manager();
-    int y = 0;
-    const bool sidebar_right = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
-    int spacer = get_option<bool>( "SIDEBAR_SPACERS" ) ? 1 : 0;
-    // Total up height used by all panels, and see what is left over for log
-    int log_height = 0;
-    for( const window_panel &panel : mgr.get_current_layout().panels() ) {
-        // Skip height processing
-        if( !panel.toggle || !panel.render() ) {
-            continue;
-        }
-        // The panel with height -2 is the message log panel
-        const int p_height = panel.get_height();
-        if( p_height != -2 ) {
-            log_height += p_height + spacer;
-        }
-    }
-    log_height = std::max( TERMY - log_height, 3 );
-    // Draw each panel having render() true
-    for( const window_panel &panel : mgr.get_current_layout().panels() ) {
-        if( panel.render() ) {
-            // height clamped to window height.
-            int h = std::min( panel.get_height(), TERMY - y );
-            // The panel with height -2 is the message log panel
-            if( h == -2 ) {
-                h = log_height;
-            }
-            h += spacer;
-            if( panel.toggle && panel.render() && h > 0 ) {
-                if( panel.always_draw || draw_this_turn ) {
-                    catacurses::window w = catacurses::newwin( h, panel.get_width(),
-                        point( sidebar_right ? TERMX - panel.get_width() : 0, y ) );
-                    int tmp_h = panel.draw( { u, w, panel.get_widget() } );
-                    h += tmp_h;
-                    // lines skipped for rendering -> reclaim space in the sidebar
-                    if( tmp_h < 0 ) {
-                        y += h;
-                        log_height -= tmp_h;
-                        continue;
-                    }
-                }
-                if( show_panel_adm ) {
-                    const std::string panel_name = panel.get_name();
-                    const int panel_name_width = utf8_width( panel_name );
-                    catacurses::window label = catacurses::newwin( 1, panel_name_width, point( sidebar_right ?
-                        TERMX - panel.get_width() - panel_name_width - 1 : panel.get_width() + 1, y ) );
-                    werase( label );
-                    mvwprintz( label, point::zero, c_light_red, panel_name );
-                    wnoutrefresh( label );
-                    label = catacurses::newwin( h, 1,
-                                                point( sidebar_right ? TERMX - panel.get_width() - 1 : panel.get_width(), y ) );
-                    werase( label );
-                    wattron( label, c_light_red );
-                    if( h == 1 ) {
-                        mvwaddch( label, point::zero, LINE_OXOX );
-                    } else {
-                        mvwaddch( label, point::zero, LINE_OXXX );
-                        // NOLINTNEXTLINE(cata-use-named-point-constants)
-                        mvwvline( label, point( 0, 1 ), LINE_XOXO, h - 2 ) ;
-                        mvwaddch( label, point( 0, h - 1 ), sidebar_right ? LINE_XXOO : LINE_XOOX );
-                    }
-                    wattroff( label, c_light_red );
-                    wnoutrefresh( label );
-                }
-                y += h;
-            }
-        }
-    }
-    previous_turn = current_turn;
-}
 void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center )
 {
     const map &here = get_map();
@@ -588,52 +497,6 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
         const enchant_cache::special_vision_descriptions special_vis_desc =
             u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
         mvwputch( w_terrain, point( mx, my ), special_vis_desc.color, special_vis_desc.symbol );
-    }
-}
-void game::draw_ter( const bool draw_sounds )
-{
-    map &here = get_map();
-
-    draw_ter( u.pos_bub( here ) + u.view_offset, is_looking,
-              draw_sounds );
-}
-
-void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bool draw_sounds )
-{
-    map &here = get_map();
-    const tripoint_bub_ms pos = u.pos_bub( );
-
-    ter_view_p = center;
-
-    here.draw( w_terrain, tripoint_bub_ms( center ) );
-
-    if( draw_sounds ) {
-        draw_footsteps( w_terrain, tripoint_rel_ms( -center.x(), -center.y(), center.z() ) + point( POSX,
-                POSY ) );
-    }
-
-    for( Creature &critter : all_creatures() ) {
-        draw_critter( critter, center );
-    }
-
-    if( !destination_preview.empty() && u.view_offset.z() == 0 ) {
-        // Draw auto move preview trail
-        const tripoint_bub_ms &final_destination = destination_preview.back();
-        tripoint_bub_ms line_center = pos + u.view_offset;
-        draw_line( final_destination, line_center, destination_preview, true );
-        // TODO: fix point types
-        mvwputch( w_terrain,
-                  final_destination.xy().raw() - u.view_offset.xy().raw() +
-                  point( POSX - pos.x(), POSY - pos.y() ), c_white, 'X' );
-    }
-
-#ifdef MP_ENABLED
-    if( ( u.controlling_vehicle || cata_mp::client_ctrl_veh() ) && !looking ) {
-#else
-    if( u.controlling_vehicle && !looking ) {
-#endif
-        draw_veh_dir_indicator( false );
-        draw_veh_dir_indicator( true );
     }
 }
 

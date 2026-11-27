@@ -17,7 +17,7 @@
 #include "achievement.h"
 #include "avatar.h"
 #include "coordinates.h"
-#include "crafting_gui.h"
+#include "recipe_categories.h"
 #include "item_location.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_values.h"

@@ -37,7 +37,6 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "coords_fwd.h"
 #include "creature.h"

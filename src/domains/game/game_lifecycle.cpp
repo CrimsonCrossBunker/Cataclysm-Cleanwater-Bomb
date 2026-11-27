@@ -96,7 +96,6 @@
 #include "path_info.h"
 #include "pathfinding.h"
 #include "player_control.h"
-#include "popup.h"
 #include "power_network.h"
 #include "render_backend.h"
 #include "rng.h"
@@ -117,7 +116,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
 #include "vehicle.h"
@@ -139,120 +137,6 @@
     #include "mp_equipment.h"
 #endif
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
-
-static const dimension_id dimension_world_default( "default" );
-
-static void achievement_attained( const achievement *a, bool achievements_enabled )
-{
-    if( achievements_enabled ) {
-        add_msg( m_good, _( "You completed the achievement \"%s\"." ),
-                 a->name() );
-        std::string popup_option = get_option<std::string>( "ACHIEVEMENT_COMPLETED_POPUP" );
-        bool show_popup;
-        if( test_mode || popup_option == "never" ) {
-            show_popup = false;
-        } else if( popup_option == "always" ) {
-            show_popup = true;
-        } else if( popup_option == "first" ) {
-            show_popup = !get_past_achievements().is_completed( a->id );
-        } else {
-            debugmsg( "Unexpected ACHIEVEMENT_COMPLETED_POPUP option value %s", popup_option );
-            show_popup = false;
-        }
-
-        if( show_popup ) {
-            std::string message = colorize( _( "Achievement completed!" ), c_light_green );
-            message += "\n\n";
-            message += get_achievements().ui_text_for( a );
-            message += "\n";
-            message += colorize( _( "Achievement completion popups can be\nconfigured via the "
-                                    "Interface options" ), c_dark_gray );
-            ( void )ccb::internal::game_split::notify_popup_or_headless( "game::achievement_attained",
-                    message );
-        }
-    }
-    get_event_bus().send<event_type::player_gets_achievement>( a->id, achievements_enabled );
-}
-
-static void achievement_failed( const achievement *a, bool achievements_enabled )
-{
-    if( !a->is_conduct() ) {
-        return;
-    }
-    if( achievements_enabled ) {
-        add_msg( m_bad, _( "You lost the conduct \"%s\"." ), a->name() );
-    }
-    get_event_bus().send<event_type::player_fails_conduct>( a->id, achievements_enabled );
-}
-
-// This is the main game set-up process.
-game::game() :
-    liveview( *liveview_ptr ),
-    scent_ptr( *this ),
-    achievements_tracker_ptr( *stats_tracker_ptr, achievement_attained, achievement_failed, true ),
-    m( *map_ptr ),
-    current_map( *current_map_ptr ),
-    u( *u_ptr ),
-    scent( *scent_ptr ),
-    timed_events( *timed_event_manager_ptr ),
-    uquit( QUIT_NO ),
-    safe_mode( SAFE_MODE_ON ),
-    u_shared_ptr( &u, null_deleter{} ),
-    next_npc_id( 1 ),
-    next_mission_id( 1 ),
-    next_item_uid( 1 ),
-    next_monster_uid( 1 ),
-    next_vehicle_uid( 1 ),
-    last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
-    dimension_prefix( dimension_world_default )
-{
-    current_map.set( &m );
-    first_redraw_since_waiting_started = true;
-    reset_light_level();
-    events().subscribe( &*stats_tracker_ptr );
-    events().subscribe( &*kill_tracker_ptr );
-    events().subscribe( &*memorial_logger_ptr );
-    events().subscribe( &*achievements_tracker_ptr );
-    events().subscribe( &*spell_events_ptr );
-    debug_menu::debug_capture::instance().on_game_load( events() );
-    world_generator = std::make_unique<worldfactory>();
-    // Create the render backend.  For HEADLESS builds this is a null no-op;
-    // for TILES builds this returns nullptr because SDL is not yet
-    // initialised at this point (the SDL backend will be created later,
-    // after init_ui() sets up the SDL window and tilecontext).
-    render_backend_ptr = create_render_backend();
-    content_db_ptr = std::make_unique<ccb::sim::ContentDatabase>( ccb::sim::ContentDatabase::empty() );
-    sim_config_ptr = std::make_unique<ccb::sim::SimConfig>( ccb::sim::SimConfig::defaults() );
-    primary_region_ptr = std::make_unique<ccb::sim::SimulationRegion>(
-                             ccb::sim::ObserverId::primary() );
-    primary_region_ptr->bind( &m, &scent, ccb::protocol::world_coord{}, 11 );
-    ccb::sim::WorldRuntimeServices services;
-    services.content = content_db_ptr.get();
-    services.config = sim_config_ptr.get();
-    services.primary_map = &m;
-    services.active_map = &current_map;
-    services.primary_scent = &scent;
-    services.creatures = &*critter_tracker;
-    services.weather = &weather;
-    services.events = &*event_bus_ptr;
-    services.timed_events = &timed_events;
-    services.stats = &*stats_tracker_ptr;
-    services.achievements = &*achievements_tracker_ptr;
-    services.memorial = &*memorial_logger_ptr;
-    services.globals = &global_variables_instance;
-    services.item_wakeups = &*item_wakeup_manager_ptr;
-    services.controls = &*player_controls_ptr;
-    services.npc_lifetimes = &*npc_lifetimes_ptr;
-    services.primary_avatar = &u;
-    services.player_view = &u;
-    services.active_scenario = scen;
-    world_runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, 1 );
-    world_runtime_ptr->regions().register_primary( primary_region_ptr.get() );
-    world_runtime_ptr->bind_owner_thread(
-        static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) ) );
-    // do nothing, everything that was in here is moved to init_data() which is called immediately after g = new game; in main.cpp
-    // The reason for this move is so that g is not uninitialized when it gets to installing the parts into vehicles.
-}
 
 void game::bind_local_player_control()
 {
@@ -277,25 +161,6 @@ const ccb::sim::WorldRuntime &game::runtime() const
     return *world_runtime_ptr;
 }
 
-game::~game()
-{
-#if defined(__ANDROID__)
-    // Invalidate gameplay state before the main menu can observe the previous
-    // input context or scene controls.
-    if( android_ui_mode::is_new_ui_build() ) {
-        android_hud::clear_snapshot();
-    }
-#endif
-    cata::lua_platform::shutdown();
-    // event_bus_ptr about to die; let debug_capture drop its sticky
-    // subscribe flag and release the JSONL file. Without this, a later
-    // `game` instance would never resubscribe.
-    // is_initialized guard: debug_capture's function-local static dies
-    // before `g` at process exit, so unguarded access would segfault.
-    if( debug_menu::debug_capture::is_initialized() ) {
-        debug_menu::debug_capture::instance().on_game_shutdown();
-    }
-}
 void game::toggle_language_to_en()
 {
     // No-op if we aren't complied with localization

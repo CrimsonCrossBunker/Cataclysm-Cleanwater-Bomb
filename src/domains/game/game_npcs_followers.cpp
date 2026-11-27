@@ -27,7 +27,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "cuboid_rectangle.h"
 #include "current_map.h"
@@ -57,6 +56,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "level_cache.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
@@ -99,7 +99,6 @@
 #include "sounds.h"
 #include "start_location.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -446,12 +445,8 @@ void game::disp_NPC_epilogues()
         if( !guy ) {
             continue;
         }
-        const auto new_win = []() {
-            return catacurses::newwin( FULL_SCREEN_HEIGHT, FULL_SCREEN_WIDTH,
-                                       point( std::max( 0, ( TERMX - FULL_SCREEN_WIDTH ) / 2 ),
-                                              std::max( 0, ( TERMY - FULL_SCREEN_HEIGHT ) / 2 ) ) );
-        };
-        scrollable_text( new_win, guy->disp_name(), guy->get_epilogue() );
+        ccb::legacy_frontends::menus::show_gameplay_scrollable_text(
+            guy->disp_name(), guy->get_epilogue() );
     }
 }
 
@@ -461,13 +456,9 @@ void game::display_faction_epilogues()
         if( elem.second.known_by_u ) {
             const std::vector<std::string> epilogue = elem.second.epilogue();
             if( !epilogue.empty() ) {
-                const auto new_win = []() {
-                    return catacurses::newwin( FULL_SCREEN_HEIGHT, FULL_SCREEN_WIDTH,
-                                               point( std::max( 0, ( TERMX - FULL_SCREEN_WIDTH ) / 2 ),
-                                                      std::max( 0, ( TERMY - FULL_SCREEN_HEIGHT ) / 2 ) ) );
-                };
-                scrollable_text( new_win, elem.second.get_name(),
-                                 std::accumulate( epilogue.begin() + 1, epilogue.end(), epilogue.front(),
+                ccb::legacy_frontends::menus::show_gameplay_scrollable_text(
+                    elem.second.get_name(),
+                    std::accumulate( epilogue.begin() + 1, epilogue.end(), epilogue.front(),
                 []( std::string lhs, const std::string & rhs ) -> std::string {
                     return std::move( lhs ) + "\n" + rhs;
                 } ) );

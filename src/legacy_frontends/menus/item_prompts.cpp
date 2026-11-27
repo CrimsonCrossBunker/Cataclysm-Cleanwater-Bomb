@@ -6,10 +6,12 @@
 #include <vector>
 
 #include "character.h"
-#include "core/ui_prompt_hook.h"
+#include "game_inventory.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "input.h"
 #include "input_context.h"
 #include "input_popup.h"
+#include "inventory_ui.h"
 #include "magic.h"
 #include "messages.h"
 #include "output.h"
@@ -355,7 +357,8 @@ std::string prompt_yes_no_always_never( const char *const source, const std::str
         }
         return "NO";
     }
-    const auto &allow_key = force_capital_yn ? input_context::disallow_lower_case_or_non_modified_letters
+    const auto &allow_key = force_capital_yn ?
+                            input_context::disallow_lower_case_or_non_modified_letters
                             : input_context::allow_all_keys;
     return query_popup()
            .preferred_keyboard_mode( keyboard_mode::keycode )
@@ -425,6 +428,56 @@ void scoped_item_banner::set_message( const std::string &msg )
     } else if( pimpl_ && pimpl_->popup_box ) {
         pimpl_->popup_box->message( "%s", msg );
     }
+}
+
+item_location prompt_item_pick_nearby(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &title,
+    const int radius )
+{
+    const inventory_filter_preset preset( filter );
+    inventory_pick_selector selector( who, preset );
+    selector.add_nearby_items( radius );
+    selector.add_character_items( who );
+    selector.set_title( title );
+    return selector.empty() ? item_location() : selector.execute();
+}
+
+drop_locations prompt_item_multiselect_nearby(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::function<std::vector<std::pair<std::string, std::string>>(
+        const std::vector<std::pair<item_location, int>> & )> &make_stats,
+    const std::string &column_title,
+    const std::string &title,
+    const std::string &hint,
+    const char *const empty_hook_source,
+    const std::string &empty_msg,
+    const int radius )
+{
+    const inventory_filter_preset preset( filter );
+    auto wrapped_stats = [&make_stats]( const std::vector<std::pair<item_location, int>> &locs ) {
+        const std::vector<std::pair<std::string, std::string>> rows = make_stats( locs );
+        inventory_selector::stats formatted{};
+        for( size_t i = 0; i < rows.size() && i < formatted.size(); ++i ) {
+            formatted[i] = { rows[i].first, rows[i].second };
+        }
+        return inventory_selector::convert_stats_to_header_stats( formatted );
+    };
+    inventory_multiselector inv_s( who, preset, column_title, wrapped_stats,
+                                   /*allow_select_contained=*/true );
+    inv_s.add_character_items( who );
+    inv_s.add_nearby_items( radius );
+    inv_s.set_title( title );
+    inv_s.set_hint( hint );
+    if( inv_s.empty() ) {
+        if( notify_item_popup_or_headless( empty_hook_source, empty_msg, true ) ) {
+            who.add_msg_if_player( m_info, empty_msg );
+        }
+        return {};
+    }
+    return inv_s.execute();
 }
 
 } // namespace ccb::legacy_frontends::menus

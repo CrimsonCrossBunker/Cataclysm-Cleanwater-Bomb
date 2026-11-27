@@ -7,7 +7,8 @@
 
 #include "action.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
+#include "crafting_gui.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "input_context.h"
 #include "input_enums.h"
 #include "input_popup.h"
@@ -169,6 +170,15 @@ std::optional<std::string> prompt_crafting_text_imgui(
         return std::nullopt;
     }
     return result;
+}
+
+const recipe *select_camp_crafting_recipe(
+    int &batch_size_out,
+    Character *crafter,
+    temp_crafting_inventory *inventory_override )
+{
+    return select_crafter_and_crafting_recipe(
+               batch_size_out, recipe_id(), crafter, "", true, inventory_override ).second;
 }
 
 } // namespace ccb::legacy_frontends::menus

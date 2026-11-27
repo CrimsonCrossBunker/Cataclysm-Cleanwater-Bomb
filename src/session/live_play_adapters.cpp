@@ -14,7 +14,6 @@
 #include "bodypart.h"
 #include "character_id.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "game.h"
@@ -592,12 +591,6 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
             if( !who->can_make( &rec, batch ) || !who->can_start_craft( &rec, f, batch ) ||
                 !rec.character_has_required_proficiencies( *who ) ) {
                 return fail( err, "Actor cannot start craft non-interactively: " + id );
-            }
-            std::optional<ccb::core::scripted_ui_prompt_handler> fallback_handler;
-            std::optional<ccb::core::scoped_ui_prompt_hook> fallback_hook;
-            if( !ccb::core::has_active_ui_prompt_hook() ) {
-                fallback_handler.emplace( ccb::core::ui_prompt_fallback_policy::first_enabled );
-                fallback_hook.emplace( &*fallback_handler );
             }
             who->make_craft( rid, batch );
             if( !who->activity ) {

@@ -77,7 +77,6 @@
 #include "input_context.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -460,15 +459,16 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
         crafting_inv.charges_of( itype_liquid_soap, INT_MAX, is_liquid )
     } );
 
-    const inventory_filter_preset preset( [soft_items, hard_items]( const item_location & location ) {
+    const auto filter = [soft_items, hard_items]( const item_location & location ) {
         return location->has_flag( flag_FILTHY ) && !location->has_flag( flag_NO_CLEAN ) &&
                ( ( soft_items && location->is_soft() ) || ( hard_items && !location->is_soft() ) );
-    } );
+    };
     auto make_raw_stats = [available_water,
                            available_cleanser]( const std::vector<std::pair<item_location, int>> &locs
-    ) {
+    ) -> std::vector<std::pair<std::string, std::string>> {
         units::volume total_volume = 0_ml;
-        for( const auto &pair : locs ) {
+        for( const auto &pair : locs )
+        {
             total_volume += pair.first->volume( false, true, pair.second );
         }
         washing_requirements required = washing_requirements_for_volume( total_volume );
@@ -485,28 +485,16 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             to_string ), "" );
         const std::string cleanser = string_join( display_stat( "", required.cleanser, available_cleanser,
             to_string ), "" );
-        using stats = inventory_selector::stats;
-        return inventory_selector::convert_stats_to_header_stats( stats{{
-                {{ _( "Water" ), water }},
-                {{ _( "Cleanser" ), cleanser }},
-                {{ _( "Estimated time" ), time }}
-            }} );
+        return {
+            { _( "Water" ), water },
+            { _( "Cleanser" ), cleanser },
+            { _( "Estimated time" ), time }
+        };
     };
-    inventory_multiselector inv_s( *p, preset, _( "ITEMS TO CLEAN" ),
-                                   make_raw_stats, /*allow_select_contained=*/true );
-    inv_s.add_character_items( *p );
-    inv_s.add_nearby_items( pickup_range );
-    inv_s.set_title( _( "Multiclean" ) );
-    inv_s.set_hint( _( "To clean x items, type a number before selecting." ) );
-    if( inv_s.empty() ) {
-        const std::string msg = _( "You have nothing to clean." );
-        if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
-                "iuse::clean_nothing", msg, true ) ) {
-            p->add_msg_if_player( m_info, msg );
-        }
-        return std::nullopt;
-    }
-    const drop_locations to_clean = inv_s.execute();
+    const drop_locations to_clean = ccb::legacy_frontends::menus::prompt_item_multiselect_nearby(
+                                        *p, filter, make_raw_stats, _( "ITEMS TO CLEAN" ), _( "Multiclean" ),
+                                        _( "To clean x items, type a number before selecting." ),
+                                        "iuse::clean_nothing", _( "You have nothing to clean." ), pickup_range );
     if( to_clean.empty() ) {
         return std::nullopt;
     }

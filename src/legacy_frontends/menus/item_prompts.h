@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_LEGACY_FRONTENDS_MENUS_ITEM_PROMPTS_H
 #define CATA_SRC_LEGACY_FRONTENDS_MENUS_ITEM_PROMPTS_H
 
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -9,6 +10,7 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "item_location.h"
 
 class Character;
 
@@ -107,6 +109,24 @@ class scoped_item_banner
         struct impl;
         std::unique_ptr<impl> pimpl_;
 };
+
+item_location prompt_item_pick_nearby(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &title,
+    int radius );
+
+drop_locations prompt_item_multiselect_nearby(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::function<std::vector<std::pair<std::string, std::string>>(
+        const std::vector<std::pair<item_location, int>> & )> &make_stats,
+    const std::string &column_title,
+    const std::string &title,
+    const std::string &hint,
+    const char *empty_hook_source,
+    const std::string &empty_msg,
+    int radius );
 
 } // namespace ccb::legacy_frontends::menus
 

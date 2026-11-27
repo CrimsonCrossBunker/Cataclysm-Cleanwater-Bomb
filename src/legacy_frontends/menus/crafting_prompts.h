@@ -7,6 +7,10 @@
 #include <utility>
 #include <vector>
 
+class Character;
+class recipe;
+class temp_crafting_inventory;
+
 namespace ccb::legacy_frontends::menus
 {
 
@@ -73,6 +77,11 @@ std::optional<std::string> prompt_crafting_text_imgui(
     const char *source, int width, const std::string &default_val,
     const std::string &label, const std::string &desc = {},
     const std::string &identifier = {} );
+
+const recipe *select_camp_crafting_recipe(
+    int &batch_size_out,
+    Character *crafter,
+    temp_crafting_inventory *inventory_override );
 
 } // namespace ccb::legacy_frontends::menus
 

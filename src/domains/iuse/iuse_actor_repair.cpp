@@ -39,7 +39,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"

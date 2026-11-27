@@ -59,6 +59,20 @@ void target_ui::position_ui_window( ui_adaptor &ui )
     ui.position_from_window( curses_state->w_target );
 }
 
+std::shared_ptr<void> target_ui::create_ui_session()
+{
+    auto ui = std::make_shared<ui_adaptor>();
+    ui->on_screen_resize( [this]( ui_adaptor & adaptor ) {
+        init_window_and_input();
+        position_ui_window( adaptor );
+    } );
+    ui->mark_resize();
+    ui->on_redraw( [this]( const ui_adaptor & ) {
+        draw_ui_window();
+    } );
+    return ui;
+}
+
 void target_ui::init_window_layout()
 {
     int top = 0;

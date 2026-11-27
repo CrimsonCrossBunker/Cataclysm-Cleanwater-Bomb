@@ -79,15 +79,15 @@ entries:
   - id: ui-blocking-audit
     paths:
       - src/core/
-      - src/core/ui_prompt_hook.h
-      - src/core/ui_prompt_hook.cpp
+      - src/legacy_frontends/ui_prompt_hook.h
+      - src/legacy_frontends/ui_prompt_hook.cpp
       - src/session/live_dialogue_session.h
       - src/session/live_dialogue_session.cpp
-      - src/output.cpp
+      - src/legacy_frontends/output_modals.cpp
       - src/legacy_frontends/menus/popup.cpp
       - src/legacy_frontends/menus/uilist.cpp
-      - src/string_input_popup.cpp
-      - src/input_popup.cpp
+      - src/legacy_frontends/menus/string_input_popup.cpp
+      - src/legacy_frontends/menus/input_popup.cpp
       - src/do_turn.cpp
       - src/melee.cpp
       - src/ranged.cpp

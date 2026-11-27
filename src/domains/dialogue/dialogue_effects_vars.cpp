@@ -1,5 +1,5 @@
 #include "dialogue_internal.h"
-#include "string_input_popup.h"
+#include "string_input_params.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {

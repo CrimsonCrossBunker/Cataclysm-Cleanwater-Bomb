@@ -17,9 +17,9 @@
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "inventory.h"
-#include "inventory_ui.h"
 #include "item_location.h"
 #include "itype.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -283,12 +283,14 @@ void basecamp::start_farm_op( const point_rel_omt &dir, const mission_id &miss_i
                            _( "begins to harvest the field…" ), false, {}, skill_survival, 1, exertion_level );
             break;
         case farm_ops::plant: {
-            inventory_filter_preset seed_filter( []( const item_location & loc ) {
-                return loc->is_seed() && loc->typeId() != itype_marloss_seed && loc->typeId() != itype_fungal_seeds;
-            } );
-            drop_locations seed_selection = give_basecamp_equipment( seed_filter,
-                _( "Which seeds do you wish to have planted?" ), _( "Selected seeds" ),
-                _( "You have no additional seeds to give your companions…" ) );
+            drop_locations seed_selection = ccb::legacy_frontends::menus::select_basecamp_equipment(
+                                                *this,
+            []( const item_location & loc ) {
+                return loc->is_seed() && loc->typeId() != itype_marloss_seed &&
+                       loc->typeId() != itype_fungal_seeds;
+            },
+            _( "Which seeds do you wish to have planted?" ), _( "Selected seeds" ),
+            _( "You have no additional seeds to give your companions…" ) );
             if( seed_selection.empty() ) {
                 return;
             }

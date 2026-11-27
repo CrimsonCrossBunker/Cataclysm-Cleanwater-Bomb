@@ -12,7 +12,7 @@ entries:
       - Public JSON and Lua changes require contract-impact review.
       - Modular layers under src/{core,protocol,sim,scripting,session,domains,legacy_frontends,activities}/ enforce one-way includes, zero g->/UI in sim/, no UI/render shell headers in domains/, no LEGACY_FRONTEND_HEADERS in {core,protocol,sim,session}/ (and frozen allowlist in scripting/), root src/*.cpp <=3000 lines (except frozen src/render3d.cpp), and modular <=1000 lines (<=800 soft target) via tools/agent/check_arch_boundaries.py.
       - src/domains/ is the modular target directory for decomposed gameplay systems (wired into Makefile, src/CMakeLists.txt, and android/app/jni/CMakeLists.txt).
-      - Headless UI prompt hooks (src/core/ui_prompt_hook.{h,cpp}), live dialogue sessions (src/session/live_dialogue_session.{h,cpp}), and core/domain/activity UI blocking budgets are enforced via tools/agent/check_ui_blocking.py (ui-blocking-audit).
+      - Headless UI prompt hooks (src/legacy_frontends/ui_prompt_hook.{h,cpp}), live dialogue sessions (src/session/live_dialogue_session.{h,cpp}), and core/domain/activity UI blocking budgets are enforced via tools/agent/check_ui_blocking.py (ui-blocking-audit).
   - id: legacy-frontends
     paths: [src/legacy_frontends/, src/legacy_frontends/render3d/render3d.cpp, src/render3d.h]
     purpose: Quarantined legacy SDL/curses/ImTui UI and render shells awaiting replacement via sim_session and protocol/.
@@ -23,23 +23,23 @@ entries:
       - Future 3D, modern Chinese HUD, and ImGui 1.92 Zeus frontends bind to src/sim/session/, src/session/, and src/protocol/ rather than extending quarantined legacy frontends.
   - id: headless-ui-bridge
     paths:
-      - src/core/ui_prompt_hook.h
-      - src/core/ui_prompt_hook.cpp
+      - src/legacy_frontends/ui_prompt_hook.h
+      - src/legacy_frontends/ui_prompt_hook.cpp
       - src/session/live_dialogue_session.h
       - src/session/live_dialogue_session.cpp
-      - src/output.cpp
+      - src/legacy_frontends/output_modals.cpp
       - src/legacy_frontends/menus/popup.cpp
       - src/legacy_frontends/menus/uilist.cpp
-      - src/string_input_popup.cpp
-      - src/input_popup.cpp
+      - src/legacy_frontends/menus/string_input_popup.cpp
+      - src/legacy_frontends/menus/input_popup.cpp
       - ai/ui-blocking-budget.json
       - tools/agent/check_ui_blocking.py
       - tools/agent/test_ui_blocking.py
-    purpose: Headless UI prompt hook, non-blocking live dialogue session manager, and ratcheting UI blocking audit gate.
+    purpose: Headless UI prompt hook, non-blocking live dialogue session manager, and zero-tolerance UI blocking audit gate.
     instructions: src/AGENTS.md
     validation_ids: [arch-boundaries, ui-blocking-audit]
     boundaries:
-      - src/core/ui_prompt_hook.{h,cpp} provides the thread-local scoped UI prompt hook and try_headless_* / dispatch_ui_prompt helpers; global modal entry points (src/output.cpp, src/legacy_frontends/menus/popup.cpp, src/legacy_frontends/menus/uilist.cpp, src/string_input_popup.cpp, src/input_popup.cpp) must retain ccb::core:: hook dispatch.
+      - src/legacy_frontends/ui_prompt_hook.{h,cpp} provides the thread-local scoped UI prompt hook and try_headless_* / dispatch_ui_prompt helpers; global modal entry points (src/legacy_frontends/output_modals.cpp, src/legacy_frontends/menus/popup.cpp, src/legacy_frontends/menus/uilist.cpp, src/legacy_frontends/menus/string_input_popup.cpp, src/legacy_frontends/menus/input_popup.cpp) must retain ccb::core:: hook dispatch.
       - src/session/live_dialogue_session.{h,cpp} manages active headless NPC dialogue sessions for live play adapters and dev_bridge without instantiating modal dialogue_window or ui_adaptor objects.
       - Tracked core gameplay files, src/domains/**/*.cpp, and src/activities/*.cpp are ratcheted against ai/ui-blocking-budget.json by tools/agent/check_ui_blocking.py (ui-blocking-audit).
   - id: core-data

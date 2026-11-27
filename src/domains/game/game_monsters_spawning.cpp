@@ -59,7 +59,6 @@
 #include "scent_map.h"
 #include "sounds.h"
 #include "start_location.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"

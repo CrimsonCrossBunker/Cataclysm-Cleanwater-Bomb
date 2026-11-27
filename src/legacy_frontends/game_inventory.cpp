@@ -21,9 +21,13 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
+#if defined(__ANDROID__)
+    #include "android_ui_mode.h"
+#endif
 #include "auto_pickup.h"
 #include "avatar.h"
 #include "avatar_action.h"
+#include "basecamp.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -31,9 +35,12 @@
 #include "cata_utility.h"
 #include "character.h"
 #include "character_id.h"
+#include "clzones.h"
 #include "color.h"
 #include "contents_change_handler.h"
-#include "core/ui_prompt_hook.h"
+#include "creature_tracker.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "damage.h"
 #include "debug.h"
 #include "display.h"
@@ -66,14 +73,20 @@
 #include "map.h"
 #include "mapdata.h"
 #include "messages.h"
+#include "monster.h"
 #include "mp_client_conn.h"
 #include "mp_equipment.h"
+#include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
 #include "mp_unload.h"
 #include "npc.h"
 #include "npctrade.h"
 #include "options.h"
 #include "output.h"
+#include "overmap.h"
+#include "overmap_ui.h"
+#include "overmapbuffer.h"
+#include "panels.h"
 #include "pickup.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -86,6 +99,7 @@
 #include "requirements.h"
 #include "ret_val.h"
 #include "skill.h"
+#include "sounds.h"
 #include "stomach.h"
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
@@ -93,12 +107,15 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
+#include "ui_extended_description.h"
+#include "ui_helpers.h"
 #include "ui_manager.h"
 #include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
+#include "view_action.h"
 #include "vitamin.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -118,6 +135,8 @@ static const requirement_id requirement_data_anesthetic( "anesthetic" );
 static const skill_id skill_computer( "computer" );
 
 static const trait_id trait_DEBUG_BIONICS( "DEBUG_BIONICS" );
+static const trait_id trait_NPC_STARTING_NPC( "NPC_STARTING_NPC" );
+static const trait_id trait_NPC_STATIC_NPC( "NPC_STATIC_NPC" );
 static const trait_id trait_SAPROPHAGE( "SAPROPHAGE" );
 static const trait_id trait_SAPROVORE( "SAPROVORE" );
 
@@ -242,7 +261,7 @@ static item_location inv_internal( Character &u, const inventory_selector_preset
             collated ? std::vector<item_location> { location, inv_s.get_collation_next() }
 :
             inv_s.get_highlighted().locations,
-            inv_s.get_filter(), collated, cm_uistate.consume_menu_comestype
+                 inv_s.get_filter(), collated, cm_uistate.consume_menu_comestype
         };
         uistate.consume_uistate = new_state;
     }
@@ -618,7 +637,7 @@ class pickup_inventory_preset : public inventory_selector_preset
                         item_copy.charges = 1;
                         item_copy.set_flag( flag_SHREDDED );
                         std::pair<item_location, item_pocket *> pocke = const_cast<Character &>( you ).best_pocket(
-                                    item_copy, nullptr, false );
+                                item_copy, nullptr, false );
 
                         item_pocket *ip = pocke.second;
                         if( ip == nullptr ||
@@ -689,7 +708,7 @@ class disassemble_inventory_preset : public inventory_selector_preset
 
             append_cell( [ this ]( const item_location & loc ) {
                 return to_string_clipped( get_recipe( loc ).time_to_craft( get_player_character(),
-                                          {}, recipe_time_flag::ignore_proficiencies ) );
+                        {}, recipe_time_flag::ignore_proficiencies ) );
             }, _( "TIME" ) );
         }
 
@@ -785,7 +804,7 @@ class comestible_inventory_preset : public inventory_selector_preset
                 int converted_volume_scale = 0;
                 const int charges = std::max( it.charges, 1 );
                 const double converted_volume = round_up( convert_volume( it.volume().value() / charges,
-                                                &converted_volume_scale ), 2 );
+                    &converted_volume_scale ), 2 );
 
                 //~ Eat menu Volume: <num><unit>
                 return string_format( _( "%.2f%s" ), converted_volume, volume_units_abbr() );
@@ -1129,10 +1148,10 @@ item_location game_menus::inv::consume( const std::string &comestible_type_filte
     std::string none_message = you.activity.str_values.size() == 2 ?
                                _( "You have nothing else to consume." ) : _( "You have nothing to consume." );
     item_location returned_location = inv_internal( you, preset,
-                                      _( "Consume item" ), 1,
-                                      none_message,
-                                      get_consume_needs_hint( you ),
-                                      loc, false, true );
+        _( "Consume item" ), 1,
+        none_message,
+        get_consume_needs_hint( you ),
+        loc, false, true );
     if( returned_location == item_location::nowhere ) {
         uistate.consume_uistate.clear();
     }
@@ -1186,7 +1205,7 @@ class activatable_inventory_preset : public pickup_inventory_preset
             const use_function *consume_drug = it.type->get_use( "consume_drug" );
             if( consume_drug != nullptr ) { //its a drug)
                 const consume_drug_iuse *consume_drug_use = dynamic_cast<const consume_drug_iuse *>
-                        ( consume_drug->get_actor_ptr() );
+                    ( consume_drug->get_actor_ptr() );
                 for( const auto &tool : consume_drug_use->tools_needed ) {
                     const bool has = item::count_by_charges( tool.first )
                                      ? you.has_charges( tool.first, ( tool.second == -1 ) ? 1 : tool.second )
@@ -1471,7 +1490,7 @@ std::string game_menus::inv::read_chapter_time( const Character &you, const item
     const time_duration normal_work = book.type->book->time * reader.read_speed() / 100;
     // ACT_READ consumes the activity owner's moves, even when someone else reads aloud.
     const time_duration estimate = time_duration::from_turns( divide_round_up(
-                                       to_moves<int>( reading_work ), std::max( 1, you.get_speed() ) ) );
+            to_moves<int>( reading_work ), std::max( 1, you.get_speed() ) ) );
     const std::string duration = to_string_approx( estimate, false );
 
     if( reading_work > normal_work ) {
@@ -1491,14 +1510,14 @@ class read_inventory_preset: public pickup_inventory_preset
 
             append_cell( [ this, &you, unknown ]( const item_location & loc ) -> std::string {
                 if( loc->type->can_use( "MA_MANUAL" ) ) {
-                    return _( "martial arts" );
+                return _( "martial arts" );
                 }
                 if( !is_known( loc ) ) {
-                    return unknown;
-                }
-                const islot_book &book = get_book( loc );
-                if( book.skill ) {
-                    const SkillLevel &skill = you.get_skill_level_object( book.skill );
+                return unknown;
+            }
+            const islot_book &book = get_book( loc );
+            if( book.skill ) {
+                const SkillLevel &skill = you.get_skill_level_object( book.skill );
                     if( skill.can_train() ) {
                         //~ %1$s: book skill name, %2$d: book skill level, %3$d: player skill level
                         return string_format( pgettext( "skill", "%1$s to %2$d (%3$d)" ), book.skill->name(), book.level,
@@ -1510,29 +1529,29 @@ class read_inventory_preset: public pickup_inventory_preset
 
             append_cell( [ this, unknown ]( const item_location & loc ) -> std::string {
                 if( !is_known( loc ) ) {
-                    return unknown;
-                }
-                const islot_book &book = get_book( loc );
-                const int unlearned = book.recipes.size() - get_known_recipes( book );
+                return unknown;
+            }
+            const islot_book &book = get_book( loc );
+            const int unlearned = book.recipes.size() - get_known_recipes( book );
 
-                return unlearned > 0 ? std::to_string( unlearned ) : std::string();
-            }, _( "RECIPES" ), unknown );
+            return unlearned > 0 ? std::to_string( unlearned ) : std::string();
+        }, _( "RECIPES" ), unknown );
             append_cell( [ this, &you, unknown ]( const item_location & loc ) -> std::string {
                 if( !is_known( loc ) ) {
-                    return unknown;
-                }
-                return good_bad_none( you.book_fun_for( *loc, you ) );
-            }, _( "FUN" ), unknown );
+                return unknown;
+            }
+            return good_bad_none( you.book_fun_for( *loc, you ) );
+        }, _( "FUN" ), unknown );
 
             append_cell( [ this, &you, unknown ]( const item_location & loc ) -> std::string {
                 if( !is_known( loc ) ) {
-                    return unknown;
-                }
-                std::vector<std::string> dummy;
+                return unknown;
+            }
+            std::vector<std::string> dummy;
 
-                const Character *reader = you.get_book_reader( *loc, dummy );
-                if( reader == nullptr ) {
-                    return std::string();  // Just to make sure
+            const Character *reader = you.get_book_reader( *loc, dummy );
+            if( reader == nullptr ) {
+                return std::string();  // Just to make sure
                 }
                 return game_menus::inv::read_chapter_time( you, *loc, *reader );
             }, _( "CHAPTER IN" ), unknown );
@@ -1721,8 +1740,8 @@ drop_locations game_menus::inv::ebooksave( Character &who, item_location &ereade
             return string_format( "%d", val );
         };
         const std::string charges = string_join( display_stat( "", required_charges,
-                                    available_charges,
-                                    int_to_str ), "" );
+            available_charges,
+            int_to_str ), "" );
         const std::string time = colorize( to_string( required_time, true ),
                                            c_light_gray );
         using stats = inventory_selector::stats;
@@ -1811,7 +1830,7 @@ drop_locations game_menus::inv::edevice_select( Character &who, item_location &u
         return returned_device;
     } else {
         inventory_multiselector inv_s( who, preset, string_format( _( "Select devices to %s" ),
-                                       action_name ) );
+                action_name ) );
         inv_s.add_character_items( who );
         inv_s.add_nearby_items( pickup_range );
         inv_s.set_title( inv_title );
@@ -1853,8 +1872,8 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
             }
         }
         time_duration required_time = efile_activity_actor::total_processing_time( used_edevice,
-                                      target_edevices, efiles,
-                                      action, who, who.get_skill_level( skill_computer ) < 1 );
+            target_edevices, efiles,
+            action, who, who.get_skill_level( skill_computer ) < 1 );
         units::ememory total_memory;
         bool edevice_slow_transfer = false;
         for( const item_location &efile : efiles ) {
@@ -1870,7 +1889,7 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
             }
             efile_transfer transfer( to_edevice, efile_parent_device );
             required_time += efile_activity_actor::efile_processing_time( efile, transfer, action,
-                             who, who.get_skill_level( skill_computer ) < 1 );
+                who, who.get_skill_level( skill_computer ) < 1 );
             total_memory += efile->ememory_size();
         }
         const int required_charges = required_time / efile_activity_actor::charge_per_transfer_time;
@@ -1883,10 +1902,10 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
         const bool over_memory_limit = total_memory > memory_max;
         std::string total_memory_str = units::display( total_memory );
         const std::string ememory = string_format( "%s / %s", over_memory_limit ?
-                                    colorize( total_memory_str, c_red ) : total_memory_str, units::display( memory_max ) );
+            colorize( total_memory_str, c_red ) : total_memory_str, units::display( memory_max ) );
         const std::string charges = string_join( display_stat( "", required_charges,
-                                    available_charges,
-                                    int_to_str ), "" );
+            available_charges,
+            int_to_str ), "" );
         const std::string time_label = !edevice_slow_transfer ?
                                        _( "Estimated time:" ) :
                                        colorize( _( "Estimated time (slow!):" ), c_yellow );
@@ -2301,7 +2320,7 @@ class salvage_inventory_preset: public inventory_selector_preset
 
             append_cell( [ actor ]( const item_location & loc ) {
                 return to_string_clipped( time_duration::from_turns( actor->time_to_cut_up(
-                                              *loc.get_item() ) / 100 ) );
+                            *loc.get_item() ) / 100 ) );
             }, _( "TIME" ) );
         }
 
@@ -2349,12 +2368,12 @@ class repair_inventory_preset: public inventory_selector_preset
                         if( crafting_inv.has_charges( component_id, 1 ) ) {
                             const int num_comp = crafting_inv.charges_of( component_id );
                             material_list.push_back( colorize( string_format( _( "%s (%d)" ), item::nname( component_id ),
-                                                               num_comp ), num_comp < comp_needed ? c_red : c_unset ) );
+                                    num_comp ), num_comp < comp_needed ? c_red : c_unset ) );
                         }
                     } else if( crafting_inv.has_amount( component_id, 1, false, filter ) ) {
                         const int num_comp = crafting_inv.amount_of( component_id, false );
                         material_list.push_back( colorize( string_format( _( "%s (%d)" ), item::nname( component_id ),
-                                                           num_comp ), num_comp < comp_needed ? c_red : c_unset ) );
+                                num_comp ), num_comp < comp_needed ? c_red : c_unset ) );
                     }
                 }
                 std::string ret = string_join( material_list, ", " );
@@ -2877,7 +2896,7 @@ static item_location autodoc_internal( Character &you, Character &patient,
     }
 
     std::vector<const item *> install_programs = patient.crafting_inventory().items_with( [](
-                const item & it ) -> bool { return it.has_flag( flag_BIONIC_INSTALLATION_DATA ); } );
+            const item & it ) -> bool { return it.has_flag( flag_BIONIC_INSTALLATION_DATA ); } );
 
     if( !install_programs.empty() ) {
         hint += string_format(
@@ -2972,7 +2991,7 @@ class bionic_install_preset: public inventory_selector_preset
             Character &installer = you;
 
             std::vector<const item *> install_programs = you.crafting_inventory().items_with( [loc](
-                        const item & it ) -> bool { return it.typeId() == loc.get_item()->type->bionic->installation_data; } );
+                    const item & it ) -> bool { return it.typeId() == loc.get_item()->type->bionic->installation_data; } );
 
             const bool has_install_program = !install_programs.empty();
 
@@ -2981,7 +3000,7 @@ class bionic_install_preset: public inventory_selector_preset
                 chance_of_failure = 0;
             } else {
                 chance_of_failure = 100 - bionic_success_chance( true, has_install_program ? 10 : -1, difficulty,
-                                    installer );
+                    installer );
             }
 
             return string_format( has_install_program ? _( "<color_white>*</color> %i%%" ) : _( "%i%%" ),
@@ -3096,7 +3115,7 @@ class change_sprite_inventory_preset: public inventory_selector_preset
             you( pl ) {
             append_cell( []( const item_location & loc ) -> std::string {
                 if( loc->has_var( "sprite_override" ) ) {
-                    const itype_id sprite_override( std::string( loc->get_var( "sprite_override" ) ) );
+                const itype_id sprite_override( std::string( loc->get_var( "sprite_override" ) ) );
                     const std::string variant = loc->get_var( "sprite_override_variant" );
                     if( !item::type_is_defined( sprite_override ) ) {
                         return _( "Unknown" );
@@ -4925,7 +4944,7 @@ void game::item_action_menu( item_location loc )
             } else {
                 auto iter = elem.second->type->ammo_scale.find( elem.first );
                 ss += string_format( "(-%d)", elem.second->ammo_required() * ( iter ==
-                                     elem.second->type->ammo_scale.end() ? 1 : iter->second ) );
+                    elem.second->type->ammo_scale.end() ? 1 : iter->second ) );
             }
         }
 
@@ -4984,4 +5003,753 @@ void game::item_action_menu( item_location loc )
 
     u.inv->restack( u );
     u.inv->unsort();
+}
+
+namespace
+{
+
+auto make_basecamp_equipment_stats( units::volume &total_volume, units::mass &total_mass )
+{
+    return [&total_volume, &total_mass]( const std::vector<std::pair<item_location, int>> &locs ) {
+        total_volume = 0_ml;
+        for( const auto &pair : locs ) {
+            total_volume += pair.first->volume( false, true, pair.second );
+        }
+
+        total_mass = 0_gram;
+        for( const auto &pair : locs ) {
+            total_mass += pair.first->weight();
+        }
+
+        auto to_string = []( int val ) -> std::string {
+            if( val == INT_MAX )
+            {
+                return pgettext( "short for infinity", "inf" );
+            }
+            return string_format( "%3d", val );
+        };
+        using stats = inventory_selector::stats;
+        return inventory_selector::convert_stats_to_header_stats( stats{ {
+                display_stat( _( "Volume (L)" ), total_volume.value() / 1000, INT_MAX, to_string ),
+                display_stat( _( "Weight (kg)" ), total_mass.value() / 1000000, INT_MAX, to_string )
+            } } );
+    };
+}
+
+class reload_selector_preset : public inventory_selector_preset
+{
+    public:
+        explicit reload_selector_preset() : you( get_avatar() ) {
+            _pk_type = { pocket_type::CONTAINER, pocket_type::MOD };
+        }
+        bool is_shown( const item_location &location ) const override {
+            return !location.is_invisible_installed_gunmod() &&
+                   you.rate_action_reload( *location ) == hint_rating::good;
+        }
+    private:
+        const Character &you;
+};
+
+struct npc_dist_to_player {
+    const tripoint_abs_omt ppos{};
+    npc_dist_to_player() : ppos( get_player_character().pos_abs_omt() ) { }
+    bool operator()( const shared_ptr_fast<npc> &a,
+                     const shared_ptr_fast<npc> &b ) const {
+        const tripoint_abs_omt apos = a->pos_abs_omt();
+        const tripoint_abs_omt bpos = b->pos_abs_omt();
+        return square_dist( ppos.xy(), apos.xy() ) <
+               square_dist( ppos.xy(), bpos.xy() );
+    }
+};
+
+void draw_footsteps( const catacurses::window &window, const tripoint_rel_ms &offset )
+{
+    wattron( window, c_yellow );
+    for( const tripoint_bub_ms &footstep : sounds::get_footstep_markers() ) {
+        char glyph = '?';
+        if( footstep.z() != offset.z() ) {
+            glyph = footstep.z() > offset.z() ? '^' : 'v';
+        }
+        mvwaddch( window, footstep.raw().xy() + offset.raw().xy(), glyph );
+    }
+    wattroff( window, c_yellow );
+}
+
+} // namespace
+
+drop_locations basecamp::give_basecamp_equipment( inventory_filter_preset &preset,
+        const std::string &title, const std::string &column_title, const std::string &msg_empty ) const
+{
+    inventory_multiselector inv_s( get_player_character(), preset, column_title );
+
+    inv_s.add_basecamp_items( *this );
+    inv_s.set_title( title );
+
+    if( inv_s.empty() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup_getkey(
+            "basecamp::give_basecamp_equipment", msg_empty );
+        return {};
+    }
+    return inv_s.execute();
+}
+
+drop_locations basecamp::give_equipment( Character *pc, const inventory_filter_preset &preset,
+        const std::string &msg, const std::string &title, units::volume &total_volume,
+        units::mass &total_mass )
+{
+    inventory_multiselector inv_s( *pc, preset, msg,
+                                   make_basecamp_equipment_stats( total_volume, total_mass ),
+                                   /*allow_select_contained =*/ true );
+
+    inv_s.add_character_items( *pc );
+    inv_s.add_nearby_items( pickup_range );
+    inv_s.set_title( title );
+    inv_s.set_hint( _( "To select items, type a number before selecting." ) );
+
+    if( inv_s.empty() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup_getkey(
+            "basecamp::give_equipment", _( "You have nothing to send." ) );
+        return {};
+    }
+    return inv_s.execute();
+}
+
+drop_locations basecamp::get_equipment( tinymap *target_bay, const tripoint_omt_ms &target,
+                                        Character *pc,
+                                        const inventory_filter_preset &preset,
+                                        const std::string &msg, const std::string &title, units::volume &total_volume,
+                                        units::mass &total_mass )
+{
+    inventory_multiselector inv_s( *pc, preset, msg,
+                                   make_basecamp_equipment_stats( total_volume, total_mass ),
+                                   /*allow_select_contained =*/ true );
+
+    inv_s.add_remote_map_items( target_bay, target );
+    inv_s.set_title( title );
+    inv_s.set_hint( _( "To select items, type a number before selecting." ) );
+
+    if( inv_s.empty() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup_getkey(
+            "basecamp::get_equipment", _( "You have nothing to retrieve." ) );
+        return {};
+    }
+    return inv_s.execute();
+}
+
+namespace ccb::legacy_frontends::menus
+{
+
+drop_locations select_basecamp_equipment(
+    const basecamp &camp,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &title,
+    const std::string &column_title,
+    const std::string &msg_empty )
+{
+    inventory_filter_preset preset( filter );
+    return camp.give_basecamp_equipment( preset, title, column_title, msg_empty );
+}
+
+drop_locations select_give_basecamp_equipment(
+    basecamp &camp,
+    Character *pc,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &msg,
+    const std::string &title,
+    units::volume &total_volume,
+    units::mass &total_mass )
+{
+    const inventory_filter_preset preset( filter );
+    return camp.give_equipment( pc, preset, msg, title, total_volume, total_mass );
+}
+
+drop_locations select_get_basecamp_equipment(
+    basecamp &camp,
+    tinymap *target_bay,
+    const tripoint_omt_ms &target,
+    Character *pc,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &msg,
+    const std::string &title,
+    units::volume &total_volume,
+    units::mass &total_mass )
+{
+    const inventory_filter_preset preset( filter );
+    return camp.get_equipment( target_bay, target, pc, preset, msg, title,
+                               total_volume, total_mass );
+}
+
+} // namespace ccb::legacy_frontends::menus
+
+void game::reload_item()
+{
+    const reload_selector_preset preset;
+    item_location item_loc = inv_map_splice( preset,
+        _( "Reload item" ), 1, _( "You have nothing to reload." ) );
+
+    if( !item_loc ) {
+        add_msg( _( "Never mind." ) );
+        return;
+    }
+
+    reload( item_loc );
+}
+
+void game::disp_NPCs()
+{
+    map &here = get_map();
+
+    const tripoint_abs_omt ppos = u.pos_abs_omt();
+    const tripoint_bub_ms lpos = u.pos_bub();
+    const int scan_range = 120;
+    std::vector<shared_ptr_fast<npc>> npcs = overmap_buffer.get_npcs_near_player( scan_range );
+    std::sort( npcs.begin(), npcs.end(), npc_dist_to_player() );
+
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "game::disp_NPCs",
+            string_format(
+                _( "Your overmap position: %s\nYour local position: %s\nTotal NPCs within %d OMTs: %d." ),
+                ppos.to_string(), lpos.to_string(), scan_range, npcs.size() ) );
+        return;
+    }
+
+    catacurses::window w;
+    ui_adaptor ui;
+    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
+        ui_helpers::full_screen_window( ui, &w );
+    } );
+    ui.mark_resize();
+    ui.on_redraw( [&]( const ui_adaptor & ) {
+        werase( w );
+        mvwprintz( w, point::zero, c_white, _( "Your overmap position: %s" ), ppos.to_string() );
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        mvwprintz( w, point( 0, 1 ), c_white, _( "Your local position: %s" ), lpos.to_string() );
+        size_t i;
+        int static_npc_count = 0;
+        for( i = 0; i < npcs.size(); i++ ) {
+            if( npcs[i]->has_trait( trait_NPC_STARTING_NPC ) ||
+                npcs[i]->has_trait( trait_NPC_STATIC_NPC ) ) {
+                static_npc_count++;
+            }
+        }
+        mvwprintz( w, point( 0, 2 ), c_white, _( "Total NPCs within %d OMTs: %d.  %d are static NPCs." ),
+                   scan_range, npcs.size(), static_npc_count );
+        for( i = 0; i < 20 && i < npcs.size(); i++ ) {
+            const tripoint_abs_omt apos = npcs[i]->pos_abs_omt();
+            mvwprintz( w, point( 0, i + 4 ), c_white, "%s: %s", npcs[i]->get_name(),
+                       apos.to_string() );
+        }
+        wattron( w, c_white );
+        for( const monster &m : all_monsters() ) {
+            const tripoint_bub_ms m_pos = m.pos_bub( here );
+            mvwprintw( w, point( 0, i + 4 ), "%s: %d, %d, %d", m.name(),
+                       m_pos.x(), m_pos.y(), m.posz() );
+            ++i;
+        }
+        wattroff( w, c_white );
+        wnoutrefresh( w );
+    } );
+
+    input_context ctxt( "DISP_NPCS" );
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+    bool stop = false;
+    while( !stop ) {
+        ui_manager::redraw();
+        const std::string action = ctxt.handle_input();
+        if( action == "CONFIRM" || action == "QUIT" ) {
+            stop = true;
+        }
+    }
+}
+
+std::optional<tripoint_bub_ms> game::look_around()
+{
+    tripoint_bub_ms center = u.pos_bub() + u.view_offset;
+    look_around_result result = look_around( /*show_window=*/true, center, center, false, false,
+        false );
+    return result.position;
+}
+
+look_around_result game::look_around(
+    const bool show_window, tripoint_bub_ms &center, const tripoint_bub_ms &start_point,
+    bool has_first_point,
+    bool select_zone, bool peeking, bool is_moving_zone, const tripoint_bub_ms &end_point,
+    bool change_lv )
+{
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        return look_around_result{};
+    }
+    map &here = get_map();
+    const int view_z_range = here.observer_z_range( u );
+
+    bVMonsterLookFire = false;
+
+    temp_exit_fullscreen();
+
+    tripoint_bub_ms lp( is_moving_zone ? ( tripoint_bub_ms( ( start_point.raw() + end_point.raw() ) /
+            2 ) ) : start_point ); // cursor
+    int &lx = lp.x();
+    int &ly = lp.y();
+    int &lz = lp.z();
+
+    int soffset = get_option<int>( "FAST_SCROLL_OFFSET" );
+    static bool fast_scroll = false;
+
+    std::unique_ptr<ui_adaptor> ui;
+    catacurses::window w_info;
+    if( show_window ) {
+        ui = std::make_unique<ui_adaptor>();
+        ui->on_screen_resize( [&]( ui_adaptor & ui ) {
+            int panel_width = panel_manager::get_manager().get_current_layout().panels().begin()->get_width();
+            int height = pixel_minimap_option ? TERMY - getmaxy( w_pixel_minimap ) : TERMY;
+
+            if( height < panel_width / 2 ) {
+                height = panel_width / 2;
+            }
+
+            int la_y = 0;
+            int la_x = TERMX - panel_width;
+            std::string position = get_option<std::string>( "LOOKAROUND_POSITION" );
+            if( position == "left" ) {
+                if( get_option<std::string>( "SIDEBAR_POSITION" ) == "right" ) {
+                    la_x = panel_manager::get_manager().get_width_left();
+                } else {
+                    la_x = panel_manager::get_manager().get_width_left() - panel_width;
+                }
+            }
+            int la_h = height;
+            int la_w = panel_width;
+            w_info = catacurses::newwin( la_h, la_w, point( la_x, la_y ) );
+
+            ui.position_from_window( w_info );
+        } );
+        ui->mark_resize();
+    }
+
+    DebugLog( D_PEDANTIC_INFO, D_GAME ) << __FILE__ << ":" << __LINE__ << ": : calling handle_input()";
+
+    std::string action;
+    input_context ctxt( "LOOK" );
+#if defined(__ANDROID__)
+    if( android_ui_mode::is_new_ui_build() ) {
+        ctxt.set_hud_scene( "gameplay.look", _( "Look around" ) );
+    }
+#endif
+    ctxt.set_iso( true );
+    ctxt.register_directions();
+    ctxt.register_action( "COORDINATE" );
+    if( change_lv && view_z_range > 0 ) {
+        ctxt.register_action( "LEVEL_UP" );
+        ctxt.register_action( "LEVEL_DOWN" );
+    }
+    ctxt.register_action( "TOGGLE_FAST_SCROLL" );
+    if( !has_first_point && !select_zone && !peeking && !is_moving_zone ) {
+        ctxt.register_action( "map" );
+    }
+    ctxt.register_action( "CHANGE_MONSTER_NAME" );
+    ctxt.register_action( "EXTENDED_DESCRIPTION" );
+    ctxt.register_action( "SELECT" );
+    if( peeking ) {
+        ctxt.register_action( "throw_blind" );
+        ctxt.register_action( "throw_blind_wielded" );
+    }
+    if( !select_zone ) {
+        ctxt.register_action( "TRAVEL_TO" );
+        ctxt.register_action( "LIST_ITEMS" );
+    }
+    ctxt.register_action( "MOUSE_MOVE" );
+    ctxt.register_action( "CENTER" );
+
+    ctxt.register_action( "debug_scent" );
+    ctxt.register_action( "debug_scent_type" );
+    ctxt.register_action( "debug_temp" );
+    ctxt.register_action( "debug_visibility" );
+    ctxt.register_action( "debug_lighting" );
+    ctxt.register_action( "debug_radiation" );
+    ctxt.register_action( "debug_hour_timer" );
+    ctxt.register_action( "CONFIRM" );
+    ctxt.register_action( "QUIT" );
+    ctxt.register_action( "HELP_KEYBINDINGS" );
+    ctxt.register_action( "zoom_out" );
+    ctxt.register_action( "zoom_in" );
+    ctxt.register_action( "toggle_pixel_minimap" );
+
+    const int old_levz = peeking ? here.observer_position( u ).z() : here.get_abs_sub().z();
+    const int min_levz = std::max( old_levz - view_z_range, -OVERMAP_DEPTH );
+    const int max_levz = std::min( old_levz + view_z_range, OVERMAP_HEIGHT );
+
+    here.update_visibility_cache( old_levz );
+    const visibility_variables &cache = here.get_visibility_variables_cache();
+
+    bool blink = true;
+    look_around_result result;
+
+    shared_ptr_fast<draw_callback_t> ter_indicator_cb;
+
+    if( show_window && ui ) {
+        ui->on_redraw( [&]( const ui_adaptor & ) {
+            werase( w_info );
+            draw_border( w_info );
+
+            center_print( w_info, 0, c_white, string_format( _( "< <color_green>Look around</color> >" ) ) );
+
+            creature_tracker &creatures = get_creature_tracker();
+            monster *const mon = creatures.creature_at<monster>( lp, true );
+            if( mon && u.sees( here, *mon ) ) {
+                std::string mon_name_text = string_format( _( "%s - %s" ),
+                    ctxt.get_desc( "CHANGE_MONSTER_NAME" ),
+                    ctxt.get_action_name( "CHANGE_MONSTER_NAME" ) );
+                mvwprintz( w_info, point( 1, getmaxy( w_info ) - 4 ), c_red, mon_name_text );
+            }
+
+            std::string extended_description_text = string_format( _( "%s - %s" ),
+                ctxt.get_desc( "EXTENDED_DESCRIPTION" ),
+                ctxt.get_action_name( "EXTENDED_DESCRIPTION" ) );
+            mvwprintz( w_info, point( 1, getmaxy( w_info ) - 3 ), c_light_green, extended_description_text );
+
+            std::string fast_scroll_text = string_format( _( "%s - %s" ),
+                ctxt.get_desc( "TOGGLE_FAST_SCROLL" ),
+                ctxt.get_action_name( "TOGGLE_FAST_SCROLL" ) );
+            mvwprintz( w_info, point( 1, getmaxy( w_info ) - 2 ), fast_scroll ? c_light_green : c_green,
+                       fast_scroll_text );
+
+            if( !ctxt.keys_bound_to( "toggle_pixel_minimap" ).empty() ) {
+                std::string pixel_minimap_text = string_format( _( "%s - %s" ),
+                    ctxt.get_desc( "toggle_pixel_minimap" ),
+                    ctxt.get_action_name( "toggle_pixel_minimap" ) );
+                right_print( w_info, getmaxy( w_info ) - 2, 1, pixel_minimap_option ? c_light_green : c_green,
+                             pixel_minimap_text );
+            }
+
+            int first_line = 1;
+            const int last_line = getmaxy( w_info ) - 4;
+            pre_print_all_tile_info( lp, w_info, first_line, last_line, cache );
+
+            wnoutrefresh( w_info );
+        } );
+        ter_indicator_cb = make_shared_fast<draw_callback_t>( [&]() {
+            draw_look_around_cursor( lp, cache );
+        } );
+        add_draw_callback( ter_indicator_cb );
+    }
+
+    std::optional<tripoint_bub_ms> zone_start;
+    std::optional<tripoint_bub_ms> zone_end;
+    bool zone_blink = false;
+    bool zone_cursor = true;
+    shared_ptr_fast<draw_callback_t> zone_cb = zone_manager_ui::create_zone_callback( zone_start,
+        zone_end, zone_blink,
+        zone_cursor, is_moving_zone );
+    add_draw_callback( zone_cb );
+
+    is_looking = true;
+    const tripoint_rel_ms prev_offset = u.view_offset;
+#if defined(TILES)
+    const int prev_tileset_zoom = uistate.tileset_zoom;
+    while( is_moving_zone && square_dist( start_point, end_point ) > 256 / get_zoom() &&
+           get_zoom() != 4 ) {
+        zoom_out();
+    }
+    mark_main_ui_adaptor_resize();
+#endif
+    do {
+        u.view_offset = center - u.pos_bub();
+        if( select_zone ) {
+            if( has_first_point ) {
+                zone_start = start_point;
+                zone_end = lp;
+            } else {
+                zone_start = lp;
+                zone_end = std::nullopt;
+            }
+            //NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores)
+            zone_blink = blink;
+        }
+
+        if( is_moving_zone ) {
+            zone_start = lp - ( start_point.raw() + end_point.raw() ) / 2 + start_point.raw();
+            zone_end = lp - ( start_point.raw() + end_point.raw() ) / 2 + end_point.raw();
+            //NOLINTNEXTLINE(clang-analyzer-deadcode.DeadStores)
+            zone_blink = blink;
+        }
+        ccb::internal::game_split::mark_tileset_draw_cache_dirty();
+        invalidate_main_ui_adaptor();
+        ui_manager::redraw();
+
+        if( ( select_zone && has_first_point ) || is_moving_zone ) {
+            ctxt.set_timeout( get_option<int>( "BLINK_SPEED" ) );
+        }
+
+        const tripoint_rel_ms edge_scroll = mouse_edge_scrolling_terrain( ctxt );
+        const int scroll_timeout = get_option<int>( "EDGE_SCROLL" );
+        const bool edge_scrolling = edge_scroll != tripoint_rel_ms::zero && scroll_timeout >= 0;
+        if( edge_scrolling ) {
+            action = ctxt.handle_input( scroll_timeout );
+        } else {
+            action = ctxt.handle_input();
+        }
+        if( ( action == "LEVEL_UP" || action == "LEVEL_DOWN" || action == "MOUSE_MOVE" ||
+              ctxt.get_direction_rel_ms( action ) ) && ( ( select_zone && has_first_point ) ||
+                      is_moving_zone ) ) {
+            blink = true;
+        } else if( action == "TIMEOUT" ) {
+            blink = !blink;
+        }
+        if( action == "LIST_ITEMS" ) {
+            result.selection = list_surroundings( peeking );
+            if( result.selection ) {
+                break;
+            }
+        } else if( action == "TOGGLE_FAST_SCROLL" ) {
+            fast_scroll = !fast_scroll;
+        } else if( action == "map" ) {
+            uistate.open_menu = [center, &here]() {
+                ui::omap::look_around_map( here.get_abs( center ) );
+            };
+            break;
+        } else if( action == "toggle_pixel_minimap" ) {
+            toggle_pixel_minimap();
+
+            if( show_window && ui ) {
+                ui->mark_resize();
+            }
+        } else if( action == "LEVEL_UP" || action == "LEVEL_DOWN" ) {
+            const int dz = action == "LEVEL_UP" ? 1 : -1;
+            lz = clamp( lz + dz, min_levz, max_levz );
+            center.z() = clamp( center.z() + dz, min_levz, max_levz );
+
+            add_msg_debug( debugmode::DF_GAME, "levx: %d, levy: %d, levz: %d",
+                           here.get_abs_sub().x(), here.get_abs_sub().y(), center.z() );
+            u.view_offset.z() = center.z() - u.posz();
+            here.invalidate_map_cache( center.z() );
+            here.build_map_cache( here.observer_position( u ).z() );
+            here.invalidate_visibility_cache();
+        } else if( action == "TRAVEL_TO" && peeking ) {
+            result.selection = select_view_action( view_action::kind::travel, u, here, lp );
+            break;
+        } else if( action == "TRAVEL_TO" ) {
+            const std::optional<std::vector<tripoint_bub_ms>> try_route = safe_route_to( u, lp,
+            0, []( const std::string & msg ) {
+                add_msg( msg );
+            } );
+            if( try_route.has_value() ) {
+                u.set_destination( *try_route );
+                continue;
+            }
+        } else if( action == "debug_hour_timer" ) {
+            toggle_debug_hour_timer();
+        } else if( action == "EXTENDED_DESCRIPTION" ) {
+            extended_description_window ext_desc( lp );
+            ext_desc.show();
+        } else if( action == "CHANGE_MONSTER_NAME" ) {
+            creature_tracker &creatures = get_creature_tracker();
+            monster *const mon = creatures.creature_at<monster>( lp, true );
+            if( mon && u.sees( here, *mon ) ) {
+                view_action selected = select_view_action( view_action::kind::rename, u, here, lp, mon );
+                if( const std::optional<std::string> input =
+                        ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                            "game::rename_monster", 50, mon->nickname, _( "Nickname:" ) ) ) {
+                    selected.name = *input;
+                }
+                if( peeking ) {
+                    result.selection = std::move( selected );
+                    break;
+                }
+                apply_view_action( selected );
+            }
+        } else if( action == "CENTER" ) {
+            center = peeking ? here.observer_position( u ) : u.pos_bub();
+            lp = center;
+            u.view_offset.z() = center.z() - u.posz();
+        } else if( action == "MOUSE_MOVE" || action == "TIMEOUT" ) {
+            if( edge_scrolling ) {
+                center += action == "MOUSE_MOVE" ? edge_scroll * 2 : edge_scroll;
+            } else if( action == "MOUSE_MOVE" ) {
+                const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
+                    ter_view_p.raw().xy(),
+                    true );
+                if( mouse_pos ) {
+                    lx = mouse_pos->x();
+                    ly = mouse_pos->y();
+                }
+            }
+        } else if( std::optional<tripoint_rel_ms> vec = ctxt.get_direction_rel_ms( action ) ) {
+            if( fast_scroll ) {
+                vec->x() *= soffset;
+                vec->y() *= soffset;
+            }
+
+            lx = lx + vec->x();
+            ly = ly + vec->y();
+            center.x() = center.x() + vec->x();
+            center.y() = center.y() + vec->y();
+        } else if( action == "throw_blind" ) {
+            result.peek_action = PA_BLIND_THROW;
+        } else if( action == "throw_blind_wielded" ) {
+            result.peek_action = PA_BLIND_THROW_WIELDED;
+        } else if( action == "CONFIRM" && peeking ) {
+            result.peek_action = PA_MOVE;
+        } else if( action == "zoom_in" ) {
+            center.xy() = lp.xy();
+            zoom_in();
+            mark_main_ui_adaptor_resize();
+        } else if( action == "zoom_out" ) {
+            center.xy() = lp.xy();
+            zoom_out();
+            mark_main_ui_adaptor_resize();
+        }
+    } while( action != "QUIT" && action != "CONFIRM" && action != "SELECT" && action != "TRAVEL_TO" &&
+             action != "throw_blind" && action != "throw_blind_wielded" );
+
+    if( center.z() != old_levz ) {
+        here.invalidate_map_cache( old_levz );
+        here.build_map_cache( old_levz );
+        u.view_offset.z() = 0;
+    }
+
+    ctxt.reset_timeout();
+    u.view_offset = prev_offset;
+    zone_cb = nullptr;
+    is_looking = false;
+
+    reenter_fullscreen();
+    bVMonsterLookFire = true;
+
+    if( action == "CONFIRM" || action == "SELECT" ) {
+        result.position = is_moving_zone ? zone_start.value() : lp;
+    }
+
+#if defined(TILES)
+    if( is_moving_zone && get_zoom() != prev_tileset_zoom ) {
+        set_zoom( prev_tileset_zoom );
+        mark_main_ui_adaptor_resize();
+    }
+#endif
+
+    return result;
+}
+
+look_around_result game::look_around( look_around_params looka_params )
+{
+    return look_around( looka_params.show_window, looka_params.center, looka_params.start_point,
+                        looka_params.has_first_point, looka_params.select_zone, looka_params.peeking, false,
+                        tripoint_bub_ms::zero,
+                        looka_params.change_lv );
+}
+
+void game::draw_panels( bool force_draw )
+{
+    static int previous_turn = -1;
+    const int current_turn = to_turns<int>( calendar::turn - calendar::turn_zero );
+    const bool draw_this_turn = current_turn > previous_turn || force_draw;
+    panel_manager &mgr = panel_manager::get_manager();
+    int y = 0;
+    const bool sidebar_right = get_option<std::string>( "SIDEBAR_POSITION" ) == "right";
+    int spacer = get_option<bool>( "SIDEBAR_SPACERS" ) ? 1 : 0;
+    int log_height = 0;
+    for( const window_panel &panel : mgr.get_current_layout().panels() ) {
+        if( !panel.toggle || !panel.render() ) {
+            continue;
+        }
+        const int p_height = panel.get_height();
+        if( p_height != -2 ) {
+            log_height += p_height + spacer;
+        }
+    }
+    log_height = std::max( TERMY - log_height, 3 );
+    for( const window_panel &panel : mgr.get_current_layout().panels() ) {
+        if( panel.render() ) {
+            int h = std::min( panel.get_height(), TERMY - y );
+            if( h == -2 ) {
+                h = log_height;
+            }
+            h += spacer;
+            if( panel.toggle && panel.render() && h > 0 ) {
+                if( panel.always_draw || draw_this_turn ) {
+                    catacurses::window w = catacurses::newwin( h, panel.get_width(),
+                        point( sidebar_right ? TERMX - panel.get_width() : 0, y ) );
+                    int tmp_h = panel.draw( { u, w, panel.get_widget() } );
+                    h += tmp_h;
+                    if( tmp_h < 0 ) {
+                        y += h;
+                        log_height -= tmp_h;
+                        continue;
+                    }
+                }
+                if( show_panel_adm ) {
+                    const std::string panel_name = panel.get_name();
+                    const int panel_name_width = utf8_width( panel_name );
+                    catacurses::window label = catacurses::newwin( 1, panel_name_width, point( sidebar_right ?
+                        TERMX - panel.get_width() - panel_name_width - 1 : panel.get_width() + 1, y ) );
+                    werase( label );
+                    mvwprintz( label, point::zero, c_light_red, panel_name );
+                    wnoutrefresh( label );
+                    label = catacurses::newwin( h, 1,
+                                                point( sidebar_right ? TERMX - panel.get_width() - 1 : panel.get_width(), y ) );
+                    werase( label );
+                    wattron( label, c_light_red );
+                    if( h == 1 ) {
+                        mvwaddch( label, point::zero, LINE_OXOX );
+                    } else {
+                        mvwaddch( label, point::zero, LINE_OXXX );
+                        // NOLINTNEXTLINE(cata-use-named-point-constants)
+                        mvwvline( label, point( 0, 1 ), LINE_XOXO, h - 2 );
+                        mvwaddch( label, point( 0, h - 1 ), sidebar_right ? LINE_XXOO : LINE_XOOX );
+                    }
+                    wattroff( label, c_light_red );
+                    wnoutrefresh( label );
+                }
+                y += h;
+            }
+        }
+    }
+    previous_turn = current_turn;
+}
+
+void game::draw_ter( const bool draw_sounds )
+{
+    map &here = get_map();
+
+    draw_ter( u.pos_bub( here ) + u.view_offset, is_looking,
+              draw_sounds );
+}
+
+void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bool draw_sounds )
+{
+    map &here = get_map();
+    const tripoint_bub_ms pos = u.pos_bub();
+
+    ter_view_p = center;
+
+    here.draw( w_terrain, tripoint_bub_ms( center ) );
+
+    if( draw_sounds ) {
+        draw_footsteps( w_terrain, tripoint_rel_ms( -center.x(), -center.y(), center.z() ) + point( POSX,
+                POSY ) );
+    }
+
+    for( Creature &critter : all_creatures() ) {
+        draw_critter( critter, center );
+    }
+
+    if( !destination_preview.empty() && u.view_offset.z() == 0 ) {
+        const tripoint_bub_ms &final_destination = destination_preview.back();
+        tripoint_bub_ms line_center = pos + u.view_offset;
+        draw_line( final_destination, line_center, destination_preview, true );
+        mvwputch( w_terrain,
+                  final_destination.xy().raw() - u.view_offset.xy().raw() +
+                  point( POSX - pos.x(), POSY - pos.y() ), c_white, 'X' );
+    }
+
+#ifdef MP_ENABLED
+    if( ( u.controlling_vehicle || cata_mp::client_ctrl_veh() ) && !looking ) {
+#else
+    if( u.controlling_vehicle && !looking ) {
+#endif
+        draw_veh_dir_indicator( false );
+        draw_veh_dir_indicator( true );
+    }
 }

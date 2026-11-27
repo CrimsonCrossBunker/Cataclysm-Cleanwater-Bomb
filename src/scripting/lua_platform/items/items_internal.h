@@ -14,7 +14,6 @@
 #include <enums.h>
 #include <flat_set.h> // IWYU pragma: keep
 #include <game.h> // IWYU pragma: keep
-#include <inventory_ui.h>
 #include <item_uid.h>
 #include <translations.h>
 #include <vpart_position.h>

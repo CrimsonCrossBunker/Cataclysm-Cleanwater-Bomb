@@ -82,7 +82,6 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
 #include "vehicle.h"
@@ -377,7 +376,7 @@ void game::display_scent()
         } );
         g->add_draw_callback( scent_cb );
 
-        ui_manager::redraw();
+        ccb::legacy_frontends::menus::redraw_gameplay_ui();
         ccb::legacy_frontends::menus::wait_gameplay_any_key();
     }
 }

@@ -107,7 +107,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "ui_helpers.h"
-#include "ui_manager.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -133,94 +132,7 @@ static const flag_id json_flag_SPLINT( "SPLINT" );
 static const proficiency_id proficiency_prof_wound_care( "prof_wound_care" );
 static const proficiency_id proficiency_prof_wound_care_expert( "prof_wound_care_expert" );
 static const skill_id skill_firstaid( "firstaid" );
-static const trait_id trait_NPC_STARTING_NPC( "NPC_STARTING_NPC" );
-static const trait_id trait_NPC_STATIC_NPC( "NPC_STATIC_NPC" );
 
-namespace
-{
-struct npc_dist_to_player {
-    const tripoint_abs_omt ppos{};
-    npc_dist_to_player() : ppos( get_player_character().pos_abs_omt() ) { }
-    // Operator overload required to leverage sort API.
-    bool operator()( const shared_ptr_fast<npc> &a,
-                     const shared_ptr_fast<npc> &b ) const {
-        const tripoint_abs_omt apos = a->pos_abs_omt();
-        const tripoint_abs_omt bpos = b->pos_abs_omt();
-        return square_dist( ppos.xy(), apos.xy() ) <
-               square_dist( ppos.xy(), bpos.xy() );
-    }
-};
-} // namespace
-
-void game::disp_NPCs()
-{
-    map &here = get_map();
-
-    const tripoint_abs_omt ppos = u.pos_abs_omt();
-    const tripoint_bub_ms lpos = u.pos_bub();
-    const int scan_range = 120;
-    std::vector<shared_ptr_fast<npc>> npcs = overmap_buffer.get_npcs_near_player( scan_range );
-    std::sort( npcs.begin(), npcs.end(), npc_dist_to_player() );
-
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup(
-            "game::disp_NPCs",
-            string_format(
-                _( "Your overmap position: %s\nYour local position: %s\nTotal NPCs within %d OMTs: %d." ),
-                ppos.to_string(), lpos.to_string(), scan_range, npcs.size() ) );
-        return;
-    }
-
-    catacurses::window w;
-    ui_adaptor ui;
-    ui.on_screen_resize( [&]( ui_adaptor & ui ) {
-        ui_helpers::full_screen_window( ui, &w );
-    } );
-    ui.mark_resize();
-    ui.on_redraw( [&]( const ui_adaptor & ) {
-        werase( w );
-        mvwprintz( w, point::zero, c_white, _( "Your overmap position: %s" ), ppos.to_string() );
-        // NOLINTNEXTLINE(cata-use-named-point-constants)
-        mvwprintz( w, point( 0, 1 ), c_white, _( "Your local position: %s" ), lpos.to_string() );
-        size_t i;
-        int static_npc_count = 0;
-        for( i = 0; i < npcs.size(); i++ ) {
-            if(
-                npcs[i]->has_trait( trait_NPC_STARTING_NPC ) || npcs[i]->has_trait( trait_NPC_STATIC_NPC ) ) {
-                static_npc_count++;
-            }
-        }
-        mvwprintz( w, point( 0, 2 ), c_white, _( "Total NPCs within %d OMTs: %d.  %d are static NPCs." ),
-                   scan_range, npcs.size(), static_npc_count );
-        for( i = 0; i < 20 && i < npcs.size(); i++ ) {
-            const tripoint_abs_omt apos = npcs[i]->pos_abs_omt();
-            mvwprintz( w, point( 0, i + 4 ), c_white, "%s: %s", npcs[i]->get_name(),
-                       apos.to_string() );
-        }
-        wattron( w, c_white );
-        for( const monster &m : all_monsters() ) {
-            const tripoint_bub_ms m_pos = m.pos_bub( here );
-            mvwprintw( w, point( 0, i + 4 ), "%s: %d, %d, %d", m.name(),
-                       m_pos.x(), m_pos.y(), m.posz() );
-            ++i;
-        }
-        wattroff( w, c_white );
-        wnoutrefresh( w );
-    } );
-
-    input_context ctxt( "DISP_NPCS" );
-    ctxt.register_action( "CONFIRM" );
-    ctxt.register_action( "QUIT" );
-    ctxt.register_action( "HELP_KEYBINDINGS" );
-    bool stop = false;
-    while( !stop ) {
-        ui_manager::redraw();
-        const std::string action = ctxt.handle_input();
-        if( action == "CONFIRM" || action == "QUIT" ) {
-            stop = true;
-        }
-    }
-}
 bool game::npc_menu( npc &who )
 {
     if( !cata::lua_platform::begin_native_npc_interaction(
