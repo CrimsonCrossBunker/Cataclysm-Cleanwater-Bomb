@@ -492,6 +492,21 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
         }
     }
 
+    const safe_reference<Creature> target_reference = get_safe_reference();
+    const bool source_was_present = source != nullptr;
+    safe_reference<Creature> source_reference;
+    if( source_was_present ) {
+        source_reference = source->get_safe_reference();
+    }
+    impact.onhit_effects( source, this );
+    if( target_reference.get() == nullptr ) {
+        return;
+    }
+    if( source_was_present && source_reference.get() == nullptr ) {
+        source = nullptr;
+        wp_attack_copy.source = nullptr;
+    }
+
     // TODO: see note on projectile_attack_results::wp; this fallback hides the API gap.
     static const weakpoint default_weakpoint;
     dealt_dam = deal_damage( source, hit_selection.bp_hit, impact, wp_attack_copy,
