@@ -12,6 +12,19 @@ class event_subscriber;
 class item_location;
 class vehicle;
 
+namespace ccb::sim
+{
+struct DomainEvent;
+class WorldMutationLog;
+} // namespace ccb::sim
+
+class domain_event_subscriber
+{
+    public:
+        virtual ~domain_event_subscriber() = default;
+        virtual void on_domain_event( const ccb::sim::DomainEvent &ev ) = 0;
+};
+
 class event_bus
 {
     public:
@@ -21,17 +34,22 @@ class event_bus
         ~event_bus();
         void subscribe( event_subscriber * );
         void unsubscribe( event_subscriber * );
+        void subscribe_domain( domain_event_subscriber *sub );
+        void unsubscribe_domain( domain_event_subscriber *sub );
 
         void send( const cata::event & ) const;
         void send_with_talker( Creature *, Creature *, const cata::event & ) const;
         void send_with_talker( Creature *, item_location *, const cata::event & ) const;
         void send_with_talker( vehicle *alpha, Creature *, const cata::event &e ) const;
+        void publish_domain_event( const ccb::sim::DomainEvent &ev ) const;
+        void publish_mutation_log( const ccb::sim::WorldMutationLog &log ) const;
         template<event_type Type, typename... Args>
         void send( Args &&... args ) const {
             send( cata::event::make<Type>( std::forward<Args>( args )... ) );
         }
     private:
         std::vector<event_subscriber *> subscribers;
+        std::vector<domain_event_subscriber *> domain_subscribers;
 };
 
 event_bus &get_event_bus();

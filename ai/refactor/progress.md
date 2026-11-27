@@ -124,5 +124,20 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - Catch2 (`--rng-seed 20261125 --order lex`): `[refactor_safety]` passed (`All tests passed (376 assertions in 9 test cases)`).
   - `python3 tools/agent/check_refactor_completion.py --compile-commands build/compile-db/compile_commands.json --wp --update-ratchet` and `--phase 2`: `Overall: PASSED` (`G1=5415, G4=5036, S1=1282, H1_total=1213, D1=0, D2=0, D5=0, B2=0, Q4=(1387, 1804)`).
 
+### Wave 2B (WP2.3 + WP2.4 + WP2.5): WorldCommand Framework, WorldMutationLog/MessageSink, ModifierStack Speed/Dodge Pilot & ActorCapabilities
+- Implemented:
+  - WP2.3 Typed Command Protocol (`src/protocol/command.h`, `src/protocol/command.cpp`, `src/protocol/command_json.cpp`, `src/protocol/command_json_writer.cpp`): `ActorRef`, `ChoiceKind`/`ChoiceOption`/`ChoiceSpec`, `CommandStatus`/`CommandResult`, first 4 command value objects (`WalkMoveCmd`, `PickupCmd`, `ThrowCmd`, `CastSpellCmd`), `WorldCommand` variant envelope, and pure-STL RFC-8259 JSON encode/decode.
+  - WP2.4 Mutation & Event/Message Spine (`src/sim/world/mutation_scope.h`, `src/sim/world/world_mutation_log.{h,cpp}`, `src/sim/world/message_sink.{h,cpp}`, `src/sim/world/command_dispatcher.{h,cpp}`): order-preserving dirty tile/entity deduplication, monotonic `DomainEvent` + `MessageSpec` buffering, observer-relative 1st/3rd-person `MessageSink` rendering with distance filtering, `CommandDispatcher` authority + JSON dispatch, wired `WorldMutationLog` + `MessageSink` into `src/sim/world/world_runtime.h`, extended `src/event_bus.{h,cpp}` with `domain_event_subscriber` / `publish_domain_event` / `publish_mutation_log`, and added `activity_actor::declare_mutations()` + `pickup_activity_actor::declare_mutations()` override (`src/activity_actor.{h,cpp}`, `src/activities/actor_defs_03.h`).
+  - WP2.5 Unified Modifiers & Capabilities (`src/sim/stats/modifier_stack.{h,cpp}`, `src/sim/actors/actor_capabilities.{h,cpp}`): `ModifierStack` deterministic evaluation pipeline with per-stat dirty tracking, `ActorCapabilities` presets, live speed & dodge pilots in `Character::recalc_speed_bonus()` (`src/domains/character/char_stats_encumb.cpp`) and `Character::get_dodge()` (`src/domains/combat/melee_damage.cpp`), and zero-`H1` L4 bridges (`src/domains/game/legacy_command_bridge.{h,cpp}`, `src/mp_pickup.cpp`, `src/domains/creatures/creature_capabilities.{h,cpp}`).
+  - Tests: `tests/standalone/{command_framework_test,world_mutation_log_test,modifier_stack_test}.cpp` (`tests/standalone/CMakeLists.txt`) and `tests/modifier_stack_equivalence_test.cpp` (`[modifier_stack][refactor_safety]`).
+- Verified:
+  - `ctest --test-dir build/standalone --output-on-failure`: `100% tests passed out of 18`.
+  - `python3 tools/agent/check_arch_boundaries.py --check --strict-target`: `0 errors, 0 warnings`; `check_ui_blocking.py --check`: `0 errors` (`files=525, legacy_calls=452, headless_guards=703`); `check_project_metadata.py`: valid; `unittest discover -s tools/agent`: `205` tests OK.
+  - Sequential `safe-build` (`cataclysm`, `cataclysm-tiles`, `tests/cata_test`): all 3 compiled and linked (`exit code 0`), `tests/build` absent and `build/obj-tests-saved` intact.
+  - Catch2 (`--rng-seed 20261125 --order lex`): `[refactor_safety]` passed (`489 assertions in 12 test cases`), dodge/speed/mp_throw/activity_tracker batch passed (`12496 assertions in 13 test cases`), and `[multiplayer]` core batch passed (`1051 assertions in 27 test cases`).
+  - MCP: `smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`) and `scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED`, `CROSS-RUN DETERMINISM CHECK PASSED!`).
+  - `check_refactor_completion.py --compile-commands build/compile-db/compile_commands.json --wp --update-ratchet` and `--phase 2`: `Overall: PASSED` (zero regressions across all 26 metrics: `G1=5415, G4=5036, F1=152, F2=497, S1=1282, H1_total=1213, D1=0, D2=0, D5=0, B2=0, Q4=(1387, 1804)`).
+
+
 
 

@@ -283,6 +283,10 @@ class pickup_activity_actor : public activity_actor
             return false;
         }
 
+        ccb::sim::MutationScope declare_mutations() const override {
+            return ccb::sim::MutationScope::tiles_and_inventory();
+        }
+
         void serialize( JsonOut &jsout ) const override;
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
 };

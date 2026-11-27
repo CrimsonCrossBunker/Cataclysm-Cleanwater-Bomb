@@ -78,6 +78,7 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
+#include "sim/stats/modifier_stack.h"
 #include "popup.h"
 #include "proficiency.h"
 #include "projectile.h"
@@ -261,53 +262,45 @@ float Character::get_dodge() const
         return 0.0f;
     }
 
-    float ret = Creature::get_dodge();
-    add_msg_debug( debugmode::DF_MELEE, "Base dodge %.1f", ret );
+    ccb::sim::ModifierStack stack;
+    using Op = ccb::sim::ModifierOp;
+    stack.set_base( ccb::sim::StatId::dodge, static_cast<double>( get_dodge_base() ) );
+    stack.add_source( { "dodge_bonus", "Dodge Bonus", ccb::sim::StatId::dodge, Op::flat_add,
+                        static_cast<double>( get_dodge_bonus() ), 0 } );
 
-    // Chop in half if we are unable to move
     if( has_effect( effect_beartrap ) || has_effect( effect_lightsnare ) ||
         has_effect( effect_heavysnare ) ) {
-        ret /= 2;
-        add_msg_debug( debugmode::DF_MELEE, "Dodge after trapped penalty %.1f", ret );
+        stack.add_source( { "trapped", "Trapped", ccb::sim::StatId::dodge, Op::post_flat_divide, 2.0, 10 } );
     }
-
-    if( worn_with_flag( flag_ROLLER_INLINE ) ||
-        worn_with_flag( flag_ROLLER_QUAD ) ||
+    if( worn_with_flag( flag_ROLLER_INLINE ) || worn_with_flag( flag_ROLLER_QUAD ) ||
         worn_with_flag( flag_ROLLER_ONE ) ) {
-        ret /= has_trait( trait_PROF_SKATER ) ? 2 : 5;
-        add_msg_debug( debugmode::DF_MELEE, "Dodge after skate penalty %.1f", ret );
+        const double denom = has_trait( trait_PROF_SKATER ) ? 2.0 : 5.0;
+        stack.add_source( { "skates", "Skates", ccb::sim::StatId::dodge, Op::post_flat_divide, denom, 20 } );
     }
-
-    // Speed below 100 linearly decreases dodge effectiveness
-    int speed_stat = get_speed();
+    const int speed_stat = get_speed();
     if( speed_stat < 100 ) {
-        ret *= speed_stat / 100.0f;
-        add_msg_debug( debugmode::DF_MELEE, "Dodge after speed penalty %.1f", ret );
+        stack.add_source( { "speed", "Speed", ccb::sim::StatId::dodge, Op::post_flat_multiply,
+                            speed_stat / 100.0, 30 } );
     }
+    stack.add_source( { "stamina", "Stamina", ccb::sim::StatId::dodge, Op::post_flat_multiply,
+                        static_cast<double>( get_stamina_dodge_modifier() ), 40 } );
+    stack.add_source( { "reaction", "Reaction", ccb::sim::StatId::dodge, Op::post_flat_multiply,
+                        static_cast<double>( get_limb_score( limb_score_reaction ) ), 50 } );
+    stack.add_source( { "limb_dodge", "Limb Mod", ccb::sim::StatId::dodge, Op::post_flat_multiply,
+                        static_cast<double>( get_modifier( character_modifier_limb_dodge_mod ) ), 60 } );
+    stack.add_source( { "bodysize", "Body Size", ccb::sim::StatId::dodge, Op::post_flat_divide,
+                        static_cast<double>( anatomy( get_all_body_parts() ).get_size_ratio( anatomy_human_anatomy ) ),
+                        70 } );
+    const double sens_mult = clamp(
+                                 1.0 + 0.05 * std::log( std::clamp( get_sensitive(), 1, 250 ) / 100.0 ) / std::log( 2.5 ),
+                                 0.95, 1.05 );
+    stack.add_source( { "sensitivity", "Sensitivity", ccb::sim::StatId::dodge, Op::post_flat_multiply,
+                        sens_mult, 80 } );
+    stack.add_source( { "non_negative", "Floor", ccb::sim::StatId::dodge, Op::min_clamp, 0.0, 100 } );
 
-    //Dodge decreases logisticaly with stamina.
-    const double stamina_logistic = get_stamina_dodge_modifier();
-    ret *= stamina_logistic;
-
-    add_msg_debug( debugmode::DF_MELEE, "Dodge after stamina penalty %.1f", ret );
-
-    // Reaction score of limbs influences dodge chances
-    ret *= get_limb_score( limb_score_reaction );
-    add_msg_debug( debugmode::DF_MELEE, "Dodge after reaction score %.1f", ret );
-
-    // Somatic limb dodge multiplier is applied after reaction score
-    ret *= get_modifier( character_modifier_limb_dodge_mod );
-    add_msg_debug( debugmode::DF_MELEE, "Dodge after limb score modifier %.1f", ret );
-
-    // Modify by how much bigger/smaller we got from our limbs
-    ret /= anatomy( get_all_body_parts() ).get_size_ratio( anatomy_human_anatomy );
-    add_msg_debug( debugmode::DF_MELEE, "Dodge after bodysize modifier %.1f", ret );
-
-    // Sensitivity weakly shifts dodging, ±5% across 0..250.
-    ret *= clamp( 1.0 + 0.05 * std::log( std::clamp( get_sensitive(), 1, 250 ) / 100.0 ) /
-                  std::log( 2.5 ), 0.95, 1.05 );
-
-    return std::max( 0.0f, ret );
+    const float ret = static_cast<float>( stack.evaluate( ccb::sim::StatId::dodge ) );
+    add_msg_debug( debugmode::DF_MELEE, "ModifierStack evaluated dodge %.1f", ret );
+    return ret;
 }
 
 float Character::dodge_roll() const

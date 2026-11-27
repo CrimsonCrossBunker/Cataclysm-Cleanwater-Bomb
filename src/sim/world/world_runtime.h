@@ -8,8 +8,10 @@
 #include "core/world_services_fwd.h"
 #include "sim/scripting/script_hook_registry.h"
 #include "sim/world/content_database.h"
+#include "sim/world/message_sink.h"
 #include "sim/world/sim_config.h"
 #include "sim/world/simulation_region.h"
+#include "sim/world/world_mutation_log.h"
 
 namespace ccb::sim
 {
@@ -113,6 +115,20 @@ class WorldRuntime
             return regions_;
         }
 
+        WorldMutationLog &mutation_log() noexcept {
+            return mutation_log_;
+        }
+        const WorldMutationLog &mutation_log() const noexcept {
+            return mutation_log_;
+        }
+
+        MessageSink &message_sink() noexcept {
+            return message_sink_;
+        }
+        const MessageSink &message_sink() const noexcept {
+            return message_sink_;
+        }
+
         TurnClock &clock() noexcept {
             return clock_;
         }
@@ -155,6 +171,8 @@ class WorldRuntime
     private:
         WorldRuntimeServices services_;
         SimulationRegionRegistry regions_;
+        WorldMutationLog mutation_log_;
+        MessageSink message_sink_;
         TurnClock clock_;
         SeededRandomSource default_rng_;
         RandomSource *rng_ = &default_rng_;

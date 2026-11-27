@@ -29,6 +29,7 @@
 #include "character_action_guard.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/stats/modifier_stack.h"
 
 #include <algorithm>
 #include <array>
@@ -667,54 +668,62 @@ void Character::mod_speed_bonus( int nspeed, const std::string &desc )
 void Character::recalc_speed_bonus()
 {
     speed_bonus_effects.clear();
-    // Minus some for weight...
-    int carry_penalty = 0;
+    ccb::sim::ModifierStack stack;
+    const int base_speed = get_speed_base();
+    stack.set_base( ccb::sim::StatId::speed, static_cast<double>( base_speed + get_speed_bonus() ) );
+    auto add_speed_mod = [&]( const std::string & id, const std::string & desc, const int delta ) {
+        if( delta != 0 ) {
+            speed_bonus_effects.push_back( speed_bonus_effect{ desc, delta } );
+            stack.add_source( ccb::sim::ModifierEntry{
+                id, desc, ccb::sim::StatId::speed, ccb::sim::ModifierOp::flat_add,
+                static_cast<double>( delta ), 0
+            } );
+        }
+    };
+
     units::mass weight_cap = weight_capacity();
     if( weight_cap < 1_milligram ) {
         weight_cap = 1_milligram; //Prevent Clang warning about divide by zero
     }
-    if( weight_carried() > weight_cap ) {
-        carry_penalty = 25 * ( weight_carried() - weight_cap ) / weight_cap;
-    }
-    mod_speed_bonus( -carry_penalty, _( "Weight Carried" ) );
-
-    mod_speed_bonus( -get_pain_penalty().speed, _( "Pain" ) );
-
+    const int carry_penalty = weight_carried() > weight_cap
+                              ? 25 * ( weight_carried() - weight_cap ) / weight_cap
+                              : 0;
+    add_speed_mod( "carry_weight", _( "Weight Carried" ), -carry_penalty );
+    add_speed_mod( "pain", _( "Pain" ), -get_pain_penalty().speed );
     if( get_thirst() > 40 ) {
-        mod_speed_bonus( thirst_speed_penalty( get_thirst() ), _( "Thirst" ) );
+        add_speed_mod( "thirst", _( "Thirst" ), thirst_speed_penalty( get_thirst() ) );
     }
-    // when underweight, you get slower. cumulative with hunger
-    mod_speed_bonus( kcal_speed_penalty(), _( "Underweight" ) );
+    add_speed_mod( "underweight", _( "Underweight" ), kcal_speed_penalty() );
 
     for( const auto &maps : *effects ) {
         for( const auto &i : maps.second ) {
-            bool reduced = resists_effect( i.second );
-            //TODO try disp_short_desc() or disp_short_desc(true) if disp_name doesn't work well
-            mod_speed_bonus( i.second.get_mod( "SPEED", reduced ), i.second.disp_name() );
+            const bool reduced = resists_effect( i.second );
+            add_speed_mod( "effect:" + maps.first.str() + ":" + i.first.id().str(),
+                           i.second.disp_name(), i.second.get_mod( "SPEED", reduced ) );
         }
     }
-
-    // add martial arts speed bonus
-    mod_speed_bonus( mabuff_speed_bonus(), _( "Martial Art" ) );
-
-    // Not sure why Sunlight Dependent is here, but OK
-    // Ectothermic/COLDBLOOD4 is intended to buff folks in the Summer
-    // Threshold-crossing has its charms ;-)
-    if( g != nullptr ) {
-        if( has_trait( trait_SUNLIGHT_DEPENDENT ) && !g->is_in_sunlight( pos_bub() ) ) {
-            //FIXME get trait name directly
-            mod_speed_bonus( -( g->light_level( posz() ) >= 12 ? 5 : 10 ), _( "Sunlight Dependent" ) );
-        }
+    add_speed_mod( "martial_art", _( "Martial Art" ), mabuff_speed_bonus() );
+    if( g != nullptr && has_trait( trait_SUNLIGHT_DEPENDENT ) && !g->is_in_sunlight( pos_bub() ) ) {
+        add_speed_mod( "sunlight_dependent", _( "Sunlight Dependent" ),
+                       -( g->light_level( posz() ) >= 12 ? 5 : 10 ) );
     }
-    const int prev_speed_bonus = get_speed_bonus();
+    const int pre_enchant_speed = static_cast<int>( stack.evaluate( ccb::sim::StatId::speed ) );
+    const int prev_speed_bonus = pre_enchant_speed - base_speed;
     const int speed_bonus_with_enchant = std::round( enchantment_cache->modify_value(
-            enchant_vals::mod::SPEED,
-            get_speed() ) - get_speed_base() );
+            enchant_vals::mod::SPEED, pre_enchant_speed ) - base_speed );
     enchantment_speed_bonus = speed_bonus_with_enchant - prev_speed_bonus;
-    mod_speed_bonus( enchantment_speed_bonus, _( "Bio/Mut/Etc Effects" ) );
-    // Speed cannot be less than 25% of base speed, so minimal speed bonus is -75% base speed.
-    const int min_speed_bonus = static_cast < int >( -0.75 * get_speed_base() );
-    if( get_speed_bonus() < min_speed_bonus ) {
-        mod_speed_bonus( min_speed_bonus - get_speed_bonus(), _( "Penalty Cap" ) );
+    add_speed_mod( "enchantments", _( "Bio/Mut/Etc Effects" ), enchantment_speed_bonus );
+    const int post_enchant_speed = static_cast<int>( stack.evaluate( ccb::sim::StatId::speed ) );
+    const int min_speed_bonus = static_cast<int>( -0.75 * base_speed );
+    stack.add_source( ccb::sim::ModifierEntry{
+        "penalty_cap", _( "Penalty Cap" ), ccb::sim::StatId::speed,
+        ccb::sim::ModifierOp::min_clamp, static_cast<double>( base_speed + min_speed_bonus ), 100
+    } );
+    const int final_speed = static_cast<int>( stack.evaluate( ccb::sim::StatId::speed ) );
+    if( final_speed > post_enchant_speed ) {
+        speed_bonus_effects.push_back( speed_bonus_effect{
+            _( "Penalty Cap" ), final_speed - post_enchant_speed
+        } );
     }
+    set_speed_bonus( final_speed - base_speed );
 }

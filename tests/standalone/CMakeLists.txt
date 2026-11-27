@@ -143,6 +143,38 @@ add_executable(world_runtime_test
     "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
     "${CCB_ROOT}/src/sim/world/content_database.cpp"
     "${CCB_ROOT}/src/sim/world/sim_config.cpp"
+    "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
+    "${CCB_ROOT}/src/sim/world/message_sink.cpp"
     "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
 target_include_directories(world_runtime_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME world_runtime COMMAND world_runtime_test)
+
+add_executable(command_framework_test
+    command_framework_test.cpp
+    "${CCB_ROOT}/src/protocol/command.cpp"
+    "${CCB_ROOT}/src/protocol/command_json.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_writer.cpp"
+    "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
+    "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
+    "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
+    "${CCB_ROOT}/src/sim/world/content_database.cpp"
+    "${CCB_ROOT}/src/sim/world/sim_config.cpp"
+    "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
+    "${CCB_ROOT}/src/sim/world/message_sink.cpp"
+    "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
+target_include_directories(command_framework_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME command_framework COMMAND command_framework_test)
+
+add_executable(world_mutation_log_test
+    world_mutation_log_test.cpp
+    "${CCB_ROOT}/src/sim/world/world_mutation_log.cpp"
+    "${CCB_ROOT}/src/sim/world/message_sink.cpp")
+target_include_directories(world_mutation_log_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME world_mutation_log COMMAND world_mutation_log_test)
+
+add_executable(modifier_stack_test
+    modifier_stack_test.cpp
+    "${CCB_ROOT}/src/sim/stats/modifier_stack.cpp"
+    "${CCB_ROOT}/src/sim/actors/actor_capabilities.cpp")
+target_include_directories(modifier_stack_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME modifier_stack COMMAND modifier_stack_test)

@@ -15,6 +15,7 @@
 #include "event.h"
 #include "event_subscriber.h"
 #include "item_location.h"
+#include "sim/world/world_mutation_log.h"
 #include "talker.h"  // IWYU pragma: keep
 #include "vehicle.h"
 
@@ -77,6 +78,25 @@ void event_bus::unsubscribe( event_subscriber *s )
     }
 }
 
+void event_bus::subscribe_domain( domain_event_subscriber *const sub )
+{
+    if( sub == nullptr ) {
+        return;
+    }
+    if( std::find( domain_subscribers.begin(), domain_subscribers.end(), sub ) ==
+        domain_subscribers.end() ) {
+        domain_subscribers.push_back( sub );
+    }
+}
+
+void event_bus::unsubscribe_domain( domain_event_subscriber *const sub )
+{
+    const auto it = std::find( domain_subscribers.begin(), domain_subscribers.end(), sub );
+    if( it != domain_subscribers.end() ) {
+        domain_subscribers.erase( it );
+    }
+}
+
 void event_bus::send( const cata::event &e ) const
 {
     // don't accept malformed events (ex: wrong number of arguments)
@@ -110,6 +130,23 @@ void event_bus::send_with_talker( vehicle *alpha,  Creature *beta, const cata::e
 {
     for( event_subscriber *s : subscribers ) {
         s->notify( e, get_talker_for( alpha ), beta ? get_talker_for( beta ) : nullptr );
+    }
+}
+
+void event_bus::publish_domain_event( const ccb::sim::DomainEvent &ev ) const
+{
+    const std::vector<domain_event_subscriber *> snapshot = domain_subscribers;
+    for( domain_event_subscriber *sub : snapshot ) {
+        if( sub != nullptr ) {
+            sub->on_domain_event( ev );
+        }
+    }
+}
+
+void event_bus::publish_mutation_log( const ccb::sim::WorldMutationLog &log ) const
+{
+    for( const ccb::sim::DomainEvent &ev : log.events() ) {
+        publish_domain_event( ev );
     }
 }
 namespace

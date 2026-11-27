@@ -1,0 +1,170 @@
+#include <cassert>
+#include <string>
+
+#include "protocol/command.h"
+#include "sim/world/command_dispatcher.h"
+#include "sim/world/content_database.h"
+#include "sim/world/sim_config.h"
+#include "sim/world/world_mutation_log.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+
+using namespace ccb::protocol;
+using namespace ccb::sim;
+
+void test_json_roundtrips()
+{
+    {
+        WalkMoveCmd move;
+        move.dx = 1;
+        move.dy = -1;
+        move.dz = 1;
+        move.allow_danger = true;
+        move.allow_theft = true;
+        move.destination = world_coord{ 12, 34, -1 };
+        move.theft_vehicles = { 77, 88 };
+        const WorldCommand cmd{ 10, ActorRef::from_character( 42, 3 ), command_authority::player, move };
+        const std::string json = to_json( cmd );
+        std::string err;
+        const auto decoded = world_command_from_json( json, &err );
+        assert( decoded.has_value() );
+        assert( err.empty() );
+        assert( *decoded == cmd );
+    }
+    {
+        PickupCmd pickup;
+        pickup.autopickup = true;
+        pickup.items.push_back( PickupItemEntry{ 9001, world_coord{ 5, 6, 0 }, 3 } );
+        const WorldCommand cmd{ 11, ActorRef::from_actor_handle( actor_handle{ 9 }, 1 ),
+                                command_authority::dev_mcp, pickup };
+        const auto decoded = world_command_from_json( to_json( cmd ) );
+        assert( decoded.has_value() );
+        assert( *decoded == cmd );
+    }
+    {
+        ThrowCmd thr;
+        thr.method = ThrowMethod::sling;
+        thr.origin = world_coord{ 1, 2, 0 };
+        thr.target = world_coord{ 8, 9, 0 };
+        thr.item.kind = "inventory";
+        thr.item.position = world_coord{ 1, 2, 0 };
+        thr.item.path = { 101, 202 };
+        thr.wielded = 101;
+        thr.disposition_action = "stash";
+        thr.disposition_container = 500;
+        const WorldCommand cmd{ 12, ActorRef::from_character( 7 ), command_authority::zeus_gm, thr };
+        const auto decoded = world_command_from_json( to_json( cmd ) );
+        assert( decoded.has_value() );
+        assert( *decoded == cmd );
+    }
+    {
+        CastSpellCmd cast;
+        cast.spell_id = "magic_missile";
+        cast.target = world_coord{ 20, 21, 0 };
+        cast.components.push_back( SpellComponentChoice{ "bone", 2, "player" } );
+        cast.tools.push_back( SpellComponentChoice{ "knife", 1, "both" } );
+        const WorldCommand cmd{ 13, ActorRef::from_monster( 99 ),
+                                command_authority::script_director, cast };
+        const auto decoded = world_command_from_json( to_json( cmd ) );
+        assert( decoded.has_value() );
+        assert( *decoded == cmd );
+    }
+    {
+        ChoiceSpec choice;
+        choice.choice_id = "confirm_danger";
+        choice.kind = ChoiceKind::confirm;
+        choice.prompt_key = "step_into_fire";
+        choice.prompt_fallback = "Step into danger?\nConfirm";
+        choice.suggested_target = world_coord{ 3, 4, 0 };
+        choice.options.push_back( ChoiceOption{ "yes", "Yes", true } );
+        choice.options.push_back( ChoiceOption{ "no", "No", true } );
+        const CommandResult r_choice = CommandResult::need_choice( choice );
+        const auto decoded_choice = command_result_from_json( to_json( r_choice ) );
+        assert( decoded_choice.has_value() );
+        assert( *decoded_choice == r_choice );
+
+        const CommandResult r_applied = CommandResult::applied( 125 );
+        assert( *command_result_from_json( to_json( r_applied ) ) == r_applied );
+
+        const CommandResult r_rej = CommandResult::rejected( "bad_target", "Out of range" );
+        assert( *command_result_from_json( to_json( r_rej ) ) == r_rej );
+    }
+}
+
+void test_dispatcher()
+{
+    const ContentDatabase db = ContentDatabase::empty();
+    const SimConfig cfg = SimConfig::defaults();
+    WorldRuntime rt = WorldRuntime::create_standalone( db, cfg, 17 );
+    WorldMutationLog log;
+    CommandDispatcher dispatcher;
+
+    dispatcher.set_authority_validator(
+    []( const WorldRuntime &, const WorldCommand & cmd ) -> ccb::core::status {
+        if( cmd.authority == command_authority::dev_mcp ) {
+            return ccb::core::status::failure( ccb::core::status_code::unauthorized, "mcp denied" );
+        }
+        return ccb::core::status::success();
+    } );
+
+    dispatcher.register_handler<WalkMoveCmd>(
+    []( WorldRuntime &runtime, WorldMutationLog &mlog,
+    const WorldCommand &cmd, const WalkMoveCmd &walk ) -> CommandResult {
+        if( !walk.allow_danger && walk.dx > 5 ) {
+            ChoiceSpec spec;
+            spec.choice_id = "confirm_danger";
+            spec.kind = ChoiceKind::confirm;
+            spec.prompt_fallback = "Danger ahead";
+            return CommandResult::need_choice( spec );
+        }
+        mlog.tile_changed( world_coord{ walk.dx, walk.dy, walk.dz } );
+        mlog.entity_changed( cmd.actor.entity );
+        runtime.clock().advance( 1 );
+        return CommandResult::applied( 100 );
+    } );
+
+    // 1. Invalid actor rejected
+    const WorldCommand bad_actor{ 1, ActorRef{}, command_authority::player, WalkMoveCmd{ 1, 0, 0 } };
+    assert( dispatcher.dispatch( rt, log, bad_actor ).status == CommandStatus::rejected );
+
+    // 2. Unauthorized rejected
+    const WorldCommand bad_auth{ 2, ActorRef::from_character( 1 ),
+                                 command_authority::dev_mcp, WalkMoveCmd{ 1, 0, 0 } };
+    assert( dispatcher.dispatch( rt, log, bad_auth ).reason_code == "unauthorized" );
+
+    // 3. Unregistered command type rejected
+    const WorldCommand unsupported{ 3, ActorRef::from_character( 1 ),
+                                    command_authority::player, PickupCmd{} };
+    assert( dispatcher.dispatch( rt, log, unsupported ).reason_code == "unsupported_command" );
+
+    // 4. Need choice
+    const WorldCommand need_c{ 4, ActorRef::from_character( 1 ),
+                               command_authority::player, WalkMoveCmd{ 6, 0, 0 } };
+    const CommandResult need_res = dispatcher.dispatch( rt, log, need_c );
+    assert( need_res.status == CommandStatus::need_choice );
+    assert( need_res.choice->choice_id == "confirm_danger" );
+
+    // 5. Applied via JSON dispatch
+    const WorldCommand valid_cmd{ 5, ActorRef::from_character( 1 ),
+                                  command_authority::player, WalkMoveCmd{ 1, 2, 0 } };
+    const CommandResult app_res = dispatcher.dispatch_json( rt, log, to_json( valid_cmd ) );
+    assert( app_res.status == CommandStatus::applied );
+    assert( app_res.moves_spent == 100 );
+    assert( rt.clock().current_turn() == 1 );
+    assert( log.dirty_tiles().size() == 1 );
+    assert( log.dirty_entities().size() == 1 );
+
+    // 6. Invalid JSON rejected
+    assert( dispatcher.dispatch_json( rt, log, "{broken" ).reason_code == "invalid_json" );
+}
+
+} // namespace
+
+int main()
+{
+    test_json_roundtrips();
+    test_dispatcher();
+    return 0;
+}

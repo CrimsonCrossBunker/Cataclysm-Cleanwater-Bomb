@@ -14,6 +14,11 @@
 #include "remote_vehicle_activity.h"
 #include "repair_activity.h"
 
+ccb::sim::MutationScope activity_actor::declare_mutations() const
+{
+    return ccb::sim::MutationScope::actor_only();
+}
+
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_ATM( "ACT_ATM" );
 static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );

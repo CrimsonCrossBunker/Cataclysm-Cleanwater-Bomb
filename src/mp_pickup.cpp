@@ -14,6 +14,7 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
+#include "domains/game/legacy_command_bridge.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -517,3 +518,31 @@ bool apply_inventory_turn_update( Character &who, const JsonObject &message,
     return true;
 }
 } // namespace cata_mp
+
+namespace ccb::domains::game
+{
+
+protocol::PickupCmd to_pickup_cmd( const Pickup::selection &selection, const map &here )
+{
+    protocol::PickupCmd cmd;
+    cmd.autopickup = selection.autopickup;
+    const size_t n = std::min( selection.targets.size(), selection.quantities.size() );
+    cmd.items.reserve( n );
+    for( size_t i = 0; i < n; ++i ) {
+        const item_location &target = selection.targets[i];
+        protocol::PickupItemEntry entry;
+        if( target ) {
+            entry.item_uid = target->uid().get_value();
+            const tripoint_abs_ms abs_pos = here.get_abs( target.pos_bub( here ) );
+            entry.pos = protocol::world_coord{ abs_pos.x(), abs_pos.y(), abs_pos.z() };
+            const bool exact = target.has_parent() ||
+                               target.where() == item_location::type::vehicle;
+            const int selected_qty = selection.quantities[i];
+            entry.quantity = exact && selected_qty == 0 ? target->count() : selected_qty;
+        }
+        cmd.items.push_back( entry );
+    }
+    return cmd;
+}
+
+} // namespace ccb::domains::game

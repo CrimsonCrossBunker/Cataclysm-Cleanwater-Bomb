@@ -9,6 +9,7 @@
 
 #include "activity_type.h"
 #include "clone_ptr.h"
+#include "sim/world/mutation_scope.h"
 #include "type_id.h"
 
 class Character;
@@ -80,6 +81,12 @@ class activity_actor
          * This may be used to perform cleanup
          */
         virtual void canceled( player_activity &/*act*/, Character &/*who*/ ) {}
+
+        /**
+         * Declares which world/actor domains this activity mutates for
+         * conflict detection and incremental replication.
+         */
+        virtual ccb::sim::MutationScope declare_mutations() const;
 
         /**
          * Called in player_activity::can_resume_with
