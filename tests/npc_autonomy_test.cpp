@@ -28,6 +28,7 @@
 #include "npc_attack.h"
 #include "npctalk.h"
 #include "options_helpers.h"
+#include "overmapbuffer.h"
 #include "pocket_type.h"
 #include "player_control.h"
 #include "player_helpers.h"
@@ -159,7 +160,18 @@ namespace
 {
 npc &autonomy_test_follower( const point_bub_ms &where )
 {
-    npc &guy = spawn_npc( where, "test_talker" );
+    // Assign the follower faction before g->load_npcs() runs npc::on_load(),
+    // otherwise test_talker (NC_DOCTOR, tacoma_commune) triggers shop_restock()
+    // and dumps fallback zones + shop stock across the 3x3 tiles around `where`.
+    const character_id model_id = get_map().place_npc( where, npc_template_id( "test_talker" ) );
+    if( shared_ptr_fast<npc> placed = overmap_buffer.find_npc( model_id ) ) {
+        placed->set_fac( followers );
+    }
+    g->load_npcs();
+    npc *loaded = g->find_npc( model_id );
+    REQUIRE( loaded != nullptr );
+    CHECK( !loaded->in_vehicle );
+    npc &guy = *loaded;
     clear_character( guy, true );
     guy.setpos( get_map(), tripoint_bub_ms( where, 0 ) );
     guy.set_fac( followers );
