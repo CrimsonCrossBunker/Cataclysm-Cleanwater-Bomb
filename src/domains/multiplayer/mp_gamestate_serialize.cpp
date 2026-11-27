@@ -67,7 +67,6 @@
 #include "units.h"
 
 #include "current_map.h"
-#include "message_routing.h"
 #include "itype.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
@@ -306,102 +305,6 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
         mp_log( "[cdda-mp] host_worn changed: [" + host_worn_sig + "]" );
     }
 
-    // Build the messages JSON.  Two sources:
-    //   1. g_action_msgs_pending — all messages from the last remote player action,
-    //      already NPC→"You" substituted and filtered by flush_action_msgs( recipient ).
-    //   2. Name-filtered messages generated between actions (monster attacks on the
-    //      NPC, etc.) that arrived since the last broadcast.
-    const std::string &npc_name = remote->name;
-    std::string msgs_json = "[";
-    bool mfirst = true;
-
-    // Helper: JSON-escape and append one message string.
-    const auto append_msg = [&]( std::string_view text ) {
-        std::string escaped;
-        escaped.reserve( text.size() );
-        for( char c : text ) {
-            if( c == '\\' ) {
-                escaped += "\\\\";
-            } else if( c == '"' ) {
-                escaped += "\\\"";
-            } else {
-                escaped += c;
-            }
-        }
-        if( !mfirst ) {
-            msgs_json += ',';
-        }
-        mfirst = false;
-        msgs_json += '"' + escaped + '"';
-    };
-
-    // 1. Action-window messages (unfiltered except for host-avatar "You..." skips).
-    for( const std::string &text : recipient.turn.action_msgs_pending ) {
-        append_msg( text );
-    }
-    recipient.turn.action_msgs_pending.clear();
-
-    // 1b. Host avatar combat messages forwarded with "You" → host name attribution.
-    for( const std::string &text : recipient.turn.host_action_msgs_pending ) {
-        append_msg( text );
-    }
-    recipient.turn.host_action_msgs_pending.clear();
-
-    // 2. Between-action messages mentioning the remote player's NPC or their vehicle.
-    // When the client is driving, physics messages (engine dies, collision, etc.)
-    // name the vehicle not the player — include those so the driver sees them.
-    std::string driving_veh_name;
-    if( remote->controlling_vehicle && remote->in_vehicle ) {
-        if( const optional_vpart_position vp_pos = get_map().veh_at( remote->pos_bub() ) ) {
-            driving_veh_name = vp_pos->vehicle().name;
-        }
-    }
-    const unsigned long long current_msg_count = Messages::size();
-    if( current_msg_count > recipient.turn.last_forwarded_msg_count ) {
-        const size_t new_count = static_cast<size_t>( current_msg_count -
-            recipient.turn.last_forwarded_msg_count );
-        recipient.turn.last_forwarded_msg_count = current_msg_count;
-        const std::vector<std::pair<std::string, std::string>> new_msgs =
-            Messages::recent_messages_for_player( new_count, recipient.credentials.id );
-        for( const auto &[time_str, text] : new_msgs ) {
-            ( void )time_str;
-            // Swap/push messages are rendered on the client via semantic flags
-            // (partner_swapped/partner_pushed) or the client's own SP handler —
-            // forwarding them here produces "You swaps/swap places with you."
-            if( text.find( "places with" ) != std::string::npos ||
-                text.find( "pushes you out of the way" ) != std::string::npos ||
-                text.rfind( "You push ", 0 ) == 0 ) {
-                mp_log( "[cdda-mp] between-action: suppressed swap/push relay: " + text );
-                continue;
-            }
-            // The host's "you hear <partner> yells" line comes from the proxy's
-            // relayed shout (mp_handle_shout_recv); the client already printed its
-            // own "You yell ..." locally, so forwarding this would double it (and
-            // the You-substitution would garble it to "you hear You yells").
-            if( text.find( " yells" ) != std::string::npos ) {
-                mp_log( "[cdda-mp] between-action: suppressed relayed-yell echo: " + text );
-                continue;
-            }
-            const bool has_npc    = !npc_name.empty() && text.find( npc_name ) != std::string::npos;
-            const bool has_vehnam = !driving_veh_name.empty() &&
-                                    text.find( driving_veh_name ) != std::string::npos;
-            if( !has_npc && !has_vehnam ) {
-                continue;  // skip messages unrelated to the remote player
-            }
-            std::string out = text;
-            if( !npc_name.empty() ) {
-                size_t p = 0;
-                while( ( p = out.find( npc_name, p ) ) != std::string::npos ) {
-                    out.replace( p, npc_name.size(), "You" );
-                    p += 3;
-                }
-            }
-            append_msg( out );
-        }
-    }
-
-    msgs_json += ']';
-
     // Build vehicle sync payload: position, facing, and velocity for all vehicles
     // in the active reality bubble.  Clients use this to keep vehicle sprites in sync.
     std::string vehicles_json = "[";
@@ -636,6 +539,8 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     return "{\"type\":\"state\","
            "\"host_player\":\"" + host.get_player_id().str() + "\","
            "\"self_player\":\"" + recipient.credentials.id.str() + "\","
+           "\"host_actor_id\":" + std::to_string( host.getID().get_value() ) + ","
+           "\"self_actor_id\":" + std::to_string( remote->getID().get_value() ) + ","
            "\"players\":" + build_player_roster( recipient ) + ","
            "\"missions\":" + missions_state.str() + ","
            "\"radio_contacts\":" + radio_state.str() + ","
@@ -721,7 +626,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     ",\"tile_changes\":" + tile_changes +
     ",\"vehicles\":" + vehicles_json +
     ",\"removed_vehicles\":" + removed_vehicles_json +
-    ",\"msgs\":" + msgs_json +
+    ",\"message_specs\":" + take_observer_messages( recipient ) +
     ",\"player_feedback\":" + take_player_feedback( recipient ) +
     ",\"craft_notices\":" + take_craft_notifications( recipient.inventory_activity ) +
     ",\"group_fast_forward\":" + ( should_fast_forward() ? std::string( "true" ) :

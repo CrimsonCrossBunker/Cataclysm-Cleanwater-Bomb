@@ -63,10 +63,6 @@ struct remote_player_session;
 std::string serialize_remote_player_state( remote_player_session &recipient,
         const std::vector<tripoint_abs_ms> &changed_tiles = {} );
 
-// Returns true if the given character_id belongs to a remote player NPC.
-// Used by monmove() to skip AI processing for human-controlled NPCs.
-bool is_remote_player( character_id id );
-
 // True if `id` belongs to the MP partner's proxy NPC — works on either side.
 // (host: matches the client's proxy; client: matches the host's proxy.)
 bool is_partner_npc( character_id id );
@@ -451,15 +447,6 @@ void set_last_monmove_ms( int ms );
 // Host only: record the host's most recent input action (e.g. "move_n", "wait")
 // so the Co-op HUD's "Queued" row reflects the host's last key, not the client's.
 void set_last_host_action_label( const std::string &label );
-
-// Server only: capture avatar-generated messages since pre_msg and queue them
-// for the client with "You" → host character name substitution.
-// Call from do_turn() after each handle_action() when a remote player is connected.
-// pre_msg is a Messages::appended_total() snapshot (monotonic), not size().
-void host_capture_avatar_msgs( unsigned long long pre_msg );
-// Capture ALL messages from vehmove() and queue them for the remote client as
-// their own messages (vehicle collision/status messages the driver should see).
-void host_capture_vehmove_msgs( unsigned long long pre_msg );
 
 // Per-tile vehicle position broadcast, called from map::vehmove after each
 // successful vehproceed step.  Sends a slim "vehicle_step" packet with just

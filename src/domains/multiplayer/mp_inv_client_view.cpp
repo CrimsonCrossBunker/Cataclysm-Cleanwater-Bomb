@@ -94,9 +94,6 @@ void flush_client_craft_notices( inventory_activity_client_state &view )
             add_msg( m_info, notice.message );
         }
     }
-    if( !notices.empty() ) {
-        g->multiplayer_session().client_turn.client_msg_watermark = Messages::size();
-    }
 }
 
 void handle_finished_client_inventory_activity( inventory_activity_client_state &view )
@@ -117,16 +114,10 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         const bool zone_action_menu = view.zone_action_menu;
         const bool spellbook = view.spellbook_ready && !view.cancel_requested;
         const bool recast = view.spellbook_recast;
-        const auto *consume = dynamic_cast<const consume_activity_actor *>(
-                                  get_avatar().activity.actor.get() );
-        const auto *firstaid = dynamic_cast<const firstaid_activity_actor *>(
-                                   get_avatar().activity.actor.get() );
-        const bool reprompt = !view.cancel_requested &&
-                              ( ( consume && consume->is_client_view() && consume->should_reprompt() ) ||
-                                ( firstaid && firstaid->is_client_view() && firstaid->should_reprompt() ) );
-        const auto *build = dynamic_cast<const build_construction_activity_actor *>(
-                                get_avatar().activity.actor.get() );
-        const bool blueprint = build && build->is_client_view() && !get_avatar().backlog.empty() &&
+        const activity_actor *actor = get_avatar().activity ? get_avatar().activity.actor.get() : nullptr;
+        const bool reprompt = !view.cancel_requested && actor && actor->should_reprompt_client_view();
+        const bool blueprint = actor && actor->supports_blueprint_resume() &&
+                               !get_avatar().backlog.empty() &&
                                get_avatar().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION;
         const bool resume_blueprint = blueprint && !view.cancel_requested && !view.activity.empty();
         if( blueprint && !resume_blueprint ) {

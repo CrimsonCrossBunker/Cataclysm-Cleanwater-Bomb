@@ -177,7 +177,6 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
                              recipient.turn.remote_moves > 0;
         remote->set_moves( recipient.turn.remote_moves );
         const int original_z = remote->pos_abs().z();
-        const size_t messages = Messages::size();
         std::string result;
         try {
             const bool cancel = action == "inventory_activity_cancel" &&
@@ -216,7 +215,6 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
         recipient.observation.partner_activity = owns_inventory_activity( *remote ) ?
             remote->activity.id().str() : "";
-        flush_action_msgs( recipient, messages, remote->name );
         if( const auto server = get_active_server() ) {
             const int current_z = remote->pos_abs().z();
             if( current_z != original_z ) {
@@ -310,7 +308,6 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
     if( action == "pldrive" || action == "cruise" || action == "handbrake" ) {
         // Driving is an intent, not a character/vehicle upload. The grant above
         // and native control lookup select the operator and vehicle on the host.
-        const size_t messages = Messages::size();
         remote->set_moves( recipient.turn.remote_moves );
         try {
             if( recipient.firearm.weapon == 0 ) {
@@ -345,7 +342,6 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
         }
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
-        flush_action_msgs( recipient, messages, remote->name );
         if( const auto server = get_active_server() ) {
             std::string state = serialize_remote_player_state( recipient );
             if( !recipient.turn.client_acted_this_turn && !state.empty() && state.back() == '}' ) {
@@ -597,22 +593,6 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
     if( jo.has_int( "client_facing" ) ) {
         remote->facing = jo.get_int( "client_facing" ) == 0
                          ? FacingDirection::LEFT : FacingDirection::RIGHT;
-    }
-
-    // Client-side avatar messages forwarded for display on the host's log.
-    // The client has already substituted "You" with their character name, so
-    // we just need to add_msg each verbatim.  Lets the host see notifications
-    // like "Roy is now reading [Adventure Novel], 5 to stop early."
-    if( jo.has_array( "client_msgs" ) ) {
-        for( const JsonValue &mv : jo.get_array( "client_msgs" ) ) {
-            const std::string text = mv.get_string();
-            add_msg( m_info, text );
-        }
-        // Loop-break: messages forwarded FROM the client must not be picked
-        // up by the host's between-action forwarder (NPC-name substitution
-        // path in serialize_remote_player_state) and sent back as msgs.
-        // Otherwise we get an infinite ping-pong of the same notification.
-        recipient.turn.last_forwarded_msg_count = Messages::size();
     }
 
     if( action == "wait" ) {

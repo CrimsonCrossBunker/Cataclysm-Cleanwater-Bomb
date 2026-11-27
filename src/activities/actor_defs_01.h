@@ -47,6 +47,9 @@ class zone_activity_actor : public activity_actor
         void start( player_activity &act, Character &who ) override;
         void do_turn( player_activity &act, Character &you ) override;
         void finish( player_activity &, Character & ) override;
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
 
         // INIT: determine types of zones to use, coordinates of those zones
         virtual void stage_init( player_activity &act, Character &you ) = 0;
@@ -130,6 +133,9 @@ class multi_zone_activity_actor : public activity_actor
         void start( player_activity &, Character &who ) override;
         void do_turn( player_activity &act, Character &you ) override;
         void finish( player_activity &, Character & ) override {};
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
         // for allowing a return value from do_turn
         // @return whether this activity should continue to the next turn
         bool simulate_turn( player_activity &act, Character &you, bool check_only );

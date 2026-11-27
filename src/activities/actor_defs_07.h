@@ -48,6 +48,12 @@ class vehicle_activity_actor : public activity_actor
         bool can_continue_owned_work( const Character &who, map &here );
         // Used by other work orders to avoid claiming the same live part.
         std::optional<int> target_part_index( const vehicle &target ) const;
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<vehicle_activity_actor>( *this );
@@ -491,6 +497,9 @@ class fire_start_activity_actor : public activity_actor
         }
 
         void append_work_tiles( std::vector<tripoint_abs_ms> &tiles ) const;
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
         void start( player_activity &act, Character & ) override;
         void do_turn( player_activity &act, Character &who ) override;
         void finish( player_activity &act, Character &who ) override;

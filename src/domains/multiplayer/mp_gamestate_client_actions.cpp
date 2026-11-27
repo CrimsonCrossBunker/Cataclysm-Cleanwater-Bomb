@@ -72,8 +72,9 @@ using namespace ccb::internal::mp_split;
 item_location client_firearm_weapon()
 {
     avatar &who = get_avatar();
-    if( auto *aim = dynamic_cast<aim_activity_actor *>( who.activity.actor.get() ) ) {
-        return aim->get_weapon( who );
+    item_location weapon;
+    if( who.activity && who.activity.actor && who.activity.actor->resolve_aim_weapon( who, weapon ) ) {
+        return weapon;
     }
     return who.get_wielded_item();
 }
@@ -166,8 +167,10 @@ void client_finish_ready_firearm_activity()
         return;
     }
     const firearm_view_phase firearm_phase = client_firearm_phase();
-    if( auto *aim = dynamic_cast<aim_activity_actor *>( u.activity.actor.get() ) ) {
-        client_apply_firearm_preview( *aim );
+    firearm_view_state &view = mp_session().client_firearm;
+    if( view.bionic_preview && u.activity && u.activity.actor &&
+        u.activity.actor->apply_bionic_weapon_preview( view.bionic, *view.bionic_preview ) ) {
+        view.bionic_preview.reset();
     }
     const item_location weapon = client_firearm_weapon();
     if( weapon && is_sling_launcher( *weapon ) &&

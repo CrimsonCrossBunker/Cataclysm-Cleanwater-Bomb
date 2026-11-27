@@ -6,12 +6,14 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "activities/activity_host_context.h"
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "character_action_guard.h"
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
 #include "coordinates.h"
@@ -27,6 +29,7 @@
 #include "harvest.h"
 #include "iexamine.h"
 #include "item_category.h"
+#include "item_disposition.h"
 #include "item_factory.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -43,6 +46,7 @@
 #include "mp_actor_binding.h"
 #include "mp_gamestate.h"
 #include "mp_inventory_activity.h"
+#include "mp_item_source.h"
 #include "mtype.h"
 #include "omdata.h"
 #include "output.h"
@@ -453,5 +457,93 @@ std::unique_ptr<activity_actor> reload_activity_actor::deserialize( JsonValue &j
     }
 
     return actor.clone();
+}
+
+namespace
+{
+bool reload_actor_locations_accessible( Character &who, map &here,
+                                        const reload_activity_actor &actor )
+{
+    const auto reachable = [&]( const item_location & location ) {
+        return location &&
+               resolve_item_source( who, here, capture_item_source( who, location ) ) == location;
+    };
+    return reachable( actor.target() ) && ( !actor.needs_ammunition() ||
+                                            reachable( actor.ammunition() ) );
+}
+
+bool reload_actor_wield_allowed( const Character &who, const reload_activity_actor &actor,
+                                 const item &preview )
+{
+    if( !who.can_wield( preview ).success() ) {
+        return false;
+    }
+    const item_location weapon = who.get_wielded_item();
+    return !weapon || ( !weapon->has_flag( flag_NO_UNWIELD ) &&
+                        !( actor.target() && weapon->has_item( *actor.target() ) ) &&
+                        !( actor.ammunition() && weapon->has_item( *actor.ammunition() ) ) );
+}
+} // namespace
+
+void reload_activity_actor::handle_host_operation(
+    Character &who, map &here, const std::string &operation,
+    const JsonObject &request, activity_host_op_context &ctx )
+{
+    if( !server_owned || view_only ) {
+        activity_actor::handle_host_operation( who, here, operation, request, ctx );
+        return;
+    }
+    if( !reload_actor_locations_accessible( who, here, *this ) ) {
+        who.cancel_activity();
+        ctx.needs_placement = false;
+    } else if( who.get_moves() > 0 && operation == "step" ) {
+        const std::uint64_t identity = who.activity.identity_generation();
+        const bool ready = prepare_owned_turn( who );
+        if( ctx.lifetime && who.activity.identity_generation() == identity ) {
+            ctx.needs_placement = !ready;
+            if( ready ) {
+                who.activity.do_turn( who );
+            } else if( !preview_remaining() ) {
+                who.cancel_activity();
+                ctx.needs_placement = false;
+            }
+        }
+    } else if( who.get_moves() > 0 && operation == "place" && ctx.needs_placement ) {
+        const std::string placement = request.get_string( "placement" );
+        const std::uint64_t identity = who.activity.identity_generation();
+        const auto preview = preview_remaining();
+        bool ready = preview &&
+                     ( placement != "wield" || reload_actor_wield_allowed( who, *this, *preview ) );
+        if( ready && placement == "wield" && who.has_wield_conflicts( *preview ) ) {
+            const item_location weapon = who.get_wielded_item();
+            ready = who.can_wield( *preview ).success() && request.has_object( "disposition" );
+            if( ready ) {
+                const JsonObject selected = request.get_object( "disposition" );
+                const item_disposition choice{ selected.get_string( "action" ),
+                                               selected.get_int64( "container" ),
+                                               selected.get_int64( "pocket" ) };
+                ready = execute_item_disposition( who, weapon, choice );
+            }
+        }
+        if( ctx.lifetime && who.activity.identity_generation() == identity && ready &&
+            ( placement == "wield" || placement == "drop" ) &&
+            place_target( who, placement == "wield" ) ) {
+            ctx.needs_placement = false;
+        }
+    }
+}
+
+void reload_activity_actor::write_host_status(
+    Character &who, const player_activity &/*act*/,
+    bool /*active*/, bool needs_placement, JsonOut &out ) const
+{
+    if( !server_owned || view_only || !needs_placement ) {
+        return;
+    }
+    const auto preview = preview_remaining();
+    if( preview ) {
+        out.member( "preview", *preview );
+        out.member( "can_wield", reload_actor_wield_allowed( who, *this, *preview ) );
+    }
 }
 

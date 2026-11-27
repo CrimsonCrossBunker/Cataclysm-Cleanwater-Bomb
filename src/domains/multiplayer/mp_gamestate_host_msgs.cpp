@@ -50,7 +50,6 @@
 #include "mp_pickup.h"
 #include "mp_log.h"
 
-#include "message_routing.h"
 #include "mp_queue.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
@@ -59,227 +58,11 @@ namespace
 {
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
-static void mp_rewrite_first_to_third( std::string &s, const std::string &subject )
-{
-    if( subject.empty() ) {
-        return;
-    }
-    const std::string possessive = subject + "'s";
-
-    auto replace_all = []( std::string & dst, const std::string & from, const std::string & to ) {
-        if( from.empty() ) {
-            return;
-        }
-        size_t p = 0;
-        while( ( p = dst.find( from, p ) ) != std::string::npos ) {
-            dst.replace( p, from.size(), to );
-            p += to.size();
-        }
-    };
-
-    // Possessives first — "your" before "you" so a later " you " sub doesn't
-    // chew the start of "your".
-    replace_all( s, " your ", " " + possessive + " " );
-    replace_all( s, " Your ", " " + possessive + " " );
-    replace_all( s, " yours ", " " + possessive + " " );
-    replace_all( s, " yourself ", " themself " );
-    if( s.size() >= 5 && s.compare( 0, 5, "Your " ) == 0 ) {
-        s.replace( 0, 4, possessive );
-    }
-
-    // Mid-string "you" (lowercase, e.g., "the can hit you in the head") becomes
-    // the subject name.
-    replace_all( s, " you ", " " + subject + " " );
-
-    // Leading "You " — handled last so the verb conjugation pass below can
-    // assume the subject already sits at position 0.
-    if( s.size() >= 4 && s.compare( 0, 4, "You " ) == 0 ) {
-        s.replace( 0, 3, subject );
-        // Now conjugate the verb that follows (e.g., "drop" → "drops").
-        const size_t vs = subject.size() + 1; // skip "<name> "
-        size_t ve = s.find( ' ', vs );
-        if( ve == std::string::npos ) {
-            ve = s.size();
-        }
-        if( ve > vs + 1 ) {
-            const std::string v = s.substr( vs, ve - vs );
-            std::string fixed;
-            // Irregular verbs (second-person plural → third-person singular).
-            // Must run before the generic "add s" rule below, otherwise
-            // "have" → "haves", "do" → "dos", "are" → "ares".
-            static const std::vector<std::pair<std::string, std::string>> irregulars = {
-                { "have", "has" }, { "do", "does" }, { "are", "is" }, { "were", "was" },
-                { "go", "goes" }, { "say", "says" }, { "Have", "has" }, { "Do", "does" },
-                { "Are", "is" }, { "Were", "was" },
-            };
-            bool matched = false;
-            for( const auto &p : irregulars ) {
-                if( v == p.first ) {
-                    fixed = p.second;
-                    matched = true;
-                    break;
-                }
-            }
-            auto ends_with = [&]( const char *suf, size_t n ) {
-                return v.size() >= n && v.compare( v.size() - n, n, suf ) == 0;
-            };
-            if( !matched ) {
-                if( ends_with( "y", 1 ) && v.size() > 1 ) {
-                    // try → tries (but not "stay" → "stays" — vowel before 'y' keeps it)
-                    const char before_y = v[v.size() - 2];
-                    const bool vowel_before_y = before_y == 'a' || before_y == 'e' ||
-                                                before_y == 'i' || before_y == 'o' || before_y == 'u';
-                    fixed = vowel_before_y ? v + "s" : v.substr( 0, v.size() - 1 ) + "ies";
-                } else if( ends_with( "s", 1 ) || ends_with( "x", 1 ) || ends_with( "z", 1 ) ||
-                           ends_with( "ch", 2 ) || ends_with( "sh", 2 ) ) {
-                    fixed = v + "es";
-                } else {
-                    fixed = v + "s";
-                }
-            }
-            s.replace( vs, ve - vs, fixed );
-        }
-    }
-}
-
-static void fix_you_verb( std::string &s )
-{
-    for( size_t p = 0; ( p = s.find( "You's ", p ) ) != std::string::npos; ) {
-        s.replace( p, 6, "your " );
-    }
-
-    if( s.rfind( "You ", 0 ) != 0 ) {
-        return;
-    }
-
-    const size_t vs = 4;
-    size_t ve = s.find( ' ', vs );
-    if( ve == std::string::npos ) {
-        ve = s.size();
-    }
-    if( ve <= vs + 1 ) {
-        return;
-    }
-
-    const std::string v = s.substr( vs, ve - vs );
-    std::string fixed;
-
-    // Irregular verbs (third-person singular → second-person plural).  These
-    // must be handled before the generic "trim trailing s" rule, otherwise
-    // "has" → "ha", "does" → "doe", "is" → "i".
-    static const std::vector<std::pair<std::string, std::string>> irregulars = {
-        { "has", "have" }, { "does", "do" }, { "is", "are" }, { "was", "were" },
-        { "goes", "go" }, { "says", "say" }, { "Has", "have" }, { "Does", "do" },
-        { "Is", "are" }, { "Was", "were" },
-    };
-    bool matched = false;
-    for( const auto &p : irregulars ) {
-        if( v == p.first ) {
-            fixed = p.second;
-            matched = true;
-            break;
-        }
-    }
-    auto ends_with = [&]( const char *suffix, size_t n ) {
-        return v.size() >= n && v.compare( v.size() - n, n, suffix ) == 0;
-    };
-    if( !matched ) {
-        if( ends_with( "ies", 3 ) ) {
-            fixed = v.substr( 0, v.size() - 3 ) + "y";
-        } else if( ends_with( "sses", 4 ) || ends_with( "xes", 3 ) || ends_with( "zes", 3 ) ||
-                   ends_with( "ches", 4 ) || ends_with( "shes", 4 ) ) {
-            fixed = v.substr( 0, v.size() - 2 );
-        } else if( v.size() > 1 && v.back() == 's' ) {
-            fixed = v.substr( 0, v.size() - 1 );
-        } else {
-            return;
-        }
-    }
-
-    s.replace( vs, ve - vs, fixed );
-}
 } // namespace
 
 namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
-
-void flush_action_msgs( remote_player_session &recipient,  unsigned long long pre_msg,
-                        const std::string &npc_name )
-{
-    const unsigned long long cur = Messages::size();
-    if( cur <= pre_msg ) {
-        return;
-    }
-    const size_t count = static_cast<size_t>( cur - pre_msg );
-    recipient.turn.last_forwarded_msg_count = cur;  // advance watermark to avoid double-forward
-    const auto new_msgs = Messages::recent_messages_for_player( count, recipient.credentials.id );
-    for( const auto &[time_str, text] : new_msgs ) {
-        ( void )time_str;
-        // Partner swap/push/tap/join messages are host-POV (either the host's
-        // own actor line "You swap places with <proxy>", or the handler's
-        // observer line "<proxy> pushes you out of the way", or the join
-        // announcement).  Forwarding them through the proxy-name→"You"
-        // substitution below produces garbage ("You swap places with You",
-        // "You pushes you out of the way").  The client renders all of these
-        // locally — its own actor line for client-initiated actions, or a
-        // semantic flag (partner_swapped / partner_pushed) for host-initiated
-        // ones — so none of them may be forwarded here.
-        if( text.find( "places with" ) != std::string::npos ||   // "swap/swaps places with"
-            text.find( "pushes you out of the way" ) != std::string::npos ||
-            text.rfind( "You push ", 0 ) == 0 ||
-            text.find( "tries to push you" ) != std::string::npos ||
-            text.find( "moves out of the way" ) != std::string::npos ||
-            text.find( "has nowhere to go" ) != std::string::npos ||
-            text.find( "taps you on the shoulder" ) != std::string::npos ||
-            text.rfind( "You tap ", 0 ) == 0 ||
-            text.find( "has connected and joined" ) != std::string::npos ) {
-            continue;
-        }
-        // Substitute NPC name → "You" so client sees first-person messages.
-        // Do NOT filter "You ..." messages here — bash/smash/interact success
-        // messages are generated by map code without NPC name and must reach
-        // the client.  Between-action messages (in serialize_remote_player_state)
-        // are NPC-name-filtered separately.
-        std::string out = text;
-        if( !npc_name.empty() ) {
-            // Resolve <npcname> placeholder used by melee/combat message generators
-            // (e.g. player_hit_message stores "<npcname> hits X" not the real name).
-            // Expand it to the real name first so the name→"You" pass below catches it.
-            size_t q = 0;
-            while( ( q = out.find( "<npcname>", q ) ) != std::string::npos ) {
-                out.replace( q, 9, npc_name );
-                q += npc_name.size();
-            }
-            bool did_sub = false;
-            size_t p = 0;
-            while( ( p = out.find( npc_name, p ) ) != std::string::npos ) {
-                out.replace( p, npc_name.size(), "You" );
-                p += 3;
-                did_sub = true;
-            }
-            if( did_sub ) {
-                fix_you_verb( out );
-            }
-        }
-        mp_log( "[cdda-mp] flush_action_msgs queued: " + out );
-        recipient.turn.action_msgs_pending.push_back( out );
-    }
-}
-
-void mp_addressee_to_you( std::string &s, const std::string &own_name,
-                          const std::string &name )
-{
-    if( name.empty() || name == own_name ) {
-        return;
-    }
-    size_t p = 0;
-    while( ( p = s.find( name, p ) ) != std::string::npos ) {
-        const std::string repl = ( p == 0 ) ? "You" : "you";
-        s.replace( p, name.size(), repl );
-        p += repl.size();
-    }
-}
 
 void send_post_action_state( server &host, remote_player_session &recipient )
 {
@@ -370,30 +153,6 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-void host_capture_vehmove_msgs( unsigned long long pre_msg )
-{
-    if( !is_hosting() || mp_session().remote_players.empty() ) {
-        return;
-    }
-    const unsigned long long cur = Messages::size();
-    mp_log( "[veh-move] host_capture_vehmove_msgs: pre=" + std::to_string( pre_msg ) +
-            " cur=" + std::to_string( cur ) +
-            " delta=" + std::to_string( cur > pre_msg ? cur - pre_msg : 0 ) );
-    if( cur <= pre_msg ) {
-        return;
-    }
-    for( const auto &entry : mp_session().remote_players ) {
-        cata_mp::remote_player_session &recipient = *entry.second;
-        const npc *actor = mp_remote_actor( recipient );
-        if( actor && actor->controlling_vehicle ) {
-            for( const auto &message : Messages::recent_messages_for_player(
-                     static_cast<size_t>( cur - pre_msg ), recipient.credentials.id ) ) {
-                recipient.turn.action_msgs_pending.push_back( message.second );
-            }
-        }
-    }
-}
-
 void host_broadcast_vehicle_step()
 {
     if( !is_hosting() || mp_session().remote_players.empty() ) {
@@ -446,48 +205,6 @@ void host_broadcast_vehicle_step()
         recipient.replication.last_vehicle_step_payload = vehicles_json;
         srv->post_send( recipient.admission,
                         R"({"type":"vehicle_step","vehicles":)" + vehicles_json + "}\n" );
-    }
-}
-
-void host_capture_avatar_msgs( unsigned long long pre_msg )
-{
-    if( !is_hosting() || mp_session().remote_players.empty() ) {
-        return;
-    }
-    const unsigned long long cur = Messages::size();
-    if( cur <= pre_msg ) {
-        return;
-    }
-    const std::string host_name = get_avatar().name;
-    for( const auto &entry : mp_session().remote_players ) {
-        cata_mp::remote_player_session &recipient = *entry.second;
-        const auto new_msgs = Messages::recent_messages_for_player(
-                                  static_cast<size_t>( cur - pre_msg ), recipient.credentials.id );
-        for( const auto &[time_str, text] : new_msgs ) {
-            ( void )time_str;
-            // Only forward messages that look like avatar combat ("You " prefix).
-            // Inventory, UI, and ambient messages are excluded.
-            if( text.rfind( "You ", 0 ) != 0 ) {
-                continue;
-            }
-            // Swap/push are delivered to the client as semantic flags
-            // (partner_swapped / partner_pushed) and rendered there locally; never
-            // relay their rendered text (that path produced "you pushes you").
-            if( text.find( "swap places" ) != std::string::npos ||
-                text.rfind( "You push ", 0 ) == 0 ) {
-                continue;
-            }
-            std::string out = text;
-            // Convert first-person to third-person properly: subject substitution,
-            // verb conjugation ("drop" → "drops"), AND possessive substitution
-            // ("your X" → "<name>'s X").  Without the possessive pass the client
-            // sees "<host> drops your X" and reads "your" as referring to itself
-            // — wrong subject.
-            mp_rewrite_first_to_third( out, host_name );
-            std::string addressed = out;
-            mp_addressee_to_you( addressed, host_name, recipient.observation.partner_name_cached );
-            recipient.turn.host_action_msgs_pending.push_back( std::move( addressed ) );
-        }
     }
 }
 

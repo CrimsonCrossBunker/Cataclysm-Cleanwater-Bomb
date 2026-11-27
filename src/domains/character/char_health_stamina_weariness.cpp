@@ -1,5 +1,3 @@
-#define MP_ENABLED
-
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -84,9 +82,6 @@
 #include "weather_type.h"
 #include "weighted_list.h"
 #include "wound.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-#endif
 
 
 static const bionic_id bio_gills( "bio_gills" );
@@ -235,11 +230,7 @@ float Character::exertion_adjusted_move_multiplier( float level ) const
 
 int Character::get_stamina() const
 {
-#ifdef MP_ENABLED
-    if( is_npc() && !has_native_player_control() && !cata_mp::is_remote_player( getID() ) ) {
-#else
     if( is_npc() && !has_native_player_control() ) {
-#endif
         // No point in doing a bunch of checks on NPCs for now since they can't use stamina.
         return get_stamina_max();
     }
@@ -248,11 +239,7 @@ int Character::get_stamina() const
 
 int Character::get_stamina_max() const
 {
-#ifdef MP_ENABLED
-    if( is_npc() && !has_native_player_control() && !cata_mp::is_remote_player( getID() ) ) {
-#else
     if( is_npc() && !has_native_player_control() ) {
-#endif
         // No point in doing a bunch of checks on NPCs for now since they can't use stamina.
         return 10000;
     }
@@ -279,12 +266,7 @@ void Character::set_stamina( int new_stamina )
 void Character::mod_stamina( int mod )
 {
     // TODO: Make NPCs smart enough to use stamina
-#ifdef MP_ENABLED
-    if( ( is_npc() && !has_native_player_control() &&
-          !cata_mp::is_remote_player( getID() ) ) || has_trait( trait_DEBUG_STAMINA ) ) {
-#else
     if( ( is_npc() && !has_native_player_control() ) || has_trait( trait_DEBUG_STAMINA ) ) {
-#endif
         return;
     }
 

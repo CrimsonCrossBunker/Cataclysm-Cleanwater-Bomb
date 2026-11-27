@@ -334,7 +334,7 @@ TEST_CASE( "host_wait_activity_keeps_monsters_advancing",
     fixture.local.assign_activity( wait_activity_actor( 100_seconds ) );
     REQUIRE( cata_mp::host_is_in_wait_activity() );
     auto zombie = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
-                  tripoint_bub_ms( 65, 60, 0 ) );
+        tripoint_bub_ms( 65, 60, 0 ) );
     const efftype_id stunned( "stunned" );
     zombie->add_effect( stunned, 10_turns );
     REQUIRE( get_creature_tracker().add( zombie ) );
@@ -365,9 +365,10 @@ TEST_CASE( "remote_player_body_and_combat_effects_advance_without_npc_ai",
     actor.set_value( "mp_proxy", std::string( "1" ) );
     actor.set_value( "mp_player_id", owner.str() );
     peer.actor.bind_player( actor, owner, g->npc_lifetimes(), g->player_controls().claim( owner,
-                            actor ) );
+            actor ) );
     peer.connected = true;
-    REQUIRE( cata_mp::is_remote_player( actor.getID() ) );
+    REQUIRE( actor.is_player_controlled() );
+    REQUIRE( cata_mp::is_partner_npc( actor.getID() ) );
     const efftype_id blind( "blind" );
     actor.add_effect( blind, 500_turns );
     actor.set_moves( -37 );

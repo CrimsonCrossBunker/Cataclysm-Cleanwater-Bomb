@@ -623,23 +623,10 @@ bool client_apply_message( const std::string &msg )
             // fails (e.g. on stamina exhaustion), so no-op cancellation is redundant.
         }
 
-        // Display forwarded combat messages from the host (hits, misses, kills).
+        // Display structured and private feedback messages from the host.
         apply_craft_notifications( jo );
+        apply_observer_messages( jo );
         apply_player_feedback( jo );
-        if( jo.has_array( "msgs" ) ) {
-            for( const JsonValue &mv : jo.get_array( "msgs" ) ) {
-                const std::string txt = mv.get_string();
-                mp_log( "[cdda-mp] client recv msg: " + txt );
-                add_msg( m_neutral, txt );
-            }
-            // Loop-break: messages forwarded FROM the host must not be picked up
-            // by client_capture_avatar_msgs and forwarded back via client_msgs.
-            // Otherwise the host's "You X" → client adds → client captures and
-            // sends "Name X" back → host adds → host re-substitutes to "You X"
-            // → forwards back forever.  Advancing the watermark past these
-            // messages keeps them local-display-only.
-            mp_session().client_turn.client_msg_watermark = Messages::size();
-        }
 
         // Play sfx events forwarded from the host's turn.
         if( jo.has_array( "sfx" ) ) {

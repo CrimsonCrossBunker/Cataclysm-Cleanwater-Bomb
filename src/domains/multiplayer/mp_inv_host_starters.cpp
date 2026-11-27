@@ -30,11 +30,13 @@
 #include "domains/game/legacy_command_bridge.h"
 #include "domains/movement/movement_system.h"
 #include "mp_gamestate.h"
+#include "mp_player_feedback.h"
 #include "mp_world_session.h"
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_mutation_log.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -70,48 +72,6 @@ static const itype_id itype_guidebook( "guidebook" );
 namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
-
-reload_activity_actor *native_reload( Character &who )
-{
-    auto *actor = dynamic_cast<reload_activity_actor *>( who.activity.actor.get() );
-    return actor && actor->is_server_owned() && !actor->is_client_view() ? actor : nullptr;
-}
-
-unload_activity_actor *native_unload( Character &who )
-{
-    auto *actor = dynamic_cast<unload_activity_actor *>( who.activity.actor.get() );
-    return actor && actor->is_server_owned() && !actor->is_client_view() ? actor : nullptr;
-}
-
-insert_item_activity_actor *native_insert( Character &who )
-{
-    auto *actor = dynamic_cast<insert_item_activity_actor *>( who.activity.actor.get() );
-    return actor && actor->is_server_owned() && !actor->is_client_view() ? actor : nullptr;
-}
-
-consume_activity_actor *native_consume( Character &who )
-{
-    auto *actor = dynamic_cast<consume_activity_actor *>( who.activity.actor.get() );
-    return actor && actor->is_server_owned() && !actor->is_client_view() ? actor : nullptr;
-}
-
-firstaid_activity_actor *native_firstaid( Character &who )
-{
-    auto *actor = dynamic_cast<firstaid_activity_actor *>( who.activity.actor.get() );
-    return actor && actor->is_server_owned() && !actor->is_client_view() ? actor : nullptr;
-}
-
-craft_activity_actor *native_craft( Character &who )
-{
-    auto *actor = dynamic_cast<craft_activity_actor *>( who.activity.actor.get() );
-    return actor && actor->is_server_owned() && !actor->is_client_view() ? actor : nullptr;
-}
-
-build_construction_activity_actor *native_construction( Character &who )
-{
-    auto *actor = dynamic_cast<build_construction_activity_actor *>( who.activity.actor.get() );
-    return actor && actor->is_server_owned() && !actor->is_client_view() ? actor : nullptr;
-}
 
 bool start_construction( Character &who, map &here, const JsonObject &request,
                          const std::string &kind )
@@ -156,32 +116,15 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
     return true;
 }
 
-bool start_craft( Character &who, const JsonObject &request, bool repeat )
+bool start_craft( Character &who, const JsonObject &request )
 {
-    if( who.is_dead_state() || who.get_moves() <= 0 ) {
+    if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {
         return false;
     }
     const JsonObject selection = request.get_object( "selection" );
-    if( repeat ) {
-        const auto *previous = native_craft( who );
-        if( !previous || previous->waiting_for() != "repeat" ||
-            selection.get_string( "recipe" ) != previous->repeat_recipe().str() ||
-            selection.get_int( "batch" ) != previous->repeat_batch() || !selection.get_bool( "long" ) ) {
-            return false;
-        }
-    } else if( who.activity ) {
-        return false;
-    }
     auto command = craft_command::from_selection( who, selection );
     if( !command || !command->is_owned_start() ) {
         return false;
-    }
-    const safe_reference<Creature> lifetime = who.get_safe_reference();
-    if( repeat ) {
-        who.cancel_activity();
-        if( !lifetime || who.activity ) {
-            return false;
-        }
     }
     *who.last_craft = std::move( *command );
     who.last_craft->execute_prepared();
@@ -358,7 +301,8 @@ bool start_consume( Character &who, map &here, const JsonObject &request )
     return owns_inventory_activity( who );
 }
 
-void start_movement( Character &who, map &here, const JsonObject &request, bool vertical )
+void start_movement( Character &who, map &here, const JsonObject &request, bool vertical,
+                     std::vector<tripoint_abs_ms> *changed_tiles )
 {
     if( who.activity || who.get_moves() <= 0 ) {
         return;
@@ -407,14 +351,30 @@ void start_movement( Character &who, map &here, const JsonObject &request, bool 
             who.activity.set_execution( previous );
         }
     } );
+    ccb::sim::WorldMutationLog action_log;
     if( vertical ) {
-        execute_vertical_move( who, here, vertical_choice );
+        if( execute_vertical_move( who, here, vertical_choice ) ) {
+            action_log.tile_changed( { origin.x(), origin.y(), origin.z() } );
+            if( lifetime ) {
+                const tripoint_abs_ms after = who.pos_abs();
+                action_log.tile_changed( { after.x(), after.y(), after.z() } );
+            }
+        }
     } else {
         const ccb::protocol::WalkMoveCmd cmd =
             ccb::domains::game::to_walk_move_cmd( choices, direction.x(), direction.y(), direction.z() );
         ccb::protocol::WorldCommand world_cmd;
+        world_cmd.actor = ccb::protocol::ActorRef::from_character( who.getID().get_value() );
+        world_cmd.authority = ccb::protocol::command_authority::player;
         world_cmd.payload = cmd;
-        ccb::domains::movement::default_movement_system().execute( world_cmd, who, here );
+        ccb::domains::movement::default_movement_system().execute( world_cmd, who, here,
+                &action_log );
+    }
+    publish_mutation_log( action_log );
+    if( changed_tiles != nullptr ) {
+        for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
+            changed_tiles->emplace_back( coord.x, coord.y, coord.z );
+        }
     }
 }
 } // namespace ccb::internal::mp_split
@@ -463,24 +423,14 @@ void apply_craft_notifications( const JsonObject &state )
 
 bool owns_inventory_activity( const Character &who )
 {
-    if( who.activity && who.activity.execution() == activity_execution::authoritative ) {
+    if( !who.activity ) {
+        return false;
+    }
+    if( who.activity.execution() == activity_execution::authoritative ) {
         return true;
     }
-    const auto *build = dynamic_cast<const build_construction_activity_actor *>
-                        ( who.activity.actor.get() );
-    const auto *craft = dynamic_cast<const craft_activity_actor *>( who.activity.actor.get() );
-    const auto *actor = dynamic_cast<const reload_activity_actor *>( who.activity.actor.get() );
-    const auto *unload = dynamic_cast<const unload_activity_actor *>( who.activity.actor.get() );
-    const auto *insert = dynamic_cast<const insert_item_activity_actor *>( who.activity.actor.get() );
-    const auto *consume = dynamic_cast<const consume_activity_actor *>( who.activity.actor.get() );
-    const auto *firstaid = dynamic_cast<const firstaid_activity_actor *>( who.activity.actor.get() );
-    return ( build && build->is_server_owned() && !build->is_client_view() ) ||
-           ( craft && craft->is_server_owned() && !craft->is_client_view() ) ||
-           ( firstaid && firstaid->is_server_owned() && !firstaid->is_client_view() ) ||
-           ( actor && actor->is_server_owned() && !actor->is_client_view() ) ||
-           ( unload && unload->is_server_owned() && !unload->is_client_view() ) ||
-           ( insert && insert->is_server_owned() && !insert->is_client_view() ) ||
-           ( consume && consume->is_server_owned() && !consume->is_client_view() );
+    return who.activity.actor && who.activity.actor->is_server_owned() &&
+           !who.activity.actor->is_client_view();
 }
 
 bool inventory_activity_view( const player_activity &activity )
@@ -488,17 +438,7 @@ bool inventory_activity_view( const player_activity &activity )
     if( activity.execution() == activity_execution::presentation ) {
         return true;
     }
-    const auto *build = dynamic_cast<const build_construction_activity_actor *>( activity.actor.get() );
-    const auto *craft = dynamic_cast<const craft_activity_actor *>( activity.actor.get() );
-    const auto *actor = dynamic_cast<const reload_activity_actor *>( activity.actor.get() );
-    const auto *unload = dynamic_cast<const unload_activity_actor *>( activity.actor.get() );
-    const auto *insert = dynamic_cast<const insert_item_activity_actor *>( activity.actor.get() );
-    const auto *consume = dynamic_cast<const consume_activity_actor *>( activity.actor.get() );
-    const auto *firstaid = dynamic_cast<const firstaid_activity_actor *>( activity.actor.get() );
-    return ( build && build->is_client_view() ) || ( craft && craft->is_client_view() ) ||
-           ( firstaid && firstaid->is_client_view() ) || ( actor && actor->is_client_view() ) ||
-           ( unload && unload->is_client_view() ) ||
-           ( insert && insert->is_client_view() ) || ( consume && consume->is_client_view() );
+    return activity.actor && activity.actor->is_client_view();
 }
 } // namespace cata_mp
 

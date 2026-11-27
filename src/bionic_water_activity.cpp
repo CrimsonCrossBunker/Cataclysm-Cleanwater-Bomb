@@ -4,6 +4,8 @@
 #include <utility>
 #include <vector>
 
+#include "activities/activity_host_context.h"
+
 #include "bionics.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -26,7 +28,7 @@ namespace
 int remaining_water( const item &corpse )
 {
     return std::max( 0, static_cast<int>( corpse.get_var( "remaining_water",
-                                          corpse.volume() / 500_ml ) ) );
+            corpse.volume() / 500_ml ) ) );
 }
 
 item water_from_corpse( const item &corpse )
@@ -265,4 +267,26 @@ std::unique_ptr<activity_actor> bionic_water_activity_actor::deserialize( JsonVa
     data.read( "bionic_uid", uid, true );
     data.read( "refundable_power", refund, true );
     return std::make_unique<bionic_water_activity_actor>( std::move( source ), uid, refund );
+}
+
+void bionic_water_activity_actor::handle_host_operation(
+    Character &who, map &/*here*/, const std::string &operation,
+    const JsonObject &request, activity_host_op_context &ctx )
+{
+    if( prepare( who ) && operation == "choose" && who.get_moves() > 0 ) {
+        unload_liquid_choice choice;
+        request.read( "liquid", choice, true );
+        ctx.refresh_observers = true;
+        apply_choice( who, choice, request.get_bool( "allow_consequences", false ) );
+    }
+}
+
+void bionic_water_activity_actor::write_host_status(
+    Character &who, const player_activity &/*act*/,
+    bool /*active*/, bool /*needs_placement*/, JsonOut &out ) const
+{
+    if( const auto liquid = preview( who ) ) {
+        out.member( "liquid_source_uid", source_uid() );
+        out.member( "liquid_preview", *liquid );
+    }
 }

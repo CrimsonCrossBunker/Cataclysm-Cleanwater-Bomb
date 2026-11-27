@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "activities/activity_host_context.h"
 #include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_scope_helpers.h"
@@ -182,10 +183,10 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
     const bool controlling = controller.active && resolve_remote_vehicle( who, here );
     const int choice = ccb::legacy_frontends::menus::choose_gameplay_label(
                            "remote_vehicle_activity::action",
-                           _( "What to do with the remote vehicle control:" ), {
-                               controlling ? _( "Stop controlling the vehicle." ) : _( "Take control of a vehicle." ),
-                               _( "Execute one vehicle action" )
-                           } );
+    _( "What to do with the remote vehicle control:" ), {
+        controlling ? _( "Stop controlling the vehicle." ) : _( "Take control of a vehicle." ),
+        _( "Execute one vehicle action" )
+    } );
     if( choice < 0 || choice > 1 ) {
         return false;
     }
@@ -248,7 +249,7 @@ remote_vehicle_activity_actor remote_vehicle_activity_actor::use_bionic(
     result.bionic_controller.emplace( itype_id( "remotevehcontrol" ), calendar::turn_zero );
     result.bionic_controller->set_flag( flag_USES_BIONIC_POWER );
     result.bionic_controller->charges = static_cast<int>( std::clamp<int64_t>(
-                                            units::to_kilojoule( who.get_power_level() ), 0, INT_MAX ) );
+            units::to_kilojoule( who.get_power_level() ), 0, INT_MAX ) );
     return result;
 }
 
@@ -301,7 +302,7 @@ void remote_vehicle_activity_actor::start( player_activity &act, Character &who 
     // must survive that callback without borrowing storage from this actor.
     std::optional<item> facade = bionic_controller;
     const security_scan scanned = scan_security( who, facade ? *facade : *source( who ),
-                                  *target( who ) );
+        *target( who ) );
     if( !lifetime || who.activity.identity_generation() != generation ) {
         return;
     }
@@ -351,7 +352,7 @@ item_location remote_vehicle_activity_actor::source( Character &who ) const
             return item_location();
         }
         bionic_controller->charges = static_cast<int>( std::min<int64_t>( bionic_controller->charges,
-                                     std::clamp<int64_t>( units::to_kilojoule( who.get_power_level() ), 0, INT_MAX ) ) );
+            std::clamp<int64_t>( units::to_kilojoule( who.get_power_level() ), 0, INT_MAX ) ) );
         return item_location( who, &*bionic_controller );
     }
     return resolve_item_source( who, get_map(), controller );
@@ -617,8 +618,8 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
         bool granted = scanned.authorized;
         if( scanned.roll ) {
             const bool consent = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
-                                 who, "remote_vehicle_activity::security_async",
-                                 _( "Try to hack this car's security system?" ) );
+                                     who, "remote_vehicle_activity::security_async",
+                                     _( "Try to hack this car's security system?" ) );
             if( !lifetime ) {
                 return 0;
             }
@@ -651,8 +652,8 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
         return std::nullopt;
     }
     who.assign_activity( remote_vehicle_activity_actor( capture_item_source( who,
-                         item_location( who, &controller ) ),
-                         *choices.remote_vehicle_uid, choices.remote_vehicle_action == "action" ) );
+            item_location( who, &controller ) ),
+            *choices.remote_vehicle_uid, choices.remote_vehicle_action == "action" ) );
     return 0;
 }
 
@@ -698,4 +699,33 @@ bool begin_bionic_remote_vehicle_access( Character &who, unsigned int uid,
     settle_bionic_controller( who, uid, false, false );
     who.assign_activity( actor );
     return true;
+}
+
+void remote_vehicle_activity_actor::handle_host_operation(
+    Character &who, map &/*here*/, const std::string &operation,
+    const JsonObject &request, activity_host_op_context &/*ctx*/ )
+{
+    if( operation == "choose" && who.get_moves() > 0 && request.has_bool( "remote_security" ) ) {
+        answer_security( who, request.get_bool( "remote_security" ) );
+    } else if( operation == "choose" && who.get_moves() > 0 &&
+               request.has_object( "vehicle_control" ) ) {
+        vehicle_control_selection selection;
+        request.read( "vehicle_control", selection, true );
+        apply_action( who, selection );
+    }
+}
+
+void remote_vehicle_activity_actor::write_host_status(
+    Character &who, const player_activity &/*act*/,
+    bool /*active*/, bool /*needs_placement*/, JsonOut &out ) const
+{
+    out.member( "remote_security_prompt", waiting_for_security() );
+    out.member( "remote_vehicle_target", waiting_for_action() ? target_id() : 0 );
+    if( uses_bionic() ) {
+        if( const item_location src = source( who ) ) {
+            out.member( "remote_controller_preview", *src );
+        }
+    } else {
+        out.member( "remote_controller", capture_item_source( who, source( who ) ) );
+    }
 }

@@ -179,7 +179,7 @@ struct host_turn_state {
     std::optional<std::uint64_t> last_kill_statistics_revision;
     std::vector<MPSfxEvent> host_sfx_queue{};
     // Server: cumulative AP for the remote player (replaces the NPC's own moves which
-    // are skipped by monmove since is_remote_player() returns true).
+    // are skipped by monmove since the proxy is player-controlled).
     int remote_moves = 0;
     // Server: true if grant_client_turn() issued a real grant this turn (the client's
     // carried move budget was positive).  False on a "deficit turn" — the client is
@@ -196,18 +196,6 @@ struct host_turn_state {
     std::string swap_from;
     bool pending_partner_push = false;
     std::string push_from;
-    // Server: monotonic message-append watermark at last forward — used to forward
-    // only NEW messages.  Uses Messages::size() (never decremented) rather
-    // than size(), which is capped at MESSAGE_LIMIT and stalls once the log fills.
-    unsigned long long last_forwarded_msg_count = 0;
-    // Server: messages captured during a remote player action that are forwarded
-    // verbatim (after NPC→"You" substitution) regardless of NPC name filter.
-    // Cleared by serialize_remote_player_state() when it consumes them.
-    std::vector<std::string> action_msgs_pending{};
-    // Server: messages from the avatar's own actions, forwarded to the client with
-    // "You" → host character name so the client sees attributed host hits.
-    // Populated by host_capture_avatar_msgs(); cleared by serialize_remote_player_state().
-    std::vector<std::string> host_action_msgs_pending{};
     // Server: monotonically increasing sequence number, incremented each grant_client_turn().
     // Included in every state packet so the client can distinguish a fresh grant from a
     // TCP-buffered duplicate of a previous grant.
@@ -262,14 +250,6 @@ struct client_turn_state {
     // can finish (set_to_null) mid-turn, leaving av.activity null when the wait
     // dispatch runs — which would mask the activity from the host's HUD.
     std::string client_turn_activity{};
-    // Client → host message forwarding.  When the client's avatar generates a
-    // notable "You ..." message (e.g. "Now reading X", "You start crafting Y"),
-    // we capture it here and tack it onto the next outgoing action so the host
-    // sees a name-substituted version ("Roy now reads X") in their own log.
-    // Monotonic append watermark (Messages::size()), not size() — see
-    // g_last_forwarded_msg_count note.
-    unsigned long long client_msg_watermark = 0;
-    std::vector<std::string> client_msgs_pending{};
 };
 
 struct peer_observation {

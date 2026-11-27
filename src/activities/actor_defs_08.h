@@ -116,6 +116,12 @@ class chop_tree_activity_actor : public activity_actor
             return waiting_for_direction;
         }
         bool apply_direction( Character &who, const tripoint_rel_ms &choice );
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
+        void write_host_status(
+            Character &who, const player_activity &act,
+            bool active, bool needs_placement, JsonOut &out ) const override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<chop_tree_activity_actor>( *this );
@@ -334,15 +340,24 @@ class firstaid_activity_actor : public activity_actor
         void set_owned_target( const item_source &source, const itype_id &type,
                                const bodypart_str_id &part, bool allow_theft );
         bool prepare_owned_turn( Character &who );
-        bool is_server_owned() const {
+        bool is_server_owned() const override {
             return server_owned;
         }
-        bool is_client_view() const {
+        bool is_client_view() const override {
             return view_only;
+        }
+        bool should_reprompt_client_view() const override {
+            return view_only && reprompt;
         }
         bool should_reprompt() const {
             return reprompt;
         }
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
         character_id patient_id() const {
             return patientID;
         }
@@ -415,6 +430,9 @@ class mend_item_activity_actor : public activity_actor
         const item_repair::mending_selection *owned_selection() const {
             return owned_mend ? &*owned_mend : nullptr;
         }
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
 
         const activity_id &get_type() const override {
             static const activity_id ACT_MEND_ITEM( "ACT_MEND_ITEM" );

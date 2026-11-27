@@ -129,14 +129,9 @@ int mp_compute_activity_pct( const player_activity &act )
     // Construction: progress lives in the partial_con counter at the build tile
     // (same 10,000,000 = 100% scale as crafting), held in the build actor, not in
     // moves_total — which the actor pins to 1, so the moves_total branch reads 0%.
-    static const activity_id ACT_BUILD_ID( "ACT_BUILD" );
-    if( act.id() == ACT_BUILD_ID && act.actor ) {
-        if( const auto *builder = dynamic_cast<const build_construction_activity_actor *>
-                                  ( act.actor.get() ) ) {
-            map &here = get_map();
-            if( const partial_con *site = here.partial_con_at( here.get_bub( builder->location() ) ) ) {
-                return std::clamp( site->counter / 100000, 0, 100 );
-            }
+    if( act.actor ) {
+        if( const std::optional<int> counter = act.actor->explicit_progress_counter( get_map() ) ) {
+            return std::clamp( *counter / 100000, 0, 100 );
         }
     }
     return 0;
@@ -192,27 +187,6 @@ std::string client_partner_action( const std::string &action, character_id targe
     out.member( "target_player", partner_identity( target ).str() );
     out.end_object();
     return client_enrich_action( encoded.str() );
-}
-
-bool is_remote_player( character_id id )
-{
-    if( is_client_mode() ) {
-        if( id == mp_session().client_host_actor.id() &&
-            mp_session().client_host_actor.owns_instance( g->critter_by_id<npc>( id ), g->npc_lifetimes() ) ) {
-            return true;
-        }
-        for( const auto &entry : mp_session().client_player_views ) {
-            const actor_binding &binding = entry.second->actor;
-            if( binding.id() == id &&
-                binding.owns_instance( g->critter_by_id<npc>( id ), g->npc_lifetimes() ) ) {
-                return true;
-            }
-        }
-        return false;
-    }
-    const auto *recipient = mp_session().find_remote( id );
-    return recipient &&
-           recipient->actor.owns_instance( g->critter_by_id<npc>( id ), g->npc_lifetimes() );
 }
 bool is_host_waiting_for_client()
 {
@@ -406,13 +380,30 @@ npc *get_partner_npc( character_id target )
 }
 bool is_partner_npc( character_id id )
 {
-    // Host side: the client's proxy is remote_player_npc_id.
-    if( is_remote_player( id ) ) {
-        return true;
+    if( !id.is_valid() ) {
+        return false;
     }
-    return is_client_mode() && id == mp_session().client_host_actor.id() &&
-           mp_session().client_host_actor.owns_instance( g->critter_by_id<npc>( id ),
-                   g->npc_lifetimes() );
+    const npc *actor = g->critter_by_id<npc>( id );
+    if( !actor ) {
+        return false;
+    }
+    if( is_client_mode() ) {
+        if( id == mp_session().client_host_actor.id() &&
+            mp_session().client_host_actor.owns_instance( actor, g->npc_lifetimes() ) ) {
+            return true;
+        }
+        for( const auto &entry : mp_session().client_player_views ) {
+            const actor_binding &binding = entry.second->actor;
+            if( binding.id() == id &&
+                binding.owns_instance( actor, g->npc_lifetimes() ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+    const auto *recipient = mp_session().find_remote( id );
+    return recipient && actor->is_player_controlled() &&
+           recipient->actor.owns_instance( actor, g->npc_lifetimes() );
 }
 
 bool is_client_host_at( const tripoint_abs_ms &abs )

@@ -1,3 +1,4 @@
+#include "activities/activity_host_context.h"
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
 
@@ -497,5 +498,62 @@ std::unordered_set<tripoint_abs_ms> multi_mine_activity_actor::multi_activity_lo
 {
     const zone_query_context query = query_for( you );
     return multi_activity_actor::no_same_tile_locations( you, get_type(), &query );
+}
+
+std::optional<int> build_construction_activity_actor::explicit_progress_counter(
+    const map &here ) const
+{
+    if( view_only ) {
+        return std::nullopt;
+    }
+    if( const partial_con *site =
+            const_cast<map &>( here ).partial_con_at( here.get_bub( construction_location ) ) ) {
+        return site->counter;
+    }
+    return std::nullopt;
+}
+
+void build_construction_activity_actor::apply_client_view_progress( const JsonObject &response )
+{
+    set_view_progress( response.get_string( "construction_progress", "" ) );
+}
+
+void build_construction_activity_actor::collect_host_replication_hints(
+    const Character &/*who*/, const map &/*here*/, activity_host_tracking &tracking ) const
+{
+    if( server_owned && !view_only ) {
+        tracking.tracks_body = true;
+        tracking.tracks_needs = true;
+    }
+}
+
+void build_construction_activity_actor::handle_host_operation(
+    Character &who, map &here, const std::string &operation,
+    const JsonObject &request, activity_host_op_context &ctx )
+{
+    if( !server_owned || view_only ) {
+        activity_actor::handle_host_operation( who, here, operation, request, ctx );
+        return;
+    }
+    if( !prepare_owned_turn( who ) ) {
+        who.cancel_activity();
+    } else if( operation == "choose" ) {
+        apply_owned_choice( who, request );
+    } else if( operation == "step" && who.get_moves() > 0 && waiting_for().empty() ) {
+        who.activity.do_turn( who );
+    }
+}
+
+void build_construction_activity_actor::write_host_status(
+    Character &/*who*/, const player_activity &act,
+    bool /*active*/, bool /*needs_placement*/, JsonOut &out ) const
+{
+    if( !server_owned || view_only ) {
+        return;
+    }
+    out.member( "construction_progress", get_progress_message( act ) );
+    out.member( "construction_decision", waiting_for() );
+    out.member( "construction_prompt", choice_prompt() );
+    out.member( "construction_text", choice_is_text() );
 }
 

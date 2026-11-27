@@ -65,78 +65,6 @@ namespace
 {
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
-static void add_third_person_s( std::string &s )
-{
-    size_t end = s.find( ' ' );
-    if( end == std::string::npos ) {
-        end = s.size();
-    }
-    if( end == 0 || end > 40 ) {
-        return;
-    }
-    const char last = s[end - 1];
-    if( last == 's' ) {
-        return;  // already conjugated
-    }
-    if( last == 'x' || last == 'z' ) {
-        s.insert( end, "es" );
-        return;
-    }
-    if( end >= 2 ) {
-        const std::string two = s.substr( end - 2, 2 );
-        if( two == "ch" || two == "sh" ) {
-            s.insert( end, "es" );
-            return;
-        }
-    }
-    s.insert( end, "s" );
-}
-
-// Snapshot any new "You ..." messages the client's avatar produced since the
-// last send.  Substitute "You" with the client's character name so the host
-// reads them in third person ("Roy finishes waiting", "Roy is now reading X").
-// Drains into the enriched action payload below.
-static void client_capture_avatar_msgs()
-{
-    const unsigned long long cur = Messages::size();
-    if( cur <= mp_session().client_turn.client_msg_watermark ) {
-        mp_session().client_turn.client_msg_watermark = cur;
-        return;
-    }
-    const auto new_msgs = Messages::recent_messages( static_cast<size_t>( cur -
-        mp_session().client_turn.client_msg_watermark ) );
-    mp_session().client_turn.client_msg_watermark = cur;
-    const std::string client_name = get_avatar().name;
-    for( const auto &[time_str, text] : new_msgs ) {
-        ( void )time_str;
-        if( text.rfind( "You ", 0 ) != 0 && text.rfind( "Now ", 0 ) != 0 ) {
-            continue;  // skip ambient/UI/inventory chatter
-        }
-        // Swap and push are already shown on the host by their dedicated
-        // handlers ("<client> swaps places with you" / "pushes you out of the
-        // way"); relaying the client's own "You swap/push <host>" too would
-        // duplicate them on the host.
-        if( text.find( "swap places" ) != std::string::npos ||
-            text.find( "You push " ) != std::string::npos ) {
-            continue;
-        }
-        std::string out = text;
-        if( out.rfind( "You ", 0 ) == 0 ) {
-            // "You finish waiting" → "finish waiting" → "finishes waiting" → "Roy finishes waiting"
-            std::string rest = out.substr( 4 );
-            add_third_person_s( rest );
-            out = client_name;
-            out += ' ';
-            out += rest;
-        } else {
-            // "Now reading X" → "Roy is now reading X"
-            out.insert( 0, client_name + " is " );
-        }
-        mp_addressee_to_you( out, client_name,
-                             mp_session().host_observation.partner_name_cached );
-        mp_session().client_turn.client_msgs_pending.push_back( out );
-    }
-}
 } // namespace
 
 namespace ccb::internal::mp_split
@@ -533,7 +461,6 @@ void client_process_incoming()
 std::string client_enrich_action( const std::string &json )
 {
     const avatar &av = get_avatar();
-    client_capture_avatar_msgs();
 
     std::string enriched = json;
     if( !enriched.empty() && enriched.back() == '}' ) {
@@ -579,20 +506,6 @@ std::string client_enrich_action( const std::string &json )
             mp_session().client_turn.pending_ping_stamp = stamp;
             enriched += ",\"client_ping\":" + std::to_string( stamp );
             enriched += ",\"client_rtt\":" + std::to_string( mp_session().host_observation.partner_ping_ms );
-        }
-        if( !mp_session().client_turn.client_msgs_pending.empty() ) {
-            std::string msgs = "[";
-            bool first_m = true;
-            for( const std::string &m : mp_session().client_turn.client_msgs_pending ) {
-                if( !first_m ) {
-                    msgs += ',';
-                }
-                first_m = false;
-                msgs += "\"" + json_escape_str( m ) + "\"";
-            }
-            msgs += "]";
-            enriched += ",\"client_msgs\":" + msgs;
-            mp_session().client_turn.client_msgs_pending.clear();
         }
         enriched += '}';
     }

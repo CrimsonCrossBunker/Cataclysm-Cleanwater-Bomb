@@ -527,12 +527,21 @@ class consume_activity_actor : public activity_actor
         bool should_reprompt() const {
             return reprompt_consume_menu;
         }
-        bool is_server_owned() const {
+        bool is_server_owned() const override {
             return server_owned;
         }
-        bool is_client_view() const {
+        bool is_client_view() const override {
             return view_only;
         }
+        bool should_reprompt_client_view() const override {
+            return view_only && reprompt_consume_menu;
+        }
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
         bool consumes_vehicle_water() const;
         std::optional<tripoint_abs_ms> ground_source() const;
         bool prepare_owned_turn( Character &who );

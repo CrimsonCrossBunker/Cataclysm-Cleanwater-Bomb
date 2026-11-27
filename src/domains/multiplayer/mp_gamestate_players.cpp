@@ -498,8 +498,6 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     }
     recipient.turn.remote_moves = rn ? rn->get_speed() : 100;  // grant first turn immediately
     recipient.turn.client_acted_this_turn = false;
-    recipient.turn.last_forwarded_msg_count =
-        Messages::size();  // don't forward pre-connect history
     mp_save_npc_ids();  // persist ID so next session can clean it up
 
     add_msg( m_good, _( "%s has connected and joined the game." ), remote->name );

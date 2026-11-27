@@ -55,9 +55,11 @@
 #include "mp_equipment.h"
 #include "mp_firearm.h"
 #include "mp_melee.h"
+#include "mp_player_feedback.h"
 #include "mp_throw.h"
 #include "mp_pickup.h"
 #include "mp_log.h"
+#include "sim/world/world_mutation_log.h"
 #include "type_id.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
@@ -80,7 +82,6 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             ( jo.has_member( "request" ) ? jo.get_int64( "request" ) : 0 ) > aim.last_request ) {
             recipient.firearm.last_request = jo.get_int64( "request" );
             remote->set_moves( recipient.turn.remote_moves );
-            const size_t messages = Messages::size();
             finish_firearm_activity( *remote, recipient.firearm, true,
                                      jo.get_bool( "unload_ras", false ) );
             remote = mp_remote_actor( recipient );
@@ -90,7 +91,6 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             recipient.turn.remote_moves = remote->get_moves();
             recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
             recipient.observation.partner_activity.clear();
-            flush_action_msgs( recipient, messages, remote->name );
         }
         const std::string result = make_combat_result( *remote, recipient.pickup );
         if( const auto server = get_active_server() ) {
@@ -155,7 +155,6 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
     }
     if( action == "equipment" ) {
         remote->set_moves( recipient.turn.remote_moves );
-        const size_t messages = Messages::size();
         try {
             equipment_intent intent;
             jo.read( "equipment", intent, true );
@@ -172,7 +171,6 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
         }
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
-        flush_action_msgs( recipient, messages, remote->name );
         const std::string result = make_combat_result( *remote, recipient.pickup );
         if( const auto server = get_active_server() ) {
             server->post_send( recipient.admission, result + "\n" );
@@ -187,8 +185,8 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
     }
     if( action == "throw" ) {
         remote->set_moves( recipient.turn.remote_moves );
-        const size_t messages = Messages::size();
         const auto paid_peek = std::exchange( recipient.inventory_activity.peek, std::nullopt );
+        ccb::sim::WorldMutationLog action_log;
         try {
             throw_intent intent;
             const std::string method = jo.get_string( "method", "hand" );
@@ -223,7 +221,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
                     };
                     if( ccb::domains::combat::default_combat_system().execute(
                             throw_cmd, *remote, get_map(),
-                            paid_peek ? &*paid_peek : nullptr ).status ==
+                            paid_peek ? &*paid_peek : nullptr, &action_log ).status ==
                         ccb::protocol::CommandStatus::applied &&
                         intent.method == throw_method::sling ) {
                         const int64_t cursor = recipient.firearm.last_request;
@@ -235,18 +233,23 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
         } catch( const JsonError &error ) {
             mp_log( std::string( "[ccb-mp] rejected throw intent: " ) + error.what() );
         }
+        publish_mutation_log( action_log );
+        std::vector<tripoint_abs_ms> dirty_tiles;
+        dirty_tiles.reserve( action_log.dirty_tiles().size() );
+        for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
+            dirty_tiles.emplace_back( coord.x, coord.y, coord.z );
+        }
         remote = mp_remote_actor( recipient );
         if( !remote ) {
             return true;
         }
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
-        flush_action_msgs( recipient, messages, remote->name );
         const std::string result = make_combat_result( *remote, recipient.pickup );
         g->cleanup_dead();
         if( const auto server = get_active_server() ) {
             server->post_send( recipient.admission, result + "\n" );
-            std::string state = serialize_remote_player_state( recipient );
+            std::string state = serialize_remote_player_state( recipient, dirty_tiles );
             if( !recipient.turn.client_acted_this_turn && !state.empty() && state.back() == '}' ) {
                 state.insert( state.size() - 1, ",\"free\":true" );
             }
@@ -258,9 +261,9 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
     if( action == "firearm" ) {
         const int budget = recipient.turn.remote_moves;
         remote->set_moves( budget );
-        const size_t messages = Messages::size();
         firearm_intent intent;
         firearm_outcome outcome = firearm_outcome::rejected;
+        ccb::sim::WorldMutationLog action_log;
         try {
             intent.action = jo.get_string( "operation" );
             intent.weapon = jo.get_int64( "weapon" );
@@ -273,10 +276,16 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             jo.read( "target", intent.target, true );
             if( intent.request > 0 && pickup_inventory_revision_matches( jo, recipient.pickup ) ) {
                 outcome = ccb::domains::combat::default_combat_system().execute_firearm(
-                              *remote, get_map(), recipient.firearm, intent );
+                              *remote, get_map(), recipient.firearm, intent, &action_log );
             }
         } catch( const JsonError &error ) {
             mp_log( std::string( "[ccb-mp] rejected firearm intent: " ) + error.what() );
+        }
+        publish_mutation_log( action_log );
+        std::vector<tripoint_abs_ms> dirty_tiles;
+        dirty_tiles.reserve( action_log.dirty_tiles().size() );
+        for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
+            dirty_tiles.emplace_back( coord.x, coord.y, coord.z );
         }
         remote = mp_remote_actor( recipient );
         if( !remote ) {
@@ -285,7 +294,6 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
         recipient.turn.remote_moves = remote->get_moves();
         recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
         recipient.observation.partner_activity = outcome == firearm_outcome::aiming ? "ACT_AIM" : "";
-        flush_action_msgs( recipient, messages, remote->name );
         std::ostringstream encoded;
         JsonOut out( encoded );
         out.start_object();
@@ -314,7 +322,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
         g->cleanup_dead();
         if( const auto server = get_active_server() ) {
             server->post_send( recipient.admission, encoded.str() + "\n" );
-            std::string state = serialize_remote_player_state( recipient );
+            std::string state = serialize_remote_player_state( recipient, dirty_tiles );
             if( !recipient.turn.client_acted_this_turn && !state.empty() && state.back() == '}' ) {
                 state.insert( state.size() - 1, ",\"free\":true" );
             }
@@ -326,7 +334,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
     if( action == "melee" ) {
         const int budget = recipient.turn.remote_moves;
         remote->set_moves( budget );
-        const size_t messages = Messages::size();
+        ccb::sim::WorldMutationLog action_log;
         try {
             melee_intent intent;
             jo.read( "origin", intent.origin, true );
@@ -340,8 +348,9 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             intent.technique = matec_id( jo.get_string( "technique", "" ) );
             intent.allow_collateral = jo.get_bool( "allow_collateral", false );
             map &here = get_map();
+            creature_tracker &tracker = get_creature_tracker();
             Creature *target = here.inbounds( intent.target ) ?
-                               get_creature_tracker().creature_at( here.get_bub( intent.target ), true ) : nullptr;
+                               tracker.creature_at( here.get_bub( intent.target ), true ) : nullptr;
             const std::string player = jo.get_string( "target_player", "" );
             const int64_t monster_id = jo.has_int( "target_monster" ) ?
                                        jo.get_int64( "target_monster" ) : 0;
@@ -350,7 +359,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             if( jo.has_member( "target_monster" ) ) {
                 identity_matches = monster_id > 0 && monster_id <= std::numeric_limits<uint32_t>::max() &&
                                    target && target == mp_session().replication.entity_ids.find_monster(
-                                       static_cast<uint32_t>( monster_id ), get_creature_tracker() );
+                                       static_cast<uint32_t>( monster_id ), tracker );
             } else if( !player.empty() ) {
                 identity_matches = target && target->as_character() &&
                                    partner_identity( target->as_character()->getID() ).str() == player;
@@ -367,23 +376,29 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
                     ccb::protocol::command_authority::player,
                     ccb::domains::game::to_melee_cmd( intent )
                 };
-                ccb::domains::combat::default_combat_system().execute( melee_cmd, *remote, here );
+                ccb::domains::combat::default_combat_system().execute( melee_cmd, *remote, here,
+                        nullptr, &action_log );
             }
         } catch( const JsonError &error ) {
             mp_log( std::string( "[ccb-mp] rejected melee intent: " ) + error.what() );
+        }
+        publish_mutation_log( action_log );
+        std::vector<tripoint_abs_ms> dirty_tiles;
+        dirty_tiles.reserve( action_log.dirty_tiles().size() );
+        for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
+            dirty_tiles.emplace_back( coord.x, coord.y, coord.z );
         }
         recipient.observation.partner_activity.clear();
         const bool spent = remote->get_moves() < budget;
         recipient.turn.remote_moves = spent ? remote->get_moves() : budget;
         const bool turn_ended = recipient.turn.remote_moves <= 0;
         recipient.turn.client_acted_this_turn = turn_ended;
-        flush_action_msgs( recipient, messages, remote->name );
         const std::string result = make_combat_result( *remote, recipient.pickup );
         // Cleanup may delete an attacker killed by retaliation; do not use it afterward.
         g->cleanup_dead();
         if( const auto server = get_active_server() ) {
             server->post_send( recipient.admission, result + "\n" );
-            std::string state = serialize_remote_player_state( recipient );
+            std::string state = serialize_remote_player_state( recipient, dirty_tiles );
             if( !turn_ended && !state.empty() && state.back() == '}' ) {
                 state.insert( state.size() - 1, ",\"free\":true" );
             }

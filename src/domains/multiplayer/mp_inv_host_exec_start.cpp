@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "activity_actor.h"
+#include "activities/activity_host_context.h"
 #include "activity_actor_definitions.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
@@ -329,7 +330,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         }
     } else if( kind == "walk" || kind == "vertical_move" ) {
         state.refresh_observers = true;
-        start_movement( who, here, request, kind == "vertical_move" );
+        start_movement( who, here, request, kind == "vertical_move", &state.changed_tiles );
     } else if( kind == "take_down_furniture" ) {
         deployed_furniture_selection choice;
         request.read( "furniture", choice, true );
@@ -532,8 +533,12 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         resume_craft( who, here, request );
     } else if( kind == "firstaid" ) {
         start_firstaid( who, here, request );
-        if( const auto *firstaid = native_firstaid( who ) ) {
-            state.healing_patient = firstaid->patient_id();
+        if( who.activity && who.activity.actor ) {
+            activity_host_tracking tracking;
+            who.activity.actor->collect_host_replication_hints( who, here, tracking );
+            if( tracking.healing_patient.is_valid() ) {
+                state.healing_patient = tracking.healing_patient;
+            }
         }
     } else if( kind == "dialogue" ) {
         state.refresh_observers = true;
@@ -542,10 +547,14 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
     if( !lifetime ) {
         return;
     }
+    activity_host_tracking tracking;
+    if( who.activity && who.activity.actor ) {
+        who.activity.actor->collect_host_replication_hints( who, here, tracking );
+    }
     state.tracks_needs = kind == "consume" || kind == "consume_ground" || kind == "sleep" ||
                          state.tracks_crafting || state.tracks_dialogue ||
                          state.tracks_item_use || state.tracks_walking || construction_request || kind == "grab" ||
-                         native_consume( who );
+                         tracking.tracks_needs;
 }
 } // namespace ccb::internal::mp_split
 

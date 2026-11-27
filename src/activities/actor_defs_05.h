@@ -22,6 +22,9 @@ class safecracking_activity_actor : public activity_actor
         void start( player_activity &act, Character &who ) override;
         void do_turn( player_activity &act, Character &who ) override;
         void finish( player_activity &act, Character &who ) override;
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<safecracking_activity_actor>( *this );
@@ -58,12 +61,15 @@ class unload_activity_actor : public activity_actor
                                const unload_liquid_choices &choices = std::nullopt ) :
             moves_total( moves_total ), target( target ), liquid_choices( choices ) {}
         static unload_activity_actor client_view();
-        bool is_client_view() const {
+        bool is_client_view() const override {
             return view_only;
         }
-        bool is_server_owned() const {
+        bool is_server_owned() const override {
             return liquid_choices.has_value();
         }
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
         item_location unload_target( Character &who ) const;
         const activity_id &get_type() const override {
             static const activity_id ACT_UNLOAD( "ACT_UNLOAD" );
@@ -132,12 +138,24 @@ class craft_activity_actor : public activity_actor
                               bool resuming = false );
 
         static craft_activity_actor client_view();
-        bool is_client_view() const {
+        bool is_client_view() const override {
             return view_only;
         }
-        bool is_server_owned() const {
+        bool is_server_owned() const override {
             return server_owned;
         }
+        bool suppresses_practice_sync() const override;
+        std::optional<int> explicit_progress_counter( const map &here ) const override;
+        void apply_client_view_progress( const JsonObject &response ) override;
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
+        void write_host_status(
+            Character &who, const player_activity &act,
+            bool active, bool needs_placement, JsonOut &out ) const override;
         bool prepare_owned_turn( Character &who );
         bool apply_owned_choice( Character &who, const JsonObject &choice );
         void deliver_owned_results( Character &who,
@@ -423,12 +441,21 @@ class reload_activity_actor : public activity_actor
         void canceled( player_activity &act, Character &who ) override;
 
         static reload_activity_actor client_view();
-        bool is_client_view() const {
+        bool is_client_view() const override {
             return view_only;
         }
-        bool is_server_owned() const {
+        bool is_server_owned() const override {
             return server_owned;
         }
+        bool uses_host_placement() const override {
+            return server_owned && !view_only;
+        }
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
+        void write_host_status(
+            Character &who, const player_activity &act,
+            bool active, bool needs_placement, JsonOut &out ) const override;
         bool prepare_owned_turn( Character &who );
         bool place_target( Character &who, bool wield );
         std::optional<item> preview_remaining() const;

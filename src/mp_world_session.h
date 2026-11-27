@@ -66,6 +66,7 @@ struct remote_player_session {
     host_replication_baselines replication;
     peer_observation observation;
     player_feedback_queue feedback;
+    observer_message_queue observer_messages;
 };
 
 // Owned by one game/world lifecycle and accessed only by its simulation thread.
@@ -92,6 +93,7 @@ struct world_session {
         uint32_t grant_sequence = 0;
         client_turn_state client_turn;
         int64_t client_feedback_sequence = 0;
+        uint64_t client_observer_message_sequence = 0;
         pickup_client_state client_pickup;
         firearm_view_state client_firearm;
         inventory_activity_client_state client_inventory_activity;

@@ -13,9 +13,15 @@
 #include "type_id.h"
 
 class Character;
+class JsonObject;
 class JsonOut;
 class JsonValue;
+class item;
+class item_location;
+class map;
 class player_activity;
+struct activity_host_op_context;
+struct activity_host_tracking;
 
 class activity_actor
 {
@@ -87,6 +93,47 @@ class activity_actor
          * conflict detection and incremental replication.
          */
         virtual ccb::sim::MutationScope declare_mutations() const;
+
+        virtual bool is_server_owned() const {
+            return false;
+        }
+        virtual bool is_client_view() const {
+            return false;
+        }
+        virtual bool uses_host_placement() const {
+            return false;
+        }
+        virtual bool suppresses_practice_sync() const {
+            return false;
+        }
+        virtual bool retain_client_activity_id_on_finish() const {
+            return false;
+        }
+        virtual bool should_reprompt_client_view() const {
+            return false;
+        }
+        virtual bool supports_blueprint_resume() const {
+            return false;
+        }
+        virtual std::optional<int> explicit_progress_counter( const map &/*here*/ ) const {
+            return std::nullopt;
+        }
+        virtual void apply_client_view_progress( const JsonObject &/*response*/ ) {}
+        virtual bool resolve_aim_weapon( Character &/*who*/, item_location &/*out*/ ) {
+            return false;
+        }
+        virtual bool apply_bionic_weapon_preview( unsigned int /*uid*/, const item &/*preview*/ ) {
+            return false;
+        }
+        virtual void collect_host_replication_hints(
+            const Character &/*who*/, const map &/*here*/,
+            activity_host_tracking &/*tracking*/ ) const {}
+        virtual void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx );
+        virtual void write_host_status(
+            Character &/*who*/, const player_activity &/*act*/,
+            bool /*active*/, bool /*needs_placement*/, JsonOut &/*out*/ ) const {}
 
         /**
          * Called in player_activity::can_resume_with

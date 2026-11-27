@@ -23,20 +23,13 @@ class Character;
 class JsonObject;
 class JsonOut;
 class activity_actor;
-class build_construction_activity_actor;
 class character_action_guard;
-class consume_activity_actor;
-class craft_activity_actor;
 class dialogue;
 class dialogue_window;
-class firstaid_activity_actor;
-class insert_item_activity_actor;
 class item;
 class map;
 class npc;
 class player_activity;
-class reload_activity_actor;
-class unload_activity_actor;
 struct talk_topic;
 
 namespace ccb::internal::mp_split
@@ -104,9 +97,6 @@ void grant_remote_turn( cata_mp::remote_player_session &recipient );
 bool remote_turns_pending();
 
 // mp_gamestate host messaging & action dispatch.
-void flush_action_msgs( cata_mp::remote_player_session &recipient, unsigned long long pre_msg,
-                        const std::string &npc_name );
-void mp_addressee_to_you( std::string &s, const std::string &own_name, const std::string &name );
 void send_post_action_state( cata_mp::server &host, cata_mp::remote_player_session &recipient );
 void send_inventory_activity_observers( const cata_mp::remote_player_session &initiator );
 void finish_remote_grant( cata_mp::remote_player_session &recipient, const char *action_name );
@@ -196,21 +186,15 @@ const cata_mp::dialogue_view_prompt &dialogue_session_prompt(
     const cata_mp::owned_dialogue_session &ds );
 
 // mp_inventory_activity host activity starters & execution helpers.
-reload_activity_actor *native_reload( Character &who );
-unload_activity_actor *native_unload( Character &who );
-insert_item_activity_actor *native_insert( Character &who );
-consume_activity_actor *native_consume( Character &who );
-firstaid_activity_actor *native_firstaid( Character &who );
-craft_activity_actor *native_craft( Character &who );
-build_construction_activity_actor *native_construction( Character &who );
 bool start_construction( Character &who, map &here, const JsonObject &request,
                          const std::string &kind );
-bool start_craft( Character &who, const JsonObject &request, bool repeat = false );
+bool start_craft( Character &who, const JsonObject &request );
 bool resume_craft( Character &who, map &here, const JsonObject &request );
 bool start_read( Character &who, map &here, const JsonObject &request );
 bool start_firstaid( Character &who, map &here, const JsonObject &request );
 bool start_consume( Character &who, map &here, const JsonObject &request );
-void start_movement( Character &who, map &here, const JsonObject &request, bool vertical );
+void start_movement( Character &who, map &here, const JsonObject &request, bool vertical,
+                     std::vector<tripoint_abs_ms> *changed_tiles = nullptr );
 void refresh_vehicles_at_changed_tiles( const map &here,
                                         cata_mp::inventory_activity_host_state &state );
 bool start_bionic_action( Character &who, const JsonObject &request, bool activate,
@@ -221,10 +205,6 @@ void refresh_repaired_item( cata_mp::inventory_activity_host_state &state,
 bool start_item_use( Character &who, map &here, const JsonObject &request,
                      cata_mp::inventory_activity_host_state &state, const std::string &kind );
 bool start_insert( Character &who, map &here, const JsonObject &request );
-bool reload_locations_accessible( Character &who, map &here,
-                                  const reload_activity_actor &actor );
-bool reload_wield_allowed( const Character &who, const reload_activity_actor &actor,
-                           const item &preview );
 bool start_reload( Character &who, map &here, const JsonObject &request );
 void execute_inventory_activity_start( Character &who, map &here, const JsonObject &request,
                                        cata_mp::inventory_activity_host_state &state,

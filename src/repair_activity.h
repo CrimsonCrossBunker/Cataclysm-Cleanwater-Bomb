@@ -83,6 +83,15 @@ class repair_activity_actor : public activity_actor
         bool apply_choice( Character &who, const repair_activity_choice &selected );
         std::optional<repair_activity_choice> query_choice( Character &who ) const;
         void run_local( Character &who );
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
+        void write_host_status(
+            Character &who, const player_activity &act,
+            bool active, bool needs_placement, JsonOut &out ) const override;
 };
 
 bool start_owned_repair( Character &who, item_location tool, const std::string &method,

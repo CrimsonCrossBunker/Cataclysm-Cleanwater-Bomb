@@ -1,8 +1,6 @@
-#define MP_ENABLED
 #include "npc_internal.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-#endif
+#include "mp_actor_binding.h"
+#include "mp_world_session.h"
 
 static const efftype_id effect_sleep( "sleep" );
 static const mfaction_str_id monfaction_bee( "bee" );
@@ -13,11 +11,9 @@ static const trait_id trait_NO_BASH( "NO_BASH" );
 
 void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 {
-#ifdef MP_ENABLED
-    if( cata_mp::is_remote_player( getID() ) ) {
+    if( is_player_controlled() || cata_mp::is_player_proxy( *this ) ) {
         return;
     }
-#endif
 
     std::string formatted_line = line;
     Character &player_character = get_player_character();
@@ -130,6 +126,41 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
     if( get_player_view().sees( get_map(), *this ) ) {
         Messages::add_observer_msg( params, replace_with_npc_name( npc_msg ), owner );
     }
+    if( g && !g->multiplayer_session().remote_players.empty() && !npc_msg.empty() ) {
+        ccb::sim::MessageSpec spec;
+        spec.subject = ccb::protocol::entity_ref::from_character( getID().get_value() );
+        const tripoint_abs_ms abs_pos = pos_abs();
+        spec.location = ccb::protocol::world_coord{ abs_pos.x(), abs_pos.y(), abs_pos.z() };
+        switch( params.type ) {
+            case m_good:
+                spec.severity = ccb::sim::MessageSeverity::good;
+                break;
+            case m_bad:
+                spec.severity = ccb::sim::MessageSeverity::bad;
+                break;
+            case m_warning:
+                spec.severity = ccb::sim::MessageSeverity::warning;
+                break;
+            case m_mixed:
+                spec.severity = ccb::sim::MessageSeverity::mixed;
+                break;
+            case m_debug:
+                spec.severity = ccb::sim::MessageSeverity::debug;
+                break;
+            case m_info:
+            default:
+                spec.severity = ccb::sim::MessageSeverity::info;
+                break;
+        }
+        spec.first_person_template = player_msg;
+        spec.third_person_template = npc_msg;
+        for( size_t pos = 0;
+             ( pos = spec.third_person_template.find( "<npcname>", pos ) ) != std::string::npos; ) {
+            spec.third_person_template.replace( pos, 9, "{subject}" );
+            pos += 9;
+        }
+        cata_mp::broadcast_observer_message( spec, get_name(), {}, owner );
+    }
 }
 
 void npc::add_msg_player_or_say( const std::string &player_msg,
@@ -159,29 +190,19 @@ void npc::process_turn()
     const bool player_controlled = is_player_controlled();
     Character::process_turn();
 
-    if( player_controlled ) {
+    if( player_controlled || cata_mp::is_player_proxy( *this ) ) {
         // The native NPC representation does not grant a controlled player
-        // free stamina or autonomous follower-opinion updates.
+        // or view proxy free stamina or autonomous follower-opinion updates.
         return;
     }
 
     // NPCs shouldn't be using stamina, but if they have, set it back to max
     // If the stamina is higher than the max (Languorous), set it back to max
-#ifdef MP_ENABLED
-    if( !cata_mp::is_remote_player( getID() ) &&
-        calendar::once_every( 1_minutes ) && get_stamina() != get_stamina_max() ) {
-#else
     if( calendar::once_every( 1_minutes ) && get_stamina() != get_stamina_max() ) {
-#endif
         set_stamina( get_stamina_max() );
     }
 
-#ifdef MP_ENABLED
-    if( !cata_mp::is_remote_player( getID() ) &&
-        is_player_ally() && calendar::once_every( 1_hours ) &&
-#else
     if( is_player_ally() && calendar::once_every( 1_hours ) &&
-#endif
         get_hunger() < 200 && get_thirst() < 100 && op_of_u.trust < 5 ) {
         // Friends who are well fed will like you more
         // 24 checks per day, best case chance at trust 0 is 1 in 48 for +1 trust per 2 days

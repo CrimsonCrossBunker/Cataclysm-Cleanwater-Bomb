@@ -1,3 +1,4 @@
+#include "avatar.h"
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "creature_tracker.h"
@@ -8,6 +9,8 @@
 #include "effect.h"
 #include "game.h"
 #include "json_loader.h"
+#include "mp_player_feedback.h"
+#include "sim/world/world_mutation_log.h"
 #include "json.h"
 #include "item.h"
 #include "item_location.h"
@@ -81,7 +84,7 @@ std::string initial_player_packet( const std::string &name )
 void finish_player_creation( const cata_mp::peer_admission &admission, const std::string &name )
 {
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "nickname",
-                                           initial_player_packet( name ), admission } ) );
+            initial_player_packet( name ), admission } ) );
     cata_mp::process_mp_events();
 }
 
@@ -146,12 +149,12 @@ TEST_CASE( "mp_native_export_reassigns_retained_monsters_after_session_reset",
     auto first = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
                                             tripoint_bub_ms( 62, 60, 0 ) );
     auto second = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
-                  tripoint_bub_ms( 63, 60, 0 ) );
+        tripoint_bub_ms( 63, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( first ) );
     REQUIRE( get_creature_tracker().add( second ) );
     const auto exported_ids = [&]() {
         JsonValue value = json_loader::from_string( cata_mp::serialize_remote_player_state(
-                              only_test_remote( session ) ) );
+                only_test_remote( session ) ) );
         JsonObject state = value.get_object();
         state.allow_omitted_members();
         std::vector<int> result;
@@ -172,7 +175,7 @@ TEST_CASE( "mp_native_export_reassigns_retained_monsters_after_session_reset",
             g->player_controls().claim( test_player(), remote ) );
     only_test_remote( session ).connected = true;
     auto arrival = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
-                   tripoint_bub_ms( 64, 60, 0 ) );
+        tripoint_bub_ms( 64, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( arrival ) );
     const auto ids = exported_ids();
     REQUIRE( ids.size() == 3 );
@@ -198,7 +201,7 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     std::vector<cata_path> records;
     for( const auto &profile : profiles ) {
         records.push_back( PATH_INFO::world_base_save_path() / ( "mp_actor_" + profile.id.str() +
-                           ".json" ) );
+                ".json" ) );
         REQUIRE_FALSE( file_exist( records.back() ) );
     }
     const on_out_of_scope cleanup( [&]() {
@@ -214,7 +217,7 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     for( size_t i = 0; i < profiles.size(); ++i ) {
         admissions.push_back( cata_mp::peer_admission::create( 801 + i ) );
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::connect,
-                                               "same display name", "", admissions.back(), profiles[i] } ) );
+                "same display name", "", admissions.back(), profiles[i] } ) );
     }
     cata_mp::process_mp_events();
     REQUIRE( session.remote_players.size() == 3 );
@@ -246,7 +249,7 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
         const auto *peer = session.find_remote( admission );
         const auto packet = peer ? test_granted_action( message, peer->turn.grant_seq ) : message;
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action,
-                                               "same display name", packet, admission } ) );
+                "same display name", packet, admission } ) );
     };
     send( admissions[0], R"({"action":"wait"})" );
     send( admissions[1], R"({"action":"wait"})" );
@@ -319,7 +322,7 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     const uint32_t previous_sequence = first->turn.grant_seq;
     admissions[0].retire();
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::disconnect,
-                                           "same display name", "", admissions[0] } ) );
+            "same display name", "", admissions[0] } ) );
     cata_mp::process_mp_events();
     CHECK_FALSE( session.find_remote( admissions[0] ) );
     CHECK_FALSE( get_avatar().activity );
@@ -327,7 +330,7 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     CHECK( second->replication.server_mon_last_sent == second_baseline );
     const auto replacement = cata_mp::peer_admission::create( 801 );
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::connect,
-                                           "new nickname", "", replacement, profiles[0] } ) );
+            "new nickname", "", replacement, profiles[0] } ) );
     cata_mp::process_mp_events();
     first = session.find_remote( replacement );
     REQUIRE( first );
@@ -561,7 +564,7 @@ TEST_CASE( "mp_turn_grants_reject_repeats_future_actions_and_stale_payloads",
     const auto send = [&]( uint32_t grant, const std::string & message ) {
         const auto packet = test_granted_action( message, grant );
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action,
-                                               "player", packet, peer.admission } ) );
+                "player", packet, peer.admission } ) );
         cata_mp::process_mp_events();
     };
     const auto wait = [&]( uint32_t grant, int client_turn ) {
@@ -617,7 +620,7 @@ TEST_CASE( "mp_host_ignores_raw_monster_hp_for_stale_and_current_ids",
     only_test_remote( session ).connected = true;
     set_test_admission( session, cata_mp::peer_admission::create( 701 ) );
     auto original = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
-                    tripoint_bub_ms( 62, 60, 0 ) );
+        tripoint_bub_ms( 62, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( original ) );
     cata_mp::serialize_remote_player_state( only_test_remote( session ) );
     const auto old_id = session.replication.entity_ids.known_id( *original );
@@ -630,9 +633,9 @@ TEST_CASE( "mp_host_ignores_raw_monster_hp_for_stale_and_current_ids",
         auto &peer = only_test_remote( session );
         next_test_remote_turn( peer );
         const auto packet = test_granted_action( R"({"action":"wait","client_monster_hits":[{"nid":)" +
-                            std::to_string( id ) + R"(,"hp":1}]})", peer.turn.grant_seq );
+            std::to_string( id ) + R"(,"hp":1}]})", peer.turn.grant_seq );
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "nickname",
-                                               packet, peer.admission } ) );
+                packet, peer.admission } ) );
         cata_mp::process_mp_events();
     };
     const int initial_hp = copied->get_hp();
@@ -685,7 +688,7 @@ TEST_CASE( "mp_rejects_legacy_direct_world_action_uploads",
     out.member( "items", std::vector<item> { item( itype_id( "bat" ) ) } );
     out.end_object();
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "nickname",
-                                           encoded.str(), peer.admission } ) );
+            encoded.str(), peer.admission } ) );
     cata_mp::process_mp_events();
     CHECK( actor.pos_abs() == origin );
     CHECK( here.i_at( tile ).size() == item_count );
@@ -703,7 +706,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     const cata_mp::player_credentials profile{ cata_mp::player_id( std::string( 32, '3' ) ),
             std::string( 64, 'c' ) };
     const auto record = PATH_INFO::world_base_save_path() / ( "mp_actor_" + profile.id.str() +
-                        ".json" );
+        ".json" );
     const auto backup = record + ".test-backup";
     REQUIRE_FALSE( file_exist( record ) );
     REQUIRE_FALSE( file_exist( backup ) );
@@ -754,10 +757,10 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     actor->set_stamina( 1234 );
     actor->add_effect( efftype_id( "bleed" ), 10_minutes, bodypart_id( "arm_l" ), 2 );
     const time_duration bleeding = actor->get_effect( efftype_id( "bleed" ),
-                                   bodypart_id( "arm_l" ) ).get_duration();
+        bodypart_id( "arm_l" ) ).get_duration();
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "nickname",
-                                           R"({"action":"activity_end","client_stamina":9999,"client_bleed":[]})",
-                                           admissions.at( 101 ) } ) );
+            R"({"action":"activity_end","client_stamina":9999,"client_bleed":[]})",
+            admissions.at( 101 ) } ) );
     cata_mp::process_mp_events();
     CHECK( actor->get_stamina() == 1234 );
     CHECK( actor->get_effect( efftype_id( "bleed" ),
@@ -779,8 +782,8 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     // A queued stale stats upload cannot overwrite the authoritative actor,
     // even when transport retirement precedes owner-thread dispatch.
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "nickname",
-                                           R"({"action":"worn_sync","char_stats":{"name":"stale upload","str":99}})",
-                                           admissions.at( 101 ) } ) );
+            R"({"action":"worn_sync","char_stats":{"name":"stale upload","str":99}})",
+            admissions.at( 101 ) } ) );
     admissions.at( 101 ).retire();
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::disconnect, "nickname", "", admissions.at( 101 ) } ) );
     cata_mp::process_mp_events();
@@ -788,7 +791,8 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     CHECK( only_test_remote( session ).admission.peer_id() == 0 );
     CHECK( g->critter_by_id<npc>( original_id ) == actor );
     CHECK( actor->name == "Rosalee Blanco" );
-    CHECK( cata_mp::is_remote_player( original_id ) );
+    CHECK( actor->is_player_controlled() );
+    CHECK( cata_mp::is_partner_npc( original_id ) );
     cata_mp::wait_for_client_action(); // Must not wait for the disconnected peer.
     actor->set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 3 ) );
     std::filesystem::remove( record.get_unrelative_path() );
@@ -812,8 +816,8 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     finish_player_creation( admissions.at( 202 ), "replacement attempt" );
     CHECK( actor->name == "Rosalee Blanco" );
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "nickname",
-                                           R"({"action":"worn_sync","wielded":"","char_stats":{"name":"stale local save"}})",
-                                           admissions.at( 202 ) } ) );
+            R"({"action":"worn_sync","wielded":"","char_stats":{"name":"stale local save"}})",
+            admissions.at( 202 ) } ) );
     cata_mp::process_mp_events();
     REQUIRE( actor->get_wielded_item() );
     CHECK( actor->get_wielded_item()->typeId() == itype_id( "chocolate" ) );
@@ -824,10 +828,12 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     CHECK( only_test_remote( session ).connected );
     CHECK( only_test_remote( session ).admission.peer_id() == 202 );
     only_test_remote( session ).replication.host_veh_cargo_baseline[tripoint_abs_ms( 1, 2,
-                             0 )] = "old cargo";
+            0 )] = "old cargo";
     only_test_remote( session ).replication.last_vehicle_step_payload = "old stationary vehicles";
     only_test_remote( session ).turn.pending_partner_push = true;
-    only_test_remote( session ).turn.action_msgs_pending.push_back( "former peer's action" );
+    ccb::sim::MessageSpec stale_spec;
+    stale_spec.first_person_template = "former peer's action";
+    cata_mp::queue_observer_message( only_test_remote( session ), std::move( stale_spec ) );
     admissions.at( 202 ).retire();
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::disconnect, "nickname", "", admissions.at( 202 ) } ) );
     cata_mp::process_mp_events();
@@ -847,7 +853,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     CHECK( only_test_remote( session ).replication.host_veh_cargo_baseline.empty() );
     CHECK( only_test_remote( session ).replication.last_vehicle_step_payload.empty() );
     CHECK_FALSE( only_test_remote( session ).turn.pending_partner_push );
-    CHECK( only_test_remote( session ).turn.action_msgs_pending.empty() );
+    CHECK( only_test_remote( session ).observer_messages.pending.empty() );
 }
 
 TEST_CASE( "mp_dispatch_never_controls_an_unloaded_or_replaced_actor",
@@ -871,7 +877,7 @@ TEST_CASE( "mp_dispatch_never_controls_an_unloaded_or_replaced_actor",
     auto &activity = only_test_remote( session ).observation.partner_activity;
     const auto start_wait = [&]() {
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "nickname",
-                                               R"({"action":"activity_start","activity_id":"ACT_WAIT"})", only_test_remote( session ).admission } ) );
+            R"({"action":"activity_start","activity_id":"ACT_WAIT"})", only_test_remote( session ).admission } ) );
         cata_mp::process_mp_events();
     };
     start_wait();
@@ -921,7 +927,8 @@ TEST_CASE( "mp_dispatch_never_controls_an_unloaded_or_replaced_actor",
         start_wait();
         CHECK( replacement->name == "replacement" );
         CHECK( activity.empty() );
-        CHECK_FALSE( cata_mp::is_remote_player( replacement->getID() ) );
+        CHECK_FALSE( replacement->is_player_controlled() );
+        CHECK_FALSE( cata_mp::is_partner_npc( replacement->getID() ) );
     }
 }
 
@@ -991,7 +998,8 @@ TEST_CASE( "mp_world_reset_clears_bindings_before_character_ids_are_reused",
     } );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     clear_map_without_vision();
-    const auto actor_id = bind_test_player( session ).getID();
+    npc &bound_actor = bind_test_player( session );
+    const auto actor_id = bound_actor.getID();
     only_test_remote( session ).connected = true;
     set_test_admission( session, cata_mp::peer_admission::create( 101 ) );
     bind_test_view( session );
@@ -1000,10 +1008,11 @@ TEST_CASE( "mp_world_reset_clears_bindings_before_character_ids_are_reused",
 
     session.client_apply_watchdog.begin( "world reset" );
     REQUIRE( session.client_apply_watchdog.running() );
-    REQUIRE( cata_mp::is_remote_player( actor_id ) );
+    REQUIRE( bound_actor.is_player_controlled() );
+    REQUIRE( cata_mp::is_partner_npc( actor_id ) );
     g->reset_game_state();
     CHECK_FALSE( session.client_apply_watchdog.running() );
-    CHECK_FALSE( cata_mp::is_remote_player( actor_id ) );
+    CHECK_FALSE( cata_mp::is_partner_npc( actor_id ) );
     CHECK( session.remote_players.empty() );
     CHECK_FALSE( session.client_host_spawned );
     CHECK_FALSE( cata_mp::get_host_npc_character_id().is_valid() );
@@ -1030,10 +1039,10 @@ TEST_CASE( "mp_late_disconnect_cannot_remove_another_peers_actor",
     npc *actor = g->critter_by_id<npc>( actor_id );
     REQUIRE( actor );
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "player",
-                                           R"({"action":"activity_start","activity_id":"ACT_WAIT"})",
-                                           cata_mp::peer_admission::create( 202 ) } ) );
+            R"({"action":"activity_start","activity_id":"ACT_WAIT"})",
+            cata_mp::peer_admission::create( 202 ) } ) );
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "player",
-                                           R"({"action":"activity_start","activity_id":"ACT_WAIT_STAMINA"})", previous } ) );
+            R"({"action":"activity_start","activity_id":"ACT_WAIT_STAMINA"})", previous } ) );
     // Same display name, different transport peer. Exercise the real dispatch
     // path, not just the predicate: the disconnect must never reach despawn.
     REQUIRE( cata_mp::get_mp_queue().push( {cata_mp::mp_event::type::disconnect, "player", "", cata_mp::peer_admission::create( 101 )} ) );
@@ -1043,7 +1052,8 @@ TEST_CASE( "mp_late_disconnect_cannot_remove_another_peers_actor",
     CHECK( only_test_remote( session ).connected );
     CHECK( only_test_remote( session ).admission.peer_id() == 202 );
     CHECK( only_test_remote( session ).observation.partner_activity.empty() );
-    CHECK( cata_mp::is_remote_player( actor_id ) );
+    CHECK( actor->is_player_controlled() );
+    CHECK( cata_mp::is_partner_npc( actor_id ) );
 
     cata_mp::mp_on_world_exit();
     CHECK( session.remote_players.empty() );
@@ -1168,7 +1178,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     const auto join = [&]( uint64_t id ) {
         auto admission = cata_mp::peer_admission::create( id );
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::connect,
-                                               "guest", "", admission, profile } ) );
+                "guest", "", admission, profile } ) );
         cata_mp::process_mp_events();
         REQUIRE( session.find_remote( admission ) );
         return admission;
@@ -1242,7 +1252,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     // Close the vertical route as well: open air above counts as reachable
     // for this cache, even when a ground monster cannot climb there.
     region.terrain->ter_set( region.terrain->get_bub( here.get_abs( isolated_tile +
-                             tripoint_rel_ms::above ) ), wall );
+            tripoint_rel_ms::above ) ), wall );
     auto &tracker = get_creature_tracker();
     auto isolated_monster = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ), isolated_tile );
     REQUIRE( tracker.add( isolated_monster ) );
@@ -1266,8 +1276,8 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
 
     const tripoint_abs_ms second_vehicle_pos = here.get_abs( tripoint_bub_ms( 74, 74, 0 ) );
     vehicle *second_vehicle = here.add_vehicle( vproto_id( "bicycle" ),
-                              here.get_bub( second_vehicle_pos ), 0_degrees, 0,
-                              veh_spawn_status::UNDAMAGED );
+        here.get_bub( second_vehicle_pos ), 0_degrees, 0,
+        veh_spawn_status::UNDAMAGED );
     REQUIRE( second_vehicle );
     REQUIRE( veh_pointer_or_null( region.terrain->veh_at( second_vehicle_pos ) ) == second_vehicle );
     const auto second_vehicle_lifetime = second_vehicle->get_safe_reference();
@@ -1815,7 +1825,7 @@ TEST_CASE( "melee_intent_rejects_stale_targets_and_attached_mutation_payloads",
     actor.set_value( "mp_player_id", test_player().str() );
     actor.set_wielded_item( item( itype_id( "spear_wood" ) ) );
     auto target = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ), tripoint_bub_ms( 61, 60,
-                  0 ) );
+        0 ) );
     target->set_hp( 1000 );
     REQUIRE( get_creature_tracker().add( target ) );
     cata_mp::serialize_remote_player_state( peer );
@@ -1935,7 +1945,7 @@ TEST_CASE( "mp_incomplete_first_join_never_persists_a_default_character",
     const cata_mp::player_credentials profile{ player_id( std::string( 32, '8' ) ),
             std::string( 64, 'c' ) };
     const auto record = PATH_INFO::world_base_save_path() / ( "mp_actor_" + profile.id.str() +
-                        ".json" );
+        ".json" );
     REQUIRE_FALSE( file_exist( record ) );
     const on_out_of_scope cleanup( [&]() {
         session.reset();
@@ -1946,7 +1956,7 @@ TEST_CASE( "mp_incomplete_first_join_never_persists_a_default_character",
     } );
     const auto admission = cata_mp::peer_admission::create( 901 );
     REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::connect,
-                                           "pending", "", admission, profile } ) );
+            "pending", "", admission, profile } ) );
     cata_mp::process_mp_events();
     REQUIRE( session.find_remote( admission ) );
     REQUIRE( session.find_remote( admission )->awaiting_character );
@@ -1954,11 +1964,11 @@ TEST_CASE( "mp_incomplete_first_join_never_persists_a_default_character",
     CHECK_FALSE( file_exist( record ) );
     SECTION( "disconnect before sending character" ) {
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::disconnect,
-                                               "pending", "", admission } ) );
+                "pending", "", admission } ) );
     }
     SECTION( "invalid character rejected without a record" ) {
         REQUIRE( cata_mp::get_mp_queue().push( { cata_mp::mp_event::type::action, "pending",
-                                               R"({"action":"player_create","player_state":{"schema":999}})", admission } ) );
+                R"({"action":"player_create","player_state":{"schema":999}})", admission } ) );
     }
     cata_mp::process_mp_events();
     CHECK( session.remote_players.empty() );

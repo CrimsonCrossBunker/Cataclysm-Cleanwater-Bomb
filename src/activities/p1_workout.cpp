@@ -1,17 +1,28 @@
 #include "activity_actor.h"
+#include <algorithm>
+#include <cstdint>
+#include <set>
 #include <spell_casting_choice.h>
 #include <string>
+#include <vector>
+#include "activities/activity_host_context.h"
 #include "activity_actor_definitions.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "character_action_guard.h"
 #include "coordinates.h"
+#include "craft_command.h"
+#include "craft_result_state.h"
+#include "crafting.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "debug.h"
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "handle_liquid.h"
 #include "iexamine.h"
 #include "item_location.h"
+#include "item_unload.h"
 #include "itype.h"
 #include "iuse_actor.h"
 #include "json.h"
@@ -290,5 +301,106 @@ std::unique_ptr<activity_actor> workout_activity_actor::deserialize( JsonValue &
     data.read( "rest_mode", actor.rest_mode );
 
     return actor.clone();
+}
+
+bool craft_activity_actor::suppresses_practice_sync() const
+{
+    return server_owned && !view_only && input_needed != "repeat" &&
+           !( craft_item &&
+              craft_item->get_craft_results().stage >= craft_completion_stage::byproducts );
+}
+
+std::optional<int> craft_activity_actor::explicit_progress_counter( const map &/*here*/ ) const
+{
+    if( server_owned && !view_only && craft_item ) {
+        return craft_item->item_counter;
+    }
+    return std::nullopt;
+}
+
+void craft_activity_actor::apply_client_view_progress( const JsonObject &response )
+{
+    if( view_only ) {
+        update_view_progress( response.get_string( "craft_progress", "" ) );
+    }
+}
+
+void craft_activity_actor::collect_host_replication_hints(
+    const Character &/*who*/, const map &/*here*/, activity_host_tracking &tracking ) const
+{
+    if( server_owned && !view_only ) {
+        tracking.tracks_crafting = true;
+        tracking.tracks_body = true;
+        tracking.tracks_needs = true;
+    }
+}
+
+void craft_activity_actor::handle_host_operation(
+    Character &who, map &here, const std::string &operation,
+    const JsonObject &request, activity_host_op_context &ctx )
+{
+    if( !server_owned || view_only ) {
+        activity_actor::handle_host_operation( who, here, operation, request, ctx );
+        return;
+    }
+    if( operation == "restart" ) {
+        if( who.is_dead_state() || who.get_moves() <= 0 || waiting_for() != "repeat" ) {
+            return;
+        }
+        const JsonObject selection = request.get_object( "selection" );
+        if( selection.get_string( "recipe" ) != repeat_recipe().str() ||
+            selection.get_int( "batch" ) != repeat_batch() ||
+            !selection.get_bool( "long" ) ) {
+            return;
+        }
+        auto command = craft_command::from_selection( who, selection );
+        if( !command || !command->is_owned_start() ) {
+            return;
+        }
+        who.cancel_activity();
+        if( !ctx.lifetime || who.activity ) {
+            return;
+        }
+        *who.last_craft = std::move( *command );
+        who.last_craft->execute_prepared();
+    } else if( !prepare_owned_turn( who ) ) {
+        who.cancel_activity();
+    } else if( who.get_moves() > 0 && operation == "step" && waiting_for().empty() ) {
+        who.activity.do_turn( who );
+    } else if( operation == "choose" ) {
+        apply_owned_choice( who, request );
+    } else if( who.get_moves() > 0 && operation == "results" &&
+               ( waiting_for() == "results" || waiting_for() == "components" ) ) {
+        std::vector<unload_liquid_choice> liquids;
+        request.read( "liquids", liquids, true );
+        std::set<int64_t> seen;
+        const bool valid = std::all_of( liquids.begin(), liquids.end(),
+        [&]( const unload_liquid_choice & choice ) {
+            return seen.insert( choice.source ).second && choice.kind >= LD_NULL &&
+                   choice.kind <= LD_GROUND && choice.kind != LD_CONSUME;
+        } );
+        if( valid ) {
+            deliver_owned_results( who, liquids );
+        }
+    }
+}
+
+void craft_activity_actor::write_host_status(
+    Character &/*who*/, const player_activity &act,
+    bool /*active*/, bool /*needs_placement*/, JsonOut &out ) const
+{
+    if( !server_owned || view_only ) {
+        return;
+    }
+    out.member( "craft_progress", get_progress_message( act ) );
+    out.member( "craft_decision", waiting_for() );
+    if( !waiting_for().empty() && craft_item ) {
+        out.member( "craft_preview", *craft_item );
+    }
+    if( waiting_for() == "repeat" ) {
+        out.member( "craft_recipe", repeat_recipe() );
+        out.member( "craft_batch", repeat_batch() );
+        out.member( "craft_location", repeat_location() );
+    }
 }
 

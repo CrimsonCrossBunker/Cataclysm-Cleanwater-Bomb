@@ -36,6 +36,12 @@ class bionic_water_activity_actor : public activity_actor
         int64_t source_uid() const;
         bool apply_choice( Character &who, const unload_liquid_choice &choice,
                            bool allow_consequences );
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
+        void write_host_status(
+            Character &who, const player_activity &act,
+            bool active, bool needs_placement, JsonOut &out ) const override;
 
     private:
         item_source corpse;

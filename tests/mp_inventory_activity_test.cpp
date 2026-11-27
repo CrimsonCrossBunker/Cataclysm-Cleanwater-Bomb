@@ -95,6 +95,8 @@
 #include "messages.h"
 #include "message_routing.h"
 #include "mp_player_feedback.h"
+#include "sim/world/message_sink.h"
+#include "sim/world/world_mutation_log.h"
 #include "mp_test_helpers.h"
 #include "viewer.h"
 #include "mp_actor_binding.h"
@@ -4265,7 +4267,7 @@ TEST_CASE( "native_feedback_survives_full_logs_and_replays_without_advancing_gam
     cata_mp::apply_player_feedback( data );
     CHECK( rng_get_engine() == rng_before );
     CHECK( g->multiplayer_session().client_feedback_sequence == 141 );
-    CHECK( g->multiplayer_session().client_turn.client_msg_watermark == Messages::size() );
+    CHECK_FALSE( Messages::recent_messages( Messages::size() ).empty() );
     const auto first = Messages::recent_messages( Messages::size() );
     cata_mp::apply_player_feedback( data );
     CHECK( Messages::recent_messages( Messages::size() ) == first );
@@ -4325,6 +4327,75 @@ TEST_CASE( "informational_bionics_report_the_owning_body_without_host_input", "[
     const auto displayed = Messages::recent_messages( Messages::size() );
     REQUIRE_FALSE( displayed.empty() );
     CHECK( displayed.back().second == last_line );
+}
+
+TEST_CASE( "observer_message_specs_render_locally_per_observer_without_rng_advance",
+           "[mp_feedback][multiplayer]" )
+{
+    reload_fixture fixture;
+    npc &actor = fixture.remote();
+    actor.name = "Alen";
+    auto &actor_peer = bind_feedback_player( actor, 'a', 701 );
+    npc &observer = spawn_npc( { 61, 60 }, "test_talker" );
+    observer.name = "Bryn";
+    auto &observer_peer = bind_feedback_player( observer, 'b', 702 );
+    Messages::clear_messages();
+
+    ccb::sim::WorldMutationLog log;
+    ccb::sim::MessageSpec spec;
+    spec.template_id = "combat_hit_test";
+    spec.severity = ccb::sim::MessageSeverity::good;
+    spec.subject = ccb::protocol::entity_ref::from_character( actor.getID().get_value() );
+    spec.location = ccb::protocol::world_coord{
+        actor.pos_abs().x(), actor.pos_abs().y(), actor.pos_abs().z()
+    };
+    spec.first_person_template = "You strike {monster}.";
+    spec.third_person_template = "{subject} strikes {monster}.";
+    spec.args.push_back( { "monster", "zombie" } );
+    log.emit_message( std::move( spec ), 1 );
+    cata_mp::publish_mutation_log( log );
+
+    REQUIRE( actor_peer.observer_messages.pending.size() == 1 );
+    REQUIRE( observer_peer.observer_messages.pending.size() == 1 );
+
+    const std::string actor_wire = cata_mp::serialize_remote_player_state( actor_peer );
+    const std::string observer_wire = cata_mp::serialize_remote_player_state( observer_peer );
+    CHECK( actor_peer.observer_messages.pending.empty() );
+    CHECK( observer_peer.observer_messages.pending.empty() );
+
+    const JsonValue actor_val = json_loader::from_string( actor_wire );
+    const JsonObject actor_data = actor_val.get_object();
+    actor_data.allow_omitted_members();
+    REQUIRE( actor_data.has_array( "message_specs" ) );
+    CHECK( actor_data.get_array( "message_specs" ).size() == 1 );
+
+    const JsonValue observer_val = json_loader::from_string( observer_wire );
+    const JsonObject observer_data = observer_val.get_object();
+    observer_data.allow_omitted_members();
+    REQUIRE( observer_data.has_array( "message_specs" ) );
+    CHECK( observer_data.get_array( "message_specs" ).size() == 1 );
+
+    const auto rng_before = rng_get_engine();
+    Messages::clear_messages();
+    cata_mp::apply_observer_messages( actor_data );
+    CHECK( rng_get_engine() == rng_before );
+    const auto actor_msgs = Messages::recent_messages( Messages::size() );
+    REQUIRE( actor_msgs.size() == 1 );
+    CHECK( actor_msgs.front().second == "You strike zombie." );
+
+    // Replaying the same state packet is idempotent.
+    cata_mp::apply_observer_messages( actor_data );
+    CHECK( Messages::recent_messages( Messages::size() ).size() == 1 );
+    CHECK( rng_get_engine() == rng_before );
+
+    // On a bystander client, the identical MessageSpec renders locally in third person.
+    g->multiplayer_session().client_observer_message_sequence = 0;
+    Messages::clear_messages();
+    cata_mp::apply_observer_messages( observer_data );
+    CHECK( rng_get_engine() == rng_before );
+    const auto observer_msgs = Messages::recent_messages( Messages::size() );
+    REQUIRE( observer_msgs.size() == 1 );
+    CHECK( observer_msgs.front().second == "Alen strikes zombie." );
 }
 
 namespace

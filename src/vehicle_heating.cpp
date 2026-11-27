@@ -4,6 +4,7 @@
 #include <climits>
 #include <set>
 
+#include "activities/activity_host_context.h"
 #include "activity_actor.h"
 #include "calendar.h"
 #include "cached_options.h"
@@ -111,7 +112,7 @@ std::optional<heating_plan> plan_heating( Character &who, map &here, vehicle &ta
     drop_locations targets;
     for( const auto &selected : choice.items ) {
         const item_location source = resolve_item_source( who, here, selected.first,
-                                     multiple ? pickup_range : 1 );
+            multiple ? pickup_range : 1 );
         const int count = selected.second;
         if( !source || !source->has_temperature() || source->has_own_flag( flag_HOT ) ||
             !source->is_owned_by( who, true ) || !seen.insert( source->uid().get_value() ).second ||
@@ -307,6 +308,31 @@ class vehicle_heating_activity_actor : public activity_actor
             out.member( "pending", pending );
             out.end_object();
         }
+        void collect_host_replication_hints(
+            const Character &, const map &, activity_host_tracking &tracking ) const override {
+            if( tracking.authoritative ) {
+                tracking.refresh_observers = true;
+            }
+        }
+        void handle_host_operation(
+            Character &who, map &, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override {
+            if( operation == "choose" && who.get_moves() > 0 ) {
+                unload_liquid_choice choice;
+                request.read( "liquid", choice, true );
+                ctx.refresh_observers = true;
+                apply_vehicle_heating_liquid( who, choice, request.get_bool( "allow_consequences", false ) );
+            } else if( operation == "step" && who.get_moves() > 0 ) {
+                who.activity.do_turn( who );
+            }
+        }
+        void write_host_status(
+            Character &, const player_activity &, bool, bool, JsonOut &out ) const override {
+            if( !pending.empty() ) {
+                out.member( "liquid_source_uid", pending.front().uid().get_value() );
+                out.member( "liquid_preview", pending.front() );
+            }
+        }
 };
 } // namespace
 
@@ -434,7 +460,7 @@ static std::optional<vehicle_control_selection> select_mounted_heating( Characte
         return std::nullopt;
     }
     const auto request = query_vehicle_control( who, here, target, here.get_abs( position ),
-                         "heating" );
+        "heating" );
     if( !request ) {
         return std::nullopt;
     }
@@ -442,8 +468,8 @@ static std::optional<vehicle_control_selection> select_mounted_heating( Characte
     const heater source{ {}, true, available, tool.type->charges_to_use(),
         here.get_abs( position ), true, fuel };
     const auto chosen = query_heating_targets( who, tool, source,
-                        ( method == "HEAT_LIQUID_ITEMS" || method == "HEAT_ALL_ITEMS" ),
-                        method != "HEAT_LIQUID_ITEMS" );
+        ( method == "HEAT_LIQUID_ITEMS" || method == "HEAT_ALL_ITEMS" ),
+        method != "HEAT_LIQUID_ITEMS" );
     if( chosen.empty() ) {
         return std::nullopt;
     }
@@ -500,7 +526,7 @@ std::optional<vehicle_control_selection> query_vehicle_heating( Character &who, 
             menu_opts.push_back( {
                 static_cast<int>( i ), std::to_string( i ),
                 string_format( "%s: %s", options[i].first->nname( 1 ),
-                               options[i].first->get_use( options[i].second )->get_name() ),
+                options[i].first->get_use( options[i].second )->get_name() ),
                 true, -1
             } );
         }

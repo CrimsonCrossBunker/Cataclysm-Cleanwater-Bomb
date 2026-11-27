@@ -269,30 +269,6 @@ bool start_insert( Character &who, map &here, const JsonObject &request )
     return owns_inventory_activity( who );
 }
 
-bool reload_locations_accessible( Character &who, map &here, const reload_activity_actor &actor )
-{
-    const auto reachable = [&]( const item_location & location ) {
-        return location &&
-               resolve_item_source( who, here, capture_item_source( who, location ) ) == location;
-    };
-    return reachable( actor.target() ) && ( !actor.needs_ammunition() ||
-                                            reachable( actor.ammunition() ) );
-}
-
-bool reload_wield_allowed( const Character &who, const reload_activity_actor &actor,
-                           const item &preview )
-{
-    if( !who.can_wield( preview ).success() ) {
-        return false;
-    }
-    const item_location weapon = who.get_wielded_item();
-    // Native wielding also requires putting this bag away first. Disposing
-    // it here would copy/remove the very target or ammunition we are using.
-    return !weapon || ( !weapon->has_flag( flag_NO_UNWIELD ) &&
-                        !( actor.target() && weapon->has_item( *actor.target() ) ) &&
-                        !( actor.ammunition() && weapon->has_item( *actor.ammunition() ) ) );
-}
-
 bool start_reload( Character &who, map &here, const JsonObject &request )
 {
     if( who.activity || who.is_dead_state() || who.get_moves() <= 0 ) {

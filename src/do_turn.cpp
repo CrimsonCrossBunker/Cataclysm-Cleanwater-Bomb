@@ -1177,14 +1177,11 @@ bool game::do_avatar_action_loop()
                 }
 
                 {
-                    const unsigned long long pre_msg = cata_mp::is_hosting() ? Messages::size() :
-                                                       0;
                     save_pending_dimension_checkpoint();
                     if( handle_action() ) {
                         ++moves_since_last_save;
                         u.action_taken();
                         if( cata_mp::is_hosting() ) {
-                            cata_mp::host_capture_avatar_msgs( pre_msg );
                             cata_mp::host_broadcast_post_action();
                         }
                     }

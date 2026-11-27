@@ -299,41 +299,42 @@ bool apply_inventory_activity_result( const JsonObject &response )
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     world_session &session = g->multiplayer_session();
     inventory_activity_client_state &view = session.client_inventory_activity;
+    avatar &u = get_avatar();
 
     JsonObject combat = response.get_object( "combat" );
     combat.allow_omitted_members();
-    if( !apply_combat_result( get_avatar(), combat, session.client_pickup ) ) {
+    if( !apply_combat_result( u, combat, session.client_pickup ) ) {
         return true;
     }
     if( response.has_object( "casting_state" ) ) {
-        get_avatar().magic->load_casting_state( response.get_object( "casting_state" ) );
+        u.magic->load_casting_state( response.get_object( "casting_state" ) );
     }
-    if( response.read( "controlling_vehicle", get_avatar().controlling_vehicle ) ) {
-        set_client_ctrl_veh( get_avatar().controlling_vehicle );
+    if( response.read( "controlling_vehicle", u.controlling_vehicle ) ) {
+        set_client_ctrl_veh( u.controlling_vehicle );
     }
-    response.read( "in_vehicle", get_avatar().in_vehicle );
+    response.read( "in_vehicle", u.in_vehicle );
     if( response.has_object( "radio_car" ) ) {
-        apply_radio_car_binding( get_avatar(), response.get_object( "radio_car" ) );
+        apply_radio_car_binding( u, response.get_object( "radio_car" ) );
     }
     if( response.has_object( "remote_vehicle" ) ) {
-        apply_remote_vehicle_binding( get_avatar(), response.get_object( "remote_vehicle" ) );
+        apply_remote_vehicle_binding( u, response.get_object( "remote_vehicle" ) );
     }
     if( response.has_member( "lua_character_state" ) ) {
-        response.read( "lua_character_state", get_avatar().lua_character_state, true );
+        response.read( "lua_character_state", u.lua_character_state, true );
     }
     if( response.has_object( "needs" ) ) {
-        get_avatar().load_needs_state( response.get_object( "needs" ) );
+        u.load_needs_state( response.get_object( "needs" ) );
     }
     if( response.has_object( "body" ) ) {
-        get_avatar().load_turn_state( response.get_object( "body" ) );
-        get_avatar().load_practice_state( response.get_object( "practice" ) );
+        u.load_turn_state( response.get_object( "body" ) );
+        u.load_practice_state( response.get_object( "practice" ) );
     }
     if( response.has_object( "missions" ) ) {
-        apply_mission_view( response.get_object( "missions" ), get_avatar() );
+        apply_mission_view( response.get_object( "missions" ), u );
     }
     if( response.has_array( "radio_contacts" ) ) {
         apply_radio_contacts( response.get_array( "radio_contacts" ),
-                              g->multiplayer_session().client_radio_contacts );
+                              session.client_radio_contacts );
     }
     if( view.active && response.get_int64( "request" ) == view.pending_request ) {
         view.pending_request = 0;
@@ -350,7 +351,7 @@ bool apply_inventory_activity_result( const JsonObject &response )
         }
         view.zone_action_menu = response.get_bool( "zone_actions", false );
         view.zone_editor = response.has_object( "zone_editor" ) ?
-                           zone_edit_session::read_view( get_avatar(), response.get_object( "zone_editor" ) ) : nullptr;
+                           zone_edit_session::read_view( u, response.get_object( "zone_editor" ) ) : nullptr;
         const std::string next_activity = response.get_string( "activity" );
         view.finished = next_activity.empty();
         if( view.finished && view.automatic_mining && view.pending_automove && !view.cancel_requested &&
@@ -359,11 +360,11 @@ bool apply_inventory_activity_result( const JsonObject &response )
             response.read( "automatic_mining_destination", destination, true );
             view.automatic_mining_succeeded = destination == view.pending_automove->target;
         }
-        const auto *construction_view = dynamic_cast<const build_construction_activity_actor *>(
-                                            get_avatar().activity.actor.get() );
+        const bool retain_activity = u.activity && u.activity.actor &&
+                                     u.activity.actor->retain_client_activity_id_on_finish();
         // Keep the accepted construction generation until the view is cleared:
         // an empty first reply rejects a start, while an empty later reply ends work.
-        if( !view.finished || !construction_view ) {
+        if( !view.finished || !retain_activity ) {
             view.activity = next_activity;
         }
         view.needs_placement = response.get_bool( "needs_placement" );
@@ -415,9 +416,8 @@ bool apply_inventory_activity_result( const JsonObject &response )
         view.construction_decision = response.get_string( "construction_decision", "" );
         view.construction_prompt = response.get_string( "construction_prompt", "" );
         view.construction_text = response.get_bool( "construction_text", false );
-        if( auto *build = dynamic_cast<build_construction_activity_actor *>
-                          ( get_avatar().activity.actor.get() ) ) {
-            build->set_view_progress( response.get_string( "construction_progress", "" ) );
+        if( u.activity && u.activity.actor ) {
+            u.activity.actor->apply_client_view_progress( response );
         }
         if( response.has_object( "preview" ) ) {
             view.preview = std::make_shared<item>();
@@ -436,12 +436,9 @@ bool apply_inventory_activity_result( const JsonObject &response )
             response.read( "craft_batch", view.craft_batch, true );
             response.read( "craft_location", view.craft_location );
         }
-        if( inventory_activity_view( get_avatar().activity ) ) {
-            get_avatar().activity.moves_total = response.get_int( "moves_total" );
-            get_avatar().activity.moves_left = response.get_int( "moves_left" );
-            if( auto *craft = dynamic_cast<craft_activity_actor *>( get_avatar().activity.actor.get() ) ) {
-                craft->update_view_progress( response.get_string( "craft_progress", "" ) );
-            }
+        if( inventory_activity_view( u.activity ) ) {
+            u.activity.moves_total = response.get_int( "moves_total" );
+            u.activity.moves_left = response.get_int( "moves_left" );
         }
     }
     return true;

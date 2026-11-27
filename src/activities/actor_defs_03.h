@@ -142,6 +142,12 @@ class spellcasting_activity_actor : public activity_actor
         bool ready_to_finish() const override {
             return !prompt;
         }
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
+        void write_host_status(
+            Character &who, const player_activity &act,
+            bool active, bool needs_placement, JsonOut &out ) const override;
 
         std::string get_progress_message( const player_activity & ) const override;
 
@@ -190,6 +196,9 @@ class move_items_activity_actor : public activity_actor
         const item_move_selection *selected_move() const {
             return owned_selection ? &*owned_selection : nullptr;
         }
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
         float exertion_level() const override {
             static const activity_id ACT_DROP( "ACT_DROP" );
             return owned_selection && owned_selection->dropping ? ACT_DROP->exertion_level() :

@@ -84,6 +84,8 @@ class aim_activity_actor : public activity_actor
             return bionic_uid;
         }
         void update_bionic_weapon( unsigned int uid, const item &weapon );
+        bool resolve_aim_weapon( Character &who, item_location &out ) override;
+        bool apply_bionic_weapon_preview( unsigned int uid, const item &preview ) override;
         void restore_view() const;
         // Load/unload a RELOAD_AND_SHOOT weapon
         bool load_RAS_weapon();
@@ -162,6 +164,15 @@ class bash_activity_actor : public activity_actor
         void finish( player_activity &, Character & ) override {}
 
         void do_turn( player_activity &, Character & ) override;
+        void collect_host_replication_hints(
+            const Character &who, const map &here,
+            activity_host_tracking &tracking ) const override;
+        void handle_host_operation(
+            Character &who, map &here, const std::string &operation,
+            const JsonObject &request, activity_host_op_context &ctx ) override;
+        void write_host_status(
+            Character &who, const player_activity &act,
+            bool active, bool needs_placement, JsonOut &out ) const override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<bash_activity_actor>( *this );
