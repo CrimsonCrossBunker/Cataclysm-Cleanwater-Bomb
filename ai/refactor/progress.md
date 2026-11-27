@@ -94,3 +94,17 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - MCP: `smoke_e2e.py` (`18/18` passed), `scenario_regression.py --verify-determinism` (`8/8` x2 deterministic, `0` errors / `0` debugmsg).
   - Phase 1 Gate (`check_refactor_completion.py --wp` and `--phase 1 --update-ratchet`): `Overall: PASSED` — `G3=487` (`<= 868`), `S3=25`, `H1_total=1213 <= 1790` (`character.h=304 <= 416`, `map.h=302 <= 415`, `item.h=267 <= 401`, `vehicle.h=169 <= 256`, `npc.h=171 <= 302`), `D1=0, D2=0, D5=0, root_forbidden_ui_and_lua=0, B2=0, Q4=(1387, 1804)`.
 
+### Phase 1 Exit Gate (L5/L6 Verification & Tag)
+- **Exit-Gate Fixes**:
+  - `[R1-Fix]` (`4ee123393e7`): Moved projectile damage-type `onhit_effects` into `Creature::deal_projectile_attack` before `deal_damage()` with `safe_reference<Creature>` guards, fixing `shot_custom_damage_type` on one-shot kills (`Damage_type_EOCs` / `Damage_type_effectiveness_vs_monster_resistance` / `shot_custom_damage_type`: `113,531 assertions in 3 test cases` passed).
+  - `[R1-Fix2]` (`4f0b17686b2`): Guarded `Character::die` and `npc::die` with `safe_reference<Creature>` across `mission::on_creature_death` callbacks (fixing `npc_death_callbacks_cannot_fail_replacement_missions` UAF `SIGABRT`), removed obsolete retired-EOC `rng( 0, 0 )` draw in `remote_security_scan_survives_save_and_owner_choice_without_reroll`, and switched `tests/refactor_save_roundtrip_test.cpp` to `set_active_runtimes( {} )` (`456 assertions in 11 test cases` passed).
+  - `[R1-Fix3]` (`b12a24e41df`): Assigned the `followers` faction before `g->load_npcs()` in `autonomy_test_follower` (`tests/npc_autonomy_test.cpp`), preventing `test_talker` (`NC_DOCTOR`, `tacoma_commune`) from triggering `shop_restock()` fallback zones and ground item dumps across surrounding 3x3 tiles.
+- **L5 Full Catch2 Sweep** (`/tmp/phase1_l5_report.json` + `[R1-Fix3]`):
+  - Executed `4,112/4,112` tests sequentially in cgroup-isolated `env PATH=` batches (`missing_count=0`, `unexpected crashes=0`): `3,958` passed in initial 8 batches, `12/13` batch-noise failures passed isolated, and final `1/13` (`npc_prioritizes_urgent_team_treatment_before_optional_weapon_retrieval`) fixed by `[R1-Fix3]` and verified across seeds `1, 2, 3, 42, 20261125` (`15 assertions in 1 test case` each) plus full `[npc][autonomy]` (`934 assertions in 63 test cases`, `--rng-seed 20261125 --order lex`).
+  - `141` pre-existing Phase 0 baseline failures reproduced, `19` baseline failures now passing, and `1` known pre-existing baseline-failed `src/uilist.cpp:452` abort (`glide_choice_preview_does_not_try_to_escape_restraints`) -> `0` new regressions vs Phase 0 baseline.
+- **L6 Benchmarks**:
+  - Simulation (`bench_refactor_perf.py`, 3 runs x 1,000 turns, seed `20261125`): `mean_ms_per_turn = 16.835203` (`min=16.798983, median=16.851039, max=16.855586, stdev=0.031449`, `+4.01%` vs Phase 0 `16.186161`, within `<= 110%` cap `17.805`; `monsters_cleared=137`, `0` debugmsg errors).
+  - Incremental rebuild (`src/character.h` comment touch, `PCH=0`, `CCB_MAX_JOBS=3`, `ODIR=build/obj-release`): `4388.759554s` across `967` transitive units (`~4.54s/unit`, direct `H1(character.h)` reduced `595 -> 304`, `-48.9%`; post-restore warm noop `0` units compiled).
+- **Phase 1 Gate (`check_refactor_completion.py --compile-commands build/compile-db/compile_commands.json --phase 1`, `ast=libclang`)**: `Overall: PASSED` (`D1=0, D2=0, D5=0, root_forbidden_ui_and_lua=0, H1_total=1213 <= 1790, Q4=(1387, 1804), B2=0`). Tagged `r-phase1-done`.
+
+
