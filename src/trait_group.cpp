@@ -9,11 +9,11 @@
 #include "cata_assert.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "mutation.h"
 #include "rng.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "uilist.h"
 
 using namespace trait_group;
 
@@ -84,14 +84,21 @@ Trait_group_tag trait_group::load_trait_group( const JsonValue &value,
 void trait_group::debug_spawn()
 {
     std::vector<Trait_group_tag> groups = mutation_branch::get_all_group_names();
-    uilist menu;
-    menu.text = _( "Test which group?" );
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = _( "Test which group?" );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    menu_opts.reserve( groups.size() );
     for( size_t i = 0; i < groups.size(); i++ ) {
-        menu.entries.emplace_back( static_cast<int>( i ), true, -2, groups[i].str() );
+        ccb::legacy_frontends::menus::gameplay_menu_option opt;
+        opt.retval = static_cast<int>( i );
+        opt.id = groups[i].str();
+        opt.label = groups[i].str();
+        opt.use_empty_input_event = true;
+        menu_opts.push_back( std::move( opt ) );
     }
     while( true ) {
-        menu.query();
-        const int index = menu.ret;
+        const int index = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                              "trait_group::debug_spawn", cfg, menu_opts );
         if( index >= static_cast<int>( groups.size() ) || index < 0 ) {
             break;
         }
@@ -108,13 +115,20 @@ void trait_group::debug_spawn()
         for( const auto &e : traitnames ) {
             traitnames2.insert( std::pair<int, std::string>( e.second, e.first ) );
         }
-        uilist menu2;
-        menu2.text = _( "Result of 100 spawns:" );
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg2;
+        cfg2.text = _( "Result of 100 spawns:" );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu2_opts;
+        menu2_opts.reserve( traitnames2.size() );
         for( const auto &e : traitnames2 ) {
-            menu2.entries.emplace_back( static_cast<int>( menu2.entries.size() ), true, -2,
-                                        string_format( _( "%d x %s" ), e.first, e.second ) );
+            ccb::legacy_frontends::menus::gameplay_menu_option opt;
+            opt.retval = static_cast<int>( menu2_opts.size() );
+            opt.id = std::to_string( opt.retval );
+            opt.label = string_format( _( "%d x %s" ), e.first, e.second );
+            opt.use_empty_input_event = true;
+            menu2_opts.push_back( std::move( opt ) );
         }
-        menu2.query();
+        ccb::legacy_frontends::menus::choose_gameplay_menu(
+            "trait_group::debug_spawn_results", cfg2, menu2_opts );
     }
 }
 

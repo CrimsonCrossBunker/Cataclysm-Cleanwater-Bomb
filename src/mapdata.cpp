@@ -33,6 +33,7 @@
 #include "item.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "lua_platform_content.h"
 #include "mod_manager.h"
 #include "options.h"
@@ -43,7 +44,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 
 
 static furn_id f_null;
@@ -839,7 +839,7 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
         return;
     }
 
-    // skip uilist query if only 1 option
+    // skip menu query if only 1 option
     if( examine_actor.size() + examine_func.size() == 1 ) {
         if( examine_actor.size() == 1 ) {
             examine_actor.front()->call( you, examp );
@@ -860,31 +860,37 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
         return;
     }
 
-    uilist selector;
-    selector.text = string_format( _( "What to do with the %s?" ), name() );
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = string_format( _( "What to do with the %s?" ), name() );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    menu_opts.reserve( examine_func.size() + examine_actor.size() );
 
     for( const iexamine_functions &func : examine_func ) {
-        uilist_entry e( func.get_name() );
-        e.enabled = func.can_examine( examp );
-        selector.addentry( e );
+        menu_opts.push_back( {
+            static_cast<int>( menu_opts.size() ), std::to_string( menu_opts.size() ),
+            func.get_name(), func.can_examine( examp ), -1
+        } );
     }
 
     for( const cata::clone_ptr<iexamine_actor> &act : examine_actor ) {
-        uilist_entry e( act->get_name() );
-        selector.addentry( e );
+        menu_opts.push_back( {
+            static_cast<int>( menu_opts.size() ), std::to_string( menu_opts.size() ),
+            act->get_name(), true, -1
+        } );
     }
 
-    selector.query();
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "mapdata::examine", cfg, menu_opts );
 
-    if( selector.ret < 0 ) {
+    if( ret < 0 || static_cast<size_t>( ret ) >= menu_opts.size() ) {
         return;
     }
 
-    if( selector.ret < static_cast<int>( examine_func.size() ) ) {
-        const int i = selector.ret;
+    if( ret < static_cast<int>( examine_func.size() ) ) {
+        const int i = ret;
         examine_func[i].examine( you, examp );
     } else {
-        const int i = selector.ret - examine_func.size();
+        const int i = ret - examine_func.size();
         examine_actor[i]->call( you, examp );
     }
 }

@@ -43,13 +43,13 @@
 #include "translations.h"
 #include "activity_actor_definitions.h"
 #include "activity_type.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "creature.h"
 #include "effect.h"
 #include "inventory.h"
 #include "item_location.h"
 #include "item_source.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "map_viewpoint.h"
 #include "monster.h"
 #include "pickup.h"
@@ -368,9 +368,8 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
             if( other && ( other->has_effect( efftype_id( "pet" ) ) ||
                            ( other->as_npc() && other->as_npc()->is_friendly( who ) ) ) ) {
                 const std::string msg = _( "Your attack may cause accidental injury, continue?" );
-                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                    "mp_gamestate::melee_collateral", msg );
-                collateral = ans ? *ans : query_yn( msg );
+                collateral = ccb::legacy_frontends::menus::confirm_mp_yn(
+                                 "mp_gamestate::melee_collateral", msg );
                 if( !collateral ) {
                     return;
                 }

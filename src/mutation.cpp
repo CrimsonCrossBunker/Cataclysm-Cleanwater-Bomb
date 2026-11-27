@@ -32,6 +32,7 @@
 #include "game.h"
 #include "item.h"
 #include "itype.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "lua_platform_hooks.h"
 #include "magic.h"
 #include "magic_enchantment.h"
@@ -53,7 +54,6 @@
 #include "talker.h"
 #include "text_snippets.h"
 #include "translations.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "weighted_list.h"
 
@@ -1467,15 +1467,17 @@ bool Character::mutation_selector( const std::vector<trait_id> &prospective_trai
     }
 
     // Setup menu
-    uilist mmenu;
-    mmenu.text =
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text =
         _( "As your body transforms, you realize that by asserting your willpower, you can guide these changes to an extent." );
-    auto make_entries = [this, &mmenu]( const std::vector<trait_id> &traits ) {
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    auto make_entries = [this, &menu_opts]( const std::vector<trait_id> &traits ) {
         const size_t iterations = traits.size();
+        menu_opts.reserve( iterations );
         for( int i = 0; i < static_cast<int>( iterations ); ++i ) {
             const trait_id &trait = traits[i];
             const std::string &entry_name = mutation_name( trait );
-            mmenu.addentry( i, true, MENU_AUTOASSIGN, entry_name );
+            menu_opts.push_back( { i, trait.str(), entry_name, true, -1 } );
         }
     };
 
@@ -1620,12 +1622,13 @@ bool Character::mutation_selector( const std::vector<trait_id> &prospective_trai
     make_entries( traits );
 
     // Display menu and handle selection
-    mmenu.query();
-    if( mmenu.ret >= 0 ) {
-        if( traits[mmenu.ret]->threshold ) {
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "mutation::mutate", cfg, menu_opts );
+    if( ret >= 0 && static_cast<size_t>( ret ) < traits.size() ) {
+        if( traits[ret]->threshold ) {
             cross_threshold( cat );
         } else {
-            if( mutate_towards( traits[mmenu.ret], cat, nullptr, use_vitamins ) ) {
+            if( mutate_towards( traits[ret], cat, nullptr, use_vitamins ) ) {
                 add_msg_if_player( m_mixed, mutation_category_trait::get_category( cat ).mutagen_message() );
             }
         }
@@ -2661,11 +2664,13 @@ std::string Character::mutation_desc( const trait_id &mut ) const
 
 void Character::customize_appearance( customize_appearance_choice choice )
 {
-    uilist amenu;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
     trait_id current_trait;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
 
-    auto make_entries = [this, &amenu, &current_trait]( const std::vector<trait_id> &traits ) {
+    auto make_entries = [this, &menu_opts, &current_trait]( const std::vector<trait_id> &traits ) {
         const size_t iterations = traits.size();
+        menu_opts.reserve( iterations );
         for( int i = 0; i < static_cast<int>( iterations ); ++i ) {
             const trait_id &trait = traits[i];
             bool char_has_trait = false;
@@ -2676,9 +2681,11 @@ void Character::customize_appearance( customize_appearance_choice choice )
 
             const std::string has_it = char_has_trait ? " *" : "";
 
-            amenu.addentry(
-                i, true, MENU_AUTOASSIGN,
-                trait->variants.empty() ? mutation_name( trait ) + has_it : trait->name() + has_it );
+            menu_opts.push_back( {
+                i, trait.str(),
+                trait->variants.empty() ? mutation_name( trait ) + has_it : trait->name() + has_it,
+                true, -1
+            } );
         }
     };
 
@@ -2686,22 +2693,22 @@ void Character::customize_appearance( customize_appearance_choice choice )
     std::string end_message;
     switch( choice ) {
         case customize_appearance_choice::EYES:
-            amenu.text = _( "Choose a new eye color" );
+            cfg.text = _( "Choose a new eye color" );
             traits = get_mutations_in_type( trait_type_eye_color );
             end_message = _( "Maybe things will be better by seeing it with new eyes." );
             break;
         case customize_appearance_choice::HAIR:
-            amenu.text = _( "Choose a new hairstyle" );
+            cfg.text = _( "Choose a new hairstyle" );
             traits = get_mutations_in_type( trait_type_hair_style );
             end_message = _( "A change in hairstyle will freshen up the mood." );
             break;
         case customize_appearance_choice::HAIR_F:
-            amenu.text = _( "Choose a new facial hair style" );
+            cfg.text = _( "Choose a new facial hair style" );
             traits = get_mutations_in_type( trait_type_facial_hair );
             end_message = _( "Surviving the end with style." );
             break;
         case customize_appearance_choice::SKIN:
-            amenu.text = _( "Choose a new skin color" );
+            cfg.text = _( "Choose a new skin color" );
             traits = get_mutations_in_type( trait_type_skin_tone );
             end_message = _( "Life in the Cataclysm seems to have changed you." );
             break;
@@ -2713,14 +2720,16 @@ void Character::customize_appearance( customize_appearance_choice choice )
     } ), traits.end() );
 
     if( traits.empty() ) {
-        popup( _( "No traits found." ) );
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "mutation::customize_appearance", _( "No traits found." ) );
     }
 
     make_entries( traits );
 
-    amenu.query();
-    if( amenu.ret >= 0 ) {
-        const trait_id &trait_selected = traits[amenu.ret];
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "mutation::customize_appearance_pick", cfg, menu_opts );
+    if( ret >= 0 && static_cast<size_t>( ret ) < traits.size() ) {
+        const trait_id &trait_selected = traits[ret];
         if( has_permanent_trait( current_trait ) ) {
             remove_mutation( current_trait );
         }

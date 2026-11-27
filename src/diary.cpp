@@ -22,6 +22,7 @@
 #include "game.h"
 #include "json.h"
 #include "kill_tracker.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "magic.h"
 #include "mission.h"
 #include "mtype.h"
@@ -513,7 +514,8 @@ std::string diary::get_head_text( bool is_summary )
 
 void diary::death_entry()
 {
-    bool lasttime = query_yn( _( "Open diary for the last time?" ) );
+    bool lasttime = ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                        "diary::death_entry", _( "Open diary for the last time?" ) );
     if( lasttime ) {
         show_diary_ui( this );
     }

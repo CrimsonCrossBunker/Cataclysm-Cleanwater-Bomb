@@ -25,6 +25,7 @@
 #include "item_location.h"
 #include "item_pocket.h"
 #include "itype.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "map_selector.h"
 #include "player_activity.h"
@@ -32,7 +33,6 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "value_ptr.h"
 #include "vehicle_selector.h"
 #include "visitable.h"
@@ -261,9 +261,11 @@ void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> 
     int qty = 0;
 
     if( moved_mod.is_irremovable() ) {
-        if( !query_yn( _( "Permanently install your %1$s in your %2$s?" ),
-                       colorize( moved_mod.tname(), moved_mod.color_in_inventory() ),
-                       colorize( wielded_gun->tname(), wielded_gun->color_in_inventory() ) ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                "character_guns::gunmod_add",
+                string_format( _( "Permanently install your %1$s in your %2$s?" ),
+                               colorize( moved_mod.tname(), moved_mod.color_in_inventory() ),
+                               colorize( wielded_gun->tname(), wielded_gun->color_in_inventory() ) ) ) ) {
             add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }
@@ -281,24 +283,30 @@ void Character::gunmod_add( item &gun, item &mod, const std::optional<itype_id> 
         }
         option_index = std::distance( options.begin(), found );
     } else if( options.size() > 1 ) {
-        uilist prompt;
-        prompt.text = string_format( _( "Attach your %1$s to your %2$s?" ), moved_mod.tname(),
-                                     wielded_gun->tname() );
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.text = string_format( _( "Attach your %1$s to your %2$s?" ), moved_mod.tname(),
+                                  wielded_gun->tname() );
 
         const std::vector<int> hotkeys = { 'w', 'f', 'g' };
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        menu_opts.reserve( options.size() );
         for( size_t index = 0; index < options.size(); ++index ) {
             const gunmod_ui::installation_option &option = options[index];
-            prompt.addentry( index, option.available, hotkeys[index],
-                             string_format( _( "%1$s (%2$d charges): %3$d%% success, %4$d%% damage on failure" ),
-                                            option.name(), option.charges, option.success, option.damage ) );
+            menu_opts.push_back( {
+                static_cast<int>( index ), std::to_string( index ),
+                string_format( _( "%1$s (%2$d charges): %3$d%% success, %4$d%% damage on failure" ),
+                               option.name(), option.charges, option.success, option.damage ),
+                option.available, index < hotkeys.size() ? hotkeys[index] : -1
+            } );
         }
 
-        prompt.query();
-        if( prompt.ret < 0 ) {
+        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                            "character_guns::gunmod_add_tool", cfg, menu_opts );
+        if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
             add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }
-        option_index = prompt.ret;
+        option_index = ret;
     }
 
     const gunmod_ui::installation_option &option = options[option_index];

@@ -1,4 +1,5 @@
 #include "faction_ui.h"
+#include "legacy_frontends/menus/dialogue_prompts.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -41,6 +42,7 @@
 #include "npc.h"
 #include "npc_radio.h"
 #include "output.h"
+#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "point.h"
@@ -56,6 +58,21 @@
 #include "vitamin.h"
 
 template <typename T> struct enum_traits;
+
+namespace ccb::legacy_frontends::menus
+{
+
+void show_dialogue_npc_om_path( npc &p )
+{
+    if( is_dialogue_prompt_headless() ) {
+        return;
+    }
+    g->follower_path_to_show = &p; // Necessary for overmap display in tiles version...
+    ui::omap::display_npc_path( p.pos_abs_omt(), p.omt_path );
+    g->follower_path_to_show = nullptr;
+}
+
+} // namespace ccb::legacy_frontends::menus
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -970,4 +987,13 @@ void faction_ui::radio_the_faction()
     npc *n = applicable_repres[call_npc_query.ret];
     get_avatar().talk_to( get_talker_for( n ), true, false, false,
                           n->chatbin.talk_radio );
+}
+
+bool npc::query_yn( const std::string &msg ) const
+{
+    add_msg_debug( debugmode::DF_NPC,
+                   "%s declines this query_yn because they are an NPC (automatic, always declines).\n %s",
+                   disp_name(), msg );
+    // NPCs don't like queries - most of them are in the form of "Do you want to get hurt?".
+    return false;
 }

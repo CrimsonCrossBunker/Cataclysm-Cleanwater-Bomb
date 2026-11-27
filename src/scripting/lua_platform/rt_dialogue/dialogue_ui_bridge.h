@@ -42,6 +42,9 @@ bool run_platform_canvas_window_ui(
     const std::string &title, int width, int height, bool allow_quit,
     const std::string &music_asset, const canvas_frame_callback &on_frame );
 
+bool is_presentation_headless();
+void notify_dialogue_popup_ui( const char *source, const std::string &message );
+
 void presentation_notice_ui( const std::string &message );
 int presentation_notice_any_key_ui( const std::string &message );
 int presentation_notice_top_ui( const std::string &message );

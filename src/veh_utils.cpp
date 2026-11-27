@@ -16,7 +16,6 @@
 #include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
-#include "cata_imgui.h"
 #include "character.h"
 #include "coordinates.h"
 #include "debug.h"
@@ -24,8 +23,6 @@
 #include "game.h"
 #include "game_constants.h"
 #include "itype.h"
-#include "input_context.h"
-#include "input_enums.h"
 #include "item.h"
 #include "item_location.h"
 #include "map.h"
@@ -35,7 +32,6 @@
 #include "temp_crafting_inventory.h"
 #include "translation.h"
 #include "translations.h"
-#include "uilist.h"
 #include "units.h"
 #include "veh_type.h"
 #include "vehicle.h"
@@ -267,21 +263,6 @@ veh_menu_item &veh_menu_item::skip_locked_check( const bool skip_locked_check )
     return *this;
 }
 
-static std::optional<input_event> veh_keybind( const std::optional<std::string> &hotkey )
-{
-    if( !hotkey.has_value() || hotkey->empty() ) {
-        return std::nullopt;
-    }
-
-    const std::vector<input_event> hk = input_context( "VEHICLE" )
-                                        .keys_bound_to( *hotkey, /* maximum_modifier_count = */ 1 );
-    if( !hk.empty() ) {
-        return hk.front();
-    }
-
-    return input_event();
-}
-
 veh_menu_item &veh_menu_item::hotkey( const char hotkey_char )
 {
     this->_hotkey_action = std::nullopt;
@@ -378,175 +359,4 @@ void veh_menu::reset( bool keep_last_selected )
 {
     last_selected = keep_last_selected ? last_selected : std::nullopt;
     items.clear();
-}
-
-std::vector<uilist_entry> veh_menu::get_uilist_entries() const
-{
-    std::vector<uilist_entry> entries;
-
-    for( size_t i = 0; i < items.size(); i++ ) {
-        const veh_menu_item &it = items[i];
-        uilist_entry entry( it._text, std::nullopt );
-        if( it._hotkey_action.has_value() ) {
-            entry = uilist_entry( it._text, veh_keybind( it._hotkey_action ) );
-        } else if( it._hotkey_char.has_value() ) {
-            entry = uilist_entry( it._text, it._hotkey_char.value() );
-        }
-
-        entry.retval = static_cast<int>( i );
-        entry.desc = it._desc;
-        entry.enabled = it._enabled;
-        entry.text_color = it._text_color;
-        if( it._symbol != 0 ) {
-            entry.extratxt.color = it._symbol_color;
-            entry.extratxt.sym = it._symbol;
-        }
-
-        if( it._check_locked && veh.is_locked ) {
-            entry.enabled = false;
-            if( !entry.desc.empty() ) {
-                entry.desc += "\n";
-            }
-            entry.desc += _( "Vehicle is locked." );
-        }
-
-        entries.push_back( entry );
-    }
-
-    return entries;
-}
-
-namespace
-{
-class veh_menu_cb : public uilist_callback
-{
-    public:
-        explicit veh_menu_cb( const std::vector<tripoint> &pts ) : points( pts ) {
-            last = INT_MIN;
-            avatar &player_character = get_avatar();
-            last_view = player_character.view_offset;
-            terrain_draw_cb = make_shared_fast<game::draw_callback_t>( [this, &player_character]() {
-                if( draw_trail && last >= 0 && static_cast<size_t>( last ) < points.size() ) {
-                    g->draw_trail_to_square( player_character.view_offset, true );
-                }
-            } );
-            g->add_draw_callback( terrain_draw_cb );
-        }
-
-        ~veh_menu_cb() override {
-            get_avatar().view_offset = last_view;
-        }
-
-        std::function<void()> on_select;
-        bool draw_trail;
-    private:
-        const std::vector< tripoint > &points;
-        int last; // to suppress redrawing
-        tripoint_rel_ms last_view; // to reposition the view after selecting
-        shared_ptr_fast<game::draw_callback_t> terrain_draw_cb;
-
-        void select( uilist *menu ) override {
-            if( last == menu->selected ) {
-                return;
-            }
-            last = menu->selected;
-            avatar &player_character = get_avatar();
-            if( menu->selected < 0 || menu->selected >= static_cast<int>( points.size() ) ) {
-                player_character.view_offset = tripoint_rel_ms::zero;
-            } else {
-                const tripoint &center = points[menu->selected];
-                player_character.view_offset = tripoint_rel_ms( center - player_character.pos_bub().raw() );
-                // Remove next line if/when it's wanted/safe to shift view to other zlevels
-                player_character.view_offset.z() = 0;
-            }
-            g->invalidate_main_ui_adaptor();
-            if( on_select ) {
-                on_select();
-                map &here = get_map(); // TODO: Handle getting the correct map.
-                here.invalidate_map_cache( here.get_abs_sub().z() );
-            }
-        }
-};
-} // namespace
-
-bool veh_menu::query()
-{
-    map &here = get_map(); // TODO: Handle getting the correct map.
-
-    if( items.empty() ) {
-        debugmsg( "veh_menu::query() called with empty items" );
-        return false;
-    }
-
-    uilist menu;
-
-    menu.input_category = "VEHICLE";
-    for( const veh_menu_item &it : items ) {
-        if( it._hotkey_action.has_value() ) {
-            menu.additional_actions.emplace_back( it._hotkey_action.value(), translation() );
-        }
-    }
-
-    menu.title = title;
-    menu.entries = get_uilist_entries();
-    menu.desc_enabled = std::any_of( menu.entries.begin(), menu.entries.end(),
-    []( const uilist_entry & it ) {
-        return !it.desc.empty();
-    } );
-    menu.hilight_disabled = true;
-
-    const std::vector<tripoint> locations = get_locations();
-    veh_menu_cb cb( locations );
-
-    cb.on_select = [this, &menu]() {
-        if( items[menu.selected]._on_select ) {
-            items[menu.selected]._on_select();
-        }
-    };
-
-    if( locations.size() == items.size() ) { // all items have valid location attached
-        menu.callback = &cb;
-        menu.desired_bounds = { 4.0, -1.0, -1.0, -1.0 };
-    } else {
-        menu.callback = nullptr;
-    }
-
-    if( last_selected.has_value() ) { // have selection from previous query
-        menu.selected = std::min( static_cast<int>( items.size() ), last_selected.value() );
-    } else { // find first element with select enabled
-        for( menu.selected = 0; menu.selected < static_cast<int>( items.size() ); menu.selected++ ) {
-            if( items[menu.selected]._selected ) {
-                break; // found first selected element
-            }
-        }
-    }
-    menu.query();
-    last_selected = menu.selected;
-
-    const size_t index = static_cast<size_t>( menu.ret );
-    if( index >= items.size() ) {
-        return false;
-    }
-
-    const veh_menu_item &chosen = items[index];
-    if( chosen._check_theft && !veh.handle_potential_theft( get_player_character() ) ) {
-        return false;
-    }
-
-    if( !chosen._on_submit ) {
-        debugmsg( "selected veh_menu_item has no attached std::function" );
-        return false;
-    }
-
-    chosen._on_submit();
-
-    // There's probably a better way to detect this?
-    // If we're swapping dimensions the veh reference has been invalidated.
-    if( !g->swapping_dimensions ) {
-        veh.refresh( );
-        here.invalidate_visibility_cache();
-        here.invalidate_map_cache( here.get_abs_sub().z() );
-    }
-
-    return chosen._keep_menu_open;
 }

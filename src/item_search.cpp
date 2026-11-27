@@ -50,7 +50,7 @@ static std::function< bool( const item & )> can_contain_filter( std::string_view
     try {
         uni = detail::read_from_json_string_common<Unit>( filter, units, error );
     } catch( math::runtime_error &err ) {
-        // TODO notify the user: popup( err.what() );
+        // TODO notify the user about err.what().
     }
     // copy the debug item template (itype), put it on heap so the itype pointer doesn't move
     // TODO unique_ptr

@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -315,18 +316,15 @@ sol::table pick_character_body_part(
     }
     std::optional<bodypart_id> picked;
     if( interactive && candidates.size() > 1 ) {
-        uilist menu;
-        menu.allow_cancel = options.allow_cancel;
-        menu.title = options.title;
+        std::vector<std::string> labels;
+        labels.reserve( candidates.size() );
         for( const bodypart_id &part : candidates ) {
-            menu.addentry(
-                MENU_AUTOASSIGN, true,
-                MENU_AUTOASSIGN, body_part_name( part ) );
+            labels.push_back( body_part_name( part ) );
         }
-        menu.query();
-        if( menu.ret >= 0 &&
-            menu.ret < static_cast<int>( candidates.size() ) ) {
-            picked = candidates[static_cast<std::size_t>( menu.ret )];
+        const int chosen = choose_simple_menu_ui( options.title, labels, options.allow_cancel );
+        if( chosen >= 0 &&
+            chosen < static_cast<int>( candidates.size() ) ) {
+            picked = candidates[static_cast<std::size_t>( chosen )];
         }
     } else {
         picked = candidates.at(

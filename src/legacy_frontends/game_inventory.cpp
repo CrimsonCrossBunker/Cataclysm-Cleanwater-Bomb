@@ -1,3 +1,4 @@
+#define MP_ENABLED
 #include "game_inventory.h"
 
 #include <cata_imgui.h>
@@ -20,7 +21,9 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
+#include "auto_pickup.h"
 #include "avatar.h"
+#include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -29,23 +32,33 @@
 #include "character.h"
 #include "character_id.h"
 #include "color.h"
+#include "contents_change_handler.h"
+#include "core/ui_prompt_hook.h"
 #include "damage.h"
 #include "debug.h"
 #include "display.h"
+#include "domains/game/game_internal.h"
+#include "domains/items/item_sub_internal.h"
 #include "enums.h"
 #include "flag.h"
+#include "flat_set.h"
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "gunmod_ui.h"
 #include "input.h"
 #include "input_context.h"
+#include "input_enums.h"
+#include "input_popup.h"
 #include "inventory.h"
 #include "inventory_ui.h"
 #include "item.h"
+#include "item_action.h"
+#include "item_category.h"
 #include "item_contents.h"
 #include "item_insert.h"
 #include "item_location.h"
 #include "item_pocket.h"
+#include "iteminfo_query.h"
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
@@ -53,6 +66,10 @@
 #include "map.h"
 #include "mapdata.h"
 #include "messages.h"
+#include "mp_client_conn.h"
+#include "mp_equipment.h"
+#include "mp_inventory_activity.h"
+#include "mp_unload.h"
 #include "npc.h"
 #include "npctrade.h"
 #include "options.h"
@@ -62,6 +79,7 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
+#include "popup.h"
 #include "proficiency.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"
@@ -3427,6 +3445,701 @@ item::reload_option game_menus::inv::select_ammo( Character &you, const item_loc
     return opt;
 }
 
+namespace
+{
+
+int resolve_pocket_headless_choice( const std::optional<int> &chosen,
+                                    const std::vector<ccb::core::ui_prompt_option> &options )
+{
+    if( !chosen.has_value() ) {
+        return UILIST_CANCEL;
+    }
+    const bool valid = std::any_of( options.begin(), options.end(),
+    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
+        return opt.enabled && opt.retval == *chosen;
+    } );
+    return valid ? *chosen : UILIST_CANCEL;
+}
+
+void collect_pocket_prompt_options( item_location il, const std::string &depth,
+                                    std::vector<ccb::core::ui_prompt_option> &options,
+                                    int &next_idx )
+{
+    item &i = *il;
+    if( i.get_container_pockets().empty() ) {
+        return;
+    }
+    options.push_back( { -1, "", string_format( "%s%s", depth, i.display_name() ), false } );
+    int pocket_num = 1;
+    for( item_pocket *it_pocket : i.get_container_pockets() ) {
+        const std::string temp = string_format( "%d -", pocket_num );
+        options.push_back( {
+            next_idx,
+            string_format( "pocket_%d", next_idx ),
+            string_format( "%s%s %s/%s",
+            depth,
+            temp,
+            vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
+            vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ),
+            true
+        } );
+        ++next_idx;
+        ++pocket_num;
+        for( item *it : it_pocket->all_items_top() ) {
+            collect_pocket_prompt_options( item_location( il, it ), depth + "  ", options, next_idx );
+        }
+    }
+}
+
+class pocket_favorite_callback : public uilist_callback
+{
+    private:
+        std::vector<std::tuple<item_pocket *, int, uilist_entry *, item_location>> saved_pockets;
+        bool whitelist = true;
+        std::pair<item *, item_pocket *> item_to_move = { nullptr, nullptr };
+        bool needs_to_refresh = false;
+        std::string uilist_text;
+        std::vector<item_location> to_organize;
+
+        void move_item( uilist *menu, item_pocket *selected_pocket );
+        void refresh_columns( uilist *menu );
+        void add_pockets( item_location il, uilist &pocket_selector, const std::string &depth );
+    public:
+        explicit pocket_favorite_callback( const std::string &uilist_text,
+                                           const std::vector<item_location> &to_organize,
+                                           uilist &pocket_selector );
+        void refresh( uilist *menu ) override;
+        float desired_extra_space_right( ) override {
+            return std::max( ImGui::GetMainViewport()->Size.x / 2,
+                             ImGui::GetMainViewport()->Size.x - ( 50 * ImGui::CalcTextSize( "X" ).x ) );
+        }
+        bool key( const input_context &, const input_event &event, int entnum, uilist *menu ) override;
+};
+
+void pocket_favorite_callback::refresh( uilist *menu )
+{
+    if( needs_to_refresh ) {
+        refresh_columns( menu );
+        needs_to_refresh = false;
+    }
+
+    item_pocket *selected_pocket = nullptr;
+    int i = 0;
+    int pocket_num = 0;
+    for( std::tuple<item_pocket *, int, uilist_entry *, item_location> &pocket_val : saved_pockets ) {
+        item_pocket *pocket = std::get<0>( pocket_val );
+        if( pocket == nullptr || ( pocket->get_pocket_data() &&
+                                   !pocket->is_type( pocket_type::CONTAINER ) ) ) {
+            ++i;
+            continue;
+        }
+
+        if( i == menu->previewing ) {
+            selected_pocket = pocket;
+            pocket_num = std::get<1>( pocket_val ) + 1;
+            break;
+        }
+        ++i;
+    }
+
+    if( selected_pocket != nullptr && !selected_pocket->is_forbidden() ) {
+        std::vector<iteminfo> info;
+
+        ImGui::TableSetColumnIndex( 2 );
+        ImGui::PushStyleColor( ImGuiCol_Text, c_light_gray );
+        ImGui::TextWrapped( "%s", _( "Currently modifying " ) );
+        ImGui::SameLine( 0.0, 0.0 );
+        ImGui::PushStyleColor( ImGuiCol_Text, c_light_blue );
+        ImGui::TextWrapped( "%s", whitelist ? _( "whitelist" ) : _( "blacklist" ) );
+        ImGui::PopStyleColor();
+        ImGui::PopStyleColor();
+        ImGui::NewLine();
+        ImGui::NewLine();
+
+        selected_pocket->general_info( info, pocket_num, true );
+        cataimgui::draw_colored_text( format_item_info( info, {} ) );
+        info.clear();
+
+        selected_pocket->favorite_info( info );
+        cataimgui::draw_colored_text( format_item_info( info, {} ) );
+        info.clear();
+
+        selected_pocket->contents_info( info, pocket_num, true );
+        cataimgui::draw_colored_text( format_item_info( info, {} ) );
+    }
+}
+
+pocket_favorite_callback::pocket_favorite_callback( const std::string &uilist_text,
+        const std::vector<item_location> &to_organize, uilist &pocket_selector )
+    : uilist_text( uilist_text ), to_organize( to_organize )
+{
+    for( const item_location &il : to_organize ) {
+        add_pockets( il, pocket_selector, "" );
+    }
+}
+
+void pocket_favorite_callback::add_pockets( item_location il,
+        uilist &pocket_selector,
+        const std::string &depth )
+{
+    item &i = *il;
+    if( i.get_container_pockets().empty() ) {
+        return;
+    }
+
+    pocket_selector.addentry( -1, false, '\0', string_format( "%s%s", depth, i.display_name() ) );
+    saved_pockets.emplace_back( nullptr, 0, nullptr, item_location() );
+
+    uilist_entry *item_entry = &pocket_selector.entries.back();
+    int pocket_num = 1;
+    for( item_pocket *it_pocket : i.get_container_pockets() ) {
+        std::string temp = string_format( "%d -", pocket_num );
+
+        pocket_selector.addentry( 0, true, '\0', string_format( "%s%s %s/%s",
+                depth,
+                temp,
+                vol_to_info( "", "", it_pocket->contents_volume() ).sValue,
+                vol_to_info( "", "", it_pocket->volume_capacity() ).sValue ) );
+        saved_pockets.emplace_back( it_pocket, pocket_num - 1, item_entry, il );
+        pocket_num++;
+
+        for( item *it : it_pocket->all_items_top() ) {
+            add_pockets( item_location( il, it ), pocket_selector, depth + "  " );
+        }
+    }
+}
+
+void pocket_favorite_callback::refresh_columns( uilist *menu )
+{
+    menu->entries.clear();
+    saved_pockets.clear();
+    for( const item_location &il : to_organize ) {
+        add_pockets( il, *menu, "" );
+    }
+    menu->setup();
+}
+
+void pocket_favorite_callback::move_item( uilist *menu, item_pocket *selected_pocket )
+{
+    if( item_to_move.second == nullptr ) {
+        const std::string prompt_title = _( "Select an item from the pocket" );
+        std::vector<item *> item_list;
+        for( item *it_in : selected_pocket->all_items_top() ) {
+            item_list.emplace_back( it_in );
+        }
+
+        std::sort( item_list.begin(), item_list.end() );
+
+        int selected_ret = UILIST_CANCEL;
+        if( item_list.empty() ) {
+            const std::string msg = _( "No items in the pocket." );
+            if( ccb::core::try_headless_notify_popup( "item_contents::move_item", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            } else {
+                popup( msg, PF_GET_KEY );
+            }
+        } else if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( item_list.size() );
+            for( size_t idx = 0; idx < item_list.size(); ++idx ) {
+                options.push_back( {
+                    static_cast<int>( idx ),
+                    std::to_string( idx ),
+                    item_list[idx]->display_name(),
+                    true
+                } );
+            }
+            selected_ret = resolve_pocket_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "item_contents::move_item", prompt_title, options, true ),
+                               options );
+        } else {
+            uilist selector_menu;
+            selector_menu.title = prompt_title;
+            for( const item *it : item_list ) {
+                selector_menu.addentry( it->display_name() );
+            }
+            selector_menu.query();
+            selected_ret = selector_menu.ret;
+        }
+
+        if( selected_pocket->get_pocket_data()->_no_unload ) {
+            const std::string msg = _( "Can't unload that." );
+            if( ccb::core::try_headless_notify_popup( "item_contents::move_item", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            } else {
+                popup( msg, PF_GET_KEY );
+            }
+            selected_ret = -1;
+            item_to_move = { nullptr, nullptr };
+            refresh_columns( menu );
+        }
+
+        if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < item_list.size() ) {
+            item_to_move = { item_list[selected_ret], selected_pocket };
+        }
+
+        if( item_to_move.first != nullptr ) {
+            menu->settext( string_format( "%s: %s", _( "Moving" ), item_to_move.first->display_name() ) );
+            refresh_columns( menu );
+
+            auto itt = saved_pockets.begin();
+            for( uilist_entry &entry : menu->entries ) {
+                if( entry.enabled && !std::get<0>( *itt )->can_contain( *item_to_move.first ).success() ) {
+                    entry.enabled = false;
+                }
+
+                if( entry.enabled && ccb::internal::item_sub_split::is_pocket_in_item( item_to_move.first,
+                        std::get<0>( *itt ) ) ) {
+                    entry.enabled = false;
+                }
+
+                if( entry.enabled
+                    && !std::get<3>( *itt ).parents_can_contain_recursive( item_to_move.first ).success()
+                  ) {
+                    entry.enabled = false;
+                }
+
+                ++itt;
+            }
+        }
+    } else {
+        ret_val<item_pocket::contain_code> contain = selected_pocket->can_contain( *item_to_move.first );
+
+        bool cant_reload = false;
+        std::string reload_fail;
+        if( selected_pocket->get_pocket_data()->_no_reload ) {
+            cant_reload = true;
+            reload_fail = _( "destination container can't be reloaded." );
+        }
+
+        if( contain.success() && !cant_reload ) {
+            get_avatar().as_character()->store( selected_pocket, *item_to_move.first );
+        } else {
+            const std::string base_string = _( "Cannot put item in pocket because %s" );
+            const std::string msg = string_format( base_string, cant_reload ? reload_fail : contain.str() );
+            if( ccb::core::try_headless_notify_popup( "item_contents::move_item", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            } else {
+                popup( msg );
+            }
+        }
+        item_to_move = { nullptr, nullptr };
+
+        menu->settext( uilist_text );
+
+        refresh_columns( menu );
+    }
+}
+
+bool pocket_favorite_callback::key( const input_context &ctxt, const input_event &event, int,
+                                    uilist *menu )
+{
+    item_pocket *selected_pocket = nullptr;
+    int i = 0;
+    int pocket_num = 0;
+    for( std::tuple<item_pocket *, int, uilist_entry *, item_location> &pocket_val : saved_pockets ) {
+        item_pocket *pocket = std::get<0>( pocket_val );
+        if( pocket == nullptr || ( pocket->get_pocket_data() &&
+                                   !pocket->is_type( pocket_type::CONTAINER ) ) ) {
+            ++i;
+            continue;
+        }
+
+        if( i == menu->selected ) {
+            selected_pocket = pocket;
+            pocket_num = std::get<1>( pocket_val ) + 1;
+            break;
+        }
+        ++i;
+    }
+    if( selected_pocket == nullptr ) {
+        return false;
+    }
+
+    const std::string remove_prefix = "<color_light_red>-</color> ";
+    const std::string add_prefix = "<color_green>+</color> ";
+    const std::string &action = ctxt.input_to_action( event );
+    if( action == "FAV_WHITELIST" ) {
+        whitelist = true;
+        return true;
+    } else if( action == "FAV_BLACKLIST" ) {
+        whitelist = false;
+        return true;
+    } else if( action == "FAV_PRIORITY" ) {
+        const std::string prompt_title = _( "Enter Priority" );
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( const std::optional<double> val = ccb::core::try_headless_number_input(
+                    "item_contents::fav_priority", prompt_title,
+                    static_cast<double>( selected_pocket->settings.priority() ) ) ) {
+                selected_pocket->settings.set_priority( static_cast<int>( *val ) );
+                selected_pocket->settings.set_was_edited();
+            }
+        } else {
+            number_input_popup<int> popup( 34, selected_pocket->settings.priority(), prompt_title );
+            const int ret = popup.query();
+            if( !popup.cancelled() ) {
+                selected_pocket->settings.set_priority( ret );
+                selected_pocket->settings.set_was_edited();
+            }
+        }
+        return true;
+    } else if( action == "FAV_AUTO_PICKUP" ) {
+        selected_pocket->settings.set_disabled( !selected_pocket->settings.is_disabled() );
+        selected_pocket->settings.set_was_edited();
+        return true;
+    } else if( action == "FAV_AUTO_UNLOAD" ) {
+        selected_pocket->settings.set_unloadable( !selected_pocket->settings.is_unloadable() );
+        selected_pocket->settings.set_was_edited();
+        return true;
+    } else if( action == "FAV_MOVE_ITEM" ) {
+        move_item( menu, selected_pocket );
+        selected_pocket->settings.set_was_edited();
+        return true;
+    } else if( action == "FAV_ITEM" ) {
+        const cata::flat_set<itype_id> &listed_itypes = whitelist
+            ? selected_pocket->settings.get_item_whitelist()
+            : selected_pocket->settings.get_item_blacklist();
+        const std::string prompt_title = _( "Select an item from nearby" );
+        std::vector<std::pair<itype_id, std::string>> listed_names;
+        std::vector<std::pair<itype_id, std::string>> nearby_names;
+        ccb::internal::item_sub_split::collect_nearby_pocket_item_names(
+            selected_pocket, listed_itypes, listed_names, nearby_names );
+        int selected = UILIST_CANCEL;
+        if( listed_names.empty() && nearby_names.empty() ) {
+            const std::string msg = _( "No nearby items would fit here." );
+            if( ccb::core::try_headless_notify_popup( "item_contents::fav_item", msg ) ) {
+                add_msg( m_info, "%s", msg );
+            } else {
+                popup( msg, PF_GET_KEY );
+            }
+        } else if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( listed_names.size() + nearby_names.size() );
+            int idx = 0;
+            for( const std::pair<itype_id, std::string> &it : listed_names ) {
+                options.push_back( { idx++, it.first.str(), remove_prefix + it.second, true } );
+            }
+            for( const std::pair<itype_id, std::string> &it : nearby_names ) {
+                options.push_back( { idx++, it.first.str(), add_prefix + it.second, true } );
+            }
+            selected = resolve_pocket_headless_choice(
+                           ccb::core::try_headless_choose(
+                               "item_contents::fav_item", prompt_title, options, true ),
+                           options );
+        } else {
+            uilist selector_menu;
+            selector_menu.title = prompt_title;
+            for( const std::pair<itype_id, std::string> &it : listed_names ) {
+                selector_menu.addentry( remove_prefix + it.second );
+            }
+            for( const std::pair<itype_id, std::string> &it : nearby_names ) {
+                selector_menu.addentry( add_prefix + it.second );
+            }
+            selector_menu.query();
+            selected = selector_menu.ret;
+        }
+
+        itype_id selected_id = itype_id::NULL_ID();
+        if( selected >= 0 ) {
+            size_t idx = selected;
+            const std::vector<std::pair<itype_id, std::string>> *names = nullptr;
+            if( idx < listed_names.size() ) {
+                names = &listed_names;
+            } else {
+                idx -= listed_names.size();
+            }
+            if( !names && idx < nearby_names.size() ) {
+                names = &nearby_names;
+            }
+            if( names ) {
+                selected_id = ( *names )[idx].first;
+            }
+        }
+
+        if( !selected_id.is_null() ) {
+            if( whitelist ) {
+                selected_pocket->settings.whitelist_item( selected_id );
+            } else {
+                selected_pocket->settings.blacklist_item( selected_id );
+            }
+            selected_pocket->settings.set_was_edited();
+        }
+
+        return true;
+    } else if( action == "FAV_CATEGORY" ) {
+        const cata::flat_set<item_category_id> &listed_cat = whitelist
+            ? selected_pocket->settings.get_category_whitelist()
+            : selected_pocket->settings.get_category_blacklist();
+        const std::vector<item_category> all_cat =
+            ccb::internal::item_sub_split::sorted_pocket_categories( listed_cat );
+        int selected_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( all_cat.size() );
+            for( size_t idx = 0; idx < all_cat.size(); ++idx ) {
+                const item_category &cat = all_cat[idx];
+                const bool in_list = listed_cat.count( cat.get_id() );
+                const std::string &prefix = in_list ? remove_prefix : add_prefix;
+                options.push_back( {
+                    static_cast<int>( idx ),
+                    cat.get_id().str(),
+                    prefix + cat.name_header(),
+                    true
+                } );
+            }
+            selected_ret = resolve_pocket_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "item_contents::fav_category", std::string(), options, true ),
+                               options );
+        } else {
+            uilist selector_menu;
+            for( const item_category &cat : all_cat ) {
+                const bool in_list = listed_cat.count( cat.get_id() );
+                const std::string &prefix = in_list ? remove_prefix : add_prefix;
+                selector_menu.addentry( prefix + cat.name_header() );
+            }
+            selector_menu.query();
+            selected_ret = selector_menu.ret;
+        }
+
+        if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < all_cat.size() ) {
+            const item_category_id id( all_cat.at( selected_ret ).get_id() );
+            if( whitelist ) {
+                selected_pocket->settings.whitelist_category( id );
+            } else {
+                selected_pocket->settings.blacklist_category( id );
+            }
+            selected_pocket->settings.set_was_edited();
+        }
+        return true;
+    } else if( action == "FAV_SAVE_PRESET" ) {
+        const std::string prompt_title = _( "Enter a preset name:" );
+        const std::string default_name = selected_pocket->settings.get_preset_name().value_or( "" );
+        std::optional<std::string> entered_name;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            entered_name = ccb::core::try_headless_text_input(
+                               "item_contents::fav_save_preset", prompt_title, default_name );
+        } else {
+            string_input_popup_imgui popup( 34, default_name, prompt_title );
+            const std::string &rval = popup.query();
+            if( !popup.cancelled() ) {
+                entered_name = rval;
+            }
+        }
+        if( entered_name.has_value() ) {
+            const std::string &rval = *entered_name;
+            item_pocket::load_presets();
+            if( item_pocket::has_preset( rval ) ) {
+                const std::string overwrite_msg = _( "Preset already exists, overwrite?" );
+                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                    "item_contents::fav_save_preset_overwrite", overwrite_msg );
+                if( ans ? *ans : query_yn( overwrite_msg ) ) {
+                    item_pocket::delete_preset( item_pocket::find_preset( rval ) );
+                    selected_pocket->settings.set_preset_name( rval );
+                    item_pocket::add_preset( selected_pocket->settings );
+                }
+            } else {
+                selected_pocket->settings.set_preset_name( rval );
+                item_pocket::add_preset( selected_pocket->settings );
+            }
+        }
+        return true;
+    } else if( action == "FAV_APPLY_PRESET" ) {
+        item_pocket::load_presets();
+        const std::string prompt_title = _( "Select a preset" );
+        int selected_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( item_pocket::pocket_presets.size() );
+            for( size_t idx = 0; idx < item_pocket::pocket_presets.size(); ++idx ) {
+                const std::string &name = item_pocket::pocket_presets[idx].get_preset_name().value();
+                options.push_back( { static_cast<int>( idx ), name, name, true } );
+            }
+            selected_ret = resolve_pocket_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "item_contents::fav_apply_preset", prompt_title, options, true ),
+                               options );
+        } else {
+            uilist selector_menu;
+            selector_menu.title = prompt_title;
+            for( const item_pocket::favorite_settings &preset : item_pocket::pocket_presets ) {
+                selector_menu.addentry( preset.get_preset_name().value() );
+            }
+            selector_menu.query();
+            selected_ret = selector_menu.ret;
+        }
+
+        if( selected_ret >= 0 &&
+            static_cast<size_t>( selected_ret ) < item_pocket::pocket_presets.size() ) {
+            selected_pocket->settings = item_pocket::pocket_presets[selected_ret];
+        }
+        return true;
+    } else if( action == "FAV_DEL_PRESET" ) {
+        item_pocket::load_presets();
+        int selected_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( item_pocket::pocket_presets.size() );
+            for( size_t idx = 0; idx < item_pocket::pocket_presets.size(); ++idx ) {
+                const std::string &name = item_pocket::pocket_presets[idx].get_preset_name().value();
+                options.push_back( { static_cast<int>( idx ), name, name, true } );
+            }
+            selected_ret = resolve_pocket_headless_choice(
+                               ccb::core::try_headless_choose(
+                                   "item_contents::fav_del_preset", std::string(), options, true ),
+                               options );
+        } else {
+            uilist selector_menu;
+            for( const item_pocket::favorite_settings &preset : item_pocket::pocket_presets ) {
+                selector_menu.addentry( preset.get_preset_name().value() );
+            }
+            selector_menu.query();
+            selected_ret = selector_menu.ret;
+        }
+
+        if( selected_ret >= 0 &&
+            static_cast<size_t>( selected_ret ) < item_pocket::pocket_presets.size() ) {
+            const std::string msg = string_format(
+                                        _( "Are you sure you wish to delete preset %s?" ),
+                                        item_pocket::pocket_presets[selected_ret].get_preset_name().value() );
+            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                                "item_contents::fav_del_preset_confirm", msg );
+            if( ans ? *ans : query_yn( msg ) ) {
+                item_pocket::delete_preset( item_pocket::pocket_presets.begin() + selected_ret );
+            }
+        }
+        return true;
+    } else if( action == "FAV_WHITELIST_CONTENTS" ) {
+        ccb::internal::item_sub_split::whitelist_pocket_contents( selected_pocket );
+        return true;
+    } else if( action == "FAV_CLEAR" ) {
+        const std::string msg = string_format(
+                                    _( "Are you sure you want to clear settings for pocket %d?" ), pocket_num );
+        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "item_contents::fav_clear", msg );
+        if( ans ? *ans : query_yn( msg ) ) {
+            selected_pocket->settings.clear();
+            selected_pocket->settings.set_was_edited();
+        }
+        return true;
+    } else if( action == "FAV_CONTEXT_MENU" ) {
+        static const std::array<std::string, 13> fav_actions = {
+            "FAV_MOVE_ITEM",
+            "FAV_ITEM",
+            "FAV_CATEGORY",
+            "FAV_WHITELIST",
+            "FAV_BLACKLIST",
+            "FAV_PRIORITY",
+            "FAV_AUTO_PICKUP",
+            "FAV_AUTO_UNLOAD",
+            "FAV_SAVE_PRESET",
+            "FAV_APPLY_PRESET",
+            "FAV_DEL_PRESET",
+            "FAV_WHITELIST_CONTENTS",
+            "FAV_CLEAR"
+        };
+        const std::string prompt_title = _( "Action to take on this pocket" );
+        int cmenu_ret = UILIST_CANCEL;
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( fav_actions.size() );
+            for( size_t idx = 0; idx < fav_actions.size(); ++idx ) {
+                options.push_back( {
+                    static_cast<int>( idx ),
+                    fav_actions[idx],
+                    ctxt.get_action_name( fav_actions[idx] ),
+                    true
+                } );
+            }
+            cmenu_ret = resolve_pocket_headless_choice(
+                            ccb::core::try_headless_choose(
+                                "item_contents::fav_context_menu", prompt_title, options, true ),
+                            options );
+        } else {
+            uilist cmenu( prompt_title, {} );
+            for( size_t idx = 0; idx < fav_actions.size(); ++idx ) {
+                cmenu.addentry( static_cast<int>( idx ), true,
+                                inp_mngr.get_first_char_for_action( fav_actions[idx], "INVENTORY" ),
+                                ctxt.get_action_name( fav_actions[idx] ) );
+            }
+            cmenu.query();
+            cmenu_ret = cmenu.ret;
+        }
+
+        std::string ev;
+        if( cmenu_ret >= 0 && static_cast<size_t>( cmenu_ret ) < fav_actions.size() ) {
+            ev = fav_actions[cmenu_ret];
+        }
+        const std::vector<input_event> evlist = inp_mngr.get_input_for_action( ev, "INVENTORY" );
+        if( cmenu_ret >= 0 && static_cast<size_t>( cmenu_ret ) < fav_actions.size() && !evlist.empty() ) {
+            return key( ctxt, evlist.front(), -1, menu );
+        }
+        return true;
+    }
+
+    return false;
+}
+
+} // namespace
+
+void item_contents::favorite_settings_menu( item_location il )
+{
+    std::vector<item_location> to_organize;
+    to_organize.push_back( il );
+    pocket_management_menu( remove_color_tags( il->display_name() ), to_organize );
+}
+
+void pocket_management_menu( const std::string &title,
+                             const std::vector<item_location> &to_organize )
+{
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        int next_idx = 0;
+        for( const item_location &il : to_organize ) {
+            collect_pocket_prompt_options( il, "", options, next_idx );
+        }
+        resolve_pocket_headless_choice(
+            ccb::core::try_headless_choose(
+                "item_contents::pocket_management_menu", title, options, true ),
+            options );
+        return;
+    }
+
+    static const std::string input_category = "INVENTORY";
+    input_context ctxt( input_category );
+    const std::string uilist_text = string_format(
+                                        _( "Modify pocket settings and move items between pockets.  [<color_yellow>%s</color>] Context menu" ),
+                                        ctxt.get_desc( "FAV_CONTEXT_MENU", 1 ) );
+    uilist pocket_selector;
+    pocket_favorite_callback cb( uilist_text, to_organize, pocket_selector );
+    pocket_selector.title = title;
+    pocket_selector.text = uilist_text;
+    pocket_selector.callback = &cb;
+    pocket_selector.desired_bounds = { -1.0, -1.0, 1.0, 1.0 };
+    pocket_selector.input_category = input_category;
+    pocket_selector.additional_actions = {
+        { "FAV_PRIORITY", translation() },
+        { "FAV_AUTO_PICKUP", translation() },
+        { "FAV_AUTO_UNLOAD", translation() },
+        { "FAV_ITEM", translation() },
+        { "FAV_CATEGORY", translation() },
+        { "FAV_WHITELIST", translation() },
+        { "FAV_BLACKLIST", translation() },
+        { "FAV_CLEAR", translation() },
+        { "FAV_MOVE_ITEM", translation() },
+        { "FAV_CONTEXT_MENU", translation() },
+        { "FAV_SAVE_PRESET", translation() },
+        { "FAV_APPLY_PRESET", translation() },
+        { "FAV_DEL_PRESET", translation() },
+        { "FAV_WHITELIST_CONTENTS", translation() }
+    };
+    pocket_selector.allow_confirm = false;
+    pocket_selector.allow_additional = true;
+
+    pocket_selector.query();
+}
+
 void consume_menu_uistate::serialize( JsonOut &json ) const
 {
     json.start_object();
@@ -3447,4 +4160,828 @@ void consume_menu_uistate::deserialize( const JsonObject &jo )
     jo.read( "consume_menu_filter", consume_menu_filter );
     jo.read( "collated", collated );
     jo.read( "consume_menu_comestype", consume_menu_comestype );
+}
+
+namespace
+{
+
+const skill_id skill_gun( "gun" );
+
+hint_rating rate_action_change_side( const avatar &you, const item &it )
+{
+    if( !it.is_sided() ) {
+        return hint_rating::cant;
+    }
+
+    return you.is_worn( it ) ? hint_rating::good : hint_rating::iffy;
+}
+
+hint_rating rate_action_disassemble( avatar &you, const item &it )
+{
+    if( you.can_disassemble( it, you.crafting_inventory() ).success() ) {
+        // Possible right now
+        return hint_rating::good;
+    } else if( it.is_disassemblable() ) {
+        // Potentially possible, but we currently lack requirements
+        return hint_rating::iffy;
+    } else {
+        // Never possible
+        return hint_rating::cant;
+    }
+}
+
+hint_rating rate_action_view_recipe( avatar &you, const item &it )
+{
+    if( it.is_craft() ) {
+        const recipe &craft_recipe = it.get_making();
+        if( craft_recipe.is_null() || !craft_recipe.ident().is_valid() ) {
+            return hint_rating::cant;
+        } else if( you.get_group_available_recipes().contains( &craft_recipe ) ) {
+            return hint_rating::good;
+        }
+    } else {
+        itype_id item = it.typeId();
+        bool is_byproduct = false;  // product or byproduct
+        bool can_craft = false;
+        // Does a recipe for the item exist?
+        for( const auto &[_, r] : recipe_dict ) {
+            if( !r.obsolete && ( item == r.result() || r.in_byproducts( item ) ) ) {
+                is_byproduct = true;
+                // If a recipe exists, does my group know it?
+                if( you.get_group_available_recipes().contains( &r ) ) {
+                    can_craft = true;
+                    break;
+                }
+            }
+        }
+        if( !is_byproduct ) {
+            return hint_rating::cant;
+        } else if( can_craft ) {
+            return hint_rating::good;
+        }
+    }
+    return hint_rating::iffy;
+}
+
+void view_recipe_crafting_menu( const item &it )
+{
+    avatar &you = get_avatar();
+    std::string itname;
+    if( it.is_craft() ) {
+        recipe_id id = it.get_making().ident();
+        if( !you.get_group_available_recipes().contains( &id.obj() ) ) {
+            add_msg( m_info, _( "You don't know how to craft the %s!" ), id->result_name() );
+            return;
+        }
+        you.craft( std::nullopt, id );
+        return;
+    }
+    itype_id item = it.typeId();
+    itname = item->nname( 1U );
+
+    bool is_byproduct = false;  // product or byproduct
+    bool can_craft = false;
+    // Does a recipe for the item exist?
+    for( const auto &[_, r] : recipe_dict ) {
+        if( !r.obsolete && ( item == r.result() || r.in_byproducts( item ) ) ) {
+            is_byproduct = true;
+            // If a recipe exists, does my group know it?
+            if( you.get_group_available_recipes().contains( &r ) ) {
+                can_craft = true;
+                break;
+            }
+        }
+    }
+    if( !is_byproduct ) {
+        add_msg( m_info, _( "You wonder if it's even possible to craft the %s…" ), itname );
+        return;
+    } else if( !can_craft ) {
+        add_msg( m_info, _( "You don't know how to craft the %s!" ), itname );
+        return;
+    }
+
+    std::string filterstring = string_format( "r:%s", itname );
+    you.craft( std::nullopt, recipe_id(), filterstring );
+}
+
+hint_rating rate_action_eat( const avatar &you, const item &it )
+{
+    if( it.is_container() ) {
+        hint_rating best_rate = hint_rating::cant;
+        it.visit_items( [&you, &best_rate]( item * node, item * ) {
+            if( you.can_consume_as_is( *node ) )  {
+                ret_val<edible_rating> rate = you.will_eat( *node );
+                if( rate.success() ) {
+                    best_rate = hint_rating::good;
+                    return VisitResponse::ABORT;
+                } else if( rate.value() != INEDIBLE && rate.value() != INEDIBLE_MUTATION ) {
+                    best_rate = hint_rating::iffy;
+                }
+            }
+            return VisitResponse::NEXT;
+        } );
+        return best_rate;
+    }
+
+    if( !you.can_consume_as_is( it ) ) {
+        return hint_rating::cant;
+    }
+
+    const auto rating = you.will_eat( it );
+    if( rating.success() ) {
+        return hint_rating::good;
+    } else if( rating.value() == INEDIBLE || rating.value() == INEDIBLE_MUTATION ) {
+        return hint_rating::cant;
+    }
+
+    return hint_rating::iffy;
+}
+
+hint_rating rate_action_collapse( const item &it )
+{
+    for( const item_pocket *pocket : it.get_standard_pockets() ) {
+        if( !pocket->settings.is_collapsed() ) {
+            return hint_rating::good;
+        }
+    }
+    return hint_rating::cant;
+}
+
+hint_rating rate_action_expand( const item &it )
+{
+    for( const item_pocket *pocket : it.get_standard_pockets() ) {
+        if( pocket->settings.is_collapsed() ) {
+            return hint_rating::good;
+        }
+    }
+    return hint_rating::cant;
+}
+
+hint_rating rate_action_mend( const avatar &, const item &it )
+{
+    // TODO: check also if item damage could be repaired via a tool
+    if( !it.faults.empty() ) {
+        return hint_rating::good;
+    }
+    return it.faults_potential().empty() ? hint_rating::cant : hint_rating::iffy;
+}
+
+hint_rating rate_action_read( const avatar &you, const item &it )
+{
+    if( !it.is_book() ) {
+        return hint_rating::cant;
+    }
+
+    std::vector<std::string> dummy;
+    return you.get_book_reader( it, dummy ) ? hint_rating::good : hint_rating::iffy;
+}
+
+hint_rating rate_action_take_off( const avatar &you, const item &it )
+{
+    if( !it.is_armor() || it.has_flag( flag_NO_TAKEOFF ) || it.has_flag( flag_INTEGRATED ) ) {
+        return hint_rating::cant;
+    }
+
+    if( you.is_worn( it ) ) {
+        return hint_rating::good;
+    }
+
+    return hint_rating::iffy;
+}
+
+hint_rating rate_action_use( const avatar &you, const item &it )
+{
+    if( it.is_container() && it.item_has_uses_recursive() ) {
+        return hint_rating::good;
+    }
+    if( it.is_broken() ) {
+        return hint_rating::iffy;
+    } else if( it.is_tool() ) {
+        return it.ammo_sufficient( &you ) ? hint_rating::good : hint_rating::iffy;
+    } else if( it.is_gunmod() ) {
+        /** @EFFECT_GUN >0 allows rating estimates for gun modifications */
+        if( static_cast<int>( you.get_skill_level( skill_gun ) ) == 0 ) {
+            return hint_rating::iffy;
+        } else {
+            return hint_rating::good;
+        }
+    } else if( it.is_food() || it.is_medication() || it.is_book() || it.is_armor() ) {
+        if( it.is_medication() && !you.can_use_heal_item( it ) ) {
+            return hint_rating::cant;
+        }
+        if( it.is_comestible() && it.is_frozen_liquid() ) {
+            return hint_rating::cant;
+        }
+        // The rating is subjective, could be argued as hint_rating::cant or hint_rating::good as well
+        return hint_rating::iffy;
+    } else if( it.type->has_use() ) {
+        return hint_rating::good;
+    }
+
+    return hint_rating::cant;
+}
+
+hint_rating rate_action_wear( const avatar &you, const item &it )
+{
+    if( !it.is_armor() ) {
+        return hint_rating::cant;
+    }
+
+    if( you.is_worn( it ) ) {
+        return hint_rating::iffy;
+    }
+
+    return you.can_wear( it ).success() ? hint_rating::good : hint_rating::iffy;
+}
+
+hint_rating rate_action_wield( const avatar &you, const item &it )
+{
+    return you.can_wield( it ).success() ? hint_rating::good : hint_rating::iffy;
+}
+
+} // namespace
+
+void game::climb_down_menu_gen( const tripoint_bub_ms &examp, uilist &cmenu )
+{
+    climb_down_menu_gen( get_avatar(), examp, cmenu );
+}
+
+void game::climb_down_menu_gen( Character &you, const tripoint_bub_ms &examp, uilist &cmenu )
+{
+    for( const ccb::internal::game_split::climb_down_option_entry &opt :
+         ccb::internal::game_split::collect_climb_down_options( you, examp ) ) {
+        cmenu.addentry( opt.encoded_id, opt.enabled, opt.hotkey, opt.text );
+    }
+}
+
+/* item submenu for 'i' and '/'
+* It use draw_item_info to draw item info and action menu
+*
+* @param locThisItem the item
+* @param iStartX Left coordinate of the item info window
+* @param iWidth width of the item info window (height = height of terminal)
+* @return getch
+*/
+int game::inventory_item_menu( item_location locThisItem,
+                               const std::function<int()> &iStartX,
+                               const std::function<int()> &iWidth,
+                               const inventory_item_menu_position position )
+{
+    int cMenu = static_cast<int>( '+' );
+
+    item &oThisItem = *locThisItem;
+    // u.has_item(oThisItem) do not include mod pockets, where mounted flashlights are
+    if( /* u.has_item(oThisItem) */ true ) {
+#if defined(__ANDROID__)
+        if( get_option<bool>( "ANDROID_INVENTORY_AUTOADD" ) ) {
+            add_key_to_quick_shortcuts( oThisItem.invlet, "INVENTORY", false );
+        }
+#endif
+        const bool bHPR = get_auto_pickup().has_rule( &oThisItem );
+        std::vector<iteminfo> vThisItem;
+        std::vector<iteminfo> vDummy;
+        item_info_data data;
+        int iScrollPos = 0;
+        int iScrollHeight = 0;
+        std::unique_ptr<ui_adaptor> ui;
+        shared_ptr_fast<uilist_impl> ui_impl;
+
+        struct inv_menu_entry {
+            char key;
+            std::string text;
+            hint_rating hint;
+        };
+        const auto build_menu_entries = [&]() {
+            std::vector<inv_menu_entry> entries;
+            const hint_rating rate_drop_item = u.get_wielded_item() &&
+                                               u.get_wielded_item()->has_flag( flag_NO_UNWIELD ) ?
+                                               hint_rating::cant : hint_rating::good;
+            const auto addentry = [&]( const char key, const std::string & text, const hint_rating hint ) {
+                entries.push_back( { key, text, hint } );
+            };
+            addentry( 'a', pgettext( "action", "activate" ), rate_action_use( u, oThisItem ) );
+            addentry( 'R', pgettext( "action", "read" ), rate_action_read( u, oThisItem ) );
+            addentry( 'E', pgettext( "action", "eat" ), rate_action_eat( u, oThisItem ) );
+            addentry( 'W', pgettext( "action", "wear" ), rate_action_wear( u, oThisItem ) );
+            addentry( 'w', pgettext( "action", "wield" ), rate_action_wield( u, oThisItem ) );
+            addentry( 't', pgettext( "action", "throw" ), rate_action_wield( u, oThisItem ) );
+            addentry( 'c', pgettext( "action", "change side" ), rate_action_change_side( u, oThisItem ) );
+            addentry( 'T', pgettext( "action", "take off" ), rate_action_take_off( u, oThisItem ) );
+            addentry( 'd', pgettext( "action", "drop" ), rate_drop_item );
+            addentry( 'U', pgettext( "action", "unload" ), u.rate_action_unload( oThisItem ) );
+            addentry( 'r', pgettext( "action", "reload" ), u.rate_action_reload( oThisItem ) );
+            addentry( 'p', pgettext( "action", "part reload" ), u.rate_action_reload( oThisItem ) );
+            addentry( 'm', pgettext( "action", "mend" ), rate_action_mend( u, oThisItem ) );
+            addentry( 'D', pgettext( "action", "disassemble" ), rate_action_disassemble( u, oThisItem ) );
+            if( oThisItem.is_container() && !oThisItem.is_corpse() ) {
+                addentry( 'i', pgettext( "action", "insert" ),
+                          ccb::internal::game_split::rate_action_insert( u, locThisItem ) );
+                if( oThisItem.num_item_stacks() > 0 ) {
+                    addentry( 'o', pgettext( "action", "open" ), hint_rating::good );
+                }
+                addentry( 'v', pgettext( "action", "pocket settings" ), hint_rating::good );
+            }
+            addentry( 'f', oThisItem.is_favorite ? pgettext( "action", "unfavorite" ) : pgettext( "action",
+                    "favorite" ),
+                      hint_rating::good );
+            addentry( 'V', pgettext( "action", "view recipe" ), rate_action_view_recipe( u, oThisItem ) );
+            addentry( '>', pgettext( "action", "hide contents" ), rate_action_collapse( oThisItem ) );
+            addentry( '<', pgettext( "action", "show contents" ), rate_action_expand( oThisItem ) );
+            addentry( '=', pgettext( "action", "reassign" ), hint_rating::good );
+
+            if( bHPR ) {
+                addentry( '-', _( "Auto pickup" ), hint_rating::iffy );
+            } else {
+                addentry( '+', _( "Auto pickup" ), hint_rating::good );
+            }
+            return entries;
+        };
+
+        const auto execute_menu_action = [&]( const int chosen_menu ) {
+            switch( chosen_menu ) {
+                case 'a': {
+                    contents_change_handler handler;
+                    handler.unseal_pocket_containing( locThisItem );
+                    if( ( locThisItem->is_gun() && !locThisItem->is_gunmod() ) ||
+                        ( locThisItem.get_item()->type->has_use() &&
+                          !locThisItem.get_item()->item_has_uses_recursive( true ) ) ) { // NOLINT(bugprone-branch-clone)
+                        avatar_action::use_item( u, locThisItem );
+                    } else if( locThisItem.get_item()->item_has_uses_recursive() ) {
+                        game::item_action_menu( locThisItem );
+                    } else if( locThisItem.get_item()->has_relic_activation() &&
+                               locThisItem.get_item()->can_use_relic( u ) ) {
+                        avatar_action::use_item( u, locThisItem );
+                    } else {
+                        add_msg( m_info, _( "You can't use a %s there." ), locThisItem->tname() );
+                        break;
+                    }
+                    handler.handle_by( u );
+                    break;
+                }
+                case 'E':
+                    if( !locThisItem.get_item()->is_container() ) {
+                        avatar_action::eat( u, locThisItem );
+                    } else {
+                        uistate.open_menu = [locThisItem = locThisItem]() {
+                            avatar_action::eat_or_use( get_avatar(),
+                                                       game_menus::inv::consume( std::string(), locThisItem ) );
+                        };
+                    }
+                    break;
+                case 'W': {
+#ifdef MP_ENABLED
+                    if( cata_mp::is_client_mode() ) {
+                        cata_mp::client_select_equipment( "wear", locThisItem, true );
+                        break;
+                    }
+#endif
+                    contents_change_handler handler;
+                    handler.unseal_pocket_containing( locThisItem );
+                    u.wear( locThisItem );
+                    handler.handle_by( u );
+                    break;
+                }
+                case 'w':
+#ifdef MP_ENABLED
+                    if( cata_mp::is_client_mode() ) {
+                        cata_mp::client_select_equipment( "wield", locThisItem, true );
+                        break;
+                    }
+#endif
+                    if( u.can_wield( *locThisItem ).success() ) {
+                        contents_change_handler handler;
+                        handler.unseal_pocket_containing( locThisItem );
+                        u.wield( locThisItem );
+                        handler.handle_by( u );
+                    } else {
+                        add_msg( m_info, "%s", u.can_wield( *locThisItem ).c_str() );
+                    }
+                    break;
+                case 't': {
+                    ui_impl.reset();
+                    contents_change_handler handler;
+                    handler.unseal_pocket_containing( locThisItem );
+                    avatar_action::plthrow( u, locThisItem );
+                    handler.handle_by( u );
+                    break;
+                }
+                case 'c':
+                    u.change_side( locThisItem );
+                    break;
+                case 'T':
+#ifdef MP_ENABLED
+                    if( cata_mp::is_client_mode() ) {
+                        cata_mp::client_select_equipment( "takeoff", locThisItem );
+                        break;
+                    }
+#endif
+                    u.takeoff( locThisItem.obtain( u ) );
+                    break;
+                case 'd':
+                    u.drop( locThisItem, u.pos_bub() );
+                    break;
+                case 'U':
+#ifdef MP_ENABLED
+                    if( cata_mp::is_client_mode() ) {
+                        cata_mp::client_select_unload( locThisItem );
+                        break;
+                    }
+#endif
+                    u.unload( locThisItem );
+                    break;
+                case 'r':
+                    reload( locThisItem );
+                    break;
+                case 'p':
+                    reload( locThisItem, true );
+                    break;
+                case 'm':
+                    avatar_action::mend( u, locThisItem );
+                    break;
+                case 'R':
+                    u.read( locThisItem );
+                    break;
+                case 'D':
+                    u.disassemble( locThisItem, false );
+                    break;
+                case 'f':
+                    oThisItem.is_favorite = !oThisItem.is_favorite;
+                    if( locThisItem.has_parent() ) {
+                        item_location parent = locThisItem.parent_item();
+                        item_pocket *const pocket = locThisItem.parent_pocket();
+                        if( pocket ) {
+                            pocket->restack();
+                        } else {
+                            debugmsg( "parent container does not contain item" );
+                        }
+                    }
+                    break;
+                case 'v':
+                    if( oThisItem.is_container() ) {
+                        ui_impl.reset();
+                        locThisItem.favorite_settings_menu();
+                    }
+                    break;
+                case 'V': {
+                    ui_impl.reset();
+                    view_recipe_crafting_menu( oThisItem );
+                    break;
+                }
+                case 'i':
+                    if( oThisItem.is_container() ) {
+                        ui_impl.reset();
+                        game_menus::inv::insert_items( locThisItem );
+                    }
+                    break;
+                case 'o':
+                    if( oThisItem.is_container() && oThisItem.num_item_stacks() > 0 ) {
+                        ui_impl.reset();
+                        game_menus::inv::common( locThisItem );
+                    }
+                    break;
+                case '=':
+                    game_menus::inv::reassign_letter( oThisItem );
+                    break;
+                case KEY_PPAGE:
+                    iScrollPos -= iScrollHeight;
+                    if( ui ) {
+                        ui->invalidate_ui();
+                    }
+                    break;
+                case KEY_NPAGE:
+                    iScrollPos += iScrollHeight;
+                    if( ui ) {
+                        ui->invalidate_ui();
+                    }
+                    break;
+                case '+':
+                    if( !bHPR ) {
+                        get_auto_pickup().add_rule( &oThisItem, true );
+                        add_msg( m_info, _( "'%s' added to character pickup rules." ), oThisItem.tname( 1,
+                                false ) );
+                    }
+                    break;
+                case '-':
+                    if( bHPR ) {
+                        get_auto_pickup().remove_rule( &oThisItem );
+                        add_msg( m_info, _( "'%s' removed from character pickup rules." ), oThisItem.tname( 1,
+                                false ) );
+                    }
+                    break;
+                case '<':
+                case '>':
+                    for( item_pocket *pocket : oThisItem.get_standard_pockets() ) {
+                        pocket->settings.set_collapse( chosen_menu == '>' );
+                    }
+                    break;
+                default:
+                    break;
+            }
+        };
+
+        if( ccb::core::has_active_ui_prompt_hook() ) {
+            const std::vector<inv_menu_entry> entries = build_menu_entries();
+            std::vector<ccb::core::ui_prompt_option> options;
+            options.reserve( entries.size() );
+            for( const inv_menu_entry &entry : entries ) {
+                options.push_back( {
+                    static_cast<int>( entry.key ), std::string( 1, entry.key ), entry.text, true
+                } );
+            }
+            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                    "game::inventory_item_menu", oThisItem.tname(), options, true ) ) {
+                const bool valid = std::any_of( options.begin(), options.end(),
+                [&chosen]( const ccb::core::ui_prompt_option & opt ) {
+                    return opt.enabled && opt.retval == *chosen;
+                } );
+                if( valid ) {
+                    cMenu = *chosen;
+                    execute_menu_action( cMenu );
+                    return cMenu;
+                }
+            }
+            return 0;
+        }
+
+        uilist action_menu;
+
+        bool exit = false;
+        bool first_execution = true;
+        static int lang_version = detail::get_current_language_version();
+        catacurses::window w_info;
+        do {
+            //lang check here is needed to redraw the menu when using "Toggle language to English" option
+            if( first_execution || lang_version != detail::get_current_language_version() ) {
+                action_menu.reset();
+                action_menu.allow_anykey = true;
+                float popup_width = 0.0;
+                for( const inv_menu_entry &menu_item : build_menu_entries() ) {
+                    popup_width = std::max( popup_width,
+                                            ccb::internal::game_split::calc_imgui_text_width( menu_item.text.c_str() ) );
+                    // The char is used as retval from the uilist *and* as hotkey.
+                    action_menu.addentry( menu_item.key, true, menu_item.key, menu_item.text );
+                    auto &entry = action_menu.entries.back();
+                    switch( menu_item.hint ) {
+                        case hint_rating::cant:
+                            entry.text_color = c_light_gray;
+                            break;
+                        case hint_rating::iffy:
+                            entry.text_color = c_light_red;
+                            break;
+                        case hint_rating::good:
+                            entry.text_color = c_light_green;
+                            break;
+                    }
+                }
+
+                oThisItem.info( true, vThisItem );
+
+                popup_width += ccb::internal::game_split::calc_imgui_menu_padding_width();
+                // Filtering isn't needed, the number of entries is manageable.
+                action_menu.filtering = false;
+                // Default menu border color is different, this matches the border of the item info window.
+                action_menu.border_color = BORDER_COLOR;
+
+                data = item_info_data( oThisItem.tname(), oThisItem.type_name(), vThisItem, vDummy, iScrollPos );
+                data.without_getch = true;
+
+                ui = std::make_unique<ui_adaptor>();
+                float x = 0.0;
+                ui->on_screen_resize( [&]( ui_adaptor & ui ) {
+                    w_info = catacurses::newwin( TERMY, iWidth(), point( iStartX(), 0 ) );
+                    iScrollHeight = TERMY - 2;
+                    ui.position_from_window( w_info );
+
+                    switch( position ) {
+                        default:
+                        case RIGHT_TERMINAL_EDGE:
+                            x = 0.0;
+                            break;
+                        case LEFT_OF_INFO:
+                            x = ( iStartX() * ccb::internal::game_split::calc_imgui_text_width( "X" ) ) - popup_width;
+                            break;
+                        case RIGHT_OF_INFO:
+                            x = ( iStartX() + iWidth() ) * ccb::internal::game_split::calc_imgui_text_width( "X" );
+                            break;
+                        case LEFT_TERMINAL_EDGE:
+                            x = ccb::internal::game_split::calc_imgui_viewport_width() - popup_width;
+                            break;
+                    }
+                    action_menu.desired_bounds = { x, 0.0, popup_width, -1.0 };
+                    action_menu.reposition();
+                } );
+                ui->mark_resize();
+
+                ui->on_redraw( [&]( const ui_adaptor & ) {
+                    draw_item_info( w_info, data );
+                } );
+
+                action_menu.additional_actions = {
+                    { "RIGHT", translation() },
+                    { "SCROLL_ITEM_INFO_UP", translation() },
+                    { "SCROLL_ITEM_INFO_DOWN", translation() }
+                };
+
+                lang_version = detail::get_current_language_version();
+                first_execution = false;
+            }
+
+            const int prev_selected = action_menu.selected;
+            ui_impl = action_menu.query( false );
+            if( action_menu.ret >= 0 ) {
+                cMenu = action_menu.ret; /* Remember: hotkey == retval, see addentry above. */
+            } else if( action_menu.ret == UILIST_UNBOUND && action_menu.ret_act == "RIGHT" ) {
+                // Simulate KEY_RIGHT == '\n' (confirm currently selected entry) for compatibility with old version.
+                // TODO: ideally this should be done in the uilist, maybe via a callback.
+                cMenu = action_menu.ret = action_menu.entries[action_menu.selected].retval;
+            } else if( action_menu.ret_act == "PAGE_UP" || action_menu.ret_act == "PAGE_DOWN" ) {
+                cMenu = action_menu.ret_act == "PAGE_UP" ? KEY_PPAGE : KEY_NPAGE;
+                // Prevent the menu from scrolling with this key. TODO: Ideally the menu
+                // could be instructed to ignore these two keys instead of scrolling.
+                action_menu.selected = prev_selected;
+                action_menu.fselected = prev_selected;
+            } else if( action_menu.ret_act == "SCROLL_ITEM_INFO_UP" ||
+                       action_menu.ret_act == "SCROLL_ITEM_INFO_DOWN" ) {
+                cMenu = action_menu.ret_act == "SCROLL_ITEM_INFO_UP" ? KEY_PPAGE : KEY_NPAGE;
+            } else {
+                cMenu = 0;
+            }
+
+            if( action_menu.ret != UILIST_WAIT_INPUT && action_menu.ret != UILIST_UNBOUND ) {
+                exit = true;
+                ui = nullptr;
+            }
+
+#if defined(TILES)
+            action_menu.set_hide( true );
+#endif
+            execute_menu_action( cMenu );
+#if defined(TILES)
+            action_menu.set_hide( false );
+#endif
+        } while( !exit );
+    }
+    return cMenu;
+}
+
+namespace
+{
+const std::string item_action_errstring( "ERROR" );
+
+std::optional<input_event> key_bound_to( const input_context &ctxt,
+        const item_action_id &act )
+{
+    const std::vector<input_event> keys = ctxt.keys_bound_to( act, /*maximum_modifier_count=*/1 );
+    if( keys.empty() ) {
+        return std::nullopt;
+    } else {
+        return keys.front();
+    }
+}
+
+class actmenu_cb : public uilist_callback
+{
+    private:
+        const action_map am;
+    public:
+        explicit actmenu_cb( const action_map &acm ) : am( acm ) { }
+        ~actmenu_cb() override = default;
+
+        bool key( const input_context &ctxt, const input_event &event, int /*idx*/,
+                  uilist * /*menu*/ ) override {
+            const std::string &action = ctxt.input_to_action( event );
+            const auto itemless_action = am.find( action );
+            if( itemless_action != am.end() ) {
+                popup( _( "You do not have an item that can perform this action." ) );
+                return true;
+            }
+            return false;
+        }
+};
+} // namespace
+
+void game::item_action_menu( item_location loc )
+{
+    const item_action_generator &gen = item_action_generator::generator();
+    const action_map &item_actions = gen.get_item_action_map();
+    std::vector<item *> pseudos;
+    bool use_player_inventory = false;
+    if( !loc ) {
+        use_player_inventory = true;
+        std::vector<const item *> pseudo_items = get_player_character().get_pseudo_items();
+        pseudos.reserve( pseudo_items.size() );
+        for( const item *pseudo : pseudo_items ) {
+            pseudos.push_back( const_cast<item *>( pseudo ) );
+        }
+    } else {
+        if( loc.get_item()->type->has_use() ) {
+            pseudos.push_back( const_cast< item * >( loc.get_item() ) );
+        }
+        loc.get_item()->visit_contents( [&pseudos]( item * node, item * ) {
+            if( node->type->use_methods.empty() ) {
+                return VisitResponse::NEXT;
+            }
+            pseudos.push_back( const_cast<item *>( node ) );
+            return VisitResponse::NEXT;
+        } );
+    }
+    item_action_map iactions = gen.map_actions_to_items( u, pseudos, use_player_inventory );
+    if( iactions.empty() ) {
+        popup( _( "You don't have any items with registered uses" ) );
+    }
+
+    uilist kmenu;
+    kmenu.desc_enabled = true;
+    kmenu.text = _( "Execute which action?" );
+    kmenu.input_category = "ITEM_ACTIONS";
+    input_context ctxt( "ITEM_ACTIONS", keyboard_mode::keycode );
+    for( const std::pair<const item_action_id, item_action> &id : item_actions ) {
+        ctxt.register_action( id.first, id.second.name );
+        kmenu.additional_actions.emplace_back( id.first, id.second.name );
+    }
+    actmenu_cb callback( item_actions );
+    kmenu.callback = &callback;
+    int num = 0;
+
+    const auto assigned_action = [&iactions]( const item_action_id & action ) {
+        return iactions.find( action ) != iactions.end();
+    };
+
+    std::vector<std::tuple<item_action_id, std::string, std::string, std::string>> menu_items;
+    using Iter = decltype( menu_items )::iterator;
+    const auto sort_menu = []( Iter from, Iter to ) {
+        std::sort( from, to, []( const auto & lhs, const auto & rhs ) {
+            return std::get<1>( lhs ).compare( std::get<1>( rhs ) ) < 0;
+        } );
+    };
+    std::transform( iactions.begin(), iactions.end(), std::back_inserter( menu_items ),
+    []( const std::pair<item_action_id, item *> &elem ) {
+        std::string ss = elem.second->display_name();
+        if( elem.second->uses_firing_requirements() ) {
+            ss += "(" + elem.second->format_consumption_requirements( elem.first ) + ")";
+        } else if( elem.second->ammo_required() ) {
+            if( elem.second->has_flag( flag_USES_BIONIC_POWER ) ) {
+                ss += string_format( "(%d kJ)", elem.second->ammo_required() );
+            } else {
+                auto iter = elem.second->type->ammo_scale.find( elem.first );
+                ss += string_format( "(-%d)", elem.second->ammo_required() * ( iter ==
+                                     elem.second->type->ammo_scale.end() ? 1 : iter->second ) );
+            }
+        }
+
+        const use_function *method = elem.second->get_use( elem.first );
+        if( method ) {
+            return std::make_tuple( method->get_type(), method->get_name(), ss, method->get_description() );
+        } else {
+            return std::make_tuple( item_action_errstring, std::string( "NO USE FUNCTION" ), ss,
+                                    std::string() );
+        }
+    } );
+    sort_menu( menu_items.begin(), menu_items.end() );
+    if( !loc ) {
+        for( const auto &elem : item_actions ) {
+            if( key_bound_to( ctxt, elem.first ).has_value() && !assigned_action( elem.first ) ) {
+                menu_items.emplace_back( elem.first, gen.get_action_name( elem.first ), "-", std::string() );
+            }
+        }
+    }
+    auto iter = menu_items.begin();
+    std::advance( iter, iactions.size() );
+    sort_menu( iter, menu_items.end() );
+    for( const auto &elem : menu_items ) {
+        std::string ss;
+        ss += std::get<1>( elem );
+
+        std::string ss_ctxt;
+        ss_ctxt += std::get<2>( elem );
+
+        const std::optional<input_event> bind = key_bound_to( ctxt, std::get<0>( elem ) );
+        const bool enabled = assigned_action( std::get<0>( elem ) );
+        const std::string desc =  std::get<3>( elem ) ;
+
+        kmenu.addentry_desc( num, enabled, bind, ss, desc );
+        kmenu.entries[num].ctxt = ss_ctxt;
+        num++;
+    }
+
+    kmenu.footer_text = string_format( _( "[<color_yellow>%s</color>] keybindings" ),
+                                       ctxt.get_desc( "HELP_KEYBINDINGS" ) );
+
+    kmenu.query();
+    if( kmenu.ret < 0 || kmenu.ret >= static_cast<int>( iactions.size() ) ) {
+        return;
+    }
+
+    const item_action_id action = std::get<0>( menu_items[kmenu.ret] );
+    item *it = iactions[action];
+
+    std::string method = action;
+    if( it && u.has_item( *it ) &&
+        cata_mp::client_activate_item( form_loc_recursive<Character>( u, *it ), method ) ) {
+        return;
+    }
+    u.invoke_item( it, method );
+
+    u.inv->restack( u );
+    u.inv->unsort();
 }

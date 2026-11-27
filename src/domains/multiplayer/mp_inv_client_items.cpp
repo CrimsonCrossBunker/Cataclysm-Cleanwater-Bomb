@@ -41,13 +41,14 @@
 #include "bionics.h"
 #include "bionic_activation.h"
 #include "options.h"
-#include "core/ui_prompt_hook.h"
 #include "flag.h"
 #include "hacksaw_activity.h"
 #include "item_activation.h"
 #include "item_source.h"
 #include "itype.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/item_prompts.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "magic.h"
 #include "martialarts.h"
 #include "martial_style_selection.h"
@@ -55,7 +56,6 @@
 #include "mp_item_source.h"
 #include "output.h"
 #include "remote_vehicle_activity.h"
-#include "uilist.h"
 #include "veh_interact.h"
 #include "walking.h"
 #include "cata_scope_helpers.h"
@@ -91,33 +91,20 @@ static bool client_activate_item_impl( const item_location &source, std::string 
             method = methods.begin()->first;
         } else {
             const std::string title = string_format( _( "What to do with your %s?" ), source->tname() );
-            int chosen_ret = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( methods.size() );
-                int idx = 0;
-                for( const auto &entry : methods ) {
-                    const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
-                    options.push_back( { idx++, entry.first, entry.second.get_name(), available.success() } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "mp_inventory_activity::activate_item_method", title, options, true ) ) {
-                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < options.size() &&
-                        options[static_cast<size_t>( *chosen )].enabled ) {
-                        chosen_ret = *chosen;
-                    }
-                }
-            } else {
-                uilist menu;
-                menu.text = title;
-                for( const auto &entry : methods ) {
-                    const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
-                    menu.addentry_desc( MENU_AUTOASSIGN, available.success(), MENU_AUTOASSIGN,
-                                        entry.second.get_name(), available.str() );
-                }
-                menu.query();
-                chosen_ret = menu.ret;
+            std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
+            options.reserve( methods.size() );
+            int idx = 0;
+            for( const auto &entry : methods ) {
+                const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
+                options.emplace_back( idx++, entry.first, entry.second.get_name(),
+                                      available.success(), -1, available.str() );
             }
+            ccb::legacy_frontends::menus::mp_menu_config cfg;
+            cfg.text = title;
+            cfg.allow_cancel = true;
+            cfg.desc_enabled = true;
+            const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+                                       "mp_inventory_activity::activate_item_method", cfg, options );
             if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= methods.size() ) {
                 return true;
             }
@@ -139,9 +126,8 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( wet ) {
         const std::string wet_msg =
             _( "This item is still wet and it will break if you turn it on.  Proceed?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_inventory_activity::activate_wet_item", wet_msg );
-        if( !( ans ? *ans : who.query_yn( wet_msg ) ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                who, "mp_inventory_activity::activate_wet_item", wet_msg ) ) {
             return true;
         }
     }
@@ -198,9 +184,8 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( action == adjacent_tool_action::tree ) {
         const std::string warning = g->local_faction_action_warning( who );
         if( !warning.empty() ) {
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "mp_inventory_activity::activate_tree_warning", warning );
-            if( !( ans ? *ans : who.query_yn( warning ) ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                    who, "mp_inventory_activity::activate_tree_warning", warning ) ) {
                 return true;
             }
             allow_theft = true;

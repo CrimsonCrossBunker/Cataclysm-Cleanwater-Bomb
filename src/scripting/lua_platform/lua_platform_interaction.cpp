@@ -25,11 +25,9 @@ extern "C" {
 #include "avatar.h"
 #include "cached_options.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "map.h"
-#include "overmap_ui.h"
 #include "point.h"
 #include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
 #include "sounds.h"
@@ -51,7 +49,7 @@ sol::object choose_adjacent_position(
         message, "message", "services.targeting.choose_adjacent" );
     map &here = require_active_map(
                     "services.targeting.choose_adjacent" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     return absolute_selection(
@@ -66,7 +64,7 @@ sol::object choose_direction_offset(
     require_target_prompt(
         message, "message", "services.targeting.choose_direction" );
     require_active_map( "services.targeting.choose_direction" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     return relative_selection(
@@ -78,7 +76,7 @@ sol::object look_around_position( sol::this_state lua )
 {
     map &here = require_active_map(
                     "services.targeting.look_around" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     return absolute_selection(
@@ -102,7 +100,7 @@ sol::object choose_map_square(
                      here, *requested_center,
                      "services.targeting.choose_map_square" );
     }
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     return absolute_selection(
@@ -123,7 +121,7 @@ sol::object choose_visible_map_square(
         throw std::invalid_argument(
             "services.targeting.choose_visible_map_square range must be within 0..1000" );
     }
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     const std::optional<tripoint_bub_ms> picked =
@@ -185,20 +183,12 @@ sol::object choose_overmap_point(
         throw std::invalid_argument(
             "services.targeting.choose_overmap_point distance must be within 0..1000" );
     }
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        return sol::make_object(
-                   sol::state_view( lua ), sol::nil );
-    }
-    if( requested_distance ) {
-        ui::omap::range_mark( center, distance );
-    }
-    const tripoint_abs_omt selected =
-        ui::omap::choose_point(
-            message, center, false, distance );
-    if( requested_distance ) {
-        ui::omap::range_mark( center, distance, false );
-    }
-    if( selected == tripoint_abs_omt::invalid ) {
+    const std::optional<int> clamped_dist = requested_distance ?
+                                            std::optional<int>( distance ) :
+                                            std::nullopt;
+    const std::optional<tripoint_abs_omt> selected =
+        choose_overmap_point_ui( message, center, clamped_dist );
+    if( !selected ) {
         return sol::make_object(
                    sol::state_view( lua ), sol::nil );
     }
@@ -207,7 +197,7 @@ sol::object choose_overmap_point(
                script_tripoint_coord::from_native(
                    coords::origin::abs,
                    coords::scale::overmap_terrain,
-                   selected.raw() ) );
+                   selected->raw() ) );
 }
 
 sol::object choose_area(
@@ -227,7 +217,7 @@ sol::object choose_area(
                      here, *requested_start,
                      "services.targeting.choose_area" );
     }
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
 
@@ -277,7 +267,7 @@ sol::object choose_adjacent_for_action(
     }
     map &here = require_active_map(
                     "services.targeting.choose_adjacent_for_action" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     return absolute_selection(
@@ -308,7 +298,7 @@ sol::object choose_adjacent_where(
         read_adjacent_candidates(
             here, requested_candidates, center,
             "services.targeting.choose_adjacent_where" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     return absolute_selection(
@@ -345,7 +335,7 @@ sol::object choose_adjacent_where_at(
     const std::vector<tripoint_bub_ms> candidates = requested_candidates ?
         read_adjacent_candidates( here, *requested_candidates, center, std::string( api_name ) ) :
         std::vector<tripoint_bub_ms>();
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         return sol::make_object( sol::state_view( lua ), sol::nil );
     }
     return absolute_selection(
@@ -363,10 +353,6 @@ bool confirm_interaction( const std::string &message )
 {
     require_target_prompt(
         message, "message", "services.interaction.confirm" );
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "lua_platform_interaction::confirm", message ) ) {
-        return *ans;
-    }
     return confirm_interaction_ui( message );
 }
 
@@ -376,14 +362,14 @@ sol::table input_interaction_text(
 {
     std::string entered;
     bool accepted = false;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         const sol::object label = read_interaction_text_provider( title, "title" );
         const text_input_options options = read_text_input_options( requested_options );
         const std::string title_text = evaluate_interaction_text( label, "title" );
         evaluate_interaction_text( options.description, "description" );
         evaluate_interaction_text( options.identifier, "identifier" );
-        if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
-                "lua_platform_interaction::input_text", title_text, options.default_text ) ) {
+        if( const std::optional<std::string> res = prompt_interaction_text_headless_ui(
+                title_text, options.default_text ) ) {
             entered = *res;
             accepted = true;
         } else {
@@ -413,16 +399,11 @@ sol::table input_interaction_number(
         "services.interaction.input_number" );
     int entered = default_value;
     bool accepted = false;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        if( const std::optional<double> val = ccb::core::try_headless_number_input(
-                "lua_platform_interaction::input_number",
-                description, static_cast<double>( default_value ) ) ) {
-            if( std::isfinite( *val ) &&
-                *val >= static_cast<double>( std::numeric_limits<int>::min() ) &&
-                *val <= static_cast<double>( std::numeric_limits<int>::max() ) ) {
-                entered = static_cast<int>( *val );
-                accepted = true;
-            }
+    if( is_interaction_prompt_headless() ) {
+        if( const std::optional<int> val = prompt_interaction_number_headless_ui(
+                description, default_value ) ) {
+            entered = *val;
+            accepted = true;
         }
     } else {
         std::tie( entered, accepted ) = run_number_input_popup_ui( description, default_value );
@@ -441,24 +422,13 @@ sol::table choose_interaction_entry(
 {
     int selected = -1;
     std::string selected_id;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( is_interaction_prompt_headless() ) {
         const std::vector<prepared_interaction_choice> choices =
             read_interaction_choices( requested_entries );
         const interaction_choice_options options =
             read_interaction_choice_options( requested_options );
-        std::vector<ccb::core::ui_prompt_option> prompt_options;
-        prompt_options.reserve( choices.size() );
-        for( std::size_t index = 0; index < choices.size(); ++index ) {
-            prompt_options.push_back( {
-                static_cast<int>( index ),
-                choices[index].id,
-                choices[index].label,
-                choices[index].enabled
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "lua_platform_interaction::choose", options.title, prompt_options,
-                options.allow_cancel ) ) {
+        if( const std::optional<int> chosen = prompt_interaction_choose_headless_ui(
+                options.title, choices, options.allow_cancel ) ) {
             if( *chosen >= 0 && static_cast<std::size_t>( *chosen ) < choices.size() &&
                 choices[static_cast<std::size_t>( *chosen )].enabled ) {
                 selected = *chosen;

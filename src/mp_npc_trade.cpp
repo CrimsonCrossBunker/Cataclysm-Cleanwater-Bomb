@@ -10,6 +10,7 @@
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "npc.h"
 #include "options.h"
@@ -19,7 +20,6 @@
 #include "string_formatter.h"
 #include "trade_ui.h"
 #include "translations.h"
-#include "uilist.h"
 
 namespace cata_mp
 {
@@ -411,50 +411,66 @@ std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt
     constexpr int back = -27;
     constexpr int close = -28;
 
-    uilist menu;
-    menu.title = string_format( _( "%1$s with %2$s" ), prompt.title, prompt.merchant );
-    menu.text = prompt.status;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = string_format( _( "%1$s with %2$s" ), prompt.title, prompt.merchant );
+    cfg.text = prompt.status;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
     if( prompt.reviewing ) {
         if( !prompt.free_exchange ) {
-            menu.text = string_format( _( "Trade balance: %1$s. Remaining credit: %2$s. Bank payment: %3$s." ),
-                                       format_money( prompt.balance ), format_money( prompt.owed_after ),
-                                       format_money( prompt.bank_change ) );
+            cfg.text = string_format( _( "Trade balance: %1$s. Remaining credit: %2$s. Bank payment: %3$s." ),
+                                      format_money( prompt.balance ), format_money( prompt.owed_after ),
+                                      format_money( prompt.bank_change ) );
         }
+        int row_idx = 0;
         for( const npc_trade_row &row : prompt.rows ) {
-            menu.addentry( -1, false, 0, row.sale ?
-                           _( "Sell %1$d × %2$s (%3$s)" ) : _( "Buy %1$d × %2$s (%3$s)" ),
-                           row.quantity, row.name, format_money( row.price ) );
+            menu_opts.push_back( {
+                -100 - row_idx++, std::string(),
+                string_format( row.sale ?
+                               _( "Sell %1$d × %2$s (%3$s)" ) : _( "Buy %1$d × %2$s (%3$s)" ),
+                               row.quantity, row.name, format_money( row.price ) ),
+                false, 0
+            } );
         }
-        menu.addentry( accept, true, 'a', _( "Accept trade" ) );
-        menu.addentry( back, true, 'b', _( "Edit offer" ) );
+        menu_opts.push_back( { accept, "accept", _( "Accept trade" ), true, 'a' } );
+        menu_opts.push_back( { back, "back", _( "Edit offer" ), true, 'b' } );
     } else {
         if( prompt.service_cost > 0 ) {
-            if( !menu.text.empty() ) {
-                menu.text += "\n";
+            if( !cfg.text.empty() ) {
+                cfg.text += "\n";
             }
-            menu.text += string_format( _( "Service cost: %s" ), format_money( prompt.service_cost ) );
+            cfg.text += string_format( _( "Service cost: %s" ), format_money( prompt.service_cost ) );
         }
-        menu.addentry( switch_side, true, 's', prompt.sale ?
-                       _( "Show merchant's goods" ) : _( "Show my goods" ) );
-        menu.addentry( previous, prompt.previous_page, '<', _( "Previous page" ) );
-        menu.addentry( next, prompt.next_page, '>', _( "Next page" ) );
+        menu_opts.push_back( {
+            switch_side, "side",
+            prompt.sale ? _( "Show merchant's goods" ) : _( "Show my goods" ), true, 's'
+        } );
+        menu_opts.push_back( { previous, "previous", _( "Previous page" ), prompt.previous_page, '<' } );
+        menu_opts.push_back( { next, "next", _( "Next page" ), prompt.next_page, '>' } );
         if( prompt.bank_available ) {
-            menu.addentry( bank, true, 'b', prompt.use_bank ?
-                           _( "Stop using bank balance" ) : _( "Use bank balance" ) );
+            menu_opts.push_back( {
+                bank, "bank",
+                prompt.use_bank ? _( "Stop using bank balance" ) : _( "Use bank balance" ), true, 'b'
+            } );
         }
-        menu.addentry( refresh, true, 'r', _( "Refresh items" ) );
-        menu.addentry( review, prompt.selected > 0 || prompt.use_bank || prompt.service_cost > 0, 'a',
-                       _( "Review offer (%d selections)" ), prompt.selected );
-        menu.addentry( close, true, 'q', _( "Return to conversation" ) );
+        menu_opts.push_back( { refresh, "refresh", _( "Refresh items" ), true, 'r' } );
+        menu_opts.push_back( {
+            review, "review", string_format( _( "Review offer (%d selections)" ), prompt.selected ),
+            prompt.selected > 0 || prompt.use_bank || prompt.service_cost > 0, 'a'
+        } );
+        menu_opts.push_back( { close, "close", _( "Return to conversation" ), true, 'q' } );
         for( std::size_t index = 0; index < prompt.rows.size(); ++index ) {
             const npc_trade_row &row = prompt.rows[index];
-            menu.addentry( static_cast<int>( index ), true, 0,
-                           _( "%1$s (%2$d of %3$d, %4$s per unit)" ), row.name,
-                           row.quantity, row.available, format_money( row.price ) );
+            menu_opts.push_back( {
+                static_cast<int>( index ), std::to_string( index ),
+                string_format( _( "%1$s (%2$d of %3$d, %4$s per unit)" ), row.name,
+                               row.quantity, row.available, format_money( row.price ) ),
+                true, 0
+            } );
         }
     }
-    menu.query();
-    switch( menu.ret ) {
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "mp_npc_trade::query_npc_trade_choice", cfg, menu_opts );
+    switch( ret ) {
         case switch_side:
             return npc_trade_choice{ prompt.id, prompt.revision, "side" };
         case previous:
@@ -476,19 +492,26 @@ std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt
         default:
             break;
     }
-    if( menu.ret < 0 ) {
+    if( ret < 0 ) {
         return npc_trade_choice{ prompt.id, prompt.revision, prompt.reviewing ? "back" : "close" };
     }
-    if( prompt.reviewing || static_cast<std::size_t>( menu.ret ) >= prompt.rows.size() ) {
+    if( prompt.reviewing || static_cast<std::size_t>( ret ) >= prompt.rows.size() ) {
         return std::nullopt;
     }
-    const npc_trade_row &row = prompt.rows[menu.ret];
+    const npc_trade_row &row = prompt.rows[ret];
     int quantity = std::max( 1, row.quantity );
     if( row.available == 1 ) {
         quantity = row.quantity == 0 ? 1 : 0;
-    } else if( !query_int( quantity, true, _( "%1$s: choose 0 to %2$d (0 removes it)." ), row.name,
-                           row.available ) || quantity < 0 || quantity > row.available ) {
-        return std::nullopt;
+    } else {
+        const std::optional<int> chosen = ccb::legacy_frontends::menus::prompt_gameplay_query_int(
+                                              "mp_npc_trade::query_npc_trade_quantity",
+                                              string_format( _( "%1$s: choose 0 to %2$d (0 removes it)." ),
+                                                             row.name, row.available ),
+                                              true, quantity );
+        if( !chosen || *chosen < 0 || *chosen > row.available ) {
+            return std::nullopt;
+        }
+        quantity = *chosen;
     }
     return npc_trade_choice{ prompt.id, prompt.revision, "adjust", row.uid, quantity };
 }

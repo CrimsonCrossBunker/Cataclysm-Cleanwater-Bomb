@@ -9,7 +9,6 @@
 
 #include "avatar.h"
 #include "calendar.h"
-#include "cata_imgui.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "coordinates.h"
@@ -17,35 +16,26 @@
 #include "enums.h"
 #include "flexbuffer_json.h"
 #include "game.h"
-#include "imgui/imgui.h"
-#include "input_popup.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "output.h"
-#include "panels.h"
 #include "point.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 
 static const efftype_id effect_ignore_fall_damage( "ignore_fall_damage" );
-
-static bool popup_string( std::string &result, std::string &title )
-{
-    string_input_popup_imgui popup( -1 );
-    popup.set_label( title );
-    result = popup.query();
-    return !popup.cancelled();
-}
 
 bool teleporter_list::activate_teleporter( const tripoint_abs_omt &omt_pt, const tripoint_bub_ms & )
 {
     std::string point_name;
-    std::string title = _( "Name this gate." );
-    popup_string( point_name, title );
+    if( const std::optional<std::string> input =
+            ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                "magic_teleporter_list::activate_teleporter", -1, "", _( "Name this gate." ) ) ) {
+        point_name = *input;
+    }
     return known_teleporters.emplace( omt_pt, point_name ).second;
 }
 
@@ -171,60 +161,4 @@ void teleporter_list::deserialize( const JsonObject &data )
 
         known_teleporters.emplace( temp_pos, name );
     }
-}
-
-namespace
-{
-class teleporter_callback : public uilist_callback
-{
-    private:
-        // to make it easier to get the callback from the known_teleporters
-        std::map<int, tripoint_abs_omt> index_pairs;
-    public:
-        explicit teleporter_callback( std::map<int, tripoint_abs_omt> &ip ) : index_pairs( ip ) {}
-        float desired_extra_space_right( ) override {
-            return 33 * ImGui::CalcTextSize( "X" ).x;
-        }
-        void refresh( uilist *menu ) override {
-            ImGui::TableSetColumnIndex( 2 );
-            const int entnum = menu->previewing;
-            if( entnum >= 0 && static_cast<size_t>( entnum ) < index_pairs.size() ) {
-                avatar &player_character = get_avatar();
-                int dist = rl_dist( player_character.pos_abs_omt(), index_pairs[entnum] );
-                ImGui::Text( _( "Distance: %d %s" ), dist, index_pairs[entnum].to_string().c_str() );
-                overmap_ui::draw_overmap_chunk_imgui( player_character, index_pairs[entnum], 29, 21 );
-            }
-        }
-};
-} // namespace
-
-std::optional<tripoint_abs_omt> teleporter_list::choose_teleport_location()
-{
-    std::optional<tripoint_abs_omt> ret = std::nullopt;
-
-    uilist teleport_selector;
-    teleport_selector.desired_bounds = {
-        -1.0,
-            -1.0,
-            std::max( 80, TERMX * 3 / 8 ) *ImGui::CalcTextSize( "X" ).x,
-            clamp( static_cast<int>( known_teleporters.size() ), 24, TERMY * 9 / 10 ) *ImGui::GetTextLineHeightWithSpacing(),
-        };
-
-    int index = 0;
-    std::map<int, tripoint_abs_omt> index_pairs;
-    for( const std::pair<const tripoint_abs_omt, std::string> &gate : known_teleporters ) {
-        teleport_selector.addentry( index, true, 0, gate.second );
-        index_pairs.emplace( index, gate.first );
-        index++;
-    }
-    teleporter_callback cb( index_pairs );
-    teleport_selector.callback = &cb;
-    teleport_selector.text = _( "Choose Translocation Location" );
-
-    teleport_selector.query();
-
-    if( teleport_selector.ret >= 0 ) {
-        ret = index_pairs[teleport_selector.ret];
-    }
-    return ret;
 }

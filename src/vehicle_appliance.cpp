@@ -14,13 +14,13 @@
 #include "item_stack.h"
 #include "itype.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "mp_inventory_activity.h"
 #include "pocket_type.h"
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
-#include "uilist.h"
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vehicle.h"
@@ -250,20 +250,20 @@ std::optional<vehicle_control_selection> query_vehicle_appliance( Character &who
     }
     if( part_id == 0 ) {
         std::vector<int64_t> choices;
-        uilist menu;
-        menu.title = _( "Use installed appliance" );
+        std::vector<std::string> labels;
         for( const vpart_reference &part : target.get_all_parts() ) {
             if( !part.part().removed && part.part().is_available() && part.pos_abs() == position &&
                 !appliance_kind( part.part() ).empty() ) {
-                menu.addentry( choices.size(), true, MENU_AUTOASSIGN, part.part().name() );
+                labels.push_back( part.part().name() );
                 choices.push_back( part.part().get_base().uid().get_value() );
             }
         }
-        menu.query();
-        if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= choices.size() ) {
+        const int chosen = ccb::legacy_frontends::menus::choose_gameplay_label(
+                               "vehicle_appliance::select", _( "Use installed appliance" ), labels );
+        if( chosen < 0 || static_cast<size_t>( chosen ) >= choices.size() ) {
             return std::nullopt;
         }
-        part_id = choices[menu.ret];
+        part_id = choices[chosen];
     }
     const int index = appliance_index( target, position, part_id );
     if( index < 0 ) {
@@ -290,16 +290,20 @@ std::optional<vehicle_control_selection> query_vehicle_appliance( Character &who
             }
             size_t selected = 0;
             if( types.size() > 1 ) {
-                uilist menu;
-                menu.text = _( "Use what detergent?" );
+                std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> det_opts;
+                det_opts.reserve( types.size() );
                 for( size_t i = 0; i < types.size(); ++i ) {
-                    menu.addentry( i, true, MENU_AUTOASSIGN, item::nname( types[i] ) );
+                    det_opts.emplace_back( static_cast<int>( i ), types[i].str(), item::nname( types[i] ) );
                 }
-                menu.query();
-                if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= types.size() ) {
+                ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                cfg.text = _( "Use what detergent?" );
+                cfg.allow_cancel = true;
+                const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                    "vehicle_appliance::detergent", cfg, det_opts );
+                if( ret < 0 || static_cast<size_t>( ret ) >= types.size() ) {
                     return std::nullopt;
                 }
-                selected = menu.ret;
+                selected = static_cast<size_t>( ret );
             }
             temp_crafting_inventory nearby;
             nearby.form_from_map( who.pos_bub(), pickup_range, &who );

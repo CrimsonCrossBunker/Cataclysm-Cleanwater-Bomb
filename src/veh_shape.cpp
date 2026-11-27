@@ -13,6 +13,7 @@
 #include "game_constants.h"
 #include "input_context.h"
 #include "input_enums.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "localized_comparator.h"
 #include "map.h"
 #include "map_scale_constants.h"
@@ -25,7 +26,6 @@
 #include "ret_val.h"
 #include "translations.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "units.h"
 #include "veh_interact.h"
 #include "veh_type.h"
@@ -134,25 +134,34 @@ std::optional<vpart_reference> veh_shape::select_part_at_cursor(
         return std::nullopt;
     }
 
-    uilist menu;
-    menu.desc_enabled = !extra_description.empty();
-    menu.hilight_disabled = true;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.desc_enabled = !extra_description.empty();
+    cfg.hilight_disabled = true;
+    cfg.text = title;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> opts;
+    opts.reserve( parts.size() );
 
     for( const vpart_reference &pt : parts ) {
         ret_val<void> predicate_result = predicate( pt );
-        uilist_entry entry( -1, true, MENU_AUTOASSIGN, pt.part().name(), "", predicate_result.str() );
-        entry.desc = extra_description;
-        entry.enabled = predicate_result.success();
-        entry.retval = predicate_result.success() ? menu.entries.size() : -2;
+        const bool enabled = predicate_result.success();
         if( preselect && preselect->part_index() == pt.part_index() ) {
-            menu.selected = menu.entries.size();
+            cfg.initial_selected = static_cast<int>( opts.size() );
         }
-        menu.entries.push_back( entry );
+        ccb::legacy_frontends::menus::gameplay_menu_option opt;
+        opt.retval = enabled ? static_cast<int>( opts.size() ) : -2;
+        opt.id = std::to_string( opts.size() );
+        opt.label = pt.part().name();
+        opt.enabled = enabled;
+        opt.hotkey = -1;
+        opt.desc = extra_description;
+        opt.col2 = predicate_result.str();
+        opts.push_back( std::move( opt ) );
     }
-    menu.text = title;
-    menu.query();
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "veh_shape::select_part", cfg, opts );
 
-    return menu.ret >= 0 ? std::optional<vpart_reference>( parts[menu.ret] ) : std::nullopt;
+    return ret >= 0 && static_cast<size_t>( ret ) < parts.size()
+           ? std::optional<vpart_reference>( parts[ret] ) : std::nullopt;
 }
 
 void veh_shape::change_part_shape( vpart_reference vpr ) const

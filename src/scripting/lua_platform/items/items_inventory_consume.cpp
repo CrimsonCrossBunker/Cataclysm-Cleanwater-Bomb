@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
+#include "string_formatter.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -149,8 +151,10 @@ sol::table consume_inventory_by_type(
     value["matched"] = matched;
     if( !matched ) {
         const item missing_item( native_type );
-        popup( _( "%1$s doesn't have a %2$s!" ), target->disp_name(),
-               missing_item.tname() );
+        notify_interaction_popup_ui(
+            "lua_platform::consume_item_missing",
+            string_format( _( "%1$s doesn't have a %2$s!" ), target->disp_name(),
+                           missing_item.tname() ) );
     } else if( changed ) {
         character->invalidate_crafting_inventory();
         bump_item_query_mutation_epoch();

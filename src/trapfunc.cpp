@@ -22,6 +22,7 @@
 #include "game.h"
 #include "item.h"
 #include "map.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
@@ -1305,7 +1306,9 @@ bool trapfunc::lava( const tripoint_bub_ms &p, Creature *c, item * )
 // Don't ask NPCs - they always want to do the first thing that comes to their minds
 static bool query_for_item( const Character *pl, const itype_id &itemname, const char *que )
 {
-    return pl->has_amount( itemname, 1 ) && ( !pl->is_avatar() || query_yn( que ) );
+    return pl->has_amount( itemname, 1 ) &&
+           ( !pl->is_avatar() || ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                 "trapfunc::query_for_item", que ) );
 }
 
 static tripoint_bub_ms random_neighbor( tripoint_bub_ms center )
@@ -1603,8 +1606,10 @@ bool trapfunc::map_regen( const tripoint_bub_ms &p, Creature *c, item * )
                 nullptr,
                 false );
             if( !has_colliding_vehicle.success() ) {
-                popup( _( "Failed to generate the new map, probably due to collision with %s vehicle/appliance." ),
-                       has_colliding_vehicle.str() );
+                ccb::legacy_frontends::menus::notify_gameplay_popup(
+                    "trapfunc::map_regen_collision",
+                    string_format( _( "Failed to generate the new map, probably due to collision with %s vehicle/appliance." ),
+                                   has_colliding_vehicle.str() ) );
                 return false;
             }
             set_queued_points();

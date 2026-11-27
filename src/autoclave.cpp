@@ -12,6 +12,8 @@
 #include "item.h"
 #include "item_uid.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "line.h"
 #include "map.h"
 #include "mapdata.h"
@@ -179,10 +181,13 @@ bool confirm_start( Character &who, command &choice )
     const requirement_data &requirements = *sterilization;
     if( !requirements.can_make_with_inventory( &who, who.crafting_inventory(),
             is_crafting_component ) ) {
-        popup( "%s", requirements.list_missing() );
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "autoclave::missing_requirements", requirements.list_missing() );
         return false;
     }
-    if( !who.query_yn( _( "Start the autoclave?" ) ) || !lifetime || !context ||
+    if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            who, "autoclave::start", _( "Start the autoclave?" ) ) ||
+        !lifetime || !context ||
         who.pos_abs() != choice.origin ) {
         return false;
     }

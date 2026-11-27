@@ -18,9 +18,9 @@ int detail::get_current_language_version()
 }
 
 #if defined(LOCALIZE)
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "options.h"
 #include "system_locale.h"
-#include "uilist.h"
 
 std::string select_language()
 {
@@ -31,15 +31,26 @@ std::string select_language()
         return lang.first.empty() || lang.second.empty();
     } ), languages.end() );
 
-    uilist sm;
-    sm.allow_cancel = false;
-    sm.text = _( "Select your language" );
-    for( size_t i = 0; i < languages.size(); i++ ) {
-        sm.addentry( i, true, MENU_AUTOASSIGN, languages[i].second.translated() );
+    if( languages.empty() ) {
+        return {};
     }
-    sm.query();
 
-    return languages[sm.ret].first;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.allow_cancel = false;
+    cfg.text = _( "Select your language" );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> opts;
+    opts.reserve( languages.size() );
+    for( size_t i = 0; i < languages.size(); i++ ) {
+        opts.push_back( { static_cast<int>( i ), languages[i].first,
+                          languages[i].second.translated(), true, -1 } );
+    }
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "translations::select_language", cfg, opts );
+    if( ret < 0 || static_cast<size_t>( ret ) >= languages.size() ) {
+        return languages.front().first;
+    }
+
+    return languages[ret].first;
 }
 #endif // LOCALIZE
 

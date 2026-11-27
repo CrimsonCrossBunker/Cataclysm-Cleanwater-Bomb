@@ -29,7 +29,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
@@ -58,6 +57,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/movement_prompts.h"
 #include "line.h"
 #include "live_view.h"
@@ -90,7 +90,6 @@
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
-#include "popup.h"
 #include "profession.h"
 #include "recipe.h"
 #include "rng.h"
@@ -99,7 +98,6 @@
 #include "sounds.h"
 #include "start_location.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -148,51 +146,9 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
         return false;
     }
 
-    std::string action;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::string prompt_msg = string_format(
-                                           pgettext( "cancel_activity_or_ignore_query", "%s %s" ),
-                                           text, u.activity.get_stop_phrase() );
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "YES", _( "Yes" ), true },
-            { 1, "NO", _( "No" ), true },
-            { 2, "MANAGER", _( "Manager" ), true },
-            { 3, "IGNORE", _( "Ignore" ), true }
-        };
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              "game::cancel_activity_or_ignore_query", prompt_msg, options, false );
-        if( !chosen.has_value() || *chosen < 0 || *chosen == 1 ) {
-            action = "NO";
-        } else if( *chosen == 0 ) {
-            action = "YES";
-        } else if( *chosen == 2 ) {
-            action = "MANAGER";
-        } else if( *chosen == 3 ) {
-            action = "IGNORE";
-        } else {
-            action = "NO";
-        }
-    } else {
-        const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
-        const auto &allow_key = force_uc ? input_context::disallow_lower_case_or_non_modified_letters
-                                : input_context::allow_all_keys;
-
-        action = query_popup()
-                 .preferred_keyboard_mode( keyboard_mode::keycode )
-                 .context( "CANCEL_ACTIVITY_OR_IGNORE_QUERY" )
-                 .message( force_uc && !is_keycode_mode_supported() ?
-                           pgettext( "cancel_activity_or_ignore_query",
-                                     "<color_light_red>%s %s (Case Sensitive)</color>" ) :
-                           pgettext( "cancel_activity_or_ignore_query",
-                                     "<color_light_red>%s %s</color>" ),
-                           text, u.activity.get_stop_phrase() )
-                 .option( "YES", allow_key )
-                 .option( "NO", allow_key )
-                 .option( "MANAGER", allow_key )
-                 .option( "IGNORE", allow_key )
-                 .query()
-                 .action;
-    }
+    const std::string action =
+        ccb::legacy_frontends::menus::prompt_cancel_activity_or_ignore(
+            text, u.activity.get_stop_phrase() );
 
     if( action == "YES" ) {
         u.cancel_activity();
@@ -206,7 +162,7 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     }
     if( action == "MANAGER" ) {
         u.cancel_activity();
-        if( !ccb::core::has_active_ui_prompt_hook() ) {
+        if( !ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
             get_distraction_manager().show();
         }
         return true;
@@ -232,30 +188,7 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
         return false;
     }
 
-    static const std::vector<nc_color> color_list = {
-        c_light_red, c_red, c_green, c_light_green,
-        c_blue, c_light_blue, c_yellow
-    };
-    const nc_color color = random_entry( color_list );
-
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "YES0", _( "Yes" ), true },
-            { 1, "YES1", _( "Yes" ), true },
-            { 2, "YES2", _( "Yes" ), true }
-        };
-        ( void )ccb::core::try_headless_choose(
-            "game::portal_storm_query", text, options, false );
-    } else {
-        query_popup()
-        .context( "YES_QUERY" )
-        .message( "%s", text )
-        .option( "YES0" )
-        .option( "YES1" )
-        .option( "YES2" )
-        .default_color( color )
-        .query();
-    }
+    ccb::legacy_frontends::menus::prompt_portal_storm_ack( text );
 
     // ensure it never happens again during this activity - shouldn't be an issue anyway
     u.activity.ignore_distraction( type );
@@ -652,15 +585,10 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
 // Redraw window and show spinner, so cata window doesn't look frozen while pathfinding on overmap
 void game::display_om_pathfinding_progress( size_t /* open_set */, size_t /* known_size */ )
 {
-    ui_adaptor dummy( ui_adaptor::disable_uis_below {} );
-    static_popup pop;
-    pop.on_top( true ).wait_message( "%s", _( "Hang on a bit…" ) );
-    ui_manager::redraw();
-    refresh_display();
-    inp_mngr.pump_events();
+    ccb::legacy_frontends::menus::show_gameplay_wait_spinner( _( "Hang on a bit…" ) );
 }
 
 void game::wait_popup_reset()
 {
-    wait_popup.reset();
+    ccb::legacy_frontends::menus::reset_gameplay_wait_popup( wait_popup );
 }

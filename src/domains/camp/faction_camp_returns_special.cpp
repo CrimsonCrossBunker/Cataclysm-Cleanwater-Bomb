@@ -366,10 +366,10 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
             // int swim = comp->get_skill_level( skill_swimming );
             // if( is_river( omt_ref ) && swim < 2 ) {
             //     if( swim == 0 ) {
-            //         popup( _( "Your companion hit a river and didn't know how to swim…" ) );
+            //         notify( _( "Your companion hit a river and didn't know how to swim…" ) );
             //     } else {
-            //         popup( _( "Your companion hit a river and didn't know how to swim well "
-            //                   "enough to cross…" ) );
+            //         notify( _( "Your companion hit a river and didn't know how to swim well "
+            //                    "enough to cross…" ) );
             //     }
             //     break;
             // }

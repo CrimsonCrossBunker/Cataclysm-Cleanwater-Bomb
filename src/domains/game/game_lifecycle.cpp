@@ -30,7 +30,6 @@
 #include "color.h"
 #include "computer.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "debug.h"
@@ -63,6 +62,7 @@
 #include "json.h"
 #include "kill_tracker.h"
 #include "line.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "live_view.h"
 #include "loading_ui.h"
 #include "lua_platform_hooks.h"
@@ -118,7 +118,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
 #include "vehicle.h"
@@ -326,14 +325,11 @@ bool game::setup()
     // previous world's Platform states while their world and native content
     // are still valid, before load_core_data() unloads those registries.
     cata::lua_platform::shutdown();
-    {
-        static_popup popup;
-        popup.message( "%s", _( "Please wait while the world data loads…\nLoading core data" ) );
-        ui_manager::redraw();
-        refresh_display();
-
+    ccb::legacy_frontends::menus::with_gameplay_static_popup(
+        _( "Please wait while the world data loads…\nLoading core data" ),
+    [&]() {
         load_core_data();
-    }
+    } );
 
     // invalidate calendar caches in case we were previously playing
     // a different world
@@ -574,7 +570,7 @@ bool game::is_game_over()
 
 void game::bury_screen() const
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         const bool is_suicide = g->uquit == QUIT_SUICIDE;
         get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.name, is_suicide,
                 std::string() );
@@ -593,7 +589,7 @@ void game::bury_screen() const
 void game::death_screen()
 {
     gamemode->game_over();
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         return;
     }
     Messages::display_messages();

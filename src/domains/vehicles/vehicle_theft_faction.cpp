@@ -110,7 +110,7 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/item_prompts.h"
 
 #include "domains/vehicles/vehicle_internal.h"
 
@@ -228,10 +228,8 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
         const std::string msg = string_format(
                                     _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
                                     get_owner_name() );
-        const std::optional<bool> ans = you.is_avatar()
-                                        ? ccb::core::try_headless_confirm_yn( "vehicle::handle_potential_theft", msg )
-                                        : std::nullopt;
-        if( ans ? !*ans : !you.query_yn( msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                you, "vehicle::handle_potential_theft", msg ) ) {
             return false;
         }
     }

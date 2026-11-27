@@ -30,6 +30,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "line.h"
 #include "liquid_transfer.h"
 #include "map.h"
@@ -42,7 +43,6 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "veh_interact.h"
 #include "vehicle.h"
@@ -256,48 +256,53 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         }
     }
 
-    uilist menu;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
 
     map &here = get_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
     if( source_pos != nullptr ) {
         //~ %1$s: liquid name, %2$s: terrain name
-        menu.text = string_format( pgettext( "liquid", "What to do with the %1$s from %2$s?" ), liquid_name,
-                                   here.name( *source_pos ) );
+        cfg.text = string_format( pgettext( "liquid", "What to do with the %1$s from %2$s?" ), liquid_name,
+                                  here.name( *source_pos ) );
     } else if( source_veh != nullptr ) {
         //~ %1$s: liquid name, %2$s: vehicle name
-        menu.text = string_format( pgettext( "liquid", "What to do with the %1$s from %2$s?" ), liquid_name,
-                                   source_veh->disp_name() );
+        cfg.text = string_format( pgettext( "liquid", "What to do with the %1$s from %2$s?" ), liquid_name,
+                                  source_veh->disp_name() );
     } else if( source_mon != nullptr ) {
         //~ %1$s: liquid name, %2$s: monster name
-        menu.text = string_format( pgettext( "liquid", "What to do with the %1$s from the %2$s?" ),
-                                   liquid_name, source_mon->get_name() );
+        cfg.text = string_format( pgettext( "liquid", "What to do with the %1$s from the %2$s?" ),
+                                  liquid_name, source_mon->get_name() );
     } else if( source != nullptr ) {
         if( source->is_bucket_nonempty() ) {
-            menu.text = string_format( pgettext( "liquid",
-                                                 //~ %1$s: liquid name, %2$s: container name
-                                                 "The %1$s would spill.\nWhat to do with the %2$s inside it?" ),
-                                       source->display_name(), liquid_name );
+            cfg.text = string_format( pgettext( "liquid",
+                                                //~ %1$s: liquid name, %2$s: container name
+                                                "The %1$s would spill.\nWhat to do with the %2$s inside it?" ),
+                                      source->display_name(), liquid_name );
         } else {
             //~ %1$s: liquid name, %2$s: container name
-            menu.text = string_format( pgettext( "liquid", "What to do with the %1$s in the %2$s?" ),
-                                       liquid_name, source->display_name() );
+            cfg.text = string_format( pgettext( "liquid", "What to do with the %1$s in the %2$s?" ),
+                                      liquid_name, source->display_name() );
         }
     } else {
         //~ %s: liquid name
-        menu.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );
+        cfg.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );
     }
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
     std::vector<std::function<void()>> actions;
     // Allow consuming freshly crafted liquids (no vehicle/map source), matching CBN;
     // still exclude liquids obtained from monsters.
     if( allow_consume && player_character.can_consume_as_is( liquid ) && !source_mon ) {
-        menu.addentry( -1, true, 'e', _( "Consume it" ) );
+        menu_opts.push_back( {
+            static_cast<int>( menu_opts.size() ), "consume", _( "Consume it" ), true, 'e'
+        } );
         actions.emplace_back( [&]() {
             target.dest_opt = LD_CONSUME;
         } );
     }
     // This handles containers found anywhere near the player, including on the map and in vehicle storage.
-    menu.addentry( -1, true, 'c', _( "Pour into a container" ) );
+    menu_opts.push_back( {
+        static_cast<int>( menu_opts.size() ), "container", _( "Pour into a container" ), true, 'c'
+    } );
     actions.emplace_back( [&]() {
         target.item_loc = game_menus::inv::container_for( player_character, liquid,
             radius, /*avoid=*/source );
@@ -333,7 +338,11 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         if( veh == source_veh && veh->has_part( "FLUIDTANK", false ) ) {
             for( const vpart_reference &vp : veh->get_avail_parts( "FLUIDTANK" ) ) {
                 if( vp.part().get_base().can_reload_with( liquid, true ) ) {
-                    menu.addentry( -1, true, MENU_AUTOASSIGN, _( "Fill available tank" ) );
+                    menu_opts.push_back( {
+                        static_cast<int>( menu_opts.size() ),
+                        std::to_string( menu_opts.size() ),
+                        _( "Fill available tank" ), true, -1
+                    } );
                     actions.emplace_back( [ &, veh]() {
                         target.veh = veh;
                         target.dest_opt = LD_VEH;
@@ -342,7 +351,11 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
                 }
             }
         } else {
-            menu.addentry( -1, true, MENU_AUTOASSIGN, _( "Fill nearby vehicle %s" ), veh->name );
+            menu_opts.push_back( {
+                static_cast<int>( menu_opts.size() ),
+                std::to_string( menu_opts.size() ),
+                string_format( _( "Fill nearby vehicle %s" ), veh->name ), true, -1
+            } );
             actions.emplace_back( [ &, veh]() {
                 target.veh = veh;
                 target.dest_opt = LD_VEH;
@@ -358,14 +371,20 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
             continue;
         }
         const std::string dir = direction_name( direction_from( player_character.pos_bub(), target_pos ) );
-        menu.addentry( -1, true, MENU_AUTOASSIGN, _( "Pour into an adjacent keg (%s)" ), dir );
+        menu_opts.push_back( {
+            static_cast<int>( menu_opts.size() ),
+            std::to_string( menu_opts.size() ),
+            string_format( _( "Pour into an adjacent keg (%s)" ), dir ), true, -1
+        } );
         actions.emplace_back( [ &, target_pos]() {
             target.pos = target_pos;
             target.dest_opt = LD_KEG;
         } );
     }
 
-    menu.addentry( -1, true, 'g', _( "Pour on the ground" ) );
+    menu_opts.push_back( {
+        static_cast<int>( menu_opts.size() ), "ground", _( "Pour on the ground" ), true, 'g'
+    } );
     actions.emplace_back( [&]() {
         // From infinite source to the ground somewhere else. The target has
         // infinite space and the liquid can not be used from there anyway.
@@ -393,24 +412,25 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         target.dest_opt = LD_GROUND;
     } );
 
-    if( liquid.rotten() ) {
+    if( liquid.rotten() && !menu_opts.empty() ) {
         // Pre-select this one as it is the most likely one for rotten liquids
-        menu.selected = menu.entries.size() - 1;
+        cfg.initial_selected = static_cast<int>( menu_opts.size() ) - 1;
     }
 
-    if( menu.entries.empty() ) {
+    if( menu_opts.empty() ) {
         return false;
     }
 
     while( target.dest_opt == LD_NULL ) {
-        menu.query();
-        if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= actions.size() ) {
+        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                            "handle_liquid::handle_liquid", cfg, menu_opts );
+        if( ret < 0 || static_cast<size_t>( ret ) >= actions.size() ) {
             add_msg( _( "Never mind." ) );
             // Explicitly canceled all options (container, drink, pour).
             return false;
         }
 
-        actions[menu.ret]();
+        actions[ret]();
     }
     return true;
 }
@@ -670,16 +690,19 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
 
     Character &player_character = get_player_character();
 
-    uilist menu;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
 
     map &here = get_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
     //~ %s: liquid name
-    menu.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );
+    cfg.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );
 
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
     std::vector<std::function<void()>> actions;
     // This handles containers found anywhere near the player, including on the map and in vehicle storage.
-    menu.addentry( -1, true, 'c', _( "Select a container" ) );
+    menu_opts.push_back( {
+        static_cast<int>( menu_opts.size() ), "container", _( "Select a container" ), true, 'c'
+    } );
     actions.emplace_back( [&]() {
         target.item_loc = game_menus::inv::container_for( player_character, liquid,
             radius );
@@ -697,26 +720,31 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
             continue;
         }
         const std::string dir = direction_name( direction_from( player_character.pos_bub(), target_pos ) );
-        menu.addentry( -1, true, MENU_AUTOASSIGN, _( "Select an adjacent keg (%s)" ), dir );
+        menu_opts.push_back( {
+            static_cast<int>( menu_opts.size() ),
+            std::to_string( menu_opts.size() ),
+            string_format( _( "Select an adjacent keg (%s)" ), dir ), true, -1
+        } );
         actions.emplace_back( [ &, target_pos]() {
             target.pos = target_pos;
             target.dest_opt = LD_KEG;
         } );
     }
 
-    if( menu.entries.empty() ) {
+    if( menu_opts.empty() ) {
         return target;
     }
 
     while( target.dest_opt == LD_NULL ) {
-        menu.query();
-        if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= actions.size() ) {
+        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                            "handle_liquid::select_liquid_target", cfg, menu_opts );
+        if( ret < 0 || static_cast<size_t>( ret ) >= actions.size() ) {
             add_msg( _( "Never mind." ) );
             // Explicitly canceled all options (container, drink, pour).
             return target;
         }
 
-        actions[menu.ret]();
+        actions[ret]();
     }
     return target;
 }

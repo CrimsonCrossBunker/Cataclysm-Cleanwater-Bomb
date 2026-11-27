@@ -51,6 +51,7 @@
 #include "json.h"
 #include "line.h"
 #include "localized_comparator.h"
+#include "magic_teleporter_list.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapbuffer.h"
@@ -72,6 +73,7 @@
 #include "overmap_debug.h"
 #include "overmap_types.h"
 #include "overmapbuffer.h"
+#include "panels.h"
 #include "point.h"
 #include "regional_settings.h"
 #include "rng.h"
@@ -3086,4 +3088,59 @@ void ui::omap::force_quit()
     overmap_ui::generated_omts.clear();
     g->overmap_data.ui = nullptr;
     g->overmap_data.overmap_only_auto_travel = false;
+}
+
+namespace
+{
+class teleporter_callback : public uilist_callback
+{
+    private:
+        std::map<int, tripoint_abs_omt> index_pairs;
+    public:
+        explicit teleporter_callback( std::map<int, tripoint_abs_omt> &ip ) : index_pairs( ip ) {}
+        float desired_extra_space_right( ) override {
+            return 33 * ImGui::CalcTextSize( "X" ).x;
+        }
+        void refresh( uilist *menu ) override {
+            ImGui::TableSetColumnIndex( 2 );
+            const int entnum = menu->previewing;
+            if( entnum >= 0 && static_cast<size_t>( entnum ) < index_pairs.size() ) {
+                avatar &player_character = get_avatar();
+                int dist = rl_dist( player_character.pos_abs_omt(), index_pairs[entnum] );
+                ImGui::Text( _( "Distance: %d %s" ), dist, index_pairs[entnum].to_string().c_str() );
+                overmap_ui::draw_overmap_chunk_imgui( player_character, index_pairs[entnum], 29, 21 );
+            }
+        }
+};
+} // namespace
+
+std::optional<tripoint_abs_omt> teleporter_list::choose_teleport_location()
+{
+    std::optional<tripoint_abs_omt> ret = std::nullopt;
+
+    uilist teleport_selector;
+    teleport_selector.desired_bounds = {
+        -1.0,
+            -1.0,
+            std::max( 80, TERMX * 3 / 8 ) *ImGui::CalcTextSize( "X" ).x,
+            clamp( static_cast<int>( known_teleporters.size() ), 24, TERMY * 9 / 10 ) *ImGui::GetTextLineHeightWithSpacing(),
+        };
+
+    int index = 0;
+    std::map<int, tripoint_abs_omt> index_pairs;
+    for( const std::pair<const tripoint_abs_omt, std::string> &gate : known_teleporters ) {
+        teleport_selector.addentry( index, true, 0, gate.second );
+        index_pairs.emplace( index, gate.first );
+        index++;
+    }
+    teleporter_callback cb( index_pairs );
+    teleport_selector.callback = &cb;
+    teleport_selector.text = _( "Choose Translocation Location" );
+
+    teleport_selector.query();
+
+    if( teleport_selector.ret >= 0 ) {
+        ret = index_pairs[teleport_selector.ret];
+    }
+    return ret;
 }

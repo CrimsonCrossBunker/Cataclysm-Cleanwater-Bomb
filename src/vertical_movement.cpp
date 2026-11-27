@@ -17,6 +17,7 @@
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "legacy_frontends/menus/movement_prompts.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -203,7 +204,8 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
 
     ccb::legacy_frontends::menus::vertical_prompt_decision decision;
     const auto char_confirm = [&]( const std::string & message ) {
-        return who.query_yn( message );
+        return ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                   who, "vertical_movement::confirm", message );
     };
     std::optional<item_disposition> chosen_unwield;
     int64_t chosen_wielded_uid = 0;

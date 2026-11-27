@@ -67,6 +67,7 @@
 #include "map_simulation_regions.h"
 #include "mapbuffer.h"
 #include "mp_world_session.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "memorial_logger.h"
 #include "messages.h"
 #include "mod_id_compat.h"
@@ -79,7 +80,6 @@
 #include "path_info.h"
 #include "perf.h"
 #include "pimpl.h"
-#include "popup.h"
 #include "requirements.h"
 #include "safemode_ui.h"
 #include "save_snapshot.h"
@@ -454,7 +454,9 @@ bool game::load( const save_t &name )
     const bool recovering_transition = save_snapshot::dimension_transition_pending( worldpath );
     if( recovering_transition ) {
         if( cata_mp::is_client_mode() ) {
-            popup( _( "Load this character in single-player first to recover an interrupted dimension transition." ) );
+            ccb::legacy_frontends::menus::notify_gameplay_popup(
+                "game_io::dimension_transition",
+                _( "Load this character in single-player first to recover an interrupted dimension transition." ) );
             return false;
         }
         if( !save_snapshot::recover_dimension_transition( worldpath ) ) {
@@ -836,7 +838,9 @@ bool game::save_maps()
         MAPBUFFER.save( false, resident ); // can throw
         return true;
     } catch( const std::exception &err ) {
-        popup( _( "Failed to save the maps: %s" ), err.what() );
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "game_io::save_maps_failed",
+            string_format( _( "Failed to save the maps: %s" ), err.what() ) );
         return false;
     }
 }
@@ -1082,7 +1086,8 @@ bool game::save()
         if constexpr( cata::lua_platform::is_enabled() ) {
             cata::lua_platform::after_save( false, "I/O failure while saving game" );
         }
-        popup( _( "Failed to save game data" ) );
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "game_io::save_player_data_failed", _( "Failed to save game data" ) );
         return false;
     }
 }
@@ -1219,16 +1224,18 @@ void game::quicksave( bool automatic )
     }
     add_msg( m_info, _( "Saving game, this may take a while." ) );
 
-    static_popup popup;
-    popup.message( "%s", _( "Saving game, this may take a while." ) );
-    ui_manager::redraw();
-    ui_manager::redraw();
-    refresh_display();
-
     time_t now = std::time( nullptr ); //timestamp for start of saving procedure
 
     //perform save
-    if( !save() ) {
+    bool saved = false;
+    ccb::legacy_frontends::menus::with_gameplay_static_popup(
+        _( "Saving game, this may take a while." ),
+    [&]() {
+        ui_manager::redraw();
+        refresh_display();
+        saved = save();
+    } );
+    if( !saved ) {
         return;
     }
     if( !automatic ) {
@@ -1253,7 +1260,8 @@ void game::quickload()
     const save_t save_file = save_t::from_save_id( save_id );
 
     if( !active_world->save_exists( save_file ) ) {
-        popup_getkey( _( "No saves for current character yet." ) );
+        ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+            "game_io::quickload_missing", _( "No saves for current character yet." ) );
         return;
     }
 
@@ -1271,7 +1279,8 @@ void game::quickload()
         overmap_buffer.clear();
         m = map();
         if( !save_snapshot::restore_dimension_rollback( world_dir ) ) {
-            popup_getkey( _( "Failed to restore the pre-travel save." ) );
+            ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+                "game_io::quickload_rollback_failed", _( "Failed to restore the pre-travel save." ) );
             reload_active_save( save_file );
             return;
         }
@@ -1283,14 +1292,16 @@ void game::quickload()
         moves_since_last_save = 0;
         last_save_timestamp = std::time( nullptr );
     } else {
-        popup_getkey( _( "Quick load failed!" ) );
+        ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+            "game_io::quickload_failed", _( "Quick load failed!" ) );
     }
 }
 
 void game::snapshot_menu()
 {
     if( cata_mp::is_client_mode() ) {
-        popup( _( "Only the co-op host can manage world snapshots." ) );
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "game_io::snapshot_host_only", _( "Only the co-op host can manage world snapshots." ) );
         return;
     }
     WORLD *active_world = world_generator->active_world;
@@ -1311,7 +1322,8 @@ void game::snapshot_menu()
         if( sel.action == save_snapshot::menu_action::create ) {
             // Persist current progress, then snapshot the whole world directory.
             if( !save() ) {
-                popup_getkey( _( "Could not save the game before taking a snapshot." ) );
+                ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+                    "game_io::snapshot_save_failed", _( "Could not save the game before taking a snapshot." ) );
                 continue;
             }
             discard_dimension_rollback_snapshot();
@@ -1319,21 +1331,26 @@ void game::snapshot_menu()
                                               to_turn<int>( calendar::turn ) ) ) {
                 add_msg( _( "Snapshot \"%s\" saved." ), sel.new_name );
             } else {
-                popup_getkey( _( "Failed to create the snapshot." ) );
+                ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+                    "game_io::snapshot_create_failed", _( "Failed to create the snapshot." ) );
             }
             continue;
         }
 
         if( sel.action == save_snapshot::menu_action::remove ) {
-            if( query_yn( _( "Permanently delete snapshot \"%s\"?" ), sel.chosen.name ) ) {
+            if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                    "game_io::snapshot_delete",
+                    string_format( _( "Permanently delete snapshot \"%s\"?" ), sel.chosen.name ) ) ) {
                 save_snapshot::delete_snapshot( world_dir, sel.chosen.dir_name );
             }
             continue;
         }
 
         // menu_action::load
-        if( !query_yn( _( "Load snapshot \"%s\"?  Unsaved progress will be lost." ),
-                       sel.chosen.name ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                "game_io::snapshot_load",
+                string_format( _( "Load snapshot \"%s\"?  Unsaved progress will be lost." ),
+                               sel.chosen.name ) ) ) {
             continue;
         }
 
@@ -1345,7 +1362,8 @@ void game::snapshot_menu()
         m = map();
 
         if( !save_snapshot::restore_snapshot( world_dir, sel.chosen.dir_name ) ) {
-            popup_getkey( _( "Failed to restore the snapshot." ) );
+            ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+                "game_io::snapshot_restore_failed", _( "Failed to restore the snapshot." ) );
             return;
         }
         // The on-disk compression state may differ from before; force a re-probe
@@ -1356,7 +1374,8 @@ void game::snapshot_menu()
         if( reload_active_save( save_file ) ) {
             add_msg( _( "Snapshot \"%s\" loaded." ), sel.chosen.name );
         } else {
-            popup_getkey( _( "Snapshot restored on disk, but reloading failed." ) );
+            ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+                "game_io::snapshot_reload_failed", _( "Snapshot restored on disk, but reloading failed." ) );
         }
         return; // game state reloaded (or bailed to menu); leave the menu
     }
@@ -1365,7 +1384,8 @@ void game::snapshot_menu()
 void game::quit_to_last_snapshot()
 {
     if( cata_mp::is_client_mode() ) {
-        popup( _( "Only the co-op host can restore a world snapshot." ) );
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "game_io::quit_snapshot_host_only", _( "Only the co-op host can restore a world snapshot." ) );
         return;
     }
     WORLD *active_world = world_generator->active_world;
@@ -1377,16 +1397,19 @@ void game::quit_to_last_snapshot()
     const std::vector<save_snapshot::snapshot_info> snaps =
         save_snapshot::list_snapshots( world_dir );
     if( snaps.empty() ) {
-        popup_getkey( _( "There are no snapshots to return to." ) );
+        ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+            "game_io::quit_snapshot_none", _( "There are no snapshots to return to." ) );
         return;
     }
 
     // list_snapshots() is sorted newest-first.
     const save_snapshot::snapshot_info &latest = snaps.front();
 
-    if( !query_yn(
-            _( "Quit to the most recent snapshot \"%s\"?  Progress since then will be lost." ),
-            latest.name ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "game_io::quit_snapshot_confirm",
+            string_format(
+                _( "Quit to the most recent snapshot \"%s\"?  Progress since then will be lost." ),
+                latest.name ) ) ) {
         return;
     }
 
@@ -1405,7 +1428,8 @@ void game::quit_to_last_snapshot()
     // world is rolled back intact, but our in-memory state is already torn down,
     // so quit to the main menu regardless.
     if( !save_snapshot::restore_snapshot( world_dir, latest.dir_name ) ) {
-        popup_getkey( _( "Failed to restore the snapshot." ) );
+        ccb::legacy_frontends::menus::prompt_gameplay_getkey(
+            "game_io::quit_snapshot_restore_failed", _( "Failed to restore the snapshot." ) );
     }
     active_world->invalidate_compression_cache();
 

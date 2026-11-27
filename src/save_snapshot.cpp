@@ -19,11 +19,10 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "output.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "translations.h"
-#include "uilist.h"
 
 namespace
 {
@@ -418,41 +417,39 @@ menu_selection query_snapshot_menu( const cata_path &world_dir,
 {
     const std::vector<snapshot_info> snaps = list_snapshots( world_dir );
 
-    uilist menu;
-    menu.title = title;
-    menu.text = _( "Snapshots capture the entire world.  Restoring overwrites the "
-                   "world's current save with the snapshot." );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.emplace_back( 0, "new_snapshot", _( "Save a new snapshot…" ), true, 'n' );
 
-    // Entry 0: create a new snapshot.
-    menu.addentry( 0, true, 'n', _( "Save a new snapshot…" ) );
-
-    // Entries 1..N: existing snapshots.
     int idx = 1;
     for( const snapshot_info &s : snaps ) {
-        menu.addentry( idx, true, MENU_AUTOASSIGN, "%s", s.display_label() );
+        options.emplace_back( idx, s.dir_name, s.display_label() );
         ++idx;
     }
 
-    menu.query();
-    const int ret = menu.ret;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = title;
+    cfg.text = _( "Snapshots capture the entire world.  Restoring overwrites the "
+                  "world's current save with the snapshot." );
+    cfg.allow_cancel = true;
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "save_snapshot::menu", cfg, options );
     if( ret < 0 ) {
         return menu_selection{};
     }
 
     if( ret == 0 ) {
-        string_input_popup popup;
-        const std::string name = popup
-                                 .title( _( "Snapshot name:" ) )
-                                 .width( 30 )
-                                 .max_length( 60 )
-                                 .query_string();
+        const std::string name = ccb::legacy_frontends::menus::prompt_gameplay_text(
+                                     "save_snapshot::new_name", _( "Snapshot name:" ),
+                                     {}, 30, {}, 60 ).value_or( std::string() );
         if( name.empty() ) {
             return menu_selection{};
         }
         // Warn if this name would silently overwrite an existing slot — including
         // the case where a different display name sanitizes to the same folder.
         if( snapshot_exists( world_dir, name ) &&
-            !query_yn( _( "A snapshot with this name already exists.  Overwrite it?" ) ) ) {
+            !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                "save_snapshot::overwrite",
+                _( "A snapshot with this name already exists.  Overwrite it?" ) ) ) {
             return menu_selection{};
         }
         menu_selection sel;
@@ -467,17 +464,21 @@ menu_selection query_snapshot_menu( const cata_path &world_dir,
     }
     const snapshot_info &chosen = snaps[i];
 
-    uilist action;
-    action.title = chosen.name;
-    action.addentry( 0, true, 'l', restore_verb );
-    action.addentry( 1, true, 'd', _( "Delete this snapshot" ) );
-    action.query();
+    const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> action_options = {
+        { 0, "load", restore_verb, true, 'l' },
+        { 1, "delete", _( "Delete this snapshot" ), true, 'd' }
+    };
+    ccb::legacy_frontends::menus::gameplay_menu_config action_cfg;
+    action_cfg.title = chosen.name;
+    action_cfg.allow_cancel = true;
+    const int action_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "save_snapshot::action", action_cfg, action_options );
 
     menu_selection sel;
     sel.chosen = chosen;
-    if( action.ret == 0 ) {
+    if( action_ret == 0 ) {
         sel.action = menu_action::load;
-    } else if( action.ret == 1 ) {
+    } else if( action_ret == 1 ) {
         sel.action = menu_action::remove;
     }
     return sel;

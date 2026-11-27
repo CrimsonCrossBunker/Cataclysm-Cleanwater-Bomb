@@ -13,6 +13,7 @@
 #include "game.h"
 #include "item.h"
 #include "item_location.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "loading_ui.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -277,8 +278,10 @@ void tutorial_game::pre_action( action_id &act )
     switch( act ) {
         case ACTION_SAVE:
         case ACTION_QUICKSAVE:
-            popup( _( "You're saving a tutorial - the tutorial world lacks certain features of normal worlds.  "
-                      "Weird things might happen when you load this save.  You have been warned." ) );
+            ccb::legacy_frontends::menus::notify_gameplay_popup(
+                "gamemode_tutorial::save_warning",
+                _( "You're saving a tutorial - the tutorial world lacks certain features of normal worlds.  "
+                   "Weird things might happen when you load this save.  You have been warned." ) );
             break;
         default:
             // Other actions are fine.
@@ -380,5 +383,6 @@ void tutorial_game::add_message( tut_lesson lesson )
     std::string translated_lesson = SNIPPET.get_snippet_by_id( snippet_id(
                                         io::enum_to_string<tut_lesson>( lesson ) ) ).value_or( translation() ).translated();
     parse_tags( translated_lesson, get_player_character(), get_player_character() );
-    popup( translated_lesson, PF_ON_TOP );
+    ccb::legacy_frontends::menus::notify_gameplay_popup_ontop(
+        "gamemode_tutorial::lesson", translated_lesson );
 }

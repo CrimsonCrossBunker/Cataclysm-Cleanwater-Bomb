@@ -37,6 +37,7 @@
 #include "line.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -56,7 +57,6 @@
 #include "talker.h"
 #include "timed_event.h"
 #include "translations.h"
-#include "uilist.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_appliance.h"
@@ -105,7 +105,10 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
     const auto still_there = [&]() {
         return lifetime && context && you.pos_abs() == choice.origin && choice.target.matches( here );
     };
-    if( !query_yn( _( "Connect %s to grid?" ), item::nname( appliance_item ) ) || !still_there() ) {
+    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "iexamine_actors::connect_appliance",
+            string_format( _( "Connect %s to grid?" ), item::nname( appliance_item ) ) ) ||
+        !still_there() ) {
         return;
     }
     const vpart_id part = vpart_appliance_from_item( appliance_item );
@@ -219,14 +222,19 @@ void cardreader_examine_actor::consume_card( const std::vector<item_location> &c
         return;
     }
 
-    uilist query;
-    query.text = _( "Use which item?" );
-    query.allow_cancel = false;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( opts.size() );
     for( size_t i = 0; i < opts.size(); ++i ) {
-        query.entries.emplace_back( static_cast<int>( i ), true, -1, opts[i]->tname() );
+        options.emplace_back( static_cast<int>( i ), std::to_string( i ), opts[i]->tname() );
     }
-    query.query();
-    opts[query.ret].remove_item();
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = _( "Use which item?" );
+    cfg.allow_cancel = false;
+    const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                           "iexamine_actors::consume_card", cfg, options );
+    if( chosen >= 0 && static_cast<size_t>( chosen ) < opts.size() ) {
+        opts[chosen].remove_item();
+    }
 }
 
 std::vector<item_location> cardreader_examine_actor::get_cards( Character &you,
@@ -308,7 +316,8 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
 
     std::vector<item_location> cards = get_cards( you, examp );
 
-    if( !cards.empty() && query_yn( _( query_msg ) ) ) {
+    if( !cards.empty() && ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "iexamine_actors::cardreader", _( query_msg ) ) ) {
         you.mod_moves( -to_moves<int>( 1_seconds ) );
         open = apply( examp );
         for( monster &critter : g->all_monsters() ) {
@@ -330,7 +339,8 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
             add_msg( _( redundant_msg ) );
         }
     } else if( allow_hacking && iexamine::can_hack( you ) &&
-               query_yn( _( "Attempt to hack this card-reader?" ) ) ) {
+               ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                   "iexamine_actors::cardreader_hack", _( "Attempt to hack this card-reader?" ) ) ) {
         iexamine::try_start_hacking( you, examp );
     } else if( !allow_hacking && iexamine::can_hack( you ) ) {
         add_msg( _( "This card-reader cannot be hacked." ) );

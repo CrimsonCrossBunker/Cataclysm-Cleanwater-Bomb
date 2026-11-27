@@ -13,12 +13,12 @@
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "mp_inventory_activity.h"
 #include "ret_val.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "uilist.h"
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vehicle.h"
@@ -151,8 +151,7 @@ std::optional<vehicle_control_selection> query_vehicle_toolstation( Character &w
         return std::nullopt;
     }
     std::vector<std::pair<int, bool>> options;
-    uilist menu;
-    menu.title = _( "Attached vehicle tools" );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
     for( const vpart_reference &part : target.get_all_parts() ) {
         if( part.pos_abs() != position || !toolstation( part.part() ) ||
             ( part_id && part.part().get_base().uid().get_value() != part_id ) ) {
@@ -166,7 +165,11 @@ std::optional<vehicle_control_selection> query_vehicle_toolstation( Character &w
             }
             const bool enabled = attach ? !available_types( target, part.part() ).empty() :
                                  !target.get_tools( part.part() ).empty();
-            menu.addentry( options.size(), enabled, MENU_AUTOASSIGN, station_label( part.part(), attach ) );
+            menu_opts.emplace_back(
+                static_cast<int>( options.size() ),
+                std::to_string( options.size() ),
+                station_label( part.part(), attach ),
+                enabled );
             options.emplace_back( part.part_index(), attach );
         }
     }
@@ -175,8 +178,11 @@ std::optional<vehicle_control_selection> query_vehicle_toolstation( Character &w
     }
     int picked = 0;
     if( options.size() > 1 ) {
-        menu.query();
-        picked = menu.ret;
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = _( "Attached vehicle tools" );
+        cfg.allow_cancel = true;
+        picked = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                     "vehicle_toolstation::select", cfg, menu_opts );
     }
     if( picked < 0 || static_cast<size_t>( picked ) >= options.size() ) {
         return std::nullopt;
@@ -193,21 +199,22 @@ std::optional<vehicle_control_selection> query_vehicle_toolstation( Character &w
         }
         choice.source = capture_item_source( who, tool );
     } else {
-        uilist tools;
-        tools.title = station_label( station, false );
         std::vector<int64_t> identities;
+        std::vector<std::string> tool_labels;
         for( const item &tool : target.get_tools( station ) ) {
-            tools.addentry( identities.size(), true, MENU_AUTOASSIGN, tool.display_name() );
+            tool_labels.push_back( tool.display_name() );
             identities.push_back( tool.uid().get_value() );
         }
         if( identities.empty() ) {
             return std::nullopt;
         }
-        tools.query();
-        if( tools.ret < 0 || static_cast<size_t>( tools.ret ) >= identities.size() ) {
+        const int chosen_tool = ccb::legacy_frontends::menus::choose_gameplay_label(
+                                    "vehicle_toolstation::detach_tool",
+                                    station_label( station, false ), tool_labels );
+        if( chosen_tool < 0 || static_cast<size_t>( chosen_tool ) >= identities.size() ) {
             return std::nullopt;
         }
-        choice.tool_id = identities[tools.ret];
+        choice.tool_id = identities[chosen_tool];
     }
     request->toolstation = std::move( choice );
     return request;

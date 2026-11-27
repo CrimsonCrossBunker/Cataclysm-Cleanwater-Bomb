@@ -39,7 +39,6 @@
 #include "type_id.h"
 #include "avatar_action.h"
 #include "uistate.h"
-#include "core/ui_prompt_hook.h"
 #include "clzones.h"
 #include "zone_edit.h"
 #include "construction.h"
@@ -52,13 +51,13 @@
 #include "handle_liquid.h"
 #include "item_disposition.h"
 #include "item_source.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "magic.h"
 #include "mp_item_source.h"
 #include "mp_unload.h"
 #include "output.h"
 #include "recipe.h"
 #include "remote_vehicle_activity.h"
-#include "uilist.h"
 #include "vehicle_control.h"
 #include "vertical_movement.h"
 #include "view_action.h"
@@ -196,7 +195,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                 add_msg( m_bad, _( "You don't know any spells to cast." ) );
             } else if( recast && !who.magic->knows_spell( who.magic->last_spell ) ) {
                 add_msg( m_info, _( "Cast a spell first" ) );
-            } else if( recast || !ccb::core::has_active_ui_prompt_hook() ) {
+            } else if( recast || !ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
                 const spell_id selected = recast ? who.magic->last_spell : who.magic->select_spell( who ).id();
                 if( selected.is_valid() && who.magic->knows_spell( selected ) ) {
                     who.magic->last_spell = selected;
@@ -205,7 +204,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             }
         }
         if( zone_editor ) {
-            if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
                 return;
             }
             if( zone_action_menu ) {
@@ -241,9 +240,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         const std::string prompt_text = prompt == "long_pulp" ?
                                         _( "Pulping one or more corpses in this pile would take too much time.  Continue?" ) :
                                         _( "Keep smashing until destroyed?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_inventory_activity::smash_prompt", prompt_text );
-        const bool accepted = ans ? *ans : query_yn( prompt_text );
+        const bool accepted = ccb::legacy_frontends::menus::confirm_mp_yn(
+                                  "mp_inventory_activity::smash_prompt", prompt_text );
         if( view.active && !view.cancel_requested && view.activity == activity &&
             view.smash_prompt == prompt ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
@@ -252,7 +250,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         }
     } else if( view.tree_direction_prompt && !is_client_waiting_for_ack() &&
                get_avatar().get_moves() > 0 ) {
-        const std::optional<tripoint_rel_ms> direction = ccb::core::has_active_ui_prompt_hook() ?
+        const std::optional<tripoint_rel_ms> direction =
+            ccb::legacy_frontends::menus::is_mp_prompt_headless() ?
             std::nullopt :
             choose_direction( _( "Select a direction for the tree to fall in." ) );
         if( direction ) {
@@ -298,9 +297,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
                get_avatar().get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         const std::string msg = _( "Try to hack this car's security system?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_inventory_activity::remote_security", msg );
-        const bool consent = ans ? *ans : get_avatar().query_yn( msg );
+        const bool consent = ccb::legacy_frontends::menus::confirm_mp_yn(
+                                 "mp_inventory_activity::remote_security", msg );
         send_inventory_activity( "choose", [&]( JsonOut & out ) {
             out.member( "remote_security", consent );
         } );
@@ -314,7 +312,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
                                      item_location( who, view.remote_controller_preview.get() ) :
                                      resolve_item_source( who, here, view.remote_controller );
         std::optional<vehicle_control_selection> selection;
-        if( target && source && !ccb::core::has_active_ui_prompt_hook() ) {
+        if( target && source && !ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
             const auto controls = target->get_avail_parts( "REMOTE_CONTROLS" );
             const auto electronics = target->get_avail_parts( "CTRL_ELECTRONIC" );
             if( !empty( controls ) || !empty( electronics ) ) {
@@ -407,9 +405,8 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             const std::string msg = stopping ?
                                     _( "Your proficiency has increased.  Stop practicing?" ) :
                                     _( "Keep practicing until proficiency increases?" );
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "mp_inventory_activity::practice_prompt", msg );
-            const bool answer = ans ? *ans : get_avatar().query_yn( msg );
+            const bool answer = ccb::legacy_frontends::menus::confirm_mp_yn(
+                                    "mp_inventory_activity::practice_prompt", msg );
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "decision", view.craft_decision );
                 out.member( stopping ? "stop" : "repeat", answer );
@@ -462,26 +459,15 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
         const std::string prompt_text = string_format(
                                             _( "The %s will no longer fit in your inventory after reloading." ),
                                             view.preview->tname() );
-        int chosen_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 1, "wield", _( "Wield it before reloading" ), view.can_wield },
-                { 2, "drop", _( "Drop it before reloading" ), true }
-            };
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "mp_inventory_activity::reload_placement", prompt_text, options, true ) ) {
-                if( ( *chosen == 1 && view.can_wield ) || *chosen == 2 ) {
-                    chosen_ret = *chosen;
-                }
-            }
-        } else {
-            uilist choice;
-            choice.text = prompt_text;
-            choice.addentry( 1, view.can_wield, 'w', _( "Wield it before reloading" ) );
-            choice.addentry( 2, true, 'd', _( "Drop it before reloading" ) );
-            choice.query();
-            chosen_ret = choice.ret;
-        }
+        const std::vector<ccb::legacy_frontends::menus::mp_menu_option> options = {
+            { 1, "wield", _( "Wield it before reloading" ), view.can_wield, 'w' },
+            { 2, "drop", _( "Drop it before reloading" ), true, 'd' }
+        };
+        ccb::legacy_frontends::menus::mp_menu_config cfg;
+        cfg.text = prompt_text;
+        cfg.allow_cancel = true;
+        const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+                                   "mp_inventory_activity::reload_placement", cfg, options );
         if( chosen_ret != 1 && chosen_ret != 2 ) {
             view.cancel_requested = true;
             send_inventory_activity( "cancel" );

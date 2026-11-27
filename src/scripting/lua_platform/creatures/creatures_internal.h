@@ -80,7 +80,6 @@ extern "C" {
 #include "talker_character.h"
 #include "talker_topic.h"
 #include "translation.h"
-#include "uilist.h"
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"

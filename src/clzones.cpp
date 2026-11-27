@@ -30,14 +30,12 @@
 #include "color.h"
 #include "construction.h"
 #include "construction_group.h"
-#include "core/ui_prompt_hook.h"
 #include "debug.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "iexamine.h"
 #include "identity_random.h"
-#include "input_popup.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_group.h"
@@ -47,6 +45,7 @@
 #include "itype.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "localized_comparator.h"
 #include "lua_platform_content.h"
 #include "map.h"
@@ -61,7 +60,6 @@
 #include "talker.h"
 #include "talker_zone.h"
 #include "translations.h"
-#include "uilist.h"
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "visitable.h"
@@ -118,18 +116,12 @@ namespace
 
 bool confirm_yn_or_headless( const char *source, const std::string &msg )
 {
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-        return *ans;
-    }
-    return query_yn( "%s", msg );
+    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
 }
 
 void notify_popup_or_headless( const char *source, const std::string &msg )
 {
-    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
-        return;
-    }
-    popup( "%s", msg );
+    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
 }
 
 } // namespace
@@ -347,21 +339,15 @@ ignorable_options::query_ignorable_result ignorable_options::query_ignorable()
 
 loot_options::query_loot_result loot_options::query_loot()
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<std::string> input = ccb::core::try_headless_text_input(
-                "clzones::query_loot", _( "Filter:" ), mark );
-        if( !input.has_value() ) {
-            return canceled;
-        }
-        mark = *input;
-        return changed;
+    const std::optional<std::string> input =
+        ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+            "clzones::query_loot", 55, mark, _( "Filter:" ),
+            item_filter_rule_string( item_filter_type::FILTER ) + "\n\n",
+            "item_filter", 0, false, true );
+    if( !input.has_value() ) {
+        return ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ? canceled : changed;
     }
-    string_input_popup_imgui input_popup( 55, mark );
-    input_popup.set_label( _( "Filter:" ) );
-    input_popup.set_description( item_filter_rule_string( item_filter_type::FILTER ) + "\n\n",
-                                 c_white, /*monofont=*/ true );
-    input_popup.set_identifier( "item_filter" );
-    mark = input_popup.query();
+    mark = *input;
     return changed;
 }
 
@@ -379,25 +365,13 @@ unload_options::query_unload_result unload_options::query_unload()
     if( sparse_only ) {
         int threshold = 20;
         const std::string threshold_msg = _( "What is the maximum stack size to unload?" );
-        bool got_threshold = false;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::optional<double> val = ccb::core::try_headless_number_input(
-                                                  "clzones::unload_sparse_threshold",
-                                                  threshold_msg,
-                                                  static_cast<double>( threshold ) );
-            if( val.has_value() && std::isfinite( *val ) &&
-                *val >= static_cast<double>( INT_MIN ) && *val <= static_cast<double>( INT_MAX ) ) {
-                threshold = static_cast<int>( *val );
-                got_threshold = true;
-            }
-        } else {
-            got_threshold = query_int( threshold, true, "%s", threshold_msg );
-        }
-        if( got_threshold ) {
+        const std::optional<int> val = ccb::legacy_frontends::menus::prompt_gameplay_int(
+                                           "clzones::unload_sparse_threshold", threshold_msg, threshold );
+        if( val.has_value() ) {
             if( sparse_threshold < 1 ) {
                 sparse_threshold = 1;
             } else {
-                sparse_threshold = threshold;
+                sparse_threshold = *val;
             }
         } else {
             return canceled;
@@ -779,18 +753,8 @@ void study_zone_options::set_skill_preferences( const Character &who,
 
 std::optional<std::string> zone_manager::query_name( const std::string &default_name ) const
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        return ccb::core::try_headless_text_input(
-                   "clzones::query_name", _( "Zone name:" ), default_name );
-    }
-    string_input_popup_imgui popup( 55, default_name );
-    popup.set_label( _( "Zone name:" ) );
-    std::string text = popup.query();
-    if( popup.cancelled() ) {
-        return {};
-    } else {
-        return text;
-    }
+    return ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+               "clzones::query_name", 55, default_name, _( "Zone name:" ) );
 }
 
 std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
@@ -817,40 +781,19 @@ std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
         return localized_compare( lhs.second.name(), rhs.second.name() );
     } );
 
-    int selected_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( types_vec.size() );
-        for( size_t i = 0; i < types_vec.size(); ++i ) {
-            options.push_back( {
-                static_cast<int>( i ),
-                types_vec[i].first.str(),
-                types_vec[i].second.name(),
-                true
-            } );
-        }
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              "clzones::query_type", _( "Select zone type:" ), options, true );
-        if( !chosen.has_value() || *chosen < 0 ||
-            static_cast<size_t>( *chosen ) >= types_vec.size() ) {
-            return {};
-        }
-        selected_ret = *chosen;
-    } else {
-        uilist as_m;
-        as_m.desc_enabled = true;
-        as_m.title = _( "Select zone type:" );
-
-        size_t i = 0;
-        for( const auto &pair : types_vec ) {
-            const zone_type &type = pair.second;
-
-            as_m.addentry_desc( i++, true, MENU_AUTOASSIGN, type.name(), wrap60( type.desc() ) );
-        }
-
-        as_m.query();
-        selected_ret = as_m.ret;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( types_vec.size() );
+    for( size_t i = 0; i < types_vec.size(); ++i ) {
+        const zone_type &type = types_vec[i].second;
+        options.emplace_back(
+            static_cast<int>( i ), types_vec[i].first.str(),
+            type.name(), true, -1, wrap60( type.desc() ) );
     }
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = _( "Select zone type:" );
+    cfg.desc_enabled = true;
+    const int selected_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                 "clzones::query_type", cfg, options );
     if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= types_vec.size() ) {
         return {};
     }

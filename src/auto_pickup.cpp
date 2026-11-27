@@ -29,20 +29,19 @@
 #include "craft_reservation.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "cursesdef.h"
 #include "filesystem.h"
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
 #include "input_context.h"
-#include "input_popup.h"
 #include "item.h"
 #include "item_factory.h"
 #include "item_location.h"
 #include "item_stack.h"
 #include "itype.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "map_selector.h"
 #include "material.h"
@@ -55,7 +54,6 @@
 #include "type_id.h"
 #include "ui_helpers.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "units.h"
 #include "worldfactory.h"
 
@@ -594,8 +592,8 @@ void user_interface::show()
         return;
     }
 
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        ( void )ccb::core::try_headless_notify_popup( "auto_pickup::user_interface", title );
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup( "auto_pickup::user_interface", title );
         return;
     }
 
@@ -790,30 +788,25 @@ void user_interface::show()
 
             if( bLeftColumn || action == "ADD_RULE" ) {
                 std::string r;
-                if( ccb::core::has_active_ui_prompt_hook() ) {
-                    if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
-                            "auto_pickup::edit_rule", _( "Pickup Rule:" ), cur_rules[iLine].sRule ) ) {
-                        r = *input;
-                    }
-                } else {
-                    string_input_popup_imgui popup( 60, cur_rules[iLine].sRule );
-                    popup.set_label( _( "Pickup Rule:" ) );
-                    std::string description = _(
-                                                  "* is used as a Wildcard.  A few Examples:\n"
-                                                  "\n"
-                                                  "wooden arrow    matches the itemname exactly\n"
-                                                  "wooden ar*      matches items beginning with wood ar\n"
-                                                  "*rrow           matches items ending with rrow\n"
-                                                  "*avy fle*fi*arrow     multiple * are allowed\n"
-                                                  "heAVY*woOD*arrOW      case insensitive search\n"
-                                                  "\n"
-                                                  "Pickup based on item materials:\n"
-                                                  "m:kevlar        matches items made of Kevlar\n"
-                                                  "M:copper        matches items made purely of copper\n"
-                                                  "M:steel,iron    multiple materials allowed (OR search)"
-                                              );
-                    popup.set_description( description, c_white, true );
-                    r = popup.query();
+                const std::string description = _(
+                                                    "* is used as a Wildcard.  A few Examples:\n"
+                                                    "\n"
+                                                    "wooden arrow    matches the itemname exactly\n"
+                                                    "wooden ar*      matches items beginning with wood ar\n"
+                                                    "*rrow           matches items ending with rrow\n"
+                                                    "*avy fle*fi*arrow     multiple * are allowed\n"
+                                                    "heAVY*woOD*arrOW      case insensitive search\n"
+                                                    "\n"
+                                                    "Pickup based on item materials:\n"
+                                                    "m:kevlar        matches items made of Kevlar\n"
+                                                    "M:copper        matches items made purely of copper\n"
+                                                    "M:steel,iron    multiple materials allowed (OR search)"
+                                                );
+                if( const std::optional<std::string> input =
+                        ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                            "auto_pickup::edit_rule", 60, cur_rules[iLine].sRule,
+                            _( "Pickup Rule:" ), description, {}, 0, false, true ) ) {
+                    r = *input;
                 }
                 // If r is empty, then either (1) The player ESC'ed from the window (changed their mind), or
                 // (2) Explicitly entered an empty rule- which isn't allowed since "*" should be used
@@ -862,9 +855,7 @@ void user_interface::show()
     }
 
     const std::string save_msg = _( "Save changes?" );
-    const std::optional<bool> headless_save = ccb::core::try_headless_confirm_yn(
-            "auto_pickup::save_changes", save_msg );
-    if( !( headless_save ? *headless_save : query_yn( "%s", save_msg ) ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn( "auto_pickup::save_changes", save_msg ) ) {
         return;
     }
 
@@ -876,8 +867,9 @@ void user_interface::show()
 #if defined(__ANDROID__)
 void user_interface::show_imgui()
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        ( void )ccb::core::try_headless_notify_popup( "auto_pickup::user_interface_imgui", title );
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "auto_pickup::user_interface_imgui", title );
         return;
     }
     size_t selected_tab = 0;
@@ -891,20 +883,13 @@ void user_interface::show_imgui()
 
     const auto edit_rule = [&]( rule & target ) {
         std::optional<std::string> value;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            value = ccb::core::try_headless_text_input(
-                        "auto_pickup::edit_rule_imgui", _( "Pickup Rule:" ), target.sRule );
+        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+            value = ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                        "auto_pickup::edit_rule_imgui", 60, target.sRule,
+                        _( "Pickup Rule:" ), {}, {}, 120 );
         } else {
-#if defined(__ANDROID__)
             value = android_native_ui::text_input(
                         _( "Pickup Rule:" ), target.sRule, 120 );
-#else
-            string_input_popup_imgui popup( 60, target.sRule );
-            popup.set_label( _( "Pickup Rule:" ) );
-            popup.set_max_input_length( 120 );
-            const std::string edited = popup.query();
-            value = popup.cancelled() ? std::nullopt : std::optional<std::string>( edited );
-#endif
         }
         if( value && !value->empty() ) {
             target.sRule = wildcard_trim_rule( *value );
@@ -1031,9 +1016,8 @@ finish:
         return;
     }
     const std::string save_msg = _( "Save changes?" );
-    const std::optional<bool> headless_save = ccb::core::try_headless_confirm_yn(
-            "auto_pickup::save_changes_imgui", save_msg );
-    if( !( headless_save ? *headless_save : query_yn( "%s", save_msg ) ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "auto_pickup::save_changes_imgui", save_msg ) ) {
         bStuffChanged = false;
         return;
     }
@@ -1075,8 +1059,8 @@ void rule::test_pattern() const
         return;
     }
 
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        ( void )ccb::core::try_headless_notify_popup( "auto_pickup::test_pattern", sRule );
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup( "auto_pickup::test_pattern", sRule );
         return;
     }
 
@@ -1194,9 +1178,8 @@ void player_settings::add_rule( const item *it, bool include )
 
     if( !get_option<bool>( "AUTO_PICKUP" ) ) {
         const std::string enable_msg = _( "Auto pickup is not enabled in the options.  Enable it now?" );
-        const std::optional<bool> headless_enable = ccb::core::try_headless_confirm_yn(
-                "auto_pickup::enable_option", enable_msg );
-        if( headless_enable ? *headless_enable : query_yn( "%s", enable_msg ) ) {
+        if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                "auto_pickup::enable_option", enable_msg ) ) {
             get_options().get_option( "AUTO_PICKUP" ).setNext();
             get_options().save();
         }

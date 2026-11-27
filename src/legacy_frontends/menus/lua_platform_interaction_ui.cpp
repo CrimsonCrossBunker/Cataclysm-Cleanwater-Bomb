@@ -2,6 +2,8 @@
 
 #include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
 
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,10 +14,12 @@
 
 #include "avatar.h"
 #include "coordinates.h"
+#include "core/ui_prompt_hook.h"
 #include "game.h"
 #include "input_popup.h"
 #include "lua_platform_interaction.h"
 #include "output.h"
+#include "overmap_ui.h"
 #include "popup.h"
 #include "ranged.h"
 #include "uilist.h"
@@ -85,9 +89,48 @@ std::optional<std::pair<tripoint_bub_ms, tripoint_bub_ms>> choose_area_ui(
     return std::make_pair( *first.position, *second.position );
 }
 
+bool is_interaction_prompt_headless()
+{
+    return ccb::core::has_active_ui_prompt_hook();
+}
+
+std::optional<tripoint_abs_omt> choose_overmap_point_ui(
+    const std::string &message, const tripoint_abs_omt &center,
+    const std::optional<int> &distance )
+{
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        return std::nullopt;
+    }
+    if( distance ) {
+        ui::omap::range_mark( center, *distance );
+    }
+    const tripoint_abs_omt selected =
+        ui::omap::choose_point(
+            message, center, false,
+            distance.value_or( std::numeric_limits<int>::max() ) );
+    if( distance ) {
+        ui::omap::range_mark( center, *distance, false );
+    }
+    if( selected == tripoint_abs_omt::invalid ) {
+        return std::nullopt;
+    }
+    return selected;
+}
+
 bool confirm_interaction_ui( const std::string &message )
 {
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "lua_platform_interaction::confirm", message ) ) {
+        return *ans;
+    }
     return query_yn( message );
+}
+
+std::optional<std::string> prompt_interaction_text_headless_ui(
+    const std::string &title, const std::string &default_text )
+{
+    return ccb::core::try_headless_text_input(
+               "lua_platform_interaction::input_text", title, default_text );
 }
 
 std::pair<std::string, bool> run_text_input_popup_ui(
@@ -101,6 +144,21 @@ std::pair<std::string, bool> run_text_input_popup_ui(
     return { entered, !popup->cancelled() };
 }
 
+std::optional<int> prompt_interaction_number_headless_ui(
+    const std::string &description, const int default_value )
+{
+    if( const std::optional<double> val = ccb::core::try_headless_number_input(
+            "lua_platform_interaction::input_number",
+            description, static_cast<double>( default_value ) ) ) {
+        if( std::isfinite( *val ) &&
+            *val >= static_cast<double>( std::numeric_limits<int>::min() ) &&
+            *val <= static_cast<double>( std::numeric_limits<int>::max() ) ) {
+            return static_cast<int>( *val );
+        }
+    }
+    return std::nullopt;
+}
+
 std::pair<int, bool> run_number_input_popup_ui(
     const std::string &description, const int default_value )
 {
@@ -109,6 +167,24 @@ std::pair<int, bool> run_number_input_popup_ui(
     popup.set_description( description );
     const int entered = popup.query();
     return { entered, !popup.cancelled() };
+}
+
+std::optional<int> prompt_interaction_choose_headless_ui(
+    const std::string &title, const std::vector<prepared_interaction_choice> &choices,
+    const bool allow_cancel )
+{
+    std::vector<ccb::core::ui_prompt_option> prompt_options;
+    prompt_options.reserve( choices.size() );
+    for( std::size_t index = 0; index < choices.size(); ++index ) {
+        prompt_options.push_back( {
+            static_cast<int>( index ),
+            choices[index].id,
+            choices[index].label,
+            choices[index].enabled
+        } );
+    }
+    return ccb::core::try_headless_choose(
+               "lua_platform_interaction::choose", title, prompt_options, allow_cancel );
 }
 
 int run_interaction_menu_ui( const prepared_interaction_menu_spec &spec )
@@ -127,6 +203,44 @@ int run_interaction_menu_ui( const prepared_interaction_menu_spec &spec )
     }
     menu.query();
     return menu.ret;
+}
+
+int choose_simple_menu_ui(
+    const std::string &title, const std::vector<std::string> &labels, const bool allow_cancel )
+{
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( labels.size() );
+        for( std::size_t index = 0; index < labels.size(); ++index ) {
+            options.push_back( {
+                static_cast<int>( index ),
+                std::to_string( index ),
+                labels[index],
+                true
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "lua_platform::simple_menu", title, options, allow_cancel ) ) {
+            return *chosen;
+        }
+        return -1;
+    }
+    uilist menu;
+    menu.allow_cancel = allow_cancel;
+    menu.title = title;
+    for( const std::string &lbl : labels ) {
+        menu.addentry( MENU_AUTOASSIGN, true, MENU_AUTOASSIGN, lbl );
+    }
+    menu.query();
+    return menu.ret;
+}
+
+void notify_interaction_popup_ui( const char *source, const std::string &message )
+{
+    if( ccb::core::try_headless_notify_popup( source, message ) ) {
+        return;
+    }
+    popup( "%s", message );
 }
 
 std::unique_ptr<string_input_popup_imgui> prepare_game_text_input_popup(

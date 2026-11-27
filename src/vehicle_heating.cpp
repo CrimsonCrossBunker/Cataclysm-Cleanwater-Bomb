@@ -17,6 +17,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "liquid_transfer.h"
 #include "map.h"
 #include "mapdata.h"
@@ -25,7 +26,6 @@
 #include "player_activity.h"
 #include "rng.h"
 #include "translations.h"
-#include "uilist.h"
 #include "string_formatter.h"
 #include "veh_type.h"
 #include "vehicle.h"
@@ -492,15 +492,20 @@ std::optional<vehicle_control_selection> query_vehicle_heating( Character &who, 
     const std::vector<std::pair<itype_id, std::string>> options( found.begin(), found.end() );
     int selected = 0;
     if( options.size() > 1 ) {
-        uilist menu;
-        menu.title = _( "Select a heater" );
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = _( "Select a heater" );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        menu_opts.reserve( options.size() );
         for( size_t i = 0; i < options.size(); ++i ) {
-            menu.addentry( i, true, MENU_AUTOASSIGN,
-                           string_format( "%s: %s", options[i].first->nname( 1 ),
-                                          options[i].first->get_use( options[i].second )->get_name() ) );
+            menu_opts.push_back( {
+                static_cast<int>( i ), std::to_string( i ),
+                string_format( "%s: %s", options[i].first->nname( 1 ),
+                               options[i].first->get_use( options[i].second )->get_name() ),
+                true, -1
+            } );
         }
-        menu.query();
-        selected = menu.ret;
+        selected = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                       "vehicle_heating::query_vehicle_heating", cfg, menu_opts );
     }
     if( selected < 0 || static_cast<size_t>( selected ) >= options.size() ) {
         return std::nullopt;

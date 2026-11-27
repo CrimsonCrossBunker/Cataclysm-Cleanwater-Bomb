@@ -27,6 +27,7 @@
 #include "get_version.h"
 #include "input_context.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "localized_comparator.h"
 #include "lua_platform_loader.h"
 #include "output.h"
@@ -266,7 +267,9 @@ static void show_lua_execution_notice()
     if( !test_mode ) {
         // The manager is constructed before load_static_data initializes
         // keybindings. Accept a raw key instead of requiring CONFIRM/QUIT.
-        popup( message + "\n\n" + _( "Press any key to continue." ), PF_GET_KEY );
+        ccb::legacy_frontends::menus::notify_gameplay_popup_getkey(
+            "mod_manager::execution_notice",
+            message + "\n\n" + _( "Press any key to continue." ) );
         return;
     }
 #endif
@@ -1058,7 +1061,8 @@ bool mod_manager::check_mods_list( WORLD *world ) const
                                            "Choose Yes only to ignore this warning, permanently remove the listed mods "
                                            "and their dependents from this world's mod list, and continue loading." ),
                                         string_join( descriptions, "\n\n" ), PATH_INFO::user_moddir() );
-        if( !query_yn( warning ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                "mod_manager::remove_misplaced_mods", warning ) ) {
             return false;
         }
         amo.erase( std::remove_if( amo.begin(), amo.end(),
@@ -1096,26 +1100,32 @@ bool mod_manager::check_mods_list( WORLD *world ) const
             }
             input_context dummy_ctxt( "YESNOQUIT" );
             const std::string cancel_option_name = dummy_ctxt.get_action_name( "QUIT" );
-            query_ynq_result res;
+            int res = 1;
             if( const auto it = removed_mods.find( *check_it ); it != removed_mods.end() ) {
-                res = query_ynq(
-                          _( "Mod %s has been removed with reason: %s\nRemove it from this world's active mods?  (%s aborts load)" ),
-                          check_it->c_str(), it->second.translated(), cancel_option_name );
+                res = ccb::legacy_frontends::menus::confirm_gameplay_ynq(
+                          "mod_manager::removed_mod",
+                          string_format(
+                              _( "Mod %s has been removed with reason: %s\nRemove it from this world's active mods?  (%s aborts load)" ),
+                              check_it->c_str(), it->second.translated(), cancel_option_name ) );
             } else {
-                res = query_ynq(
-                          _( "Mod %s not found in mods folder, remove it from this world's active mods?  (%s aborts load)" ),
-                          check_it->c_str(), cancel_option_name );
+                res = ccb::legacy_frontends::menus::confirm_gameplay_ynq(
+                          "mod_manager::missing_mod",
+                          string_format(
+                              _( "Mod %s not found in mods folder, remove it from this world's active mods?  (%s aborts load)" ),
+                              check_it->c_str(), cancel_option_name ) );
             }
             switch( res ) {
-                case query_ynq_result::quit:
+                case 2:
                     return false;
-                case query_ynq_result::no:
+                case 1:
                     ++check_it;
                     break;
-                case query_ynq_result::yes:
+                case 0:
                     check_it = amo.erase( check_it );
                     changed = true;
                     break;
+                default:
+                    return false;
             }
         } else {
             ++check_it;

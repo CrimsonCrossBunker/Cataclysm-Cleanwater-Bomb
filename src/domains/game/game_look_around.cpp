@@ -27,7 +27,6 @@
 #include "computer.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "cuboid_rectangle.h"
 #include "current_map.h"
@@ -43,7 +42,6 @@
 #include "iexamine.h"
 #include "input.h"
 #include "input_context.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_activation.h"
@@ -59,6 +57,7 @@
 #include "json.h"
 #include "level_cache.h"
 #include "line.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "live_view.h"
 #include "loading_ui.h"
 #include "lua_platform_runtime.h"
@@ -88,14 +87,12 @@
 #include "pathfinding.h"
 #include "pickup.h"
 #include "player_activity.h"
-#include "popup.h"
 #include "rng.h"
 #include "safe_reference.h"
 #include "scent_map.h"
 #include "sounds.h"
 #include "start_location.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -105,7 +102,6 @@
 #include "ui_extended_description.h"
 #include "ui_helpers.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
@@ -215,7 +211,7 @@ look_around_result game::look_around(
     bool select_zone, bool peeking, bool is_moving_zone, const tripoint_bub_ms &end_point,
     bool change_lv )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         return look_around_result{};
     }
     map &here = get_map();
@@ -496,15 +492,10 @@ look_around_result game::look_around(
             monster *const mon = creatures.creature_at<monster>( lp, true );
             if( mon && u.sees( here, *mon ) ) {
                 view_action selected = select_view_action( view_action::kind::rename, u, here, lp, mon );
-                if( ccb::core::has_active_ui_prompt_hook() ) {
-                    if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
-                            "game::rename_monster", _( "Nickname:" ), mon->nickname ) ) {
-                        selected.name = *input;
-                    }
-                } else {
-                    string_input_popup_imgui popup( 50, mon->nickname );
-                    popup.set_label( _( "Nickname:" ) );
-                    selected.name = popup.query();
+                if( const std::optional<std::string> input =
+                        ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                            "game::rename_monster", 50, mon->nickname, _( "Nickname:" ) ) ) {
+                    selected.name = *input;
                 }
                 if( peeking ) {
                     result.selection = std::move( selected );

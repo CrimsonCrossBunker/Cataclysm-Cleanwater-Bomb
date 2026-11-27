@@ -14,13 +14,13 @@
 #include "catacharset.h"
 #include "character.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
 #include "cursesdef.h"
 #include "domains/camp/camp_internal.h"
 #include "faction.h"
 #include "game.h"
 #include "input_context.h"
 #include "input_enums.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "localized_comparator.h"
 #include "messages.h"
 #include "mission_companion.h"
@@ -45,138 +45,77 @@
 namespace ccb::internal::camp_split
 {
 
-namespace
-{
-int resolve_headless_choice( const std::optional<int> &chosen,
-                             const std::vector<ccb::core::ui_prompt_option> &options )
-{
-    if( !chosen.has_value() || *chosen < 0 ) {
-        return UILIST_CANCEL;
-    }
-    const bool valid = std::any_of( options.begin(), options.end(),
-    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
-        return opt.enabled && opt.retval == *chosen;
-    } );
-    return valid ? *chosen : UILIST_CANCEL;
-}
-
-
-} // namespace
-
 void notify_popup_or_headless( const char *source, const std::string &msg,
                                const PopupFlags flags )
 {
-    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         add_msg( m_info, "%s", msg );
-        return;
     }
-    popup( msg, flags );
+    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg, static_cast<int>( flags ) );
 }
 
 bool confirm_yn_or_headless( const char *source, const std::string &msg )
 {
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-        return *ans;
-    }
-    return query_yn( msg );
+    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
 }
-
 
 int choose_string_list_or_headless( const char *source, const std::string &title,
                                     const std::vector<std::string> &entries )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( entries.size() );
-        for( size_t i = 0; i < entries.size(); ++i ) {
-            options.push_back( { static_cast<int>( i ), std::to_string( i ), entries[i], true } );
-        }
-        return resolve_headless_choice(
-                   ccb::core::try_headless_choose( source, title, options, true ),
-                   options );
-    }
-    return uilist( title, entries );
+    return ccb::legacy_frontends::menus::choose_gameplay_label( source, title, entries );
 }
 
-bool query_int_or_headless( const char *source, int &result, bool show_default,
+bool query_int_or_headless( const char *source, int &result, bool /*show_default*/,
                             const std::string &text )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        if( const std::optional<double> val = ccb::core::try_headless_number_input(
-                source, text, static_cast<double>( result ) ) ) {
-            if( std::isfinite( *val ) && *val >= static_cast<double>( INT_MIN ) &&
-                *val <= static_cast<double>( INT_MAX ) ) {
-                result = static_cast<int>( *val );
-                return true;
-            }
-        }
-        return false;
+    if( const std::optional<int> val = ccb::legacy_frontends::menus::prompt_gameplay_int(
+            source, text, result ) ) {
+        result = *val;
+        return true;
     }
-    return query_int( result, show_default, text );
+    return false;
 }
-
 
 int choose_crafter_or_headless( const std::vector<npc_ptr> &assigned_npcs, const recipe &making )
 {
     const std::string crafter_title = _( "Choose a companion to craft" );
-    int chosen_crafter = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( assigned_npcs.size() );
-        int i = 0;
-        for( const npc_ptr &guy : assigned_npcs ) {
-            if( guy.get() ) {
-                bool has_skills = making.skill_used.is_null() ||
-                                  guy->get_skill_level( making.skill_used ) >= making.get_difficulty( *guy );
-                bool has_profs = making.character_has_required_proficiencies( *guy );
-                bool is_available_for_work = !guy->has_companion_mission();
-                bool can_be_picked = has_skills && has_profs && is_available_for_work;
+    const bool is_headless = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( assigned_npcs.size() );
+    int i = 0;
+    for( const npc_ptr &guy : assigned_npcs ) {
+        if( guy.get() ) {
+            bool has_skills = making.skill_used.is_null() ||
+                              guy->get_skill_level( making.skill_used ) >= making.get_difficulty( *guy );
+            bool has_profs = making.character_has_required_proficiencies( *guy );
+            bool is_available_for_work = !guy->has_companion_mission();
+            bool can_be_picked = has_skills && has_profs && is_available_for_work;
+            std::string refusal_reason;
+            if( !has_skills ) {
+                refusal_reason = _( "lacks necessary skills" );
+            } else if( !has_profs ) {
+                refusal_reason = _( "lacks necessary proficiencies" );
+            } else if( !is_available_for_work ) {
+                refusal_reason = _( "already working on something else" );
+            }
+            if( is_headless ) {
                 std::string label = guy->disp_name();
-                if( !has_skills ) {
-                    label += string_format( " (%s)", _( "lacks necessary skills" ) );
-                } else if( !has_profs ) {
-                    label += string_format( " (%s)", _( "lacks necessary proficiencies" ) );
-                } else if( !is_available_for_work ) {
-                    label += string_format( " (%s)", _( "already working on something else" ) );
+                if( !refusal_reason.empty() ) {
+                    label += string_format( " (%s)", refusal_reason );
                 }
-                options.push_back( { i, std::to_string( i ), label, can_be_picked } );
-                i++;
+                options.emplace_back( i, std::to_string( i ), label, can_be_picked );
+            } else {
+                const std::string refuse_string = string_format( "<color_red>%s</color>", refusal_reason );
+                options.emplace_back( i, std::to_string( i ), guy->disp_name(), can_be_picked,
+                                      -1, "", refuse_string, true );
             }
+            i++;
         }
-        chosen_crafter = resolve_headless_choice(
-                             ccb::core::try_headless_choose(
-                                 "basecamp::start_crafting", crafter_title, options, true ),
-                             options );
-    } else {
-        uilist choose_crafter;
-        choose_crafter.title = crafter_title;
-        int i = 0;
-        for( const npc_ptr &guy : assigned_npcs ) {
-            if( guy.get() ) {
-                bool has_skills = making.skill_used.is_null() ||
-                                  guy->get_skill_level( making.skill_used ) >= making.get_difficulty( *guy );
-                bool has_profs = making.character_has_required_proficiencies( *guy );
-                bool is_available_for_work = !guy->has_companion_mission();
-                bool can_be_picked = has_skills && has_profs && is_available_for_work;
-                std::string refusal_reason;
-                if( !has_skills ) {
-                    refusal_reason = _( "lacks necessary skills" );
-                } else if( !has_profs ) {
-                    refusal_reason = _( "lacks necessary proficiencies" );
-                } else if( !is_available_for_work ) {
-                    refusal_reason = _( "already working on something else" );
-                }
-                // FIXME: Isn't there a smarter way to do this??
-                std::string refuse_string = string_format( "<color_red>%s</color>", refusal_reason );
-                choose_crafter.addentry_col( i, can_be_picked, input_event(), guy->disp_name(), refuse_string );
-                i++;
-            }
-        }
-
-        choose_crafter.query();
-        chosen_crafter = choose_crafter.ret;
     }
-    return chosen_crafter;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = crafter_title;
+    return ccb::legacy_frontends::menus::choose_gameplay_menu(
+               "basecamp::start_crafting", cfg, options );
 }
 
 bool negotiate_recruit_offer_or_headless( const basecamp &camp, const npc &recruit,
@@ -185,7 +124,7 @@ bool negotiate_recruit_offer_or_headless( const basecamp &camp, const npc &recru
     int rec_m = 0;
     int headless_iters = 0;
     while( true ) {
-        if( ccb::core::has_active_ui_prompt_hook() && ++headless_iters > 64 ) {
+        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() && ++headless_iters > 64 ) {
             notify_popup_or_headless(
                 "basecamp::recruit_return",
                 _( "You decide you aren't interested…" ) );
@@ -272,36 +211,23 @@ recipe_id base_camps::select_camp_option( const std::map<recipe_id, translation>
 
     std::sort( pos_names.begin(), pos_names.end(), localized_compare );
 
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( pos_names.size() );
-        for( size_t i = 0; i < pos_names.size(); ++i ) {
-            const size_t p = pos_names[i].find( "  " );
-            const std::string label = ( p == std::string::npos ) ? pos_names[i] : pos_names[i].substr( 0, p );
-            options.push_back( { static_cast<int>( i ), std::to_string( i ), label, true } );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( pos_names.size() );
+    for( size_t i = 0; i < pos_names.size(); ++i ) {
+        const size_t p = pos_names[i].find( "  " );
+        if( p == std::string::npos ) {
+            options.emplace_back( static_cast<int>( i ), std::to_string( i ), pos_names[i], true );
+        } else {
+            options.emplace_back( static_cast<int>( i ), std::to_string( i ),
+                                  pos_names[i].substr( 0, p ), true, -1,
+                                  wrap60( pos_names[i].substr( p + 2, pos_names[i].size() ) ) );
         }
-        choice = resolve_headless_choice(
-                     ccb::core::try_headless_choose( "base_camps::select_camp_option", option, options, true ),
-                     options );
-    } else {
-        uilist menu = uilist( );
-        menu.title = option;
-        menu.desc_enabled = true;
-        for( const auto &it : pos_names ) {
-            // This is pretty dumb, but we need to reduce the width
-            // somehow.  It might be better if the JSON had two values in
-            // it, one for the menu item and another for the description.
-            size_t p = it.find( "  " );
-            if( p == std::string::npos ) {
-                menu.addentry( it );
-            } else {
-                menu.addentry_desc( it.substr( 0, p ), wrap60( it.substr( p + 2, it.size() ) ) );
-            }
-        }
-
-        menu.query();
-        choice = menu.ret;
     }
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = option;
+    cfg.desc_enabled = true;
+    choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                 "base_camps::select_camp_option", cfg, options );
 
     if( choice < 0 || static_cast<size_t>( choice ) >= pos_names.size() ) {
         notify_popup_or_headless( "base_camps::select_camp_option", _( "You choose to wait…" ) );
@@ -320,36 +246,21 @@ recipe_id base_camps::select_camp_option( const std::map<recipe_id, translation>
 
 void basecamp::player_eats_meal()
 {
-    int chosen_meal = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 1, "1", _( "Snack" ), true },
-            { 2, "2", _( "Meal" ), true },
-            { 3, "3", _( "Just stuff your face.  You're hungry!" ), true }
-        };
-        chosen_meal = resolve_headless_choice(
-                          ccb::core::try_headless_choose(
-                              "basecamp::player_eats_meal", _( "Have a meal?" ), options, true ),
-                          options );
-        if( chosen_meal < 1 || chosen_meal > 3 ) {
-            notify_popup_or_headless(
-                "basecamp::player_eats_meal",
-                _( "You decide not to have anything after all." ) );
-            return;
-        }
-    } else {
-        uilist smenu;
-        smenu.text = _( "Have a meal?" );
-        int i = 1;
-        smenu.addentry( i++, true, '1', _( "Snack" ) );
-        smenu.addentry( i++, true, '2', _( "Meal" ) );
-        smenu.addentry( i++, true, '3', _( "Just stuff your face.  You're hungry!" ) );
-        smenu.query();
-        if( smenu.ret_act != "CONFIRM" ) {
-            popup( _( "You decide not to have anything after all." ) );
-            return;
-        }
-        chosen_meal = smenu.ret;
+    const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+        { 1, "1", _( "Snack" ), true, '1' },
+        { 2, "2", _( "Meal" ), true, '2' },
+        { 3, "3", _( "Just stuff your face.  You're hungry!" ), true, '3' }
+    };
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = _( "Have a meal?" );
+    std::string ret_act;
+    const int chosen_meal = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                "basecamp::player_eats_meal", cfg, options, nullptr, &ret_act );
+    if( ret_act != "CONFIRM" || chosen_meal < 1 || chosen_meal > 3 ) {
+        notify_popup_or_headless(
+            "basecamp::player_eats_meal",
+            _( "You decide not to have anything after all." ) );
+        return;
     }
     int kcal_to_eat = chosen_meal * 750 - 250; // 500, 1250, 2000 kcal
     Character &you = get_player_character();
@@ -370,7 +281,7 @@ void basecamp::player_eats_meal()
 
 void basecamp::worker_assignment_ui()
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         validate_assignees();
         g->validate_npc_followers();
         std::vector<npc *> followers;
@@ -381,21 +292,14 @@ void basecamp::worker_assignment_ui()
                 _( "You have no companions following you." ) );
             return;
         }
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( followers.size() );
-        for( size_t i = 0; i < followers.size(); ++i ) {
-            options.push_back( {
-                static_cast<int>( i ),
-                std::to_string( i ),
-                followers[i]->disp_name(),
-                true
-            } );
+        std::vector<std::string> labels;
+        labels.reserve( followers.size() );
+        for( const npc *f : followers ) {
+            labels.push_back( f->disp_name() );
         }
-        const int chosen = resolve_headless_choice(
-                               ccb::core::try_headless_choose(
-                                   "basecamp::worker_assignment_ui",
-                                   _( "Assign companion to camp" ), options, true ),
-                               options );
+        const int chosen = ccb::legacy_frontends::menus::choose_gameplay_label(
+                               "basecamp::worker_assignment_ui",
+                               _( "Assign companion to camp" ), labels );
         if( chosen >= 0 && static_cast<size_t>( chosen ) < followers.size() ) {
             talk_function::assign_camp( *followers[chosen] );
         }
@@ -485,7 +389,7 @@ void basecamp::worker_assignment_ui()
 
 void basecamp::job_assignment_ui()
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         validate_assignees();
         std::vector<npc *> stationed_npcs;
         for( const auto &elem : get_npcs_assigned() ) {
@@ -499,45 +403,37 @@ void basecamp::job_assignment_ui()
                 _( "There are no NPCs stationed here" ) );
             return;
         }
-        std::vector<ccb::core::ui_prompt_option> worker_options;
-        worker_options.reserve( stationed_npcs.size() );
-        for( size_t i = 0; i < stationed_npcs.size(); ++i ) {
-            worker_options.push_back( {
-                static_cast<int>( i ),
-                std::to_string( i ),
-                stationed_npcs[i]->disp_name(),
-                true
-            } );
+        std::vector<std::string> worker_labels;
+        worker_labels.reserve( stationed_npcs.size() );
+        for( const npc *n : stationed_npcs ) {
+            worker_labels.push_back( n->disp_name() );
         }
-        const int worker_idx = resolve_headless_choice(
-                                   ccb::core::try_headless_choose(
-                                       "basecamp::job_assignment_ui",
-                                       _( "Job/Priority" ), worker_options, true ),
-                                   worker_options );
+        const int worker_idx = ccb::legacy_frontends::menus::choose_gameplay_label(
+                                   "basecamp::job_assignment_ui",
+                                   _( "Job/Priority" ), worker_labels );
         if( worker_idx < 0 || static_cast<size_t>( worker_idx ) >= stationed_npcs.size() ) {
             return;
         }
         npc *cur_npc = stationed_npcs[worker_idx];
         std::vector<activity_id> job_vec = cur_npc->job.get_prioritised_vector();
-        std::vector<ccb::core::ui_prompt_option> job_options;
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> job_options;
         job_options.reserve( job_vec.size() + 2 );
-        job_options.push_back( { 0, "clear", _( "Clear all priorities" ), true } );
-        job_options.push_back( { 1, "set_all", _( "Set all priorities" ), true } );
+        job_options.emplace_back( 0, "clear", _( "Clear all priorities" ), true );
+        job_options.emplace_back( 1, "set_all", _( "Set all priorities" ), true );
         for( size_t j = 0; j < job_vec.size(); ++j ) {
             player_activity test_act = player_activity( job_vec[j] );
             const int priority = cur_npc->job.get_priority_of_job( job_vec[j] );
-            job_options.push_back( {
+            job_options.emplace_back(
                 static_cast<int>( j + 2 ),
                 test_act.id().str(),
                 string_format( _( "%s : %s" ), test_act.get_verb(), std::to_string( priority ) ),
                 true
-            } );
+            );
         }
-        const int job_ret = resolve_headless_choice(
-                                ccb::core::try_headless_choose(
-                                    "basecamp::job_assignment_ui",
-                                    _( "Assign job priority (0 to disable)" ), job_options, true ),
-                                job_options );
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.text = _( "Assign job priority (0 to disable)" );
+        const int job_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                "basecamp::job_assignment_ui", cfg, job_options );
         if( job_ret == 0 ) {
             cur_npc->job.clear_all_priorities();
         } else if( job_ret == 1 ) {
@@ -653,34 +549,40 @@ void basecamp::job_assignment_ui()
         } else if( action == "CONFIRM" ) {
             if( cur_npc ) {
                 while( true ) {
-                    uilist smenu;
-                    smenu.text = _( "Assign job priority (0 to disable)" );
                     int count = 0;
                     std::vector<activity_id> job_vec = cur_npc->job.get_prioritised_vector();
-                    smenu.addentry( count++, true, 'C', _( "Clear all priorities" ) );
-                    smenu.addentry( count++, true, 'S', _( "Set all priorities" ) );
+                    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> job_opts;
+                    job_opts.reserve( job_vec.size() + 2 );
+                    job_opts.emplace_back( count++, "clear", _( "Clear all priorities" ), true, 'C' );
+                    job_opts.emplace_back( count++, "set_all", _( "Set all priorities" ), true, 'S' );
                     for( const activity_id &elem : job_vec ) {
                         player_activity test_act = player_activity( elem );
                         const int priority = cur_npc->job.get_priority_of_job( elem );
-                        smenu.addentry( count, true, MENU_AUTOASSIGN, string_format( _( "%s : %s" ), test_act.get_verb(),
-                                std::to_string( priority ) ) );
-                        count++;
+                        job_opts.emplace_back(
+                            count++, test_act.id().str(),
+                            string_format( _( "%s : %s" ), test_act.get_verb(), std::to_string( priority ) ),
+                            true );
                     }
-                    smenu.query();
-                    if( smenu.ret == UILIST_CANCEL ) {
+                    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                    cfg.text = _( "Assign job priority (0 to disable)" );
+                    const int smenu_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                              "basecamp::job_assignment_ui", cfg, job_opts );
+                    if( smenu_ret == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL || smenu_ret < 0 ) {
                         break;
                     }
-                    if( smenu.ret == 0 ) {
+                    if( smenu_ret == 0 ) {
                         cur_npc->job.clear_all_priorities();
-                    } else if( smenu.ret == 1 ) {
+                    } else if( smenu_ret == 1 ) {
                         int priority = 0;
-                        query_int( priority, false, _( "Priority for all jobs " ) );
+                        query_int_or_headless( "basecamp::job_assignment_ui", priority, false,
+                                               _( "Priority for all jobs " ) );
                         cur_npc->job.set_all_priorities( priority );
-                    } else if( smenu.ret > 1 && smenu.ret <= static_cast<int>( job_vec.size() ) + 1 ) {
-                        activity_id sel_job = job_vec[size_t( smenu.ret - 2 )];
+                    } else if( smenu_ret > 1 && smenu_ret <= static_cast<int>( job_vec.size() ) + 1 ) {
+                        activity_id sel_job = job_vec[size_t( smenu_ret - 2 )];
                         player_activity test_act = player_activity( sel_job );
                         int priority = 0;
-                        query_int( priority, false, _( "Priority for %s " ), test_act.get_verb() );
+                        query_int_or_headless( "basecamp::job_assignment_ui", priority, false,
+                                               string_format( _( "Priority for %s " ), test_act.get_verb() ) );
                         cur_npc->job.set_task_priority( sel_job, priority );
                     } else {
                         break;

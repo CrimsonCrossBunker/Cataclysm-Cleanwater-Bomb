@@ -9,8 +9,8 @@
 #include "bionic_water_activity.h"
 #include "remote_vehicle_activity.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "rng.h"
-#include "uilist.h"
 #include "units.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
@@ -112,9 +112,9 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
 {
     if( bio.id == bionic_id( "bio_remote" ) ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        const int function = uilist( _( "Perform which function:" ), {
-            _( "Control vehicle" ), _( "RC radio" )
-        } );
+        const int function = ccb::legacy_frontends::menus::choose_gameplay_label(
+                                 "bionic_activation::bio_remote", _( "Perform which function:" ),
+        { _( "Control vehicle" ), _( "RC radio" ) } );
         if( function < 0 || function > 1 ) {
             return std::nullopt;
         }

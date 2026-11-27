@@ -99,15 +99,6 @@ int npc::print_info( const catacurses::window &w, int line, int vLines, int colu
     return line;
 }
 
-bool npc::query_yn( const std::string &msg ) const
-{
-    add_msg_debug( debugmode::DF_NPC,
-                   "%s declines this query_yn because they are an NPC (automatic, always declines).\n %s",
-                   disp_name(), msg );
-    // NPCs don't like queries - most of them are in the form of "Do you want to get hurt?".
-    return false;
-}
-
 std::vector<std::string> npc::extended_description() const
 {
     const map &here = get_map();

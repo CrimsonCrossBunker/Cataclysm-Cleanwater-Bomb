@@ -10,14 +10,14 @@
 
 #include "coordinates.h"
 #include "game.h"
-#include "output.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "overmapbuffer.h"
 #include "overmap_noise.h"
 #include "point.h"
 #include "regional_settings.h"
+#include "string_formatter.h"
 #include "string_id.h"
 #include "translations.h"
-#include "uilist.h"
 
 namespace om_debug
 {
@@ -37,39 +37,44 @@ void print_noise_maps( const tripoint_abs_omt &curs )
         {&lake, _( "Lake" ) },
         {&ocean, _( "Ocean" ) }
     };
-    uilist menu;
-    menu.text = _( "Which noise map?  (Centered at the cursor)" );
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = _( "Which noise map?  (Centered at the cursor)" );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    menu_opts.reserve( layers.size() );
     for( size_t i = 0; i < layers.size(); ++i ) {
-        menu.addentry( i, true, -1, layers[i].second );
+        menu_opts.push_back( { static_cast<int>( i ), std::to_string( i ), layers[i].second, true, -1 } );
     }
-    menu.query();
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "overmap_debug::print_noise_maps", cfg, menu_opts );
 
-    if( menu.ret < 0 || menu.ret >= static_cast<int>( layers.size() ) ) {
+    if( ret < 0 || ret >= static_cast<int>( layers.size() ) ) {
         return;
     }
 
     float threshold = 0.f;
     bool invert = false;
-    if( menu.ret == 0 && settings.overmap_forest ) {
+    if( ret == 0 && settings.overmap_forest ) {
         threshold = settings.overmap_forest->obj().noise_threshold_forest;
-    } else if( menu.ret == 1 && settings.place_swamps ) {
+    } else if( ret == 1 && settings.place_swamps ) {
         threshold = settings.overmap_forest->obj().noise_threshold_swamp_isolated;
-    } else if( menu.ret == 2 && settings.overmap_lake ) {
+    } else if( ret == 2 && settings.overmap_lake ) {
         if( settings.overmap_lake->obj().invert_lakes ) {
             invert = true;
         }
         threshold = settings.overmap_lake->obj().noise_threshold_lake;
-    } else if( menu.ret == 3 && settings.overmap_ocean ) {
+    } else if( ret == 3 && settings.overmap_ocean ) {
         threshold = settings.overmap_ocean->obj().noise_threshold_ocean;
     }
 
 
-    std::string raw_name = layers[menu.ret].second + "-noise.pgm";
-    std::string interp_name = layers[menu.ret].second + "-interp.pgm";
+    std::string raw_name = layers[ret].second + "-noise.pgm";
+    std::string interp_name = layers[ret].second + "-interp.pgm";
 
-    export_raw_noise( raw_name, *layers[menu.ret].first, 900, 900 );
-    export_interpreted_noise( interp_name, *layers[menu.ret].first, 900, 900, threshold, invert );
-    popup( _( "Exported noise to %s (raw) and %s." ), raw_name, interp_name );
+    export_raw_noise( raw_name, *layers[ret].first, 900, 900 );
+    export_interpreted_noise( interp_name, *layers[ret].first, 900, 900, threshold, invert );
+    ccb::legacy_frontends::menus::notify_gameplay_popup(
+        "overmap_debug::print_noise_maps_done",
+        string_format( _( "Exported noise to %s (raw) and %s." ), raw_name, interp_name ) );
 }
 
 void export_raw_noise( const std::string &filename, const om_noise::om_noise_layer &noise,

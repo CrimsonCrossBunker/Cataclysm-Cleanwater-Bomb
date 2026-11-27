@@ -32,6 +32,7 @@
 #include "north_america_soil.h"
 #include "north_america_transport.h"
 #include "omdata.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "options.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
@@ -42,7 +43,6 @@
 #include "submap.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "weather.h"
 #include "weather_gen.h"
@@ -476,19 +476,22 @@ void map::draw_map( mapgendata &dat )
 
 void debug_palettes::debug_view_all_palettes()
 {
-    uilist palette_list;
-    palette_list.title = _( "Viewing all palettes" );
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = _( "Viewing all palettes" );
     std::vector<palette_id> all_palettes = ccb::internal::mapgen_split::get_all_palette_ids();
     std::sort( all_palettes.begin(), all_palettes.end(), [](
     const palette_id & lhs, const palette_id & rhs ) {
         return localized_compare( lhs.str(), rhs.str() );
     } );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> palette_opts;
+    palette_opts.reserve( all_palettes.size() );
     for( const palette_id &some_palette : all_palettes ) {
-        palette_list.addentry( some_palette.str() );
+        palette_opts.push_back( {
+            static_cast<int>( palette_opts.size() ), some_palette.str(), some_palette.str(), true, -1
+        } );
     }
-    palette_list.query();
-
-    const int index_num = palette_list.ret;
+    const int index_num = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                              "mapgen::debug_view_all_palettes", cfg, palette_opts );
     if( index_num < 0 || static_cast<size_t>( index_num ) >= all_palettes.size() ) {
         return;
     }
@@ -504,15 +507,22 @@ void debug_palettes::debug_view_all_palettes()
         return localized_compare( lhs.str, rhs.str );
     } );
 
-    uilist palette_symbols;
-    palette_symbols.title = string_format( "Viewing palette '%s'  ",
-                                           all_palettes[index_num].c_str() );
-
+    ccb::legacy_frontends::menus::gameplay_menu_config sym_cfg;
+    sym_cfg.title = string_format( "Viewing palette '%s'  ",
+                                   all_palettes[index_num].c_str() );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> sym_opts;
+    sym_opts.reserve( symbols_list.size() );
     for( const map_key &something : symbols_list ) {
-        palette_symbols.addentry_col( 0, true, input_event(), something.str, "" );
+        ccb::legacy_frontends::menus::gameplay_menu_option opt;
+        opt.retval = 0;
+        opt.id = something.str;
+        opt.label = something.str;
+        opt.use_empty_input_event = true;
+        sym_opts.push_back( std::move( opt ) );
     }
 
-    palette_symbols.query();
+    ccb::legacy_frontends::menus::choose_gameplay_menu(
+        "mapgen::debug_view_palette_symbols", sym_cfg, sym_opts );
 
     debug_palettes::debug_view_all_palettes();
 }

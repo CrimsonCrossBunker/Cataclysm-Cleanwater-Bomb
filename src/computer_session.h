@@ -76,8 +76,8 @@ class computer_session
             quit,
         };
         template<typename ...Args>
-        ynq query_ynq( const std::string &text, Args &&... args );
-        // Same as query_ynq, but returns true for y or Y
+        ynq prompt_ynq( const std::string &text, Args &&... args );
+        // Same as prompt_ynq, but returns true for y or Y
         template<typename ...Args>
         bool query_bool( const std::string &text, Args &&... args );
         // Simply wait for any key, returns True

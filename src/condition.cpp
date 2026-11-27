@@ -47,6 +47,7 @@
 #include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "math_parser.h"
@@ -278,7 +279,8 @@ conditional_t::func f_query( const JsonObject &jo, std::string_view member, bool
         const_talker const *actor = d.const_actor( is_npc );
         if( actor->get_const_character() && actor->get_const_character()->is_avatar() ) {
             std::string translated_message = message.evaluate( d ).translated();
-            return query_yn( translated_message );
+            return ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                       "condition::query", translated_message );
         } else {
             return default_val;
         }

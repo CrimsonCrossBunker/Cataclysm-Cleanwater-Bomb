@@ -24,7 +24,6 @@ extern "C" {
 #include "action.h"
 #include "cached_options.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "map.h"

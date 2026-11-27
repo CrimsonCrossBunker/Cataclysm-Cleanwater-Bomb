@@ -18,6 +18,7 @@
 #include "flag.h"
 #include "item.h"
 #include "item_pocket.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "martialarts.h"
@@ -279,7 +280,9 @@ bool Character::try_remove_grab( bool attacking )
                                            _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
                                            _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
                     if( is_avatar() ) {
-                        popup( _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );
+                        ccb::legacy_frontends::menus::notify_gameplay_popup(
+                            "character_escape::torn_pocket",
+                            _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );
                     }
                     torn_pocket = true;
                 }

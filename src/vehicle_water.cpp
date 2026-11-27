@@ -17,6 +17,7 @@
 #include "item_uid.h"
 #include "itype.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "liquid_transfer.h"
 #include "map.h"
 #include "mp_inventory_activity.h"
@@ -24,7 +25,6 @@
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
-#include "uilist.h"
 #include "veh_interact.h"
 #include "veh_type.h"
 #include "veh_utils.h"
@@ -435,17 +435,21 @@ std::optional<vehicle_control_selection> query_vehicle_water( Character &who, ma
     vehicle_water_selection choice;
     choice.operation = operation;
     if( choice.operation.empty() ) {
-        uilist menu;
-        menu.addentry( 0, tool_at( target, position, faucet ) >= 0, MENU_AUTOASSIGN,
-                       _( "Fill a container with water" ) );
-        menu.addentry( 1, tool_at( target, position, faucet ) >= 0, MENU_AUTOASSIGN, _( "Have a drink" ) );
-        menu.addentry( 2, tool_at( target, position, purifier ) >= 0, MENU_AUTOASSIGN,
-                       _( "Purify water in vehicle tank" ) );
-        menu.query();
-        if( menu.ret < 0 || menu.ret > 2 ) {
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> opts = {
+            { 0, "fill", _( "Fill a container with water" ), tool_at( target, position, faucet ) >= 0, -1 },
+            { 1, "drink", _( "Have a drink" ), tool_at( target, position, faucet ) >= 0, -1 },
+            {
+                2, "purify", _( "Purify water in vehicle tank" ),
+                tool_at( target, position, purifier ) >= 0, -1
+            }
+        };
+        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                            "vehicle_water::query_vehicle_water", cfg, opts );
+        if( ret < 0 || ret > 2 ) {
             return std::nullopt;
         }
-        choice.operation = menu.ret == 0 ? "fill" : menu.ret == 1 ? "drink" : "purify";
+        choice.operation = ret == 0 ? "fill" : ret == 1 ? "drink" : "purify";
     }
     const bool purify = choice.operation == "purify";
     const int tool = tool_at( target, position, purify ? purifier : faucet );

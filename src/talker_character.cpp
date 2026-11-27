@@ -33,6 +33,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map.h"
@@ -1521,7 +1522,9 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
     npc *seller_guy = seller.get_npc();
     if( !seller_guy ) {
         if( local_avatar ) {
-            popup( _( "%s can't sell you any %s" ), seller.disp_name(), mtype.obj().nname( 2 ) );
+            ccb::legacy_frontends::menus::notify_gameplay_popup(
+                "talker_character::buy_monster_invalid",
+                string_format( _( "%s can't sell you any %s" ), seller.disp_name(), mtype.obj().nname( 2 ) ) );
         }
         return false;
     }
@@ -1530,7 +1533,8 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
                         : npc_trading::pay_npc( *seller_guy, *me_chr, cost ) );
     if( !paid ) {
         if( local_avatar ) {
-            popup( _( "You can't afford it!" ) );
+            ccb::legacy_frontends::menus::notify_gameplay_popup(
+                "talker_character::buy_monster_afford", _( "You can't afford it!" ) );
         }
         return false;
     }
@@ -1558,10 +1562,14 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
 
     if( local_avatar ) {
         if( name.empty() ) {
-            popup( _( "%1$s gives you %2$d %3$s." ), seller_guy->get_name(),
-                   count, mtype.obj().nname( count ) );
+            ccb::legacy_frontends::menus::notify_gameplay_popup(
+                "talker_character::buy_monster_count",
+                string_format( _( "%1$s gives you %2$d %3$s." ), seller_guy->get_name(),
+                               count, mtype.obj().nname( count ) ) );
         } else {
-            popup( _( "%1$s gives you %2$s." ), seller_guy->get_name(), name );
+            ccb::legacy_frontends::menus::notify_gameplay_popup(
+                "talker_character::buy_monster_named",
+                string_format( _( "%1$s gives you %2$s." ), seller_guy->get_name(), name ) );
         }
     }
     return true;

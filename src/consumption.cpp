@@ -1,5 +1,6 @@
 #include "character_action_guard.h"
 #include "item_consumption.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include <player_activity.h>
 #include <algorithm>
 #include <array>
@@ -1148,7 +1149,7 @@ ret_val<edible_rating> Character::will_eat( const item &food, bool interactive )
             req += string_format( _( "Consume your %s anyway?" ), colorize( food_tame, food_color ) );
         }
 
-        if( !query_yn( req ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_gameplay_yn( "consumption::will_eat", req ) ) {
             return consequences.front();
         }
     }

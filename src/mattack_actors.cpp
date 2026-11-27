@@ -38,6 +38,7 @@
 #include "item_factory.h"
 #include "item_location.h"
 #include "item_pocket.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "line.h"
 #include "lua_platform_runtime.h"
 #include "map.h"
@@ -1188,7 +1189,9 @@ bool melee_actor::call( monster &z ) const
                         vector = { vector.x() *path_distance, vector.y() *path_distance, vector.z() *path_distance };
                         pd[index]->spill_contents( z.pos_bub() + vector );
                         add_msg( m_bad, _( "As you hit the ground something comes loose and is knocked away from you!" ) );
-                        popup( _( "As you hit the ground something comes loose and is knocked away from you!" ) );
+                        ccb::legacy_frontends::menus::notify_gameplay_popup(
+                            "mattack_actors::knock_loose",
+                            _( "As you hit the ground something comes loose and is knocked away from you!" ) );
                     }
                 }
             }

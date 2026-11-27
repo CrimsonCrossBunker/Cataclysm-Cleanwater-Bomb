@@ -39,13 +39,14 @@
 #include "translations.h"
 #include "type_id.h"
 #include "iexamine_actors.h"
-#include "core/ui_prompt_hook.h"
 #include "construction.h"
 #include "craft_command.h"
 #include "crafting.h"
 #include "item_disposition.h"
 #include "item_repair.h"
 #include "item_source.h"
+#include "legacy_frontends/menus/item_prompts.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "martialarts.h"
 #include "martial_style_selection.h"
 #include "melee.h"
@@ -55,7 +56,6 @@
 #include "radio_car_control.h"
 #include "remote_vehicle_activity.h"
 #include "repair_activity.h"
-#include "uilist.h"
 #include "units.h"
 #include "veh_interact.h"
 #include "veh_type.h"
@@ -139,11 +139,9 @@ void client_resume_craft( const item_location &source )
             return;
         }
         if( who.is_armed() ) {
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "mp_inventory_activity::resume_craft_wield",
-                                                string_format( _( "Wield the %s and start working?" ), source->tname() ) );
-            const bool proceed = ans ? *ans : who.query_yn( _( "Wield the %s and start working?" ),
-                source->tname() );
+            const bool proceed = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                     who, "mp_inventory_activity::resume_craft_wield",
+                                     string_format( _( "Wield the %s and start working?" ), source->tname() ) );
             if( !proceed ) {
                 return;
             }
@@ -268,14 +266,11 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         return actor && context && vehicle_ref && who.pos_abs() == selection.origin;
     };
     if( target.has_owner() && !target.is_owned_by( who ) ) {
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_inventory_activity::vehicle_work_theft",
-                                            string_format(
-                                                _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                                target.get_owner_name() ) );
-        const bool proceed = ans ? *ans : who.query_yn(
-                                 _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                 target.get_owner_name() );
+        const bool proceed = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                 who, "mp_inventory_activity::vehicle_work_theft",
+                                 string_format(
+                                     _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                     target.get_owner_name() ) );
         if( !proceed || !current() ) {
             return;
         }
@@ -291,32 +286,19 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
     if( action == VEHICLE_INSTALL ) {
         if( info.variants.size() > 1 ) {
             std::vector<std::string> choices;
-            std::vector<ccb::core::ui_prompt_option> options;
+            std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
             choices.reserve( info.variants.size() );
             options.reserve( info.variants.size() );
             for( const auto &[id, variant] : info.variants ) {
                 const int idx = static_cast<int>( choices.size() );
-                options.push_back( { idx, id, variant.get_label(), true } );
+                options.emplace_back( idx, id, variant.get_label(), true );
                 choices.push_back( id );
             }
-            const std::string title = _( "Choose cosmetic variant:" );
-            int chosen_ret = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "mp_inventory_activity::vehicle_part_variant", title, options, true ) ) {
-                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < choices.size() ) {
-                        chosen_ret = *chosen;
-                    }
-                }
-            } else {
-                uilist menu;
-                menu.text = title;
-                for( size_t i = 0; i < options.size(); ++i ) {
-                    menu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, options[i].label );
-                }
-                menu.query();
-                chosen_ret = menu.ret;
-            }
+            ccb::legacy_frontends::menus::mp_menu_config cfg;
+            cfg.text = _( "Choose cosmetic variant:" );
+            cfg.allow_cancel = true;
+            const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+                                       "mp_inventory_activity::vehicle_part_variant", cfg, options );
             if( !current() ) {
                 return;
             }
@@ -326,7 +308,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         }
         if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
             info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-            if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
                 return;
             }
             selection.direction = units::to_degrees( query_vehicle_part_direction(
@@ -367,9 +349,8 @@ void client_start_smash( const tripoint_bub_ms &position )
     const std::string owner = !pulping && at && at->vehicle().has_owner() &&
                               !at->vehicle().is_owned_by( who ) ? at->vehicle().get_owner_name() : std::string();
     if( !warning.empty() ) {
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_inventory_activity::smash_faction_warning", warning );
-        if( !( ans ? *ans : who.query_yn( warning ) ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                who, "mp_inventory_activity::smash_faction_warning", warning ) ) {
             return;
         }
     }
@@ -377,14 +358,11 @@ void client_start_smash( const tripoint_bub_ms &position )
         return;
     }
     if( !owner.empty() ) {
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_inventory_activity::smash_vehicle_owner",
-                                            string_format(
-                                                _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                                owner ) );
-        const bool proceed = ans ? *ans : who.query_yn(
-                                 _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                 owner );
+        const bool proceed = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                 who, "mp_inventory_activity::smash_vehicle_owner",
+                                 string_format(
+                                     _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                     owner ) );
         if( !proceed ) {
             return;
         }
@@ -493,7 +471,7 @@ void client_query_vehicle_control()
         add_msg( _( "No vehicle here to control." ) );
         return;
     }
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
         return;
     }
     const auto selection = query_owned_vehicle_menu( who, here, *target, position );

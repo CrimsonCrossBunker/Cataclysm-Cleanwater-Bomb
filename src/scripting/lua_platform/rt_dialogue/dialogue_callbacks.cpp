@@ -37,7 +37,6 @@ extern "C" {
 
 #include "cata_scope_helpers.h"
 #include "catacharset.h"
-#include "core/ui_prompt_hook.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "mission_dialogue.h"

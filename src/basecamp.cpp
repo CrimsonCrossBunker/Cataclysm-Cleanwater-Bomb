@@ -18,7 +18,6 @@
 #include "build_reqs.h"
 #include "calendar.h"
 #include "character.h"
-#include "core/ui_prompt_hook.h"
 #include "crafting.h"
 #include "debug.h"
 #include "domains/camp/camp_internal.h"
@@ -29,9 +28,9 @@
 #include "faction_camp.h"
 #include "game.h"
 #include "game_constants.h"
-#include "input_popup.h"
 #include "item.h"
 #include "item_components.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "messages.h"
 #include "npc.h"
@@ -54,11 +53,10 @@ namespace
 void notify_popup_or_headless( const char *source, const std::string &msg,
                                const PopupFlags flags = PF_NONE )
 {
-    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         add_msg( m_info, "%s", msg );
-        return;
     }
-    popup( msg, flags );
+    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg, static_cast<int>( flags ) );
 }
 
 std::atomic<std::uint64_t> next_platform_camp_id { 1 };
@@ -265,9 +263,10 @@ safe_reference<basecamp> basecamp::get_safe_reference()
 
 void basecamp::query_new_name( bool force )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<std::string> res = ccb::core::try_headless_text_input(
-                "basecamp::query_new_name", _( "Name this camp" ), name );
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        const std::optional<std::string> res =
+            ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                "basecamp::query_new_name", 40, name, "", _( "Name this camp" ), "", 25 );
         if( res.has_value() && !res->empty() ) {
             name = *res;
         } else if( name.empty() || force ) {
@@ -276,21 +275,22 @@ void basecamp::query_new_name( bool force )
         }
         return;
     }
-    string_input_popup_imgui input_popup( 40 );
     bool done = false;
     bool need_input = true;
     std::string text;
     do {
-        input_popup.set_description( _( "Name this camp" ) );
-        input_popup.set_max_input_length( 25 );
-        text = input_popup.query();
-        if( input_popup.cancelled() || text.empty() ) {
+        const std::optional<std::string> res =
+            ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                "basecamp::query_new_name", 40, "", "", _( "Name this camp" ), "", 25 );
+        if( !res.has_value() || res->empty() ) {
             if( name.empty() || force ) {
-                popup( _( "You need to input the base camp name." ) );
+                ccb::legacy_frontends::menus::notify_gameplay_popup(
+                    "basecamp::query_new_name", _( "You need to input the base camp name." ) );
             } else {
                 need_input = false;
             }
         } else {
+            text = *res;
             done = true;
         }
     } while( !done && need_input );

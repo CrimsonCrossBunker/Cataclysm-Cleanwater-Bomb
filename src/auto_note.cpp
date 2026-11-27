@@ -13,8 +13,8 @@
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "input_context.h"
-#include "input_popup.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map_extras.h"
 #include "options.h"
 #include "output.h"
@@ -25,7 +25,6 @@
 #include "translations.h"
 #include "ui_helpers.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "worldfactory.h"
 
 namespace auto_notes
@@ -491,7 +490,8 @@ void auto_note_manager_gui::show()
                 global_mapExtraCache )[currentItem];
         const int scroll_rate = cacheSize > 20 ? 10 : 3;
 
-        if( navigate_ui_list( action, currentLine, scroll_rate, cacheSize, true ) ) {
+        if( ccb::legacy_frontends::menus::navigate_gameplay_list(
+                action, currentLine, scroll_rate, cacheSize, true ) ) {
         } else if( action == "ENABLE_MAPEXTRA_NOTE" ) {
             entry.second = true;
             ( bCharacter ? charwasChanged : globalwasChanged ) = true;
@@ -499,24 +499,28 @@ void auto_note_manager_gui::show()
             entry.second = false;
             ( bCharacter ? charwasChanged : globalwasChanged ) = true;
         } else if( action == "CHANGE_MAPEXTRA_CHARACTER" ) {
-            string_input_popup_imgui custom_symbol_popup( 0 );
-            custom_symbol_popup.set_label( _( "Enter a map extra custom symbol (empty to unset):" ) );
-            custom_symbol_popup.set_max_input_length( 1 );
-            const std::string &custom_symbol_str = custom_symbol_popup.query();
+            const std::optional<std::string> custom_symbol_opt =
+                ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                    "auto_note::custom_symbol", 0, std::string(),
+                    _( "Enter a map extra custom symbol (empty to unset):" ),
+                    std::string(), std::string(), 1 );
 
-            if( !custom_symbol_popup.cancelled() ) {
+            if( custom_symbol_opt ) {
+                const std::string &custom_symbol_str = *custom_symbol_opt;
                 if( custom_symbol_str.empty() ) {
                     ( bCharacter ? char_custom_symbol_cache : global_custom_symbol_cache ).erase( currentItem );
                 } else {
-                    uilist ui_colors;
-                    ui_colors.text = _( "Pick a color:" );
+                    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> color_opts;
                     int i = 0;
+                    int initial_selected = 0;
                     const std::unordered_map<std::string, note_color> &note_color_names = get_note_color_names();
                     for( const std::pair<const std::string, note_color> &color_pair : note_color_names ) {
-                        ui_colors.addentry( string_format( pgettext( "note color", "%1$s:%2$s, " ), color_pair.first,
-                                                           colorize( color_pair.second.name, color_pair.second.color ) ) );
+                        color_opts.emplace_back(
+                            i, color_pair.first,
+                            string_format( pgettext( "note color", "%1$s:%2$s, " ), color_pair.first,
+                                           colorize( color_pair.second.name, color_pair.second.color ) ) );
                         if( entry.first.color == color_pair.second.color ) {
-                            ui_colors.selected = i;
+                            initial_selected = i;
                         }
                         i++;
                     }
@@ -525,14 +529,21 @@ void auto_note_manager_gui::show()
                     const color_manager &colors = get_all_colors();
                     const std::string color_default_name = colors.get_name( color_default );
                     const translation color_yellow = to_translation( "color", "yellow" );
-                    ui_colors.addentry( string_format( _( "Default: %s" ),
-                                                       colorize( color_yellow.translated(), color_default ) ) );
+                    color_opts.emplace_back(
+                        i, "default",
+                        string_format( _( "Default: %s" ),
+                                       colorize( color_yellow.translated(), color_default ) ) );
 
-                    ui_colors.query();
+                    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                    cfg.text = _( "Pick a color:" );
+                    cfg.initial_selected = initial_selected;
+                    cfg.allow_cancel = true;
+                    const int chosen_color = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                                 "auto_note::pick_color", cfg, color_opts );
                     std::string custom_symbol_color;
-                    if( ui_colors.ret >= 0 && static_cast<size_t>( ui_colors.ret ) < note_color_names.size() ) {
+                    if( chosen_color >= 0 && static_cast<size_t>( chosen_color ) < note_color_names.size() ) {
                         auto iter = note_color_names.begin();
-                        std::advance( iter, ui_colors.ret );
+                        std::advance( iter, chosen_color );
 
                         // selected color
                         custom_symbol_color = colors.get_name( iter->second.color );
@@ -553,7 +564,9 @@ void auto_note_manager_gui::show()
 
     if( !get_option<bool>( "AUTO_NOTES" ) &&
         get_option<bool>( "AUTO_NOTES_MAP_EXTRAS" ) &&
-        query_yn( _( "Auto notes are disabled globally.\nDo you want to enable?" ) ) ) {
+        ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "auto_note::enable_auto_notes",
+            _( "Auto notes are disabled globally.\nDo you want to enable?" ) ) ) {
         get_options().get_option( "AUTO_NOTES" ).setNext();
         get_options().save();
     }
@@ -562,7 +575,8 @@ void auto_note_manager_gui::show()
         return;
     }
 
-    if( query_yn( _( "Save changes?" ) ) ) {
+    if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "auto_note::save_changes", _( "Save changes?" ) ) ) {
         auto_notes::auto_note_settings &settings = get_auto_notes_settings();
 
         for( const auto &entry : char_mapExtraCache ) {

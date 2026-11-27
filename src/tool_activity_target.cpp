@@ -13,6 +13,7 @@
 #include "item_uid.h"
 #include "json.h"
 #include "itype.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "line.h"
 #include "map.h"
 #include "map_selector.h"
@@ -196,9 +197,11 @@ bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_m
     proposed.set_execution( activity_execution::authoritative );
     const bool resume = !who.backlog.empty() && who.backlog.front().can_resume_with( proposed, who );
     const int moves = resume ? who.backlog.front().moves_left : to_moves<int>( duration );
-    return tool.ammo_sufficient( &who, moves / 100 ) || who.query_yn(
-               _( "Your %1$s doesn't have enough charges to complete the job.  Continue anyway?" ),
-               tool.tname() );
+    return tool.ammo_sufficient( &who, moves / 100 ) ||
+           ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+               who, "tool_activity_target::insufficient_charges",
+               string_format( _( "Your %1$s doesn't have enough charges to complete the job.  Continue anyway?" ),
+                              tool.tname() ) );
 }
 
 bool start_metal_cutting_work( Character &who, const item_location &tool,

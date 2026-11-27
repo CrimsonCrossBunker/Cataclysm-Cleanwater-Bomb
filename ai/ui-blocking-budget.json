@@ -162,36 +162,36 @@
       "min_headless_guards": 0
     },
     "src/auto_pickup.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 13
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/avatar.cpp": {
-      "max_legacy_calls": 8,
-      "min_headless_guards": 12
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/avatar_action.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/basecamp.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/bionics.cpp": {
-      "max_legacy_calls": 6,
-      "min_headless_guards": 8
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/character.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 7
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/clzones.cpp": {
-      "max_legacy_calls": 6,
-      "min_headless_guards": 10
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/computer_session.cpp": {
-      "max_legacy_calls": 9,
-      "min_headless_guards": 13
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/construction.cpp": {
       "max_legacy_calls": 0,
@@ -202,8 +202,8 @@
       "min_headless_guards": 0
     },
     "src/do_turn.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/camp/basecamp_expansions.cpp": {
       "max_legacy_calls": 0,
@@ -834,8 +834,8 @@
       "min_headless_guards": 0
     },
     "src/domains/game/game_helpers.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_input_mouse.cpp": {
       "max_legacy_calls": 0,
@@ -846,24 +846,24 @@
       "min_headless_guards": 0
     },
     "src/domains/game/game_inventory_items.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_lifecycle.cpp": {
       "max_legacy_calls": 0,
-      "min_headless_guards": 2
+      "min_headless_guards": 0
     },
     "src/domains/game/game_look_around.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_map_shift.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/game/game_menus_info.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 4
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_misc.cpp": {
       "max_legacy_calls": 0,
@@ -902,12 +902,12 @@
       "min_headless_guards": 0
     },
     "src/domains/game/game_vision_fov.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 7
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_wait_sleep_zones.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_world_gen.cpp": {
       "max_legacy_calls": 0,
@@ -1454,8 +1454,8 @@
       "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_gamestate_client_actions.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_gamestate_client_apply.cpp": {
       "max_legacy_calls": 0,
@@ -1494,8 +1494,8 @@
       "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_gamestate_players.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_gamestate_serialize.cpp": {
       "max_legacy_calls": 0,
@@ -1507,7 +1507,7 @@
     },
     "src/domains/multiplayer/mp_gamestate_social.cpp": {
       "max_legacy_calls": 0,
-      "min_headless_guards": 1
+      "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_gamestate_turn.cpp": {
       "max_legacy_calls": 0,
@@ -1526,16 +1526,16 @@
       "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_inv_client_craft_veh.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 8
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_inv_client_items.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 4
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_inv_client_view.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 9
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/multiplayer/mp_inv_client_world.cpp": {
       "max_legacy_calls": 0,
@@ -1834,8 +1834,8 @@
       "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_lights_electronics.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_misc.cpp": {
       "max_legacy_calls": 0,
@@ -1874,8 +1874,8 @@
       "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_theft_faction.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/vehicles/vehicle_topology_geometry.cpp": {
       "max_legacy_calls": 0,
@@ -1998,8 +1998,8 @@
       "min_headless_guards": 0
     },
     "src/faction_camp.cpp": {
-      "max_legacy_calls": 12,
-      "min_headless_guards": 18
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/game.cpp": {
       "max_legacy_calls": 0,
@@ -2014,8 +2014,8 @@
       "min_headless_guards": 0
     },
     "src/item_contents.cpp": {
-      "max_legacy_calls": 28,
-      "min_headless_guards": 25
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/iuse.cpp": {
       "max_legacy_calls": 0,
@@ -2026,8 +2026,8 @@
       "min_headless_guards": 0
     },
     "src/magic.cpp": {
-      "max_legacy_calls": 8,
-      "min_headless_guards": 9
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/map.cpp": {
       "max_legacy_calls": 0,
@@ -2039,35 +2039,35 @@
     },
     "src/scripting/lua_platform/lua_platform_interaction.cpp": {
       "max_legacy_calls": 0,
-      "min_headless_guards": 17
+      "min_headless_guards": 0
     },
     "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp": {
       "max_legacy_calls": 0,
-      "min_headless_guards": 10
+      "min_headless_guards": 0
     },
     "src/mission_companion.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 8
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/monexamine.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 8
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/mp_gamestate.cpp": {
-      "max_legacy_calls": 9,
-      "min_headless_guards": 15
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/mp_inventory_activity.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 10
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/npctalk.cpp": {
-      "max_legacy_calls": 14,
-      "min_headless_guards": 31
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/npctalk_funcs.cpp": {
-      "max_legacy_calls": 11,
-      "min_headless_guards": 21
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/pickup.cpp": {
       "max_legacy_calls": 0,

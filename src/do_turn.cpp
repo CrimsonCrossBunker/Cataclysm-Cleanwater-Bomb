@@ -43,7 +43,6 @@
 #include "craft_reservation.h"
 #include "clzones.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "debug.h"
 #include "debug_capture.h"
@@ -60,6 +59,7 @@
 #include "input_context.h"
 #include "input_replay.h"
 #include "item_wakeup.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -80,7 +80,6 @@
 #include "pimpl.h"
 #include "player_activity.h"
 #include "point.h"
-#include "popup.h"
 #include "profiling.h"
 #include "rng.h"
 #include "scent_map.h"
@@ -93,7 +92,6 @@
 #include "translations.h"
 #include "type_id.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "vehicle.h"
@@ -141,9 +139,8 @@ bool cleanup_at_end()
     avatar &u = get_avatar();
     const std::string &client_exit_reason = g->multiplayer_session().client_turn.exit_reason;
     if( cata_mp::is_client_mode() && !client_exit_reason.empty() ) {
-        if( !ccb::core::try_headless_notify_popup( "turn_handler::cleanup_at_end", client_exit_reason ) ) {
-            popup( client_exit_reason );
-        }
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "turn_handler::cleanup_at_end", client_exit_reason );
     }
     if( g->uquit == QUIT_DIED || g->uquit == QUIT_SUICIDE ) {
         // Put (non-hallucinations) into the overmap so they are not lost.
@@ -207,32 +204,19 @@ bool cleanup_at_end()
                                         "Are you sure you wish to keep this world?"
                                       );
 
-                if( ccb::core::has_active_ui_prompt_hook() ) {
-                    const std::vector<ccb::core::ui_prompt_option> options = {
-                        { 0, "reset", _( "Reset world" ), true },
-                        { 1, "delete", _( "Delete world" ), true },
-                        { 2, "keep", _( "Keep world" ), true },
-                    };
-                    const std::optional<int> choice = ccb::core::try_headless_choose(
-                                                          "turn_handler::cleanup_at_end",
-                                                          _( "World end" ), options, false );
-                    if( choice && *choice == 0 ) {
-                        queryReset = true;
-                    } else if( choice && *choice == 1 ) {
-                        queryDelete = true;
-                    }
-                    decided = true;
-                }
+                const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+                    { 0, "reset", _( "Reset world" ), true, 'r' },
+                    { 1, "delete", _( "Delete world" ), true, 'd' },
+                    { 2, "keep", _( "Keep world" ), true, 'k' },
+                };
+                ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                cfg.title = _( "World end" );
+                cfg.allow_cancel = false;
 
                 while( !decided ) {
-                    uilist smenu;
-                    smenu.allow_cancel = false;
-                    smenu.addentry( 0, true, 'r', "%s", _( "Reset world" ) );
-                    smenu.addentry( 1, true, 'd', "%s", _( "Delete world" ) );
-                    smenu.addentry( 2, true, 'k', "%s", _( "Keep world" ) );
-                    smenu.query();
-
-                    switch( smenu.ret ) {
+                    const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                           "turn_handler::cleanup_at_end", cfg, options );
+                    switch( choice ) {
                         case 0:
                             queryReset = true;
                             decided = true;
@@ -242,7 +226,16 @@ bool cleanup_at_end()
                             decided = true;
                             break;
                         case 2:
-                            decided = query_yn( buffer );
+                            if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ||
+                                ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                                    "turn_handler::cleanup_at_end_keep", buffer ) ) {
+                                decided = true;
+                            }
+                            break;
+                        default:
+                            if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+                                decided = true;
+                            }
                             break;
                     }
                 }
@@ -262,9 +255,8 @@ bool cleanup_at_end()
             }
             const std::string retained_msg = string_format( _( "World retained.  Characters remaining:%s" ),
                 tmpmessage );
-            if( !ccb::core::try_headless_notify_popup( "turn_handler::cleanup_at_end", retained_msg ) ) {
-                popup( "%s", retained_msg );
-            }
+            ccb::legacy_frontends::menus::notify_gameplay_popup(
+                "turn_handler::cleanup_at_end", retained_msg );
         }
         if( g->gamemode ) {
             g->gamemode = std::make_unique<special_game>(); // null gamemode or something..
@@ -319,7 +311,8 @@ struct headless_turn_scope {
 
 void handle_key_blocking_activity( int timeout )
 {
-    if( test_mode || g_in_headless_turn || ccb::core::has_active_ui_prompt_hook() ) {
+    if( test_mode || g_in_headless_turn ||
+        ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         return;
     }
     avatar &u = get_avatar();
@@ -873,10 +866,8 @@ void game::handle_progress_ui()
             }
 #endif
             ui_adaptor dummy( ui_adaptor::disable_uis_below {} );
-            if( !wait_popup ) {
-                wait_popup = std::make_unique<static_popup>();
-            }
-            wait_popup->on_top( true ).wait_message( "%s", wait_message );
+            ccb::legacy_frontends::menus::show_gameplay_progress_popup(
+                wait_popup, wait_message );
             ui_manager::redraw();
             refresh_display();
             first_redraw_since_waiting_started = false;

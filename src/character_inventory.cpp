@@ -77,6 +77,7 @@
 #include "pimpl.h"
 #include "pocket_type.h"
 #include "profession.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "requirements.h"
 #include "ret_val.h"
 #include "rng.h"
@@ -86,7 +87,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "vehicle.h"
@@ -240,8 +240,10 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
     std::vector<drop_or_stash_item_info> items;
     for( drop_location item_pair : what ) {
         if( is_avatar() && vp.has_value() && item_pair.first->is_bucket_nonempty() &&
-            !query_yn( _( "The %s would spill if stored there.  Remove its contents first?" ),
-                       item_pair.first->tname() ) ) {
+            !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                "character_inventory::spill_contents",
+                string_format( _( "The %s would spill if stored there.  Remove its contents first?" ),
+                               item_pair.first->tname() ) ) ) {
             continue;
         }
         if( can_drop( *item_pair.first ).success() ) {
@@ -497,10 +499,11 @@ std::optional<item_disposition> query_item_disposition( Character &who, item_loc
     if( test_mode || !obj ) {
         return std::nullopt;
     }
-    uilist menu;
-    menu.text = prompt.empty() ? string_format( _( "Dispose of %s" ), obj->tname() ) : prompt;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    std::string header_text = prompt.empty() ? string_format( _( "Dispose of %s" ),
+                              obj->tname() ) : prompt;
     auto opts = item_disposition_options( who, obj );
-    int w = utf8_width( menu.text, true ) + 4;
+    int w = utf8_width( header_text, true ) + 4;
     for( const native_disposition &candidate : opts ) {
         const dispose_option &e = candidate.option;
         w = std::max( w, utf8_width( e.prompt, true ) + 4 );
@@ -510,30 +513,36 @@ std::optional<item_disposition> query_item_disposition( Character &who, item_loc
         e.prompt += std::string( w - utf8_width( e.prompt, true ), ' ' );
     }
 
-    menu.text.insert( 0, 2, ' ' ); // add space for UI hotkeys
-    menu.text += std::string( w + 2 - utf8_width( menu.text, true ), ' ' );
-    menu.text += _( " | Moves  " );
+    header_text.insert( 0, 2, ' ' ); // add space for UI hotkeys
+    header_text += std::string( w + 2 - utf8_width( header_text, true ), ' ' );
+    header_text += _( " | Moves  " );
+    cfg.text = header_text;
 
     int min_moves = INT_MAX;
     int min_moves_i = 0;
     int index = 0;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    menu_opts.reserve( opts.size() );
     for( const native_disposition &candidate : opts ) {
         const dispose_option &e = candidate.option;
         if( e.moves > 0 && e.moves < min_moves ) {
             min_moves = e.moves;
             min_moves_i = index;
         }
-        menu.addentry( -1, e.enabled, e.invlet, string_format( e.enabled ? "%s | %-7d" : "%s |",
-                e.prompt, e.moves ) );
+        menu_opts.push_back( {
+            index, std::to_string( index ),
+            string_format( e.enabled ? "%s | %-7d" : "%s |", e.prompt, e.moves ),
+            e.enabled, e.invlet == 0 ? 0 : static_cast<int>( static_cast<unsigned char>( e.invlet ) )
+        } );
         index++;
     }
 
-    menu.set_selected( min_moves_i );
+    cfg.initial_selected = min_moves_i;
 
-
-    menu.query();
-    if( menu.ret >= 0 && static_cast<size_t>( menu.ret ) < opts.size() ) {
-        return opts[menu.ret].choice;
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "character_inventory::query_item_disposition", cfg, menu_opts );
+    if( ret >= 0 && static_cast<size_t>( ret ) < opts.size() ) {
+        return opts[ret].choice;
     }
     return std::nullopt;
 }
@@ -580,9 +589,11 @@ void Character::toolmod_add( item_location tool, item_location mod )
     }
 
     if( mod->is_irremovable() ) {
-        if( !query_yn( _( "Permanently install your %1$s in your %2$s?" ),
-                       colorize( mod->tname(), mod->color_in_inventory() ),
-                       colorize( tool->tname(), tool->color_in_inventory() ) ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                "character_inventory::toolmod_add",
+                string_format( _( "Permanently install your %1$s in your %2$s?" ),
+                               colorize( mod->tname(), mod->color_in_inventory() ),
+                               colorize( tool->tname(), tool->color_in_inventory() ) ) ) ) {
             add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }

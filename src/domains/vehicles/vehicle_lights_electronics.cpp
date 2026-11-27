@@ -109,7 +109,7 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 
 std::vector < vehicle_part * > vehicle::lights()
 {
@@ -326,12 +326,8 @@ void vehicle::disable_smart_controller_if_needed()
                       force_stop_option );
         }
         const std::string msg = _( "Smart controller engine may turn on engine back.  Disable it?" );
-        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                "vehicle::disable_smart_controller", msg ) )
-        {
-            return *ans;
-        }
-        return query_yn( msg );
+        return ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                   "vehicle::disable_smart_controller", msg );
     };
 
     if( has_enabled_smart_controller && !has_available_electric_engine() &&

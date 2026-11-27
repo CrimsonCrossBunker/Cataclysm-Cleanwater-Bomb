@@ -200,9 +200,17 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - MCP checks: `tools/dev_mcp/smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`, 18/18, 0 errors), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`).
   - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `G1: 5399 -> 5398`, `G4: 5028 -> 4988`, `U1: 656 -> 510`, `U2: 524 -> 326`, `U3: 1011 -> 885`, `T1: 632 -> 624`, `F1=148, F2=491, G2=977, G3=482, T2=1095, H1_total=1207, Q4=(1387, 1804)`.
 
-
-
-
-
+### WP3.5: Complex Interactive FSMs (`computer_fsm`), Pure-UI Relocation, and Remaining SIM/Domain UI Prompt Decoupling
+- **Core Changes**:
+  - Relocated 6 pure-UI files into `src/legacy_frontends/menus/` (`armor_layers.cpp`, `ui_style_picker.cpp`, `iuse_software_{kitten,minesweeper,snake,sokoban}.cpp`).
+  - Added pure terminal state machine `src/domains/computer/computer_fsm.{h,cpp}` + `tests/computer_fsm_test.cpp` (`[computer_fsm][refactor_safety]`), and extracted UI prompt facades in `src/legacy_frontends/menus/{dialogue_prompts,gameplay_prompts,mp_prompts}.{h,cpp}` (`confirm_*`, `choose_*`, `prompt_*`, `notify_*`, `wait_*`, `navigate_gameplay_list`).
+  - Extended `src/scripting/lua_platform/{interaction/interaction_ui_bridge.h,rt_dialogue/dialogue_ui_bridge.h}` and `src/legacy_frontends/{menus/lua_platform_interaction_ui.cpp,imgui/lua_platform_dialogue_ui.cpp}` (`+0 H1_total`), eliminating all direct modal/headless prompt calls in `src/scripting/`.
+  - Decoupled all remaining 35 budgeted files in `ai/ui-blocking-budget.json` (`0/0` across all 531 checked files) and all remaining SIM/gameplay `.cpp` prompt sites (including dialogue, magic, bionics, basecamp/factions, zones, vehicles, multiplayer client flows, liquids, mutations, body window, item disposition, and `npc::query_yn`), relocating callback-bearing custom UI handlers (`item_action`, `magic_teleporter_list`, `veh_appliance`, `veh_utils`, `martialarts`, `martial_style_selection`, plus `game::{climb_down_menu_gen,inventory_item_menu}`) into existing `src/legacy_frontends/` files (`H1_total` net `-2`).
+- **Verification**:
+  - Static checks: `check_arch_boundaries.py --check --strict-target` (`0 errors, 0 warnings`), `check_ui_blocking.py --check` (`0 errors`, `files=531, legacy_calls=0, headless_guards=0`, `Global Modal Hooks: 5/5`).
+  - Incremental WP Build & Standalone: `cataclysm` and `tests/cata_test` compiled and linked cleanly via `safe-build` (`tests/build/` absent, `build/obj-tests-saved/` intact); `build/standalone` ctest `18/18` passed (`1.42s`).
+  - Catch2 (6G cgroup-isolated, `--order lex --rng-seed 20261125`): `[computer_fsm],[refactor_safety]` passed (`663 assertions in 24 test cases`), `[zones]~[.]` (`157` executed, `0` failures), `[camp]~[.]` (`113` executed, `1` baseline failure, `0` new), `[magic]~[.],[bionics]~[.],[bionic]~[.]` (`148` executed, `2` baseline failures, `0` new), `[lua_platform]~[.]` (`12` executed, `2` `plant_lifecycle_eocs` baseline failures, `0` new), `[dialogue]~[.],[npc_talk]~[.],[computer]~[.]` (`141` executed with `env PATH=`, `26` baseline failures, `0` new), `[vehicle]~[.]` (`863` executed with `env PATH=`, `9` baseline failures, `0` genuine regressions — `plant_vehicle_operations` failed in batch order and passed isolated `16 assertions in 1 test case`).
+  - MCP checks: `tools/dev_mcp/smoke_e2e.py --binary ./cataclysm` (`ALL LIVE MCP E2E CHECKS PASSED!`, `18/18`, `0` errors), `tools/dev_mcp/scenario_regression.py --binary ./cataclysm --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`).
+  - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `G1: 5398 -> 5346`, `G2: 977 -> 976`, `G3: 482 -> 478`, `G4: 4988 -> 4962`, `U1: 510 -> 193`, `U2: 326 -> 26`, `U3: 885 -> 739`, `T1: 624 -> 620`, `T2: 1095 -> 1087`, `F1: 148 -> 143`, `F2: 491 -> 481`, `S1: 1282 -> 1276`, `S2: 89 -> 88`, `S3=25`, `H1_total: 1207 -> 1205`, `D1=D2=D4=D5=0`, `D3=86`, `B1=2, B2=0`, `Q4=(1387, 1804)`.
 
 

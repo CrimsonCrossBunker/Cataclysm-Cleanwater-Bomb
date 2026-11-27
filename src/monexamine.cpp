@@ -19,7 +19,6 @@
 #include "cata_utility.h"
 #include "character.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "debug.h"
 #include "enums.h"
@@ -27,12 +26,12 @@
 #include "game.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
-#include "input_popup.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "lua_platform_hooks.h"
 #include "map.h"
 #include "mapdata.h"
@@ -49,7 +48,6 @@
 #include "talker.h"  // IWYU pragma: keep
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "value_ptr.h"
 
@@ -87,7 +85,7 @@ namespace
 struct menu_entry_spec {
     int retval = -1;
     bool enabled = true;
-    int hotkey = MENU_AUTOASSIGN;
+    int hotkey = -1;
     std::string label;
 };
 
@@ -95,57 +93,37 @@ int choose_menu_or_headless( const char *source, const std::string &title,
                              const std::vector<menu_entry_spec> &entries,
                              const int default_selected = 0 )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( entries.size() );
-        for( size_t i = 0; i < entries.size(); ++i ) {
-            const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 )
-                                         ? static_cast<int>( i )
-                                         : entries[i].retval;
-            options.push_back( {
-                effective_retval,
-                std::to_string( effective_retval ),
-                entries[i].label,
-                entries[i].enabled
-            } );
-        }
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              source, title, options, true );
-        if( !chosen.has_value() ) {
-            return UILIST_CANCEL;
-        }
-        const bool valid = std::any_of( options.begin(), options.end(),
-        [&chosen]( const ccb::core::ui_prompt_option & opt ) {
-            return opt.enabled && opt.retval == *chosen;
-        } );
-        return valid ? *chosen : UILIST_CANCEL;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( entries.size() );
+    const bool is_headless = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
+    for( size_t i = 0; i < entries.size(); ++i ) {
+        const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 && is_headless )
+                                     ? static_cast<int>( i )
+                                     : entries[i].retval;
+        options.emplace_back(
+            effective_retval,
+            std::to_string( effective_retval ),
+            entries[i].label,
+            entries[i].enabled,
+            entries[i].hotkey );
     }
-
-    uilist menu;
-    menu.text = title;
-    for( const menu_entry_spec &entry : entries ) {
-        menu.addentry( entry.retval, entry.enabled, entry.hotkey, entry.label );
-    }
-    menu.selected = default_selected;
-    menu.query();
-    return menu.ret;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = title;
+    cfg.initial_selected = default_selected;
+    return ccb::legacy_frontends::menus::choose_gameplay_menu( source, cfg, options );
 }
 
 bool confirm_yn_or_headless( const char *source, const std::string &msg )
 {
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-        return *ans;
-    }
-    return query_yn( "%s", msg );
+    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
 }
 
 void notify_popup_or_headless( const char *source, const std::string &msg )
 {
-    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         add_msg( m_info, "%s", msg );
-        return;
     }
-    popup( "%s", msg );
+    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
 }
 
 item_location tack_loc()
@@ -271,18 +249,10 @@ void push( monster &z )
 
 void rename_pet( monster &z )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
-                "monexamine::rename_pet", _( "Enter new pet name:" ), z.unique_name ) ) {
-            z.unique_name = *input;
-        }
-        return;
-    }
-    string_input_popup_imgui pet_popup( 55, z.unique_name );
-    pet_popup.set_label( _( "Enter new pet name:" ) );
-    std::string unique_name = pet_popup.query();
-    if( !pet_popup.cancelled() ) {
-        z.unique_name = unique_name;
+    if( const std::optional<std::string> unique_name =
+            ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                "monexamine::rename_pet", 55, z.unique_name, _( "Enter new pet name:" ) ) ) {
+        z.unique_name = *unique_name;
     }
 }
 
@@ -511,16 +481,16 @@ void add_leash( monster &z )
     }
     int i = 0;
     std::vector<menu_entry_spec> entries;
-    entries.push_back( { i++, true, MENU_AUTOASSIGN, _( "Cancel" ) } );
+    entries.push_back( { i++, true, -1, _( "Cancel" ) } );
     for( const item_location &iter : rope_inv ) {
-        entries.push_back( { i++, true, MENU_AUTOASSIGN, string_format( _( "Use %s" ), iter->tname() ) } );
+        entries.push_back( { i++, true, -1, string_format( _( "Use %s" ), iter->tname() ) } );
     }
     const int index = choose_menu_or_headless(
                           "monexamine::add_leash",
                           string_format( _( "Select an item to leash your %s with." ), z.get_name() ),
                           entries,
                           1 );
-    if( index == 0 || index == UILIST_CANCEL || index < 0 ||
+    if( index == 0 || index == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL || index < 0 ||
         index > static_cast<int>( rope_inv.size() ) ) {
         return;
     }
@@ -704,16 +674,16 @@ void insert_battery( monster &z )
     }
     int i = 0;
     std::vector<menu_entry_spec> entries;
-    entries.push_back( { i++, true, MENU_AUTOASSIGN, _( "Cancel" ) } );
+    entries.push_back( { i++, true, -1, _( "Cancel" ) } );
     for( const item_location &iter : bat_inv ) {
-        entries.push_back( { i++, true, MENU_AUTOASSIGN, string_format( _( "Use %s" ), iter->tname() ) } );
+        entries.push_back( { i++, true, -1, string_format( _( "Use %s" ), iter->tname() ) } );
     }
     const int index = choose_menu_or_headless(
                           "monexamine::insert_battery",
                           string_format( _( "Select an battery to insert into your %s." ), z.get_name() ),
                           entries,
                           1 );
-    if( index == 0 || index == UILIST_CANCEL || index < 0 ||
+    if( index == 0 || index == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL || index < 0 ||
         index > static_cast<int>( bat_inv.size() ) ) {
         return;
     }
@@ -923,7 +893,7 @@ bool monexamine::pet_menu( monster &z )
         }
         script_entry_ids.emplace( next_script_choice, entry.id );
         add_entry(
-            next_script_choice, entry.enabled, MENU_AUTOASSIGN,
+            next_script_choice, entry.enabled, -1,
             entry.label );
         ++next_script_choice;
     }
@@ -1116,20 +1086,11 @@ bool monexamine::mech_hack( monster &z )
 
 static int prompt_for_amount( const char *const msg, const int max )
 {
-    int amount = max;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<double> val = ccb::core::try_headless_number_input(
-                                              "monexamine::prompt_for_amount",
-                                              string_format( msg, max ),
-                                              static_cast<double>( amount ) );
-        if( !val.has_value() || !std::isfinite( *val ) ||
-            *val < static_cast<double>( INT_MIN ) || *val > static_cast<double>( INT_MAX ) ) {
-            return 0;
-        }
-        return clamp( static_cast<int>( *val ), 0, max );
+    if( const std::optional<int> val = ccb::legacy_frontends::menus::prompt_gameplay_int(
+            "monexamine::prompt_for_amount", string_format( msg, max ), max ) ) {
+        return clamp( *val, 0, max );
     }
-    query_int( amount, true, msg, max );
-    return clamp( amount, 0, max );
+    return 0;
 }
 
 bool monexamine::pay_bot( monster &z )

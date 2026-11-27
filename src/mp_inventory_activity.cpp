@@ -14,16 +14,15 @@
 #include "cata_scope_helpers.h"
 #include "character_id.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
 #include "dialogue.h"
 #include "dialogue_win.h"
 #include "game.h"
 #include "game_inventory.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "item_location.h"
 #include "json.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "mp_gamestate.h"
 #include "mp_item_source.h"
 #include "mp_npc_trade.h"
@@ -130,15 +129,13 @@ static bool confirm_dialogue_option_risk( const dialogue_view_option &option )
 {
     if( option.confirm_hostile ) {
         const std::string msg = _( "You may be attacked!  Proceed?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_inventory_activity::dialogue_confirm_hostile", msg );
-        return ans ? *ans : query_yn( msg );
+        return ccb::legacy_frontends::menus::confirm_mp_yn(
+                   "mp_inventory_activity::dialogue_confirm_hostile", msg );
     }
     if( option.confirm_helpless ) {
         const std::string msg = _( "You'll be helpless!  Proceed?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_inventory_activity::dialogue_confirm_helpless", msg );
-        return ans ? *ans : query_yn( msg );
+        return ccb::legacy_frontends::menus::confirm_mp_yn(
+                   "mp_inventory_activity::dialogue_confirm_helpless", msg );
     }
     return true;
 }
@@ -154,31 +151,32 @@ void query_client_dialogue_prompt( dialogue_window &d_win,
         return;
     }
 
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
+    if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
+        std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
         options.reserve( prompt.options.size() );
         for( std::size_t i = 0; i < prompt.options.size(); ++i ) {
-            options.push_back( {
+            options.emplace_back(
                 static_cast<int>( i ),
                 std::to_string( i ),
                 prompt.options[i].text,
-                prompt.options[i].selectable
-            } );
+                prompt.options[i].selectable );
         }
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              "mp_inventory_activity::dialogue_prompt",
-                                              prompt.speaker_name, options, true );
-        if( !chosen || *chosen < 0 ||
-            static_cast<std::size_t>( *chosen ) >= prompt.options.size() ||
-            !prompt.options[static_cast<std::size_t>( *chosen )].selectable ||
-            !confirm_dialogue_option_risk( prompt.options[static_cast<std::size_t>( *chosen )] ) ) {
+        ccb::legacy_frontends::menus::mp_menu_config cfg;
+        cfg.title = prompt.speaker_name;
+        cfg.allow_cancel = true;
+        const int chosen = ccb::legacy_frontends::menus::choose_mp_menu(
+                               "mp_inventory_activity::dialogue_prompt", cfg, options );
+        if( chosen < 0 ||
+            static_cast<std::size_t>( chosen ) >= prompt.options.size() ||
+            !prompt.options[static_cast<std::size_t>( chosen )].selectable ||
+            !confirm_dialogue_option_risk( prompt.options[static_cast<std::size_t>( chosen )] ) ) {
             inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
             view.cancel_requested = true;
             send_inventory_activity( "cancel" );
             return;
         }
         client_choose_dialogue_response( prompt.session_id, prompt.response_revision,
-                                         static_cast<std::size_t>( *chosen ) );
+                                         static_cast<std::size_t>( chosen ) );
         return;
     }
 
@@ -354,7 +352,7 @@ void client_update_inventory_activity_view()
             }
         };
         if( prompt->trade ) {
-            if( ccb::core::has_active_ui_prompt_hook() ) {
+            if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
                 view.cancel_requested = true;
                 send_inventory_activity( "cancel" );
             } else if( const auto choice = choose_npc_trade( *prompt->trade ) ) {
@@ -384,10 +382,9 @@ void client_update_inventory_activity_view()
             } );
         } else if( const auto &offer = prompt->item_offer ) {
             if( !offer->replacement_question.empty() ) {
-                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                    "mp_inventory_activity::npc_item_offer_replace",
-                                                    offer->replacement_question );
-                const bool replace = ans ? *ans : query_yn( offer->replacement_question );
+                const bool replace = ccb::legacy_frontends::menus::confirm_mp_yn(
+                                         "mp_inventory_activity::npc_item_offer_replace",
+                                         offer->replacement_question );
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_item_offer" );
                     out.start_object();
@@ -397,7 +394,7 @@ void client_update_inventory_activity_view()
                 } );
             } else {
                 avatar &who = get_avatar();
-                const item_location item = ccb::core::has_active_ui_prompt_hook() ?
+                const item_location item = ccb::legacy_frontends::menus::is_mp_prompt_headless() ?
                                            item_location() :
                                            game_menus::inv::titled_menu(
                                                who, _( "Offer what?" ), _( "You have no items to offer." ) );
@@ -424,21 +421,13 @@ void client_update_inventory_activity_view()
         std::string text;
         bool answer = false;
         if( view.construction_text ) {
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
-                        "mp_inventory_activity::construction_text", view.construction_prompt ) ) {
-                    text = *res;
-                }
-            } else {
-                string_input_popup_imgui popup( 60 );
-                popup.set_label( view.construction_prompt );
-                text = popup.query();
-            }
+            text = ccb::legacy_frontends::menus::prompt_mp_text_imgui(
+                       "mp_inventory_activity::construction_text", 60,
+                       view.construction_prompt ).value_or( std::string() );
         } else {
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "mp_inventory_activity::construction_confirm",
-                                                view.construction_prompt );
-            answer = ans ? *ans : get_avatar().query_yn( "%s", view.construction_prompt );
+            answer = ccb::legacy_frontends::menus::confirm_mp_yn(
+                         "mp_inventory_activity::construction_confirm",
+                         view.construction_prompt );
         }
         if( !answer && ( view.construction_decision == "deconstruct" ||
                          view.construction_decision == "exhume" ) &&

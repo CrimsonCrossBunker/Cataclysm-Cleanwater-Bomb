@@ -42,12 +42,12 @@
 #include "rng.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "core/ui_prompt_hook.h"
 #include "effect.h"
 #include "filesystem.h"
 #include "game_inventory.h"
 #include "inventory.h"
 #include "item_location.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "line.h"
 #include "monster.h"
 #include "overmapbuffer.h"
@@ -361,7 +361,7 @@ void mp_handle_pass_item( character_id target )
         add_msg( m_warning, _( "You need to be adjacent to your partner." ) );
         return;
     }
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_mp_prompt_headless() ) {
         return;
     }
     item_location source = game_menus::inv::titled_menu( giver,

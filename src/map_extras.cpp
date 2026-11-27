@@ -37,6 +37,7 @@
 #include "mapdata.h"
 #include "mapgen.h"
 #include "mapgen_functions.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "mapgendata.h"
 #include "omdata.h"
 #include "overmap.h"
@@ -49,7 +50,6 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "veh_type.h"
 #include "vehicle.h"
@@ -1270,20 +1270,23 @@ void check_consistency()
 
 void debug_spawn_test()
 {
-    uilist mx_menu;
     std::vector<std::string> mx_names;
     const region_settings_map_extras &settings_map_extras =
         region_settings_default->get_settings_map_extras();
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> mx_opts;
     for( const map_extra_collection_id &region_extra : settings_map_extras.extras ) {
         const std::string &mx_name = region_extra.str();
-        mx_menu.addentry( -1, true, -1, mx_name );
+        mx_opts.push_back( {
+            static_cast<int>( mx_names.size() ), mx_name, mx_name, true, -1
+        } );
         mx_names.push_back( mx_name );
     }
 
-    mx_menu.text = _( "Test which map extra list?" );
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = _( "Test which map extra list?" );
     while( true ) {
-        mx_menu.query();
-        const int index = mx_menu.ret;
+        const int index = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                              "map_extras::debug_spawn_test", cfg, mx_opts );
         if( index >= static_cast<int>( mx_names.size() ) || index < 0 ) {
             break;
         }
@@ -1313,14 +1316,20 @@ void debug_spawn_test()
         for( std::pair<const map_extra_id, int> &e : results ) {
             sorted_results.emplace( e.second, e.first );
         }
-        uilist results_menu;
-        results_menu.text = _( "Result of 32400 selections:" );
+        ccb::legacy_frontends::menus::gameplay_menu_config res_cfg;
+        res_cfg.text = _( "Result of 32400 selections:" );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> res_opts;
+        res_opts.reserve( sorted_results.size() );
         for( std::pair<const int, map_extra_id> &r : sorted_results ) {
-            results_menu.entries.emplace_back(
-                static_cast<int>( results_menu.entries.size() ), true, -2,
-                string_format( "%d x %s", r.first, r.second.str() ) );
+            ccb::legacy_frontends::menus::gameplay_menu_option opt;
+            opt.retval = static_cast<int>( res_opts.size() );
+            opt.id = std::to_string( opt.retval );
+            opt.label = string_format( "%d x %s", r.first, r.second.str() );
+            opt.use_empty_input_event = true;
+            res_opts.push_back( std::move( opt ) );
         }
-        results_menu.query();
+        ccb::legacy_frontends::menus::choose_gameplay_menu(
+            "map_extras::debug_spawn_test_results", res_cfg, res_opts );
     }
 }
 

@@ -25,7 +25,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
@@ -58,6 +57,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "line.h"
 #include "live_view.h"
 #include "lua_platform_hooks.h"
@@ -99,7 +99,6 @@
 #include "scent_map.h"
 #include "sounds.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "surroundings_menu.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
@@ -109,7 +108,6 @@
 #include "trap.h"
 #include "ui_helpers.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -164,8 +162,8 @@ void game::disp_NPCs()
     std::vector<shared_ptr_fast<npc>> npcs = overmap_buffer.get_npcs_near_player( scan_range );
     std::sort( npcs.begin(), npcs.end(), npc_dist_to_player() );
 
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        ( void )ccb::core::try_headless_notify_popup(
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
             "game::disp_NPCs",
             string_format(
                 _( "Your overmap position: %s\nYour local position: %s\nTotal NPCs within %d OMTs: %d." ),
@@ -305,28 +303,16 @@ bool game::npc_menu( npc &who )
         entries.push_back( { trade, true, 'b', "trade", _( "Trade" ) } );
     }
 
-    int choice = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( entries.size() );
-        for( const npc_menu_entry &entry : entries ) {
-            options.push_back( { entry.retval, entry.id, entry.label, entry.enabled } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "game::npc_menu", title, options, true ) ) {
-            if( ccb::internal::game_split::is_valid_headless_choice( options, *chosen ) ) {
-                choice = *chosen;
-            }
-        }
-    } else {
-        uilist amenu;
-        amenu.text = title;
-        for( const npc_menu_entry &entry : entries ) {
-            amenu.addentry( entry.retval, entry.enabled, entry.hotkey, entry.label );
-        }
-        amenu.query();
-        choice = amenu.ret;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( entries.size() );
+    for( const npc_menu_entry &entry : entries ) {
+        options.emplace_back( entry.retval, entry.id, entry.label, entry.enabled, entry.hotkey );
     }
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = title;
+    cfg.allow_cancel = true;
+    const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                           "game::npc_menu", cfg, options );
 #ifdef MP_ENABLED
     const bool mp_partner = cata_mp::is_client_mode() &&
                             cata_mp::is_partner_npc( who.getID() );
@@ -518,7 +504,7 @@ bool game::npc_menu( npc &who )
 
     return true;
 }
-// These helpers map climbing aid IDs to/from integers for use as return values in uilist.
+// These helpers map climbing aid IDs to/from integers for use as return values in menu list.
 //   The integers are offset by 4096 to avoid collision with other options (see iexamine::ledge)
 static int climb_affordance_menu_encode( const climbing_aid_id &aid_id )
 {
@@ -532,18 +518,6 @@ static bool climb_affordance_menu_decode( int retval, climbing_aid_id &aid_id )
         return true;
     }
     return false;
-}
-void game::climb_down_menu_gen( const tripoint_bub_ms &examp, uilist &cmenu )
-{
-    climb_down_menu_gen( get_avatar(), examp, cmenu );
-}
-
-void game::climb_down_menu_gen( Character &you, const tripoint_bub_ms &examp, uilist &cmenu )
-{
-    for( const ccb::internal::game_split::climb_down_option_entry &opt :
-         ccb::internal::game_split::collect_climb_down_options( you, examp ) ) {
-        cmenu.addentry( opt.encoded_id, opt.enabled, opt.hotkey, opt.text );
-    }
 }
 
 std::vector<ccb::internal::game_split::climb_down_option_entry>

@@ -33,6 +33,8 @@
 #include "item_pocket.h"
 #include "itype.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "line.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -175,12 +177,16 @@ bool craft_command::select_components( bool only_cache_comps )
     if( need_selections ) {
         if( !crafter->can_make( rec, batch_size ) ) {
             if( crafter->can_start_craft( rec, recipe_filter_flags::none, batch_size ) ) {
-                if( !query_yn( _( "You don't have enough charges to complete the %s.\n"
-                                  "Start crafting anyway?" ), rec->result_name() ) ) {
+                if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                        "craft_command::insufficient_charges",
+                        string_format( _( "You don't have enough charges to complete the %s.\n"
+                                          "Start crafting anyway?" ), rec->result_name() ) ) ) {
                     return false;
                 }
             } else if( !rec->character_has_required_proficiencies( *crafter ) ) {
-                popup( _( "You don't have the required proficiencies to craft this!" ) );
+                ccb::legacy_frontends::menus::notify_gameplay_popup(
+                    "craft_command::missing_proficiencies",
+                    _( "You don't have the required proficiencies to craft this!" ) );
                 return false;
             } else {
                 debugmsg( "Tried to start craft without sufficient charges" );
@@ -191,8 +197,10 @@ bool craft_command::select_components( bool only_cache_comps )
         flags = recipe_filter_flags::no_rotten;
 
         if( !crafter->can_start_craft( rec, flags, batch_size ) ) {
-            if( !query_yn( _( "This craft will use rotten components.\n"
-                              "Start crafting anyway?" ) ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                    "craft_command::rotten_components",
+                    _( "This craft will use rotten components.\n"
+                       "Start crafting anyway?" ) ) ) {
                 return false;
             }
             flags = recipe_filter_flags::none;
@@ -200,8 +208,10 @@ bool craft_command::select_components( bool only_cache_comps )
 
         flags |= recipe_filter_flags::no_favorite;
         if( !crafter->can_start_craft( rec, flags, batch_size ) ) {
-            if( !query_yn( _( "This craft will use favorited components.\n"
-                              "Start crafting anyway?" ) ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                    "craft_command::favorite_components",
+                    _( "This craft will use favorited components.\n"
+                       "Start crafting anyway?" ) ) ) {
                 return false;
             }
             flags = flags & recipe_filter_flags::no_rotten ? recipe_filter_flags::no_rotten :
@@ -327,7 +337,8 @@ bool craft_command::prepare_owned_start()
         allow_nonempty = true;
     }
     if( const char *warning = spoilage_warning( preview ) ) {
-        if( !crafter->query_yn( warning ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                *crafter, "craft_command::spoilage", warning ) ) {
             return false;
         }
         allow_spoilage = true;
@@ -442,7 +453,7 @@ bool craft_command::query_continue( const std::vector<comp_selection<item_comp>>
         ss += component_list_string( missing_tools );
     }
 
-    return query_yn( ss );
+    return ccb::legacy_frontends::menus::confirm_gameplay_yn( "craft_command::query_continue", ss );
 }
 
 bool craft_command::continue_prompt_liquids( const std::function<bool( const item & )> &filter,
@@ -468,8 +479,10 @@ bool craft_command::continue_prompt_liquids( const std::function<bool( const ite
     for( const item_components::type_vector_pair &group : *preview ) {
         for( const item &container : group.second ) {
             if( !container.empty_container() &&
-                ( no_prompt || !query_yn( _( "%1$s is not empty.  Continue anyway?" ),
-                                          container.tname( 1U, true ) ) ) ) {
+                ( no_prompt || !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                      "craft_command::nonempty_liquid_container",
+                      string_format( _( "%1$s is not empty.  Continue anyway?" ),
+                                     container.tname( 1U, true ) ) ) ) ) {
                 return false;
             }
         }
@@ -1288,7 +1301,9 @@ item craft_command::create_in_progress_craft()
         return item();
     }
     if( const char *warning = spoilage_warning( preview ) ) {
-        if( placement ? !allow_spoilage : crafter->is_avatar() && !crafter->query_yn( warning ) ) {
+        if( placement ? !allow_spoilage : crafter->is_avatar() &&
+            !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                *crafter, "craft_command::spoilage_after", warning ) ) {
             return item();
         }
     }

@@ -32,7 +32,6 @@
 #include "character_id.h"
 #include "character_martial_arts.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "cursesdef.h"
 #include "debug.h"
@@ -55,6 +54,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "level_cache.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
@@ -85,7 +85,6 @@
 #include "timed_event.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "vehicle.h"
@@ -242,37 +241,26 @@ void avatar::control_npc_menu( const bool debug )
     }
     if( followers.empty() ) {
         const std::string msg = _( "There's no one to take control of!" );
-        if( !ccb::core::try_headless_notify_popup( "avatar::control_npc_menu", msg ) ) {
-            popup( msg );
-        } else {
+        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
             add_msg( m_info, msg );
         }
+        ccb::legacy_frontends::menus::notify_gameplay_popup( "avatar::control_npc_menu", msg );
         return;
     }
-    int choice = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( followers.size() );
-        for( size_t i = 0; i < followers.size(); ++i ) {
-            options.push_back( {
-                static_cast<int>( i ),
-                std::to_string( followers[i]->getID().get_value() ),
-                followers[i]->get_name(),
-                true
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "avatar::control_npc_menu", _( "Take control of follower" ), options, true ) ) {
-            choice = *chosen;
-        }
-    } else {
-        uilist charmenu;
-        for( size_t i = 0; i < followers.size(); ++i ) {
-            charmenu.addentry( static_cast<int>( i ), true, MENU_AUTOASSIGN, followers[i]->get_name() );
-        }
-        charmenu.query();
-        choice = charmenu.ret;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( followers.size() );
+    for( size_t i = 0; i < followers.size(); ++i ) {
+        options.emplace_back(
+            static_cast<int>( i ),
+            std::to_string( followers[i]->getID().get_value() ),
+            followers[i]->get_name(),
+            true
+        );
     }
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = _( "Take control of follower" );
+    const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                           "avatar::control_npc_menu", cfg, options );
     if( choice < 0 || static_cast<size_t>( choice ) >= followers.size() ) {
         return;
     }
@@ -596,42 +584,30 @@ bool avatar::read( item_location &book, item_location ereader )
                                   string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book->type_name(),
                                       skill_name, type->req, type->level );
         const int lvl = get_knowledge_level( skill );
-        int choice = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.push_back( { 0, "read_once", _( "Read once" ), true } );
-            options.push_back( {
-                2 + getID().get_value(),
-                "read_self_level",
-                string_format( _( "Read until you gain a level | current level: %d" ), lvl ),
-                lvl < type->level
-            } );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+        options.emplace_back( 0, "read_once", _( "Read once" ), true, '0' );
+        options.emplace_back(
+            2 + getID().get_value(),
+            "read_self_level",
+            string_format( _( "Read until you gain a level | current level: %d" ), lvl ),
+            lvl < type->level,
+            '1'
+        );
+        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
             for( const std::pair<Character *const, std::string> &elem : learners ) {
                 const int elvl = elem.first->get_knowledge_level( skill );
                 const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
-                options.push_back( {
+                options.emplace_back(
                     2 + elem.first->getID().get_value(),
                     std::to_string( elem.first->getID().get_value() ),
                     elem.first->disp_name() + elem.second + lvl_text,
                     true
-                } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "avatar::read_book", title, options, true ) ) {
-                const bool valid = std::any_of( options.begin(), options.end(),
-                [&chosen]( const ccb::core::ui_prompt_option & opt ) {
-                    return opt.enabled && opt.retval == *chosen;
-                } );
-                choice = valid ? *chosen : UILIST_CANCEL;
+                );
             }
         } else {
-            uilist menu;
-
-            // Some helpers to reduce repetition:
             auto length = []( const std::pair<Character *, std::string> &elem ) {
                 return utf8_width( elem.first->disp_name() ) + utf8_width( elem.second );
             };
-
             auto max_length = [&length]( const std::map<Character *, std::string> &m ) {
                 auto max_ele = std::max_element( m.begin(),
                                                  m.end(), [&length]( const std::pair<Character *, std::string> &left,
@@ -640,7 +616,6 @@ bool avatar::read( item_location &book, item_location ereader )
                 } );
                 return max_ele == m.end() ? 0 : length( *max_ele );
             };
-
             auto get_text = [&]( const std::map<Character *, std::string> &m,
                                  const std::pair<Character *, std::string> &elem
             ) {
@@ -649,52 +624,42 @@ bool avatar::read( item_location &book, item_location ereader )
                 const std::string name_text = elem.first->disp_name() + elem.second;
                 return string_format( "%s%s", left_justify( name_text, max_length( m ) ), lvl_text );
             };
-
-            auto add_header = [&menu]( const std::string & str ) {
-                menu.addentry( -1, false, -1, "" );
-                uilist_entry header( -1, false, -1, str, c_yellow, c_yellow );
-                header.force_color = true;
-                menu.entries.push_back( header );
+            auto add_header = [&options]( const std::string & str ) {
+                options.emplace_back( -1, "", "", false, -1 );
+                options.emplace_back( -1, "", str, false, -1, "", "", false, true );
             };
-
-            menu.title = title;
-
-            menu.addentry( 0, true, '0', _( "Read once" ) );
-
-            menu.addentry( 2 + getID().get_value(), lvl < type->level, '1',
-                           string_format( _( "Read until you gain a level | current level: %d" ), lvl ) );
-
-            // select until player gets level by default
-            if( lvl < type->level ) {
-                menu.selected = 1;
-            }
-
             if( !learners.empty() ) {
                 add_header( _( "Read until this character gains a level:" ) );
                 for( const std::pair<Character *const, std::string> &elem : learners ) {
-                    menu.addentry( 2 + elem.first->getID().get_value(), true, -1,
-                                   get_text( learners, elem ) );
+                    options.emplace_back(
+                        2 + elem.first->getID().get_value(),
+                        std::to_string( elem.first->getID().get_value() ),
+                        get_text( learners, elem ),
+                        true
+                    );
                 }
             }
-
             if( !fun_learners.empty() ) {
                 add_header( _( "Reading for fun:" ) );
                 for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
-                    menu.addentry( -1, false, -1, get_text( fun_learners, elem ) );
+                    options.emplace_back( -1, "", get_text( fun_learners, elem ), false );
                 }
             }
-
             if( !nonlearners.empty() ) {
                 add_header( _( "Not participating:" ) );
                 for( const std::pair<Character *const, std::string> &elem : nonlearners ) {
-                    menu.addentry( -1, false, -1, get_text( nonlearners, elem ) );
+                    options.emplace_back( -1, "", get_text( nonlearners, elem ), false );
                 }
             }
-
-            menu.query( true );
-            choice = menu.ret;
         }
-        if( choice < 0 || choice == UILIST_CANCEL ) {
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = title;
+        if( lvl < type->level ) {
+            cfg.initial_selected = 1;
+        }
+        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "avatar::read_book", cfg, options );
+        if( choice < 0 || choice == ccb::legacy_frontends::menus::GAMEPLAY_PROMPT_CANCEL ) {
             add_msg( m_info, _( "Never mind." ) );
             return false;
         } else if( choice >= 2 ) {
@@ -712,24 +677,14 @@ bool avatar::read( item_location &book, item_location ereader )
 
         const std::string title = string_format( _( "Train %s from manual:" ),
             martial_art_learned_from( *book->type )->name );
-        int choice = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 1, "train_once", _( "Train once" ), true },
-                { 2, "train_until_tired", _( "Train until tired or success" ), true }
-            };
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "avatar::read_martial_arts", title, options, true ) ) {
-                choice = *chosen;
-            }
-        } else {
-            uilist menu;
-            menu.title = title;
-            menu.addentry( 1, true, '1', _( "Train once" ) );
-            menu.addentry( 2, true, '0', _( "Train until tired or success" ) );
-            menu.query( true );
-            choice = menu.ret;
-        }
+        const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+            { 1, "train_once", _( "Train once" ), true, '1' },
+            { 2, "train_until_tired", _( "Train until tired or success" ), true, '0' }
+        };
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = title;
+        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "avatar::read_martial_arts", cfg, options );
         if( choice != 1 && choice != 2 ) {
             add_msg( m_info, _( "Never mind." ) );
             return false;
@@ -1388,60 +1343,33 @@ bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_
         return used->use_relic( *this, pt );
     }
 
-    int choice = UILIST_CANCEL;
     const std::string prompt_text = string_format( _( "What to do with your %s?" ), used->tname() );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( num_methods + ( lua_only ? 1 : 0 ) + ( has_relic ? 1 : 0 ) );
-        int idx = 0;
-        for( const auto &e : use_methods ) {
-            const auto res = e.second.can_call( *this, *used, pt );
-            options.push_back( { idx++, e.first, e.second.get_name(), res.success() } );
-        }
-        if( lua_only ) {
-            options.push_back( { idx++, "lua_scripted", _( "Use scripted action" ), true } );
-        }
-        if( has_relic ) {
-            options.push_back( { idx++, "use_relic", _( "Use relic" ), true } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "avatar::invoke_item", prompt_text, options, true ) ) {
-            const bool valid = std::any_of( options.begin(), options.end(),
-            [&chosen]( const ccb::core::ui_prompt_option & opt ) {
-                return opt.enabled && opt.retval == *chosen;
-            } );
-            choice = valid ? *chosen : UILIST_CANCEL;
-        }
-    } else {
-        uilist umenu;
-
-        umenu.text = prompt_text;
-        umenu.hilight_disabled = true;
-
-        for( const auto &e : use_methods ) {
-            const auto res = e.second.can_call( *this, *used, pt );
-            umenu.addentry_desc( MENU_AUTOASSIGN, res.success(), MENU_AUTOASSIGN, e.second.get_name(),
-                                 res.str() );
-        }
-        if( lua_only ) {
-            umenu.addentry_desc(
-                MENU_AUTOASSIGN, true, MENU_AUTOASSIGN,
-                _( "Use scripted action" ),
-                _( "Run the Lua action registered for this item." ) );
-        }
-        if( has_relic ) {
-            umenu.addentry_desc( MENU_AUTOASSIGN, true, MENU_AUTOASSIGN, _( "Use relic" ),
-                                 _( "Activate this relic." ) );
-        }
-
-        umenu.desc_enabled = std::any_of( umenu.entries.begin(),
-        umenu.entries.end(), []( const uilist_entry & elem ) {
-            return !elem.desc.empty();
-        } );
-
-        umenu.query();
-        choice = umenu.ret;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( num_methods + ( lua_only ? 1 : 0 ) + ( has_relic ? 1 : 0 ) );
+    int idx = 0;
+    bool any_desc = false;
+    for( const auto &e : use_methods ) {
+        const auto res = e.second.can_call( *this, *used, pt );
+        any_desc = any_desc || !res.str().empty();
+        options.emplace_back( idx++, e.first, e.second.get_name(), res.success(), -1, res.str() );
     }
+    if( lua_only ) {
+        any_desc = true;
+        options.emplace_back(
+            idx++, "lua_scripted", _( "Use scripted action" ), true, -1,
+            _( "Run the Lua action registered for this item." ) );
+    }
+    if( has_relic ) {
+        any_desc = true;
+        options.emplace_back( idx++, "use_relic", _( "Use relic" ), true, -1,
+                              _( "Activate this relic." ) );
+    }
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = prompt_text;
+    cfg.hilight_disabled = true;
+    cfg.desc_enabled = any_desc;
+    const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                           "avatar::invoke_item", cfg, options );
     // Use the relic
     if( choice == num_methods + ( lua_only ? 1 : 0 ) ) {
         return used->use_relic( *this, pt );
@@ -1838,20 +1766,8 @@ bool avatar::wield_contents( item &container, item *internal_item, bool penaltie
             return elem->display_name();
         } );
         if( opts.size() > 1 ) {
-            int pos = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> prompt_opts;
-                prompt_opts.reserve( opts.size() );
-                for( size_t i = 0; i < opts.size(); ++i ) {
-                    prompt_opts.push_back( { static_cast<int>( i ), std::to_string( i ), opts[i], true } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "avatar::wield_contents", _( "Wield what?" ), prompt_opts, true ) ) {
-                    pos = *chosen;
-                }
-            } else {
-                pos = uilist( _( "Wield what?" ), opts );
-            }
+            const int pos = ccb::legacy_frontends::menus::choose_gameplay_label(
+                                "avatar::wield_contents", _( "Wield what?" ), opts );
             if( pos < 0 || static_cast<size_t>( pos ) >= opts.size() ) {
                 return false;
             }
@@ -1862,15 +1778,6 @@ bool avatar::wield_contents( item &container, item *internal_item, bool penaltie
     }
 
     return Character::wield_contents( container, internal_item, penalties, base_cost );
-}
-
-bool avatar::query_yn( const std::string &mes ) const
-{
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "avatar::query_yn", mes ) ) {
-        return *ans;
-    }
-    return ::query_yn( mes );
 }
 
 void avatar::set_pos_abs_only( const tripoint_abs_ms &loc )

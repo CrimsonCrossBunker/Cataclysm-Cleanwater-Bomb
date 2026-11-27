@@ -37,7 +37,6 @@ extern "C" {
 
 #include "cata_scope_helpers.h"
 #include "catacharset.h"
-#include "core/ui_prompt_hook.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "mission_dialogue.h"
@@ -209,7 +208,7 @@ void detail::install_runtime_dialogue_presentation_api(
         const std::string music = options.get_or( "music", std::string() );
         const std::string asset = music.empty() ? std::string() :
                                   presentation_asset_path( *owner, music );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
+        if( is_presentation_headless() ) {
             ( void )allow_quit;
             ( void )asset;
             return false;
@@ -256,47 +255,29 @@ void detail::install_runtime_dialogue_presentation_api(
     presentation.set_function( "notice", [require_presentation]( const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "notice" );
-        if( !ccb::core::try_headless_notify_popup( "lua_platform_runtime_dialogue::notice", message ) ) {
-            presentation_notice_ui( message );
-        }
+        presentation_notice_ui( message );
     } );
     presentation.set_function( "notice_any_key", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "any-key notice" );
-        if( ccb::core::try_headless_notify_popup(
-                "lua_platform_runtime_dialogue::notice_any_key", message ) ) {
-            return UNKNOWN_UNICODE;
-        }
         return presentation_notice_any_key_ui( message );
     } );
     presentation.set_function( "notice_top", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "top notice" );
-        if( ccb::core::try_headless_notify_popup(
-                "lua_platform_runtime_dialogue::notice_top", message ) ) {
-            return UNKNOWN_UNICODE;
-        }
         return presentation_notice_top_ui( message );
     } );
     presentation.set_function( "notice_large", [require_presentation](
     const std::string & message ) {
         require_presentation();
         require_presentation_text( message, "large notice" );
-        if( ccb::core::try_headless_notify_popup(
-                "lua_platform_runtime_dialogue::notice_large", message ) ) {
-            return UNKNOWN_UNICODE;
-        }
         return presentation_notice_large_ui( message );
     } );
     presentation.set_function( "confirm", [require_presentation]( const std::string & question ) {
         require_presentation();
         require_presentation_text( question, "confirmation question" );
-        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "lua_platform_runtime_dialogue::confirm", question ) ) {
-            return *ans;
-        }
         return presentation_confirm_ui( question );
     } );
     presentation.set_function( "choose", [require_presentation](
@@ -306,27 +287,6 @@ void detail::install_runtime_dialogue_presentation_api(
         const std::vector<presentation_choice_ui_entry> choices =
             presentation_choices_from_lua( entries );
         sol::state_view lua_state( state );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( choices.size() );
-            for( std::size_t index = 0; index < choices.size(); ++index ) {
-                options.push_back( {
-                    static_cast<int>( index ),
-                    choices[index].id,
-                    choices[index].label,
-                    choices[index].enabled
-                } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "lua_platform_runtime_dialogue::choose", prompt, options, true ) ) {
-                if( *chosen >= 0 && static_cast<std::size_t>( *chosen ) < choices.size() &&
-                    choices[static_cast<std::size_t>( *chosen )].enabled ) {
-                    return sol::make_object( lua_state,
-                                             choices[static_cast<std::size_t>( *chosen )].id );
-                }
-            }
-            return sol::make_object( lua_state, sol::lua_nil );
-        }
         const int selected = presentation_choose_ui( prompt, choices );
         if( selected < 0 || static_cast<std::size_t>( selected ) >= choices.size() ) {
             return sol::make_object( lua_state, sol::lua_nil );
@@ -356,13 +316,6 @@ void detail::install_runtime_dialogue_presentation_api(
             throw std::invalid_argument( "presentation input options exceed native limits" );
         }
         sol::state_view lua_state( state );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
-                    "lua_platform_runtime_dialogue::input_text", prompt, initial ) ) {
-                return sol::make_object( lua_state, *res );
-            }
-            return sol::make_object( lua_state, sol::lua_nil );
-        }
         const std::optional<std::string> entered = presentation_input_text_ui(
                 prompt, initial, description,
                 static_cast<int>( width ), static_cast<int>( maximum ), only_digits );

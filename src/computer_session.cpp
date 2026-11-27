@@ -18,10 +18,10 @@
 #include "color.h"
 #include "computer.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
+#include "domains/computer/computer_fsm.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -31,11 +31,10 @@
 #include "flood_fill.h"
 #include "game.h"
 #include "game_inventory.h"
-#include "input.h"
-#include "input_context.h"
 #include "input_enums.h"
 #include "item.h"
 #include "item_location.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "line.h"
 #include "localized_comparator.h"
 #include "map.h"
@@ -51,7 +50,6 @@
 #include "options.h"
 #include "output.h"
 #include "overmap.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pocket_type.h"
 #include "point.h"
@@ -65,7 +63,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "ui_manager.h"
 #include "units.h"
 
@@ -170,129 +167,145 @@ void computer_session::use()
     avatar &player_character = get_avatar();
     // Login
     print_line( _( "Logging into %s…" ), comp.name );
-    if( comp.security > 0 ) {
-        if( calendar::turn < comp.next_attempt ) {
-            print_error( _( "Access is temporary blocked for security purposes." ) );
-            query_any( _( "Please contact the system administrator." ) );
-            reset_terminal();
-            return;
+
+    auto build_context = [&]() {
+        ccb::domains::computer::computer_menu_context ctx;
+        ctx.computer_name = comp.name;
+        ctx.access_denied_msg = comp.access_denied;
+        ctx.security = comp.security;
+        ctx.attempt_blocked = calendar::turn < comp.next_attempt;
+        ctx.has_failures = !comp.failures.empty();
+        ctx.alerts = comp.alerts;
+        ctx.options.reserve( comp.options.size() );
+        ctx.option_securities.reserve( comp.options.size() );
+        for( size_t i = 0; i < comp.options.size(); i++ ) {
+            const bool activatable = can_activate( comp.options[i].action );
+            std::string action_name = comp.options[i].name;
+            if( !activatable ) {
+                action_name = string_format( _( "%s (UNAVAILABLE)" ), action_name );
+            }
+            ctx.options.push_back( { static_cast<int>( i ), activatable, action_name } );
+            ctx.option_securities.push_back( comp.options[i].security );
         }
-        print_error( "%s", comp.access_denied );
-        switch( query_ynq( _( "Bypass security?" ) ) ) {
-            case ynq::quit:
-                reset_terminal();
-                return;
+        return ctx;
+    };
 
-            case ynq::no:
-                query_any( _( "Shutting down… press any key." ) );
-                reset_terminal();
-                return;
+    ccb::domains::computer::computer_menu_state fsm_state;
+    ccb::domains::computer::computer_reply_choice reply =
+        ccb::domains::computer::computer_reply_choice::none;
+    int reply_index = -1;
 
-            case ynq::yes:
-                if( !hack_attempt( player_character ) ) {
-                    if( comp.failures.empty() ) {
-                        query_any( _( "Maximum login attempts exceeded.  Press any key…" ) );
-                        reset_terminal();
-                        return;
-                    }
-                    activate_random_failure();
-                    reset_terminal();
-                    return;
-                } else { // Successful hack attempt
-                    comp.security = 0;
+    while( true ) {
+        const ccb::domains::computer::computer_menu_context ctx = build_context();
+        const ccb::domains::computer::computer_menu_step step =
+            ccb::domains::computer::step_computer_menu( fsm_state, ctx, reply, reply_index );
+        reply = ccb::domains::computer::computer_reply_choice::none;
+        reply_index = -1;
+
+        if( step.reset_terminal ) {
+            reset_terminal();
+        }
+        switch( step.kind ) {
+            case ccb::domains::computer::computer_step_kind::prompt_any:
+                if( step.source_id == "computer_session::login_blocked" ) {
+                    print_error( _( "Access is temporary blocked for security purposes." ) );
+                    query_any( _( "Please contact the system administrator." ) );
+                } else if( step.source_id == "computer_session::shutting_down" ) {
+                    query_any( _( "Shutting down… press any key." ) );
+                } else if( step.source_id == "computer_session::max_attempts" ) {
+                    query_any( _( "Maximum login attempts exceeded.  Press any key…" ) );
+                } else if( step.source_id == "computer_session::login_success" ) {
                     query_any( _( "Login successful.  Press any key…" ) );
                     reset_terminal();
                 }
-        }
-    } else { // No security
-        query_any( _( "Login successful.  Press any key…" ) );
-        reset_terminal();
-    }
-
-    // Main computer loop
-    int sel = 0;
-    int headless_iters = 0;
-    while( true ) {
-        size_t options_size = comp.options.size();
-        int menu_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            if( headless_iters++ >= 64 ) {
                 break;
-            }
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( options_size );
-            for( size_t i = 0; i < options_size; i++ ) {
-                const bool activatable = can_activate( comp.options[i].action );
-                std::string action_name = comp.options[i].name;
-                if( !activatable ) {
-                    action_name = string_format( _( "%s (UNAVAILABLE)" ), action_name );
+
+            case ccb::domains::computer::computer_step_kind::prompt_ynq:
+                if( step.source_id == "computer_session::bypass_security" ) {
+                    print_error( "%s", comp.access_denied );
+                    switch( prompt_ynq( _( "Bypass security?" ) ) ) {
+                        case ynq::quit:
+                            reply = ccb::domains::computer::computer_reply_choice::quit;
+                            break;
+                        case ynq::no:
+                            reply = ccb::domains::computer::computer_reply_choice::no;
+                            break;
+                        case ynq::yes:
+                            reply = ccb::domains::computer::computer_reply_choice::yes;
+                            break;
+                    }
+                } else if( step.source_id == "computer_session::hack_option" ) {
+                    print_error( _( "Password required." ) );
+                    reply = query_bool( _( "Hack into system?" ) )
+                            ? ccb::domains::computer::computer_reply_choice::yes
+                            : ccb::domains::computer::computer_reply_choice::no;
                 }
-                options.push_back( {
-                    static_cast<int>( i ),
-                    std::to_string( i ),
-                    action_name,
-                    activatable
-                } );
-            }
-            const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                                  "computer_session::use",
-                                                  string_format( _( "%s - Root Menu" ), comp.name ),
-                                                  options,
-                                                  true );
-            if( !chosen.has_value() || *chosen < 0 ||
-                static_cast<size_t>( *chosen ) >= options.size() ||
-                !options[static_cast<size_t>( *chosen )].enabled ) {
                 break;
-            }
-            menu_ret = *chosen;
-        } else {
-            uilist computer_menu;
-            computer_menu.text = string_format( _( "%s - Root Menu" ), comp.name );
-            computer_menu.selected = sel;
-            computer_menu.fselected = sel;
 
-            for( size_t i = 0; i < options_size; i++ ) {
-                bool activatable = can_activate( comp.options[i].action );
-                std::string action_name = comp.options[i].name;
-                if( !activatable ) {
-                    action_name = string_format( _( "%s (UNAVAILABLE)" ), action_name );
-                }
-                computer_menu.addentry( i, activatable, MENU_AUTOASSIGN, action_name );
-            }
-
-            ui_manager::redraw();
-            computer_menu.query();
-            menu_ret = computer_menu.ret;
-        }
-        if( menu_ret < 0 || static_cast<size_t>( menu_ret ) >= comp.options.size() ) {
-            break;
-        }
-
-        sel = menu_ret;
-        computer_option current = comp.options[sel];
-        reset_terminal();
-        // Once you trip the security, you have to roll every time you want to do something
-        if( current.security + comp.alerts > 0 ) {
-            print_error( _( "Password required." ) );
-            if( query_bool( _( "Hack into system?" ) ) ) {
-                if( !hack_attempt( player_character, current.security ) ) {
-                    activate_random_failure();
-                    reset_terminal();
-                    return;
+            case ccb::domains::computer::computer_step_kind::attempt_hack_main:
+                if( hack_attempt( player_character ) ) {
+                    comp.security = 0;
+                    reply = ccb::domains::computer::computer_reply_choice::hack_ok;
                 } else {
-                    // Successfully hacked function
-                    comp.options[sel].security = 0;
-                    activate_function( current.action );
+                    reply = ccb::domains::computer::computer_reply_choice::hack_fail;
                 }
-            }
-        } else { // No need to hack, just activate
-            activate_function( current.action );
-        }
-        reset_terminal();
-        // Done processing a selected option.
-    }
+                break;
 
-    reset_terminal(); // This should have been done by now, but just in case.
+            case ccb::domains::computer::computer_step_kind::attempt_hack_option:
+                if( hack_attempt( player_character, step.option_security ) ) {
+                    if( step.option_index >= 0 &&
+                        static_cast<size_t>( step.option_index ) < comp.options.size() ) {
+                        comp.options[step.option_index].security = 0;
+                    }
+                    reply = ccb::domains::computer::computer_reply_choice::hack_ok;
+                } else {
+                    reply = ccb::domains::computer::computer_reply_choice::hack_fail;
+                }
+                break;
+
+            case ccb::domains::computer::computer_step_kind::choose_menu: {
+                if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+                    ++fsm_state.headless_iters;
+                }
+                std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+                menu_opts.reserve( step.menu_options.size() );
+                for( const auto &opt : step.menu_options ) {
+                    menu_opts.emplace_back( opt.index, std::to_string( opt.index ),
+                                            opt.label, opt.activatable );
+                }
+                ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                cfg.text = string_format( _( "%s - Root Menu" ), comp.name );
+                cfg.initial_selected = fsm_state.selected;
+                const int menu_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                         "computer_session::use", cfg, menu_opts );
+                if( menu_ret < 0 || static_cast<size_t>( menu_ret ) >= comp.options.size() ) {
+                    reply = ccb::domains::computer::computer_reply_choice::cancel;
+                } else {
+                    reply = ccb::domains::computer::computer_reply_choice::select_index;
+                    reply_index = menu_ret;
+                }
+                break;
+            }
+
+            case ccb::domains::computer::computer_step_kind::execute_action:
+                if( step.option_index >= 0 &&
+                    static_cast<size_t>( step.option_index ) < comp.options.size() ) {
+                    const computer_action act = comp.options[step.option_index].action;
+                    activate_function( act );
+                }
+                reset_terminal();
+                break;
+
+            case ccb::domains::computer::computer_step_kind::trigger_failure:
+                activate_random_failure();
+                reset_terminal();
+                return;
+
+            case ccb::domains::computer::computer_step_kind::exit_done:
+                reset_terminal();
+                return;
+        }
+    }
 }
 
 bool computer_session::hack_attempt( Character &you, int Security ) const
@@ -762,9 +775,8 @@ void computer_session::action_miss_disarm()
 {
     // TODO: stop the nuke from creating radioactive clouds.
     const std::string prompt_msg = _( "Disarm missile." );
-    const std::optional<bool> headless_ans = ccb::core::try_headless_confirm_yn(
-            "computer_session::action_miss_disarm", prompt_msg );
-    if( headless_ans ? *headless_ans : query_yn( "%s", prompt_msg ) ) {
+    if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "computer_session::action_miss_disarm", prompt_msg ) ) {
         get_event_bus().send<event_type::disarms_nuke>();
         add_msg( m_info, _( "Nuclear missile disarmed!" ) );
         //disable missile.
@@ -781,17 +793,17 @@ void computer_session::action_miss_launch()
     map &here = get_map();
 
     // Target Acquisition.
-    const tripoint_abs_omt target( ui::omap::choose_point(
-                                       _( "Choose a target for the nuclear missile." ), 0 ) );
-    if( target.is_invalid() ) {
+    const std::optional<tripoint_abs_omt> target_opt =
+        ccb::legacy_frontends::menus::prompt_gameplay_omt_point(
+            _( "Choose a target for the nuclear missile." ), 0 );
+    if( !target_opt ) {
         add_msg( m_info, _( "Target acquisition canceled." ) );
         return;
     }
 
     const std::string confirm_msg = _( "Confirm nuclear missile launch." );
-    const std::optional<bool> headless_ans = ccb::core::try_headless_confirm_yn(
-            "computer_session::action_miss_launch", confirm_msg );
-    if( headless_ans ? *headless_ans : query_yn( "%s", confirm_msg ) ) {
+    if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "computer_session::action_miss_launch", confirm_msg ) ) {
         add_msg( m_info, _( "Nuclear missile launched!" ) );
         //Remove the option to fire another missile.
         comp.options.clear();
@@ -826,8 +838,8 @@ void computer_session::action_miss_launch()
         tmpmap.save();
     }
 
-    overmap_buffer.place_special( *overmap_special_Crater, target, om_direction::type::north, false,
-                                  true );
+    overmap_buffer.place_special( *overmap_special_Crater, *target_opt, om_direction::type::north,
+                                  false, true );
 
     activate_failure( COMPFAIL_SHUTDOWN );
 }
@@ -877,32 +889,17 @@ void computer_session::action_list_mutations()
     }
     const std::string ss_title = _( "Choose mutation category" );
     std::sort( mutation_categories_list.begin(), mutation_categories_list.end(), localized_compare );
-    int ss_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( mutation_categories_list.size() );
-        int menu_ind = 0;
-        for( const std::pair<std::string, mutation_category_id> &mut_cat : mutation_categories_list ) {
-            options.push_back( { menu_ind, std::to_string( menu_ind ), mut_cat.first, true } );
-            ++menu_ind;
-        }
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              "computer_session::action_list_mutations_cat", ss_title, options, true );
-        if( chosen.has_value() && *chosen >= 0 &&
-            static_cast<size_t>( *chosen ) < mutation_categories_list.size() ) {
-            ss_ret = *chosen;
-        }
-    } else {
-        uilist ssmenu;
-        ssmenu.text = ss_title;
-        int menu_ind = 0;
-        for( const std::pair<std::string, mutation_category_id> &mut_cat : mutation_categories_list ) {
-            ssmenu.addentry( menu_ind, true, MENU_AUTOASSIGN, mut_cat.first );
-            ++menu_ind;
-        }
-        ssmenu.query();
-        ss_ret = ssmenu.ret;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> ss_options;
+    ss_options.reserve( mutation_categories_list.size() );
+    int menu_ind = 0;
+    for( const std::pair<std::string, mutation_category_id> &mut_cat : mutation_categories_list ) {
+        ss_options.emplace_back( menu_ind, std::to_string( menu_ind ), mut_cat.first, true );
+        ++menu_ind;
     }
+    ccb::legacy_frontends::menus::gameplay_menu_config ss_cfg;
+    ss_cfg.text = ss_title;
+    const int ss_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                           "computer_session::action_list_mutations_cat", ss_cfg, ss_options );
 
     if( ss_ret >= 0 && ss_ret < static_cast< int >( mutation_categories_list.size() ) ) {
         const mutation_category_trait &category = mutation_category_trait::get_category(
@@ -930,44 +927,27 @@ void computer_session::action_list_mutations()
             }
         };
 
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( category_mutations.size() );
-            for( size_t i = 0; i < category_mutations.size(); ++i ) {
-                options.push_back( {
-                    static_cast<int>( i ),
-                    std::to_string( i ),
-                    category_mutations[i].obj().name(),
-                    true
-                } );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> item_options;
+        item_options.reserve( category_mutations.size() );
+        for( size_t i = 0; i < category_mutations.size(); ++i ) {
+            const std::string name = category_mutations[i].obj().name();
+            item_options.emplace_back(
+                static_cast<int>( i ), std::to_string( i ), name, true, -2 );
+        }
+        const bool is_headless = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
+        int iters = 0;
+        while( !is_headless || iters++ < 32 ) {
+            ccb::legacy_frontends::menus::gameplay_menu_config item_cfg;
+            if( is_headless ) {
+                item_cfg.text = category.id.str();
             }
-            int headless_iters = 0;
-            while( headless_iters++ < 32 ) {
-                const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                                      "computer_session::action_list_mutations_item",
-                                                      category.id.str(),
-                                                      options,
-                                                      true );
-                if( !chosen.has_value() || *chosen < 0 ||
-                    static_cast<size_t>( *chosen ) >= category_mutations.size() ) {
-                    break;
-                }
-                display_mutation_info( *chosen );
+            const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                   "computer_session::action_list_mutations_item",
+                                   item_cfg, item_options );
+            if( chosen < 0 || static_cast<size_t>( chosen ) >= category_mutations.size() ) {
+                break;
             }
-        } else {
-            uilist wmenu;
-
-            for( const trait_id &traits_iter : category_mutations ) {
-                wmenu.addentry( -1, true, -2, traits_iter.obj().name() );
-            }
-
-            do {
-                wmenu.query();
-
-                if( wmenu.ret >= 0 && wmenu.ret < static_cast< int >( category_mutations.size() ) ) {
-                    display_mutation_info( wmenu.ret );
-                }
-            } while( wmenu.ret >= 0 );
+            display_mutation_info( chosen );
         }
     }
 }
@@ -1534,9 +1514,8 @@ void computer_session::action_extract_rad_source()
 {
     Character &player_character = get_player_character();
     const std::string prompt_msg = _( "Operation irreversible.  Extract radioactive material?" );
-    const std::optional<bool> headless_ans = ccb::core::try_headless_confirm_yn(
-            "computer_session::action_extract_rad_source", prompt_msg );
-    if( headless_ans ? *headless_ans : query_yn( "%s", prompt_msg ) ) {
+    if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+            "computer_session::action_extract_rad_source", prompt_msg ) ) {
         player_character.mod_moves( -to_moves<int>( 3_seconds ) );
         tripoint_bub_ms platform;
         bool p_exists = false;
@@ -1812,7 +1791,7 @@ void computer_session::action_emerg_ref_center()
 template<typename ...Args>
 bool computer_session::query_bool( const std::string &text, Args &&... args )
 {
-    return query_ynq( text, std::forward<Args>( args )... ) == ynq::yes;
+    return prompt_ynq( text, std::forward<Args>( args )... ) == ynq::yes;
 }
 
 template<typename ...Args>
@@ -1820,82 +1799,39 @@ bool computer_session::query_any( const std::string &text, Args &&... args )
 {
     const std::string msg = string_format( text, std::forward<Args>( args )... );
     print_indented_line( 0, width, "%s", msg );
-    if( ccb::core::try_headless_notify_popup( "computer_session::query_any", msg ) ) {
-        return true;
-    }
-    return query_any();
+    return ccb::legacy_frontends::menus::wait_terminal_any_key(
+               "computer_session::query_any", msg, [this]() {
+                   ui_manager::redraw();
+               } );
 }
 
 bool computer_session::query_any()
 {
-    if( ccb::core::try_headless_notify_popup( "computer_session::query_any", "" ) ) {
-        return true;
-    }
-    ui_manager::redraw();
-    inp_mngr.wait_for_any_key();
-    return true;
+    return ccb::legacy_frontends::menus::wait_terminal_any_key(
+               "computer_session::query_any", "", [this]() {
+                   ui_manager::redraw();
+               } );
 }
 
 template<typename ...Args>
-computer_session::ynq computer_session::query_ynq( const std::string &text, Args &&... args )
+computer_session::ynq computer_session::prompt_ynq( const std::string &text, Args &&... args )
 {
     const std::string formatted_text = string_format( text, std::forward<Args>( args )... );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        ccb::core::ui_prompt_call call;
-        call.kind = ccb::core::ui_prompt_kind::confirm_ynq;
-        call.source = "computer_session::query_ynq";
-        call.message = formatted_text;
-        call.allow_cancel = true;
-        call.options = {
-            { 0, "YES", _( "Yes" ), true },
-            { 1, "NO", _( "No" ), true },
-            { 2, "QUIT", _( "Quit" ), true }
-        };
-        const ccb::core::ui_prompt_decision dec = ccb::core::dispatch_ui_prompt( call );
-        if( dec.handled ) {
-            if( dec.cancelled || dec.selected_id == "QUIT" || dec.selected_retval == 2 ) {
-                return ynq::quit;
-            }
-            if( dec.selected_id == "NO" || dec.selected_retval == 1 ) {
-                return ynq::no;
-            }
-            if( dec.accepted || dec.selected_id == "YES" || dec.selected_retval == 0 ) {
-                return ynq::yes;
-            }
-            return ynq::quit;
-        }
+    const int res = ccb::legacy_frontends::menus::prompt_terminal_ynq(
+                        "computer_session::prompt_ynq", formatted_text,
+                        [this]( const std::string &line ) {
+                            print_indented_line( 0, width, "%s", line );
+                        },
+                        [this]() {
+                            ui_manager::redraw();
+                        } );
+    if( res == 0 ) {
+        return ynq::yes;
     }
-    const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
-    const auto &allow_key = force_uc ? input_context::disallow_lower_case_or_non_modified_letters
-                            : input_context::allow_all_keys;
-    input_context ctxt( "YESNOQUIT", keyboard_mode::keycode );
-    ctxt.register_action( "YES" );
-    ctxt.register_action( "NO" );
-    ctxt.register_action( "QUIT" );
-    ctxt.register_action( "HELP_KEYBINDINGS" );
-    print_indented_line( 0, width, force_uc && !is_keycode_mode_supported()
-                         //~ 1st: query string, 2nd-4th: keybinding descriptions
-                         ? pgettext( "query_ynq", "%s %s, %s, %s (Case sensitive)" )
-                         //~ 1st: query string, 2nd-4th: keybinding descriptions
-                         : pgettext( "query_ynq", "%s %s, %s, %s" ),
-                         formatted_text,
-                         ctxt.describe_key_and_name( "YES", allow_key ),
-                         ctxt.describe_key_and_name( "NO", allow_key ),
-                         ctxt.describe_key_and_name( "QUIT", allow_key ) );
-
-    do {
-        ui_manager::redraw();
-        const std::string action = ctxt.handle_input();
-        if( allow_key( ctxt.get_raw_input() ) ) {
-            if( action == "YES" ) {
-                return ynq::yes;
-            } else if( action == "NO" ) {
-                return ynq::no;
-            } else if( action == "QUIT" ) {
-                return ynq::quit;
-            }
-        }
-    } while( true );
+    if( res == 1 ) {
+        return ynq::no;
+    }
+    return ynq::quit;
 }
 
 void computer_session::refresh()

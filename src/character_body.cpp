@@ -25,6 +25,7 @@
 #include "flag.h"
 #include "game.h"
 #include "game_constants.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "math_parser_diag_value.h"
@@ -40,7 +41,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "veh_type.h"
 #include "vehicle.h"
@@ -1197,11 +1197,12 @@ bodypart_id Character::body_window( const std::string &menu_header,
         max_bp_name_len = std::max( max_bp_name_len, utf8_width( e.name ) );
     }
 
-    uilist bmenu;
-    bmenu.desc_enabled = true;
-    bmenu.text = menu_header;
-
-    bmenu.hilight_disabled = true;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.desc_enabled = true;
+    cfg.text = menu_header;
+    cfg.hilight_disabled = true;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    menu_opts.reserve( parts.size() );
     bool is_valid_choice = false;
     int default_selection_idx = 0;
     int default_selection_treatment_rank = 0;
@@ -1394,22 +1395,25 @@ bodypart_id Character::body_window( const std::string &menu_header,
                 default_selection_idx = i;
             }
         }
-        bmenu.addentry_desc( i, e.allowed, MENU_AUTOASSIGN, msg, desc );
+        menu_opts.push_back( { static_cast<int>( i ), bp.id().str(), msg, e.allowed, -1, desc } );
     }
 
     if( !is_valid_choice ) { // no body part can be chosen for this item/effect
-        bmenu.init();
-        bmenu.desc_enabled = false;
-        bmenu.text = _( "No limb would benefit from it." );
-        bmenu.addentry( parts.size(), true, 'q', "%s", _( "Cancel" ) );
+        menu_opts.clear();
+        cfg.desc_enabled = false;
+        cfg.text = _( "No limb would benefit from it." );
+        menu_opts.push_back( {
+            static_cast<int>( parts.size() ), "cancel", _( "Cancel" ), true, 'q'
+        } );
     } else {
-        bmenu.set_selected( default_selection_idx );
+        cfg.initial_selected = default_selection_idx;
     }
 
-    bmenu.query();
-    if( bmenu.ret >= 0 && static_cast<size_t>( bmenu.ret ) < parts.size() &&
-        parts[bmenu.ret].allowed ) {
-        return parts[bmenu.ret].bp;
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "character_body::body_window", cfg, menu_opts );
+    if( ret >= 0 && static_cast<size_t>( ret ) < parts.size() &&
+        parts[ret].allowed ) {
+        return parts[ret].bp;
     } else {
         return bodypart_str_id::NULL_ID();
     }

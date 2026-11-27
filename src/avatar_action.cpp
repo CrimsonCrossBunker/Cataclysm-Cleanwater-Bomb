@@ -32,7 +32,6 @@
 #include "cata_scope_helpers.h"
 #include "character_action_guard.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
@@ -54,6 +53,7 @@
 #include "item_location.h"
 #include "item_pocket.h"
 #include "itype.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/movement_prompts.h"
 #include "line.h"
 #include "lua_platform_runtime.h"
@@ -92,7 +92,6 @@
 #include "translations.h"
 #include "type_id.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "veh_type.h"
 #include "vehicle.h"
@@ -146,10 +145,7 @@ namespace
 
 bool confirm_yn_or_headless( const char *source, const std::string &msg )
 {
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-        return *ans;
-    }
-    return query_yn( "%s", msg );
+    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
 }
 
 } // namespace
@@ -501,68 +497,37 @@ void avatar_action::active_technique( avatar &you, map &m )
         return;
     }
 
-    int selected_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( available.size() );
-        for( size_t i = 0; i < available.size(); ++i ) {
-            const matec_id technique = available[i];
-            const ret_val<void> status = you.active_technique_availability( technique );
-            bool enabled = status.success() && ( technique != tec_mounted_charge ||
-                                                 ( !cata_mp::is_client_mode() && mounted_charge_available( you ) ) );
-            const std::string state = status.success() ? _( "Ready" ) : status.str();
-            if( !available[i]->grapple_action.empty() ) {
-                enabled = enabled && available[i]->activation_allowed( you, "start" );
-            }
-            options.push_back( {
-                static_cast<int>( i ),
-                technique.str(),
-                technique->name.translated() + "  [" + state + "]",
-                enabled
-            } );
-        }
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              "avatar_action::use_active_technique",
-                                              _( "Use which active technique?" ),
-                                              options,
-                                              true );
-        if( !chosen.has_value() || *chosen < 0 ||
-            static_cast<size_t>( *chosen ) >= options.size() ||
-            !options[static_cast<size_t>( *chosen )].enabled ) {
-            return;
-        }
-        selected_ret = *chosen;
-    } else {
-        uilist menu;
-        menu.title = _( "Use which active technique?" );
-        menu.input_category = "ACTIVE_TECHNIQUE_MENU";
-        menu.desc_enabled = true;
-        menu.hilight_disabled = true;
-        for( size_t i = 0; i < available.size(); ++i ) {
-            const matec_id technique = available[i];
-            const ret_val<void> status = you.active_technique_availability( technique );
-            const bool enabled = status.success() && ( technique != tec_mounted_charge ||
-                ( !cata_mp::is_client_mode() && mounted_charge_available( you ) ) );
-            const std::string state = status.success() ? _( "Ready" ) : status.str();
-            const std::string description = technique->get_description() + "\n" + state;
-            menu.addentry_desc( i, enabled, MENU_AUTOASSIGN,
-                                technique->name.translated() + "  [" + state + "]", description );
-        }
-        for( size_t i = 0; i < available.size(); ++i ) {
-            if( available[i]->grapple_action.empty() ) {
-                continue;
-            }
-            uilist_entry &entry = menu.entries[i];
-            entry.enabled = entry.enabled && available[i]->activation_allowed( you, "start" );
-            if( you.has_effect( available[i]->grapple_cooldown_effect() ) ) {
-                const effect &cooldown = you.get_effect( available[i]->grapple_cooldown_effect() );
-                entry.desc += string_format( _( "\nRecovering: %s remaining.\n" ),
-                                             to_string( cooldown.get_duration() ) );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+    options.reserve( available.size() );
+    for( size_t i = 0; i < available.size(); ++i ) {
+        const matec_id technique = available[i];
+        const ret_val<void> status = you.active_technique_availability( technique );
+        bool enabled = status.success() && ( technique != tec_mounted_charge ||
+                                             ( !cata_mp::is_client_mode() && mounted_charge_available( you ) ) );
+        const std::string state = status.success() ? _( "Ready" ) : status.str();
+        std::string description = technique->get_description() + "\n" + state;
+        if( !technique->grapple_action.empty() ) {
+            enabled = enabled && technique->activation_allowed( you, "start" );
+            if( you.has_effect( technique->grapple_cooldown_effect() ) ) {
+                const effect &cooldown = you.get_effect( technique->grapple_cooldown_effect() );
+                description += string_format( _( "\nRecovering: %s remaining.\n" ),
+                                              to_string( cooldown.get_duration() ) );
             }
         }
-        menu.query( true, 50, true );
-        selected_ret = menu.ret;
+        options.emplace_back(
+            static_cast<int>( i ),
+            technique.str(),
+            technique->name.translated() + "  [" + state + "]",
+            enabled,
+            -1,
+            description );
     }
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = _( "Use which active technique?" );
+    cfg.desc_enabled = true;
+    cfg.hilight_disabled = true;
+    const int selected_ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                 "avatar_action::use_active_technique", cfg, options );
     if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= available.size() ) {
         return;
     }
@@ -1077,28 +1042,18 @@ void avatar_action::use_item( avatar &you, item_location &loc, std::string const
     if( loc->is_gun() && !loc->is_gunmod() && method.empty() ) {
         bool manage = true;
         if( loc->type->has_use() || loc->has_relic_activation() ) {
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                const std::vector<ccb::core::ui_prompt_option> options = {
-                    { 0, "manage", _( "Manage gun modifications" ), true },
-                    { 1, "activate", _( "Activate item" ), true }
-                };
-                const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                                      "avatar_action::use_item_gun", loc->tname(), options, true );
-                if( !chosen.has_value() || ( *chosen != 0 && *chosen != 1 ) ) {
-                    return;
-                }
-                manage = *chosen == 0;
-            } else {
-                uilist actions;
-                actions.text = loc->tname();
-                actions.addentry( 0, true, 'm', _( "Manage gun modifications" ) );
-                actions.addentry( 1, true, 'a', _( "Activate item" ) );
-                actions.query();
-                if( actions.ret < 0 ) {
-                    return;
-                }
-                manage = actions.ret == 0;
+            const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
+                { 0, "manage", _( "Manage gun modifications" ), true, 'm' },
+                { 1, "activate", _( "Activate item" ), true, 'a' }
+            };
+            ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+            cfg.text = loc->tname();
+            const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                                   "avatar_action::use_item_gun", cfg, options );
+            if( chosen < 0 || ( chosen != 0 && chosen != 1 ) ) {
+                return;
             }
+            manage = chosen == 0;
         }
         if( manage ) {
             if( avatar_action::check_stealing( get_player_character(), *loc.get_item() ) ) {

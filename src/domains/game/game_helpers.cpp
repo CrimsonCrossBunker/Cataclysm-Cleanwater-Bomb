@@ -20,7 +20,6 @@
 #include "clzones.h"
 #include "computer.h"
 #include "condition.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "debug_capture.h"
@@ -44,6 +43,8 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
 #include "map_selector.h"
@@ -61,7 +62,6 @@
 #include "path_info.h"
 #include "pathfinding.h"
 #include "player_activity.h"
-#include "popup.h"
 #include "rng.h"
 #include "scenario.h"
 #include "scent_map.h"
@@ -95,39 +95,18 @@ namespace ccb::internal::game_split
 
 bool notify_popup_or_headless( const char *source, const std::string &msg )
 {
-    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
-        return true;
-    }
-    popup( "%s", msg );
-    return false;
+    return ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
 }
 
 bool confirm_yn_or_headless( const char *source, const std::string &msg )
 {
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-        return *ans;
-    }
-    return query_yn( "%s", msg );
+    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
 }
 
 bool character_confirm_yn_or_headless( const Character &who, const char *source,
                                        const std::string &msg )
 {
-    if( who.is_avatar() ) {
-        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-            return *ans;
-        }
-    }
-    return who.query_yn( msg );
-}
-
-bool is_valid_headless_choice( const std::vector<ccb::core::ui_prompt_option> &options,
-                               const int chosen )
-{
-    return std::any_of( options.begin(), options.end(),
-    [chosen]( const ccb::core::ui_prompt_option & opt ) {
-        return opt.enabled && opt.retval == chosen;
-    } );
+    return ccb::legacy_frontends::menus::confirm_actor_yn_or_decline( who, source, msg );
 }
 
 } // namespace ccb::internal::game_split

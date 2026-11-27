@@ -32,6 +32,7 @@
 #include "json.h"
 #include "localized_comparator.h"
 #include "lua_platform_content.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "lua_platform_loader.h"
 #include "magic_enchantment.h"
 #include "memory_fast.h"
@@ -39,7 +40,6 @@
 #include "string_formatter.h"
 #include "trait_group.h"
 #include "translations.h"
-#include "uilist.h"
 #include "weighted_list.h"
 
 static const json_character_flag json_flag_ATTUNEMENT( "ATTUNEMENT" );
@@ -948,21 +948,29 @@ const mutation_variant *mutation_branch::pick_variant_menu() const
     if( variants.empty() ) {
         return nullptr;
     }
-    uilist menu;
-    menu.allow_cancel = false;
-    menu.desc_enabled = true;
-    menu.text = string_format( _( "Pick variant for: %s" ), name() );
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.allow_cancel = false;
+    cfg.desc_enabled = true;
+    cfg.text = string_format( _( "Pick variant for: %s" ), name() );
     std::vector<const mutation_variant *> options;
     options.reserve( variants.size() );
     for( const std::pair<const std::string, mutation_variant> &var : variants ) {
         options.emplace_back( &var.second );
     }
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    menu_opts.reserve( options.size() );
     for( size_t i = 0; i < options.size(); ++i ) {
-        menu.addentry_desc( i, true, MENU_AUTOASSIGN, name( options[i]->id ), desc( options[i]->id ) );
+        menu_opts.push_back( { static_cast<int>( i ), options[i]->id,
+                               name( options[i]->id ), true, -1,
+                               desc( options[i]->id ) } );
     }
-    menu.query();
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "mutation_branch::pick_variant_menu", cfg, menu_opts );
+    if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
+        return options.front();
+    }
 
-    return options[menu.ret];
+    return options[ret];
 }
 
 const std::vector<mutation_branch> &mutation_branch::get_all()

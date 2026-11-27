@@ -11,10 +11,10 @@
 #include "game.h"
 #include "item.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "uilist.h"
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "veh_type.h"
@@ -251,24 +251,27 @@ std::optional<vehicle_control_selection> query_vehicle_electronics( Character &w
     if( options.empty() ) {
         return std::nullopt;
     }
-    uilist menu;
-    menu.title = submenu == "doors" ? _( "Select door to toggle" ) :
-                 submenu == "reactors" ? _( "Toggle which?" ) : _( "Vehicle electronics" );
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = submenu == "doors" ? _( "Select door to toggle" ) :
+                submenu == "reactors" ? _( "Toggle which?" ) : _( "Vehicle electronics" );
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    menu_opts.reserve( options.size() );
     std::vector<tripoint_bub_ms> points;
+    points.reserve( options.size() );
     for( size_t i = 0; i < options.size(); ++i ) {
-        menu.addentry( i, options[i].enabled, MENU_AUTOASSIGN, options[i].label );
+        menu_opts.push_back( { static_cast<int>( i ), std::to_string( i ), options[i].label,
+                               options[i].enabled, -1 } );
         points.push_back( here.get_bub( options[i].position.value_or( who.pos_abs() ) ) );
     }
-    const restore_on_out_of_scope restore_view( get_avatar().view_offset );
-    pointmenu_cb preview( points );
-    if( submenu == "doors" ) {
-        menu.callback = &preview;
-    }
-    menu.query();
-    if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= options.size() ) {
+    const int ret = submenu == "doors"
+                    ? ccb::legacy_frontends::menus::choose_gameplay_point_menu(
+                        "vehicle_electronics::query_vehicle_electronics", cfg, menu_opts, points )
+                    : ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "vehicle_electronics::query_vehicle_electronics", cfg, menu_opts );
+    if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
         return std::nullopt;
     }
-    const auto &option = options[menu.ret];
+    const auto &option = options[ret];
     if( !option.submenu.empty() ) {
         return query_vehicle_electronics( who, here, target, position, remote_source, option.submenu );
     }

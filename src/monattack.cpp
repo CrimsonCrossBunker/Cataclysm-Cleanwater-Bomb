@@ -1,6 +1,6 @@
 #include "domains/creatures/mon_internal.h"
 
-#include "uilist.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -44,7 +44,9 @@ bool mattack::fungus_fortify( monster *z )
         add_msg( m_info, _( "The %s spreads its tendrils.  It seems as though it's expecting you…" ),
                  z->name() );
         if( rl_dist( z->pos_bub(), player_character.pos_bub() ) < 3 ) {
-            if( query_yn( _( "The tower extends and aims several tendrils from its depths.  Hold still?" ) ) ) {
+            if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+                    "mattack::fungus_fortify",
+                    _( "The tower extends and aims several tendrils from its depths.  Hold still?" ) ) ) {
                 add_msg( m_warning,
                          _( "The %s works several tendrils into your arms, legs, torso, and even neck…" ),
                          z->name() );
@@ -225,19 +227,20 @@ bool mattack::riotbot( monster *z )
         enum {ur_arrest, ur_resist, ur_trick};
 
         // Arrest!
-        uilist amenu;
-        amenu.allow_cancel = false;
-        amenu.text = _( "The robot orders you to present your hands and be cuffed." );
-
-        amenu.addentry( ur_arrest, true, 'a', _( "Allow yourself to be arrested." ) );
-        amenu.addentry( ur_resist, true, 'r', _( "Resist arrest!" ) );
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.allow_cancel = false;
+        cfg.text = _( "The robot orders you to present your hands and be cuffed." );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts = {
+            { ur_arrest, "arrest", _( "Allow yourself to be arrested." ), true, 'a' },
+            { ur_resist, "resist", _( "Resist arrest!" ), true, 'r' }
+        };
         ///\EFFECT_INT >10 allows and increases chance whether you can feign death to avoid riot bot arrest
         if( foe->get_int() > 12 || ( foe->get_int() > 10 && !one_in( foe->get_int() - 8 ) ) ) {
-            amenu.addentry( ur_trick, true, 't', _( "Feign death." ) );
+            menu_opts.push_back( { ur_trick, "trick", _( "Feign death." ), true, 't' } );
         }
 
-        amenu.query();
-        const int choice = amenu.ret;
+        const int choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "mattack::robot_arrest", cfg, menu_opts );
 
         if( choice == ur_arrest ) {
             z->anger = 0;

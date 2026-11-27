@@ -15,11 +15,11 @@
 #include "catacharset.h"
 #include "character.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
 #include "cursesdef.h"
 #include "display.h"
 #include "game.h"
 #include "get_version.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_log.h"
@@ -30,15 +30,12 @@
 #include "panels.h"
 #include "player_activity.h"
 #include "point.h"
-#include "popup.h"
 #include "sleep.h"
 #include "string_formatter.h"
-#include "string_input_popup.h"
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "worldfactory.h"
 #ifdef TILES
     #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -382,18 +379,11 @@ void mp_open_chat()
         return;
     }
     const std::string chat_prompt = _( "Co-op chat: " );
-    std::string text;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
-                "mp_gamestate::open_chat", chat_prompt ) ) {
-            text = *res;
-        }
-    } else {
-        text = string_input_popup()
-               .title( chat_prompt )
-               .width( 60 )
-               .query_string();
-    }
+    ccb::legacy_frontends::menus::mp_text_input_config chat_cfg;
+    chat_cfg.title = chat_prompt;
+    chat_cfg.width = 60;
+    std::string text = ccb::legacy_frontends::menus::prompt_mp_text(
+                           "mp_gamestate::open_chat", chat_cfg ).value_or( std::string() );
     // Trim surrounding whitespace; ignore empty/cancelled input.
     const size_t a = text.find_first_not_of( " \t" ); // NOLINT(cata-text-style)
     if( a == std::string::npos ) {
@@ -429,32 +419,21 @@ void mp_open_session_menu()
     const std::string title = _( "Co-op session" );
     const std::string entry_label = hosting ? _( "Close room and continue solo" ) :
                                     _( "Open this world to co-op" );
-    int chosen_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { change_mode, hosting ? "close_room" : "open_room", entry_label, true }
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "mp_gamestate::open_session_menu", title, options, true ) ) {
-            if( *chosen == change_mode ) {
-                chosen_ret = *chosen;
-            }
-        }
-    } else {
-        uilist menu;
-        menu.title = title;
-        menu.addentry( change_mode, true, hosting ? 's' : 'h', entry_label );
-        menu.query();
-        chosen_ret = menu.ret;
-    }
+    const std::vector<ccb::legacy_frontends::menus::mp_menu_option> options = {
+        { change_mode, hosting ? "close_room" : "open_room", entry_label, true, hosting ? 's' : 'h' }
+    };
+    ccb::legacy_frontends::menus::mp_menu_config cfg;
+    cfg.title = title;
+    cfg.allow_cancel = true;
+    const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+                               "mp_gamestate::open_session_menu", cfg, options );
     if( chosen_ret != change_mode ) {
         return;
     }
     if( hosting ) {
         const std::string close_msg = _( "Save the world, disconnect the guests and continue solo?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "mp_gamestate::close_host_session", close_msg );
-        const bool confirmed = ans ? *ans : query_yn( close_msg );
+        const bool confirmed = ccb::legacy_frontends::menus::confirm_mp_yn(
+                                   "mp_gamestate::close_host_session", close_msg );
         if( confirmed && mp_close_host_session() ) {
             add_msg( m_good, _( "Co-op room closed.  Continuing solo." ) );
         }
@@ -479,35 +458,23 @@ bool mp_load_promote_prompt( const std::string &worldname )
         return true;
     }
     // Distinct positive retvals + an explicit cancel sentinel.  Avoids any
-    // ambiguity with uilist's own UILIST_CANCEL (-1027) on ESC.
+    // ambiguity with menu's own cancel sentinel (-1027) on ESC.
     constexpr int RET_SOLO = 1;
     constexpr int RET_HOST = 2;
     constexpr int RET_CANCEL = 3;
     const std::string title = _( "This world has co-op history" );
     const std::string text = _( "Load as solo, or arm Host so your partner can Join?" );
-    int chosen_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { RET_SOLO, "solo", _( "Load solo" ), true },
-            { RET_HOST, "host", _( "Arm Host (co-op)" ), true },
-            { RET_CANCEL, "cancel", _( "Cancel" ), true }
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "mp_gamestate::load_promote_prompt", title, options, true ) ) {
-            if( *chosen == RET_SOLO || *chosen == RET_HOST || *chosen == RET_CANCEL ) {
-                chosen_ret = *chosen;
-            }
-        }
-    } else {
-        uilist menu;
-        menu.title = title;
-        menu.text = text;
-        menu.entries.emplace_back( RET_SOLO,   true, 's', _( "Load solo" ) );
-        menu.entries.emplace_back( RET_HOST,   true, 'h', _( "Arm Host (co-op)" ) );
-        menu.entries.emplace_back( RET_CANCEL, true, 'q', _( "Cancel" ) );
-        menu.query();
-        chosen_ret = menu.ret;
-    }
+    const std::vector<ccb::legacy_frontends::menus::mp_menu_option> options = {
+        { RET_SOLO, "solo", _( "Load solo" ), true, 's' },
+        { RET_HOST, "host", _( "Arm Host (co-op)" ), true, 'h' },
+        { RET_CANCEL, "cancel", _( "Cancel" ), true, 'q' }
+    };
+    ccb::legacy_frontends::menus::mp_menu_config cfg;
+    cfg.title = title;
+    cfg.text = text;
+    cfg.allow_cancel = true;
+    const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+                               "mp_gamestate::load_promote_prompt", cfg, options );
     if( chosen_ret == RET_SOLO ) {
         mp_log( "[cdda-mp] promote-prompt: solo for " + worldname );
         return true;
@@ -534,9 +501,7 @@ static bool mp_parse_address( const std::string &entered, std::string &host,
             port = static_cast<uint16_t>( std::stoi( entered.substr( colon + 1 ) ) );
         } catch( const std::exception & ) {
             const std::string msg = string_format( _( "Invalid port in '%s'." ), entered );
-            if( !ccb::core::try_headless_notify_popup( "mp_gamestate::invalid_port", msg ) ) {
-                popup( "%s", msg.c_str() );
-            }
+            ccb::legacy_frontends::menus::notify_mp_popup( "mp_gamestate::invalid_port", msg );
             return false;
         }
     }
@@ -557,43 +522,24 @@ bool mp_menu_join_session()
     if( !recent.empty() ) {
         const std::string title = _( "Co-op: join a session" );
         const int new_addr_idx = static_cast<int>( recent.size() );
-        int chosen_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( recent.size() + 2 );
-            int idx = 0;
-            for( const mp_recent_host &rh : recent ) {
-                std::string display = rh.host + ":" + std::to_string( rh.port );
-                if( !rh.label.empty() ) {
-                    display = rh.label + "  —  " + display;
-                }
-                options.push_back( { idx, "recent_" + std::to_string( idx ), display, true } );
-                ++idx;
+        std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
+        options.reserve( recent.size() + 2 );
+        int idx = 0;
+        for( const mp_recent_host &rh : recent ) {
+            std::string display = rh.host + ":" + std::to_string( rh.port );
+            if( !rh.label.empty() ) {
+                display = rh.label + "  —  " + display;
             }
-            options.push_back( { new_addr_idx, "new_address", _( "Enter new address…" ), true } );
-            options.push_back( { -1, "cancel", _( "Cancel" ), true } );
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "mp_gamestate::join_session_recent", title, options, true ) ) {
-                if( *chosen >= 0 && *chosen <= new_addr_idx ) {
-                    chosen_ret = *chosen;
-                }
-            }
-        } else {
-            uilist menu;
-            menu.title = title;
-            int idx = 0;
-            for( const mp_recent_host &rh : recent ) {
-                std::string display = rh.host + ":" + std::to_string( rh.port );
-                if( !rh.label.empty() ) {
-                    display = rh.label + "  —  " + display;
-                }
-                menu.entries.emplace_back( idx++, true, MENU_AUTOASSIGN, display );
-            }
-            menu.entries.emplace_back( new_addr_idx, true, 'n', _( "Enter new address…" ) );
-            menu.entries.emplace_back( -1, true, 'q', _( "Cancel" ) );
-            menu.query();
-            chosen_ret = menu.ret;
+            options.emplace_back( idx, "recent_" + std::to_string( idx ), display, true );
+            ++idx;
         }
+        options.emplace_back( new_addr_idx, "new_address", _( "Enter new address…" ), true, 'n' );
+        options.emplace_back( -1, "cancel", _( "Cancel" ), true, 'q' );
+        ccb::legacy_frontends::menus::mp_menu_config cfg;
+        cfg.title = title;
+        cfg.allow_cancel = true;
+        const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+                                   "mp_gamestate::join_session_recent", cfg, options );
         if( chosen_ret < 0 || chosen_ret > new_addr_idx ) {
             return false;
         }
@@ -602,21 +548,14 @@ bool mp_menu_join_session()
             entered = rh.host + ":" + std::to_string( rh.port );
             label_in = rh.label;
         }
-        // else: "Enter new address" — fall through to the input popup
+        // else: "Enter new address" — fall through to the input dialog
     }
     if( entered.empty() ) {
-        const std::string addr_prompt = _( "Host address  (e.g. 192.168.1.5  or  100.64.0.5:8080)" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
-                    "mp_gamestate::join_session_address", addr_prompt ) ) {
-                entered = *res;
-            }
-        } else {
-            entered = string_input_popup()
-                      .title( addr_prompt )
-                      .width( 40 )
-                      .query_string();
-        }
+        ccb::legacy_frontends::menus::mp_text_input_config addr_cfg;
+        addr_cfg.title = _( "Host address  (e.g. 192.168.1.5  or  100.64.0.5:8080)" );
+        addr_cfg.width = 40;
+        entered = ccb::legacy_frontends::menus::prompt_mp_text(
+                      "mp_gamestate::join_session_address", addr_cfg ).value_or( std::string() );
         if( entered.empty() ) {
             return false;
         }
@@ -634,9 +573,8 @@ bool mp_menu_join_session()
         const std::string msg = err.empty()
                                 ? string_format( _( "Could not connect to %s:%d." ), host, static_cast<int>( port ) )
                                 : err;
-        if( !ccb::core::try_headless_notify_popup( "mp_gamestate::join_session_connect_error", msg ) ) {
-            popup( "%s", msg.c_str() );
-        }
+        ccb::legacy_frontends::menus::notify_mp_popup(
+            "mp_gamestate::join_session_connect_error", msg );
         set_client_mode( false );
         return false;
     }
@@ -649,19 +587,11 @@ bool mp_menu_join_session()
     // fine — the address alone is also a useful identifier.
     std::string label_out = label_in;
     if( label_in.empty() ) {
-        const std::string label_prompt =
-            _( "Save as (optional label, e.g. 'Intel Mac' — blank to skip)" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
-                    "mp_gamestate::join_session_label", label_prompt ) ) {
-                label_out = *res;
-            }
-        } else {
-            label_out = string_input_popup()
-                        .title( label_prompt )
-                        .width( 30 )
-                        .query_string();
-        }
+        ccb::legacy_frontends::menus::mp_text_input_config label_cfg;
+        label_cfg.title = _( "Save as (optional label, e.g. 'Intel Mac' — blank to skip)" );
+        label_cfg.width = 30;
+        label_out = ccb::legacy_frontends::menus::prompt_mp_text(
+                        "mp_gamestate::join_session_label", label_cfg ).value_or( std::string() );
     }
     mp_recent_hosts_remember( host, port, label_out );
     return true;

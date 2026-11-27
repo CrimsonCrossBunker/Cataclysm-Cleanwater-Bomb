@@ -15,12 +15,12 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "cursesdef.h"
 #include "faction.h"
 #include "faction_camp.h"
 #include "game.h"
 #include "input_context.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "messages.h"
@@ -38,79 +38,26 @@
 
 static const std::string role_id_faction_camp = "FACTION_CAMP";
 
-namespace
-{
-
-int resolve_headless_choice( const std::optional<int> &chosen,
-                             const std::vector<ccb::core::ui_prompt_option> &options )
-{
-    if( !chosen.has_value() || *chosen < 0 ) {
-        return UILIST_CANCEL;
-    }
-    const bool valid = std::any_of( options.begin(), options.end(),
-    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
-        return opt.enabled && opt.retval == *chosen;
-    } );
-    return valid ? *chosen : UILIST_CANCEL;
-}
-
-int choose_uilist_entries_or_headless( const char *source, const std::string &title,
-                                       const std::vector<uilist_entry> &entries )
-{
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( entries.size() );
-        for( const uilist_entry &entry : entries ) {
-            options.push_back( {
-                entry.retval,
-                std::to_string( entry.retval ),
-                entry.txt,
-                entry.enabled
-            } );
-        }
-        return resolve_headless_choice(
-                   ccb::core::try_headless_choose( source, title, options, true ),
-                   options );
-    }
-    return uilist( title, entries );
-}
-
-} // namespace
-
 namespace ccb::internal::mission_split
 {
 
 void notify_popup_or_headless( const char *source, const std::string &msg )
 {
-    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         add_msg( m_info, "%s", msg );
-        return;
     }
-    popup( msg, PF_NONE );
+    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
 }
 
 bool confirm_yn_or_headless( const char *source, const std::string &msg )
 {
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-        return *ans;
-    }
-    return query_yn( msg );
+    return ccb::legacy_frontends::menus::confirm_gameplay_yn( source, msg );
 }
 
 int choose_string_list_or_headless( const char *source, const std::string &title,
                                     const std::vector<std::string> &entries )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( entries.size() );
-        for( size_t i = 0; i < entries.size(); ++i ) {
-            options.push_back( { static_cast<int>( i ), std::to_string( i ), entries[i], true } );
-        }
-        return resolve_headless_choice(
-                   ccb::core::try_headless_choose( source, title, options, true ),
-                   options );
-    }
-    return uilist( title, entries );
+    return ccb::legacy_frontends::menus::choose_gameplay_label( source, title, entries );
 }
 
 } // namespace ccb::internal::mission_split
@@ -180,7 +127,7 @@ bool talk_function::display_and_choose_opts(
         return false;
     }
 
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
         std::vector<mission_entry> all_entries = cur_key_list;
         if( role_id == role_id_faction_camp ) {
             for( size_t tab_idx = 2; tab_idx < mission_key.entries.size() && tab_idx <= 9; ++tab_idx ) {
@@ -189,20 +136,20 @@ bool talk_function::display_and_choose_opts(
                 }
             }
         }
-        std::vector<ccb::core::ui_prompt_option> options;
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
         options.reserve( all_entries.size() );
         for( size_t i = 0; i < all_entries.size(); ++i ) {
-            options.push_back( {
+            options.emplace_back(
                 static_cast<int>( i ),
                 std::to_string( i ),
                 all_entries[i].name_display,
                 all_entries[i].possible
-            } );
+            );
         }
-        const int chosen = resolve_headless_choice(
-                               ccb::core::try_headless_choose(
-                                   "talk_function::display_and_choose_opts", title, options, true ),
-                               options );
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = title;
+        const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "talk_function::display_and_choose_opts", cfg, options );
         if( chosen >= 0 && static_cast<size_t>( chosen ) < all_entries.size() &&
             all_entries[chosen].possible ) {
             mission_key.cur_key = all_entries[chosen];
@@ -489,7 +436,7 @@ npc_ptr talk_function::companion_choose( const std::map<skill_id, int> &required
         }
         return nullptr;
     }
-    std::vector<uilist_entry> npc_menu;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> npc_menu;
     available = companion_sort( available, required_skills );
     std::vector<comp_rank> rankings = companion_rank( available );
 
@@ -547,12 +494,13 @@ npc_ptr talk_function::companion_choose( const std::map<skill_id, int> &required
                 }
             }
         }
-        uilist_entry npc_entry = uilist_entry( x, can_do, -1, npc_desc );
-        npc_menu.push_back( npc_entry );
+        npc_menu.emplace_back( x, std::to_string( x ), npc_desc, can_do );
         x++;
     }
-    const int npc_choice = choose_uilist_entries_or_headless(
-                               "talk_function::companion_choose", menu_header, npc_menu );
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = menu_header;
+    const int npc_choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "talk_function::companion_choose", cfg, npc_menu );
     if( npc_choice < 0 || static_cast<size_t>( npc_choice ) >= available.size() ) {
         if( !silent_failure ) {
             ccb::internal::mission_split::notify_popup_or_headless(

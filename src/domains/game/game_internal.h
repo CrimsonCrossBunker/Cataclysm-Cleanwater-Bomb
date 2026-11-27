@@ -18,11 +18,6 @@ enum class hint_rating;
 struct vertical_move_choices;
 struct walk_move_choices;
 
-namespace ccb::core
-{
-struct ui_prompt_option;
-} // namespace ccb::core
-
 namespace ccb::internal::game_split
 {
 
@@ -37,8 +32,6 @@ bool notify_popup_or_headless( const char *source, const std::string &msg );
 bool confirm_yn_or_headless( const char *source, const std::string &msg );
 bool character_confirm_yn_or_headless( const Character &who, const char *source,
                                        const std::string &msg );
-bool is_valid_headless_choice( const std::vector<ccb::core::ui_prompt_option> &options,
-                               int chosen );
 bool cancel_auto_move( Character &you, const std::string &text );
 hint_rating rate_action_insert( const avatar &you, const item_location &loc );
 

@@ -27,7 +27,6 @@
 #include "computer.h"
 #include "condition.h"
 #include "construction.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "editmap.h"
@@ -50,6 +49,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "level_cache.h"
 #include "lightmap.h"
 #include "live_view.h"
@@ -72,7 +72,6 @@
 #include "path_info.h"
 #include "pathfinding.h"
 #include "pickup.h"
-#include "popup.h"
 #include "rng.h"
 #include "scent_map.h"
 #include "start_location.h"
@@ -84,7 +83,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "veh_appliance.h"
 #include "veh_interact.h"
 #include "vehicle.h"
@@ -367,31 +365,20 @@ void game::display_scent()
     if( !use_tiles ) {
         int div = 0;
         const std::string prompt_msg = _( "Set scent map sensitivity to?" );
-        bool got_val = false;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            if( const std::optional<double> val = ccb::core::try_headless_number_input(
-                    "game::display_scent", prompt_msg, 0.0 ) ) {
-                if( std::isfinite( *val ) && *val >= static_cast<double>( INT_MIN ) &&
-                    *val <= static_cast<double>( INT_MAX ) ) {
-                    div = static_cast<int>( *val );
-                    got_val = true;
-                }
-            }
-        } else {
-            got_val = query_int( div, false, prompt_msg );
-        }
-        if( !got_val || div != 0 ) {
+        const std::optional<int> chosen_div =
+            ccb::legacy_frontends::menus::prompt_gameplay_query_int(
+                "game::display_scent", prompt_msg, false );
+        if( !chosen_div || *chosen_div != 0 ) {
             return;
         }
+        div = *chosen_div;
         shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
             scent.draw( w_terrain, div * 2, u.pos_bub() + u.view_offset );
         } );
         g->add_draw_callback( scent_cb );
 
         ui_manager::redraw();
-        if( !ccb::core::has_active_ui_prompt_hook() ) {
-            inp_mngr.wait_for_any_key();
-        }
+        ccb::legacy_frontends::menus::wait_gameplay_any_key();
     }
 }
 
@@ -412,33 +399,9 @@ void game::display_visibility()
                 locations.emplace_back( critter.pos_bub() );
             }
 
-            int chosen_ret = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( labels.size() );
-                for( size_t idx = 0; idx < labels.size(); ++idx ) {
-                    options.push_back( {
-                        static_cast<int>( idx ), std::to_string( idx ), labels[idx], true
-                    } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "game::display_visibility", _( "Display visibility" ), options, true ) ) {
-                    if( ccb::internal::game_split::is_valid_headless_choice( options, *chosen ) ) {
-                        chosen_ret = *chosen;
-                    }
-                }
-            } else {
-                uilist creature_menu;
-                int num_creatures = 0;
-                for( const std::string &lbl : labels ) {
-                    creature_menu.addentry( num_creatures++, true, MENU_AUTOASSIGN, "%s", lbl );
-                }
-
-                pointmenu_cb callback( locations );
-                creature_menu.callback = &callback;
-                creature_menu.query();
-                chosen_ret = creature_menu.ret;
-            }
+            const int chosen_ret = ccb::legacy_frontends::menus::choose_gameplay_point_menu(
+                                       "game::display_visibility", _( "Display visibility" ),
+                                       labels, locations );
             if( chosen_ret >= 0 && static_cast<size_t>( chosen_ret ) < locations.size() ) {
                 Creature *creature = get_creature_tracker().creature_at<Creature>( locations[chosen_ret] );
                 displaying_visibility_creature = creature;
@@ -464,31 +427,9 @@ void game::display_lighting()
             "Global lighting conditions"
         };
 
-        int chosen_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( lighting_menu_strings.size() );
-            for( size_t idx = 0; idx < lighting_menu_strings.size(); ++idx ) {
-                options.push_back( {
-                    static_cast<int>( idx ), std::to_string( idx ), lighting_menu_strings[idx], true
-                } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "game::display_lighting", _( "Display lighting" ), options, true ) ) {
-                if( ccb::internal::game_split::is_valid_headless_choice( options, *chosen ) ) {
-                    chosen_ret = *chosen;
-                }
-            }
-        } else {
-            uilist lighting_menu;
-            int count = 0;
-            for( const auto &menu_str : lighting_menu_strings ) {
-                lighting_menu.addentry( count++, true, MENU_AUTOASSIGN, "%s", menu_str );
-            }
-
-            lighting_menu.query();
-            chosen_ret = lighting_menu.ret;
-        }
+        const int chosen_ret = ccb::legacy_frontends::menus::choose_gameplay_label(
+                                   "game::display_lighting", _( "Display lighting" ),
+                                   lighting_menu_strings, {}, true );
         if( ( chosen_ret >= 0 ) &&
             ( static_cast<size_t>( chosen_ret ) < lighting_menu_strings.size() ) ) {
             g->displaying_lighting_condition = chosen_ret;

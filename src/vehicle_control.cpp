@@ -24,7 +24,8 @@
 #include "vehicle_uid.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "veh_type.h"
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
@@ -787,9 +788,11 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
                              action == "tool_use" || action == "turret" || action == "harness" || action == "fold" ||
                              autopilot_action( action );
     if( theft_check && target.has_owner() && !target.is_owned_by( who ) ) {
-        selection.allow_theft = who.query_yn(
-                                    _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                    target.get_owner_name() );
+        selection.allow_theft = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                    who, "vehicle_control::ownership",
+                                    string_format(
+                                        _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                        target.get_owner_name() ) );
         if( !selection.allow_theft ) {
             return std::nullopt;
         }
@@ -826,26 +829,33 @@ std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, 
     }
     bool changed = false;
     while( true ) {
-        uilist menu;
-        menu.title = _( "Toggle which?" );
-        menu.addentry( 0, true, 'q', _( "Finish engine configuration" ) );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        menu_opts.emplace_back( 0, "finish", _( "Finish engine configuration" ), true, 'q' );
         std::vector<std::pair<size_t, itype_id>> options;
         for( size_t i = 0; i < choices.size(); ++i ) {
             const vehicle_part &part = target.part( target.engines[i] );
             for( const itype_id &fuel : part.info().engine_info->fuel_opts ) {
                 const bool active = choices[i].enabled && choices[i].fuel == fuel.str();
                 options.emplace_back( i, fuel );
-                menu.addentry( options.size(), part.is_available() &&
-                               ( active || target.is_perpetual_type( part ) || target.fuel_left( here, fuel ) ),
-                               MENU_AUTOASSIGN, string_format( "[%s] %s %s", active ? "x" : " ",
-                                       part.name(), fuel->nname( 1 ) ) );
+                const bool enabled = part.is_available() &&
+                                     ( active || target.is_perpetual_type( part ) || target.fuel_left( here, fuel ) );
+                menu_opts.emplace_back(
+                    static_cast<int>( options.size() ),
+                    "engine_" + std::to_string( options.size() ),
+                    string_format( "[%s] %s %s", active ? "x" : " ",
+                                   part.name(), fuel->nname( 1 ) ),
+                    enabled );
             }
         }
-        menu.query();
-        if( menu.ret <= 0 || static_cast<size_t>( menu.ret ) > options.size() ) {
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = _( "Toggle which?" );
+        cfg.allow_cancel = true;
+        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                            "vehicle_control::engines", cfg, menu_opts );
+        if( ret <= 0 || static_cast<size_t>( ret ) > options.size() ) {
             break;
         }
-        const auto &option = options[menu.ret - 1];
+        const auto &option = options[ret - 1];
         vehicle_engine_selection &choice = choices[option.first];
         if( choice.fuel == option.second.str() ) {
             choice.enabled = !choice.enabled;
@@ -870,8 +880,6 @@ std::optional<vehicle_control_selection> query_vehicle_engines( Character &who, 
 std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source )
 {
-    uilist menu;
-    menu.title = _( "Vehicle controls" );
     const std::vector<std::pair<std::string, std::string>> options = {
         { "take", _( "Take control" ) },
         { "release", _( "Let go of controls" ) },
@@ -898,19 +906,25 @@ std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &wh
         { "harness", _( "Harness an animal" ) },
         { "fold", _( "Fold vehicle" ) }
     };
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+    menu_opts.reserve( options.size() );
     for( size_t i = 0; i < options.size(); ++i ) {
         const auto &action = options[i].first;
         const bool autopilot = action == "autopilot";
-        menu.addentry( i, ( !autopilot || target.has_part( "AUTOPILOT" ) || target.autopilot_on ) &&
-                       vehicle_control_accessible( who, here, target, position,
-                               autopilot ? "autopilot_stop" : action, remote_source ),
-                       MENU_AUTOASSIGN, options[i].second );
+        const bool enabled = ( !autopilot || target.has_part( "AUTOPILOT" ) || target.autopilot_on ) &&
+                             vehicle_control_accessible( who, here, target, position,
+                                     autopilot ? "autopilot_stop" : action, remote_source );
+        menu_opts.emplace_back( static_cast<int>( i ), action, options[i].second, enabled );
     }
-    menu.query();
-    if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= options.size() ) {
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = _( "Vehicle controls" );
+    cfg.allow_cancel = true;
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "vehicle_control::menu", cfg, menu_opts );
+    if( ret < 0 || static_cast<size_t>( ret ) >= options.size() ) {
         return std::nullopt;
     }
-    const std::string &action = options[menu.ret].first;
+    const std::string &action = options[ret].first;
     return action == "autopilot" ? query_vehicle_autopilot( who, here, target,
             position, remote_source ) :
            action == "engines" ? query_vehicle_engines( who, here, target, position, remote_source ) :
@@ -930,20 +944,16 @@ std::optional<vehicle_control_selection> query_owned_vehicle_menu( Character &wh
 std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const item_location *remote_source )
 {
-    uilist menu;
-    menu.title = _( "Choose action for the autopilot" );
-    menu.input_category = "VEHICLE";
-    menu.hilight_disabled = true;
-    menu.desc_enabled = true;
+    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
     const auto add_choice = [&]( const std::string & binding, const std::string & label,
     const std::string & description ) {
-        const auto keys = input_context( "VEHICLE" ).keys_bound_to( binding, 1 );
-        menu.additional_actions.emplace_back( binding, translation() );
-        menu.entries.emplace_back( static_cast<int>( menu.entries.size() ), !target.is_locked,
-                                   keys.empty() ? input_event() : keys.front(), label, description );
+        std::string full_desc = description;
         if( target.is_locked ) {
-            menu.entries.back().desc += "\n" + std::string( _( "Vehicle is locked." ) );
+            full_desc += "\n" + std::string( _( "Vehicle is locked." ) );
         }
+        menu_opts.emplace_back(
+            static_cast<int>( menu_opts.size() ), binding, label, !target.is_locked,
+            -1, full_desc, std::string(), false, false, binding );
     };
     add_choice( "CONTROL_AUTOPILOT_PATROL", _( "Patrol…" ),
                 _( "Program the autopilot to patrol a nearby vehicle patrol zone.  If no zones are nearby, you will be prompted to create one." ) );
@@ -954,8 +964,14 @@ std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who
     add_choice( "CONTROL_AUTOPILOT_CAS", target.precollision_on ?
                 _( "Disable pre-collision system" ) : _( "Enable pre-collision system" ),
                 _( "Toggle pre-collision system" ) );
-    menu.query();
-    const int selected = menu.ret;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.title = _( "Choose action for the autopilot" );
+    cfg.input_category = "VEHICLE";
+    cfg.hilight_disabled = true;
+    cfg.desc_enabled = true;
+    cfg.allow_cancel = true;
+    const int selected = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                             "vehicle_control::autopilot", cfg, menu_opts );
     if( selected < 0 ) {
         return std::nullopt;
     }
@@ -1396,9 +1412,11 @@ bool cata_mp::client_manage_vehicle( Character &who, map &here, vehicle &target,
     const auto context = here.get_context_reference();
     const auto vehicle_ref = target.get_safe_reference();
     if( choice.operation != "hide_wiring" && target.has_owner() && !target.is_owned_by( who ) ) {
-        request.allow_theft = who.query_yn(
-                                  _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                  target.get_owner_name() );
+        request.allow_theft = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                  who, "vehicle_control::management_ownership",
+                                  string_format(
+                                      _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                                      target.get_owner_name() ) );
         if( !request.allow_theft ) {
             return true;
         }

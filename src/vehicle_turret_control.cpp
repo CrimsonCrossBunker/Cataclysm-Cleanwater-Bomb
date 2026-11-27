@@ -24,6 +24,7 @@
 #include "item.h"
 #include "item_uid.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "memory_fast.h"
 #include "mp_client_conn.h"
@@ -36,7 +37,6 @@
 #include "rng.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vehicle_control.h"
@@ -368,16 +368,20 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
             { "aim_auto", _( "Aim automatic turrets" ) },
             { "aim_single", _( "Aim individual turret" ) }
         };
-        uilist menu;
-        menu.title = _( "Turret controls" );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        menu_opts.reserve( options.size() );
         for( std::size_t i = 0; i < options.size(); ++i ) {
-            menu.addentry( i, true, MENU_AUTOASSIGN, options[i].second );
+            menu_opts.emplace_back( static_cast<int>( i ), options[i].first, options[i].second );
         }
-        menu.query();
-        if( menu.ret < 0 || static_cast<std::size_t>( menu.ret ) >= options.size() ) {
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = _( "Turret controls" );
+        cfg.allow_cancel = true;
+        const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                            "vehicle_turret_control::menu", cfg, menu_opts );
+        if( ret < 0 || static_cast<std::size_t>( ret ) >= options.size() ) {
             return std::nullopt;
         }
-        selected_operation = options[menu.ret].first;
+        selected_operation = options[ret].first;
     }
     auto selection = query_vehicle_control( who, here, target, position,
                                             selected_operation == "fire_direct" ? "turret_direct" : "turret", remote_source );
@@ -397,15 +401,15 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
             }
         }
         auto desired = original;
-        pointmenu_cb callback( locations );
         int current = 0;
         while( !desired.empty() ) {
-            uilist menu;
-            menu.text = selected_operation == "targeting" ? _( "Set turret targeting" ) :
-                        _( "Set turret firing modes" );
-            menu.callback = &callback;
-            menu.selected = current;
-            menu.fselected = current;
+            ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+            cfg.text = selected_operation == "targeting" ? _( "Set turret targeting" ) :
+                       _( "Set turret firing modes" );
+            cfg.initial_selected = current;
+            cfg.allow_cancel = true;
+            std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+            menu_opts.reserve( desired.size() );
             for( std::size_t i = 0; i < desired.size(); ++i ) {
                 vehicle_part *part = find_turret( target, desired[i] );
                 if( !part ) {
@@ -413,22 +417,26 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
                 }
                 if( selected_operation == "targeting" ) {
                     const bool controls = target.has_part( desired[i].position, "TURRET_CONTROLS" );
-                    menu.addentry( i, desired[i].automatic || controls, MENU_AUTOASSIGN,
-                                   "%s [%s]", part->name(), desired[i].automatic ? _( "auto -> manual" ) :
-                                   controls ? _( "manual -> auto" ) :
-                                   _( "manual (turret control unit required for auto mode)" ) );
+                    const std::string label = string_format( "%s [%s]", part->name(),
+                                              desired[i].automatic ? _( "auto -> manual" ) :
+                                              controls ? _( "manual -> auto" ) :
+                                              _( "manual (turret control unit required for auto mode)" ) );
+                    menu_opts.emplace_back( static_cast<int>( i ), std::to_string( i ), label,
+                                            desired[i].automatic || controls );
                 } else {
                     vehicle_part preview = preview_part( *part );
                     preview_gun( preview ).gun_set_mode( desired[i].mode );
-                    menu.addentry( i, true, MENU_AUTOASSIGN, "%s [%s]", part->name(),
-                                   preview.get_base().gun_current_mode().tname() );
+                    const std::string label = string_format( "%s [%s]", part->name(),
+                                              preview.get_base().gun_current_mode().tname() );
+                    menu_opts.emplace_back( static_cast<int>( i ), std::to_string( i ), label );
                 }
             }
-            menu.query();
-            if( menu.ret < 0 || static_cast<std::size_t>( menu.ret ) >= desired.size() ) {
+            const int ret = ccb::legacy_frontends::menus::choose_gameplay_point_menu(
+                                "vehicle_turret_control::mode", cfg, menu_opts, locations );
+            if( ret < 0 || static_cast<std::size_t>( ret ) >= desired.size() ) {
                 break;
             }
-            current = menu.ret;
+            current = ret;
             if( selected_operation == "targeting" ) {
                 desired[current].automatic = !desired[current].automatic;
             } else {
@@ -460,7 +468,8 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
             for( const vehicle_part *part : options ) {
                 names.push_back( part->name() );
             }
-            const int index = uilist( _( "Aim which turret?" ), names );
+            const int index = ccb::legacy_frontends::menus::choose_gameplay_label(
+                                  "vehicle_turret_control::aim_single", _( "Aim which turret?" ), names );
             if( index < 0 || static_cast<std::size_t>( index ) >= options.size() ) {
                 return std::nullopt;
             }

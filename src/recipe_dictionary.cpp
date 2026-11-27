@@ -35,6 +35,7 @@
 #include "item.h"
 #include "item_factory.h"
 #include "itype.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "mapgen.h"
 #include "math_parser_type.h"
 #include "mod_tracker.h"
@@ -236,7 +237,8 @@ static Unit can_contain_filter( std::string_view hint, std::string_view txt, Uni
     try {
         uni = detail::read_from_json_string_common<Unit>( txt, units, error );
     } catch( math::runtime_error &err ) {
-        popup( err.what() );
+        ccb::legacy_frontends::menus::notify_gameplay_popup(
+            "recipe_dictionary::item_search", err.what() );
     }
     // copy the debug item template (itype)
     filtered_fake_itype = itype( *item_controller->find_template( itype_debug_item_search ) );

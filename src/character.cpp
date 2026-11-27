@@ -68,7 +68,6 @@
 #include "color.h"
 #include "combat_training.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "creature_tracker.h"
 #include "current_map.h"
@@ -95,6 +94,7 @@
 #include "item_stack.h"
 #include "itype.h"
 #include "iuse_actor.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "lightmap.h"
 #include "line.h"
 #include "lua_platform_hooks.h"
@@ -146,7 +146,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "trap.h"
-#include "uilist.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -334,26 +333,15 @@ void Character::mend_item( item_location &&obj, bool interactive )
             add_msg( m_info, _( "The %s doesn't have any faults to toggle." ), obj->tname() );
             return;
         }
-        int chosen = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> prompt_opts;
-            prompt_opts.reserve( opts.size() );
-            for( size_t i = 0; i < opts.size(); ++i ) {
-                prompt_opts.push_back( { static_cast<int>( i ), opts[i].first.str(), labels[i], true } );
-            }
-            if( const std::optional<int> ans = ccb::core::try_headless_choose(
-                                                   "character::mend_item_debug", _( "Toggle which fault?" ), prompt_opts, true ) ) {
-                chosen = *ans;
-            }
-        } else {
-            uilist menu;
-            menu.text = _( "Toggle which fault?" );
-            for( const std::string &lbl : labels ) {
-                menu.addentry( -1, true, -1, lbl );
-            }
-            menu.query();
-            chosen = menu.ret;
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> prompt_opts;
+        prompt_opts.reserve( opts.size() );
+        for( size_t i = 0; i < opts.size(); ++i ) {
+            prompt_opts.emplace_back( static_cast<int>( i ), opts[i].first.str(), labels[i], true );
         }
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.text = _( "Toggle which fault?" );
+        const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "character::mend_item_debug", cfg, prompt_opts );
         if( chosen >= 0 && static_cast<size_t>( chosen ) < opts.size() && obj ) {
 #ifdef MP_ENABLED
             if( remote ) {
@@ -419,41 +407,18 @@ void Character::mend_item( item_location &&obj, bool interactive )
     if( interactive ) {
         const std::string title = string_format( _( "Repair: %s" ), obj->tname() );
         const size_t total_opts = mending_options.size() + repair_options.size();
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> prompt_opts;
-            prompt_opts.reserve( total_opts );
-            int idx = 0;
-            for( mending_option &opt : mending_options ) {
-                const fault_fix &fix = opt.fix;
-                opt.time_to_fix = item_repair::fault_repair_time( *this, *obj, fix );
-                prompt_opts.push_back( { idx++, fix.id.str(), fix.name.translated(), true } );
-            }
-            for( const item_repair::tool_option &opt : repair_options ) {
-                prompt_opts.push_back( {
-                    idx++,
-                    opt.tool ? opt.tool->typeId().str() : std::string( "repair" ),
-                    string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
-                    true
-                } );
-            }
-            const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                                  "character::mend_item", title, prompt_opts, true );
-            if( !chosen.has_value() || *chosen < 0 || static_cast<size_t>( *chosen ) >= total_opts ) {
-                add_msg( _( "Never mind." ) );
-                return;
-            }
-            sel = *chosen;
-        } else {
-            uilist menu;
-            menu.title = title;
-            menu.desc_enabled = true;
-
-            constexpr int fold_width = 80;
-
-            for( mending_option &opt : mending_options ) {
-                const fault_fix &fix = opt.fix;
+        const bool is_headless = ccb::legacy_frontends::menus::is_gameplay_prompt_headless();
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> prompt_opts;
+        prompt_opts.reserve( total_opts );
+        int idx = 0;
+        constexpr int fold_width = 80;
+        for( mending_option &opt : mending_options ) {
+            const fault_fix &fix = opt.fix;
+            opt.time_to_fix = item_repair::fault_repair_time( *this, *obj, fix );
+            if( is_headless ) {
+                prompt_opts.emplace_back( idx++, fix.id.str(), fix.name.translated(), true );
+            } else {
                 const nc_color col = opt.doable ? c_white : c_light_gray;
-
                 const requirement_data &reqs = fix.get_requirements();
                 auto tools = reqs.get_folded_tools_list( this, fold_width, col, inv );
                 auto comps = reqs.get_folded_components_list( this, fold_width, col, inv,
@@ -478,7 +443,6 @@ void Character::mend_item( item_location &&obj, bool interactive )
                                             fix.mod_damage / itype::damage_scale );
                 }
 
-                opt.time_to_fix = item_repair::fault_repair_time( *this, *obj, fix );
                 descr += string_format( _( "Time required: <color_cyan>%s</color>\n" ),
                                         to_string_approx( opt.time_to_fix ) );
                 if( fix.skills.empty() ) {
@@ -508,10 +472,19 @@ void Character::mend_item( item_location &&obj, bool interactive )
                 for( const std::string &line : comps ) {
                     descr += line + "\n";
                 }
-
-                menu.addentry_desc( -1, true, -1, fix.name.translated(), colorize( descr, col ) );
+                prompt_opts.emplace_back(
+                    idx++, fix.id.str(), fix.name.translated(), true, -1,
+                    colorize( descr, col ) );
             }
-            for( const item_repair::tool_option &opt : repair_options ) {
+        }
+        for( const item_repair::tool_option &opt : repair_options ) {
+            if( is_headless ) {
+                prompt_opts.emplace_back(
+                    idx++,
+                    opt.tool ? opt.tool->typeId().str() : std::string( "repair" ),
+                    string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
+                    true );
+            } else {
                 const auto [success, damage] = opt.actor->repair_chance( *this, *obj,
                     repair_item_actor::RT_REPAIR );
                 std::string descr = string_format( _( "Repair ordinary damage; no fault is required.\n"
@@ -527,17 +500,23 @@ void Character::mend_item( item_location &&obj, bool interactive )
                 if( !opt.available ) {
                     descr += _( "The tool or required materials are currently unavailable.\n" );
                 }
-                menu.addentry_desc( -1, true, -1,
-                                    string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
-                                    colorize( descr, opt.available ? c_white : c_light_gray ) );
+                prompt_opts.emplace_back(
+                    idx++,
+                    opt.tool ? opt.tool->typeId().str() : std::string( "repair" ),
+                    string_format( _( "Repair damage using %s" ), opt.tool->tname() ),
+                    true, -1, colorize( descr, opt.available ? c_white : c_light_gray ) );
             }
-            menu.query();
-            if( menu.ret < 0 ) {
-                add_msg( _( "Never mind." ) );
-                return;
-            }
-            sel = menu.ret;
         }
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = title;
+        cfg.desc_enabled = true;
+        const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                               "character::mend_item", cfg, prompt_opts );
+        if( chosen < 0 || static_cast<size_t>( chosen ) >= total_opts ) {
+            add_msg( _( "Never mind." ) );
+            return;
+        }
+        sel = chosen;
     } else if( mending_options.empty() ) {
         const auto available = std::find_if( repair_options.begin(), repair_options.end(),
         []( const item_repair::tool_option & opt ) {
@@ -591,31 +570,13 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
         while( quantity != static_cast < int >( tmp.size() ) && quantity > 0 && !tmp.empty() ) {
             //~ Select components from inventory to consume. %d = number of components left to consume.
             const std::string title = string_format( _( "Select which component to use (%d left)" ), quantity );
-            int choice = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( tmp.size() );
-                for( size_t i = 0; i < tmp.size(); ++i ) {
-                    options.push_back( {
-                        static_cast<int>( i ),
-                        std::to_string( i ),
-                        tmp[i]->display_name(),
-                        true
-                    } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "character::use_amount", title, options, true ) ) {
-                    choice = *chosen;
-                }
-            } else {
-                uilist imenu;
-                imenu.title = title;
-                for( const item *itm : tmp ) {
-                    imenu.addentry( itm->display_name() );
-                }
-                imenu.query();
-                choice = imenu.ret;
+            std::vector<std::string> labels;
+            labels.reserve( tmp.size() );
+            for( const item *itm : tmp ) {
+                labels.push_back( itm->display_name() );
             }
+            const int choice = ccb::legacy_frontends::menus::choose_gameplay_label(
+                                   "character::use_amount", title, labels );
             if( choice < 0 || static_cast < size_t>( choice ) >= tmp.size() ) {
                 break;
             }
@@ -674,11 +635,8 @@ bool query_crush_frozen_liquid( Character &who, item_location loc )
                                 _( "Do you want to crush up %1$s with your %2$s?\n"
                                    "<color_red>Be wary of fragile items nearby!</color>" ),
                                 loc->display_name(), who.best_item_with_quality( qual_HAMMER ).tname() );
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "character::crush_frozen_liquid", msg ) ) {
-        return *ans;
-    }
-    return query_yn( msg );
+    return ccb::legacy_frontends::menus::confirm_gameplay_yn(
+               "character::crush_frozen_liquid", msg );
 }
 
 bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_hammer )

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "cata_scope_helpers.h"
+#include "core/ui_prompt_hook.h"
 #include "lua_platform_canvas.h"
 #include "music.h"
 #include "output.h"
@@ -304,34 +305,87 @@ bool run_platform_canvas_window_ui(
 #endif
 }
 
+bool is_presentation_headless()
+{
+    return ccb::core::has_active_ui_prompt_hook();
+}
+
+void notify_dialogue_popup_ui( const char *source, const std::string &message )
+{
+    if( ccb::core::try_headless_notify_popup( source, message ) ) {
+        return;
+    }
+    ::popup( "%s", message );
+}
+
 void presentation_notice_ui( const std::string &message )
 {
+    if( ccb::core::try_headless_notify_popup(
+            "lua_platform_runtime_dialogue::notice", message ) ) {
+        return;
+    }
     ::popup( message );
 }
 
 int presentation_notice_any_key_ui( const std::string &message )
 {
+    if( ccb::core::try_headless_notify_popup(
+            "lua_platform_runtime_dialogue::notice_any_key", message ) ) {
+        return UNKNOWN_UNICODE;
+    }
     return ::popup( message, PF_GET_KEY );
 }
 
 int presentation_notice_top_ui( const std::string &message )
 {
+    if( ccb::core::try_headless_notify_popup(
+            "lua_platform_runtime_dialogue::notice_top", message ) ) {
+        return UNKNOWN_UNICODE;
+    }
     return ::popup( message, PF_ON_TOP );
 }
 
 int presentation_notice_large_ui( const std::string &message )
 {
+    if( ccb::core::try_headless_notify_popup(
+            "lua_platform_runtime_dialogue::notice_large", message ) ) {
+        return UNKNOWN_UNICODE;
+    }
     return ::popup( message, PF_FULLSCREEN );
 }
 
 bool presentation_confirm_ui( const std::string &question )
 {
+    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
+                                            "lua_platform_runtime_dialogue::confirm", question ) ) {
+        return *ans;
+    }
     return query_yn( question );
 }
 
 int presentation_choose_ui(
     const std::string &prompt, const std::vector<presentation_choice_ui_entry> &choices )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        std::vector<ccb::core::ui_prompt_option> options;
+        options.reserve( choices.size() );
+        for( std::size_t index = 0; index < choices.size(); ++index ) {
+            options.push_back( {
+                static_cast<int>( index ),
+                choices[index].id,
+                choices[index].label,
+                choices[index].enabled
+            } );
+        }
+        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
+                "lua_platform_runtime_dialogue::choose", prompt, options, true ) ) {
+            if( *chosen >= 0 && static_cast<std::size_t>( *chosen ) < choices.size() &&
+                choices[static_cast<std::size_t>( *chosen )].enabled ) {
+                return *chosen;
+            }
+        }
+        return -1;
+    }
     std::vector<tripoint_bub_ms> locations;
     for( const presentation_choice_ui_entry &choice : choices ) {
         if( choice.position ) {
@@ -366,6 +420,10 @@ std::optional<std::string> presentation_input_text_ui(
     const std::string &prompt, const std::string &initial,
     const std::string &description, const int width, const int maximum, const bool only_digits )
 {
+    if( ccb::core::has_active_ui_prompt_hook() ) {
+        return ccb::core::try_headless_text_input(
+                   "lua_platform_runtime_dialogue::input_text", prompt, initial );
+    }
     string_input_popup popup;
     popup.title( prompt ).text( initial ).description( description )
          .width( width ).max_length( maximum )

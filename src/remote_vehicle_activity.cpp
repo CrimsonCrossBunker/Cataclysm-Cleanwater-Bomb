@@ -19,13 +19,14 @@
 #include "item_activation.h"
 #include "itype.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "line.h"
 #include "map.h"
 #include "player_activity.h"
 #include "rng.h"
 #include "skill.h"
 #include "translations.h"
-#include "uilist.h"
 #include "veh_utils.h"
 #include "vehicle.h"
 #include "vehicle_control.h"
@@ -179,10 +180,12 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
     choices = {};
     map &here = get_map();
     const bool controlling = controller.active && resolve_remote_vehicle( who, here );
-    const int choice = uilist( _( "What to do with the remote vehicle control:" ), {
-        controlling ? _( "Stop controlling the vehicle." ) : _( "Take control of a vehicle." ),
-        _( "Execute one vehicle action" )
-    } );
+    const int choice = ccb::legacy_frontends::menus::choose_gameplay_label(
+                           "remote_vehicle_activity::action",
+                           _( "What to do with the remote vehicle control:" ), {
+                               controlling ? _( "Stop controlling the vehicle." ) : _( "Take control of a vehicle." ),
+                               _( "Execute one vehicle action" )
+                           } );
     if( choice < 0 || choice > 1 ) {
         return false;
     }
@@ -192,14 +195,13 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
     }
     avatar &view = get_avatar();
     const restore_on_out_of_scope restore_view( view.view_offset );
-    uilist menu;
-    menu.title = _( "Select vehicle to access" );
     std::vector<int64_t> targets;
+    std::vector<std::string> labels;
     std::vector<tripoint_bub_ms> locations;
     for( const wrapped_vehicle &entry : here.get_vehicles() ) {
         const vehicle &target = *entry.v;
         if( reachable_vehicle( who, here, target, choice == 1 ) ) {
-            menu.addentry( static_cast<int>( targets.size() ), true, MENU_AUTOASSIGN, target.name );
+            labels.push_back( target.name );
             targets.push_back( target.uid().get_value() );
             locations.push_back( target.pos_bub( here ) );
         }
@@ -208,18 +210,17 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
         who.add_msg_if_player( m_bad, _( "No vehicle available." ) );
         return false;
     }
-    pointmenu_cb callback( locations );
-    menu.callback = &callback;
-    if( targets.size() == 1 ) {
-        menu.ret = 0;
-    } else {
-        menu.query();
+    int selected = 0;
+    if( targets.size() > 1 ) {
+        selected = ccb::legacy_frontends::menus::choose_gameplay_point_menu(
+                       "remote_vehicle_activity::select_vehicle",
+                       _( "Select vehicle to access" ), labels, locations );
     }
-    if( menu.ret < 0 || static_cast<size_t>( menu.ret ) >= targets.size() ) {
+    if( selected < 0 || static_cast<size_t>( selected ) >= targets.size() ) {
         return false;
     }
     choices.remote_vehicle_action = choice == 0 ? "control" : "action";
-    choices.remote_vehicle_uid = targets[menu.ret];
+    choices.remote_vehicle_uid = targets[selected];
     return true;
 }
 
@@ -482,7 +483,9 @@ void remote_vehicle_activity_actor::run_local( Character &who )
     if( security_roll ) {
         const character_action_guard lifetime( who );
         const auto generation = who.activity.identity_generation();
-        const bool consent = who.query_yn( _( "Try to hack this car's security system?" ) );
+        const bool consent = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                 who, "remote_vehicle_activity::security_async",
+                                 _( "Try to hack this car's security system?" ) );
         if( lifetime && who.activity.identity_generation() == generation ) {
             auto *current = dynamic_cast<remote_vehicle_activity_actor *>( who.activity.actor.get() );
             if( current ) {
@@ -613,7 +616,9 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
         }
         bool granted = scanned.authorized;
         if( scanned.roll ) {
-            const bool consent = who.query_yn( _( "Try to hack this car's security system?" ) );
+            const bool consent = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                 who, "remote_vehicle_activity::security_async",
+                                 _( "Try to hack this car's security system?" ) );
             if( !lifetime ) {
                 return 0;
             }

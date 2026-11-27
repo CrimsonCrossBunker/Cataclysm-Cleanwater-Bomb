@@ -23,6 +23,7 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "map.h"
 #include "mp_inventory_activity.h"
 #include "mp_client_conn.h"
@@ -32,7 +33,6 @@
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
-#include "uilist.h"
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "veh_type.h"
@@ -62,27 +62,44 @@ constexpr I operator-( const repair_repeat &lhs, const repair_repeat &rhs )
 repair_repeat repeat_menu( const std::string &title, repair_repeat last_selection,
                            const bool can_refit )
 {
-    uilist rmenu;
-    rmenu.text = title;
+    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    cfg.text = title;
+    cfg.initial_selected = last_selection - repair_repeat::ONCE;
 
-    rmenu.addentry( static_cast<int>( repair_repeat::ONCE ), true, '1',
-                    can_refit ? _( "Attempt to refit or repair once" ) : _( "Attempt to repair once" ) );
-    rmenu.addentry( static_cast<int>( repair_repeat::FULL ), true, '2',
-                    can_refit ? _( "Repeat until refitted and fully repaired" ) : _( "Repeat until fully repaired" ) );
-    rmenu.addentry( static_cast<int>( repair_repeat::EVENT ), true, '3',
-                    can_refit ? _( "Refit or repair until success/failure/level up" ) :
-                    _( "Repair until success/failure/level up" ) );
-    rmenu.addentry( static_cast<int>( repair_repeat::REFIT_ONCE ), can_refit, '4',
-                    _( "Attempt to refit once" ) );
-    rmenu.addentry( static_cast<int>( repair_repeat::REFIT_FULL ), can_refit, '5',
-                    _( "Repeat until refitted" ) );
-    rmenu.addentry( static_cast<int>( repair_repeat::INIT ), true, '6', _( "Back to item selection" ) );
+    const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> opts = {
+        {
+            static_cast<int>( repair_repeat::ONCE ), "once",
+            can_refit ? _( "Attempt to refit or repair once" ) : _( "Attempt to repair once" ), true, '1'
+        },
+        {
+            static_cast<int>( repair_repeat::FULL ), "full",
+            can_refit ? _( "Repeat until refitted and fully repaired" ) : _( "Repeat until fully repaired" ),
+            true, '2'
+        },
+        {
+            static_cast<int>( repair_repeat::EVENT ), "event",
+            can_refit ? _( "Refit or repair until success/failure/level up" ) :
+            _( "Repair until success/failure/level up" ), true, '3'
+        },
+        {
+            static_cast<int>( repair_repeat::REFIT_ONCE ), "refit_once",
+            _( "Attempt to refit once" ), can_refit, '4'
+        },
+        {
+            static_cast<int>( repair_repeat::REFIT_FULL ), "refit_full",
+            _( "Repeat until refitted" ), can_refit, '5'
+        },
+        {
+            static_cast<int>( repair_repeat::INIT ), "init",
+            _( "Back to item selection" ), true, '6'
+        }
+    };
 
-    rmenu.selected = last_selection - repair_repeat::ONCE;
-    rmenu.query();
+    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                        "repair_activity::repeat_menu", cfg, opts );
 
-    if( rmenu.ret >= repair_repeat::INIT && rmenu.ret <= repair_repeat::REFIT_FULL ) {
-        return static_cast<repair_repeat>( rmenu.ret );
+    if( ret >= repair_repeat::INIT && ret <= repair_repeat::REFIT_FULL ) {
+        return static_cast<repair_repeat>( ret );
     }
 
     return repair_repeat::CANCEL;
@@ -717,14 +734,20 @@ std::optional<vehicle_control_selection> query_vehicle_repair( Character &who, m
     }
     int selected = 0;
     if( options.size() > 1 ) {
-        uilist menu;
-        menu.title = _( "Select a repair tool" );
+        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        cfg.title = _( "Select a repair tool" );
+        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> menu_opts;
+        menu_opts.reserve( options.size() );
         for( size_t i = 0; i < options.size(); ++i ) {
-            menu.addentry( i, true, MENU_AUTOASSIGN, string_format( "%s: %s",
-                options[i].first->nname( 1 ), options[i].first->get_use( options[i].second )->get_name() ) );
+            menu_opts.push_back( {
+                static_cast<int>( i ), std::to_string( i ),
+                string_format( "%s: %s", options[i].first->nname( 1 ),
+                               options[i].first->get_use( options[i].second )->get_name() ),
+                true, -1
+            } );
         }
-        menu.query();
-        selected = menu.ret;
+        selected = ccb::legacy_frontends::menus::choose_gameplay_menu(
+                       "repair_activity::query_vehicle_repair", cfg, menu_opts );
     }
     if( selected < 0 || static_cast<size_t>( selected ) >= options.size() ) {
         return std::nullopt;

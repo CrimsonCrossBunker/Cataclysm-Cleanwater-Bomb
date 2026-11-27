@@ -42,19 +42,18 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "cata_path.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "creature.h"
 #include "dialogue_chatbin.h"
 #include "effect.h"
 #include "filesystem.h"
 #include "inventory.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "map_simulation_regions.h"
 #include "monster.h"
 #include "npc_opinion.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
-#include "uilist.h"
 #include "trap.h"
 #include "vehicle.h"
 #include "veh_type.h"
@@ -140,38 +139,23 @@ static std::optional<std::string> restore_player( const player_credentials &play
     const auto legacy = saved ? std::vector<cata_path>() : store.legacy_records();
     if( !legacy.empty() ) {
         const std::string title = _( "Associate an old multiplayer character" );
-        int chosen_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( legacy.size() + 1 );
-            options.push_back( { 0, "new_character", _( "Create a new character" ), true } );
-            for( size_t i = 0; i < legacy.size(); ++i ) {
-                options.push_back( {
-                    static_cast<int>( i + 1 ),
-                    "legacy_" + std::to_string( i ),
-                    legacy[i].get_relative_path().filename().u8string(),
-                    true
-                } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "mp_gamestate::restore_player", title, options, true ) ) {
-                if( *chosen >= 0 && *chosen <= static_cast<int>( legacy.size() ) ) {
-                    chosen_ret = *chosen;
-                }
-            }
-        } else {
-            uilist choice;
-            choice.title = title;
-            choice.text =
-                _( "This profile has no character in this world.  Only choose an old save if it belongs to this player.  Original files will be kept." );
-            choice.entries.emplace_back( 0, true, 'n', _( "Create a new character" ) );
-            for( size_t i = 0; i < legacy.size(); ++i ) {
-                choice.entries.emplace_back( i + 1, true, -1,
-                                             legacy[i].get_relative_path().filename().u8string() );
-            }
-            choice.query();
-            chosen_ret = choice.ret;
+        std::vector<ccb::legacy_frontends::menus::mp_menu_option> options;
+        options.reserve( legacy.size() + 1 );
+        options.emplace_back( 0, "new_character", _( "Create a new character" ), true, 'n' );
+        for( size_t i = 0; i < legacy.size(); ++i ) {
+            options.emplace_back(
+                static_cast<int>( i + 1 ),
+                "legacy_" + std::to_string( i ),
+                legacy[i].get_relative_path().filename().u8string(),
+                true );
         }
+        ccb::legacy_frontends::menus::mp_menu_config cfg;
+        cfg.title = title;
+        cfg.text =
+            _( "This profile has no character in this world.  Only choose an old save if it belongs to this player.  Original files will be kept." );
+        cfg.allow_cancel = true;
+        const int chosen_ret = ccb::legacy_frontends::menus::choose_mp_menu(
+                                   "mp_gamestate::restore_player", cfg, options );
         if( chosen_ret < 0 ) {
             throw std::runtime_error( "Host cancelled legacy association" );
         }

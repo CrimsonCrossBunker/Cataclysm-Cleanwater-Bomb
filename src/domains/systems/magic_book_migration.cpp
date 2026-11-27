@@ -256,7 +256,7 @@ int known_magic::get_invlet( const spell_id &sp )
     // when spells are added or subtracted.
     // TODO: respect "Auto inventory letters" option?
     input_context ctxt( "SPELL_MENU", keyboard_mode::keychar );
-    // Register standard uilist actions that might be bound to keys
+    // Register standard menu navigation actions that might be bound to keys
     ctxt.register_action( "UILIST.UP" );
     ctxt.register_action( "UILIST.DOWN" );
     ctxt.register_action( "UILIST.LEFT" );
