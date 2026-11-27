@@ -72,6 +72,36 @@ void test_json_roundtrips()
         assert( *decoded == cmd );
     }
     {
+        MeleeAttackCmd melee;
+        melee.action = MeleeActionKind::technique;
+        melee.origin = world_coord{ 10, 11, 0 };
+        melee.target = world_coord{ 10, 12, 0 };
+        melee.technique = "tec_feint";
+        melee.allow_collateral = true;
+        const WorldCommand cmd{ 14, ActorRef::from_character( 8 ),
+                                command_authority::player, melee };
+        const auto decoded = world_command_from_json( to_json( cmd ) );
+        assert( decoded.has_value() );
+        assert( *decoded == cmd );
+    }
+    {
+        FirearmActionCmd fire;
+        fire.action = "FIRE";
+        fire.weapon = 4242;
+        fire.bionic = 7;
+        fire.request = 3;
+        fire.mode = "DEFAULT";
+        fire.burst_rounds = 3;
+        fire.ammo = ItemSourceRef{ "inventory", world_coord{ 5, 6, 0 }, { 9 }, 0, 0 };
+        fire.origin = world_coord{ 5, 6, 0 };
+        fire.target = world_coord{ 9, 6, 0 };
+        const WorldCommand cmd{ 15, ActorRef::from_character( 8 ),
+                                command_authority::player, fire };
+        const auto decoded = world_command_from_json( to_json( cmd ) );
+        assert( decoded.has_value() );
+        assert( *decoded == cmd );
+    }
+    {
         ChoiceSpec choice;
         choice.choice_id = "confirm_danger";
         choice.kind = ChoiceKind::confirm;

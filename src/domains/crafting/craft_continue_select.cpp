@@ -34,12 +34,10 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
-#include "crafting_gui.h"
 #include "creature.h"
 #include "debug.h"
 #include "disassembly.h"
@@ -53,8 +51,8 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
-#include "input_popup.h"
 #include "iexamine.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -97,7 +95,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -114,8 +111,6 @@
 #include "domains/crafting/crafting_internal.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
-
-using ccb::internal::crafting_split::resolve_headless_choice;
 
 bool Character::can_continue_craft( item &craft )
 {
@@ -158,11 +153,8 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
                 std::string buffer = _( "You don't have the required components to continue crafting!" );
                 buffer += "\n";
                 buffer += continue_reqs.list_missing();
-                if( ccb::core::try_headless_notify_popup( "crafting::continue_missing_components", buffer ) ) {
-                    add_msg( m_info, "%s", buffer );
-                } else {
-                    popup( buffer, PF_NONE );
-                }
+                ccb::legacy_frontends::menus::notify_crafting_popup(
+                    "crafting::continue_missing_components", buffer, true );
             } else {
                 add_msg_if_npc( _( "<npcname> don't have the required components to continue crafting!" ) );
             }
@@ -172,9 +164,8 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
         std::string buffer = _( "Consume the missing components and continue crafting?" );
         buffer += "\n";
         buffer += continue_reqs.list_all();
-        const std::optional<bool> consume_ans =
-            ccb::core::try_headless_confirm_yn( "crafting::continue_consume_components", buffer );
-        if( consume_ans ? !*consume_ans : !query_yn( buffer ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_crafting_yn(
+                "crafting::continue_consume_components", buffer ) ) {
             return false;
         }
 
@@ -182,9 +173,8 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
                 batch_size ) ) {
             const std::string msg = _( "Some components required to continue are rotten.\n"
                                        "Continue crafting anyway?" );
-            const std::optional<bool> ans =
-                ccb::core::try_headless_confirm_yn( "crafting::continue_rotten_components", msg );
-            if( ans ? !*ans : !query_yn( msg ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_crafting_yn(
+                    "crafting::continue_rotten_components", msg ) ) {
                 return false;
             }
             use_rotten_filter = false;
@@ -194,9 +184,8 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
                 batch_size ) ) {
             const std::string msg = _( "Some components required to continue are favorite.\n"
                                        "Continue crafting anyway?" );
-            const std::optional<bool> ans =
-                ccb::core::try_headless_confirm_yn( "crafting::continue_favorite_components", msg );
-            if( ans ? !*ans : !query_yn( msg ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_crafting_yn(
+                    "crafting::continue_favorite_components", msg ) ) {
                 return false;
             }
             use_favorite_filter = false;
@@ -281,11 +270,8 @@ bool Character::can_continue_craft( item &craft, const requirement_data &continu
                 std::string buffer = _( "You don't have the necessary tools to continue crafting!" );
                 buffer += "\n";
                 buffer += tool_continue_reqs.list_missing();
-                if( ccb::core::try_headless_notify_popup( "crafting::continue_missing_tools", buffer ) ) {
-                    add_msg( m_info, "%s", buffer );
-                } else {
-                    popup( buffer, PF_NONE );
-                }
+                ccb::legacy_frontends::menus::notify_crafting_popup(
+                    "crafting::continue_missing_tools", buffer, true );
             } else {
                 add_msg_if_npc( _( "<npcname> doesn't have the necessary tools to continue crafting!" ) );
             }
@@ -357,52 +343,33 @@ const requirement_data *Character::select_requirements(
     }
 
     const std::string title = _( "Use which selection of components?" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( alternatives.size() );
-        for( size_t i = 0; i < alternatives.size(); ++i ) {
-            const requirement_data *req = alternatives[i];
-            std::vector < std::string > component_lines =
-                req->get_folded_components_list( this, TERMX - 4, c_light_gray, inv, filter, batch, "",
-                                                 requirement_display_flags::no_unavailable );
-            options.push_back( {
-                static_cast<int>( i ),
-                std::to_string( i ),
-                string_join( component_lines, "\n" ),
-                true
-            } );
-        }
-        const int chosen_ret = resolve_headless_choice(
-                                   ccb::core::try_headless_choose(
-                                       "crafting::select_requirements", title, options, true ),
-                                   options );
-        if( chosen_ret < 0 || static_cast < size_t >( chosen_ret ) >= alternatives.size() ) {
-            return nullptr;
-        }
-        return alternatives[chosen_ret];
-    }
-
-    uilist menu;
-
-    for( const requirement_data *req : alternatives ) {
-        // Write with a large width and then just re-join the lines, because
-        // uilist does its own wrapping and we want to rely on that.
+    std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options;
+    options.reserve( alternatives.size() );
+    for( size_t i = 0; i < alternatives.size(); ++i ) {
+        const requirement_data *req = alternatives[i];
         std::vector < std::string > component_lines =
             req->get_folded_components_list( this, TERMX - 4, c_light_gray, inv, filter, batch, "",
                                              requirement_display_flags::no_unavailable );
-        menu.addentry_desc( "", string_join( component_lines, "\n" ) );
+        options.emplace_back(
+            static_cast<int>( i ),
+            std::to_string( i ),
+            std::string{},
+            true,
+            -1,
+            string_join( component_lines, "\n" ) );
     }
+    ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+    menu_cfg.title = title;
+    menu_cfg.desc_enabled = true;
+    menu_cfg.allow_cancel = true;
+    const int chosen_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                               "crafting::select_requirements", menu_cfg, options );
 
-    menu.allow_cancel = true;
-    menu.desc_enabled = true;
-    menu.title = title;
-    menu.query();
-
-    if( menu.ret < 0 || static_cast < size_t>( menu.ret ) >= alternatives.size() ) {
+    if( chosen_ret < 0 || static_cast < size_t>( chosen_ret ) >= alternatives.size() ) {
         return nullptr;
     }
 
-    return alternatives[menu.ret];
+    return alternatives[chosen_ret];
 }
 
 /* selection of component if a recipe requirement has multiple options (e.g. 'duct tap' or 'welder') */
@@ -643,33 +610,27 @@ comp_selection < item_comp > Character::select_item_component( const std::vector
             return selected;
         }
 
-        int chosen_ret = UILIST_CANCEL;
         const std::string prompt_title = _( "Use which component?" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( entries.size() );
-            for( size_t i = 0; i < entries.size(); ++i ) {
-                options.push_back( { static_cast<int>( i ), entries[i].id, entries[i].label, true } );
-            }
-            chosen_ret = resolve_headless_choice(
-                             ccb::core::try_headless_choose( "crafting::select_item_component",
-                                 prompt_title, options, can_cancel ),
-                             options );
-        } else {
-            uilist cmenu;
-            for( const component_choice_entry &entry : entries ) {
-                cmenu.addentry( entry.label );
-                if( entry.color.has_value() ) {
-                    cmenu.entries.back().text_color = *entry.color;
-                }
-            }
-            cmenu.allow_cancel = can_cancel;
-
-            // Get the selection via a menu popup
-            cmenu.title = prompt_title;
-            cmenu.query();
-            chosen_ret = cmenu.ret;
+        std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options;
+        options.reserve( entries.size() );
+        for( size_t i = 0; i < entries.size(); ++i ) {
+            options.emplace_back(
+                static_cast<int>( i ),
+                entries[i].id,
+                entries[i].label,
+                true,
+                -1,
+                std::string{},
+                std::string{},
+                entries[i].color.has_value()
+                ? ccb::legacy_frontends::menus::crafting_entry_color::magenta
+                : ccb::legacy_frontends::menus::crafting_entry_color::none );
         }
+        ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+        menu_cfg.title = prompt_title;
+        menu_cfg.allow_cancel = can_cancel;
+        const int chosen_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                                   "crafting::select_item_component", menu_cfg, options );
 
         if( chosen_ret < 0 ||
             static_cast < size_t >( chosen_ret ) >= map_has.size() + player_has.size() + mixed.size() ) {

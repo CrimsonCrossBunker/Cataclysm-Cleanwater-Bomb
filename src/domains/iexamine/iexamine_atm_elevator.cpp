@@ -35,7 +35,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -68,7 +67,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -76,6 +74,7 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -102,7 +101,6 @@
 #include "options.h"
 #include "output.h"
 #include "overmap.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -123,8 +121,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -197,38 +193,19 @@ class atm_menu
         }
 
         atm_options choose_option() {
-            int ret = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( entries.size() );
-                for( const menu_entry &entry : entries ) {
-                    options.push_back( {
-                        entry.retval,
-                        std::to_string( entry.retval ),
-                        entry.label,
-                        entry.enabled
-                    } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "iexamine::atm", menu_text, options, true ) ) {
-                    for( const menu_entry &entry : entries ) {
-                        if( entry.enabled && entry.retval == *chosen ) {
-                            ret = *chosen;
-                            break;
-                        }
-                    }
-                }
-            } else {
-                uilist amenu;
-                amenu.selected = menu_selected;
-                amenu.text = menu_text;
-                for( const menu_entry &entry : entries ) {
-                    amenu.addentry( entry.retval, entry.enabled, -1, entry.label );
-                }
-                amenu.query();
-                uistate.iexamine_atm_selected = amenu.selected;
-                ret = amenu.ret;
+            std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+            options.reserve( entries.size() );
+            for( const menu_entry &entry : entries ) {
+                options.emplace_back(
+                    entry.retval, std::to_string( entry.retval ), entry.label, entry.enabled );
             }
+            ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+            menu_cfg.text = menu_text;
+            menu_cfg.initial_selected = menu_selected;
+            int new_selected = menu_selected;
+            const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                                "iexamine::atm", menu_cfg, options, &new_selected );
+            uistate.iexamine_atm_selected = new_selected;
             return ret < 0 ? cancel : static_cast<atm_options>( ret );
         }
 
@@ -282,20 +259,14 @@ class atm_menu
 
         //! Prompt for an integral value clamped to [0, max].
         static int prompt_for_amount( const char *const msg, const int max ) {
-            int amount = max;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                const std::string prompt_msg = string_format( msg, max );
-                const std::optional<double> val = ccb::core::try_headless_number_input(
-                                                      "iexamine::atm_amount", prompt_msg, static_cast<double>( amount ) );
-                if( !val || !std::isfinite( *val ) || *val < 0.0 ||
-                    *val > static_cast<double>( INT_MAX ) ) {
-                    return 0;
-                }
-                amount = static_cast<int>( *val );
-            } else {
-                query_int( amount, true, msg, max );
+            const std::string prompt_msg = string_format( msg, max );
+            const std::optional<int> val =
+                ccb::legacy_frontends::menus::prompt_iexamine_query_int(
+                    "iexamine::atm_amount", prompt_msg, max, true );
+            if( !val ) {
+                return 0;
             }
-            return clamp( amount, 0, max );
+            return clamp( *val, 0, max );
         }
 
         //!Get a new cash card. $10.00 fine.
@@ -303,9 +274,8 @@ class atm_menu
             const char *prompt =
                 _( "This will automatically deduct $10.00 from your bank account.  Continue?" );
 
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "iexamine::atm_purchase_card", prompt );
-            if( ans ? !*ans : !query_yn( prompt ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                    "iexamine::atm_purchase_card", prompt ) ) {
                 return false;
             }
 
@@ -319,11 +289,7 @@ class atm_menu
 
             if( !money ) {
                 const std::string msg = _( "You can only deposit money from charged cash cards!" );
-                if( !ccb::core::try_headless_notify_popup( "iexamine::atm_deposit_no_card", msg ) ) {
-                    popup( msg );
-                } else {
-                    add_msg( m_info, msg );
-                }
+                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::atm_deposit_no_card", msg );
                 return false;
             }
 
@@ -356,9 +322,8 @@ class atm_menu
         //!Deposit pre-Cataclysm currency and receive equivalent amount minus fees on a card.
         bool do_exchange_cash() {
             const std::string prompt_msg = _( "Exchange all paper bills and coins in inventory?" );
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "iexamine::atm_exchange_cash", prompt_msg );
-            if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                    "iexamine::atm_exchange_cash", prompt_msg ) ) {
                 return false;
             }
             you.assign_activity( atm_activity_actor( exchange_cash ) );
@@ -403,7 +368,7 @@ tripoint_bub_ms _rotate_point_sm( tripoint_bub_ms const &p, int erot, tripoint_b
     return rd + orig.xy();
 }
 
-constexpr int uilist_positive = 10000; // workaround for uilist retval autoassign when retval == -1
+constexpr int floor_retval_offset = 10000; // workaround for menu retval autoassign when retval == -1
 
 int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const &this_omt,
                             tripoint_bub_ms const &sm_orig )
@@ -426,38 +391,23 @@ int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const
                                              om_vision_level::full );
             std::string const name = string_format(
                                          "%i %s%s", z, omt_name, z == examp.z() ? _( " (this floor)" ) : std::string() );
-            entries.push_back( { z + uilist_positive, z != examp.z(), name } );
+            entries.push_back( { z + floor_retval_offset, z != examp.z(), name } );
         }
     }
     const std::string title = _( "Select destination floor" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( entries.size() );
-        for( const floor_entry &entry : entries ) {
-            options.push_back( {
-                entry.retval,
-                std::to_string( entry.retval - uilist_positive ),
-                entry.name,
-                entry.enabled
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::elevator_floor", title, options, true ) ) {
-            for( const floor_entry &entry : entries ) {
-                if( entry.enabled && entry.retval == *chosen ) {
-                    return *chosen;
-                }
-            }
-        }
-        return UILIST_CANCEL;
-    }
-    uilist choice;
-    choice.title = title;
+    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    options.reserve( entries.size() );
     for( const floor_entry &entry : entries ) {
-        choice.addentry( entry.retval, entry.enabled, MENU_AUTOASSIGN, entry.name );
+        options.emplace_back(
+            entry.retval,
+            std::to_string( entry.retval - floor_retval_offset ),
+            entry.name,
+            entry.enabled );
     }
-    choice.query();
-    return choice.ret;
+    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    menu_cfg.title = title;
+    return ccb::legacy_frontends::menus::choose_iexamine_menu(
+               "iexamine::elevator_floor", menu_cfg, options );
 }
 
 struct elevator_vehicles {
@@ -509,11 +459,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     auto const uit = std::find( this_elevator.cbegin(), this_elevator.cend(), you.pos_bub() );
     if( uit == this_elevator.cend() ) {
         const std::string msg = _( "You must stand inside the elevator to use it." );
-        if( !ccb::core::try_headless_notify_popup( "iexamine::elevator_stand_inside", msg ) ) {
-            popup( msg );
-        } else {
-            add_msg( m_info, msg );
-        }
+        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::elevator_stand_inside", msg );
         return;
     }
 
@@ -521,15 +467,11 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     if( vehs.blocking ) {
         const std::string msg = string_format( _( "The %s is blocking the elevator" ),
                                                vehs.v.front()->name );
-        if( !ccb::core::try_headless_notify_popup( "iexamine::elevator_blocked", msg ) ) {
-            popup( "%s", msg );
-        } else {
-            add_msg( m_info, "%s", msg );
-        }
+        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::elevator_blocked", msg );
         return;
     }
 
-    int const movez = _choose_elevator_destz( examp, this_omt, sm_orig ) - uilist_positive;
+    int const movez = _choose_elevator_destz( examp, this_omt, sm_orig ) - floor_retval_offset;
     if( movez < -OVERMAP_DEPTH ) {
         return;
     }

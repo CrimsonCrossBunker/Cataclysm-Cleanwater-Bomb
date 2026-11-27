@@ -27,7 +27,6 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -40,12 +39,10 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input.h"
-#include "input_context.h"
-#include "input_popup.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "lua_platform_content.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -70,8 +67,6 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -92,7 +87,6 @@ static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
 static const std::string flag_WIRING( "WIRING" );
 
 using ccb::internal::crafting_split::excavated_pit_floor;
-using ccb::internal::crafting_split::character_confirm_yn_or_headless;
 
 namespace ccb::internal::crafting_split
 {
@@ -329,12 +323,12 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
         get_option<bool>( "QUERY_DECONSTRUCT" ) ) {
         bool cancel_construction = false;
 
-        auto deconstruct_query = [&]( const std::string & info ) {
-            cancel_construction = !( owned ? actor->confirmed( "deconstruct" ) :
-                                     character_confirm_yn_or_headless(
-                                         who, "construction::deconstruct",
-                                         string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
-        };
+    auto deconstruct_query = [&]( const std::string & info ) {
+        cancel_construction = !( owned ? actor->confirmed( "deconstruct" ) :
+                                 ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                     who, "construction::deconstruct",
+                                     string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
+    };
 
         std::string tname;
         if( here.has_furn( p ) ) {
@@ -375,7 +369,7 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
             const auto *actor = dynamic_cast<const build_construction_activity_actor *>
                                 ( who.activity.actor.get() );
             const bool proceed = actor && actor->is_server_owned() ? actor->confirmed( "exhume" ) :
-                                 character_confirm_yn_or_headless(
+                                 ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                                      who, "construction::exhume",
                                      _( "Would you really touch the sacred resting place of the dead?" ) );
             if( proceed ) {

@@ -28,7 +28,6 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -41,12 +40,10 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input.h"
-#include "input_context.h"
-#include "input_popup.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "lua_platform_content.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -71,8 +68,6 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -569,52 +564,51 @@ void build_construction_info_buffer(
 std::optional<construction_id> construction_menu_headless_choose(
     const std::vector<construction_group_str_id> &available, const bool blueprint )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        avatar &player_character = get_avatar();
-        const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( available.size() );
-        for( size_t i = 0; i < available.size(); ++i ) {
-            const bool enabled = blueprint || player_can_build( player_character, total_inv, available[i] );
-            options.push_back( {
-                static_cast<int>( i ),
-                available[i].str(),
-                available[i]->name(),
-                enabled
-            } );
-        }
-        const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                              "construction::menu",
-                                              blueprint ? _( "Choose blueprint" ) : _( "Construct" ),
-                                              options,
-                                              true );
-        if( !chosen.has_value() || *chosen < 0 ||
-            static_cast<size_t>( *chosen ) >= available.size() ||
-            !options[static_cast<size_t>( *chosen )].enabled ) {
-            return construction_id( -1 );
-        }
-        const construction_group_str_id &selected_group = available[static_cast<size_t>( *chosen )];
-        if( blueprint ) {
-            const std::vector<construction> &list_constructions = get_constructions();
-            for( int i = 0; i < static_cast<int>( list_constructions.size() ); ++i ) {
-                if( selected_group == list_constructions[i].group ) {
-                    return construction_id( i );
-                }
+    if( !ccb::legacy_frontends::menus::is_crafting_prompt_headless() ) {
+        return std::nullopt;
+    }
+    avatar &player_character = get_avatar();
+    const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
+    std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options;
+    options.reserve( available.size() );
+    for( size_t i = 0; i < available.size(); ++i ) {
+        const bool enabled = blueprint || player_can_build( player_character, total_inv, available[i] );
+        options.emplace_back(
+            static_cast<int>( i ),
+            available[i].str(),
+            available[i]->name(),
+            enabled );
+    }
+    const std::optional<int> chosen =
+        ccb::legacy_frontends::menus::try_choose_headless_crafting_menu(
+            "construction::menu",
+            blueprint ? _( "Choose blueprint" ) : _( "Construct" ),
+            options,
+            true );
+    if( !chosen.has_value() || *chosen < 0 ||
+        static_cast<size_t>( *chosen ) >= available.size() ) {
+        return construction_id( -1 );
+    }
+    const construction_group_str_id &selected_group = available[static_cast<size_t>( *chosen )];
+    if( blueprint ) {
+        const std::vector<construction> &list_constructions = get_constructions();
+        for( int i = 0; i < static_cast<int>( list_constructions.size() ); ++i ) {
+            if( selected_group == list_constructions[i].group ) {
+                return construction_id( i );
             }
-            return construction_id( -1 );
-        }
-        if( selected_group != construction_group_deconstruct_simple_furniture &&
-            !player_can_see_to_build( player_character, selected_group ) ) {
-            add_msg( m_info, _( "It is too dark to construct right now." ) );
-            return construction_id( -1 );
-        }
-        if( g->warn_player_maybe_anger_local_faction( true ) ) {
-            place_construction( { selected_group } );
-            uistate.last_construction = selected_group;
         }
         return construction_id( -1 );
     }
-    return std::nullopt;
+    if( selected_group != construction_group_deconstruct_simple_furniture &&
+        !player_can_see_to_build( player_character, selected_group ) ) {
+        add_msg( m_info, _( "It is too dark to construct right now." ) );
+        return construction_id( -1 );
+    }
+    if( g->warn_player_maybe_anger_local_faction( true ) ) {
+        place_construction( { selected_group } );
+        uistate.last_construction = selected_group;
+    }
+    return construction_id( -1 );
 }
 
 void finish_place_construction(

@@ -36,7 +36,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -69,7 +68,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -77,6 +75,8 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -103,7 +103,6 @@
 #include "options.h"
 #include "output.h"
 #include "overmap.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -124,8 +123,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -199,9 +196,8 @@ bool query_pick( Character &who, const tripoint_bub_ms &target )
     }
 
     if( who.is_avatar() ) {
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iexamine::query_pick", query_string );
-        if( ans ? !*ans : !query_yn( query_string ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::query_pick", query_string ) ) {
             iexamine::none( who, target );
             return false;
         }
@@ -248,9 +244,8 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
         return;
     } else {
         const std::string fire_prompt = string_format( _( "Fire the %s?" ), f_name );
-        const std::optional<bool> fire_ans = ccb::core::try_headless_confirm_yn(
-                "iexamine::firestarter_fire", fire_prompt );
-        if( ( fire_ans ? !*fire_ans : !query_yn( fire_prompt ) ) || !still_at_station() ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::firestarter_fire", fire_prompt ) || !still_at_station() ) {
             return;
         }
     }
@@ -274,9 +269,8 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     // Query to use a CBM over another firestarter only if the firestarters list isn't empty.
     if( has_bionic_firestarter && !firestarters.empty() ) {
         const std::string cbm_prompt = _( "Use a CBM to start a fire" );
-        const std::optional<bool> cbm_ans = ccb::core::try_headless_confirm_yn(
-                                                "iexamine::firestarter_cbm", cbm_prompt );
-        use_cbm = cbm_ans ? *cbm_ans : query_yn( cbm_prompt );
+        use_cbm = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                      "iexamine::firestarter_cbm", cbm_prompt );
     } else if( has_bionic_firestarter ) {
         use_cbm = true;
     }
@@ -406,9 +400,8 @@ Character &best_installer( Character &you, Character &null_player, int difficult
                                                      //~ %1$s is the name of the ally
                                                      _( "<color_white>%1$s is asleep, but has a <color_green>%2$d<color_white> chance of success compared to your <color_red>%3$d<color_white> chance of success.  Continue with a higher risk of failure?</color>" ),
                                                      ally.disp_name(), ally_chances[i].first, player_cos );
-                const std::optional<bool> sleep_ans = ccb::core::try_headless_confirm_yn(
-                        "iexamine::autodoc_asleep_operator", sleep_prompt );
-                if( sleep_ans ? !*sleep_ans : !player_character.query_yn( sleep_prompt ) ) {
+                if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                        player_character, "iexamine::autodoc_asleep_operator", sleep_prompt ) ) {
                     return null_player;
                 } else {
                     continue;
@@ -424,15 +417,6 @@ Character &best_installer( Character &you, Character &null_player, int difficult
     }
 
     return you;
-}
-
-void notify_autodoc_notice( const std::string &msg )
-{
-    if( !ccb::core::try_headless_notify_popup( "iexamine::autodoc_notice", msg ) ) {
-        popup( "%s", msg );
-    } else {
-        add_msg( m_info, "%s", msg );
-    }
 }
 
 } // namespace ccb::internal::iexamine_split

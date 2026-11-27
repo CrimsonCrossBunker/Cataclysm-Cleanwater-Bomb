@@ -36,7 +36,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -69,7 +69,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -102,7 +101,6 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -123,8 +121,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -189,51 +185,20 @@ std::vector<seed_tuple> iexamine::get_seed_entries( const std::vector<item_locat
 int iexamine::query_seed( const std::vector<seed_tuple> &seed_entries )
 {
     const std::string title = _( "Use which seed?" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( seed_entries.size() );
-        for( size_t i = 0; i < seed_entries.size(); ++i ) {
-            const std::string &seed_name = std::get<1>( seed_entries[i] );
-            const int seed_count = std::get<2>( seed_entries[i] );
-            const std::string label = seed_count > 0 ?
-                                      string_format( "%s (%d)", seed_name, seed_count ) : seed_name;
-            options.push_back( {
-                static_cast<int>( i ),
-                std::get<0>( seed_entries[i] ).str(),
-                label,
-                true
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::query_seed", title, options, true ) ) {
-            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < seed_entries.size() ) {
-                return *chosen;
-            }
-        }
-        return -1;
-    }
-
-    uilist smenu;
-
-    smenu.text = title;
-    int count = 0;
+    std::vector<std::string> labels;
+    std::vector<std::string> ids;
+    labels.reserve( seed_entries.size() );
+    ids.reserve( seed_entries.size() );
     for( const auto &entry : seed_entries ) {
         const std::string &seed_name = std::get<1>( entry );
-        int seed_count = std::get<2>( entry );
-
-        std::string format = seed_count > 0 ? "%s (%d)" : "%s";
-
-        smenu.addentry( count++, true, MENU_AUTOASSIGN, format.c_str(),
-                        seed_name, seed_count );
+        const int seed_count = std::get<2>( entry );
+        labels.push_back( seed_count > 0 ?
+                          string_format( "%s (%d)", seed_name, seed_count ) : seed_name );
+        ids.push_back( std::get<0>( entry ).str() );
     }
-
-    smenu.query();
-
-    if( smenu.ret >= 0 ) {
-        return smenu.ret;
-    } else {
-        return seed_entries.size();
-    }
+    const int chosen = ccb::legacy_frontends::menus::choose_iexamine_label(
+                           "iexamine::query_seed", title, labels, ids );
+    return chosen >= 0 ? chosen : static_cast<int>( seed_entries.size() );
 }
 
 /**
@@ -587,9 +552,8 @@ itype_id iexamine::choose_fertilizer( Character &you, const std::string &pname,
 
     if( ask_player ) {
         const std::string prompt_msg = string_format( _( "Fertilize the %s?" ), pname );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iexamine::choose_fertilizer", prompt_msg );
-        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::choose_fertilizer", prompt_msg ) ) {
             return itype_id();
         }
     }
@@ -622,44 +586,21 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
         farming_action::harvest );
     const std::string menu_title = string_format( _( "What to do with the %s?" ), pname );
-    int ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        if( can_harvest ) {
-            options.push_back( { 0, "harvest", _( "Harvest" ), true } );
-        }
-        if( can_fertilize ) {
-            options.push_back( { 1, "fertilize", _( "Fertilize" ), true } );
-        }
-        if( can_water ) {
-            options.push_back( { 2, "water", _( "Pour water" ), true } );
-        }
-        options.push_back( { 3, "cancel", _( "Cancel" ), true } );
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::aggie_plant", menu_title, options, true ) ) {
-            for( const ccb::core::ui_prompt_option &opt : options ) {
-                if( opt.enabled && opt.retval == *chosen ) {
-                    ret = *chosen;
-                    break;
-                }
-            }
-        }
-    } else {
-        uilist menu;
-        menu.text = menu_title;
-        if( can_harvest ) {
-            menu.addentry( 0, true, 'h', _( "Harvest" ) );
-        }
-        if( can_fertilize ) {
-            menu.addentry( 1, true, 'f', _( "Fertilize" ) );
-        }
-        if( can_water ) {
-            menu.addentry( 2, true, 'w', _( "Pour water" ) );
-        }
-        menu.addentry( 3, true, 'q', _( "Cancel" ) );
-        menu.query();
-        ret = menu.ret;
+    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    if( can_harvest ) {
+        options.emplace_back( 0, "harvest", _( "Harvest" ), true, 'h' );
     }
+    if( can_fertilize ) {
+        options.emplace_back( 1, "fertilize", _( "Fertilize" ), true, 'f' );
+    }
+    if( can_water ) {
+        options.emplace_back( 2, "water", _( "Pour water" ), true, 'w' );
+    }
+    options.emplace_back( 3, "cancel", _( "Cancel" ), true, 'q' );
+    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    menu_cfg.text = menu_title;
+    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                        "iexamine::aggie_plant", menu_cfg, options );
     if( !lifetime || !context ) {
         return;
     }

@@ -43,17 +43,6 @@ Character &operator_present( Character &you, const tripoint_bub_ms &autodoc_loc,
                              Character &null_patient );
 item &cyborg_on_couch( const tripoint_bub_ms &couch_pos, item &null_cyborg );
 Character &best_installer( Character &you, Character &null_player, int difficulty );
-void notify_autodoc_notice( const std::string &msg );
-
-template<typename ...Args>
-inline void popup_player_or_npc( Character &you, const char *player_mes, const char *npc_mes,
-                                 Args &&... args )
-{
-    const std::string msg = you.is_avatar()
-                            ? string_format( player_mes, std::forward<Args>( args )... )
-                            : you.replace_with_npc_name( string_format( npc_mes, std::forward<Args>( args )... ) );
-    notify_autodoc_notice( msg );
-}
 
 } // namespace ccb::internal::iexamine_split
 

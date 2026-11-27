@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -68,7 +68,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -101,7 +100,6 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -122,8 +120,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -238,36 +234,20 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     }
     const auto loaded = furniture_reload::loaded_ammo( here, examp );
     if( !loaded.empty() ) {
-        int ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( loaded.size() + 1 );
-            options.push_back( { 0, "reload", _( "Reload" ), true } );
-            for( size_t i = 0; i < loaded.size(); ++i ) {
-                options.push_back( {
-                    static_cast<int>( i ) + 1,
-                    loaded[i]->typeId().str(),
-                    string_format( _( "Unload %s" ), loaded[i]->tname() ),
-                    true
-                } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iexamine::reload_furniture", name, options, true ) ) {
-                if( *chosen >= 0 && static_cast<size_t>( *chosen ) <= loaded.size() ) {
-                    ret = *chosen;
-                }
-            }
-        } else {
-            uilist menu;
-            menu.text = name;
-            menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Reload" ) );
-            for( size_t i = 0; i < loaded.size(); ++i ) {
-                menu.addentry( static_cast<int>( i ) + 1, true, MENU_AUTOASSIGN, _( "Unload %s" ),
-                               loaded[i]->tname() );
-            }
-            menu.query();
-            ret = menu.ret;
+        std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+        options.reserve( loaded.size() + 1 );
+        options.emplace_back( 0, "reload", _( "Reload" ), true );
+        for( size_t i = 0; i < loaded.size(); ++i ) {
+            options.emplace_back(
+                static_cast<int>( i ) + 1,
+                loaded[i]->typeId().str(),
+                string_format( _( "Unload %s" ), loaded[i]->tname() ),
+                true );
         }
+        ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+        menu_cfg.text = name;
+        const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                            "iexamine::reload_furniture", menu_cfg, options );
         if( ret < 0 || static_cast<size_t>( ret ) > loaded.size() || !still_there() ) {
             return;
         }
@@ -306,20 +286,11 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     choice.quantity = limit;
     const std::string qty_prompt = string_format( _( "Put how many of the %s into the %s?" ),
         item::nname( choice.type, limit ), name );
-    bool got_qty = false;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::optional<double> val = ccb::core::try_headless_number_input(
-                                              "iexamine::reload_furniture_qty", qty_prompt,
-                                              static_cast<double>( choice.quantity ) );
-        if( val && std::isfinite( *val ) && *val >= 0.0 &&
-            *val <= static_cast<double>( INT_MAX ) ) {
-            choice.quantity = static_cast<int>( *val );
-            got_qty = true;
-        }
-    } else {
-        got_qty = query_int( choice.quantity, true, "%s", qty_prompt );
-    }
-    if( got_qty && choice.quantity > 0 && choice.quantity <= limit ) {
+    const std::optional<int> got_qty =
+        ccb::legacy_frontends::menus::prompt_iexamine_query_int(
+            "iexamine::reload_furniture_qty", qty_prompt, choice.quantity, true );
+    if( got_qty && *got_qty > 0 && *got_qty <= limit ) {
+        choice.quantity = *got_qty;
         submit();
     }
 }
@@ -346,26 +317,14 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
     const bool can_peek = !ter.obj().close && closed_window_with_curtains;
     const std::string opt_peek = _( "Peek through the closed curtains." );
     const std::string opt_tear = _( "Tear down the curtains." );
-    int choice = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "peek", opt_peek, can_peek },
-            { 1, "tear_down", opt_tear, true },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::curtains", menu_title, options, true ) ) {
-            if( ( *chosen == 0 && can_peek ) || *chosen == 1 ) {
-                choice = *chosen;
-            }
-        }
-    } else {
-        uilist window_menu;
-        window_menu.text = menu_title;
-        window_menu.addentry( 0, can_peek, 'p', opt_peek );
-        window_menu.addentry( 1, true, 't', opt_tear );
-        window_menu.query();
-        choice = window_menu.ret;
-    }
+    const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+        { 0, "peek", opt_peek, can_peek, 'p' },
+        { 1, "tear_down", opt_tear, true, 't' },
+    };
+    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    menu_cfg.text = menu_title;
+    const int choice = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                           "iexamine::curtains", menu_cfg, options );
     if( !lifetime || !context || you.pos_abs() != teardown.origin ) {
         return;
     }
@@ -391,17 +350,9 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
     if( here.furn( examp )->has_flag( ter_furn_flag::TFLAG_SIGN_ALWAYS ) || previous_signage_exists ) {
         if( you.has_trait( trait_ILLITERATE ) ) {
             const std::string msg = _( "You can't make sense of the message on the sign." );
-            if( !ccb::core::try_headless_notify_popup( "iexamine::sign_illiterate", msg ) ) {
-                popup( msg );
-            } else {
-                add_msg( m_info, msg );
-            }
+            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::sign_illiterate", msg );
         } else if( previous_signage_exists ) {
-            if( !ccb::core::try_headless_notify_popup( "iexamine::sign_read", existing_signage ) ) {
-                popup( "%s", existing_signage );
-            } else {
-                add_msg( m_info, "%s", existing_signage );
-            }
+            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::sign_read", existing_signage );
         } else {
             you.add_msg_if_player( m_neutral, _( "Nothing legible on the sign." ) );
         }
@@ -421,22 +372,12 @@ void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
                                         _( "Overwrite the existing message on the sign?" ) :
                                         _( "Add a message to the sign?" );
             std::string ignore_message = _( "You leave the sign alone." );
-            const std::optional<bool> write_ans = ccb::core::try_headless_confirm_yn(
-                    "iexamine::sign_write_confirm", query_message );
-            if( write_ans ? *write_ans : query_yn( query_message ) ) {
-                std::string signage;
+            if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                    "iexamine::sign_write_confirm", query_message ) ) {
                 const std::string write_label = _( "Write what?" );
-                if( ccb::core::has_active_ui_prompt_hook() ) {
-                    if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
-                            "iexamine::sign_write", write_label, "" ) ) {
-                        signage = *input;
-                    }
-                } else {
-                    string_input_popup_imgui write_popup( 50 );
-                    write_popup.set_label( write_label );
-                    write_popup.set_identifier( "signage" );
-                    signage = write_popup.query();
-                }
+                const std::string signage =
+                    ccb::legacy_frontends::menus::prompt_iexamine_text_imgui(
+                        "iexamine::sign_write", 50, "", write_label, "signage" ).value_or( "" );
                 if( signage.empty() ) {
                     you.add_msg_if_player( m_neutral, ignore_message );
                 } else {

@@ -34,12 +34,10 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
-#include "crafting_gui.h"
 #include "creature.h"
 #include "debug.h"
 #include "disassembly.h"
@@ -53,8 +51,8 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
-#include "input_popup.h"
 #include "iexamine.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -97,7 +95,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -165,9 +162,8 @@ bool Character::check_eligible_containers_for_crafting( const recipe &rec, int b
             const std::string msg = string_format(
                                         _( "You don't have anything in which to store %s and may have to pour it out as soon as it is prepared!  Proceed?" ),
                                         prod.tname() );
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "crafting::check_eligible_containers", msg );
-            if( ans ? !*ans : !query_yn( msg ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_crafting_yn(
+                    "crafting::check_eligible_containers", msg ) ) {
                 return false;
             }
         }

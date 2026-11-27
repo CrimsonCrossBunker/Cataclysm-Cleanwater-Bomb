@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -68,7 +68,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -102,7 +101,6 @@
 #include "options.h"
 #include "output.h"
 #include "overmap.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -123,8 +121,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -190,9 +186,8 @@ void iexamine::pit_covered( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const std::string prompt_msg = _( "Remove cover?" );
-    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                        "iexamine::pit_covered", prompt_msg );
-    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            "iexamine::pit_covered", prompt_msg ) ) {
         return;
     }
     if( lifetime && context && you.pos_abs() == choice.origin ) {
@@ -234,9 +229,8 @@ void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const std::string prompt_msg = _( "Attempt to crack the safe?" );
-    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                        "iexamine::safe_crack", prompt_msg );
-    if( ( ans ? *ans : query_yn( prompt_msg ) ) && lifetime && context &&
+    if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            "iexamine::safe_crack", prompt_msg ) && lifetime && context &&
         you.pos_abs() == choice.origin ) {
         submit_safe_interaction( you, here, choice );
     }
@@ -248,9 +242,8 @@ void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
 void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string prompt_msg = _( "Attempt to hack this safe?" );
-    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                        "iexamine::gunsafe_el_hack", prompt_msg );
-    if( ans ? *ans : query_yn( prompt_msg ) ) {
+    if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            "iexamine::gunsafe_el_hack", prompt_msg ) ) {
         try_start_hacking( you, examp );
     }
 }
@@ -299,28 +292,14 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
             action = act::pick;
         } else {
             const std::string prompt_text = string_format( _( "What to do with the %s?" ), target_name );
-            const std::string opt_pick = _( "Pick the lock" );
-            const std::string opt_pry = _( "Pry open" );
-            int ret = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                const std::vector<ccb::core::ui_prompt_option> options = {
-                    { act::pick, "pick", opt_pick, true },
-                    { act::pry, "pry", opt_pry, true },
-                };
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "iexamine::locked_object", prompt_text, options, true ) ) {
-                    if( *chosen == act::pick || *chosen == act::pry ) {
-                        ret = *chosen;
-                    }
-                }
-            } else {
-                uilist amenu;
-                amenu.text = prompt_text;
-                amenu.addentry( 0, true, 'l', opt_pick );
-                amenu.addentry( 1, true, 'p', opt_pry );
-                amenu.query();
-                ret = amenu.ret;
-            }
+            const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+                { act::pick, "pick", _( "Pick the lock" ), true, 'l' },
+                { act::pry, "pry", _( "Pry open" ), true, 'p' },
+            };
+            ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+            menu_cfg.text = prompt_text;
+            const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                                "iexamine::locked_object", menu_cfg, options );
             if( ret < act::pick || ret > act::pry ) {
                 return;
             }
@@ -416,9 +395,8 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         query += "\n";
         query += _( "Time to attempt: " );
         query += time_string;
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iexamine::locked_object_pick", query );
-        if( ans ? !*ans : !query_yn( query ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::locked_object_pick", query ) ) {
             return;
         }
         const use_function *iuse_fn = it->type->get_use( "PICK_LOCK" );
@@ -465,15 +443,13 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
                 const std::string claim_prompt = string_format(
                                                      _( "There's nobody here to protect %s.  Do you want to claim ownership?" ),
                                                      temp_camp->camp_name() );
-                const std::optional<bool> claim_ans = ccb::core::try_headless_confirm_yn(
-                        "iexamine::bulletin_board_claim", claim_prompt );
-                if( claim_ans ? *claim_ans : query_yn( claim_prompt ) ) {
+                if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                        "iexamine::bulletin_board_claim", claim_prompt ) ) {
                     const std::string plunder_prompt = string_format(
                                                            _( "Take whatever you can find from the stores?  This may anger %s and their allies." ),
                                                            temp_camp->get_owner()->get_name() );
-                    const std::optional<bool> plunder_ans = ccb::core::try_headless_confirm_yn(
-                            "iexamine::bulletin_board_plunder", plunder_prompt );
-                    bool plunder = plunder_ans ? *plunder_ans : query_yn( plunder_prompt );
+                    const bool plunder = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                                             "iexamine::bulletin_board_plunder", plunder_prompt );
                     temp_camp->handle_takeover_by( you.get_faction()->id, plunder );
                     return;
                 }
@@ -511,9 +487,8 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
         bool remove_eye = false;
         if( items.only_item().typeId() == itype_petrified_eye ) {
             const std::string prompt_msg = _( "Remove the petrified eye from the pedestal?" );
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "iexamine::pedestal_wyrm", prompt_msg );
-            remove_eye = ans ? *ans : query_yn( prompt_msg );
+            remove_eye = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                             "iexamine::pedestal_wyrm", prompt_msg );
         }
         if( remove_eye ) {
             here.i_clear( examp );
@@ -557,9 +532,8 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
         get_timed_events().add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
     } else if( you.has_amount( itype_petrified_eye, 1 ) ) {
         const std::string prompt_msg = _( "Place your petrified eye on the pedestal?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iexamine::pedestal_temple", prompt_msg );
-        if( ans ? *ans : query_yn( prompt_msg ) ) {
+        if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::pedestal_temple", prompt_msg ) ) {
             you.use_amount( itype_petrified_eye, 1 );
             add_msg( _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_dirt );
@@ -593,23 +567,10 @@ void iexamine::door_peephole( Character &you, const tripoint_bub_ms &examp )
 
     // Peek through the peephole, or open the door.
     const std::string title = _( "Do what with the door?" );
-    const std::string opt0 = _( "Peek through peephole." );
-    const std::string opt1 = _( "Open door." );
-    int choice = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "peek", opt0, true },
-            { 1, "open", opt1, true },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::door_peephole", title, options, true ) ) {
-            if( *chosen == 0 || *chosen == 1 ) {
-                choice = *chosen;
-            }
-        }
-    } else {
-        choice = uilist( title, { opt0, opt1 } );
-    }
+    const std::vector<std::string> labels = { _( "Peek through peephole." ), _( "Open door." ) };
+    const std::vector<std::string> ids = { "peek", "open" };
+    const int choice = ccb::legacy_frontends::menus::choose_iexamine_label(
+                           "iexamine::door_peephole", title, labels, ids );
     if( choice == 0 ) {
         // Peek
         g->peek( examp );
@@ -626,9 +587,8 @@ void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
     const std::string prompt_msg = string_format( _( "Flip the %s?" ), here.tername( examp ) );
-    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                        "iexamine::fswitch", prompt_msg );
-    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            "iexamine::fswitch", prompt_msg ) ) {
         none( you, examp );
         return;
     }

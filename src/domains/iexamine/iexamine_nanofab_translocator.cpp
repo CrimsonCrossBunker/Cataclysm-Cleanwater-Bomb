@@ -36,7 +36,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -69,7 +69,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -102,7 +101,6 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -123,8 +121,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -179,11 +175,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
             const std::string msg = string_format(
                                         _( "FABRICATOR COMPLIANT ITEM %s DETECTED, BUT NOT DAMAGED REMOVE WORKING ITEM FROM FABRICATOR" ),
                                         new_item.display_name() );
-            if( !ccb::core::try_headless_notify_popup( "iexamine::nanofab_not_damaged", msg ) ) {
-                popup( "%s", msg );
-            } else {
-                add_msg( m_info, "%s", msg );
-            }
+            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::nanofab_not_damaged", msg );
             sounds::sound( spawn_point, 10, sounds::sound_t::speech,
                            _( "REMOVE WORKING ITEM FROM FABRICATOR." ), true );
             return;
@@ -193,11 +185,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
             const std::string msg = string_format(
                                         _( "ITEM %s DETECTED, CONTENTS OF ITEM WILL BE DESTROYED BY FABRICATOR PLEASE EMPTY ITEM AND RETURN" ),
                                         new_item.display_name() );
-            if( !ccb::core::try_headless_notify_popup( "iexamine::nanofab_not_empty", msg ) ) {
-                popup( "%s", msg );
-            } else {
-                add_msg( m_info, "%s", msg );
-            }
+            ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::nanofab_not_empty", msg );
             sounds::sound( spawn_point, 10, sounds::sound_t::speech,
                            _( "PLEASE EMPTY ITEM AND RETURN." ), true );
             return;
@@ -208,9 +196,8 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
         const std::string repair_prompt = string_format(
                                               _( "FABRICATOR COMPLIANT ITEM %s DETECTED, REPAIR INTEGRITY DAMAGE?" ),
                                               new_item.display_name() );
-        const std::optional<bool> repair_ans = ccb::core::try_headless_confirm_yn(
-                "iexamine::nanofab_repair", repair_prompt );
-        if( repair_ans ? !*repair_ans : !query_yn( repair_prompt ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::nanofab_repair", repair_prompt ) ) {
             return;
         }
 
@@ -260,11 +247,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
         const std::string missing = reqs.list_missing();
-        if( !ccb::core::try_headless_notify_popup( "iexamine::nanofab_missing", missing ) ) {
-            popup( "%s", missing );
-        } else {
-            add_msg( m_info, "%s", missing );
-        }
+        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::nanofab_missing", missing );
         return;
     }
 
@@ -297,9 +280,8 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string forge_prompt =
         _( "Use the superalloy forge?  Requires 4 any small steel sheets and 5 nanomaterial canisters." );
-    const std::optional<bool> forge_ans = ccb::core::try_headless_confirm_yn(
-            "iexamine::nanoforge_use", forge_prompt );
-    if( forge_ans ? !*forge_ans : !query_yn( forge_prompt ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            "iexamine::nanoforge_use", forge_prompt ) ) {
         none( you, examp );
         return;
     }
@@ -338,11 +320,7 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
         const std::string missing = reqs.list_missing();
-        if( !ccb::core::try_headless_notify_popup( "iexamine::nanoforge_missing", missing ) ) {
-            popup( "%s", missing );
-        } else {
-            add_msg( m_info, "%s", missing );
-        }
+        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::nanoforge_missing", missing );
         return;
     }
 
@@ -363,9 +341,8 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = get_map();
     const std::string prompt_msg = string_format( _( "Use the %s?" ), here.tername( examp ) );
-    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                        "iexamine::gaspump_use", prompt_msg );
-    if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            "iexamine::gaspump_use", prompt_msg ) ) {
         none( you, examp );
         return;
     }
@@ -416,25 +393,14 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
 
         const std::string opt_teleport = _( "Translocate" );
         const std::string opt_adjust = _( "Adjust activation status" );
-        int ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> prompt_options = {
-                { TELEPORT, "teleport", opt_teleport, true },
-                { ADJUST_ACTIVATION, "adjust_activation", opt_adjust, true },
-            };
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iexamine::translocator", _( "Translocator" ), prompt_options, true ) ) {
-                if( *chosen == TELEPORT || *chosen == ADJUST_ACTIVATION ) {
-                    ret = *chosen;
-                }
-            }
-        } else {
-            uilist menu;
-            menu.addentry( TELEPORT, true, 't', opt_teleport );
-            menu.addentry( ADJUST_ACTIVATION, true, 'a', opt_adjust );
-            menu.query();
-            ret = menu.ret;
-        }
+        const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> prompt_options = {
+            { TELEPORT, "teleport", opt_teleport, true, 't' },
+            { ADJUST_ACTIVATION, "adjust_activation", opt_adjust, true, 'a' },
+        };
+        ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+        menu_cfg.title = _( "Translocator" );
+        const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                            "iexamine::translocator", menu_cfg, prompt_options );
 
         switch( ret ) {
             case TELEPORT: {
@@ -451,9 +417,8 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
                     add_msg( m_info, _( "Translocator gate active." ) );
                 } else {
                     const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
-                    const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                        "iexamine::translocator_deactivate", prompt_msg );
-                    if( ans ? *ans : query_yn( prompt_msg ) ) {
+                    if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                            "iexamine::translocator_deactivate", prompt_msg ) ) {
                         player_character.translocators.deactivate_teleporter( omt_loc, examp );
                     }
                 }
@@ -470,9 +435,8 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
             add_msg( m_info, _( "Translocator gate active." ) );
         } else {
             const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "iexamine::translocator_deactivate", prompt_msg );
-            if( ans ? *ans : query_yn( prompt_msg ) ) {
+            if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                    "iexamine::translocator_deactivate", prompt_msg ) ) {
                 player_character.translocators.deactivate_teleporter( omt_loc, examp );
             }
         }

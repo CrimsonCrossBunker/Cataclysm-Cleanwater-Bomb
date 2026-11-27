@@ -28,7 +28,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "damage.h"
@@ -77,11 +76,9 @@
 #include "npctrade.h"
 #include "omdata.h"
 #include "options.h"
-#include "overmap_ui.h"
 #include "path_info.h"
 #include "pathfinding.h"
 #include "pickup.h"
-#include "popup.h"
 #include "profession.h"
 #include "proficiency.h"
 #include "recipe.h"
@@ -96,9 +93,9 @@
 #include "talker.h"
 #include "temp_crafting_inventory.h"
 #include "tool_activity_target.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "translations.h"
 #include "trap.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -354,7 +351,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
 
     Creature *hostile_critter = is_hostile_very_close( true );
     if( hostile_critter != nullptr ) {
-        if( !ccb::internal::game_split::confirm_yn_or_headless( "game::butcher_hostile",
+        if( !ccb::legacy_frontends::menus::confirm_crafting_yn( "game::butcher_hostile",
                 string_format( _( "You see %s nearby!  Start butchering anyway?" ),
                                hostile_critter->disp_name() ) ) ) {
             return;
@@ -446,40 +443,25 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             } );
         }
 
-        int chosen_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( entries.size() );
-            for( const butcher_menu_entry &entry : entries ) {
-                options.push_back( {
-                    entry.retval, std::to_string( entry.retval ), entry.label, true
-                } );
-            }
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "game::butcher", title, options, true ) ) {
-                if( ccb::internal::game_split::is_valid_headless_choice( options, *chosen ) ) {
-                    chosen_ret = *chosen;
-                }
-            }
-        } else {
-            uilist kmenu;
-            kmenu.text = title;
-            for( const butcher_menu_entry &entry : entries ) {
-                if( entry.char_hotkey >= 0 ) {
-                    if( entry.col.empty() ) {
-                        kmenu.addentry( entry.retval, true, entry.char_hotkey, entry.label );
-                    } else {
-                        kmenu.addentry_col( entry.retval, true, entry.char_hotkey, entry.label, entry.col );
-                    }
-                } else if( entry.col.empty() ) {
-                    kmenu.addentry( entry.retval, true, entry.opt_hotkey, entry.label );
-                } else {
-                    kmenu.addentry_col( entry.retval, true, entry.opt_hotkey, entry.label, entry.col );
-                }
-            }
-            kmenu.query();
-            chosen_ret = kmenu.ret;
+        std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options;
+        options.reserve( entries.size() );
+        for( const butcher_menu_entry &entry : entries ) {
+            options.emplace_back(
+                entry.retval,
+                std::to_string( entry.retval ),
+                entry.label,
+                true,
+                entry.char_hotkey,
+                std::string{},
+                entry.col,
+                ccb::legacy_frontends::menus::crafting_entry_color::none,
+                entry.char_hotkey < 0 && entry.opt_hotkey.has_value() ? static_cast<int>( ACTION_BUTCHER ) : -1,
+                entry.char_hotkey < 0 && !entry.opt_hotkey.has_value() );
         }
+        ccb::legacy_frontends::menus::crafting_menu_config cfg;
+        cfg.text = title;
+        const int chosen_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                                   "game::butcher", cfg, options );
 
         if( chosen_ret < 0 || chosen_ret >= NUM_BUTCHER_ACTIONS ) {
             return;

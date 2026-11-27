@@ -27,7 +27,8 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -40,9 +41,6 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input.h"
-#include "input_context.h"
-#include "input_popup.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
@@ -70,8 +68,6 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -125,7 +121,6 @@ static const vpart_id vpart_frame( "frame" );
 static const vproto_id vehicle_prototype_none( "none" );
 
 using ccb::internal::crafting_split::excavated_pit_floor;
-using ccb::internal::crafting_split::confirm_yn_or_headless;
 
 namespace ccb::internal::crafting_split
 {
@@ -224,15 +219,10 @@ static vpart_id vpart_from_item( const itype_id &item_id )
 
 void construct::done_vehicle( const tripoint_bub_ms &p, Character & )
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::string name = ccb::core::try_headless_text_input(
-                                     "construction::done_vehicle", _( "Enter new vehicle name:" ), "" ).value_or( "" );
-        complete_vehicle( p, name );
-        return;
-    }
-    string_input_popup_imgui popup( 60 );
-    popup.set_label( _( "Enter new vehicle name:" ) );
-    complete_vehicle( p, popup.query() );
+    const std::string name = ccb::legacy_frontends::menus::prompt_crafting_text_imgui(
+                                 "construction::done_vehicle", 60, "",
+                                 _( "Enter new vehicle name:" ) ).value_or( "" );
+    complete_vehicle( p, name );
 }
 
 void construct::complete_vehicle( const tripoint_bub_ms &p, const std::string &selected_name )
@@ -285,9 +275,9 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
     here.partial_con_remove( p );
 
     place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
-    if( reveal ? *reveal : who.is_avatar() &&
-        confirm_yn_or_headless( "construction::complete_wiring",
-                                _( "Also reveal all nearby wirings?" ) ) ) {
+    if( reveal ? *reveal : ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+            who, "construction::complete_wiring",
+            _( "Also reveal all nearby wirings?" ) ) ) {
         // This is a *really* terrible check to ensure we iterate the current OMT and nothing else.
         const tripoint_abs_omt current_omt( coords::project_to<coords::omt>( here.get_abs( p ) ) );
         for( const tripoint_bub_ms &target : here.points_on_zlevel() ) {
@@ -444,7 +434,7 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
     player_character.mod_sleepiness( 10 + mine_penalty + no_mut_penalty );
 
     if( here.ter( p_below ) == ter_t_lava ) {
-        if( !( proceed ? *proceed : confirm_yn_or_headless(
+        if( !( proceed ? *proceed : ccb::legacy_frontends::menus::confirm_crafting_yn(
                    "construction::dig_lava",
                    _( "The rock feels much warmer than normal.  Proceed?" ) ) ) ) {
             here.ter_set( p, ter_t_pit ); // You dug down a bit before detecting the problem

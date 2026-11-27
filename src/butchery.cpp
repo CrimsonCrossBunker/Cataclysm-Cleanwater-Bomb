@@ -55,7 +55,8 @@
 #include "text_snippets.h"
 #include "translation.h"
 #include "translations.h"
-#include "uilist.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "units.h"
 #include "weakpoint.h"
 
@@ -262,7 +263,8 @@ static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
     }
     const std::string prompt = butchery_empathy_prompt( you, monster );
     if( !prompt.empty() && !( consent ? *consent :
-                              you.is_avatar() && query_yn( "%s", prompt ) ) ) {
+                              ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                  you, "butchery::empathy", prompt ) ) ) {
         return false;
     }
     if( !you.is_avatar() ) {
@@ -341,8 +343,10 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
         selection.type = corpse->get_mtype()->id;
         selection.action = action;
         selection.allow_theft = !corpse->is_owned_by( who, true );
-        if( selection.allow_theft && !who.query_yn(
-                _( "Butchering the %s may anger the people who own it, continue?" ), corpse->tname() ) ) {
+        if( selection.allow_theft && !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                who, "butchery::theft",
+                string_format( _( "Butchering the %s may anger the people who own it, continue?" ),
+                               corpse->tname() ) ) ) {
             return false;
         }
         if( !lifetime || !context || who.pos_abs() != origin || !corpse ) {
@@ -350,7 +354,8 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
         }
         if( butchery_needs_empathy_check( who, action ) && confirmed.insert( selection.type ).second ) {
             const std::string prompt = butchery_empathy_prompt( who, selection.type );
-            if( !prompt.empty() && !who.query_yn( "%s", prompt ) ) {
+            if( !prompt.empty() && !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                    who, "butchery::empathy", prompt ) ) {
                 return false;
             }
         }
@@ -455,7 +460,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
         }
 
         if( you.is_avatar() ) {
-            popup( popup_output );
+            ccb::legacy_frontends::menus::notify_crafting_popup( "butchery::missing_tools", popup_output );
         } else {
             you.add_msg_if_player( m_info, "%s", popup_output );
         }
@@ -1648,128 +1653,132 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
         return cut_time( bt );
     };
 
-    uilist smenu;
-    smenu.desc_enabled = true;
-    smenu.title = _( "Choose type of butchery:" );
+    ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+    menu_cfg.desc_enabled = true;
+    menu_cfg.title = _( "Choose type of butchery:" );
 
-    smenu.addentry_col( static_cast<int>( butcher_type::QUICK ), is_enabled( butcher_type::QUICK ),
-                        'B', _( "Quick butchery" )
-                        + progress_str( butcher_type::QUICK ),
-                        time_or_disabledreason( butcher_type::QUICK ),
-                        wrap60( string_format( "%s  %s",
-                                _( "This technique is used when you are in a hurry, "
-                                   "but still want to harvest something from the corpse. "
-                                   " Yields are lower as you don't try to be precise, "
-                                   "but it's useful if you don't want to set up a workshop.  "
-                                   "Prevents zombies from raising." ),
-                                msgFactor ) ) );
-    smenu.addentry_col( static_cast<int>( butcher_type::FULL ),
-                        is_enabled( butcher_type::FULL ),
-                        'b', _( "Full butchery" )
-                        + progress_str( butcher_type::FULL ),
-                        time_or_disabledreason( butcher_type::FULL ),
-                        wrap60( string_format( "%s  %s",
-                                _( "This technique is used to properly butcher a corpse, "
-                                   "and requires a rope & a tree or a butchering rack, "
-                                   "a flat surface (for ex. a table, a leather tarp, etc.) "
-                                   "and good tools.  Yields are plentiful and varied, "
-                                   "but it is time consuming." ),
-                                msgFactor ) ) );
-    smenu.addentry_col( static_cast<int>( butcher_type::FIELD_DRESS ),
-                        is_enabled( butcher_type::FIELD_DRESS ),
-                        'f', _( "Field dress corpse" )
-                        + progress_str( butcher_type::FIELD_DRESS ),
-                        time_or_disabledreason( butcher_type::FIELD_DRESS ),
-                        wrap60( string_format( "%s  %s",
-                                _( "Technique that involves removing internal organs and "
-                                   "viscera to protect the corpse from rotting from inside.  "
-                                   "Yields internal organs.  Carcass will be lighter and will "
-                                   "stay fresh longer.  Can be combined with other methods for "
-                                   "better effects." ),
-                                msgFactor ) ) );
-    smenu.addentry_col( static_cast<int>( butcher_type::SKIN ),
-                        is_enabled( butcher_type::SKIN ),
-                        's', _( "Skin corpse" )
-                        + progress_str( butcher_type::SKIN ),
-                        time_or_disabledreason( butcher_type::SKIN ),
-                        wrap60( string_format( "%s  %s",
-                                _( "Skinning a corpse is an involved and careful process that "
-                                   "usually takes some time.  You need skill and an appropriately "
-                                   "sharp and precise knife to do a good job.  Some corpses are "
-                                   "too small to yield a full-sized hide and will instead produce "
-                                   "scraps that can be used in other ways." ),
-                                msgFactor ) ) );
-    smenu.addentry_col( static_cast<int>( butcher_type::BLEED ),
-                        is_enabled( butcher_type::BLEED ),
-                        'e', _( "Bleed corpse" )
-                        + progress_str( butcher_type::BLEED ),
-                        time_or_disabledreason( butcher_type::BLEED ),
-                        wrap60( string_format( "%s  %s",
-                                _( "Bleeding involves severing the carotid arteries and jugular "
-                                   "veins, or the blood vessels from which they arise.  "
-                                   "You need skill and an appropriately sharp and precise knife "
-                                   "to do a good job." ),
-                                msgFactor ) ) );
-    smenu.addentry_col( static_cast<int>( butcher_type::QUARTER ),
-                        is_enabled( butcher_type::QUARTER ),
-                        'q', _( "Quarter corpse" )
-                        + progress_str( butcher_type::QUARTER ),
-                        time_or_disabledreason( butcher_type::QUARTER ),
-                        wrap60( string_format( "%s  %s",
-                                _( "By quartering a previously field dressed corpse you will "
-                                   "acquire four parts with reduced weight and volume.  It "
-                                   "may help in transporting large game.  This action destroys "
-                                   "skin, hide, pelt, etc., so don't use it if you want to "
-                                   "harvest them later." ),
-                                msgFactor ) ) );
-    smenu.addentry_col( static_cast<int>( butcher_type::DISMEMBER ),
-                        is_enabled( butcher_type::DISMEMBER ),
-                        'm', _( "Dismember corpse" )
-                        + progress_str( butcher_type::DISMEMBER ),
-                        time_or_disabledreason( butcher_type::DISMEMBER ),
-                        wrap60( string_format( "%s  %s",
-                                _( "If you're aiming to just destroy a body outright and don't "
-                                   "care about harvesting it, dismembering it will hack it apart "
-                                   "in a very short amount of time but yields little to no usable flesh." ),
-                                msgFactor ) ) );
-    smenu.addentry_col( static_cast<int>( butcher_type::DISSECT ),
-                        is_enabled( butcher_type::DISSECT ),
-                        'd', _( "Dissect corpse" )
-                        + progress_str( butcher_type::DISSECT ),
-                        time_or_disabledreason( butcher_type::DISSECT ),
-                        wrap60( string_format( "%s  %s%s",
-                                _( "By careful dissection of the corpse, you will examine it for "
-                                   "possible bionic implants, or discrete organs and harvest them "
-                                   "if possible.  Requires scalpel-grade cutting tools, ruins "
-                                   "corpse, and consumes a lot of time.  Your medical knowledge "
-                                   "is most useful here." ),
-                                msgFactorD, dissect_wp_hint ) ) );
-    smenu.query();
-    switch( smenu.ret ) {
+    const std::vector<ccb::legacy_frontends::menus::crafting_menu_option> menu_opts = {
+        {
+            static_cast<int>( butcher_type::QUICK ), "quick",
+            _( "Quick butchery" ) + progress_str( butcher_type::QUICK ),
+            is_enabled( butcher_type::QUICK ), 'B',
+            wrap60( string_format( "%s  %s",
+                                   _( "This technique is used when you are in a hurry, "
+                                      "but still want to harvest something from the corpse. "
+                                      " Yields are lower as you don't try to be precise, "
+                                      "but it's useful if you don't want to set up a workshop.  "
+                                      "Prevents zombies from raising." ),
+                                   msgFactor ) ),
+            time_or_disabledreason( butcher_type::QUICK )
+        },
+        {
+            static_cast<int>( butcher_type::FULL ), "full",
+            _( "Full butchery" ) + progress_str( butcher_type::FULL ),
+            is_enabled( butcher_type::FULL ), 'b',
+            wrap60( string_format( "%s  %s",
+                                   _( "This technique is used to properly butcher a corpse, "
+                                      "and requires a rope & a tree or a butchering rack, "
+                                      "a flat surface (for ex. a table, a leather tarp, etc.) "
+                                      "and good tools.  Yields are plentiful and varied, "
+                                      "but it is time consuming." ),
+                                   msgFactor ) ),
+            time_or_disabledreason( butcher_type::FULL )
+        },
+        {
+            static_cast<int>( butcher_type::FIELD_DRESS ), "field_dress",
+            _( "Field dress corpse" ) + progress_str( butcher_type::FIELD_DRESS ),
+            is_enabled( butcher_type::FIELD_DRESS ), 'f',
+            wrap60( string_format( "%s  %s",
+                                   _( "Technique that involves removing internal organs and "
+                                      "viscera to protect the corpse from rotting from inside.  "
+                                      "Yields internal organs.  Carcass will be lighter and will "
+                                      "stay fresh longer.  Can be combined with other methods for "
+                                      "better effects." ),
+                                   msgFactor ) ),
+            time_or_disabledreason( butcher_type::FIELD_DRESS )
+        },
+        {
+            static_cast<int>( butcher_type::SKIN ), "skin",
+            _( "Skin corpse" ) + progress_str( butcher_type::SKIN ),
+            is_enabled( butcher_type::SKIN ), 's',
+            wrap60( string_format( "%s  %s",
+                                   _( "Skinning a corpse is an involved and careful process that "
+                                      "usually takes some time.  You need skill and an appropriately "
+                                      "sharp and precise knife to do a good job.  Some corpses are "
+                                      "too small to yield a full-sized hide and will instead produce "
+                                      "scraps that can be used in other ways." ),
+                                   msgFactor ) ),
+            time_or_disabledreason( butcher_type::SKIN )
+        },
+        {
+            static_cast<int>( butcher_type::BLEED ), "bleed",
+            _( "Bleed corpse" ) + progress_str( butcher_type::BLEED ),
+            is_enabled( butcher_type::BLEED ), 'e',
+            wrap60( string_format( "%s  %s",
+                                   _( "Bleeding involves severing the carotid arteries and jugular "
+                                      "veins, or the blood vessels from which they arise.  "
+                                      "You need skill and an appropriately sharp and precise knife "
+                                      "to do a good job." ),
+                                   msgFactor ) ),
+            time_or_disabledreason( butcher_type::BLEED )
+        },
+        {
+            static_cast<int>( butcher_type::QUARTER ), "quarter",
+            _( "Quarter corpse" ) + progress_str( butcher_type::QUARTER ),
+            is_enabled( butcher_type::QUARTER ), 'q',
+            wrap60( string_format( "%s  %s",
+                                   _( "By quartering a previously field dressed corpse you will "
+                                      "acquire four parts with reduced weight and volume.  It "
+                                      "may help in transporting large game.  This action destroys "
+                                      "skin, hide, pelt, etc., so don't use it if you want to "
+                                      "harvest them later." ),
+                                   msgFactor ) ),
+            time_or_disabledreason( butcher_type::QUARTER )
+        },
+        {
+            static_cast<int>( butcher_type::DISMEMBER ), "dismember",
+            _( "Dismember corpse" ) + progress_str( butcher_type::DISMEMBER ),
+            is_enabled( butcher_type::DISMEMBER ), 'm',
+            wrap60( string_format( "%s  %s",
+                                   _( "If you're aiming to just destroy a body outright and don't "
+                                      "care about harvesting it, dismembering it will hack it apart "
+                                      "in a very short amount of time but yields little to no usable flesh." ),
+                                   msgFactor ) ),
+            time_or_disabledreason( butcher_type::DISMEMBER )
+        },
+        {
+            static_cast<int>( butcher_type::DISSECT ), "dissect",
+            _( "Dissect corpse" ) + progress_str( butcher_type::DISSECT ),
+            is_enabled( butcher_type::DISSECT ), 'd',
+            wrap60( string_format( "%s  %s%s",
+                                   _( "By careful dissection of the corpse, you will examine it for "
+                                      "possible bionic implants, or discrete organs and harvest them "
+                                      "if possible.  Requires scalpel-grade cutting tools, ruins "
+                                      "corpse, and consumes a lot of time.  Your medical knowledge "
+                                      "is most useful here." ),
+                                   msgFactorD, dissect_wp_hint ) ),
+            time_or_disabledreason( butcher_type::DISSECT )
+        },
+    };
+    const int smenu_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                              "butchery::choose_type", menu_cfg, menu_opts );
+    switch( smenu_ret ) {
         case static_cast<int>( butcher_type::QUICK ):
             return butcher_type::QUICK;
-            break;
         case static_cast<int>( butcher_type::FULL ):
             return butcher_type::FULL;
-            break;
         case static_cast<int>( butcher_type::FIELD_DRESS ):
             return butcher_type::FIELD_DRESS;
-            break;
         case static_cast<int>( butcher_type::SKIN ):
             return butcher_type::SKIN;
-            break;
         case static_cast<int>( butcher_type::BLEED ) :
             return butcher_type::BLEED;
-            break;
         case static_cast<int>( butcher_type::QUARTER ):
             return butcher_type::QUARTER;
-            break;
         case static_cast<int>( butcher_type::DISMEMBER ):
             return butcher_type::DISMEMBER;
-            break;
         case static_cast<int>( butcher_type::DISSECT ):
             return butcher_type::DISSECT;
-            break;
         default:
             return std::nullopt;
     }

@@ -34,12 +34,10 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
-#include "crafting_gui.h"
 #include "creature.h"
 #include "debug.h"
 #include "disassembly.h"
@@ -53,8 +51,8 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
-#include "input_popup.h"
 #include "iexamine.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -97,7 +95,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -118,7 +115,6 @@ static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 using ccb::internal::crafting_split::aggregate_tool_debits;
 using ccb::internal::crafting_split::collect_step_tool_debits;
 using ccb::internal::crafting_split::pending_tool_debit;
-using ccb::internal::crafting_split::resolve_headless_choice;
 using ccb::internal::crafting_split::settled_tool_bucket;
 using ccb::internal::crafting_split::step_buckets_for_fraction;
 using ccb::internal::crafting_split::tool_covered_by_binding;
@@ -229,30 +225,17 @@ Character::select_tool_component( const std::vector < tool_comp > &tools, int ba
             return selected;    // and the fire goes out.
         }
 
-        int chosen_ret = UILIST_CANCEL;
         const std::string prompt_title = _( "Use which tool?" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( entries.size() );
-            for( size_t i = 0; i < entries.size(); ++i ) {
-                options.push_back( { static_cast<int>( i ), entries[i].id, entries[i].label, true } );
-            }
-            chosen_ret = resolve_headless_choice(
-                             ccb::core::try_headless_choose( "crafting::select_tool_component",
-                                 prompt_title, options, can_cancel ),
-                             options );
-        } else {
-            uilist tmenu;
-            for( const tool_choice_entry &entry : entries ) {
-                tmenu.addentry( entry.label );
-            }
-            tmenu.allow_cancel = can_cancel;
-
-            // Get selection via a popup menu
-            tmenu.title = prompt_title;
-            tmenu.query();
-            chosen_ret = tmenu.ret;
+        std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options;
+        options.reserve( entries.size() );
+        for( size_t i = 0; i < entries.size(); ++i ) {
+            options.emplace_back( static_cast<int>( i ), entries[i].id, entries[i].label, true );
         }
+        ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+        menu_cfg.title = prompt_title;
+        menu_cfg.allow_cancel = can_cancel;
+        const int chosen_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                                   "crafting::select_tool_component", menu_cfg, options );
 
         if( chosen_ret < 0 || static_cast < size_t>( chosen_ret ) >= map_has.size()
             + player_has.size() + both_has.size() ) {

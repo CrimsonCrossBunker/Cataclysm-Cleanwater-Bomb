@@ -34,12 +34,10 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
-#include "crafting_gui.h"
 #include "creature.h"
 #include "debug.h"
 #include "disassembly.h"
@@ -53,8 +51,8 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
-#include "input_popup.h"
 #include "iexamine.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -97,7 +95,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -115,8 +112,6 @@
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
-
-using ccb::internal::crafting_split::resolve_headless_choice;
 
 std::vector < Character * > Character::get_crafting_helpers() const
 {
@@ -262,32 +257,24 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
     if( craft_item_list.empty() ) {
         craft( loc, goto_recipe );
     } else {
-        int menu_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 0, "craft_new", _( "Craft new item" ), true },
-                { 1, "work_on_craft", _( "Work on craft" ), true },
-            };
-            menu_ret = resolve_headless_choice(
-                           ccb::core::try_headless_choose(
-                               "crafting::do_npc_craft_mode", "Craft what?", options, true ),
-                           options );
-        } else {
-            uilist menu;
-            menu.text = "Craft what?";
-            menu.addentry( 0, true, MENU_AUTOASSIGN, _( "Craft new item" ) );
-            menu.addentry( 1, true, MENU_AUTOASSIGN, _( "Work on craft" ) );
-            menu.query();
-            menu_ret = menu.ret;
-        }
+        ccb::legacy_frontends::menus::crafting_menu_config mode_cfg;
+        mode_cfg.text = "Craft what?";
+        const std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options = {
+            { 0, "craft_new", _( "Craft new item" ), true },
+            { 1, "work_on_craft", _( "Work on craft" ), true },
+        };
+        const int menu_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                                 "crafting::do_npc_craft_mode", mode_cfg, options );
 
         if( menu_ret == 0 ) {
             craft( loc, goto_recipe );
         } else if( menu_ret == 1 ) {
             int selected = 0;
-            auto build_entries = [&]( int prev_selected, const auto & add_entry ) {
-                add_entry( 0, "Start crafting" );
-                add_entry( 1, "Select all" );
+            auto build_entries = [&]( int prev_selected ) {
+                std::vector<ccb::legacy_frontends::menus::crafting_menu_option> item_opts;
+                item_opts.reserve( 2 + craft_item_list.size() );
+                item_opts.emplace_back( 0, "0", "Start crafting", true );
+                item_opts.emplace_back( 1, "1", "Select all", true );
                 int index = 2;
 
                 for( item_location &itm : craft_item_list ) {
@@ -308,43 +295,23 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
                     const std::string entry = enable ?
                                               string_format( "[x] %s", itm->tname() ) :
                                               string_format( "[ ] %s", itm->tname() );
-                    add_entry( index, entry );
+                    item_opts.emplace_back( index, std::to_string( index ), entry, true );
                     index++;
                 }
+                return item_opts;
             };
 
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                do {
-                    std::vector<ccb::core::ui_prompt_option> options;
-                    options.reserve( 2 + craft_item_list.size() );
-                    build_entries( selected, [&]( int retval, const std::string & label ) {
-                        options.push_back( { retval, std::to_string( retval ), label, true } );
-                    } );
-                    selected = resolve_headless_choice(
-                                   ccb::core::try_headless_choose(
-                                       "crafting::do_npc_craft_items", "Craft what?", options, true ),
-                                   options );
-                    if( selected == 0 ) {
-                        assign_activity( multi_craft_activity_actor() );
-                    }
-                } while( selected >= 1 );
-            } else {
-                uilist item_selection;
-                do {
-                    item_selection.init();
-                    item_selection.text = "Craft what?";
-                    item_selection.selected = selected;
-                    build_entries( selected, [&]( int retval, const std::string & label ) {
-                        item_selection.addentry( retval, true, MENU_AUTOASSIGN, label );
-                    } );
-                    item_selection.query();
-
-                    selected = item_selection.ret;
-                    if( selected == 0 ) {
-                        assign_activity( multi_craft_activity_actor() );
-                    }
-                } while( selected >= 1 );
-            }
+            do {
+                const auto item_opts = build_entries( selected );
+                ccb::legacy_frontends::menus::crafting_menu_config item_cfg;
+                item_cfg.text = "Craft what?";
+                item_cfg.initial_selected = selected;
+                selected = ccb::legacy_frontends::menus::choose_crafting_menu(
+                               "crafting::do_npc_craft_items", item_cfg, item_opts );
+                if( selected == 0 ) {
+                    assign_activity( multi_craft_activity_actor() );
+                }
+            } while( selected >= 1 );
         }
     }
 }

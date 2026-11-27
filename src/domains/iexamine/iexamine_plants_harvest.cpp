@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -68,7 +68,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -102,7 +101,6 @@
 #include "options.h"
 #include "output.h"
 #include "overmap.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -123,8 +121,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -299,9 +295,8 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
         const std::string drink_prompt = string_format(
                                              marloss ? _( "You feel out of place as you explore the %s. Drink?" ) :
                                              _( "You feel woozy as you explore the %s. Drink?" ), name );
-        const std::optional<bool> drink_ans = ccb::core::try_headless_confirm_yn(
-                "iexamine::flower_drink", drink_prompt );
-        if( drink_ans ? !*drink_ans : !query_yn( drink_prompt ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::flower_drink", drink_prompt ) ) {
             return;
         }
     }
@@ -317,9 +312,8 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
                                             missing_roots ?
                                             _( "You don't have a digging tool to dig up roots.  Pick %s anyway?" ) :
                                             _( "Pick %s?" ), name );
-        const std::optional<bool> pick_ans = ccb::core::try_headless_confirm_yn(
-                "iexamine::flower_pick", pick_prompt );
-        choice.pick = pick_ans ? *pick_ans : query_yn( pick_prompt );
+        choice.pick = ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                          "iexamine::flower_pick", pick_prompt );
     }
     if( !lifetime || !context ) {
         return;

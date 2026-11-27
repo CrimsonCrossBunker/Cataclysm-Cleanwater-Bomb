@@ -29,7 +29,6 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -46,11 +45,11 @@
 #include "generic_factory.h"
 #include "input.h"
 #include "input_context.h"
-#include "input_popup.h"
 #include "item.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "lua_platform_content.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -78,7 +77,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -108,7 +106,6 @@ using ccb::internal::crafting_split::can_construct;
 using ccb::internal::crafting_split::construction_menu_headless_choose;
 using ccb::internal::crafting_split::finish_place_construction;
 using ccb::internal::crafting_split::load_available_constructions;
-using ccb::internal::crafting_split::notify_popup_or_headless;
 using ccb::internal::crafting_split::player_can_build;
 using ccb::internal::crafting_split::player_can_build_valid_constructions;
 using ccb::internal::crafting_split::player_can_see_to_build;
@@ -225,8 +222,9 @@ construction_id construction_menu( const bool blueprint )
     load_available_constructions( available, cat_available, filter_mode );
 
     if( available.empty() ) {
-        notify_popup_or_headless( "construction::menu_empty",
-                                  _( "You can not construct anything here." ) );
+        ccb::legacy_frontends::menus::notify_crafting_popup(
+            "construction::menu_empty",
+            _( "You can not construct anything here." ) );
         return construction_id( -1 );
     }
 
@@ -588,30 +586,16 @@ construction_id construction_menu( const bool blueprint )
             blink = true;
         }
         if( action == "FILTER" ) {
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                if( const std::optional<std::string> input = ccb::core::try_headless_text_input(
-                        "construction::filter", _( "Search" ),
-                        tabindex == tabcount - 1 ? filter : std::string() ) ) {
-                    filter = *input;
-                    uistate.construction_filter = filter;
-                    update_info = true;
-                    update_cat = true;
-                    tabindex = tabcount - 1;
-                }
-            } else {
-                string_input_popup_imgui popup( 50 );
-                popup.set_label( _( "Search" ) );
-                popup.set_description( _( "Filter" ) );
-                popup.set_text( tabindex == tabcount - 1 ? filter : std::string() );
-                popup.set_identifier( "construction" );
-                std::string result = popup.query();
-                if( !popup.cancelled() ) {
-                    filter = result;
-                    uistate.construction_filter = filter;
-                    update_info = true;
-                    update_cat = true;
-                    tabindex = tabcount - 1;
-                }
+            if( const std::optional<std::string> result =
+                    ccb::legacy_frontends::menus::prompt_crafting_text_imgui(
+                        "construction::filter", 50,
+                        tabindex == tabcount - 1 ? filter : std::string(),
+                        _( "Search" ), _( "Filter" ), "construction" ) ) {
+                filter = *result;
+                uistate.construction_filter = filter;
+                update_info = true;
+                update_cat = true;
+                tabindex = tabcount - 1;
             }
         } else if( action == "RESET_FILTER" ) {
             if( tabindex == tabcount - 1 && !filter.empty() ) {
@@ -663,7 +647,8 @@ construction_id construction_menu( const bool blueprint )
                     }
                     exit = true;
                 } else {
-                    notify_popup_or_headless( "construction::cannot_build", _( "You can't build that!" ) );
+                    ccb::legacy_frontends::menus::notify_crafting_popup(
+                        "construction::cannot_build", _( "You can't build that!" ) );
                     update_info = true;
                 }
             } else {

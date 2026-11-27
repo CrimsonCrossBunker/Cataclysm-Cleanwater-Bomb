@@ -28,7 +28,6 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -41,9 +40,6 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input.h"
-#include "input_context.h"
-#include "input_popup.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
@@ -71,8 +67,6 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -87,34 +81,6 @@ static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
 namespace ccb::internal::crafting_split
 {
-
-void notify_popup_or_headless( const char *source, const std::string &msg )
-{
-    if( ccb::core::try_headless_notify_popup( source, msg ) ) {
-        add_msg( m_info, "%s", msg );
-        return;
-    }
-    popup( "%s", msg );
-}
-
-bool confirm_yn_or_headless( const char *source, const std::string &msg )
-{
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-        return *ans;
-    }
-    return query_yn( "%s", msg );
-}
-
-bool character_confirm_yn_or_headless( const Character &who, const char *source,
-                                       const std::string &msg )
-{
-    if( who.is_avatar() ) {
-        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn( source, msg ) ) {
-            return *ans;
-        }
-    }
-    return who.query_yn( msg );
-}
 
 bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p )
 {

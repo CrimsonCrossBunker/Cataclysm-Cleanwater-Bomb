@@ -35,7 +35,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -68,7 +68,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -101,7 +100,6 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -122,8 +120,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -180,11 +176,7 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
 
     if( !reqs.can_make_with_inventory( &you, you.crafting_inventory(), is_crafting_component ) ) {
         const std::string missing = reqs.list_missing();
-        if( !ccb::core::try_headless_notify_popup( "iexamine::cvdmachine_missing", missing ) ) {
-            popup( "%s", missing );
-        } else {
-            add_msg( m_info, "%s", missing );
-        }
+        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::cvdmachine_missing", missing );
         return;
     }
 
@@ -211,27 +203,14 @@ void iexamine::change_appearance( Character &you, const tripoint_bub_ms & )
     const std::string title = _( "Change what?" );
     const std::string opt0 = _( "Change eye color" );
     const std::string opt1 = _( "Change skin color" );
-    int ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "eyes", opt0, true },
-            { 1, "skin", opt1, true },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::change_appearance", title, options, true ) ) {
-            if( *chosen == 0 || *chosen == 1 ) {
-                ret = *chosen;
-            }
-        }
-    } else {
-        uilist amenu;
-        amenu.title = title;
-        amenu.addentry( 0, true, MENU_AUTOASSIGN, opt0 );
-        amenu.addentry( 1, true, MENU_AUTOASSIGN, opt1 );
-
-        amenu.query();
-        ret = amenu.ret;
-    }
+    const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+        { 0, "eyes", opt0, true },
+        { 1, "skin", opt1, true },
+    };
+    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    menu_cfg.title = title;
+    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                        "iexamine::change_appearance", menu_cfg, options );
     if( ret == 0 ) {
         you.customize_appearance( customize_appearance_choice::EYES );
     } else if( ret == 1 ) {
@@ -352,11 +331,7 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
 
     if( genetech.empty() ) {
         const std::string msg = _( "You aren't carrying any genetic treatments." );
-        if( !ccb::core::try_headless_notify_popup( "iexamine::genemill_empty", msg ) ) {
-            popup( msg );
-        } else {
-            add_msg( m_info, msg );
-        }
+        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::genemill_empty", msg );
         return;
     }
 
@@ -430,38 +405,24 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
         }
     }
 
-    int chosen_ret = UILIST_CANCEL;
     const std::string title = _( "Select Genetic Treatment" );
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( entries.size() );
-        for( const genemill_entry &entry : entries ) {
-            const std::string label = entry.context.empty() ? entry.name :
-                                      entry.name + " " + entry.context;
-            options.push_back( {
-                entry.retval,
-                available_traits[entry.retval].str(),
-                label,
-                entry.enabled
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::genemill", title, options, true ) ) {
-            if( *chosen >= 0 && static_cast<size_t>( *chosen ) < entries.size() &&
-                entries[*chosen].enabled ) {
-                chosen_ret = *chosen;
-            }
-        }
-    } else {
-        uilist genemenu;
-        genemenu.title = title;
-        for( const genemill_entry &entry : entries ) {
-            genemenu.addentry_col( entry.retval, entry.enabled, input_event(),
-                                   entry.name, entry.context );
-        }
-        genemenu.query();
-        chosen_ret = genemenu.ret;
+    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    options.reserve( entries.size() );
+    for( const genemill_entry &entry : entries ) {
+        options.emplace_back(
+            entry.retval,
+            available_traits[entry.retval].str(),
+            entry.name,
+            entry.enabled,
+            -1,
+            std::string{},
+            entry.context,
+            true );
     }
+    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    menu_cfg.title = title;
+    const int chosen_ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                               "iexamine::genemill", menu_cfg, options );
 
     if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= available_traits.size() ) {
         return;

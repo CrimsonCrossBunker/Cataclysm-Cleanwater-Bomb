@@ -35,7 +35,8 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -68,7 +69,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -101,7 +101,6 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -122,8 +121,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -196,10 +193,8 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
                                _( "There's a vat of %s set to ferment there." ), input->tname() );
         if( remaining <= 0_turns ) {
             const std::string finish_prompt = compost ? _( "Finish fermenting?" ) : _( "Finish brewing?" );
-            const std::optional<bool> finish_ans = who.is_avatar()
-                                                   ? ccb::core::try_headless_confirm_yn( "iexamine::ferment_finish", finish_prompt )
-                                                   : std::nullopt;
-            if( ( finish_ans ? *finish_ans : who.query_yn( finish_prompt ) ) && still_there() ) {
+            if( ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                    who, "iexamine::ferment_finish", finish_prompt ) && still_there() ) {
                 submit_vessel_command( who, here, command );
             }
         } else {
@@ -220,10 +215,8 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
             }
             if( compost && fermentation_vessel::gas_days_available( *input ) > 0 ) {
                 const std::string biogas_prompt = _( "Gather biogas?  Can't stop once releasing started." );
-                const std::optional<bool> biogas_ans = who.is_avatar()
-                                                       ? ccb::core::try_headless_confirm_yn( "iexamine::ferment_biogas", biogas_prompt )
-                                                       : std::nullopt;
-                if( ( biogas_ans ? *biogas_ans : who.query_yn( biogas_prompt ) ) && still_there() ) {
+                if( ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                        who, "iexamine::ferment_biogas", biogas_prompt ) && still_there() ) {
                     command.action = operation::gather_gas;
                     submit_vessel_command( who, here, command );
                 }
@@ -239,31 +232,16 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         item_location source = liquids.front();
         if( liquids.size() > 1 ) {
             std::vector<std::string> choices;
+            std::vector<std::string> ids;
+            choices.reserve( liquids.size() );
+            ids.reserve( liquids.size() );
             for( const item_location &liquid : liquids ) {
                 choices.push_back( liquid->display_name() );
+                ids.push_back( liquid->typeId().str() );
             }
             const std::string drain_title = _( "Which liquid do you want to remove?" );
-            int index = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( choices.size() );
-                for( size_t idx = 0; idx < choices.size(); ++idx ) {
-                    options.push_back( {
-                        static_cast<int>( idx ),
-                        liquids[idx]->typeId().str(),
-                        choices[idx],
-                        true
-                    } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "iexamine::ferment_drain_which", drain_title, options, true ) ) {
-                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < liquids.size() ) {
-                        index = *chosen;
-                    }
-                }
-            } else {
-                index = uilist( drain_title, choices );
-            }
+            const int index = ccb::legacy_frontends::menus::choose_iexamine_label(
+                                  "iexamine::ferment_drain_which", drain_title, choices, ids );
             if( index < 0 || static_cast<size_t>( index ) >= liquids.size() || !still_there() ) {
                 return;
             }
@@ -311,31 +289,15 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
                                            compost ? _( "Remove %s from the tank" ) : _( "Remove %s from the vat" ), name );
         const std::string opt_start = compost ? _( "Start anaerobic digestion" ) :
                                       _( "Start fermenting cycle" );
-        int ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { add_input, "add_input", opt_add, !supplies.empty() },
-                { remove_input, "remove_input", opt_remove, !liquids.empty() },
-                { start, "start", opt_start, true },
-            };
-            if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                    "iexamine::ferment_action", action_title, options, true ) ) {
-                for( const ccb::core::ui_prompt_option &opt : options ) {
-                    if( opt.enabled && opt.retval == *chosen ) {
-                        ret = *chosen;
-                        break;
-                    }
-                }
-            }
-        } else {
-            uilist choices;
-            choices.text = action_title;
-            choices.addentry( add_input, !supplies.empty(), MENU_AUTOASSIGN, "%s", opt_add );
-            choices.addentry( remove_input, !liquids.empty(), MENU_AUTOASSIGN, "%s", opt_remove );
-            choices.addentry( start, true, MENU_AUTOASSIGN, "%s", opt_start );
-            choices.query();
-            ret = choices.ret;
-        }
+        const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+            { add_input, "add_input", opt_add, !supplies.empty() },
+            { remove_input, "remove_input", opt_remove, !liquids.empty() },
+            { start, "start", opt_start, true },
+        };
+        ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+        menu_cfg.text = action_title;
+        const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                            "iexamine::ferment_action", menu_cfg, options );
         if( !still_there() || !input ) {
             return;
         }
@@ -370,35 +332,19 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         if( names.size() > 1 ) {
             const std::string choose_title = compost ? _( "What do you want to use as biomass?" ) :
                                              _( "Use which brew?" );
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                index = UILIST_CANCEL;
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( names.size() );
-                for( size_t idx = 0; idx < names.size(); ++idx ) {
-                    options.push_back( {
-                        static_cast<int>( idx ),
-                        types[idx].str(),
-                        names[idx],
-                        true
-                    } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "iexamine::ferment_choose_input", choose_title, options, true ) ) {
-                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < types.size() ) {
-                        index = *chosen;
-                    }
-                }
-            } else {
-                index = uilist( choose_title, names );
+            std::vector<std::string> ids;
+            ids.reserve( types.size() );
+            for( const itype_id &t : types ) {
+                ids.push_back( t.str() );
             }
+            index = ccb::legacy_frontends::menus::choose_iexamine_label(
+                        "iexamine::ferment_choose_input", choose_title, names, ids );
         } else {
             const std::string set_prompt = string_format(
                                                compost ? _( "Set %s in the tank?" ) : _( "Set %s in the vat?" ),
                                                names.front() );
-            const std::optional<bool> set_ans = who.is_avatar()
-                                                ? ccb::core::try_headless_confirm_yn( "iexamine::ferment_set_input", set_prompt )
-                                                : std::nullopt;
-            if( set_ans ? !*set_ans : !who.query_yn( set_prompt ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                    who, "iexamine::ferment_set_input", set_prompt ) ) {
                 return;
             }
         }
@@ -409,10 +355,8 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
     }
     const std::string start_prompt = compost ? _( "Start anaerobic digestion?" ) :
                                      _( "Start fermenting cycle?" );
-    const std::optional<bool> start_ans = who.is_avatar()
-                                          ? ccb::core::try_headless_confirm_yn( "iexamine::ferment_start_after_deposit", start_prompt )
-                                          : std::nullopt;
-    command.start_after_deposit = start_ans ? *start_ans : who.query_yn( start_prompt );
+    command.start_after_deposit = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                                      who, "iexamine::ferment_start_after_deposit", start_prompt );
     if( still_there() ) {
         submit_vessel_command( who, here, command );
     }
@@ -477,31 +421,16 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         size_t index = 0;
         if( batches.size() > 1 ) {
             std::vector<std::string> names;
+            std::vector<std::string> ids;
+            names.reserve( batches.size() );
+            ids.reserve( batches.size() );
             for( const item_location &liquid : batches ) {
                 names.push_back( liquid->tname() );
+                ids.push_back( liquid->typeId().str() );
             }
             const std::string title = _( "Which liquid?" );
-            int selected = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( names.size() );
-                for( size_t i = 0; i < names.size(); ++i ) {
-                    options.push_back( {
-                        static_cast<int>( i ),
-                        batches[i]->typeId().str(),
-                        names[i],
-                        true
-                    } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "iexamine::keg_which_liquid", title, options, true ) ) {
-                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < batches.size() ) {
-                        selected = *chosen;
-                    }
-                }
-            } else {
-                selected = uilist( title, names );
-            }
+            const int selected = ccb::legacy_frontends::menus::choose_iexamine_label(
+                                     "iexamine::keg_which_liquid", title, names, ids );
             if( selected < 0 || static_cast<size_t>( selected ) >= batches.size() || !still_there() ) {
                 return;
             }
@@ -528,33 +457,14 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         auto selected = supplies.begin();
         if( supplies.size() > 1 ) {
             std::vector<std::string> names;
-            std::vector<itype_id> supply_types;
+            std::vector<std::string> supply_types;
             for( const auto &entry : supplies ) {
-                supply_types.push_back( entry.first );
+                supply_types.push_back( entry.first.str() );
                 names.push_back( item::nname( entry.first ) );
             }
             const std::string title = _( "Store which liquid?" );
-            int index = UILIST_CANCEL;
-            if( ccb::core::has_active_ui_prompt_hook() ) {
-                std::vector<ccb::core::ui_prompt_option> options;
-                options.reserve( names.size() );
-                for( size_t i = 0; i < names.size(); ++i ) {
-                    options.push_back( {
-                        static_cast<int>( i ),
-                        supply_types[i].str(),
-                        names[i],
-                        true
-                    } );
-                }
-                if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                        "iexamine::keg_store_liquid", title, options, true ) ) {
-                    if( *chosen >= 0 && static_cast<size_t>( *chosen ) < supplies.size() ) {
-                        index = *chosen;
-                    }
-                }
-            } else {
-                index = uilist( title, names );
-            }
+            const int index = ccb::legacy_frontends::menus::choose_iexamine_label(
+                                  "iexamine::keg_store_liquid", title, names, supply_types );
             if( index < 0 || static_cast<size_t>( index ) >= supplies.size() ) {
                 return;
             }
@@ -562,10 +472,8 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         } else if( !batch ) {
             const std::string fill_prompt = string_format(
                                                 _( "Fill the %1$s with %2$s?" ), name, item::nname( selected->first ) );
-            const std::optional<bool> fill_ans = you.is_avatar()
-                                                 ? ccb::core::try_headless_confirm_yn( "iexamine::keg_fill", fill_prompt )
-                                                 : std::nullopt;
-            if( fill_ans ? !*fill_ans : !you.query_yn( fill_prompt ) ) {
+            if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                    you, "iexamine::keg_fill", fill_prompt ) ) {
                 return;
             }
         }
@@ -586,57 +494,31 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         vol_to_string( capacity, true, true ) ) :
                                   string_format( _( "The %s is empty." ), name );
     const bool can_refill = !batch || ( liquid && batches.size() == 1 && batch->volume() < capacity );
-    int ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        if( batch ) {
-            options.push_back( {
-                0, "dispense",
-                string_format( _( "Dispense or dump %s" ), batch->tname() ),
-                liquid
-            } );
-            options.push_back( {
-                1, "drink",
-                _( "Have a drink" ),
-                liquid && batch->is_food()
-            } );
-        }
-        options.push_back( {
-            2, batch ? "refill" : "fill",
-            batch ? _( "Refill" ) : _( "Fill" ),
-            can_refill
-        } );
-        if( stray ) {
-            options.push_back( {
-                3, "remove",
-                string_format( _( "Remove %s" ), stray->tname() ),
-                true
-            } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::keg_menu", menu_text, options, true ) ) {
-            for( const ccb::core::ui_prompt_option &opt : options ) {
-                if( opt.enabled && opt.retval == *chosen ) {
-                    ret = *chosen;
-                    break;
-                }
-            }
-        }
-    } else {
-        uilist menu;
-        menu.text = menu_text;
-        if( batch ) {
-            menu.addentry( 0, liquid, MENU_AUTOASSIGN, _( "Dispense or dump %s" ), batch->tname() );
-            menu.addentry( 1, liquid && batch->is_food(), MENU_AUTOASSIGN, _( "Have a drink" ) );
-        }
-        menu.addentry( 2, can_refill,
-                       MENU_AUTOASSIGN, batch ? _( "Refill" ) : _( "Fill" ) );
-        if( stray ) {
-            menu.addentry( 3, true, MENU_AUTOASSIGN, _( "Remove %s" ), stray->tname() );
-        }
-        menu.query();
-        ret = menu.ret;
+    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    if( batch ) {
+        options.emplace_back(
+            0, "dispense",
+            string_format( _( "Dispense or dump %s" ), batch->tname() ),
+            liquid );
+        options.emplace_back(
+            1, "drink",
+            _( "Have a drink" ),
+            liquid && batch->is_food() );
     }
+    options.emplace_back(
+        2, batch ? "refill" : "fill",
+        batch ? _( "Refill" ) : _( "Fill" ),
+        can_refill );
+    if( stray ) {
+        options.emplace_back(
+            3, "remove",
+            string_format( _( "Remove %s" ), stray->tname() ),
+            true );
+    }
+    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    menu_cfg.text = menu_text;
+    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                        "iexamine::keg_menu", menu_cfg, options );
     if( !still_there() ) {
         return;
     }

@@ -11,7 +11,6 @@
 #include "coordinates.h"
 #include "item_location.h"
 #include "type_id.h"
-#include "core/ui_prompt_hook.h"
 #include "requirements.h"
 #include "item.h"
 #include "crafting_enums.h"
@@ -93,11 +92,6 @@ void failure_standard( const tripoint_bub_ms & );
 void failure_deconstruct( const tripoint_bub_ms & );
 } // namespace construct
 
-void notify_popup_or_headless( const char *source, const std::string &msg );
-bool confirm_yn_or_headless( const char *source, const std::string &msg );
-bool character_confirm_yn_or_headless( const Character &who, const char *source,
-                                       const std::string &msg );
-
 bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p );
 bool has_pre_terrain( const construction &con );
 bool can_construct( const construction &con );
@@ -144,9 +138,6 @@ void act_move_item( Character &you, item &it, int quantity, const tripoint_bub_m
                     const tripoint_bub_ms &dest, const std::optional<vpart_reference> &vpr_src,
                     const activity_id &activity_to_restore = activity_id::NULL_ID() );
 
-
-int resolve_headless_choice( const std::optional<int> &chosen,
-                             const std::vector<ccb::core::ui_prompt_option> &options );
 
 std::optional<item_location> wield_craft( Character &p, item &craft );
 item_location set_item_inventory( Character &p, item &newit );

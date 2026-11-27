@@ -35,7 +35,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -68,7 +67,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -76,6 +74,8 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
+#include "legacy_frontends/menus/item_prompts.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -101,7 +101,6 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -122,8 +121,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -228,9 +225,8 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
         add_msg( _( "This furnace contains %s %s of material, and is ready to be turned on." ),
                  format_volume( total_volume ), volume_units_abbr() );
         const std::string prompt_msg = _( "Turn on the furnace?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iexamine::arcfurnace_turn_on", prompt_msg );
-        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::arcfurnace_turn_on", prompt_msg ) ) {
             return;
         }
     }
@@ -265,10 +261,8 @@ static void examine_stook( Character &who, const tripoint_bub_ms &tile, stook::o
     const auto context = here.get_context_reference();
     if( action == stook::operation::stand ) {
         const std::string prompt_msg = _( "Stand the grain up to dry?" );
-        const std::optional<bool> ans = who.is_avatar()
-                                        ? ccb::core::try_headless_confirm_yn( "iexamine::stook_stand", prompt_msg )
-                                        : std::nullopt;
-        if( ans ? !*ans : !who.query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
+                who, "iexamine::stook_stand", prompt_msg ) ) {
             return;
         }
     }
@@ -339,52 +333,25 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
     const std::string opt_pack = can_pack ?
                                  string_format( _( "Take down the %s" ), here.furnname( examp ) ) :
                                  std::string();
-    int ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        if( has_items ) {
-            options.push_back( { 0, "get_items", opt_get, true } );
-        }
-        if( !hot ) {
-            options.push_back( { 1, "start_fire", opt_fire, !!tool } );
-            if( can_bionic ) {
-                options.push_back( { 2, "bionic_fire", opt_bionic, true } );
-            }
-        } else if( burning ) {
-            options.push_back( { 4, "extinguish", opt_extinguish, can_quench } );
-        }
-        if( can_pack ) {
-            options.push_back( { 3, "take_down", opt_pack, true } );
-        }
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::fireplace", menu_title, options, true ) ) {
-            for( const ccb::core::ui_prompt_option &opt : options ) {
-                if( opt.enabled && opt.retval == *chosen ) {
-                    ret = *chosen;
-                    break;
-                }
-            }
-        }
-    } else {
-        uilist menu;
-        menu.text = menu_title;
-        if( has_items ) {
-            menu.addentry( 0, true, 'g', opt_get );
-        }
-        if( !hot ) {
-            menu.addentry( 1, !!tool, 'f', opt_fire );
-            if( can_bionic ) {
-                menu.addentry( 2, true, 'b', opt_bionic );
-            }
-        } else if( burning ) {
-            menu.addentry( 4, can_quench, 'e', opt_extinguish );
-        }
-        if( can_pack ) {
-            menu.addentry( 3, true, 't', "%s", opt_pack );
-        }
-        menu.query();
-        ret = menu.ret;
+    std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+    if( has_items ) {
+        options.emplace_back( 0, "get_items", opt_get, true, 'g' );
     }
+    if( !hot ) {
+        options.emplace_back( 1, "start_fire", opt_fire, !!tool, 'f' );
+        if( can_bionic ) {
+            options.emplace_back( 2, "bionic_fire", opt_bionic, true, 'b' );
+        }
+    } else if( burning ) {
+        options.emplace_back( 4, "extinguish", opt_extinguish, can_quench, 'e' );
+    }
+    if( can_pack ) {
+        options.emplace_back( 3, "take_down", opt_pack, true, 't' );
+    }
+    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    menu_cfg.text = menu_title;
+    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                        "iexamine::fireplace", menu_cfg, options );
     if( !lifetime || !context || you.pos_abs() != choice.origin || !choice.target.matches( here ) ) {
         return;
     }
@@ -407,9 +374,8 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
                 const std::string prompt_msg = string_format(
                                                    _( "Really take down the %s while it's on fire?" ),
                                                    here.furnname( examp ) );
-                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                    "iexamine::fireplace_teardown_burning", prompt_msg );
-                if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+                if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                        "iexamine::fireplace_teardown_burning", prompt_msg ) ) {
                     return;
                 }
             }

@@ -188,6 +188,19 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - MCP checks: `tools/dev_mcp/smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`, 18/18, 0 errors), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`).
   - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `G4: 5032 -> 5028`, `U1: 681 -> 656`, `U2: 562 -> 524`, `U3: 1065 -> 1011`, `F2: 493 -> 491`, `G2=977`, `T2=1095`, `H1_total=1207`, `Q4=(1387, 1804)`.
 
+### WP3.4: Crafting, Construction, Butchery, & `iexamine` UI Prompt Decoupling + Autodoc FSM
+- **Core Changes**:
+  - Added `src/legacy_frontends/menus/crafting_prompts.{h,cpp}` (`CRAFTING_PROMPT_CANCEL`, `confirm_crafting_yn`, `notify_crafting_popup`, `choose_crafting_menu`, `try_choose_headless_crafting_menu`, `is_crafting_prompt_headless`, `prompt_crafting_text_imgui`) and `src/legacy_frontends/menus/iexamine_prompts.{h,cpp}` (`IEXAMINE_PROMPT_CANCEL`, `confirm_iexamine_yn`, `notify_iexamine_popup`, `choose_iexamine_menu`, `choose_iexamine_label`, `try_choose_headless_iexamine_menu`, `is_iexamine_prompt_headless`, `prompt_iexamine_query_int`, `prompt_iexamine_text_imgui`), plus `confirm_actor_yn_or_decline(...)` in `src/legacy_frontends/menus/item_prompts.{h,cpp}` (`+0 H1_total`).
+  - Extracted the `iexamine::autodoc` interactive decision flow into pure state machine `ccb::domains::iexamine::step_autodoc(...)` (`src/domains/iexamine/autodoc_fsm.{h,cpp}` + `tests/autodoc_fsm_test.cpp` tagged `[autodoc_fsm][iexamine][refactor_safety]`).
+  - Decoupled all WP3.4 prompt sites (`U1 = U2 = 0` across `src/construction.cpp`, `src/crafting.cpp`, `src/butchery.cpp`, `src/domains/game/game_butcher_examine.cpp`, `src/domains/crafting/*`, `src/iexamine.cpp`, `src/domains/iexamine/*`), stripped `core/ui_prompt_hook.h` and legacy UI headers, and tightened 29 WP3.4 entries in `ai/ui-blocking-budget.json` to `0/0`.
+- **Verification**:
+  - Static checks: `check_arch_boundaries.py --check --strict-target` (`0 errors, 0 warnings`), `check_ui_blocking.py --check` (`0 errors`, `legacy_calls=173, headless_guards=301`).
+  - Incremental WP Build: `cataclysm` and `tests/cata_test` built cleanly via `safe-build` (`tests/build/` absent, `build/obj-tests-saved/` intact).
+  - Catch2 (cgroup-isolated): `[autodoc_fsm],[refactor_safety]` passed (`631 assertions in 23 test cases`), `[crafting]~[.]` (`24687 successes, 0 failures`), `[construction]~[.]` (`190 successes, 0 failures`), `[butchery]~[.]` (`140 successes, 0 failures`), `[iexamine]~[.]` (`105 successes, 0 failures`).
+  - MCP checks: `tools/dev_mcp/smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`, 18/18, 0 errors), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`).
+  - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `G1: 5399 -> 5398`, `G4: 5028 -> 4988`, `U1: 656 -> 510`, `U2: 524 -> 326`, `U3: 1011 -> 885`, `T1: 632 -> 624`, `F1=148, F2=491, G2=977, G3=482, T2=1095, H1_total=1207, Q4=(1387, 1804)`.
+
+
 
 
 

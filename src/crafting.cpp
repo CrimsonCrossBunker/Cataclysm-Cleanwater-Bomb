@@ -36,7 +36,6 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "craft_reservation_search.h"
@@ -56,8 +55,8 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
-#include "input_popup.h"
 #include "iexamine.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_components.h"
@@ -103,7 +102,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -433,11 +431,7 @@ void Character::recraft( const std::optional<tripoint_bub_ms> &loc )
 {
     if( lastrecipe.str().empty() ) {
         const std::string msg = _( "Craft something first" );
-        if( ccb::core::try_headless_notify_popup( "crafting::recraft", msg ) ) {
-            add_msg_if_player( m_info, "%s", msg );
-        } else {
-            popup( msg );
-        }
+        ccb::legacy_frontends::menus::notify_crafting_popup( "crafting::recraft", msg );
     } else if( making_would_work( lastrecipe, last_batch ) ) {
         last_craft->execute( loc );
     }
@@ -467,11 +461,7 @@ bool Character::making_would_work( const recipe_id &id_to_make, int batch_size )
             std::string buffer = _( "You can no longer make that craft!" );
             buffer += "\n";
             buffer += making.simple_requirements().list_missing();
-            if( ccb::core::try_headless_notify_popup( "crafting::making_would_work", buffer ) ) {
-                add_msg( m_info, "%s", buffer );
-            } else {
-                popup( buffer, PF_NONE );
-            }
+            ccb::legacy_frontends::menus::notify_crafting_popup( "crafting::making_would_work", buffer, true );
         } else {
             add_msg_if_npc( _( "<npcname> can no longer make that craft!" ) );
         }
@@ -524,9 +514,9 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
     const recipe &rec, const Character &crafter, int batch, int from_step,
     const std::vector<attention_plan> &existing, const item *current_craft )
 {
-    // Headless contexts (tests or active UI prompt hooks) cannot open the planning uilist;
+    // Headless contexts (tests or active UI prompt hooks) cannot open the planning menu;
     // behave like an NPC with implicit-wait plans instead of blocking on UI.
-    if( test_mode || ccb::core::has_active_ui_prompt_hook() ) {
+    if( test_mode || ccb::legacy_frontends::menus::is_crafting_prompt_headless() ) {
         return std::vector<attention_plan> {};
     }
     const std::vector<recipe_step> &steps = rec.steps();
@@ -575,50 +565,60 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
                                                   recipe_time_flag::ignore_proficiencies ) );
         }
 
-        uilist menu;
-        menu.text = string_format(
-                        _( "Step: %s (%s)\nWhat do you want to do?" ),
-                        step.name.translated(),
-                        to_string_approx( step_dur ) );
-        menu.addentry( 0, true, 'w', _( "Wait for it to finish" ) );
-        menu.addentry( 1, true, 'd', _( "Do something else" ) );
+        ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+        menu_cfg.text = string_format(
+                            _( "Step: %s (%s)\nWhat do you want to do?" ),
+                            step.name.translated(),
+                            to_string_approx( step_dur ) );
+        std::vector<ccb::legacy_frontends::menus::crafting_menu_option> menu_opts = {
+            { 0, "wait", _( "Wait for it to finish" ), true, 'w' },
+            { 1, "do_something", _( "Do something else" ), true, 'd' },
+        };
         if( has_timepiece ) {
-            menu.addentry( 2, true, 't', _( "Set a timer" ) );
+            menu_opts.emplace_back( 2, "set_timer", _( "Set a timer" ), true, 't' );
         }
-        menu.query();
+        const int menu_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                                 "crafting::plan_attention", menu_cfg, menu_opts );
 
-        if( menu.ret == UILIST_CANCEL ) {
+        if( menu_ret == ccb::legacy_frontends::menus::CRAFTING_PROMPT_CANCEL ) {
             return std::nullopt;
         }
 
-        if( menu.ret == 0 ) {
+        if( menu_ret == 0 ) {
             plans[i].choice = step_choice::do_wait;
             plans[i].alarm_offset.reset();
-        } else if( menu.ret == 1 ) {
+        } else if( menu_ret == 1 ) {
             plans[i].choice = step_choice::do_something;
             plans[i].alarm_offset.reset();
-        } else if( menu.ret == 2 ) {
-            uilist alarm;
-            alarm.text = _( "Set an alarm for when?" );
+        } else if( menu_ret == 2 ) {
+            ccb::legacy_frontends::menus::crafting_menu_config alarm_cfg;
+            alarm_cfg.text = _( "Set an alarm for when?" );
             const bool finish_enabled = is_inflight ? inflight.finish_enabled : true;
             const bool five_before_enabled = is_inflight
                                              ? inflight.five_before_enabled
                                              : step_dur > 5_minutes;
-            alarm.addentry( 1, finish_enabled, '1',
-                            string_format( _( "When the step finishes (%s)" ),
-                                           to_string( step_dur ) ) );
-            alarm.addentry( 2, five_before_enabled, '2',
-                            string_format( _( "5 minutes before (%s in)" ),
-                                           to_string( step_dur - 5_minutes ) ) );
-            alarm.query();
-            if( alarm.ret == UILIST_CANCEL ) {
+            const std::vector<ccb::legacy_frontends::menus::crafting_menu_option> alarm_opts = {
+                {
+                    1, "finish",
+                    string_format( _( "When the step finishes (%s)" ), to_string( step_dur ) ),
+                    finish_enabled, '1'
+                },
+                {
+                    2, "five_before",
+                    string_format( _( "5 minutes before (%s in)" ), to_string( step_dur - 5_minutes ) ),
+                    five_before_enabled, '2'
+                },
+            };
+            const int alarm_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                                      "crafting::plan_alarm", alarm_cfg, alarm_opts );
+            if( alarm_ret == ccb::legacy_frontends::menus::CRAFTING_PROMPT_CANCEL ) {
                 return std::nullopt;
             }
             plans[i].choice = step_choice::set_timer;
             if( is_inflight ) {
-                plans[i].alarm_offset = alarm.ret == 2 ? inflight.five_before_offset
+                plans[i].alarm_offset = alarm_ret == 2 ? inflight.five_before_offset
                                         : inflight.finish_offset;
-            } else if( alarm.ret == 2 ) {
+            } else if( alarm_ret == 2 ) {
                 plans[i].alarm_offset = step_dur - 5_minutes;
             } else {
                 plans[i].alarm_offset = step_dur;

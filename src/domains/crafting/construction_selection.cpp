@@ -27,7 +27,6 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -40,12 +39,10 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "input.h"
-#include "input_context.h"
-#include "input_popup.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/crafting_prompts.h"
 #include "lua_platform_content.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -70,8 +67,6 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
@@ -509,29 +504,15 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
         //~ $1 - task name, $2 - percentage complete
         const std::string menu_text = string_format( _( "%1$s    %2$d%% complete" ),
             built.group->name(), pc->counter / 100000 );
-        int select_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> prompt_options = {
-                { resume, "resume", string_format( _( "Resume %s" ), built.group->name() ), true },
-                { cancel, "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
-                { ignore, "ignore", _( "Ignore" ), true }
-            };
-            const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                                  "construction::partial_con", menu_text, prompt_options, true );
-            if( chosen.has_value() && *chosen >= resume && *chosen <= ignore ) {
-                select_ret = *chosen;
-            }
-        } else {
-            uilist selectmenu;
-            selectmenu.text = menu_text;
-            selectmenu.addentry( resume, true, MENU_AUTOASSIGN,
-                                 _( "Resume %s" ), built.group->name() );
-            selectmenu.addentry( cancel, true, MENU_AUTOASSIGN,
-                                 _( "Cancel %s" ), built.group->name() );
-            selectmenu.addentry( ignore, true, MENU_AUTOASSIGN, _( "Ignore" ) );
-            selectmenu.query();
-            select_ret = selectmenu.ret;
-        }
+        ccb::legacy_frontends::menus::crafting_menu_config menu_cfg;
+        menu_cfg.text = menu_text;
+        const std::vector<ccb::legacy_frontends::menus::crafting_menu_option> prompt_options = {
+            { resume, "resume", string_format( _( "Resume %s" ), built.group->name() ), true },
+            { cancel, "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
+            { ignore, "ignore", _( "Ignore" ), true }
+        };
+        const int select_ret = ccb::legacy_frontends::menus::choose_crafting_menu(
+                                   "construction::partial_con", menu_cfg, prompt_options );
 
         if( cata_mp::is_client_mode() && you.is_avatar() &&
             ( select_ret == resume || select_ret == cancel ) ) {

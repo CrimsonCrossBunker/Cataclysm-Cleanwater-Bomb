@@ -36,7 +36,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -69,7 +69,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_consumption.h"
@@ -102,7 +101,6 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -123,8 +121,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -171,9 +167,8 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
                            get_option<std::string>( "AUTO_FORAGING" ) != "off";
     if( who.is_avatar() && !offering && !automatic ) {
         const std::string prompt_msg = string_format( _( "Harvest the %s?" ), here.tername( position ) );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iexamine::marloss_harvest", prompt_msg );
-        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::marloss_harvest", prompt_msg ) ) {
             if( lifetime && context ) {
                 iexamine::none( who, position );
             }
@@ -199,9 +194,8 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
     if( !automatic && you.is_avatar() && you.has_quality( qual_DIG ) ) {
         const std::string prompt_msg = string_format(
                                            _( "Dig up %s?  This kills the tree!" ), here.tername( examp ) );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iexamine::tree_hickory_dig", prompt_msg );
-        if( ans ? *ans : query_yn( prompt_msg ) ) {
+        if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::tree_hickory_dig", prompt_msg ) ) {
             choice.action = farming_action::hickory_roots;
             if( lifetime && context ) {
                 submit_farming_choice( you, choice );
@@ -298,46 +292,25 @@ std::optional<farming_command> query_maple_work( Character &who,
     const std::string opt_sap = string_format(
                                     _( "Harvest current %s (%d)" ), sap_name, items.sap ? items.sap->charges : 0 );
     const std::string opt_remove_container = _( "Remove container" );
-    int ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { static_cast<int>( farming_action::maple_untap ), "maple_untap", opt_untap, true },
-            {
-                static_cast<int>( farming_action::maple_add_container ), "maple_add_container",
-                opt_add_container, !items.container
-            },
-            {
-                static_cast<int>( farming_action::maple_sap ), "maple_sap",
-                opt_sap, static_cast<bool>( items.sap )
-            },
-            {
-                static_cast<int>( farming_action::maple_remove_container ), "maple_remove_container",
-                opt_remove_container, static_cast<bool>( items.container )
-            },
-        };
-        if( const std::optional<int> chosen = ccb::core::try_headless_choose(
-                "iexamine::maple_tree", menu_title, options, true ) ) {
-            for( const ccb::core::ui_prompt_option &opt : options ) {
-                if( opt.enabled && opt.retval == *chosen ) {
-                    ret = *chosen;
-                    break;
-                }
-            }
-        }
-    } else {
-        uilist menu;
-        menu.addentry( static_cast<int>( farming_action::maple_untap ), true, MENU_AUTOASSIGN, "%s",
-                       opt_untap );
-        menu.addentry( static_cast<int>( farming_action::maple_add_container ), !items.container,
-                       MENU_AUTOASSIGN, "%s", opt_add_container );
-        menu.addentry( static_cast<int>( farming_action::maple_sap ), static_cast<bool>( items.sap ),
-                       MENU_AUTOASSIGN, "%s", opt_sap );
-        menu.addentry( static_cast<int>( farming_action::maple_remove_container ),
-                       static_cast<bool>( items.container ), MENU_AUTOASSIGN, "%s", opt_remove_container );
-        menu.text = menu_title;
-        menu.query();
-        ret = menu.ret;
-    }
+    const std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options = {
+        { static_cast<int>( farming_action::maple_untap ), "maple_untap", opt_untap, true },
+        {
+            static_cast<int>( farming_action::maple_add_container ), "maple_add_container",
+            opt_add_container, !items.container
+        },
+        {
+            static_cast<int>( farming_action::maple_sap ), "maple_sap",
+            opt_sap, static_cast<bool>( items.sap )
+        },
+        {
+            static_cast<int>( farming_action::maple_remove_container ), "maple_remove_container",
+            opt_remove_container, static_cast<bool>( items.container )
+        },
+    };
+    ccb::legacy_frontends::menus::iexamine_menu_config menu_cfg;
+    menu_cfg.text = menu_title;
+    const int ret = ccb::legacy_frontends::menus::choose_iexamine_menu(
+                        "iexamine::maple_tree", menu_cfg, options );
     if( !valid() ) {
         return std::nullopt;
     }
@@ -432,9 +405,8 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
         ( !here.i_at( examp ).empty() || here.veh_at( examp ) ||
           here.can_see_trap_at( examp, you ) || get_creature_tracker().creature_at( examp ) ) ) {
         const std::string prompt_msg = string_format( _( "Forage through %s?" ), here.tername( examp ) );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "iexamine::shrub_wildveggies", prompt_msg );
-        if( ans ? !*ans : !query_yn( prompt_msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::shrub_wildveggies", prompt_msg ) ) {
             none( you, examp );
             return;
         }
@@ -473,9 +445,8 @@ void trap::examine( const tripoint_bub_ms &examp ) const
                                   flag_DIMENSIONAL_ANCHOR ) ) ) { // Separated so saying no doesn't trigger the other query.
         const std::string takedown_prompt = string_format( _( "There is a %s there.  Take down?" ),
             name() );
-        const std::optional<bool> takedown_ans = ccb::core::try_headless_confirm_yn(
-                "iexamine::trap_takedown", takedown_prompt );
-        if( takedown_ans ? !*takedown_ans : !query_yn( takedown_prompt ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_iexamine_yn(
+                "iexamine::trap_takedown", takedown_prompt ) ) {
             return;
         }
         add_msg( _( "The %s is taken down." ), name() );
@@ -484,9 +455,8 @@ void trap::examine( const tripoint_bub_ms &examp ) const
     }
 
     const std::string disarm_prompt = string_format( _( "There is a %s there.  Disarm?" ), name() );
-    const std::optional<bool> disarm_ans = ccb::core::try_headless_confirm_yn(
-            "iexamine::trap_disarm", disarm_prompt );
-    if( disarm_ans ? *disarm_ans : query_yn( disarm_prompt ) ) {
+    if( ccb::legacy_frontends::menus::confirm_iexamine_yn(
+            "iexamine::trap_disarm", disarm_prompt ) ) {
         const float traps_skill_level = player_character.get_skill_level( skill_traps );
         const float traps_knowledge_level = player_character.get_knowledge_level( skill_traps );
         const float weighted_stat_average = ( 2.0f * player_character.get_per() + 3.0f *

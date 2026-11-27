@@ -54,6 +54,8 @@ struct item_menu_config {
 
 bool confirm_item_yn( const char *source, const std::string &msg );
 bool confirm_actor_item_yn( const Character &actor, const char *source, const std::string &msg );
+bool confirm_actor_yn_or_decline( const Character &actor, const char *source,
+                                  const std::string &msg );
 bool notify_item_popup_or_headless( const char *source, const std::string &msg,
                                     bool get_key = false );
 void notify_item_popup( const char *source, const std::string &msg, bool get_key = false );

@@ -37,7 +37,6 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -72,7 +71,6 @@
 #include "iexamine.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_components.h"
@@ -81,6 +79,7 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "itype.h"
+#include "legacy_frontends/menus/iexamine_prompts.h"
 #include "tool_activity_target.h"
 #include "terrain_examine.h"
 #include "iuse.h"
@@ -109,7 +108,6 @@
 #include "options.h"
 #include "output.h"
 #include "overmap.h"
-#include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -131,7 +129,6 @@
 #include "trap.h"
 #include "try_parse_integer.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
@@ -204,11 +201,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
 
     if( !money ) {
         const std::string msg = _( "You need some money on a cash card to buy things." );
-        if( !ccb::core::try_headless_notify_popup( "iexamine::vending_no_money", msg ) ) {
-            popup( msg );
-        } else {
-            add_msg( m_info, msg );
-        }
+        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_no_money", msg );
     }
 
     bool used_machine = false;
@@ -232,9 +225,9 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
         item_list.emplace_back( &pair );
     }
 
-    if( ccb::core::has_active_ui_prompt_hook() ) {
+    if( ccb::legacy_frontends::menus::is_iexamine_prompt_headless() ) {
         while( !item_list.empty() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
+            std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
             options.reserve( item_list.size() );
             for( size_t i = 0; i < item_list.size(); ++i ) {
                 const auto &elem = item_list[i];
@@ -242,16 +235,16 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
                 const std::string label = string_format( "%d x %s (%s)",
                     static_cast<int>( elem->second.size() ),
                     elem->first, format_money( iprice ) );
-                options.push_back( {
+                options.emplace_back(
                     static_cast<int>( i ),
                     elem->second.back()->typeId().str(),
                     label,
-                    iprice <= money
-                } );
+                    iprice <= money );
             }
             const std::string title = string_format( _( "Money left: %s" ), format_money( money ) );
-            const std::optional<int> chosen = ccb::core::try_headless_choose(
-                                                  "iexamine::vending", title, options, true );
+            const std::optional<int> chosen =
+                ccb::legacy_frontends::menus::try_choose_headless_iexamine_menu(
+                    "iexamine::vending", title, options, true );
             if( !chosen || *chosen < 0 || static_cast<size_t>( *chosen ) >= item_list.size() ) {
                 break;
             }
@@ -261,8 +254,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
             const int iprice = cur_item->price( false );
             if( iprice > money ) {
                 const std::string msg = _( "You can't afford that item." );
-                ccb::core::try_headless_notify_popup( "iexamine::vending_cant_afford", msg );
-                add_msg( m_info, msg );
+                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_cant_afford", msg );
                 break;
             }
 
@@ -409,11 +401,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
 
             if( iprice > money ) {
                 const std::string msg = _( "You can't afford that item." );
-                if( !ccb::core::try_headless_notify_popup( "iexamine::vending_cant_afford", msg ) ) {
-                    popup( msg );
-                } else {
-                    add_msg( m_info, msg );
-                }
+                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_cant_afford", msg );
                 continue;
             }
 

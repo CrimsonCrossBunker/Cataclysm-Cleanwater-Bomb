@@ -194,12 +194,12 @@
       "min_headless_guards": 13
     },
     "src/construction.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/crafting.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/do_turn.cpp": {
       "max_legacy_calls": 4,
@@ -550,12 +550,12 @@
       "min_headless_guards": 0
     },
     "src/domains/crafting/construction_complete.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/crafting/construction_helpers.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/crafting/construction_load.cpp": {
       "max_legacy_calls": 0,
@@ -563,11 +563,11 @@
     },
     "src/domains/crafting/construction_query.cpp": {
       "max_legacy_calls": 0,
-      "min_headless_guards": 2
+      "min_headless_guards": 0
     },
     "src/domains/crafting/construction_selection.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/crafting/craft_completion.cpp": {
       "max_legacy_calls": 0,
@@ -582,8 +582,8 @@
       "min_headless_guards": 0
     },
     "src/domains/crafting/craft_continue_select.cpp": {
-      "max_legacy_calls": 7,
-      "min_headless_guards": 9
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/crafting/craft_disassemble_done.cpp": {
       "max_legacy_calls": 0,
@@ -598,12 +598,12 @@
       "min_headless_guards": 0
     },
     "src/domains/crafting/craft_inventory.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/crafting/craft_npc.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 4
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/crafting/craft_passive_env.cpp": {
       "max_legacy_calls": 0,
@@ -614,8 +614,8 @@
       "min_headless_guards": 0
     },
     "src/domains/crafting/craft_placement.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 4
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/crafting/craft_providers.cpp": {
       "max_legacy_calls": 0,
@@ -626,8 +626,8 @@
       "min_headless_guards": 0
     },
     "src/domains/crafting/craft_select_tools.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/crafting/craft_skill_failure.cpp": {
       "max_legacy_calls": 0,
@@ -822,8 +822,8 @@
       "min_headless_guards": 0
     },
     "src/domains/game/game_butcher_examine.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/game/game_creatures.cpp": {
       "max_legacy_calls": 0,
@@ -914,72 +914,72 @@
       "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_appliances.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_atm_elevator.cpp": {
-      "max_legacy_calls": 8,
-      "min_headless_guards": 11
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_autodoc.cpp": {
-      "max_legacy_calls": 15,
-      "min_headless_guards": 19
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_ferment_keg.cpp": {
-      "max_legacy_calls": 11,
-      "min_headless_guards": 17
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_furniture.cpp": {
-      "max_legacy_calls": 7,
-      "min_headless_guards": 11
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_gas.cpp": {
-      "max_legacy_calls": 10,
-      "min_headless_guards": 13
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_helpers.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_nanofab_translocator.cpp": {
-      "max_legacy_calls": 10,
-      "min_headless_guards": 11
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_plants_farming.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_plants_growth.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_plants_harvest.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_quern_smoker.cpp": {
-      "max_legacy_calls": 7,
-      "min_headless_guards": 12
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_scifi_devices.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 6
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_security_doors.cpp": {
-      "max_legacy_calls": 11,
-      "min_headless_guards": 11
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_terrain_traps.cpp": {
-      "max_legacy_calls": 11,
-      "min_headless_guards": 13
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_trees_traps.cpp": {
-      "max_legacy_calls": 6,
-      "min_headless_guards": 7
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/iexamine/iexamine_workbench.cpp": {
-      "max_legacy_calls": 6,
-      "min_headless_guards": 9
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/items/item_contents_contain_ammo.cpp": {
       "max_legacy_calls": 0,
@@ -2010,8 +2010,8 @@
       "min_headless_guards": 0
     },
     "src/iexamine.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/item_contents.cpp": {
       "max_legacy_calls": 28,

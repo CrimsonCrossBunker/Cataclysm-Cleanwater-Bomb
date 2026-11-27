@@ -36,12 +36,10 @@
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
-#include "crafting_gui.h"
 #include "creature.h"
 #include "debug.h"
 #include "disassembly.h"
@@ -55,7 +53,6 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
-#include "input_popup.h"
 #include "iexamine.h"
 #include "inventory.h"
 #include "item_components.h"
@@ -99,7 +96,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -121,19 +117,6 @@ static const itype_id itype_plut_cell( "plut_cell" );
 
 namespace ccb::internal::crafting_split
 {
-
-int resolve_headless_choice( const std::optional<int> &chosen,
-                             const std::vector<ccb::core::ui_prompt_option> &options )
-{
-    if( !chosen.has_value() ) {
-        return UILIST_CANCEL;
-    }
-    const bool valid = std::any_of( options.begin(), options.end(),
-    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
-        return opt.enabled && opt.retval == *chosen;
-    } );
-    return valid ? *chosen : UILIST_CANCEL;
-}
 
 std::optional<item_location> wield_craft( Character &p, item &craft )
 {
