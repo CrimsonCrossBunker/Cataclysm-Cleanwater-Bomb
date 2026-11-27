@@ -40,8 +40,8 @@
 #include "catacharset.h"
 #include "character_id.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -92,8 +92,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -521,10 +519,8 @@ bool target_ui::confirm_non_enemy_target()
 {
     // Check if you are casting a spell at yourself.
     if( mode == TargetMode::Spell && ( src == dst || spell_aoe.count( src ) == 1 ) ) {
-        const std::string msg = _( "Really attack yourself?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "ranged::confirm_self_attack", msg );
-        if( ans ? !*ans : !query_yn( msg ) ) {
+        if( !ccb::legacy_frontends::menus::confirm_combat_yn(
+                "ranged::confirm_self_attack", _( "Really attack yourself?" ) ) ) {
             return false;
         }
     }
@@ -534,11 +530,8 @@ bool target_ui::confirm_non_enemy_target()
     npc *const who = dynamic_cast < npc * >( dst_critter );
     if( who && !who->guaranteed_hostile() ) {
         const std::string msg = string_format( _( "Really attack %s?" ), who->get_name() );
-        if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "ranged::confirm_non_hostile_attack", msg ) ) {
-            return *ans;
-        }
-        return query_yn( msg );
+        return ccb::legacy_frontends::menus::confirm_combat_yn(
+                   "ranged::confirm_non_hostile_attack", msg );
     }
     return true;
 }
@@ -576,11 +569,8 @@ bool target_ui::prompt_friendlies_in_lof()
         msg += "  " + cr->disp_name() + "\n";
     }
     msg += _( "Proceed with the attack?" );
-    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "ranged::friendlies_in_lof", msg ) ) {
-        return *ans;
-    }
-    return query_yn( msg );
+    return ccb::legacy_frontends::menus::confirm_combat_yn(
+               "ranged::friendlies_in_lof", msg );
 }
 
 std::vector < weak_ptr_fast < Creature>> target_ui::list_friendlies_in_lof()

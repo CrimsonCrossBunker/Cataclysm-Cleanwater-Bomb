@@ -37,8 +37,8 @@
 #include "character_martial_arts.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -78,7 +78,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "proficiency.h"
 #include "projectile.h"
 #include "ret_val.h"
@@ -342,36 +341,12 @@ bool Character::melee_attack_abstract( Creature &t, bool allow_special,
     }
 
     if( is_avatar() && move_cost > 300 && calendar::turn > melee_warning_turn ) {
-        std::string action;
         const std::string prompt = string_format(
                                        _( "<color_light_red>Attacking with your %1$s will take a long time.  "
                                           "Are you sure you want to continue?</color>" ),
                                        cur_weap.display_name() );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            const std::vector<ccb::core::ui_prompt_option> options = {
-                { 0, "YES", _( "Yes" ), true },
-                { 1, "NO", _( "No" ), true },
-                { 2, "IGNORE", _( "Ignore" ), true }
-            };
-            const std::optional<int> choice = ccb::core::try_headless_choose(
-                                                  "melee::slow_weapon_warning", prompt, options, true );
-            if( !choice.has_value() || *choice < 0 || *choice == 1 ) {
-                action = "NO";
-            } else if( *choice == 2 ) {
-                action = "IGNORE";
-            } else {
-                action = "YES";
-            }
-        } else {
-            action = query_popup()
-                     .context( "CANCEL_ACTIVITY_OR_IGNORE_QUERY" )
-                     .message( "%s", prompt )
-                     .option( "YES" )
-                     .option( "NO" )
-                     .option( "IGNORE" )
-                     .query()
-                     .action;
-        }
+        const std::string action = ccb::legacy_frontends::menus::prompt_slow_weapon_warning(
+                                       "melee::slow_weapon_warning", prompt );
 
         if( action == "NO" ) {
             return false;

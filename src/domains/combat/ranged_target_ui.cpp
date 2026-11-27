@@ -41,8 +41,8 @@
 #include "character.h"
 #include "character_id.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -98,7 +98,6 @@
 #include "trap.h"
 #include "type_id.h"
 #include "ui_manager.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -246,7 +245,7 @@ target_handler::trajectory target_ui::run()
     for( ;; action.clear() ) {
         if( !skip_redraw ) {
             g->invalidate_main_ui_adaptor();
-            ui_manager::redraw();
+            ccb::legacy_frontends::menus::redraw_combat_ui();
         }
         skip_redraw = false;
 

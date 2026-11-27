@@ -44,10 +44,8 @@
 #include "clzones.h"
 #include "color.h"
 #include "construction.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "debug.h"
-#include "debug_menu.h"
 #include "diary.h"
 #include "distraction_manager.h"
 #include "do_turn.h"
@@ -64,10 +62,10 @@
 #include "help.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory_ui.h"
 #include "itype.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "level_cache.h"
 #include "live_view.h"
 #include "magic.h"
@@ -94,7 +92,6 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "point.h"
-#include "popup.h"
 #include "profiling.h"
 #include "radio_car_control.h"
 #include "ranged.h"
@@ -110,8 +107,6 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -139,8 +134,6 @@ json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS( "TEMPORARY_SHAPESHIFT_NO_HANDS" );
 static const quality_id qual_CUT( "CUT" );
 static const trait_id trait_BRAWLER( "BRAWLER" );
 static const trait_id trait_GUNSHY( "GUNSHY" );
-
-using ccb::internal::combat_split::resolve_headless_choice;
 
 namespace ccb::internal::combat_split
 {
@@ -330,25 +323,8 @@ void action_fire( bool sweeping )
     std::vector<std::function<void()>> actions;
     you.worn.fire_options( you, options, actions );
     if( !options.empty() ) {
-        int sel = UILIST_CANCEL;
-        const std::string prompt_title = _( "Draw what?" );
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> prompt_options;
-            prompt_options.reserve( options.size() );
-            for( size_t i = 0; i < options.size(); ++i ) {
-                prompt_options.push_back( {
-                    static_cast<int>( i ),
-                    std::to_string( i ),
-                    options[i],
-                    true
-                } );
-            }
-            sel = resolve_headless_choice(
-                      ccb::core::try_headless_choose( "handle_action", prompt_title, prompt_options, true ),
-                      prompt_options );
-        } else {
-            sel = uilist( prompt_title, options );
-        }
+        const int sel = ccb::legacy_frontends::menus::choose_combat_label(
+                            "handle_action", _( "Draw what?" ), options, true );
         if( sel >= 0 && static_cast<size_t>( sel ) < actions.size() ) {
             actions[sel]();
 #ifdef MP_ENABLED
@@ -366,61 +342,33 @@ void action_open_movement_mode_menu()
     const int cycle = 1027;
     const std::string prompt_text = _( "Change to which movement mode?" );
 
-    int selected_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> prompt_options;
-        prompt_options.reserve( modes.size() + 1 );
-        for( size_t i = 0; i < modes.size(); ++i ) {
-            const move_mode_id &curr = modes[i];
-            std::string label = curr->name();
-            const float required_moves = player_character.move_mode_switch_cost(
-                                             player_character.current_movement_mode(), curr );
-            const float required_seconds = required_moves / player_character.get_speed();
-            if( required_seconds > 0 ) {
-                label += string_format( _( " (%.2f s)" ), required_seconds );
-            }
-            prompt_options.push_back( {
-                static_cast<int>( i ),
-                curr.str(),
-                label,
-                player_character.can_switch_to( curr )
-            } );
+    std::vector<ccb::legacy_frontends::menus::combat_menu_option> menu_options;
+    menu_options.reserve( modes.size() + 1 );
+    for( size_t i = 0; i < modes.size(); ++i ) {
+        const move_mode_id &curr = modes[i];
+        std::string label = curr->name();
+        const float required_moves = player_character.move_mode_switch_cost(
+                                         player_character.current_movement_mode(), curr );
+        const float required_seconds = required_moves / player_character.get_speed();
+        if( required_seconds > 0 ) {
+            label += string_format( _( " (%.2f s)" ), required_seconds );
         }
-        prompt_options.push_back( { cycle, "cycle", _( "Cycle move mode" ), true } );
-        selected_ret = resolve_headless_choice(
-                           ccb::core::try_headless_choose( "handle_action", prompt_text, prompt_options, true ),
-                           prompt_options );
-    } else {
-        uilist as_m;
-
-        as_m.text = prompt_text;
-
-        for( size_t i = 0; i < modes.size(); ++i ) {
-            const move_mode_id &curr = modes[i];
-            std::string label = curr->name();
-            const float required_moves = player_character.move_mode_switch_cost(
-                                             player_character.current_movement_mode(), curr );
-            const float required_seconds = required_moves / player_character.get_speed();
-
-            if( required_seconds > 0 ) {
-                label += string_format( _( " (%.2f s)" ), required_seconds );
-            }
-
-            as_m.entries.emplace_back( static_cast<int>( i ), player_character.can_switch_to( curr ),
-                                       curr->letter(),
-                                       label );
-        }
-        as_m.entries.emplace_back( cycle,
-                                   true, // cycling movement is controlled in relevant functions, always allow
-                                   hotkey_for_action( ACTION_OPEN_MOVEMENT, /*maximum_modifier_count=*/1 ),
-                                   _( "Cycle move mode" ) );
-        // This should select the middle move mode
-        as_m.selected = std::floor( modes.size() / 2 );
-        as_m.query();
-        selected_ret = as_m.ret;
+        menu_options.emplace_back( static_cast<int>( i ), curr.str(), label,
+                                   player_character.can_switch_to( curr ),
+                                   static_cast<int>( curr->letter() ) );
     }
+    menu_options.emplace_back(
+        cycle, "cycle", _( "Cycle move mode" ), true, -1, false, false,
+        static_cast<int>( ACTION_OPEN_MOVEMENT ) );
 
-    if( selected_ret != UILIST_CANCEL ) {
+    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    cfg.text = prompt_text;
+    cfg.allow_cancel = true;
+    cfg.initial_selected = static_cast<int>( std::floor( modes.size() / 2 ) );
+    const int selected_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+                                 "handle_action", cfg, menu_options );
+
+    if( selected_ret != ccb::legacy_frontends::menus::COMBAT_PROMPT_CANCEL ) {
         if( selected_ret == cycle ) {
             player_character.cycle_desired_move_mode();
         } else if( selected_ret >= 0 && static_cast<size_t>( selected_ret ) < modes.size() ) {
@@ -462,12 +410,7 @@ void action_cast_spell( bool recast_spell )
     }
 
     if( recast_spell && player_character.magic->last_spell.is_null() ) {
-        const std::string msg = _( "Cast a spell first" );
-        if( ccb::core::try_headless_notify_popup( "handle_action", msg ) ) {
-            add_msg( m_info, "%s", msg );
-        } else {
-            popup( msg );
-        }
+        ccb::legacy_frontends::menus::notify_combat_popup( "handle_action", _( "Cast a spell first" ) );
         return;
     }
 
@@ -573,29 +516,16 @@ bool bionic::activate_spell( Character &caster ) const
 
 void game::open_consume_item_menu()
 {
-    const std::string prompt_text = _( "What do you want to consume?" );
-    int query_returned_index = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "FOOD", _( "Food" ), true },
-            { 1, "DRINK", _( "Drink" ), true },
-            { 2, "MED", _( "Medication" ), true },
-        };
-        query_returned_index = resolve_headless_choice(
-                                   ccb::core::try_headless_choose( "handle_action", prompt_text, options, true ),
-                                   options );
-    } else {
-        uilist as_m;
-
-        as_m.text = prompt_text;
-
-        as_m.entries.emplace_back( 0, true, 'f', _( "Food" ) );
-        as_m.entries.emplace_back( 1, true, 'd', _( "Drink" ) );
-        as_m.entries.emplace_back( 2, true, 'm', _( "Medication" ) );
-        as_m.query();
-
-        query_returned_index = as_m.ret;
-    }
+    const std::vector<ccb::legacy_frontends::menus::combat_menu_option> options = {
+        { 0, "FOOD", _( "Food" ), true, 'f' },
+        { 1, "DRINK", _( "Drink" ), true, 'd' },
+        { 2, "MED", _( "Medication" ), true, 'm' },
+    };
+    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    cfg.text = _( "What do you want to consume?" );
+    cfg.allow_cancel = true;
+    const int query_returned_index = ccb::legacy_frontends::menus::choose_combat_menu(
+                                         "handle_action", cfg, options );
     if( query_returned_index >= 0 && query_returned_index < 3 ) {
         const std::array<std::string, 3> comestype_strings = { "FOOD", "DRINK", "MED" };
         const std::string &selected_comestype = comestype_strings[query_returned_index];

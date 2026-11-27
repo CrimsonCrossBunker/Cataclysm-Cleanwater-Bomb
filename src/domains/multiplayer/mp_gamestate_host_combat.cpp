@@ -49,6 +49,8 @@
 #include "item_disposition.h"
 #include "monster.h"
 #include "mutation.h"
+#include "domains/combat/combat_system.h"
+#include "domains/game/legacy_command_bridge.h"
 #include "mp_combat_result.h"
 #include "mp_equipment.h"
 #include "mp_firearm.h"
@@ -213,7 +215,16 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
                                       ( recipient.firearm.weapon == intent.wielded &&
                                         !recipient.firearm.activity_started );
                 if( prepared ) {
-                    if( execute_throw_intent( *remote, get_map(), intent, paid_peek ? &*paid_peek : nullptr ) &&
+                    const ccb::protocol::WorldCommand throw_cmd{
+                        0,
+                        ccb::protocol::ActorRef::from_character( remote->getID().get_value() ),
+                        ccb::protocol::command_authority::player,
+                        ccb::domains::game::to_throw_cmd( intent )
+                    };
+                    if( ccb::domains::combat::default_combat_system().execute(
+                            throw_cmd, *remote, get_map(),
+                            paid_peek ? &*paid_peek : nullptr ).status ==
+                        ccb::protocol::CommandStatus::applied &&
                         intent.method == throw_method::sling ) {
                         const int64_t cursor = recipient.firearm.last_request;
                         recipient.firearm = {};
@@ -261,7 +272,8 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             jo.read( "origin", intent.origin, true );
             jo.read( "target", intent.target, true );
             if( intent.request > 0 && pickup_inventory_revision_matches( jo, recipient.pickup ) ) {
-                outcome = execute_firearm_intent( *remote, get_map(), recipient.firearm, intent );
+                outcome = ccb::domains::combat::default_combat_system().execute_firearm(
+                              *remote, get_map(), recipient.firearm, intent );
             }
         } catch( const JsonError &error ) {
             mp_log( std::string( "[ccb-mp] rejected firearm intent: " ) + error.what() );
@@ -349,7 +361,13 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
                 identity_matches = intent.action == melee_action::reach;
             }
             if( identity_matches && pickup_inventory_revision_matches( jo, recipient.pickup ) ) {
-                execute_melee_intent( *remote, here, intent );
+                const ccb::protocol::WorldCommand melee_cmd{
+                    0,
+                    ccb::protocol::ActorRef::from_character( remote->getID().get_value() ),
+                    ccb::protocol::command_authority::player,
+                    ccb::domains::game::to_melee_cmd( intent )
+                };
+                ccb::domains::combat::default_combat_system().execute( melee_cmd, *remote, here );
             }
         } catch( const JsonError &error ) {
             mp_log( std::string( "[ccb-mp] rejected melee intent: " ) + error.what() );

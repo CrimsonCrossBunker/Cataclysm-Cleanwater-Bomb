@@ -176,6 +176,17 @@ void write_pickup_payload( std::ostringstream &os, const PickupCmd &c )
     os << "]}";
 }
 
+void write_item_source_ref( std::ostringstream &os, const ItemSourceRef &src )
+{
+    os << "{\"kind\":";
+    write_escaped( os, src.kind );
+    os << ",\"position\":";
+    write_coord( os, src.position );
+    os << ",\"path\":";
+    write_int_array( os, src.path );
+    os << ",\"vehicle\":" << src.vehicle << ",\"cargo\":" << src.cargo << '}';
+}
+
 void write_throw_payload( std::ostringstream &os, const ThrowCmd &c )
 {
     os << "{\"method\":";
@@ -194,14 +205,9 @@ void write_throw_payload( std::ostringstream &os, const ThrowCmd &c )
     } else {
         os << "null";
     }
-    os << ",\"item\":{\"kind\":";
-    write_escaped( os, c.item.kind );
-    os << ",\"position\":";
-    write_coord( os, c.item.position );
-    os << ",\"path\":";
-    write_int_array( os, c.item.path );
-    os << ",\"vehicle\":" << c.item.vehicle << ",\"cargo\":" << c.item.cargo << '}'
-       << ",\"wielded\":" << c.wielded << ",\"peek_request\":" << c.peek_request
+    os << ",\"item\":";
+    write_item_source_ref( os, c.item );
+    os << ",\"wielded\":" << c.wielded << ",\"peek_request\":" << c.peek_request
        << ",\"allow_theft\":" << ( c.allow_theft ? "true" : "false" )
        << ",\"disposition_action\":";
     if( c.disposition_action ) {
@@ -230,6 +236,55 @@ void write_cast_payload( std::ostringstream &os, const CastSpellCmd &c )
     os << '}';
 }
 
+const char *melee_action_str( const MeleeActionKind kind ) noexcept
+{
+    switch( kind ) {
+        case MeleeActionKind::strike:
+            return "strike";
+        case MeleeActionKind::reach:
+            return "reach";
+        case MeleeActionKind::technique:
+            return "technique";
+    }
+    return "strike";
+}
+
+void write_melee_payload( std::ostringstream &os, const MeleeAttackCmd &c )
+{
+    os << "{\"action\":";
+    write_escaped( os, melee_action_str( c.action ) );
+    os << ",\"origin\":";
+    write_coord( os, c.origin );
+    os << ",\"target\":";
+    write_coord( os, c.target );
+    os << ",\"technique\":";
+    write_escaped( os, c.technique );
+    os << ",\"allow_collateral\":" << ( c.allow_collateral ? "true" : "false" ) << '}';
+}
+
+void write_firearm_payload( std::ostringstream &os, const FirearmActionCmd &c )
+{
+    os << "{\"action\":";
+    write_escaped( os, c.action );
+    os << ",\"weapon\":" << c.weapon
+       << ",\"bionic\":" << c.bionic
+       << ",\"request\":" << c.request
+       << ",\"mode\":";
+    write_escaped( os, c.mode );
+    os << ",\"burst_rounds\":" << c.burst_rounds
+       << ",\"ammo\":";
+    if( c.ammo ) {
+        write_item_source_ref( os, *c.ammo );
+    } else {
+        os << "null";
+    }
+    os << ",\"origin\":";
+    write_coord( os, c.origin );
+    os << ",\"target\":";
+    write_coord( os, c.target );
+    os << '}';
+}
+
 } // namespace
 
 std::string to_json( const WorldCommand &cmd )
@@ -252,6 +307,10 @@ std::string to_json( const WorldCommand &cmd )
             write_pickup_payload( os, p );
         } else if constexpr( std::is_same_v<T, ThrowCmd> ) {
             write_throw_payload( os, p );
+        } else if constexpr( std::is_same_v<T, MeleeAttackCmd> ) {
+            write_melee_payload( os, p );
+        } else if constexpr( std::is_same_v<T, FirearmActionCmd> ) {
+            write_firearm_payload( os, p );
         } else {
             write_cast_payload( os, p );
         }

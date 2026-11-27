@@ -43,11 +43,6 @@ struct dealt_damage_instance;
 struct projectile;
 struct vehicle_part;
 
-namespace ccb::core
-{
-struct ui_prompt_option;
-} // namespace ccb::core
-
 namespace ccb::internal::combat_split
 {
 
@@ -378,8 +373,6 @@ class user_turn
         }
 };
 
-int resolve_headless_choice( const std::optional<int> &chosen,
-                             const std::vector<ccb::core::ui_prompt_option> &options );
 bool has_vehicle_control( avatar &player_character );
 bool is_host_ui_action( action_id act );
 const std::map<action_id, std::string> &actions_disabled_in_shell();

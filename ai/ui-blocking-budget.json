@@ -418,32 +418,32 @@
       "min_headless_guards": 0
     },
     "src/domains/combat/action_menus.cpp": {
-      "max_legacy_calls": 4,
-      "min_headless_guards": 7
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/combat/action_mp.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/combat/action_rest.cpp": {
-      "max_legacy_calls": 5,
-      "min_headless_guards": 10
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/combat/action_toggles.cpp": {
-      "max_legacy_calls": 6,
-      "min_headless_guards": 7
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/combat/action_world.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 5
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/combat/combat_helpers.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
     "src/domains/combat/melee_attack.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 2
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/combat/melee_damage.cpp": {
       "max_legacy_calls": 0,
@@ -458,8 +458,8 @@
       "min_headless_guards": 0
     },
     "src/domains/combat/melee_reach_smash.cpp": {
-      "max_legacy_calls": 1,
-      "min_headless_guards": 1
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/combat/melee_technique_exec.cpp": {
       "max_legacy_calls": 0,
@@ -486,12 +486,12 @@
       "min_headless_guards": 0
     },
     "src/domains/combat/ranged_target_actions.cpp": {
-      "max_legacy_calls": 2,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/combat/ranged_target_cursor.cpp": {
-      "max_legacy_calls": 3,
-      "min_headless_guards": 3
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
     },
     "src/domains/combat/ranged_target_modes.cpp": {
       "max_legacy_calls": 0,

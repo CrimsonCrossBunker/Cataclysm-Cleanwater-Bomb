@@ -42,10 +42,8 @@
 #include "clzones.h"
 #include "color.h"
 #include "construction.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "debug.h"
-#include "debug_menu.h"
 #include "diary.h"
 #include "distraction_manager.h"
 #include "do_turn.h"
@@ -62,10 +60,10 @@
 #include "help.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory_ui.h"
 #include "itype.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "level_cache.h"
 #include "live_view.h"
 #include "magic.h"
@@ -92,7 +90,6 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "point.h"
-#include "popup.h"
 #include "profiling.h"
 #include "radio_car_control.h"
 #include "ranged.h"
@@ -108,8 +105,6 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -131,8 +126,6 @@ static const json_character_flag json_flag_ALARMCLOCK( "ALARMCLOCK" );
 static const json_character_flag json_flag_BIONIC_SLEEP_FRIENDLY( "BIONIC_SLEEP_FRIENDLY" );
 static const trait_id trait_HIBERNATE( "HIBERNATE" );
 
-using ccb::internal::combat_split::resolve_headless_choice;
-
 static int try_set_alarm()
 {
     const bool already_set = get_player_character().has_effect( effect_alarm_clock );
@@ -147,23 +140,14 @@ static int try_set_alarm()
                                   _( "Change your alarm" ) :
                                   _( "Set an alarm for later" );
 
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "wait", keep_label, true },
-            { 1, "alarm", set_label, true },
-        };
-        return resolve_headless_choice(
-                   ccb::core::try_headless_choose( "handle_action", prompt_text, options, true ),
-                   options );
-    }
-
-    uilist as_m;
-    as_m.text = prompt_text;
-    as_m.entries.emplace_back( 0, true, 'w', keep_label );
-    as_m.entries.emplace_back( 1, true, 'a', set_label );
-    as_m.query();
-
-    return as_m.ret;
+    const std::vector<ccb::legacy_frontends::menus::combat_menu_option> options = {
+        { 0, "wait", keep_label, true, 'w' },
+        { 1, "alarm", set_label, true, 'a' },
+    };
+    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    cfg.text = prompt_text;
+    cfg.allow_cancel = true;
+    return ccb::legacy_frontends::menus::choose_combat_menu( "handle_action", cfg, options );
 }
 
 namespace ccb::internal::combat_split
@@ -180,18 +164,15 @@ void action_wait()
     const tripoint_abs_ms origin = player_character.pos_abs();
 
     if( !can_wait_here( player_character, here ) ) {
-        const std::string msg = _( "You can't pass time while controlling a moving vehicle." );
-        if( ccb::core::try_headless_notify_popup( "handle_action", msg ) ) {
-            add_msg( m_info, "%s", msg );
-        } else {
-            popup( msg );
-        }
+        ccb::legacy_frontends::menus::notify_combat_popup(
+            "handle_action", _( "You can't pass time while controlling a moving vehicle." ) );
         return;
     }
 
     if( player_character.has_alarm_clock() ) {
         int alarm_query = try_set_alarm();
-        if( !lifetime || !context || alarm_query == UILIST_CANCEL ) {
+        if( !lifetime || !context ||
+            alarm_query == ccb::legacy_frontends::menus::COMBAT_PROMPT_CANCEL ) {
             return;
         }
         setting_alarm = alarm_query == 1;
@@ -278,25 +259,16 @@ void action_wait()
         to_string_time_of_day( calendar::turn ) ) : "";
     prompt_text += setting_alarm ? _( "Set alarm for when?" ) : _( "Wait for how long?" );
 
-    int selected_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        options.reserve( menu_entries.size() );
-        for( const wait_menu_entry &entry : menu_entries ) {
-            options.push_back( { entry.retval, entry.id, entry.text, true } );
-        }
-        selected_ret = resolve_headless_choice(
-                           ccb::core::try_headless_choose( "handle_action", prompt_text, options, true ),
-                           options );
-    } else {
-        uilist as_m;
-        as_m.text = prompt_text;
-        for( const wait_menu_entry &entry : menu_entries ) {
-            as_m.addentry( entry.retval, true, entry.hotkey, entry.text );
-        }
-        as_m.query(); /* calculate key and window variables, generate window, and loop until we get a valid answer */
-        selected_ret = as_m.ret;
+    std::vector<ccb::legacy_frontends::menus::combat_menu_option> options;
+    options.reserve( menu_entries.size() );
+    for( const wait_menu_entry &entry : menu_entries ) {
+        options.emplace_back( entry.retval, entry.id, entry.text, true, entry.hotkey );
     }
+    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    cfg.text = prompt_text;
+    cfg.allow_cancel = true;
+    const int selected_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+                                 "handle_action", cfg, options );
 
     const auto selected = choices.find( selected_ret );
     if( !lifetime || !context || selected == choices.end() ) {
@@ -369,44 +341,21 @@ void action_sleep()
         }
     }
 
-    std::optional<uilist> as_m;
-    int sleep_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::string prompt_title = data.str().empty()
-                                         ? _( "Are you sure you want to sleep?" )
-                                         : string_format( "%s\n%s", _( "Are you sure you want to sleep?" ), data.str() );
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "yes", _( "Yes." ), true },
-            { 1, "yes_and_save", _( "Yes, and save game before sleeping." ), can_save_before_sleep },
-            { 2, "no", _( "No." ), true },
-        };
-        sleep_ret = resolve_headless_choice(
-                        ccb::core::try_headless_choose( "handle_action", prompt_title, options, true ),
-                        options );
-    } else {
-        as_m.emplace();
-        as_m->title = _( "Are you sure you want to sleep?" );
-        // (Y)es/(S)ave before sleeping/(N)o
-        as_m->entries.emplace_back( 0, true,
-                                    get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'Y' : 'y',
-                                    _( "Yes." ) );
-        as_m->entries.emplace_back( 1, can_save_before_sleep,
-                                    get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'S' : 's',
-                                    _( "Yes, and save game before sleeping." ) );
-        as_m->entries.emplace_back( 2, true,
-                                    get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'N' : 'n',
-                                    _( "No." ) );
-
-        if( !active.empty() ) {
-            as_m->selected = 2;
-            as_m->text = data.str();
-        }
-
-        /* Calculate key and window variables, generate window,
-           and loop until we get a valid answer. */
-        as_m->query();
-        sleep_ret = as_m->ret;
+    const bool force_yn = get_option<bool>( "FORCE_CAPITAL_YN" );
+    const std::vector<ccb::legacy_frontends::menus::combat_menu_option> sleep_options = {
+        { 0, "yes", _( "Yes." ), true, force_yn ? 'Y' : 'y' },
+        { 1, "yes_and_save", _( "Yes, and save game before sleeping." ), can_save_before_sleep, force_yn ? 'S' : 's' },
+        { 2, "no", _( "No." ), true, force_yn ? 'N' : 'n' },
+    };
+    ccb::legacy_frontends::menus::combat_menu_config sleep_cfg;
+    sleep_cfg.title = _( "Are you sure you want to sleep?" );
+    sleep_cfg.allow_cancel = true;
+    if( !active.empty() ) {
+        sleep_cfg.initial_selected = 2;
+        sleep_cfg.text = data.str();
     }
+    const int sleep_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+                              "handle_action", sleep_cfg, sleep_options );
 
     if( !lifetime || !context || sleep_ret == 2 || sleep_ret < 0 ) {
         return;
@@ -415,9 +364,8 @@ void action_sleep()
     if( sleep_uses_private_property( player_character, here ) ) {
         const std::string warning = g->local_faction_action_warning( player_character, true );
         if( !warning.empty() ) {
-            const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                "handle_action", warning );
-            if( ( ans ? !*ans : !player_character.query_yn( warning ) ) || !lifetime || !context ) {
+            if( !ccb::legacy_frontends::menus::confirm_combat_yn( "handle_action", warning ) ||
+                !lifetime || !context ) {
                 return;
             }
             choice.allow_faction_offense = true;
@@ -439,42 +387,24 @@ void action_sleep()
                                  _( "You have an alarm clock.  Set an alarm?" );
         alarm_text += deaf_text;
 
-        int alarm_ret = UILIST_CANCEL;
-        if( ccb::core::has_active_ui_prompt_hook() ) {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( 8 );
-            options.push_back( { 0, "no_alarm", _( "No, don't set an alarm." ), true } );
-            for( int i = 3; i <= 9; ++i ) {
-                options.push_back( {
-                    i,
-                    string_format( "alarm_%d", i ),
-                    string_format( _( "Set alarm to wake up in %i hours." ), i ) + deaf_text,
-                    true
-                } );
-            }
-            alarm_ret = resolve_headless_choice(
-                            ccb::core::try_headless_choose( "handle_action", alarm_text, options, true ),
-                            options );
-        } else {
-            if( !as_m ) {
-                as_m.emplace();
-            } else {
-                as_m->reset();
-            }
-            as_m->text = alarm_text;
-
-            as_m->entries.emplace_back( 0, true,
-                                        get_option<bool>( "FORCE_CAPITAL_YN" ) ? 'N' : 'n',
-                                        _( "No, don't set an alarm." ) );
-
-            for( int i = 3; i <= 9; ++i ) {
-                as_m->entries.emplace_back( i, true, '0' + i,
-                                            string_format( _( "Set alarm to wake up in %i hours." ), i ) + deaf_text );
-            }
-
-            as_m->query();
-            alarm_ret = as_m->ret;
+        std::vector<ccb::legacy_frontends::menus::combat_menu_option> alarm_options;
+        alarm_options.reserve( 8 );
+        alarm_options.emplace_back( 0, "no_alarm", _( "No, don't set an alarm." ), true,
+                                    force_yn ? 'N' : 'n' );
+        for( int i = 3; i <= 9; ++i ) {
+            alarm_options.emplace_back(
+                i,
+                string_format( "alarm_%d", i ),
+                string_format( _( "Set alarm to wake up in %i hours." ), i ) + deaf_text,
+                true,
+                '0' + i
+            );
         }
+        ccb::legacy_frontends::menus::combat_menu_config alarm_cfg;
+        alarm_cfg.text = alarm_text;
+        alarm_cfg.allow_cancel = true;
+        const int alarm_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+                                  "handle_action", alarm_cfg, alarm_options );
         if( !lifetime || !context || alarm_ret < 0 ) {
             return;
         }

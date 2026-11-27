@@ -175,6 +175,19 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - MCP checks: `tools/dev_mcp/smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`, 18/18 checks, 0 errors), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`).
   - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `G4: 5036 -> 5032`, `U1: 784 -> 681`, `U2: 719 -> 562`, `U3: 1188 -> 1065`, `T1: 642 -> 632`, `F2: 496 -> 493`, `H1_total: 1210 -> 1207`, `Q4=(1387, 1804)`.
 
+### WP3.3: `CombatSystem`, Multiplayer Combat Convergence, and Combat UI Prompt Decoupling
+- **Core Changes**:
+  - Extended `ccb::protocol::WorldCommand` (`src/protocol/command.{h,cpp}`, `command_json.cpp`, `command_json_writer.cpp`, `src/domains/game/legacy_command_bridge.{h,cpp}`) with `MeleeAttackCmd` (`MeleeActionKind::strike/reach/technique`) and `FirearmActionCmd`, sharing `write_item_source_ref`/`decode_item_source_ref` with `ThrowCmd`.
+  - Added `ccb::domains::combat::CombatSystem` (`src/domains/combat/combat_system.{h,cpp}`) with zero `game.h`/`avatar.h`/`g->`/UI dependencies; moved authoritative melee execution from `src/mp_melee.cpp` into `CombatSystem::execute_melee`, wired `execute_throw` & `execute_firearm` with `WorldMutationLog` `DomainEventKind::combat_hit` events, and converged `src/domains/multiplayer/mp_gamestate_host_combat.cpp` (`melee`, `throw`, `firearm`) and `src/mp_melee.cpp` through `default_combat_system()`.
+  - Extracted combat UI prompts into `src/legacy_frontends/menus/combat_prompts.{h,cpp}` (`confirm_combat_yn`, `notify_combat_popup`, `choose_combat_menu`, `choose_combat_label`, `prompt_combat_filter_imgui`, `prompt_slow_weapon_warning`, `open_debug_mode_menu`, `redraw_combat_ui`), decoupled all UI-bearing files in `src/domains/combat/` (`action_menus`, `action_rest`, `action_toggles`, `action_world`, `melee_attack`, `melee_reach_smash`, `ranged_target_actions`, `ranged_target_cursor`, `ranged_target_ui`), removed `resolve_headless_choice` from `combat_helpers.cpp`/`combat_internal.h`, stripped unused UI/hook headers across `src/domains/combat/*.cpp` and `src/melee.cpp`, and tightened 8 `domains/combat/*.cpp` entries in `ai/ui-blocking-budget.json` to `0/0`.
+  - Added standalone roundtrip tests in `tests/standalone/command_framework_test.cpp` and Catch2 tests in `tests/combat_system_test.cpp` (`[combat_system][refactor_safety]`).
+- **Verification**:
+  - Static checks: `check_arch_boundaries.py --check --strict-target` (`0 errors, 0 warnings`), `check_ui_blocking.py --check` (`0 errors`, `legacy_calls=319, headless_guards=499`).
+  - Standalone & Incremental WP Build: `ctest --test-dir build/standalone` (`18/18` passed); `cataclysm` and `tests/cata_test` built cleanly via `safe-build` (`tests/build/` absent, `build/obj-tests-saved/` intact).
+  - Catch2 (cgroup-isolated): `[combat_system],[refactor_safety]` (`555 assertions in 21 test cases`), `monster_attack` (`7/7`), `[melee]~[.]` (`96080 assertions in 20 test cases`), `[ranged]~[.]` (`1796 assertions in 29 test cases`), `[npc_attack]` (`420 assertions in 19 test cases`), `[multiplayer][firearm]` (`404 assertions in 14 test cases`), `[multiplayer][throw]` (`227 assertions in 9 test cases`) — all passed; `[mattack]~[.]` (`2/7` passed, all `5` failed cases in `catch2-baseline.json`; `0` unexpected regressions).
+  - MCP checks: `tools/dev_mcp/smoke_e2e.py` (`ALL LIVE MCP E2E CHECKS PASSED!`, 18/18, 0 errors), `tools/dev_mcp/scenario_regression.py --verify-determinism` (`SCENARIO REGRESSION PASSED (0 errors / 0 debugmsg)` + `CROSS-RUN DETERMINISM CHECK PASSED!`).
+  - Completion Gate (`--wp --update-ratchet`, `ast=libclang`): `Overall: PASSED` — `G4: 5032 -> 5028`, `U1: 681 -> 656`, `U2: 562 -> 524`, `U3: 1065 -> 1011`, `F2: 493 -> 491`, `G2=977`, `T2=1095`, `H1_total=1207`, `Q4=(1387, 1804)`.
+
 
 
 

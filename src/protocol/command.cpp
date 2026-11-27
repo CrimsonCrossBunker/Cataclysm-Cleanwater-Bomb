@@ -147,6 +147,30 @@ bool CastSpellCmd::operator!=( const CastSpellCmd &other ) const noexcept
     return !( *this == other );
 }
 
+bool MeleeAttackCmd::operator==( const MeleeAttackCmd &other ) const noexcept
+{
+    return std::tie( action, origin, target, technique, allow_collateral ) ==
+           std::tie( other.action, other.origin, other.target, other.technique,
+                     other.allow_collateral );
+}
+
+bool MeleeAttackCmd::operator!=( const MeleeAttackCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool FirearmActionCmd::operator==( const FirearmActionCmd &other ) const noexcept
+{
+    return std::tie( action, weapon, bionic, request, mode, burst_rounds, ammo, origin, target ) ==
+           std::tie( other.action, other.weapon, other.bionic, other.request, other.mode,
+                     other.burst_rounds, other.ammo, other.origin, other.target );
+}
+
+bool FirearmActionCmd::operator!=( const FirearmActionCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
 const char *WorldCommand::kind_name() const noexcept
 {
     if( std::holds_alternative<WalkMoveCmd>( payload ) ) {
@@ -157,6 +181,12 @@ const char *WorldCommand::kind_name() const noexcept
     }
     if( std::holds_alternative<ThrowCmd>( payload ) ) {
         return "throw";
+    }
+    if( std::holds_alternative<MeleeAttackCmd>( payload ) ) {
+        return "melee_attack";
+    }
+    if( std::holds_alternative<FirearmActionCmd>( payload ) ) {
+        return "firearm_action";
     }
     return "cast_spell";
 }

@@ -44,10 +44,8 @@
 #include "clzones.h"
 #include "color.h"
 #include "construction.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "debug.h"
-#include "debug_menu.h"
 #include "diary.h"
 #include "distraction_manager.h"
 #include "do_turn.h"
@@ -64,10 +62,10 @@
 #include "help.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory_ui.h"
 #include "itype.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "level_cache.h"
 #include "live_view.h"
 #include "magic.h"
@@ -94,7 +92,6 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "point.h"
-#include "popup.h"
 #include "profiling.h"
 #include "radio_car_control.h"
 #include "ranged.h"
@@ -110,8 +107,6 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -260,38 +255,22 @@ void action_haul()
     const std::string menu_text = help_header + "\n\n" + status_header;
     const std::string autohaul_label = autohaul ? _( "Disable autohaul" ) : _( "Enable autohaul" );
 
-    int menu_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        const std::vector<ccb::core::ui_prompt_option> options = {
-            { 0, "stop", _( "Stop hauling" ), hauling },
-            { 1, "all", _( "Haul everything here" ), !haulable_items.empty() },
-            { 2, "select", _( "Choose items to haul" ), !haulable_items.empty() },
-            { 3, "autohaul", autohaul_label, true },
-            { 4, "filter", _( "Edit autohaul filter" ), true },
-            { 9, "cancel", _( "Cancel" ), true },
-        };
-        menu_ret = resolve_headless_choice(
-                       ccb::core::try_headless_choose( "handle_action", menu_text, options, true ),
-                       options );
-    } else {
-        uilist menu;
-        menu.text = menu_text;
-
-        input_context ctxt = get_default_mode_input_context();
-        std::vector<input_event> haul_keys = ctxt.keys_bound_to( "haul" );
-        int haul_key = haul_keys.empty() ? '\\' : haul_keys.front().sequence.front();
-
-        menu.entries.emplace_back( 0, hauling, hauling ? haul_key : 'h', _( "Stop hauling" ) );
-        menu.entries.emplace_back( 1, !haulable_items.empty(), !hauling ? haul_key : 'h',
-                                   _( "Haul everything here" ) );
-        menu.entries.emplace_back( 2, !haulable_items.empty(), 'p', _( "Choose items to haul" ) );
-        menu.entries.emplace_back( 3, true, 'a', autohaul_label );
-        menu.entries.emplace_back( 4, true, 'f', _( "Edit autohaul filter" ) );
-        menu.entries.emplace_back( 9, true, 'c', _( "Cancel" ) );
-
-        menu.query();
-        menu_ret = menu.ret;
-    }
+    const input_context ctxt = get_default_mode_input_context();
+    const std::vector<input_event> haul_keys = ctxt.keys_bound_to( "haul" );
+    const int haul_key = haul_keys.empty() ? '\\' : haul_keys.front().sequence.front();
+    const std::vector<ccb::legacy_frontends::menus::combat_menu_option> menu_options = {
+        { 0, "stop", _( "Stop hauling" ), hauling, hauling ? haul_key : 'h' },
+        { 1, "all", _( "Haul everything here" ), !haulable_items.empty(), !hauling ? haul_key : 'h' },
+        { 2, "select", _( "Choose items to haul" ), !haulable_items.empty(), 'p' },
+        { 3, "autohaul", autohaul_label, true, 'a' },
+        { 4, "filter", _( "Edit autohaul filter" ), true, 'f' },
+        { 9, "cancel", _( "Cancel" ), true, 'c' },
+    };
+    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    cfg.text = menu_text;
+    cfg.allow_cancel = true;
+    const int menu_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+                             "handle_action", cfg, menu_options );
 
     hauling_selection choice;
     choice.position = player_character.pos_abs();
@@ -321,18 +300,9 @@ void action_haul()
             break;
         case 4: {
             choice.action = "filter";
-            if( const std::optional<std::string> res = ccb::core::try_headless_text_input(
-                    "handle_action", _( "Filter:" ), player_character.hauling_filter ) ) {
-                choice.filter = *res;
-            } else if( ccb::core::has_active_ui_prompt_hook() ) {
-                choice.filter = player_character.hauling_filter;
-            } else {
-                string_input_popup_imgui filter_popup( 50, player_character.hauling_filter );
-                filter_popup.set_label( _( "Filter:" ) );
-                filter_popup.set_description( item_filter_rule_string( item_filter_type::FILTER ), c_white, true );
-                filter_popup.set_identifier( "item_filter" );
-                choice.filter = filter_popup.query();
-            }
+            choice.filter = ccb::legacy_frontends::menus::prompt_combat_filter_imgui(
+                                "handle_action", 50, player_character.hauling_filter,
+                                _( "Filter:" ), "item_filter" );
             break;
         }
         default:
@@ -387,10 +357,8 @@ void action_smash( const std::optional<tripoint_bub_ms> &p )
     avatar &player_character = get_avatar();
     Character::smash_result res = player_character.smash( here, smashp );
     if( res.did_smash && !res.success && res.can_smash ) {
-        const std::string prompt_msg = _( "Keep smashing until destroyed?" );
-        const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                            "handle_action", prompt_msg );
-        if( ans ? *ans : query_yn( prompt_msg ) ) {
+        if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                "handle_action", _( "Keep smashing until destroyed?" ) ) ) {
             player_character.assign_activity( bash_activity_actor( smashp ) );
         }
     }

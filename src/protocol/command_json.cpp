@@ -448,6 +448,21 @@ bool decode_pickup_cmd( const JsonObject &p, PickupCmd &out, std::string &err )
     return true;
 }
 
+bool decode_item_source_ref( const JsonObject &io, ItemSourceRef &out, std::string &err )
+{
+    const JsonVal *ip = find_field( io, "position" );
+    const JsonVal *ipath = find_field( io, "path" );
+    if( ip == nullptr || ipath == nullptr ||
+        !read_req_str( io, "kind", out.kind, err ) ||
+        !decode_coord( *ip, out.position, err ) ||
+        !decode_int_array( *ipath, out.path, err ) ||
+        !read_req_i64( io, "vehicle", out.vehicle, err ) ||
+        !read_req_i64( io, "cargo", out.cargo, err ) ) {
+        return false;
+    }
+    return true;
+}
+
 bool decode_throw_cmd( const JsonObject &p, ThrowCmd &out, std::string &err )
 {
     std::string m_str;
@@ -457,20 +472,11 @@ bool decode_throw_cmd( const JsonObject &p, ThrowCmd &out, std::string &err )
     if( !read_req_str( p, "method", m_str, err ) || ov == nullptr || io == nullptr ||
         !decode_coord( *ov, out.origin, err ) ||
         !decode_opt_coord( p, "target", out.target, err ) ||
-        !decode_opt_coord( p, "blind_from", out.blind_from, err ) ) {
+        !decode_opt_coord( p, "blind_from", out.blind_from, err ) ||
+        !decode_item_source_ref( *io, out.item, err ) ) {
         return false;
     }
     out.method = ( m_str == "sling" ) ? ThrowMethod::sling : ThrowMethod::hand;
-    const JsonVal *ip = find_field( *io, "position" );
-    const JsonVal *ipath = find_field( *io, "path" );
-    if( ip == nullptr || ipath == nullptr ||
-        !read_req_str( *io, "kind", out.item.kind, err ) ||
-        !decode_coord( *ip, out.item.position, err ) ||
-        !decode_int_array( *ipath, out.item.path, err ) ||
-        !read_req_i64( *io, "vehicle", out.item.vehicle, err ) ||
-        !read_req_i64( *io, "cargo", out.item.cargo, err ) ) {
-        return false;
-    }
     const JsonVal *da = find_field( p, "disposition_action" );
     if( da != nullptr && !da->is_null() ) {
         if( da->as_string() == nullptr ) {
@@ -515,6 +521,65 @@ bool decode_cast_cmd( const JsonObject &p, CastSpellCmd &out, std::string &err )
            decode_opt_coord( p, "target", out.target, err ) &&
            decode_spell_list( p, "components", out.components, err ) &&
            decode_spell_list( p, "tools", out.tools, err );
+}
+
+bool decode_melee_cmd( const JsonObject &p, MeleeAttackCmd &out, std::string &err )
+{
+    std::string action_s;
+    const JsonVal *ov = find_field( p, "origin" );
+    const JsonVal *tv = find_field( p, "target" );
+    if( !read_req_str( p, "action", action_s, err ) || ov == nullptr || tv == nullptr ||
+        !decode_coord( *ov, out.origin, err ) ||
+        !decode_coord( *tv, out.target, err ) ||
+        !read_req_str( p, "technique", out.technique, err ) ||
+        !read_req_bool( p, "allow_collateral", out.allow_collateral, err ) ) {
+        return false;
+    }
+    if( action_s == "strike" ) {
+        out.action = MeleeActionKind::strike;
+    } else if( action_s == "reach" ) {
+        out.action = MeleeActionKind::reach;
+    } else if( action_s == "technique" ) {
+        out.action = MeleeActionKind::technique;
+    } else {
+        err = "unknown melee action";
+        return false;
+    }
+    return true;
+}
+
+bool decode_firearm_cmd( const JsonObject &p, FirearmActionCmd &out, std::string &err )
+{
+    std::int64_t bionic_i64 = 0;
+    const JsonVal *ov = find_field( p, "origin" );
+    const JsonVal *tv = find_field( p, "target" );
+    if( !read_req_str( p, "action", out.action, err ) ||
+        !read_req_i64( p, "weapon", out.weapon, err ) ||
+        !read_req_i64( p, "bionic", bionic_i64, err ) || bionic_i64 < 0 ||
+        bionic_i64 > std::numeric_limits<std::uint32_t>::max() ||
+        !read_req_i64( p, "request", out.request, err ) ||
+        !read_req_str( p, "mode", out.mode, err ) ||
+        !read_req_int( p, "burst_rounds", out.burst_rounds, err ) ||
+        ov == nullptr || tv == nullptr ||
+        !decode_coord( *ov, out.origin, err ) ||
+        !decode_coord( *tv, out.target, err ) ) {
+        return false;
+    }
+    out.bionic = static_cast<std::uint32_t>( bionic_i64 );
+    const JsonVal *av = find_field( p, "ammo" );
+    if( av != nullptr && !av->is_null() ) {
+        const JsonObject *ao = av->as_object();
+        if( ao == nullptr ) {
+            err = "invalid firearm ammo";
+            return false;
+        }
+        ItemSourceRef ammo_ref;
+        if( !decode_item_source_ref( *ao, ammo_ref, err ) ) {
+            return false;
+        }
+        out.ammo = std::move( ammo_ref );
+    }
+    return true;
 }
 
 bool decode_choice_spec( const JsonVal &v, ChoiceSpec &out, std::string &err )
@@ -624,6 +689,14 @@ std::optional<WorldCommand> world_command_from_json( const std::string &json, st
     } else if( kind_s == "cast_spell" ) {
         CastSpellCmd p;
         ok = decode_cast_cmd( *pobj, p, err );
+        cmd.payload = std::move( p );
+    } else if( kind_s == "melee_attack" ) {
+        MeleeAttackCmd p;
+        ok = decode_melee_cmd( *pobj, p, err );
+        cmd.payload = std::move( p );
+    } else if( kind_s == "firearm_action" ) {
+        FirearmActionCmd p;
+        ok = decode_firearm_cmd( *pobj, p, err );
         cmd.payload = std::move( p );
     } else {
         err = "unknown command kind";

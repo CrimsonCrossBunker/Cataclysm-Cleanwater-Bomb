@@ -37,8 +37,8 @@
 #include "character_martial_arts.h"
 #include "color.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -78,7 +78,6 @@
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"
-#include "popup.h"
 #include "proficiency.h"
 #include "projectile.h"
 #include "ret_val.h"
@@ -401,13 +400,9 @@ void Character::reach_attack( const tripoint_bub_ms &p, int forced_movecost,
                 if( allow_collateral ) {
                     proceed = *allow_collateral;
                 } else {
-                    const std::string msg = _( "Your attack may cause accidental injury, continue?" );
-                    if( const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                            "melee::reach_collateral", msg ) ) {
-                        proceed = *ans;
-                    } else {
-                        proceed = query_yn( msg );
-                    }
+                    proceed = ccb::legacy_frontends::menus::confirm_combat_yn(
+                                  "melee::reach_collateral",
+                                  _( "Your attack may cause accidental injury, continue?" ) );
                 }
                 if( proceed ) {
                     critter = inter;

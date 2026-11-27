@@ -4,6 +4,8 @@
 
 #include "coordinates.h"
 #include "item_disposition.h"
+#include "mp_firearm.h"
+#include "mp_melee.h"
 #include "mp_throw.h"
 #include "spell_casting_choice.h"
 #include "walking.h"
@@ -155,6 +157,94 @@ protocol::CastSpellCmd to_cast_spell_cmd( const spell_casting_choice &choice,
         } );
     }
     return cmd;
+}
+
+protocol::MeleeAttackCmd to_melee_cmd( const cata_mp::melee_intent &intent )
+{
+    protocol::MeleeAttackCmd cmd;
+    switch( intent.action ) {
+        case cata_mp::melee_action::strike:
+            cmd.action = protocol::MeleeActionKind::strike;
+            break;
+        case cata_mp::melee_action::reach:
+            cmd.action = protocol::MeleeActionKind::reach;
+            break;
+        case cata_mp::melee_action::technique:
+            cmd.action = protocol::MeleeActionKind::technique;
+            break;
+    }
+    cmd.origin = to_world_coord( intent.origin );
+    cmd.target = to_world_coord( intent.target );
+    cmd.technique = intent.technique.str();
+    cmd.allow_collateral = intent.allow_collateral;
+    return cmd;
+}
+
+cata_mp::melee_intent from_melee_cmd( const protocol::MeleeAttackCmd &cmd )
+{
+    cata_mp::melee_intent intent;
+    switch( cmd.action ) {
+        case protocol::MeleeActionKind::strike:
+            intent.action = cata_mp::melee_action::strike;
+            break;
+        case protocol::MeleeActionKind::reach:
+            intent.action = cata_mp::melee_action::reach;
+            break;
+        case protocol::MeleeActionKind::technique:
+            intent.action = cata_mp::melee_action::technique;
+            break;
+    }
+    intent.origin = to_abs_ms( cmd.origin );
+    intent.target = to_abs_ms( cmd.target );
+    intent.technique = matec_id( cmd.technique );
+    intent.allow_collateral = cmd.allow_collateral;
+    return intent;
+}
+
+protocol::FirearmActionCmd to_firearm_cmd( const cata_mp::firearm_intent &intent )
+{
+    protocol::FirearmActionCmd cmd;
+    cmd.action = intent.action;
+    cmd.weapon = intent.weapon;
+    cmd.bionic = intent.bionic;
+    cmd.request = intent.request;
+    cmd.mode = intent.mode.str();
+    cmd.burst_rounds = intent.burst_rounds;
+    if( intent.ammo ) {
+        protocol::ItemSourceRef ammo_ref;
+        ammo_ref.kind = intent.ammo->kind;
+        ammo_ref.position = to_world_coord( intent.ammo->position );
+        ammo_ref.path.assign( intent.ammo->path.begin(), intent.ammo->path.end() );
+        ammo_ref.vehicle = intent.ammo->vehicle;
+        ammo_ref.cargo = intent.ammo->cargo;
+        cmd.ammo = std::move( ammo_ref );
+    }
+    cmd.origin = to_world_coord( intent.origin );
+    cmd.target = to_world_coord( intent.target );
+    return cmd;
+}
+
+cata_mp::firearm_intent from_firearm_cmd( const protocol::FirearmActionCmd &cmd )
+{
+    cata_mp::firearm_intent intent;
+    intent.action = cmd.action;
+    intent.weapon = cmd.weapon;
+    intent.bionic = cmd.bionic;
+    intent.request = cmd.request;
+    intent.mode = gun_mode_id( cmd.mode );
+    intent.burst_rounds = cmd.burst_rounds;
+    if( cmd.ammo ) {
+        cata_mp::item_source ammo_src;
+        ammo_src.kind = cmd.ammo->kind;
+        ammo_src.position = to_abs_ms( cmd.ammo->position );
+        ammo_src.path.assign( cmd.ammo->path.begin(), cmd.ammo->path.end() );
+        ammo_src.vehicle = cmd.ammo->vehicle;
+        ammo_src.cargo = cmd.ammo->cargo;
+        intent.ammo = std::move( ammo_src );
+    }
+    intent.origin = to_abs_ms( cmd.origin );
+    intent.target = to_abs_ms( cmd.target );
+    return intent;
 }
 
 } // namespace ccb::domains::game

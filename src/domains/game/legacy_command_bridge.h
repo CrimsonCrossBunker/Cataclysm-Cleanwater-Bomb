@@ -17,6 +17,8 @@ struct selection;
 
 namespace cata_mp
 {
+struct firearm_intent;
+struct melee_intent;
 struct throw_intent;
 } // namespace cata_mp
 
@@ -31,6 +33,12 @@ protocol::PickupCmd to_pickup_cmd( const Pickup::selection &selection, const map
 
 protocol::ThrowCmd to_throw_cmd( const cata_mp::throw_intent &intent );
 cata_mp::throw_intent from_throw_cmd( const protocol::ThrowCmd &cmd );
+
+protocol::MeleeAttackCmd to_melee_cmd( const cata_mp::melee_intent &intent );
+cata_mp::melee_intent from_melee_cmd( const protocol::MeleeAttackCmd &cmd );
+
+protocol::FirearmActionCmd to_firearm_cmd( const cata_mp::firearm_intent &intent );
+cata_mp::firearm_intent from_firearm_cmd( const protocol::FirearmActionCmd &cmd );
 
 protocol::CastSpellCmd to_cast_spell_cmd( const spell_casting_choice &choice,
         const std::string &spell_id = {} );

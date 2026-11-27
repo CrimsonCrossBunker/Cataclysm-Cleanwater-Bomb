@@ -188,7 +188,40 @@ struct CastSpellCmd {
     bool operator!=( const CastSpellCmd &other ) const noexcept;
 };
 
-using WorldCommandPayload = std::variant<WalkMoveCmd, PickupCmd, ThrowCmd, CastSpellCmd>;
+enum class MeleeActionKind : std::uint8_t {
+    strike = 0,
+    reach,
+    technique
+};
+
+struct MeleeAttackCmd {
+    MeleeActionKind action = MeleeActionKind::strike;
+    world_coord origin;
+    world_coord target;
+    std::string technique;
+    bool allow_collateral = false;
+
+    bool operator==( const MeleeAttackCmd &other ) const noexcept;
+    bool operator!=( const MeleeAttackCmd &other ) const noexcept;
+};
+
+struct FirearmActionCmd {
+    std::string action;
+    std::int64_t weapon = 0;
+    std::uint32_t bionic = 0;
+    std::int64_t request = 0;
+    std::string mode;
+    int burst_rounds = 0;
+    std::optional<ItemSourceRef> ammo;
+    world_coord origin;
+    world_coord target;
+
+    bool operator==( const FirearmActionCmd &other ) const noexcept;
+    bool operator!=( const FirearmActionCmd &other ) const noexcept;
+};
+
+using WorldCommandPayload =
+    std::variant<WalkMoveCmd, PickupCmd, ThrowCmd, CastSpellCmd, MeleeAttackCmd, FirearmActionCmd>;
 
 struct WorldCommand {
     std::uint64_t sequence = 0;

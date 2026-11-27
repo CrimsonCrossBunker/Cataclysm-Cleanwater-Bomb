@@ -15,7 +15,6 @@
 #include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
 #include "damage.h"
 #include "effect.h"
@@ -33,7 +32,6 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uilist.h"
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
@@ -378,19 +376,6 @@ aim_type get_default_aim_type()
 {
     // dummy aim type for unaimed shots
     return { _( "Immediate" ), "", "", false, static_cast<int>( MAX_RECOIL ) };
-}
-
-int resolve_headless_choice( const std::optional<int> &chosen,
-                             const std::vector<ccb::core::ui_prompt_option> &options )
-{
-    if( !chosen.has_value() ) {
-        return UILIST_CANCEL;
-    }
-    const bool valid = std::any_of( options.begin(), options.end(),
-    [&chosen]( const ccb::core::ui_prompt_option & opt ) {
-        return opt.enabled && opt.retval == *chosen;
-    } );
-    return valid ? *chosen : UILIST_CANCEL;
 }
 
 bool has_vehicle_control( avatar &player_character )

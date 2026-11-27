@@ -40,8 +40,8 @@
 #include "catacharset.h"
 #include "character_id.h"
 #include "color.h"
-#include "core/ui_prompt_hook.h"
 #include "creature.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -92,8 +92,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -214,93 +212,43 @@ bool target_ui::action_switch_mode()
     const std::pair < int, int > firing_modes_range = std::make_pair( 100, 200 );
     const std::map < gun_mode_id, gun_mode > gun_modes = relevant->gun_all_modes();
 
-    int selected_ret = UILIST_CANCEL;
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        std::vector<ccb::core::ui_prompt_option> options;
-        if( !aim_types.empty() ) {
-            for( auto it = aim_types.begin(); it != aim_types.end(); ++it ) {
-                const bool is_active_aim_mode = aim_mode == it;
-                const std::string text = ( it->name.empty() ? _( "Immediate" ) : it->name ) +
-                                         ( is_active_aim_mode ? _( " (active)" ) : "" );
-                const int ret_id = aim_modes_range.first + static_cast<int>( std::distance( aim_types.begin(),
-                    it ) );
-                options.push_back( { ret_id, it->action, text, true } );
-            }
+    std::vector<ccb::legacy_frontends::menus::combat_menu_option> menu_options;
+    menu_options.reserve( aim_types.size() + gun_modes.size() + 2 );
+    if( !aim_types.empty() ) {
+        menu_options.emplace_back( -1, "", "  " + std::string( _( "Default aiming mode" ) ), false, 0,
+                                   true, false );
+        for( auto it = aim_types.begin(); it != aim_types.end(); ++it ) {
+            const bool is_active_aim_mode = aim_mode == it;
+            const std::string text = ( it->name.empty() ? _( "Immediate" ) : it->name ) +
+                                     ( is_active_aim_mode ? _( " (active)" ) : "" );
+            const int ret_id = aim_modes_range.first + static_cast<int>( std::distance( aim_types.begin(),
+                               it ) );
+            menu_options.emplace_back( ret_id, it->action, text, true, -1, false,
+                                       is_active_aim_mode );
         }
-        if( !gun_modes.empty() ) {
-            for( auto it = gun_modes.begin(); it != gun_modes.end(); ++it ) {
-                const bool active_gun_mode = relevant->gun_get_mode_id() == it->first;
-                const gun_mode &firing_mode = it->second;
-                std::string text = firing_mode.target == relevant ? firing_mode.tname() : firing_mode->tname();
-                if( firing_mode.rpm > 0 || firing_mode.target != relevant ) {
-                    text = firing_mode.firing_label( text );
-                }
-                text += ( active_gun_mode ? _( " (active)" ) : "" );
-                const int ret_id = firing_modes_range.first + static_cast<int>( std::distance(
-                        gun_modes.begin(), it ) );
-                options.push_back( { ret_id, it->first.str(), text, true } );
-            }
-        }
-        if( const std::optional<int> choice = ccb::core::try_headless_choose(
-                "ranged::switch_mode", _( "Select preferences" ), options, true ) ) {
-            const bool valid = std::any_of( options.begin(), options.end(),
-            [&choice]( const ccb::core::ui_prompt_option & opt ) {
-                return opt.enabled && opt.retval == *choice;
-            } );
-            selected_ret = valid ? *choice : UILIST_CANCEL;
-        }
-    } else {
-        uilist menu;
-        menu.settext( _( "Select preferences" ) );
-
-        if( !aim_types.empty() ) {
-            menu.addentry( -1, false, 0, "  " + std::string( _( "Default aiming mode" ) ) );
-            menu.entries.back().force_color = true;
-            menu.entries.back().text_color = c_cyan;
-
-            for( auto it = aim_types.begin(); it != aim_types.end(); ++it ) {
-                const bool is_active_aim_mode = aim_mode == it;
-                const std::string text = ( it->name.empty() ? _( "Immediate" ) : it->name ) +
-                                         ( is_active_aim_mode ? _( " (active)" ) : "" );
-                menu.addentry( aim_modes_range.first + std::distance( aim_types.begin(), it ),
-                               true, MENU_AUTOASSIGN, text );
-                if( is_active_aim_mode ) {
-                    menu.entries.back().text_color = c_light_green;
-                }
-            }
-        }
-
-        if( !gun_modes.empty() ) {
-            menu.addentry( -1, false, 0, "  " + std::string( _( "Firing mode" ) ) );
-            menu.entries.back().force_color = true;
-            menu.entries.back().text_color = c_cyan;
-
-            for( auto it = gun_modes.begin(); it != gun_modes.end(); ++it ) {
-                const bool active_gun_mode = relevant->gun_get_mode_id() == it->first;
-
-                const gun_mode &firing_mode = it->second;
-                std::string text = firing_mode.target == relevant ? firing_mode.tname() : firing_mode->tname();
-                if( firing_mode.rpm > 0 || firing_mode.target != relevant ) {
-                    text = firing_mode.firing_label( text );
-                }
-
-                text += ( active_gun_mode ? _( " (active)" ) : "" );
-
-                menu.entries.emplace_back( firing_modes_range.first + static_cast < int >( std::distance(
-                            gun_modes.begin(), it ) ),
-                                           true, MENU_AUTOASSIGN, text );
-                if( active_gun_mode ) {
-                    menu.entries.back().text_color = c_light_green;
-                    if( menu.selected == 0 ) {
-                        menu.selected = menu.entries.size() - 1;
-                    }
-                }
-            }
-        }
-
-        menu.query();
-        selected_ret = menu.ret;
     }
+    if( !gun_modes.empty() ) {
+        menu_options.emplace_back( -1, "", "  " + std::string( _( "Firing mode" ) ), false, 0,
+                                   true, false );
+        for( auto it = gun_modes.begin(); it != gun_modes.end(); ++it ) {
+            const bool active_gun_mode = relevant->gun_get_mode_id() == it->first;
+            const gun_mode &firing_mode = it->second;
+            std::string text = firing_mode.target == relevant ? firing_mode.tname() : firing_mode->tname();
+            if( firing_mode.rpm > 0 || firing_mode.target != relevant ) {
+                text = firing_mode.firing_label( text );
+            }
+            text += ( active_gun_mode ? _( " (active)" ) : "" );
+            const int ret_id = firing_modes_range.first + static_cast<int>( std::distance(
+                                   gun_modes.begin(), it ) );
+            menu_options.emplace_back( ret_id, it->first.str(), text, true, -1, false,
+                                       active_gun_mode );
+        }
+    }
+    ccb::legacy_frontends::menus::combat_menu_config cfg;
+    cfg.text = _( "Select preferences" );
+    cfg.allow_cancel = true;
+    const int selected_ret = ccb::legacy_frontends::menus::choose_combat_menu(
+                                 "ranged::switch_mode", cfg, menu_options );
 
     bool refresh = false;
     if( selected_ret >= firing_modes_range.first && selected_ret < firing_modes_range.second ) {
@@ -429,7 +377,7 @@ bool target_ui::select_sweep()
 
     while( true ) {
         g->invalidate_main_ui_adaptor();
-        ui_manager::redraw();
+        ccb::legacy_frontends::menus::redraw_combat_ui();
         const std::string action = ctxt.handle_input();
         bool skip_redraw = false;
         if( action == "QUIT" ) {
@@ -454,7 +402,7 @@ bool target_ui::select_sweep()
     }
     while( true ) {
         g->invalidate_main_ui_adaptor();
-        ui_manager::redraw();
+        ccb::legacy_frontends::menus::redraw_combat_ui();
         const std::string action = burst_ctxt.handle_input();
         if( action == "QUIT" ) {
             return false;
@@ -474,13 +422,10 @@ bool target_ui::select_sweep()
                     break;
                 }
             }
-            if( friendly ) {
-                const std::string msg = _( "Sweep through a non-hostile creature's line of fire?" );
-                const std::optional<bool> ans = ccb::core::try_headless_confirm_yn(
-                                                    "ranged::sweep_friendly", msg );
-                if( ans ? !*ans : !query_yn( msg ) ) {
-                    continue;
-                }
+            if( friendly && !ccb::legacy_frontends::menus::confirm_combat_yn(
+                    "ranged::sweep_friendly",
+                    _( "Sweep through a non-hostile creature's line of fire?" ) ) ) {
+                continue;
             }
             selected_sweep = sweep;
             return true;
@@ -505,7 +450,7 @@ int target_ui::select_burst_rounds()
 
     for( ;; ) {
         g->invalidate_main_ui_adaptor();
-        ui_manager::redraw();
+        ccb::legacy_frontends::menus::redraw_combat_ui();
         const std::string action = burst_ctxt.handle_input();
         if( action == "QUIT" ) {
             return 0;

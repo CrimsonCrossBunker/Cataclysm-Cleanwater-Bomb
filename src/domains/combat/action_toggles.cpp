@@ -44,7 +44,6 @@
 #include "clzones.h"
 #include "color.h"
 #include "construction.h"
-#include "core/ui_prompt_hook.h"
 #include "creature_tracker.h"
 #include "debug.h"
 #include "debug_menu.h"
@@ -64,10 +63,10 @@
 #include "help.h"
 #include "input_context.h"
 #include "input_enums.h"
-#include "input_popup.h"
 #include "inventory_ui.h"
 #include "itype.h"
 #include "iuse.h"
+#include "legacy_frontends/menus/combat_prompts.h"
 #include "level_cache.h"
 #include "live_view.h"
 #include "magic.h"
@@ -94,7 +93,6 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "point.h"
-#include "popup.h"
 #include "profiling.h"
 #include "radio_car_control.h"
 #include "ranged.h"
@@ -110,8 +108,6 @@
 #include "timed_event.h"
 #include "translation.h"
 #include "translations.h"
-#include "ui_manager.h"
-#include "uilist.h"
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
@@ -133,176 +129,7 @@ namespace ccb::internal::combat_split
 
 void action_handle_debug_mode()
 {
-    if( ccb::core::has_active_ui_prompt_hook() ) {
-        bool toggle_value = true;
-        for( int i = 0; i < debugmode::DF_LAST; ++i ) {
-            if( debugmode::enabled_filters.count( static_cast<debugmode::debug_filter>( i ) ) == 1 ) {
-                toggle_value = false;
-                break;
-            }
-        }
-
-        int ret = UILIST_CANCEL;
-        int headless_iters = 0;
-        do {
-            std::vector<ccb::core::ui_prompt_option> options;
-            options.reserve( 2 + debugmode::DF_LAST );
-            options.push_back( {
-                0,
-                "debug_mode",
-                string_format( _( "Debug Mode (%1$s)" ), debug_mode ? _( "ON" ) : _( "OFF" ) ),
-                true
-            } );
-            options.push_back( { 1, "toggle_all", _( "Toggle all filters" ), true } );
-            for( int i = 0; i < debugmode::DF_LAST; ++i ) {
-                const auto filter = static_cast<debugmode::debug_filter>( i );
-                const bool active = debugmode::enabled_filters.count( filter ) == 1;
-                options.push_back( {
-                    i + 2,
-                    string_format( "filter_%d", i ),
-                    string_format( "%s (%s)", debugmode::filter_name( filter ), active ? _( "ON" ) : _( "OFF" ) ),
-                    true
-                } );
-            }
-
-            ret = resolve_headless_choice(
-                      ccb::core::try_headless_choose(
-                          "handle_action", _( "Debug Mode Filters" ), options, true ),
-                      options );
-            if( ret == 0 ) {
-                debug_mode = !debug_mode;
-            } else if( ret == 1 ) {
-                debugmode::enabled_filters.clear();
-                if( toggle_value ) {
-                    for( int i = 0; i < debugmode::DF_LAST; ++i ) {
-                        debugmode::enabled_filters.emplace( static_cast<debugmode::debug_filter>( i ) );
-                    }
-                }
-                toggle_value = !toggle_value;
-            } else if( ret > 1 && ret < 2 + debugmode::DF_LAST ) {
-                const auto filter = static_cast<debugmode::debug_filter>( ret - 2 );
-                const auto filter_iter = debugmode::enabled_filters.find( filter );
-                if( filter_iter != debugmode::enabled_filters.end() ) {
-                    debugmode::enabled_filters.erase( filter_iter );
-                } else {
-                    debugmode::enabled_filters.emplace( filter );
-                }
-            }
-        } while( ret != UILIST_CANCEL && ++headless_iters < 32 );
-        return;
-    }
-
-    auto debug_mode_setup = []( uilist_entry & entry ) -> void {
-        entry.txt = string_format( _( "Debug Mode (%1$s)" ), debug_mode ? _( "ON" ) : _( "OFF" ) );
-        entry.text_color = debug_mode ? c_green : c_light_gray;
-    };
-
-    // returns if entry became active
-    auto debugmode_entry_setup = []( uilist_entry & entry, bool active ) -> void {
-        if( active )
-    {
-        entry.extratxt.txt = entry.hotkey->short_description() + " " + _( "A" );
-            entry.extratxt.color = c_white_green;
-            entry.text_color = c_green;
-        } else
-        {
-            entry.extratxt.txt = entry.hotkey->short_description() + " ";
-            entry.extratxt.color = c_unset;
-            entry.text_color = c_light_gray;
-        }
-    };
-
-    input_context ctxt( "DEFAULTMODE" );
-    ctxt.register_action( "debug_mode" );
-
-    uilist dbmenu;
-    dbmenu.allow_anykey = true;
-    dbmenu.title = _( "Debug Mode Filters" );
-    dbmenu.text = string_format( _( "Press [%1$s] to quickly toggle debug mode." ),
-                                 ctxt.get_desc( "debug_mode" ) );
-
-    dbmenu.entries.reserve( 1 + debugmode::DF_LAST );
-
-    dbmenu.addentry( 0, true, 'd', " " );
-    debug_mode_setup( dbmenu.entries[0] );
-
-    dbmenu.addentry( 1, true, 't', _( "Toggle all filters" ) );
-    bool toggle_value = true;
-    const hotkey_queue &hotkeys = hotkey_queue::alpha_digits();
-    input_event assigned_hotkey = ctxt.first_unassigned_hotkey( hotkeys );
-    int reserved_character_d = 'd';
-    int reserved_character_t = 't';
-
-    for( int i = 0; i < debugmode::DF_LAST; ++i ) {
-        uilist_entry entry( i + 2, true, assigned_hotkey,
-                            "  " + debugmode::filter_name( static_cast<debugmode::debug_filter>( i ) ) );
-        assigned_hotkey = ctxt.next_unassigned_hotkey( hotkeys, assigned_hotkey );
-        // Skip d and t, special cased
-        if( assigned_hotkey.sequence.front() == reserved_character_d ||
-            assigned_hotkey.sequence.front() == reserved_character_t ) {
-            assigned_hotkey = hotkeys.next( assigned_hotkey );
-        }
-
-        entry.extratxt.left = 1;
-
-        const bool active = debugmode::enabled_filters.count( static_cast<debugmode::debug_filter>
-            ( i ) ) == 1;
-
-        if( toggle_value && active ) {
-            toggle_value = false;
-        }
-
-        debugmode_entry_setup( entry, active );
-        dbmenu.entries.push_back( entry );
-    }
-
-    do {
-        dbmenu.query();
-        if( ctxt.input_to_action( dbmenu.ret_evt ) == "debug_mode" ) {
-            debug_mode = !debug_mode;
-            if( debug_mode ) {
-                add_msg( m_info, _( "Debug mode ON!" ) );
-            } else {
-                add_msg( m_info, _( "Debug mode OFF!" ) );
-            }
-            break;
-        }
-
-        if( dbmenu.ret == 0 ) {
-            debug_mode = !debug_mode;
-            debug_mode_setup( dbmenu.entries[0] );
-
-        } else if( dbmenu.ret == 1 ) {
-            debugmode::enabled_filters.clear();
-
-            for( int i = 0; i < debugmode::DF_LAST; ++i ) {
-                debugmode_entry_setup( dbmenu.entries[i + 2], toggle_value );
-
-                if( toggle_value ) {
-                    debugmode::enabled_filters.emplace( static_cast<debugmode::debug_filter>( i ) );
-                }
-            }
-
-            toggle_value = !toggle_value;
-
-        } else if( dbmenu.ret > 1 ) {
-            uilist_entry &entry = dbmenu.entries[dbmenu.ret];
-
-            const auto filter_iter = debugmode::enabled_filters.find( static_cast<debugmode::debug_filter>
-                ( dbmenu.ret - 2 ) );
-
-            const bool active = filter_iter != debugmode::enabled_filters.end();
-
-            debugmode_entry_setup( entry, !active );
-
-            if( active ) {
-                debugmode::enabled_filters.erase( filter_iter );
-            } else {
-                debugmode::enabled_filters.emplace(
-                    static_cast<debugmode::debug_filter>( dbmenu.ret - 2 ) );
-            }
-        }
-    } while( dbmenu.ret != UILIST_CANCEL );
+    ccb::legacy_frontends::menus::open_debug_mode_menu();
 }
 
 std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_id &act,
@@ -310,14 +137,10 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
 {
     switch( act ) {
         case ACTION_SUICIDE: {
-            const std::string abandon_msg = _( "Abandon this character?" );
-            const std::optional<bool> abandon_ans = ccb::core::try_headless_confirm_yn(
-                    "handle_action", abandon_msg );
-            if( abandon_ans ? *abandon_ans : query_yn( abandon_msg ) ) {
-                const std::string kill_msg = _( "This will kill your character.  Continue?" );
-                const std::optional<bool> kill_ans = ccb::core::try_headless_confirm_yn(
-                        "handle_action", kill_msg );
-                if( kill_ans ? *kill_ans : query_yn( kill_msg ) ) {
+            if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                    "handle_action", _( "Abandon this character?" ) ) ) {
+                if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                        "handle_action", _( "This will kill your character.  Continue?" ) ) ) {
                     player_character.set_moves( 0 );
                     player_character.place_corpse( &here );
                     g_inst.uquit = QUIT_SUICIDE;
@@ -329,10 +152,8 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
         case ACTION_SAVE:
 #ifdef MP_ENABLED
             if( cata_mp::is_client_mode() ) {
-                const std::string disconnect_msg = _( "Disconnect from the co-op host?" );
-                const std::optional<bool> disconnect_ans = ccb::core::try_headless_confirm_yn(
-                        "handle_action", disconnect_msg );
-                if( disconnect_ans ? *disconnect_ans : query_yn( disconnect_msg ) ) {
+                if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                        "handle_action", _( "Disconnect from the co-op host?" ) ) ) {
                     if( g_inst.save() ) {
                         player_character.use_local_map_memory();
                         player_character.set_moves( 0 );
@@ -343,10 +164,8 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                     }
                 }
             } else {
-                const std::string save_msg = _( "Save and quit?" );
-                const std::optional<bool> save_ans = ccb::core::try_headless_confirm_yn(
-                        "handle_action", save_msg );
-                if( save_ans ? *save_ans : query_yn( save_msg ) ) {
+                if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                        "handle_action", _( "Save and quit?" ) ) ) {
                     if( g_inst.save() ) {
                         g_inst.discard_dimension_rollback_snapshot();
                         cata_mp::mp_notify_session_ending();
@@ -358,10 +177,8 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             }
 #else
             {
-                const std::string save_msg = _( "Save and quit?" );
-                const std::optional<bool> save_ans = ccb::core::try_headless_confirm_yn(
-                        "handle_action", save_msg );
-                if( save_ans ? *save_ans : query_yn( save_msg ) ) {
+                if( ccb::legacy_frontends::menus::confirm_combat_yn(
+                        "handle_action", _( "Save and quit?" ) ) ) {
                     if( g_inst.save() ) {
                         g_inst.discard_dimension_rollback_snapshot();
                         player_character.set_moves( 0 );
