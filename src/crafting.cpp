@@ -6055,16 +6055,14 @@ item_location place_disassembly_result( Character &who, map &here, item_location
         spill_disassembly_contents( *source, nullptr );
         source.on_contents_changed();
         for( const item_location &liquid : spilled ) {
-            if( !continuing() || !source ||
-                !source->stacks_with( emptied, true, false, false, 0, 999, true ) ) {
+            if( !continuing() || !source || !source->same_snapshot( emptied ) ) {
                 return source;
             }
             if( liquid ) {
                 here.transfer_item_or_charges( position, liquid, item( *liquid ), who, 1, true );
             }
         }
-        if( !continuing() || !source ||
-            !source->stacks_with( emptied, true, false, false, 0, 999, true ) ) {
+        if( !continuing() || !source || !source->same_snapshot( emptied ) ) {
             return source;
         }
     }
@@ -6141,8 +6139,7 @@ item_location Character::create_in_progress_disassembly( item_location target,
                                               craft_placement::automatic ) ?
                     craft_placement::automatic : craft_placement::work_on_ground;
     }
-    if( !placement || !continuing() || !target || target->count() != original.count() ||
-        !target->stacks_with( original, true, false, false, 0, 999, true ) ) {
+    if( !placement || !continuing() || !target || !target->same_snapshot( original ) ) {
         return {};
     }
     const auto destination = craft_placement_target( *this, std::nullopt, false );

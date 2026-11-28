@@ -469,6 +469,18 @@ bool item_pocket::stacks_with( const item_pocket &rhs, int depth, int maxdepth )
     } );
 }
 
+bool item_pocket::same_snapshot( const item_pocket &rhs, int depth, int maxdepth ) const
+{
+    if( _sealed != rhs._sealed ) {
+        return false;
+    }
+    return ( empty() && rhs.empty() ) || std::equal( contents.begin(), contents.end(),
+            rhs.contents.begin(), rhs.contents.end(),
+    [depth, maxdepth]( const item & a, const item & b ) {
+        return depth < maxdepth && a.same_snapshot( b, depth + 1, maxdepth );
+    } );
+}
+
 bool item_pocket::is_funnel_container( units::volume &bigger_than ) const
 {
     // should not be static, since after reloading some members of the item objects,

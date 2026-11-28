@@ -7556,7 +7556,7 @@ int map::transfer_item_or_charges_impl( const tripoint_bub_ms &pos, item_locatio
                     }
                 }
             }
-            if( !observed.stacks_with( *expected, true, false, false, 0, 999, true ) ) {
+            if( !observed.same_snapshot( *expected ) ) {
                 return false;
             }
         }
