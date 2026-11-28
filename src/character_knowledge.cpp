@@ -385,10 +385,18 @@ void ccb::domains::character::do_skill_rust( Character &char_self )
     }
 }
 
-bool ccb::domains::character::knows_creature_type( const Character &char_self,  const Creature *c )
+static std::optional<mtype_id> monster_type_of( const Creature *c )
 {
     if( const monster *mon = dynamic_cast<const monster *>( c ) ) {
-        return ccb::domains::character::knows_creature_type( char_self,  mon->type->id );
+        return mon->type->id;
+    }
+    return std::nullopt;
+}
+
+bool ccb::domains::character::knows_creature_type( const Character &char_self,  const Creature *c )
+{
+    if( const std::optional<mtype_id> type_id = monster_type_of( c ) ) {
+        return ccb::domains::character::knows_creature_type( char_self, *type_id );
     }
     return false;
 }
@@ -400,8 +408,8 @@ bool ccb::domains::character::knows_creature_type( const Character &char_self,  
 
 void ccb::domains::character::set_knows_creature_type( Character &char_self,  const Creature *c )
 {
-    if( const monster *mon = dynamic_cast<const monster *>( c ) ) {
-        ccb::domains::character::set_knows_creature_type( char_self,  mon->type->id );
+    if( const std::optional<mtype_id> type_id = monster_type_of( c ) ) {
+        ccb::domains::character::set_knows_creature_type( char_self, *type_id );
     }
 }
 

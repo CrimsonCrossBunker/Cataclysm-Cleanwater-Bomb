@@ -387,7 +387,7 @@ bool creature_tracker::is_present( const Creature *creature ) const
     if( !creature ) {
         return false;
     }
-    if( creature->is_monster() ) {
+    if( creature->capabilities().is_monster_archetype() ) {
         if( const auto iter = monsters_by_location.find( creature->pos_abs() );
             iter != monsters_by_location.end() ) {
             if( static_cast<const Creature *>( iter->second.get() ) == creature ) {
@@ -396,7 +396,7 @@ bool creature_tracker::is_present( const Creature *creature ) const
         }
     } else if( creature->capabilities().requires_prompts ) {
         return true;
-    } else if( creature->is_npc() ) {
+    } else if( creature->capabilities().is_character_archetype() && creature->capabilities().is_ai_controlled() ) {
         for( const shared_ptr_fast<npc> &cur_npc : active_npc ) {
             if( static_cast<const Creature *>( cur_npc.get() ) == creature ) {
                 return !cur_npc->is_dead();

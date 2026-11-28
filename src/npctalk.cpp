@@ -67,7 +67,8 @@ static int creature_select_menu( const std::vector < Creature * > &talker_list,
     cfg.points.reserve( talker_list.size() + ( everyone ? 1 : 0 ) );
     for( int i = 0; i < npc_count; ++i ) {
         const Creature *elem = talker_list[i];
-        const std::string label = elem->is_npc() ? elem->as_npc()->name_and_activity() :
+        const npc *npc_elem = elem->as_npc();
+        const std::string label = npc_elem ? npc_elem->name_and_activity() :
                                   elem->disp_name();
         options.emplace_back( i, std::to_string( i ), label, true );
         cfg.points.emplace_back( elem->pos_bub() );

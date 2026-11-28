@@ -313,9 +313,7 @@ activity_reason_info multi_build_construction_activity_actor::multi_activity_can
         nearest_src_loc = route.back();
     }
     if( !zones.empty() ) {
-        const blueprint_options &options = dynamic_cast<const blueprint_options &>
-                                           ( zones.front().get_options() );
-        const construction_id index = options.get_index();
+        const construction_id index = zones.front().get_options().get_blueprint_index();
         return find_base_construction( you, nearest_src_loc, src_loc, part_con_idx,
                                        index );
     }
@@ -338,8 +336,7 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
     zones = mgr.get_zones( zone_type_FARM_PLOT, here.get_abs( src_loc ),
                            ccb::internal::crafting_split::act_item_fac_id( you ), &query );
     for( const zone_data &zone : zones ) {
-        const plot_options &options = dynamic_cast<const plot_options &>( zone.get_options() );
-        const itype_id seed = options.get_seed();
+        const itype_id seed = zone.get_options().get_plot_seed();
         ret_val<void>can_plant = !seed.is_empty() ?
                                  warm_enough_to_plant( src_loc, seed ) : ret_val<void>::make_success();
 

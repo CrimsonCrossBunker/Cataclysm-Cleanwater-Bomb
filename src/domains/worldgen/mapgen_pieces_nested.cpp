@@ -436,6 +436,19 @@ class jmapgen_nested : public jmapgen_piece
             }
             return ret_val<void>::make_success();
         }
+        bool collect_nested_ids( const mapgen_parameters &params,
+                                 std::vector<nested_mapgen_id> &out ) const override {
+            const auto append = [&]( const weighted_dbl_or_var_list<mapgen_value<nested_mapgen_id>> &list ) {
+                for( const std::pair<mapgen_value<nested_mapgen_id>, dbl_or_var> &entry : list ) {
+                    for( const nested_mapgen_id &nest_id : entry.first.all_possible_results( params ) ) {
+                        out.push_back( nest_id );
+                    }
+                }
+            };
+            append( entries );
+            append( else_entries );
+            return true;
+        }
 };
 
 } // namespace
@@ -469,22 +482,14 @@ bool for_each_nested_piece_id(
     const jmapgen_piece *piece, const mapgen_parameters &params,
     const std::function<bool( const nested_mapgen_id & )> &cb )
 {
-    const auto *nested = dynamic_cast<const jmapgen_nested *>( unwrap_constrained_piece( piece ) );
-    if( nested == nullptr ) {
+    std::vector<nested_mapgen_id> ids;
+    if( !unwrap_constrained_piece( piece )->collect_nested_ids( params, ids ) ) {
         return false;
     }
-    const auto visit = [&]( const weighted_dbl_or_var_list<mapgen_value<nested_mapgen_id>> &list ) {
-        for( const std::pair<mapgen_value<nested_mapgen_id>, dbl_or_var> &entry : list ) {
-            for( const nested_mapgen_id &nest_id : entry.first.all_possible_results( params ) ) {
-                if( !cb( nest_id ) ) {
-                    return false;
-                }
-            }
+    for( const nested_mapgen_id &nest_id : ids ) {
+        if( !cb( nest_id ) ) {
+            break;
         }
-        return true;
-    };
-    if( visit( nested->entries ) ) {
-        visit( nested->else_entries );
     }
     return true;
 }

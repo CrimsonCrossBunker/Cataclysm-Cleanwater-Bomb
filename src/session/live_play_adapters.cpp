@@ -186,8 +186,8 @@ class live_body_adapter final : public sim::body::creature_body_iface
             Creature *c = resolve_entity( target, keep_mon );
             if( const Character *ch = c ? c->as_character() : nullptr ) {
                 return ch->body_state().read_sim_parts( *ch );
-            } else if( const monster *mon = c ? c->as_monster() : nullptr ) {
-                out.push_back( { "torso", sim::body::body_part_tag::vital, mon->get_hp(), mon->get_hp_max(), 1.0f } );
+            } else if( c != nullptr ) {
+                out.push_back( { "torso", sim::body::body_part_tag::vital, c->get_hp(), c->get_hp_max(), 1.0f } );
             }
             return out;
         }

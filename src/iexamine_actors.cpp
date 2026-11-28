@@ -143,21 +143,27 @@ bool appliance_convert_examine_actor::execute( Character &who, map &here,
     const iexamine_actor *examined = here.has_furn( tile ) ?
                                      here.furn( tile )->find_examine_actor( "appliance_convert" ) :
                                      here.ter( tile )->find_examine_actor( "appliance_convert" );
-    const auto *actor = dynamic_cast<const appliance_convert_examine_actor *>(
-                            examined );
-    if( !actor || actor->appliance_item != choice.appliance || !choice.appliance.is_valid() ||
-        ( actor->furn_set && !actor->furn_set->is_valid() ) ||
-        ( actor->ter_set && !actor->ter_set->is_valid() ) ) {
+    return examined != nullptr &&
+           examined->try_execute_appliance_conversion( who, here, tile, choice );
+}
+
+bool appliance_convert_examine_actor::try_execute_appliance_conversion(
+    Character &who, map &here, const tripoint_bub_ms &tile,
+    const appliance_conversion_selection &choice ) const
+{
+    if( appliance_item != choice.appliance || !choice.appliance.is_valid() ||
+        ( furn_set && !furn_set->is_valid() ) ||
+        ( ter_set && !ter_set->is_valid() ) ) {
         return false;
     }
-    const vpart_id part = vpart_appliance_from_item( actor->appliance_item );
-    if( !part.is_valid() || part->base_item != actor->appliance_item ||
+    const vpart_id part = vpart_appliance_from_item( appliance_item );
+    if( !part.is_valid() || part->base_item != appliance_item ||
         part->has_flag( "HALF_CIRCLE_LIGHT" ) != choice.direction.has_value() ||
         ( choice.direction &&
           ( !std::isfinite( *choice.direction ) || *choice.direction < 0 || *choice.direction >= 360 ) ) ) {
         return false;
     }
-    const ter_t &terrain = actor->ter_set ? actor->ter_set->obj() : here.ter( tile ).obj();
+    const ter_t &terrain = ter_set ? ter_set->obj() : here.ter( tile ).obj();
     if( terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
         terrain.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ) {
         return false;
@@ -170,11 +176,11 @@ bool appliance_convert_examine_actor::execute( Character &who, map &here,
         return false;
     }
     // Install first so a failed placement leaves the original tile and contents intact.
-    if( actor->ter_set ) {
-        here.ter_set( tile, *actor->ter_set );
+    if( ter_set ) {
+        here.ter_set( tile, *ter_set );
     }
-    if( actor->furn_set ) {
-        here.furn_set( tile, *actor->furn_set );
+    if( furn_set ) {
+        here.furn_set( tile, *furn_set );
     }
     return true;
 }

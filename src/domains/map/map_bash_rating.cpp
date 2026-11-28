@@ -369,9 +369,8 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
         if( i->active ) {
             // Get the explosion item actor
             if( i->type->get_use( "explosion" ) != nullptr ) {
-                const explosion_iuse *actor = dynamic_cast<const explosion_iuse *>(
-                                                  i->type->get_use( "explosion" )->get_actor_ptr() );
-                if( actor != nullptr ) {
+                const iuse_actor *actor = i->type->get_use( "explosion" )->get_actor_ptr();
+                if( actor != nullptr && actor->explosion_safe_range().has_value() ) {
                     // If we're looking at another bomb, don't blow it up early for now.
                     // i++ here because we aren't iterating in the loop header.
                     i++;

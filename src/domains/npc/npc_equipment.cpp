@@ -173,10 +173,6 @@ void npc::starting_weapon( const npc_class_id &type )
 
 bool npc::can_read( const item &book, std::vector<std::string> &fail_reasons )
 {
-    Character *pl = dynamic_cast<Character *>( this );
-    if( !pl ) {
-        return false;
-    }
     read_condition_result condition = ccb::domains::character::check_read_condition( *this,  book );
     if( condition & read_condition_result::NOT_BOOK ) {
         fail_reasons.push_back( string_format( _( "This %s is not good reading material." ),
@@ -231,23 +227,18 @@ time_duration npc::time_to_read( const item &book, const Character &reader ) con
 void npc::do_npc_read( bool ebook )
 {
     // Can read items from inventory or within one tile (including in vehicles)
-    Character *npc_player = as_character();
-    if( !npc_player ) {
-        return;
-    }
-
     item_location book;
     item_location ereader;
 
     if( !ebook ) {
-        book = game_menus::inv::read( *npc_player );
+        book = game_menus::inv::read( *this );
     } else {
-        ereader = game_menus::inv::ereader_to_use( *npc_player );
+        ereader = game_menus::inv::ereader_to_use( *this );
         if( !ereader ) {
             add_msg( _( "Never mind." ) );
             return;
         }
-        book = game_menus::inv::ebookread( *npc_player, ereader );
+        book = game_menus::inv::ebookread( *this, ereader );
     }
 
     if( !book ) {
@@ -256,12 +247,7 @@ void npc::do_npc_read( bool ebook )
     }
 
     std::vector<std::string> fail_reasons;
-    Character *npc_character = as_character();
-    if( !npc_character ) {
-        return;
-    }
-
-    book = book.obtain( *npc_character );
+    book = book.obtain( *this );
     if( can_read( *book, fail_reasons ) ) {
         add_msg_if_player_sees( pos_bub(), _( "%s starts reading." ), disp_name() );
 

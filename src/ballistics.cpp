@@ -339,10 +339,11 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
     double target_size;
     bool hard_to_hit_bypass = false;
 
+    const Character *target_ch = target_critter != nullptr ? target_critter->as_character() : nullptr;
+
     if( target_critter != nullptr ) {
-        const monster *mon = target_critter->as_monster();
-        if( ( mon && mon->has_flag( mon_flag_HARDTOSHOOT ) ) || ( !mon &&
-                target_critter->as_character()->has_flag( json_flag_HARDTOHIT ) ) ) {
+        if( target_critter->has_flag( mon_flag_HARDTOSHOOT ) ||
+            ( target_ch != nullptr && target_ch->has_flag( json_flag_HARDTOHIT ) ) ) {
             hard_to_hit_bypass = proj_arg.proj_effects.count( ammo_effect_WIDE ) ||
                                  x_in_y( proj_arg.count + proj_arg.shot_spread * 2, 1000 );
             if( hard_to_hit_bypass ) {
@@ -352,7 +353,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                 so it's basically guaranteed unless there's a choke or
                 something, and buckshot comes out to around 61%.
                 */
-                target_size = target_critter->as_character() ? target_critter->ranged_target_size() :
+                target_size = target_ch != nullptr ? target_critter->ranged_target_size() :
                               occupied_tile_fraction( target_critter->get_size() );
                 add_msg_debug( debugmode::DF_RANGED,
                                "Shot spread or WIDE ammo effect negates HARDTOSHOOT/HARDTOHIT.  Target size %.2f", target_size );
@@ -381,8 +382,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
 
     projectile_attack_aim aim = projectile_attack_roll( shot_dispersion, range, target_size );
 
-    if( target_critter && target_critter->as_character() &&
-        target_critter->as_character()->has_flag( json_flag_HARDTOHIT ) && !hard_to_hit_bypass ) {
+    if( target_ch != nullptr && target_ch->has_flag( json_flag_HARDTOHIT ) && !hard_to_hit_bypass ) {
         projectile_attack_aim lucky_aim = projectile_attack_roll( shot_dispersion, range, target_size );
         // If the target is lucky, choose the result that misses by more.
         if( lucky_aim.missed_by > aim.missed_by ) {
@@ -729,11 +729,11 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                 critter->deal_projectile_attack( here, null_source ? nullptr : origin, attack, cur_missed_by,
                                                  print_messages, wp_attack );
 
-                if( critter->is_npc() ) {
+                if( npc *guy = critter->as_npc() ) {
                     // A hit on the originally targeted tile is treated as deliberate;
                     // hitting a different tile along the trajectory is a stray shot.
                     const bool intentional = tp == target_arg;
-                    critter->as_npc()->on_attacked( *origin, intentional );
+                    guy->on_attacked( *origin, intentional );
                 }
 
                 // Critter can still dodge the projectile

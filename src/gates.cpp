@@ -390,7 +390,7 @@ bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms 
     if( mon ) {
         if( mon->capabilities().requires_prompts ) {
             who.add_msg_if_player( m_info, _( "There's some buffoon in the way!" ) );
-        } else if( mon->is_monster() ) {
+        } else if( mon->capabilities().is_monster_archetype() ) {
             // TODO: Houseflies, mosquitoes, etc shouldn't count
             who.add_msg_if_player( m_info, _( "The %s is in the way!" ), mon->get_name() );
         } else {
@@ -429,7 +429,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
         if( bash_dmg <= 0 ) {
             return false;
         }
-        if( npc_or_player->is_npc() && can_see ) {
+        if( npc_or_player->capabilities().is_character_archetype() && !npc_or_player->capabilities().requires_prompts && can_see ) {
             add_msg( _( "The %1$s hits the %2$s." ), door_name, npc_or_player->get_name() );
         } else if( npc_or_player->capabilities().requires_prompts ) {
             add_msg( m_bad, _( "The %s hits you." ), door_name );
@@ -601,7 +601,8 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
         const int unlockable = veh->next_part_to_unlock( vpart, !inside_vehicle );
 
         if( unlockable >= 0 ) {
-            if( who.as_character() && !veh->handle_potential_theft( *who.as_character() ) ) {
+            if( const Character *const ch = who.as_character();
+                ch != nullptr && !veh->handle_potential_theft( *ch ) ) {
                 return false;
             }
             // For various... reasons, we are forced to manually check if a broken window was responsible for letting us unlock the door.

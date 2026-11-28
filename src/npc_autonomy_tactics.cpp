@@ -71,19 +71,23 @@ bool npc::autonomous_tactical_step()
         std::partial_sort( threats.begin(), threats.begin() + 8, threats.end(), nearer );
         threats.resize( 8 );
     }
-    std::vector<const Character *> friends;
+    struct friend_entry {
+        const Character *character;
+        const npc *companion;
+    };
+    std::vector<friend_entry> friends;
     for( const auto &weak : ai_cache.friends ) {
         if( const auto ally = weak.lock() ) {
             if( const Character *person = ally->as_character() ) {
                 if( person != this && friends.size() < 12 ) {
-                    friends.push_back( person );
+                    friends.push_back( { person, person->as_npc() } );
                 }
             }
         }
     }
     const npc *protected_ally = nullptr;
-    for( const Character *ally : friends ) {
-        const npc *companion = dynamic_cast<const npc *>( ally );
+    for( const friend_entry &entry : friends ) {
+        const npc *companion = entry.companion;
         if( companion && is_autonomy_teammate( *companion ) &&
             rl_dist( pos_bub(), companion->pos_bub() ) <= 4 &&
             ( companion->autonomy.recovering_until > calendar::turn ||
@@ -100,12 +104,13 @@ bool npc::autonomous_tactical_step()
         int length;
     };
     std::vector<firing_lane> firing_lanes;
-    for( const Character *ally : friends ) {
+    for( const friend_entry &entry : friends ) {
+        const Character *ally = entry.character;
         const item_location ally_weapon = ally->get_wielded_item();
         if( !ally_weapon || !ally_weapon->is_gun() || ally_weapon->ammo_remaining() <= 0 ) {
             continue;
         }
-        const npc *companion = dynamic_cast<const npc *>( ally );
+        const npc *companion = entry.companion;
         const auto planned = companion ? companion->autonomy.attack_target.lock() :
                              shared_ptr_fast<Creature>();
         const tripoint_bub_ms aim = planned && sees( here, *planned ) ?
@@ -131,7 +136,8 @@ bool npc::autonomous_tactical_step()
                 result -= 20;
             }
         }
-        for( const Character *ally : friends ) {
+        for( const friend_entry &entry : friends ) {
+            const Character *ally = entry.character;
             if( shooter && on_shot_line( p, target->pos_bub(), ally->pos_bub() ) ) {
                 result -= 50;
             }

@@ -76,13 +76,9 @@ void hash_trade_optional_int( std::uint64_t &value,
 
 void hash_trade_faction_inputs( std::uint64_t &value, const Character &party )
 {
-    if( !party.is_npc() ) {
-        hash_trade_part( value, "no_faction" );
-        return;
-    }
     const npc *entry = party.as_npc();
     if( entry == nullptr ) {
-        hash_trade_part( value, "invalid_npc" );
+        hash_trade_part( value, "no_faction" );
         return;
     }
     hash_trade_part( value, entry->get_fac_id().str() );
@@ -110,11 +106,12 @@ void hash_trade_faction_inputs( std::uint64_t &value, const Character &party )
 
 void hash_trade_npc_inputs( std::uint64_t &value, const Character &party )
 {
-    hash_trade_part( value, party.is_npc() ? "npc" :
+    const npc *entry = party.as_npc();
+    hash_trade_part( value, entry != nullptr ? "npc" :
                      party.capabilities().requires_prompts ? "avatar" : "character" );
     hash_trade_integer( value, party.get_int() );
     hash_trade_integer( value, party.get_skill_level( skill_speech ) );
-    if( const npc *entry = party.as_npc() ) {
+    if( entry != nullptr ) {
         hash_trade_integer( value, entry->op_of_u.trust );
         hash_trade_integer( value, entry->op_of_u.fear );
         hash_trade_integer( value, entry->op_of_u.value );
@@ -166,28 +163,21 @@ void hash_trade_item_inputs( std::uint64_t &value, const item &entry,
     hash_trade_integer( value, entry.charges );
     hash_trade_integer( value, entry.price( true ) );
     hash_trade_integer( value, entry.price_no_contents( true ) );
-    if( const npc *party = pricing_buyer.as_npc() ) {
-        if( const faction_price_rule *rule = party->get_price_rules( entry ) ) {
-            hash_trade_part( value, "buyer_rule" );
-            hash_trade_part( value, rule->itype.str() );
-            hash_trade_part( value, rule->item_group.str() );
-            hash_trade_integer( value, rule->markup );
-            hash_trade_integer( value, rule->premium );
-            hash_trade_optional_double( value, rule->fixed_adj );
-            hash_trade_optional_int( value, rule->price );
+    const auto hash_party_rule = [&]( const char *label, const Character &party_chr ) {
+        if( const npc *party = party_chr.as_npc() ) {
+            if( const faction_price_rule *rule = party->get_price_rules( entry ) ) {
+                hash_trade_part( value, label );
+                hash_trade_part( value, rule->itype.str() );
+                hash_trade_part( value, rule->item_group.str() );
+                hash_trade_integer( value, rule->markup );
+                hash_trade_integer( value, rule->premium );
+                hash_trade_optional_double( value, rule->fixed_adj );
+                hash_trade_optional_int( value, rule->price );
+            }
         }
-    }
-    if( const npc *party = pricing_seller.as_npc() ) {
-        if( const faction_price_rule *rule = party->get_price_rules( entry ) ) {
-            hash_trade_part( value, "seller_rule" );
-            hash_trade_part( value, rule->itype.str() );
-            hash_trade_part( value, rule->item_group.str() );
-            hash_trade_integer( value, rule->markup );
-            hash_trade_integer( value, rule->premium );
-            hash_trade_optional_double( value, rule->fixed_adj );
-            hash_trade_optional_int( value, rule->price );
-        }
-    }
+    };
+    hash_party_rule( "buyer_rule", pricing_buyer );
+    hash_party_rule( "seller_rule", pricing_seller );
 }
 
 std::uint64_t trade_faction_generation( const Character &seller,
@@ -278,8 +268,11 @@ std::optional<game_handle_error> read_trade_holder(
 
 std::optional<game_handle_error> resolve_trade_participant(
     const game_handle &handle, const game_handle_runtime &runtime,
-    const std::size_t world_generation, Character *&result )
+    const std::size_t world_generation, Character *&result, npc **out_npc )
 {
+    if( out_npc != nullptr ) {
+        *out_npc = nullptr;
+    }
     std::optional<game_handle_error> error;
     result = resolve_exact_character( handle, runtime, world_generation, error );
     if( result == nullptr ) {
@@ -292,17 +285,18 @@ std::optional<game_handle_error> resolve_trade_participant(
             "trade participants require an exact avatar, Character, or NPC handle"
         };
     }
+    npc *const npc_result = result->as_npc();
     if( subtype == "avatar" && !result->capabilities().requires_prompts ) {
         return game_handle_error{
             "wrong_subtype", "The trade participant is not the exact avatar subtype"
         };
     }
-    if( subtype == "npc" && result->as_npc() == nullptr ) {
+    if( subtype == "npc" && npc_result == nullptr ) {
         return game_handle_error{
             "wrong_subtype", "The trade participant is not the exact NPC subtype"
         };
     }
-    if( subtype == "character" && result->capabilities().is_character_archetype() ) {
+    if( subtype == "character" && ( result->capabilities().requires_prompts || npc_result != nullptr ) ) {
         return game_handle_error{
             "wrong_subtype", "The trade participant is not the exact Character subtype"
         };
@@ -312,6 +306,9 @@ std::optional<game_handle_error> resolve_trade_participant(
         return game_handle_error{
             "stale_identity", "The trade participant handle has no exact stable identity"
         };
+    }
+    if( out_npc != nullptr ) {
+        *out_npc = npc_result;
     }
     return std::nullopt;
 }

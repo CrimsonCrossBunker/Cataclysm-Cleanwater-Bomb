@@ -632,7 +632,7 @@ static void damage_targets( const spell &sp, Creature &caster,
             for( damage_unit &val : atk.proj.impact.damage_units ) {
                 val.amount *= damage_mitigation_multiplier;
             }
-            if( cr->as_character() != nullptr ) {
+            if( cr->capabilities().is_character_archetype() ) {
                 int multishot = sp.get_amount_of_projectiles( caster );
                 std::vector<bodypart_id> target_bdpts = cr->get_all_body_parts( get_body_part_flags::only_main );
 
@@ -673,7 +673,7 @@ static void damage_targets( const spell &sp, Creature &caster,
                 }
             }
 
-            if( cr->as_monster() != nullptr ) {
+            if( cr->capabilities().is_monster_archetype() ) {
                 for( damage_unit &val : atk.proj.impact.damage_units ) {
                     if( sp.has_flag( spell_flag::PERCENTAGE_DAMAGE ) ) {
                         val.amount = cr->get_hp() * sp.damage( caster ) / 100.0;
@@ -692,7 +692,7 @@ static void damage_targets( const spell &sp, Creature &caster,
         }
 
         // handling DOTs here
-        if( cr->as_character() != nullptr ) {
+        if( cr->capabilities().is_character_archetype() ) {
             std::vector<bodypart_id> target_bdpts = cr->get_all_body_parts( get_body_part_flags::only_main );
 
             if( sp.bps_affected() > 0 ) {
@@ -792,7 +792,7 @@ static void magical_polymorph( monster &victim, Creature &caster, const spell &s
     victim.poly( new_id );
 
     if( sp.has_flag( spell_flag::FRIENDLY_POLY ) ) {
-        if( caster.as_character() ) {
+        if( caster.capabilities().is_character_archetype() ) {
             victim.friendly = -1;
         } else {
             victim.make_ally( *caster.as_monster() );
@@ -1442,8 +1442,8 @@ void spell_effect::spawn_summoned_vehicle( const spell &sp, Creature &caster,
         if( !sp.has_flag( spell_flag::PERMANENT ) ) {
             veh->summon_time_limit = sp.duration_turns( caster );
         }
-        if( caster.as_character() ) {
-            veh->set_owner( *caster.as_character() );
+        if( const Character *caster_ch = caster.as_character() ) {
+            veh->set_owner( *caster_ch );
         }
     }
 }
@@ -1532,7 +1532,7 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
             };
             const std::map<std::string, double> num_ctx = {
                 { "reduction_turns", static_cast<double>( to_turns<int>( advance ) ) },
-                { "actor_is_npc", planter->is_npc() ? 1.0 : 0.0 }
+                { "actor_is_npc", !planter->capabilities().requires_prompts ? 1.0 : 0.0 }
             };
             iexamine::run_plant_lifecycle_event(
                 "fertilize", *planter, here, tile, *synced_seed,
@@ -1766,7 +1766,8 @@ void spell_effect::upgrade( const spell &sp, Creature &caster, const tripoint_bu
 void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    if( !caster.is_monster() ) {
+    monster *caster_mon = caster.as_monster();
+    if( !caster_mon ) {
         // only monsters cause the guilt morale effect
         return;
     }
@@ -1777,7 +1778,7 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
             continue;
         }
         // there used to be a MAX_GUILT_DISTANCE here, but the spell's range will do this instead.
-        monster &z = *caster.as_monster();
+        monster &z = *caster_mon;
         const int kill_count = ccb::domains::character::get_kill_statistics( *(guilt_target) ).guilt_kill_count( z.type->id );
         // this is when the player stops caring altogether.
         const int max_kills = sp.damage( caster );
@@ -1833,7 +1834,7 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
 
         bool shared_species = false;
         if( caster.is_dead_state() && caster.get_killer() != nullptr ) {
-            for( const species_id &specie : caster.as_monster()->type->species ) {
+            for( const species_id &specie : z.type->species ) {
                 if( guy.in_species( specie ) ) {
                     shared_species = true;
                 }

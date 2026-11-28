@@ -538,47 +538,53 @@ void item::handle_pickup_ownership( Character &c )
         set_owner( c );
     } else {
         if( !is_owned_by( c ) && c.capabilities().requires_prompts ) {
-            const auto sees_stealing = [&c, this, &here]( const Creature & cr ) {
-                const npc *const as_npc = cr.as_npc();
-                const monster *const as_monster = cr.as_monster();
-                bool owned_by = false;
-                if( as_npc ) {
-                    owned_by = is_owned_by( *as_npc );
-                } else if( as_monster ) {
-                    owned_by = is_owned_by( *as_monster );
-                }
-                return &cr != &c && owned_by && rl_dist( cr.pos_abs(), c.pos_abs() ) < MAX_VIEW_DISTANCE &&
+            const std::vector<Creature *> candidates = g->get_creatures_if( [&c, &here]( const Creature & cr ) {
+                return &cr != &c && rl_dist( cr.pos_abs(), c.pos_abs() ) < MAX_VIEW_DISTANCE &&
                        cr.sees( here, c );
+            } );
+            struct theft_witness {
+                Creature *creature;
+                const npc *witness_npc;
+                int monster_difficulty;
             };
-            const auto sort_criteria = []( const Creature * lhs, const Creature * rhs ) {
-                const npc *const lnpc = lhs->as_npc();
-                const npc *const rnpc = rhs->as_npc();
-                if( !lnpc && !rnpc ) {
-                    const monster *const lmon = lhs->as_monster();
-                    const monster *const rmon = rhs->as_monster();
+            std::vector<theft_witness> witnesses;
+            for( Creature *cr : candidates ) {
+                const npc *const witness_npc = cr->as_npc();
+                const monster *const witness_mon = witness_npc ? nullptr : cr->as_monster();
+                bool owned_by = false;
+                if( witness_npc ) {
+                    owned_by = is_owned_by( *witness_npc );
+                } else if( witness_mon ) {
+                    owned_by = is_owned_by( *witness_mon );
+                }
+                if( owned_by ) {
+                    witnesses.push_back( {
+                        cr, witness_npc, witness_mon ? witness_mon->type->get_total_difficulty() : 0
+                    } );
+                }
+            }
+            std::sort( witnesses.begin(), witnesses.end(),
+            []( const theft_witness & lhs, const theft_witness & rhs ) {
+                if( !lhs.witness_npc && !rhs.witness_npc ) {
                     // Sort more difficult monsters first
-                    return ( lmon ? lmon->type->get_total_difficulty() : 0 ) >
-                           ( rmon ? rmon->type->get_total_difficulty() : 0 );
-                } else if( lnpc && !rnpc ) {
+                    return lhs.monster_difficulty > rhs.monster_difficulty;
+                } else if( lhs.witness_npc && !rhs.witness_npc ) {
                     return true;
-                } else if( !lnpc && rnpc ) {
+                } else if( !lhs.witness_npc && rhs.witness_npc ) {
                     return false;
                 }
-                return npc::theft_witness_compare( lnpc, rnpc );
-            };
-            std::vector<Creature *> witnesses = g->get_creatures_if( sees_stealing );
-            std::sort( witnesses.begin(), witnesses.end(), sort_criteria );
-            for( Creature *c : witnesses ) {
-                const npc *const elem = c->as_npc();
-                if( !elem ) {
+                return npc::theft_witness_compare( lhs.witness_npc, rhs.witness_npc );
+            } );
+            for( const theft_witness &w : witnesses ) {
+                if( !w.witness_npc ) {
                     // Sorted to have NPCs first
                     break;
                 }
-                elem->say( "<witnessed_thievery>", 7 );
+                w.witness_npc->say( "<witnessed_thievery>", 7 );
             }
             if( !witnesses.empty() ) {
                 set_old_owner( get_owner() );
-                witnesses[0]->witness_thievery( this );
+                witnesses[0].creature->witness_thievery( this );
             }
             set_owner( c );
         }

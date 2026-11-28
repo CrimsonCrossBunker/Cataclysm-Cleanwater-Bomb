@@ -45,18 +45,24 @@ class firestarter_actor : public iuse_actor
         static bool resolve_start( Character *p, map *here, const tripoint_bub_ms &pos, start_type type );
 
         /** Modifier on speed - higher is better, 0 means it won't work. */
-        float light_mod( map *here, const tripoint_bub_ms &pos ) const;
+        float light_mod( map *here, const tripoint_bub_ms &pos ) const override;
         /** Checks quality of fuel on the tile and interpolates move cost based on that. */
         int moves_cost_by_fuel( const tripoint_bub_ms &pos ) const;
 
         explicit firestarter_actor( const std::string &type = "firestarter" ) : iuse_actor( type ) {}
 
+        bool is_firestarter() const override {
+            return true;
+        }
+        int firestarter_fast_moves() const override {
+            return moves_cost_fast;
+        }
         bool supports_owned_activation() const override {
             return true;
         }
         bool valid_activation_choices( const item_activation_choices &choices ) const override;
         bool query_fire_choices( Character &who, const item &tool, map &here,
-                                 tripoint_bub_ms &position, item_activation_choices &choices ) const;
+                                 tripoint_bub_ms &position, item_activation_choices &choices ) const override;
         std::optional<int> use_with_choices( Character *who, item &tool, map *here,
                                              const tripoint_bub_ms &position,
                                              const item_activation_choices &choices ) const override;
@@ -79,7 +85,7 @@ class firestarter_actor : public iuse_actor
         // Warmth-specific: plain FIRE type only (not SMOKER/KILN).
         // Returns true if fire was started (instant) or activity assigned.
         bool npc_start_fire( npc &who, item &tool,
-                             const tripoint_bub_ms &fire_pos ) const;
+                             const tripoint_bub_ms &fire_pos ) const override;
 
     private:
         std::optional<int> use_firestarter( Character *who, item &tool, map *here,
@@ -99,8 +105,8 @@ class salvage_actor : public iuse_actor
 
         std::optional<int> try_to_cut_up( Character &p, item &cutter, item_location &cut,
                                           bool confirmed = false ) const;
-        int time_to_cut_up( const item &it ) const;
-        bool valid_to_cut_up( const Character *p, const item &it ) const;
+        int time_to_cut_up( const item &it ) const override;
+        bool valid_to_cut_up( const Character *p, const item &it ) const override;
 
         /*
         * params:
@@ -116,7 +122,7 @@ class salvage_actor : public iuse_actor
         }
         bool valid_activation_choices( const item_activation_choices &choices ) const override;
         bool query_salvage_choices( Character &who, const item &tool,
-                                    item_activation_choices &choices ) const;
+                                    item_activation_choices &choices ) const override;
         bool confirm_salvage_choices( Character &who, const item &tool,
                                       const std::vector<item_location> &targets, bool bulk,
                                       item_activation_choices &choices ) const;
@@ -155,6 +161,10 @@ class inscribe_actor : public iuse_actor
         bool item_inscription( item &tool, item &cut ) const;
 
         explicit inscribe_actor( const std::string &type = "inscribe" ) : iuse_actor( type ) {}
+        std::optional<std::string> inscription_gerund() const override {
+            return verb.empty() && gerund.empty() ? std::optional<std::string>( gerund.translated() ) :
+                   std::optional<std::string>( gerund.translated() );
+        }
 
         ~inscribe_actor() override = default;
         void load( const JsonObject &obj, const std::string & ) override;
@@ -363,10 +373,10 @@ class holster_actor : public iuse_actor
         translation holster_msg;
 
         /** Check if obj could be stored in the holster */
-        bool can_holster( const item &holster, const item &obj ) const;
+        bool can_holster( const item &holster, const item &obj ) const override;
 
         /** Store an object in the holster */
-        bool store( Character &you, item &holster, item &obj ) const;
+        bool store( Character &you, item &holster, item &obj ) const override;
 
         explicit holster_actor( const std::string &type = "holster" ) : iuse_actor( type ) {}
 
@@ -480,6 +490,12 @@ class repair_item_actor : public iuse_actor
 
         bool supports_owned_activation() const override {
             return true;
+        }
+        bool is_repair_actor() const override {
+            return true;
+        }
+        const std::set<material_id> *repairable_materials() const override {
+            return &materials;
         }
 
         explicit repair_item_actor( const std::string &type = "repair_item" ) : iuse_actor( type ) {}

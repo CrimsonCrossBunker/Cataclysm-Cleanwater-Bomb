@@ -227,7 +227,9 @@ sol::table die_character(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( npc *const character_npc = character->as_npc() ) {
+    npc *const character_npc = character->as_npc();
+    const bool is_npc_actor = character_npc != nullptr;
+    if( character_npc != nullptr ) {
         if( options.remove_corpse ) {
             character_npc->spawn_corpse = !*options.remove_corpse;
         }
@@ -240,15 +242,18 @@ sol::table die_character(
     const shared_ptr_fast<Character> retained = g->shared_from( *character );
     const safe_reference<Creature> reference = character->get_safe_reference();
     const character_id identity = character->getID();
-    const auto is_dead = []( const Character & who ) {
-        const npc *value = who.as_npc();
-        return value ? value->is_dead() : who.is_dead_state();
+    const auto is_dead = [is_npc_actor]( const Character & who ) {
+        return is_npc_actor ? static_cast<const npc &>( who ).is_dead() : who.is_dead_state();
+    };
+    const auto revalidate_character = [&]() -> Character * {
+        Creature *remaining = reference.get();
+        Character *live = remaining ? remaining->as_character() : nullptr;
+        return ( live && live->getID() == identity ) ? live : nullptr;
     };
     const bool was_dead = is_dead( *character );
     character->die( &get_map(), nullptr );
-    Creature *remaining = reference.get();
-    character = remaining ? remaining->as_character() : nullptr;
-    if( !character || character->getID() != identity ) {
+    character = revalidate_character();
+    if( !character ) {
         return make_game_error_result( state, {
             "stale_handle", "Death callback removed or replaced its character"
         } );
@@ -256,9 +261,8 @@ sol::table die_character(
     if( options.final_effect ) {
         // Story endings apply their permanent marker after the native death attempt.
         character->add_effect( *options.final_effect, 1_turns, true, 0, false );
-        remaining = reference.get();
-        character = remaining ? remaining->as_character() : nullptr;
-        if( !character || character->getID() != identity ) {
+        character = revalidate_character();
+        if( !character ) {
             return make_game_error_result( state, {
                 "stale_handle", "Final death effect removed or replaced its character"
             } );

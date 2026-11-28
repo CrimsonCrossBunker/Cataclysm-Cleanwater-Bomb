@@ -127,8 +127,7 @@ fetch_required_activity_actor::requirements_map( Character &you,
         combined_spots.push_back( elem );
     }
     for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
-             you.pos_abs(), distance, you.is_npc() &&
-             !ccb::domains::character::is_player_controlled( you ), ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {
+             you.pos_abs(), distance, you.capabilities().is_ai_controlled(), ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {
         // if there is a loot zone that's already near the work spot, we don't want it to be added twice.
         if( std::find( already_there_spots.begin(), already_there_spots.end(),
                        elem ) != already_there_spots.end() ) {
@@ -458,7 +457,7 @@ bool fetch_required_activity_actor::fetch_activity(
                     }
                     activity_helpers::mark_activity_item( it, you );
                     activity_helpers::reserve_activity_item( you, you.i_add( it ) );
-                    if( you.is_npc() ) {
+                    if( !you.capabilities().requires_prompts ) {
                         if( pickup_count == 1 ) {
                             const std::string item_name = it.tname();
                             add_msg( _( "%1$s picks up a %2$s." ), you.disp_name(), item_name );

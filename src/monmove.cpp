@@ -412,10 +412,10 @@ float monster::rate_target_impl( Creature &c, float best, bool smart, bool alrea
     }
 
     float power = c.power_rating();
-    monster *mon = dynamic_cast< monster * >( &c );
     // Their attitude to us and not ours to them, so that bobcats won't get gunned down
     power = observed_monster_target_power( power,
-                                           mon != nullptr && mon->attitude_to( *this ) == Attitude::HOSTILE );
+                                           c.capabilities().is_monster_archetype() &&
+                                           c.attitude_to( *this ) == Attitude::HOSTILE );
 
     if( power > 0 ) {
         return score_visible_monster_target( static_cast<int>( d ), power );
@@ -837,8 +837,8 @@ void monster::plan()
         if( has_effect( effect_operating ) ) {
             friendly = 100;
             for( Creature *critter : here.get_creatures_in_radius( pos_bub(), 6 ) ) {
-                monster *mon = dynamic_cast<monster *>( critter );
-                if( mon != nullptr && mon->type->in_species( species_ZOMBIE ) ) {
+                if( critter->capabilities().is_monster_archetype() &&
+                    critter->in_species( species_ZOMBIE ) ) {
                     anger = 100;
                 } else {
                     anger = 0;
@@ -1365,7 +1365,7 @@ void monster::move()
                     consider( { candidate_abs, monster_step_kind::attack } );
                     break;
                 }
-                if( att == Attitude::FRIENDLY && ( target->capabilities().requires_prompts || target->is_npc() ||
+                if( att == Attitude::FRIENDLY && ( target->capabilities().is_character_archetype() ||
                                                    target->has_flag( mon_flag_QUEEN ) ) ) {
                     // Friendly firing the player or an NPC is illegal for gameplay reasons.
                     // Monsters should instinctively avoid attacking queens that regenerate their own population.
@@ -2446,8 +2446,7 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
         Creature *critter_recur = creatures.creature_at( dest );
         if( !( critter_recur == nullptr || critter_recur->is_hallucination() ) ) {
             // Try to push recursively
-            monster *mon_recur = dynamic_cast< monster * >( critter_recur );
-            if( mon_recur == nullptr ) {
+            if( !critter_recur->capabilities().is_monster_archetype() ) {
                 continue;
             }
 

@@ -111,7 +111,8 @@ bool basecamp::platform_reconcile_task_reservations(
             task.awaiting_reconciliation = true;
             continue;
         }
-        if( !manager->capabilities().requires_prompts && manager->as_npc() == nullptr ) {
+        const npc *const manager_as_npc = manager->as_npc();
+        if( !manager->capabilities().requires_prompts && manager_as_npc == nullptr ) {
             retire_invalid( task, "manager has an unsupported Character subtype" );
             continue;
         }
@@ -124,7 +125,6 @@ bool basecamp::platform_reconcile_task_reservations(
             retire_invalid( task, "manager identity or authorization is not live" );
             continue;
         }
-        const npc *manager_as_npc = manager->as_npc();
         const std::uint64_t manager_generation = manager_as_npc == nullptr ? 0 :
             manager_as_npc->platform_identity_generation();
         if( manager_generation != task.manager_identity_generation ) {

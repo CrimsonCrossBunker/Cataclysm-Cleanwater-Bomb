@@ -491,7 +491,7 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
                                        to_wear.tname() );
             }
         }
-    } else if( !quiet && guy.is_npc() && get_player_view().sees( here, guy ) ) {
+    } else if( !quiet && !guy.capabilities().requires_prompts && get_player_view().sees( here, guy ) ) {
         guy.add_msg_if_npc( _( "<npcname> puts on their %s." ), to_wear.tname() );
     }
 
@@ -631,27 +631,27 @@ int ccb::domains::character::item_wear_cost( const Character &char_self,  const 
 ret_val<void> Character::can_takeoff( const item &it, const std::list<item> *res )
 {
     if( !inventory_.worn.is_worn( it ) ) {
-        return ret_val<void>::make_failure( !is_npc() ? _( "You are not wearing that item." ) :
+        return ret_val<void>::make_failure( capabilities().requires_prompts ? _( "You are not wearing that item." ) :
                                             _( "<npcname> isn't wearing that item." ) );
     }
 
     if( it.has_flag( flag_INTEGRATED ) ) {
-        return ret_val<void>::make_failure( !is_npc() ?
+        return ret_val<void>::make_failure( capabilities().requires_prompts ?
                                             _( "You can't remove a part of your body." ) :
                                             _( "<npcname> can't remove a part of their body." ) );
     }
     if( res == nullptr && !ccb::domains::character::get_dependent_worn_items( *this,  it ).empty() ) {
-        return ret_val<void>::make_failure( !is_npc() ?
+        return ret_val<void>::make_failure( capabilities().requires_prompts ?
                                             _( "You can't take off power armor while wearing other power armor components." ) :
                                             _( "<npcname> can't take off power armor while wearing other power armor components." ) );
     }
     if( it.has_flag( flag_NO_TAKEOFF ) ) {
-        return ret_val<void>::make_failure( !is_npc() ?
+        return ret_val<void>::make_failure( capabilities().requires_prompts ?
                                             _( "You can't take that item off." ) :
                                             _( "<npcname> can't take that item off." ) );
     }
     if( it.has_flag( json_flag_SHAPESHIFTED_ARMOR ) ) {
-        return ret_val<void>::make_failure( !is_npc() ?
+        return ret_val<void>::make_failure( capabilities().requires_prompts ?
                                             _( "That item is currently shapeshifted into your form." ) :
                                             _( "That item is currently shapeshifted into <npcname>'s form." ) );
     }

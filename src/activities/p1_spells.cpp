@@ -312,7 +312,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
             &who ) : get_map().get_bub( *spell_target );
     if( target ) {
         // npcs check for target viability
-        if( owned || !who.is_npc() || spell_being_cast.is_valid_target( who, *target ) ) {
+        if( owned || who.capabilities().requires_prompts || spell_being_cast.is_valid_target( who, *target ) ) {
             // no turning back now. it's all said and done.
             bool success = always_succeeds ||
                            rng_float( 0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );

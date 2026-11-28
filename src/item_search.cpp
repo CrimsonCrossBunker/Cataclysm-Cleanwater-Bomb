@@ -246,8 +246,8 @@ std::function<bool( const Creature & )> basic_creature_filter( std::string filte
         default:
             return [filter]( const Creature & a ) {
                 std::string name = a.disp_name();
-                if( a.is_monster() ) {
-                    name = a.as_monster()->name();
+                if( const monster *mon = a.as_monster() ) {
+                    name = mon->name();
                 }
                 return lcmatch( remove_color_tags( name ), filter );
             };

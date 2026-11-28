@@ -381,12 +381,13 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
                 return true;
             }
             if( Creature *target = get_creature_tracker().creature_at( target_pos, true ) ) {
-                if( target->as_npc() && player_character.is_auto_moving() ) {
+                npc *person = target->as_npc();
+                if( person != nullptr && player_character.is_auto_moving() ) {
                     player_character.add_msg_if_player( _( "NPC in the way, Auto move canceled." ) );
                     ccb::domains::character::abort_automove( player_character );
                     return true;
                 }
-                if( npc *person = target->as_npc(); person && !person->is_enemy() ) {
+                if( person != nullptr && !person->is_enemy() ) {
                     g_inst.npc_menu( *person );
                     return true;
                 }

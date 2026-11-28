@@ -354,7 +354,7 @@ void npc::assess_danger()
 
     for( const weak_ptr_fast<Creature> &guy : ai_cache.hostile_guys ) {
         Character *foe = dynamic_cast<Character *>( guy.lock().get() );
-        if( foe && foe->is_npc() ) {
+        if( foe && !foe->capabilities().requires_prompts ) {
             mem_combat.assess_enemy += handle_hostile( *foe, evaluate_character( *foe, npc_ranged, true ),
                 translate_marker( "bandit" ),
                 "kill_npc" );
@@ -364,7 +364,7 @@ void npc::assess_danger()
                    "Before checking allies+player, %s assesses danger level as <color_light_red>%1.2f</color>.", identity_.name,
                    mem_combat.assess_enemy );
     for( const weak_ptr_fast<Creature> &guy : ai_cache.friends ) {
-        if( !( guy.lock() && guy.lock()->is_npc() ) ) {
+        if( !( guy.lock() && guy.lock()->capabilities().is_character_archetype() && !guy.lock()->capabilities().requires_prompts ) ) {
             continue;
         }
         float guy_threat = std::max( evaluate_character( dynamic_cast<const Character &>( *guy.lock() ),
@@ -504,8 +504,8 @@ void npc::act_on_danger_assessment()
         if( !enemy ) {
             return false;
         }
-        if( const monster *mon = dynamic_cast<const monster *>( enemy.get() ) ) {
-            return mon->has_flag( mon_flag_RANGED_ATTACKER );
+        if( enemy->has_flag( mon_flag_RANGED_ATTACKER ) ) {
+            return true;
         }
         const Character *person = enemy->as_character();
         const item_location weapon = person ? person->get_wielded_item() : item_location();

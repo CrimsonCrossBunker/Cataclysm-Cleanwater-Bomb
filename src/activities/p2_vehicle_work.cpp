@@ -243,15 +243,16 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
     // was completely dismantled, otherwise the vehicle still exist and
     // is to be examined again.
     if( act.is_null() ) {
-        if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
-            npc *you_as_npc = you.as_npc();
-            you_as_npc->revert_after_activity();
-            you_as_npc->set_moves( 0 );
+        if( you.capabilities().is_ai_controlled() ) {
+            if( npc *you_as_npc = you.as_npc() ) {
+                you_as_npc->revert_after_activity();
+                you_as_npc->set_moves( 0 );
+            }
         }
         return;
     }
     act.set_to_null();
-    if( !you.is_npc() ) {
+    if( you.capabilities().requires_prompts ) {
         if( target_ref ) {
             here.invalidate_map_cache( here.get_abs_sub().z() );
             if( you.mind().backlog.empty() || !you.mind().backlog.front().is_multi_type() ) {
@@ -595,7 +596,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             }
             // This will be part of an NPC "job" where they need to clean up the activity
             // items afterwards
-            if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
+            if( you.capabilities().is_ai_controlled() ) {
                 for( item &it : resulting_items ) {
                     activity_helpers::mark_activity_item( it, you );
                 }
@@ -606,7 +607,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             std::vector<item_location> locs = put_into_vehicle_or_drop_ret_locs( you,
                 item_drop_reason::deliberate,
                 resulting_items );
-            if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
+            if( you.capabilities().is_ai_controlled() ) {
                 for( const item_location &itl : locs ) {
                     you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( itl );
                 }

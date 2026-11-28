@@ -64,9 +64,9 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
     for( item *i : equipment ) {
         comp->companion_mission_inv.add_item( *i );
         if( item::count_by_charges( i->typeId() ) ) {
-            comp->as_character()->use_charges( i->typeId(), i->charges );
+            comp->use_charges( i->typeId(), i->charges );
         } else {
-            comp->as_character()->use_amount( i->typeId(), 1 );
+            comp->use_amount( i->typeId(), 1 );
         }
     }
     if( comp->body_state().in_vehicle ) {

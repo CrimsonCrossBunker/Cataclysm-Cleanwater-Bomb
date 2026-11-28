@@ -468,8 +468,8 @@ bool remote_vehicle_activity_actor::apply_action( Character &who,
     } );
     const bool result = execute_vehicle_control( who, get_map(), selection, &source );
     if( lifetime && uid ) {
-        if( auto *startup = dynamic_cast<start_engines_activity_actor *>( who.mind().activity.actor.get() ) ) {
-            startup->allow_bionic_remote_start( uid, selection.vehicle_id );
+        if( who.mind().activity.actor ) {
+            who.mind().activity.actor->allow_bionic_remote_start( uid, selection.vehicle_id );
         }
         settle_bionic_controller( who, uid, true, false );
     } else if( lifetime && source ) {
@@ -489,11 +489,9 @@ void remote_vehicle_activity_actor::run_local( Character &who )
         const bool consent = ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                                  who, "remote_vehicle_activity::security_async",
                                  _( "Try to hack this car's security system?" ) );
-        if( lifetime && who.mind().activity.identity_generation() == generation ) {
-            auto *current = dynamic_cast<remote_vehicle_activity_actor *>( who.mind().activity.actor.get() );
-            if( current ) {
-                current->answer_security( who, consent );
-            }
+        if( lifetime && who.mind().activity.identity_generation() == generation &&
+            who.mind().activity.actor ) {
+            who.mind().activity.actor->answer_security( who, consent );
         }
         return;
     }

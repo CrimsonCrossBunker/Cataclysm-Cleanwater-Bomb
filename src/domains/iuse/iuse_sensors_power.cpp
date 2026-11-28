@@ -346,7 +346,7 @@ std::optional<int> iuse::solarpack_off( Character *p, item *it, const tripoint_b
 
 std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         // Long action
         return std::nullopt;
     }

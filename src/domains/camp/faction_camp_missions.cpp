@@ -200,7 +200,7 @@ npc_ptr basecamp::start_mission( const mission_id &miss_id, time_duration total_
         comp->companion_mission_exertion = exertion_level;
         if( must_feed ) {
             // TODO update spent food after assigning a specific worker to the mission and recalculating travel time
-            feed_workers( *comp.get()->as_character(), camp_food_supply( total_time, exertion_level,
+            feed_workers( *comp, camp_food_supply( total_time, exertion_level,
                     travel_time ) );
         }
         if( !equipment.empty() ) {
@@ -293,7 +293,7 @@ comp_list basecamp::start_multi_mission( const mission_id &miss_id,
         if( must_feed ) {
             std::vector<std::reference_wrapper <Character>> work_party;
             for( npc_ptr &comp : result ) {
-                work_party.emplace_back( *comp.get()->as_character() );
+                work_party.emplace_back( *comp );
             }
             feed_workers( work_party, camp_food_supply( work_days * result.size(), making.exertion_level() ) );
         }

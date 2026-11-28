@@ -26,6 +26,12 @@ enum class bp_type;
 
 class invalid_mattack_actor : public mattack_actor
 {
+    public:
+        bool is_valid_attack() const override {
+            return false;
+        }
+
+    private:
         bool call( monster & ) const override;
         std::unique_ptr<mattack_actor> clone() const override;
         void load_internal( const JsonObject &, const std::string & ) override {}
@@ -97,7 +103,6 @@ class mon_action_actor : public mattack_actor
         void load_internal( const JsonObject &obj, const std::string &src ) override;
         bool call( monster & ) const override;
         std::unique_ptr<mattack_actor> clone() const override;
-
 };
 
 struct grab {
@@ -221,6 +226,10 @@ class melee_actor : public mattack_actor
         std::vector<bodypart_id> pick_bodyparts_hit( const Creature *target, int hitspread ) const;
         bool call( monster & ) const override;
         std::unique_ptr<mattack_actor> clone() const override;
+        bool is_melee_attack() const override {
+            return true;
+        }
+        void validate_damage_types( const mtype_id &mon_id ) const override;
 };
 
 class bite_actor : public melee_actor
@@ -308,6 +317,11 @@ class gun_actor : public mattack_actor
         void load_internal( const JsonObject &obj, const std::string &src ) override;
         bool call( monster & ) const override;
         std::unique_ptr<mattack_actor> clone() const override;
+        std::optional<itype_id> dropped_gun_type() const override {
+            return gun_type;
+        }
+        bool try_return_fire( monster &z, const tripoint_bub_ms &fire_point,
+                              int distance_to_source, int dispersion ) const override;
 };
 
 class polymorph_special : public mattack_actor

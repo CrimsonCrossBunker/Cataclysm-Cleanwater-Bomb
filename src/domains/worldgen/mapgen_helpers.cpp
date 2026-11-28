@@ -167,11 +167,7 @@ ret_val<void> apply_mapgen_in_phases(
 
 const jmapgen_piece *unwrap_constrained_piece( const jmapgen_piece *piece )
 {
-    while( const auto *constrained =
-               dynamic_cast<const jmapgen_constrained<palette_id> *>( piece ) ) {
-        piece = constrained->underlying_piece.get();
-    }
-    return piece;
+    return piece ? piece->unwrap_constrained() : nullptr;
 }
 
 } // namespace ccb::internal::mapgen_split

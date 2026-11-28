@@ -339,16 +339,17 @@ void outfit::activate_combat_items( npc &guy )
         if( candidate.has_flag( flag_COMBAT_TOGGLEABLE ) && candidate.is_transformable() &&
             !candidate.active ) {
 
-            const iuse_transform *transform = dynamic_cast<const iuse_transform *>
-                                              ( candidate.type->get_use( "transform" )->get_actor_ptr() );
+            const iuse_actor *transform = candidate.type->get_use( "transform" )->get_actor_ptr();
 
             // Due to how UPS works, there can be no charges_needed for UPS items.
             // Energy consumption is thus not checked at activation.
             // To prevent "flickering", this is a hard check for UPS charges > 0.
-            if( transform->transform.target->has_flag( flag_USE_UPS ) && ccb::domains::character::available_ups( guy ) == 0_kJ ) {
+            if( transform != nullptr && transform->transformation_uses_ups() &&
+                ccb::domains::character::available_ups( guy ) == 0_kJ ) {
                 continue;
             }
-            if( transform->can_use( guy, candidate, &get_map(), tripoint_bub_ms::zero ).success() ) {
+            if( transform != nullptr &&
+                transform->can_use( guy, candidate, &get_map(), tripoint_bub_ms::zero ).success() ) {
                 transform->use( &guy, candidate, &get_map(), tripoint_bub_ms::zero );
                 guy.add_msg_if_npc( _( "<npcname> activates their %s." ), candidate.display_name() );
             }
@@ -366,9 +367,9 @@ void outfit::deactivate_combat_items( npc &guy )
     for( item &candidate : worn ) {
         if( candidate.has_flag( flag_COMBAT_TOGGLEABLE ) && candidate.is_transformable() &&
             candidate.active ) {
-            const iuse_transform *transform = dynamic_cast<const iuse_transform *>
-                                              ( candidate.type->get_use( "transform" )->get_actor_ptr() );
-            if( transform->can_use( guy, candidate, &get_map(), tripoint_bub_ms::zero ).success() ) {
+            const iuse_actor *transform = candidate.type->get_use( "transform" )->get_actor_ptr();
+            if( transform != nullptr &&
+                transform->can_use( guy, candidate, &get_map(), tripoint_bub_ms::zero ).success() ) {
                 transform->use( &guy, candidate, &get_map(), tripoint_bub_ms::zero );
                 guy.add_msg_if_npc( _( "<npcname> deactivates their %s." ), candidate.display_name() );
             }
@@ -535,7 +536,7 @@ bool npc::enough_time_to_reload( const item &gun ) const
     const int distance = rl_dist( pos_bub(), target->pos_bub() );
     const float target_speed = target->speed_rating();
     const float turns_til_reached = distance / target_speed;
-    if( target->capabilities().requires_prompts || target->is_npc() ) {
+    if( target->capabilities().is_character_archetype() ) {
         const Character &foe = dynamic_cast<const Character &>( *target );
         const item_location weapon = foe.get_wielded_item();
         // TODO: Allow reloading if the player has a low accuracy gun

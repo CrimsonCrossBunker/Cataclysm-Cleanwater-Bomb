@@ -12,15 +12,7 @@
 zone_query_context active_zone_query( const Character &who )
 {
     const auto query = [&]( const player_activity & activity ) -> std::optional<zone_query_context> {
-        if( const auto *zone = dynamic_cast<const zone_activity_actor *>( activity.actor.get() ) )
-        {
-            return zone->query_for( who );
-        }
-        if( const auto *multi = dynamic_cast<const multi_zone_activity_actor *>( activity.actor.get() ) )
-        {
-            return multi->query_for( who );
-        }
-        return std::nullopt;
+        return activity.actor ? activity.actor->zone_query_for( who ) : std::nullopt;
     };
     if( const auto current = query( who.mind().activity ) ) {
         return *current;

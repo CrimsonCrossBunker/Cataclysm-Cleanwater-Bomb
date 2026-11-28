@@ -1125,11 +1125,9 @@ bool execute_vehicle_control( Character &who, map &here,
     }
     const character_action_guard lifetime( who );
     const on_out_of_scope retain_remote_start( [&]() {
-        if( lifetime && remote_source ) {
-            auto *startup = dynamic_cast<start_engines_activity_actor *>( who.mind().activity.actor.get() );
-            if( startup ) {
-                startup->allow_remote_start( who, *remote_source, selection.vehicle_id );
-            }
+        if( lifetime && remote_source && who.mind().activity.actor ) {
+            who.mind().activity.actor->allow_remote_start(
+                who, *remote_source, selection.vehicle_id );
         }
     } );
     if( taking ) {

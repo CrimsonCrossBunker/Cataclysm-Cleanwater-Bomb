@@ -294,8 +294,9 @@ void register_character_combat_state_services(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const bool safe = character->is_npc() ?
-                          character->as_npc()->is_safe() : true;
+        const npc *npc_char = character->as_npc();
+        const bool safe = npc_char != nullptr ?
+                          npc_char->is_safe() : true;
         return make_game_value_result(
                    state, sol::make_object( state, safe ) );
     } );
@@ -388,7 +389,7 @@ void register_character_combat_state_services(
         if( !resolved ) {
             return make_game_error_result( state, *resolved.error );
         }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        Character *character = resolved.value->as_character();
         if( character == nullptr ) {
             return make_game_error_result( state, {
                 "wrong_target",

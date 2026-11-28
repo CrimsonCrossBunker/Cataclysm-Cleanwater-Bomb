@@ -202,7 +202,7 @@ static void add_corpses( std::vector<butcher_menu_entry> &entries,
 // Salvagables stack so we need to pass in a stack vector rather than an item index vector
 static void add_salvagables( std::vector<butcher_menu_entry> &entries,
                              const std::vector<std::pair<map_stack::iterator, int>> &stacks,
-                             size_t &menu_index, const salvage_actor &salvage_iuse )
+                             size_t &menu_index, const iuse_actor &salvage_iuse )
 {
     if( !stacks.empty() ) {
         std::optional<input_event> hotkey = get_initial_hotkey( menu_index );

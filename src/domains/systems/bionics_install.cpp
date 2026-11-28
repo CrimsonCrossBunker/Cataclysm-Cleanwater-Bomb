@@ -473,20 +473,14 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
 
     if( success > 0 ) {
         get_event_bus().send<event_type::installs_cbm>( getID(), bid );
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        if( live_character == nullptr ) {
+        if( !character_reference ) {
             return;
         }
         if( upbio_uid ) {
-            if( std::optional<bionic *> upbio = live_character->find_bionic_by_uid( upbio_uid ) ) {
+            if( std::optional<bionic *> upbio = find_bionic_by_uid( upbio_uid ) ) {
                 const std::string bio_name = ( *upbio )->id->name.translated();
-                live_character->remove_bionic( **upbio );
-                live_creature = character_reference.get();
-                live_character = live_creature == nullptr ? nullptr :
-                                 live_creature->as_character();
-                if( live_character == nullptr ) {
+                remove_bionic( **upbio );
+                if( !character_reference ) {
                     return;
                 }
                 //~ %1$s - name of the bionic to be upgraded (inferior), %2$s - name of the upgraded bionic (superior).
@@ -500,36 +494,27 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
             add_msg( m_good, _( "Successfully installed %s." ), bid.obj().name );
         }
 
-        live_character->add_bionic( bid, 0, false, source_item_snapshot );
-        live_creature = character_reference.get();
-        live_character = live_creature == nullptr ? nullptr :
-                         live_creature->as_character();
-        if( live_character == nullptr ) {
+        add_bionic( bid, 0, false, source_item_snapshot );
+        if( !character_reference ) {
             return;
         }
 
         for( const trait_id &tid : trait_to_rem ) {
-            if( live_character->has_trait( tid ) ) {
-                ccb::domains::character::remove_mutation( *(live_character),  tid );
-                live_creature = character_reference.get();
-                live_character = live_creature == nullptr ? nullptr :
-                                 live_creature->as_character();
-                if( live_character == nullptr ) {
+            if( has_trait( tid ) ) {
+                ccb::domains::character::remove_mutation( *this, tid );
+                if( !character_reference ) {
                     return;
                 }
             }
         }
         // now that bionic has been added, compare our new healthy kcal to our old healthy kcal and multiply stored kcal by the ratio
-        live_character->set_stored_kcal( live_character->get_stored_kcal() *
-                                         ( static_cast<float>( live_character->get_healthy_kcal() ) /
-                                           cached_healthy_kcal ) );
+        set_stored_kcal( get_stored_kcal() *
+                         ( static_cast<float>( get_healthy_kcal() ) /
+                           cached_healthy_kcal ) );
 
     } else {
         get_event_bus().send<event_type::fails_to_install_cbm>( getID(), bid );
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        if( live_character == nullptr ) {
+        if( !character_reference ) {
             return;
         }
 
@@ -537,16 +522,13 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
         float adjusted_skill = static_cast<float>( pl_skill ) - std::min( static_cast<float>( 40 ),
             static_cast<float>( pl_skill ) - static_cast<float>( pl_skill ) / static_cast<float>
             ( 10.0 ) );
-        ccb::domains::character::bionics_install_failure( *(live_character),  bid, installer_name_snapshot, difficulty, success,
+        ccb::domains::character::bionics_install_failure( *this, bid, installer_name_snapshot, difficulty, success,
                 adjusted_skill, patient_pos );
         if( !character_reference ) {
             return;
         }
     }
-    Creature *live_creature = character_reference.get();
-    Character *live_character = live_creature == nullptr ? nullptr :
-                                live_creature->as_character();
-    if( live_character == nullptr ) {
+    if( !character_reference ) {
         return;
     }
     map &here = get_map();
@@ -620,13 +602,10 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
                 } else {
                     const bionic_id &id = random_entry( valid );
                     char_self.add_bionic( id );
-                    Creature *live_creature = character_reference.get();
-                    Character *live_character = live_creature == nullptr ? nullptr :
-                                                live_creature->as_character();
-                    if( live_character == nullptr ) {
+                    if( !character_reference ) {
                         return;
                     }
-                    get_event_bus().send<event_type::installs_faulty_cbm>( live_character->getID(), id );
+                    get_event_bus().send<event_type::installs_faulty_cbm>( char_self.getID(), id );
                     if( !character_reference ) {
                         return;
                     }
@@ -638,29 +617,23 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
             case 5: {
                 const std::vector<bodypart_id> all_body_parts = char_self.get_all_body_parts();
                 for( const bodypart_id &bp : all_body_parts ) {
-                    Creature *live_creature = character_reference.get();
-                    Character *live_character = live_creature == nullptr ? nullptr :
-                                                live_creature->as_character();
-                    if( live_character == nullptr ) {
+                    if( !character_reference ) {
                         return;
                     }
-                    if( live_character->has_effect( effect_under_operation, bp.id() ) ) {
+                    if( char_self.has_effect( effect_under_operation, bp.id() ) ) {
                         if( bp_hurt.count( bp->main_part ) > 0 ) {
                             continue;
                         }
                         bp_hurt.emplace( bp->main_part );
 
-                        char_self.apply_damage( live_character, bp, rng( 25, 50 ), true );
-                        live_creature = character_reference.get();
-                        live_character = live_creature == nullptr ? nullptr :
-                                         live_creature->as_character();
-                        if( live_character == nullptr ) {
+                        char_self.apply_damage( &char_self, bp, rng( 25, 50 ), true );
+                        if( !character_reference ) {
                             return;
                         }
-                        ccb::domains::character::roll_critical_bionics_failure( *(live_character),  bp );
+                        ccb::domains::character::roll_critical_bionics_failure( char_self, bp );
 
-                        live_character->add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ),
-                                                               _( "<npcname>'s %s is damaged." ), body_part_name_accusative( bp ) );
+                        char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged." ),
+                                                         _( "<npcname>'s %s is damaged." ), body_part_name_accusative( bp ) );
                     }
                 }
                 drop_cbm = true;
@@ -669,10 +642,7 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
         }
     }
     if( drop_cbm ) {
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        if( live_character == nullptr ) {
+        if( !character_reference ) {
             return;
         }
         item cbm( bid->itype() );

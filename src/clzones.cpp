@@ -258,22 +258,111 @@ shared_ptr_fast<zone_options> zone_options::create( const zone_type_id &type )
 bool zone_options::is_valid( const zone_type_id &type, const zone_options &options )
 {
     if( type == zone_type_FARM_PLOT ) {
-        return dynamic_cast<const plot_options *>( &options ) != nullptr;
+        return options.options_kind() == zone_options_kind::plot;
     } else if( type == zone_type_CONSTRUCTION_BLUEPRINT ) {
-        return dynamic_cast<const blueprint_options *>( &options ) != nullptr;
+        return options.options_kind() == zone_options_kind::blueprint;
     } else if( type == zone_type_LOOT_CUSTOM || type == zone_type_LOOT_ITEM_GROUP ) {
-        return dynamic_cast<const loot_options *>( &options ) != nullptr;
+        return options.options_kind() == zone_options_kind::loot;
     } else if( type == zone_type_UNLOAD_ALL ) {
-        return dynamic_cast<const unload_options *>( &options ) != nullptr;
+        return options.options_kind() == zone_options_kind::unload;
     } else if( type == zone_type_STUDY_ZONE ) {
-        return dynamic_cast<const study_zone_options *>( &options ) != nullptr;
+        return options.options_kind() == zone_options_kind::study;
     } else if( std::find( ignorable_zone_types.begin(), ignorable_zone_types.end(),
                           type ) != ignorable_zone_types.end() ) {
-        return dynamic_cast<const ignorable_options *>( &options ) != nullptr;
+        return options.options_kind() == zone_options_kind::ignorable;
     }
 
     // ensure options is not derived class for the rest of zone types
     return !options.has_options();
+}
+
+bool plot_options::validate_edit_json( const zone_type_id &/*type*/, const JsonObject &jo,
+                                       std::set<std::string> &strings,
+                                       std::set<std::string> &/*booleans*/,
+                                       std::set<std::string> &/*extra*/ ) const
+{
+    strings = { "mark", "seed", "fertilizer" };
+    for( const std::string &key : strings ) {
+        const itype_id id( jo.get_string( key ) );
+        if( !id.is_null() && !id.is_valid() ) {
+            return false;
+        }
+    }
+    const itype_id edit_seed( jo.get_string( "seed" ) );
+    return edit_seed.is_null() || edit_seed->seed;
+}
+
+bool blueprint_options::validate_edit_json( const zone_type_id &/*type*/, const JsonObject &jo,
+        std::set<std::string> &strings,
+        std::set<std::string> &/*booleans*/,
+        std::set<std::string> &/*extra*/ ) const
+{
+    strings = { "mark", "group", "index" };
+    const construction_str_id con_id( jo.get_string( "index" ) );
+    const construction_group_str_id grp_id( jo.get_string( "group" ) );
+    return con_id.is_valid() && grp_id.is_valid() && con_id->group == grp_id &&
+           con_id->post_terrain == jo.get_string( "mark" );
+}
+
+bool ignorable_options::validate_edit_json( const zone_type_id &/*type*/, const JsonObject &/*jo*/,
+        std::set<std::string> &/*strings*/,
+        std::set<std::string> &booleans,
+        std::set<std::string> &/*extra*/ ) const
+{
+    booleans = { "ignore_contents" };
+    return true;
+}
+
+bool loot_options::validate_edit_json( const zone_type_id &type, const JsonObject &jo,
+                                       std::set<std::string> &strings,
+                                       std::set<std::string> &/*booleans*/,
+                                       std::set<std::string> &/*extra*/ ) const
+{
+    strings = { "mark" };
+    return type != zone_type_LOOT_ITEM_GROUP ||
+           item_group::group_is_defined( item_group_id( jo.get_string( "mark" ) ) );
+}
+
+bool unload_options::validate_edit_json( const zone_type_id &/*type*/, const JsonObject &jo,
+        std::set<std::string> &strings,
+        std::set<std::string> &booleans,
+        std::set<std::string> &extra ) const
+{
+    strings = { "mark" };
+    booleans = { "mods", "molle", "sparse_only", "always_unload" };
+    extra = { "sparse_threshold" };
+    const int threshold = jo.get_int( "sparse_threshold" );
+    return threshold >= 0 && threshold <= 1000000;
+}
+
+bool study_zone_options::validate_edit_json( const zone_type_id &/*type*/, const JsonObject &jo,
+        std::set<std::string> &/*strings*/,
+        std::set<std::string> &/*booleans*/,
+        std::set<std::string> &extra ) const
+{
+    extra = { "npc_skill_preferences", "character_skill_preferences" };
+    size_t names = 0;
+    for( const std::string &field : extra ) {
+        if( !jo.has_member( field ) ) {
+            continue; // Legacy saves have only name preferences.
+        }
+        const JsonObject preferences = jo.get_object( field );
+        for( const JsonMember &member : preferences ) {
+            if( ++names > 256 || member.name().size() > 256 ) {
+                return false;
+            }
+            const JsonArray skills = preferences.get_array( member.name() );
+            if( skills.size() > 256 ) {
+                return false;
+            }
+            for( const JsonValue &value : skills ) {
+                if( !skill_id( value.get_string() ).is_valid() ) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
 }
 
 construction_id blueprint_options::get_final_construction(
@@ -1587,8 +1676,7 @@ bool zone_manager::custom_loot_has( const tripoint_abs_ms &where, const item *it
             }
         }
 
-        loot_options const &options = dynamic_cast<const loot_options &>( zone->get_options() );
-        std::string const filter_string = options.get_mark();
+        std::string const filter_string = zone->get_options().get_mark_value();
         bool has = false;
         if( ztype == zone_type_LOOT_CUSTOM ) {
             const std::function<bool( const item & )> &z = cached_item_filter( filter_string );
@@ -2569,8 +2657,8 @@ void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end
     tripoint_abs_ms const s_ = std::min( start, end );
     tripoint_abs_ms const e_ = std::max( start, end );
     if( type == zone_type_LOOT_CUSTOM || type == zone_type_LOOT_ITEM_GROUP ) {
-        if( dynamic_cast<loot_options *>( &*options ) != nullptr ) {
-            dynamic_cast<loot_options *>( &*options )->set_mark( filter );
+        if( options->options_kind() == zone_options_kind::loot ) {
+            options->set_mark_value( filter );
         }
     }
     mgr.add( name, type, fac, false, true, s_, e_, options, true, pmap );

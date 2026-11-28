@@ -254,7 +254,7 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
     const bool has_fungus = p->has_effect( effect_fungus );
     const bool has_spores = p->has_effect( effect_spores );
 
-    if( p->is_npc() && !has_fungus && !has_spores ) {
+    if( !p->capabilities().requires_prompts && !has_fungus && !has_spores ) {
         return std::nullopt;
     }
 
@@ -424,7 +424,7 @@ std::optional<int> iuse::poison( Character *p, item *it, const tripoint_bub_ms &
     // NPCs have a magical sense of what is inedible
     // Players can abuse the crafting menu instead...
     if( !it->has_flag( flag_HIDDEN_POISON ) ) {
-        if( p->is_npc() ) {
+        if( !p->capabilities().requires_prompts ) {
             return std::nullopt;
         }
         const std::string prompt_msg = _( "Are you sure you want to eat this?  It looks poisonous…" );
@@ -508,7 +508,7 @@ std::optional<int> iuse::oxygen_bottle( Character *p, item *it, const tripoint_b
 
 std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         return std::nullopt;    // No NPCs for now!
     }
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
@@ -577,7 +577,7 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::adrenaline_injector( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() && p->get_effect_dur( effect_adrenaline ) >= 30_minutes ) {
+    if( !p->capabilities().requires_prompts && p->get_effect_dur( effect_adrenaline ) >= 30_minutes ) {
         return std::nullopt;
     }
 

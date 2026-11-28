@@ -316,16 +316,18 @@ bool construct::check_matching_down_above( const tripoint_bub_ms &p )
 void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 {
     map &here = get_map();
-    const auto *actor = dynamic_cast<const build_construction_activity_actor *>
-                        ( who.mind().activity.actor.get() );
-    const bool owned = actor && actor->is_server_owned();
+    const std::optional<bool> owned_confirm =
+        who.mind().activity.actor ?
+        who.mind().activity.actor->owned_construction_confirmation( "deconstruct" ) :
+        std::nullopt;
     // Only run once at the start of construction
-    if( here.partial_con_at( p )->counter == 0 && ( who.capabilities().requires_prompts || owned ) &&
+    if( here.partial_con_at( p )->counter == 0 &&
+        ( who.capabilities().requires_prompts || owned_confirm.has_value() ) &&
         get_option<bool>( "QUERY_DECONSTRUCT" ) ) {
         bool cancel_construction = false;
 
     auto deconstruct_query = [&]( const std::string & info ) {
-        cancel_construction = !( owned ? actor->confirmed( "deconstruct" ) :
+        cancel_construction = !( owned_confirm.has_value() ? *owned_confirm :
                                  ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                                      who, "construction::deconstruct",
                                      string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
@@ -367,9 +369,11 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
     do_turn_shovel( p, who );
     if( !who.has_morale( morale_gravedigger ) ) {
         if( who.has_trait( trait_SPIRITUAL ) && !who.has_flag( json_flag_PSYCHOPATH ) )  {
-            const auto *actor = dynamic_cast<const build_construction_activity_actor *>
-                                ( who.mind().activity.actor.get() );
-            const bool proceed = actor && actor->is_server_owned() ? actor->confirmed( "exhume" ) :
+            const std::optional<bool> owned_confirm =
+                who.mind().activity.actor ?
+                who.mind().activity.actor->owned_construction_confirmation( "exhume" ) :
+                std::nullopt;
+            const bool proceed = owned_confirm.has_value() ? *owned_confirm :
                                  ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                                      who, "construction::exhume",
                                      _( "Would you really touch the sacred resting place of the dead?" ) );

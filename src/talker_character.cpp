@@ -1369,10 +1369,11 @@ const
 std::string talker_character_const::style_training_text( const_talker const &student,
         const matype_id &style ) const
 {
+    const npc *me_npc = me_chr_const->as_npc();
     if( !student.get_const_character() ) {
         return "";
-    } else if( !me_chr_const->is_npc() ||
-               me_chr_const->as_npc()->is_ally( *student.get_const_character() ) ) {
+    } else if( me_npc == nullptr ||
+               me_npc->is_ally( *student.get_const_character() ) ) {
         return string_format( "%s", style.obj().name );
     } else {
         return string_format( _( "%s ( cost $%d )" ), style.obj().name, 8 );
@@ -1399,8 +1400,9 @@ std::string talker_character_const::spell_training_text( const_talker const &stu
     const bool knows = pupil->progression().magic->knows_spell( sp );
     const int cost = ccb::domains::character::calc_spell_training_cost( *(me_chr_const),  knows, temp_spell.get_difficulty( *pupil ),
                      temp_spell.get_level() );
+    const npc *me_npc = me_chr_const->as_npc();
     std::string text;
-    if( cost == 0 && ( !me_chr_const->is_npc() || me_chr_const->as_npc()->is_ally( *pupil ) ) ) {
+    if( cost == 0 && ( me_npc == nullptr || me_npc->is_ally( *pupil ) ) ) {
         text = temp_spell.name();
     } else if( knows ) {
         text = string_format( _( "%s: 1 hour lesson (cost %s)" ), temp_spell.name(),

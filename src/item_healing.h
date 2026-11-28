@@ -6,10 +6,10 @@
 #include "type_id.h"
 
 class Character;
-class heal_actor;
+class iuse_actor;
 class item_location;
 
-const heal_actor *healing_action( const item_location &source );
+const iuse_actor *healing_action( const item_location &source );
 Character *find_healing_patient( Character &healer, character_id patient );
 bool healing_allowed( Character &healer, Character &patient, const item_location &source,
                       const bodypart_id &part, bool allow_theft = false );

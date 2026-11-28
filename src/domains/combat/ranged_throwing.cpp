@@ -591,21 +591,8 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
         if( hit_entry.second.first == 0 ) {
             continue;
         }
-        if( monster *const m = hit_entry.first->as_monster() ) {
-            cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>( getID(),
-                itype_id::NULL_ID(),
-                to_throw_id,
-                true,
-                m->type->id );
-            get_event_bus().send_with_talker( this, m, e );
-        } else if( Character *const c = hit_entry.first->as_character() ) {
-            cata::event e = cata::event::make<event_type::character_ranged_attacks_character>( getID(),
-                itype_id::NULL_ID(),
-                to_throw_id,
-                true,
-                c->getID(), c->get_name() );
-            get_event_bus().send_with_talker( this, c, e );
-        }
+        send_ranged_attack_event( *this, *hit_entry.first, itype_id::NULL_ID(),
+                                  to_throw_id, true );
     }
     const double missed_by = dealt_attack.missed_by;
 

@@ -766,17 +766,17 @@ void Item_modifier::modify( item &new_item, const std::string &context ) const
             // custom code for directly attaching pockets to MOLLE vests
             const use_function *action = new_item.get_use( "attach_molle" );
             if( action && it.can_attach_as_pocket() ) {
-                const molle_attach_actor *actor = dynamic_cast<const molle_attach_actor *>
-                                                  ( action->get_actor_ptr() );
-                const int vacancies = actor->size - new_item.get_contents().get_additional_space_used();
-                // intentionally might lose items here if they don't fit this is because it's
-                // impossible to know in a spawn group how much stuff could end up in it
-                // if you roll 3, 3 size items in a 3 slot vest you shouldn't get an error
-                // but you should get a vest with at least the first one
-                if( it.get_pocket_size() <= vacancies ) {
-                    it.set_damage( rng( damage.first, damage.second ) );
-                    it.rand_degradation();
-                    new_item.get_contents().add_pocket( it );
+                if( const std::optional<int> capacity = action->get_actor_ptr()->molle_pocket_capacity() ) {
+                    const int vacancies = *capacity - new_item.get_contents().get_additional_space_used();
+                    // intentionally might lose items here if they don't fit this is because it's
+                    // impossible to know in a spawn group how much stuff could end up in it
+                    // if you roll 3, 3 size items in a 3 slot vest you shouldn't get an error
+                    // but you should get a vest with at least the first one
+                    if( it.get_pocket_size() <= vacancies ) {
+                        it.set_damage( rng( damage.first, damage.second ) );
+                        it.rand_degradation();
+                        new_item.get_contents().add_pocket( it );
+                    }
                 }
             } else {
                 const pocket_type pk_type = guess_pocket_for( new_item, it );
@@ -919,10 +919,7 @@ void Item_group::add_entry( std::unique_ptr<Item_spawn_data> ptr )
 
     // Make the ammo and magazine probabilities from the outer entity apply to the nested entity:
     // If ptr is an Item_group, it already inherited its parent's ammo/magazine chances in its constructor.
-    Single_item_creator *sic = dynamic_cast<Single_item_creator *>( ptr.get() );
-    if( sic ) {
-        sic->inherit_ammo_mag_chances( with_ammo, with_magazine );
-    }
+    ptr->inherit_ammo_mag_chances( with_ammo, with_magazine );
     items.push_back( std::move( ptr ) );
     cached_cum_prob.clear();
 }

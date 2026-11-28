@@ -69,9 +69,29 @@ static bool npc_within_camp( const npc &n )
 namespace behavior
 {
 
+character_oracle_t::character_oracle_t( const Character *subject )
+    : subject( subject )
+    , npc_subject( subject ? subject->as_npc() : nullptr )
+{
+}
+
 const Creature *character_oracle_t::get_subject() const
 {
     return subject;
+}
+
+status_t character_oracle_t::apply_character_predicate(
+    const std::function<status_t( const character_oracle_t &, std::string_view )> &fn,
+    const std::string_view argument ) const
+{
+    return fn( *this, argument );
+}
+
+float character_oracle_t::apply_character_score(
+    const std::function<float( const character_oracle_t &, std::string_view )> &fn,
+    const std::string_view argument ) const
+{
+    return fn( *this, argument );
 }
 
 // To avoid a local minima when the character has access to warmth in a shelter but gets cold
@@ -135,7 +155,7 @@ status_t character_oracle_t::can_make_fire( std::string_view ) const
     // Delegate to npc::find_fire_spot() so the predicate and executor
     // share the same viability policy (tool quality, tinder scope,
     // fuel type, tile suitability).
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -147,7 +167,7 @@ status_t character_oracle_t::can_take_shelter( std::string_view ) const
 {
     // Delegate to npc::find_nearby_shelters() so oracle and action share
     // the same detection logic (radius, LOS, passability, creature check).
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -174,7 +194,7 @@ status_t character_oracle_t::has_food( std::string_view ) const
 
 status_t character_oracle_t::can_obtain_food( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -188,7 +208,7 @@ status_t character_oracle_t::can_obtain_food( std::string_view ) const
 
 status_t character_oracle_t::can_obtain_water( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -199,7 +219,7 @@ status_t character_oracle_t::can_obtain_water( std::string_view ) const
 
 status_t character_oracle_t::can_obtain_warmth( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -315,11 +335,11 @@ float character_oracle_t::sleepiness_urgency( std::string_view ) const
 }
 
 // Top-level decision predicates. These need NPC-specific state (ai_cache,
-// attitude) so they dynamic_cast from Character to npc.
+// attitude) cached in npc_subject at construction.
 
 status_t character_oracle_t::in_danger( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -328,7 +348,7 @@ status_t character_oracle_t::in_danger( std::string_view ) const
 
 status_t character_oracle_t::should_flee( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -343,7 +363,7 @@ status_t character_oracle_t::should_flee( std::string_view ) const
 
 status_t character_oracle_t::has_target( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -352,7 +372,7 @@ status_t character_oracle_t::has_target( std::string_view ) const
 
 status_t character_oracle_t::has_sound_alerts( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -368,7 +388,7 @@ status_t character_oracle_t::has_sound_alerts( std::string_view ) const
 
 status_t character_oracle_t::displaced_from_post( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return status_t::failure;
     }
@@ -387,7 +407,7 @@ status_t character_oracle_t::displaced_from_post( std::string_view ) const
 
 status_t character_oracle_t::on_shift( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->get_guard_post() || !n->myclass.is_valid() ) {
         return status_t::failure;
     }
@@ -402,7 +422,7 @@ status_t character_oracle_t::on_shift( std::string_view ) const
 
 float character_oracle_t::duty_urgency( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n ) {
         return 0.0f;
     }
@@ -435,7 +455,7 @@ float character_oracle_t::duty_urgency( std::string_view ) const
 
 status_t character_oracle_t::npc_is_following( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->can_follow_player_now() ) {
         return status_t::failure;
     }
@@ -453,7 +473,7 @@ status_t character_oracle_t::npc_is_following( std::string_view ) const
 
 float character_oracle_t::npc_following_urgency( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->can_follow_player_now() ) {
         return 0.0f;
     }
@@ -474,7 +494,7 @@ float character_oracle_t::npc_following_urgency( std::string_view ) const
 
 status_t character_oracle_t::npc_should_embark( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->is_walking_with() || n->has_flag( json_flag_CANNOT_MOVE ) ) {
         return status_t::failure;
     }
@@ -498,7 +518,7 @@ float character_oracle_t::npc_embark_urgency( std::string_view ) const
 
 status_t character_oracle_t::npc_has_goto_order( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->goto_to_this_pos || n->has_flag( json_flag_CANNOT_MOVE ) ) {
         return status_t::failure;
     }
@@ -510,7 +530,7 @@ status_t character_oracle_t::npc_has_goto_order( std::string_view ) const
 
 float character_oracle_t::npc_goto_order_urgency( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->goto_to_this_pos ) {
         return 0.0f;
     }
@@ -524,7 +544,7 @@ float character_oracle_t::npc_goto_order_urgency( std::string_view ) const
 
 status_t character_oracle_t::has_camp_job( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->assigned_camp || n->mission != NPC_MISSION_CAMP_RESIDENT ) {
         return status_t::failure;
     }
@@ -542,7 +562,7 @@ status_t character_oracle_t::has_camp_job( std::string_view ) const
 
 status_t character_oracle_t::is_away_from_camp( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->assigned_camp || n->mission != NPC_MISSION_CAMP_RESIDENT ) {
         return status_t::failure;
     }
@@ -551,7 +571,7 @@ status_t character_oracle_t::is_away_from_camp( std::string_view ) const
 
 status_t character_oracle_t::is_camp_idle( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->assigned_camp || n->mission != NPC_MISSION_CAMP_RESIDENT ) {
         return status_t::failure;
     }
@@ -566,7 +586,7 @@ status_t character_oracle_t::is_camp_idle( std::string_view ) const
 
 float character_oracle_t::camp_work_urgency( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->assigned_camp || n->mission != NPC_MISSION_CAMP_RESIDENT
         || !npc_within_camp( *n ) || !n->has_job() ) {
         return 0.0f;
@@ -576,7 +596,7 @@ float character_oracle_t::camp_work_urgency( std::string_view ) const
 
 float character_oracle_t::return_to_camp_urgency( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->assigned_camp || n->mission != NPC_MISSION_CAMP_RESIDENT
         || npc_within_camp( *n ) ) {
         return 0.0f;
@@ -587,7 +607,7 @@ float character_oracle_t::return_to_camp_urgency( std::string_view ) const
 
 float character_oracle_t::free_time_urgency( std::string_view ) const
 {
-    const npc *n = dynamic_cast<const npc *>( subject );
+    const npc *n = npc_subject;
     if( !n || !n->assigned_camp || n->mission != NPC_MISSION_CAMP_RESIDENT
         || n->get_attitude() == NPCATT_ACTIVITY
         || !npc_within_camp( *n ) ) {

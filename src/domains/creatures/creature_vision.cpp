@@ -178,9 +178,9 @@ bool Creature::sees( const map &here, const Creature &critter ) const
         return true;
     }
 
-    if( this->has_flag( mon_flag_ALL_SEEING ) ) {
-        const monster *m = this->as_monster();
-        return target_range <= std::max( m->type->vision_day, m->type->vision_night );
+    const monster *self_mon = as_monster();
+    if( this->has_flag( mon_flag_ALL_SEEING ) && self_mon != nullptr ) {
+        return target_range <= std::max( self_mon->type->vision_day, self_mon->type->vision_night );
     }
 
     if( this->has_flag( mon_flag_MIND_SEEING ) ) {
@@ -226,9 +226,8 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     }
 
     // Creatures with infrared vision check here after invisibility
-    if( this->has_flag( mon_flag_INFRARED_VISION ) && critter.is_warm() ) {
-        const monster *m = this->as_monster();
-        return target_range <= std::max( m->type->vision_day, m->type->vision_night ) &&
+    if( this->has_flag( mon_flag_INFRARED_VISION ) && critter.is_warm() && self_mon != nullptr ) {
+        return target_range <= std::max( self_mon->type->vision_day, self_mon->type->vision_night ) &&
                here.sees( pos, critter_pos, target_range );
     }
 
@@ -413,13 +412,13 @@ Creature *Creature::auto_find_hostile_target( int range, int &boo_hoo, int area 
     }
 
     std::vector<Creature *> targets = g->get_creatures_if( [&]( const Creature & critter ) {
-        if( critter.is_monster() ) {
+        if( const monster *mon = critter.as_monster() ) {
             // friendly to the player, not a target for us
-            return static_cast<const monster *>( &critter )->attitude( &player_character ) == MATT_ATTACK;
+            return mon->attitude( &player_character ) == MATT_ATTACK;
         }
-        if( critter.is_npc() ) {
+        if( const npc *npc_critter = critter.as_npc() ) {
             // friendly to the player, not a target for us
-            return static_cast<const npc *>( &critter )->get_attitude() == NPCATT_KILL;
+            return npc_critter->get_attitude() == NPCATT_KILL;
         }
         // TODO: what about g->u?
         return false;
@@ -614,8 +613,8 @@ Creature *Creature::get_summoner() const
 
 void Creature::set_summoner( Creature *const summoner )
 {
-    if( summoner->as_character() != nullptr ) {
-        this->summoner = summoner->as_character()->getID();
+    if( const Character *summoner_ch = summoner->as_character() ) {
+        this->summoner = summoner_ch->getID();
     }
 }
 

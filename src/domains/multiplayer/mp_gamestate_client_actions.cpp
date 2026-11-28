@@ -368,8 +368,9 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
         }
         for( const tripoint_bub_ms &point : path ) {
             const Creature *other = get_creature_tracker().creature_at( point, true );
+            const npc *other_npc = other != nullptr ? other->as_npc() : nullptr;
             if( other && ( other->has_effect( efftype_id( "pet" ) ) ||
-                           ( other->as_npc() && other->as_npc()->is_friendly( who ) ) ) ) {
+                           ( other_npc != nullptr && other_npc->is_friendly( who ) ) ) ) {
                 const std::string msg = _( "Your attack may cause accidental injury, continue?" );
                 collateral = ccb::legacy_frontends::menus::confirm_mp_yn(
                                  "mp_gamestate::melee_collateral", msg );

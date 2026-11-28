@@ -120,7 +120,7 @@ std::pair<int, int> item::reach_range( const Character &guy ) const
     // for guns consider any attached gunmods
     if( is_gun() && !is_gunmod() ) {
         for( const std::pair<const gun_mode_id, gun_mode> &m : gun_all_modes() ) {
-            if( guy.is_npc() && m.second.flags.count( "NPC_AVOID" ) ) {
+            if( !guy.capabilities().requires_prompts && m.second.flags.count( "NPC_AVOID" ) ) {
                 continue;
             }
             if( m.second.melee() ) {
@@ -155,7 +155,7 @@ std::pair<int, int> item::current_reach_range( const Character &guy ) const
 
     if( is_gun() && !is_gunmod() ) {
         gun_mode gun = gun_current_mode();
-        if( !( guy.is_npc() && gun.flags.count( "NPC_AVOID" ) ) && gun.melee() ) {
+        if( !( !guy.capabilities().requires_prompts && gun.flags.count( "NPC_AVOID" ) ) && gun.melee() ) {
             res = std::max( res, gun.qty );
         }
     }

@@ -273,68 +273,47 @@ void map::creature_on_trap( Creature &c, const bool may_avoid ) const
 
 
 
+static void maybe_trigger_trap_impl( const map &here, const tripoint_bub_ms &trap_pos,
+                                     const tripoint_bub_ms &trigger_pos, Creature &c,
+                                     const bool may_avoid )
+{
+    const trap &tr = here.tr_at( trap_pos );
+    if( tr.is_null() ) {
+        return;
+    }
+
+    //Don't trigger benign traps like cots and funnels
+    if( tr.is_benign() ) {
+        return;
+    }
+
+    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.capabilities().requires_prompts ) {
+        return;
+    }
+
+    if( !tr.has_flag( json_flag_UNDODGEABLE ) && may_avoid && c.avoid_trap( trap_pos, tr ) ) {
+        Character *const pl = c.as_character();
+        if( !tr.is_always_invisible() && pl && !ccb::domains::character::knows_trap( *( pl ), trap_pos ) ) {
+            pl->add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
+            ccb::domains::character::add_known_trap( *( pl ), trap_pos, tr );
+        }
+        return;
+    }
+
+    if( !tr.is_always_invisible() && tr.has_trigger_msg() ) {
+        c.add_msg_player_or_npc( m_bad, tr.get_trigger_message_u(), tr.get_trigger_message_npc(),
+                                 tr.name() );
+    }
+    tr.trigger( trigger_pos, c );
+}
+
 void map::maybe_trigger_prox_trap( const tripoint_bub_ms &pos, Creature &c,
                                    const bool may_avoid ) const
 {
-    const trap &tr = tr_at( pos );
-    if( tr.is_null() ) {
-        return;
-    }
-
-    //Don't trigger benign traps like cots and funnels
-    if( tr.is_benign() ) {
-        return;
-    }
-
-    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.capabilities().requires_prompts ) {
-        return;
-    }
-
-    if( !tr.has_flag( json_flag_UNDODGEABLE ) && may_avoid && c.avoid_trap( pos, tr ) ) {
-        Character *const pl = c.as_character();
-        if( !tr.is_always_invisible() && pl && !ccb::domains::character::knows_trap( *(pl),  pos ) ) {
-            pl->add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
-            ccb::domains::character::add_known_trap( *(pl),  pos, tr );
-        }
-        return;
-    }
-
-    if( !tr.is_always_invisible() && tr.has_trigger_msg() ) {
-        c.add_msg_player_or_npc( m_bad, tr.get_trigger_message_u(), tr.get_trigger_message_npc(),
-                                 tr.name() );
-    }
-    tr.trigger( pos, c );
+    maybe_trigger_trap_impl( *this, pos, pos, c, may_avoid );
 }
-
 
 void map::maybe_trigger_trap( const tripoint_bub_ms &pos, Creature &c, const bool may_avoid ) const
 {
-    const trap &tr = tr_at( pos );
-    if( tr.is_null() ) {
-        return;
-    }
-
-    //Don't trigger benign traps like cots and funnels
-    if( tr.is_benign() ) {
-        return;
-    }
-
-    if( tr.has_flag( json_flag_AVATAR_ONLY ) && !c.capabilities().requires_prompts ) {
-        return;
-    }
-
-    if( !tr.has_flag( json_flag_UNDODGEABLE ) && may_avoid && c.avoid_trap( pos, tr ) ) {
-        Character *const pl = c.as_character();
-        if( !tr.is_always_invisible() && pl && !ccb::domains::character::knows_trap( *(pl),  pos ) ) {
-            pl->add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
-            ccb::domains::character::add_known_trap( *(pl),  pos, tr );
-        }
-        return;
-    }
-
-    if( !tr.is_always_invisible() && tr.has_trigger_msg() ) {
-        c.add_msg_player_or_npc( m_bad, tr.get_trigger_message_u(), tr.get_trigger_message_npc(),
-                                 tr.name() );
-    }
-    tr.trigger( c.pos_bub(), c );
+    maybe_trigger_trap_impl( *this, pos, c.pos_bub(), c, may_avoid );
 }

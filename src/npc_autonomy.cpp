@@ -342,8 +342,8 @@ double npc::autonomous_armor_score( const item &it ) const
         if( const Character *person = enemy->as_character() ) {
             const item_location enemy_weapon = person->get_wielded_item();
             ranged_threat = enemy_weapon && enemy_weapon->is_gun();
-        } else if( const monster *mon = dynamic_cast<const monster *>( enemy ) ) {
-            ranged_threat = mon->has_flag( mon_flag_RANGED_ATTACKER );
+        } else {
+            ranged_threat = enemy->has_flag( mon_flag_RANGED_ATTACKER );
         }
     }
     double protection = 0;
@@ -376,11 +376,9 @@ double npc::autonomous_armor_score( const item &it ) const
 bool npc::autonomous_action_window( int move_cost, int approach_tiles ) const
 {
     const auto safe_from = [this, move_cost, approach_tiles]( const Creature & enemy ) {
-        if( const monster *mon = dynamic_cast<const monster *>( &enemy ) ) {
-            if( mon->has_flag( mon_flag_RANGED_ATTACKER ) &&
-                get_map().sees( enemy.pos_bub(), pos_bub(), -1 ) ) {
-                return false;
-            }
+        if( enemy.has_flag( mon_flag_RANGED_ATTACKER ) &&
+            get_map().sees( enemy.pos_bub(), pos_bub(), -1 ) ) {
+            return false;
         }
         if( const Character *person = enemy.as_character() ) {
             const item_location weapon = person->get_wielded_item();

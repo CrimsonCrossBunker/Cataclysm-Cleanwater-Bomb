@@ -304,7 +304,7 @@ void player_activity::do_turn( Character &you )
     }
     // Only do once every two minutes to loosely simulate consume times,
     // the exact amount of time is added correctly below, here we just want to prevent eating something every second
-    if( calendar::once_every( 2_minutes ) && *this && !you.is_npc() ) {
+    if( calendar::once_every( 2_minutes ) && *this && you.capabilities().requires_prompts ) {
         if( type->valid_auto_needs() && !you.has_effect( effect_nausea ) ) {
             if( you.metabolism().stomach.contains() <= you.metabolism().stomach.capacity( you ) / 4 && you.get_kcal_percent() < 0.95f &&
                 !no_food_nearby_for_auto_consume ) {
@@ -331,7 +331,7 @@ void player_activity::do_turn( Character &you )
         // Allow them to fast-forward time-based activities proportionally.
         const int base_progress = 100;
         // A remote player's NPC body follows the same clock as the avatar.
-        const bool npc_catchup = you.is_npc() && !ccb::domains::character::is_player_controlled( you );
+        const bool npc_catchup = you.capabilities().is_ai_controlled();
         const int npc_bonus = npc_catchup ? std::max( 0, you.get_moves() - base_progress ) : 0;
         const int progress = base_progress + npc_bonus;
         if( moves_left >= progress ) {
@@ -355,7 +355,7 @@ void player_activity::do_turn( Character &you )
         }
     }
     int previous_stamina = you.get_stamina();
-    if( you.is_npc() && ccb::domains::character::check_outbounds_activity( you,  *this ) ) {
+    if( !you.capabilities().requires_prompts && ccb::domains::character::check_outbounds_activity( you,  *this ) ) {
         // npc might be operating at the edge of the reality bubble.
         // or just now reloaded back into it, and their activity target might
         // be still unloaded, can cause infinite loops.

@@ -283,11 +283,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
 
     bionic_uid bio_uid = ccb::domains::character::generate_bionic_uid( *this );
     const auto still_installed = [&]() {
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        return live_character != nullptr &&
-               live_character->find_bionic_by_uid( bio_uid ).has_value();
+        return character_reference && find_bionic_by_uid( bio_uid ).has_value();
     };
 
     const char invlet = bionic_type->activated ? get_free_invlet( *this ) : ' ';

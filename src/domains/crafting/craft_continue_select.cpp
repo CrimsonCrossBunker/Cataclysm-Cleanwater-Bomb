@@ -501,7 +501,7 @@ comp_selection < item_comp > ccb::domains::character::select_item_component( Cha
             selected.use_from = usage_from::both;
             selected.comp = mixed[0].first;
         }
-    } else if( automatic || ( !npc_query && char_self.is_npc() ) ) {
+    } else if( automatic || ( !npc_query && !char_self.capabilities().requires_prompts ) ) {
         if( !player_has.empty() ) {
             selected.use_from = usage_from::player;
             selected.comp = player_has[0].first;

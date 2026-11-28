@@ -64,9 +64,9 @@ void npc::execute_action( npc_action action )
                     }
                 }
             }
-            if( dynamic_cast<npc_attack_spell *>( ai_cache.current_attack.get() ) ) {
+            if( ai_cache.current_attack->is_spell_attack() ) {
                 autonomous_announce( "cast", _( "I'll cast a spell; keep clear." ) );
-            } else if( !dynamic_cast<npc_attack_gun *>( ai_cache.current_attack.get() ) ) {
+            } else if( !ai_cache.current_attack->is_firearm_attack() ) {
                 autonomous_announce( "attack", _( "I'll engage the enemy." ) );
             }
             ai_cache.current_attack->use( *this, ai_cache.current_attack_evaluation.target() );

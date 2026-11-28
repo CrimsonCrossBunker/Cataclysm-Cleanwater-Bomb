@@ -189,10 +189,11 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
 {
     const map &here = get_map();
 
+    const npc *you_npc = you.as_npc();
     const bool is_owned_by_player =
-        is_owned_by( you ) || ( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) &&
+        is_owned_by( you ) || ( you_npc != nullptr && !ccb::domains::character::is_player_controlled( you ) &&
                                 is_owned_by( get_avatar() ) &&
-                                you.as_npc()->is_friendly( get_avatar() ) );
+                                you_npc->is_friendly( get_avatar() ) );
     // the vehicle is yours, that's fine.
     if( is_owned_by_player ) {
         return true;
@@ -204,8 +205,7 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
                rl_dist( elem->pos_bub( here ), you.pos_bub( here ) ) < MAX_VIEW_DISTANCE &&
                elem->sees( here, you );
     } );
-    if( !has_owner() || ( witnesses.empty() && ( has_old_owner() || ( you.is_npc() &&
-            !ccb::domains::character::is_player_controlled( you ) ) ) ) ) {
+    if( !has_owner() || ( witnesses.empty() && ( has_old_owner() || you.capabilities().is_ai_controlled() ) ) ) {
         if( !has_owner() ||
             // if there is a marker for having been stolen, but 15 minutes have passed, then
             // officially transfer ownership
@@ -238,8 +238,8 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
     set_old_owner( get_owner() );
     bool const make_angry = !witnesses.empty() && ccb::domains::character::add_faction_warning( you,  get_owner() );
     for( Creature *elem : witnesses ) {
-        if( elem->is_npc() ) {
-            npc &n = *elem->as_npc();
+        if( npc *n_ptr = elem->as_npc() ) {
+            npc &n = *n_ptr;
             n.say( "<witnessed_thievery>", 7 );
             if( make_angry ) {
                 n.make_angry();

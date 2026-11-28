@@ -133,7 +133,7 @@ static std::list<item> obtain_activity_items( std::vector<drop_or_stash_item_inf
             // Pure cost to handling item excluding overhead.
             consumed_moves = std::max( ccb::domains::character::item_handling_cost( who,  *loc, true, 0, it->count(), true ), 1 );
         }
-        if( !who.is_npc() && who.get_moves() <= 0 && consumed_moves > 0 ) {
+        if( who.capabilities().requires_prompts && who.get_moves() <= 0 && consumed_moves > 0 ) {
             break;
         }
 
@@ -519,7 +519,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         const std::string seed_stage( "GROWTH_SEED" );
         iexamine::run_plant_lifecycle_event(
             "plant", who, here, here.get_bub( planted_plot.position ), *current,
-        seed_stage, seed_stage, {}, { { "actor_is_npc", who.is_npc() ? 1.0 : 0.0 } } );
+        seed_stage, seed_stage, {}, { { "actor_is_npc", !who.capabilities().requires_prompts ? 1.0 : 0.0 } } );
     }
 }
 

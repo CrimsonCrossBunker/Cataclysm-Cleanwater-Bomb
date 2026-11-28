@@ -150,6 +150,7 @@ class item_location::impl
         virtual int obtain_cost( const Character &, int ) const = 0;
         virtual void remove_item() = 0;
         virtual void on_contents_changed() = 0;
+        virtual void make_active( item_location & ) {}
         virtual void serialize( JsonOut &js ) const = 0;
         // Legacy: idx-based item lookup for old-save compat and vehicle base items (#85905)
         virtual item *unpack( int ) const = 0;
@@ -753,7 +754,7 @@ class item_location::impl::item_on_vehicle : public item_location::impl
             cur.veh.invalidate_mass();
         }
 
-        void make_active( item_location &head ) {
+        void make_active( item_location &head ) override {
             cur.veh.make_active( head );
         }
 
@@ -1412,7 +1413,7 @@ void item_location::make_active()
             break;
         }
         case type::vehicle: {
-            dynamic_cast<impl::item_on_vehicle *>( ptr.get() )->make_active( *this );
+            ptr->make_active( *this );
             break;
         }
         case type::invalid:

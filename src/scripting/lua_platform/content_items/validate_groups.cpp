@@ -238,11 +238,11 @@ void items_content_transaction::impl::validate_groups_and_ammo(
             if( check_engine_state ) {
                 const auto existing = item_controller->m_template_groups.find(
                                           item_group_id( definition.id ) );
-                const Item_group *const native = existing == item_controller->m_template_groups.end() ?
-                                                 nullptr : dynamic_cast<const Item_group *>( existing->second.get() );
-                const Item_group::Type expected = definition.kind == "collection" ?
-                                                  Item_group::G_COLLECTION : Item_group::G_DISTRIBUTION;
-                if( native == nullptr || native->type != expected ) {
+                const std::optional<bool> is_collection =
+                    existing == item_controller->m_template_groups.end() ?
+                    std::nullopt : existing->second->is_collection_group();
+                const bool expected_collection = definition.kind == "collection";
+                if( !is_collection || *is_collection != expected_collection ) {
                     throw std::runtime_error( "item group extension '" + definition.id +
                                               "' must match the existing group kind" );
                 }

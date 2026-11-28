@@ -236,7 +236,7 @@ float ccb::domains::character::exertion_adjusted_move_multiplier( const Characte
 
 int Character::get_stamina() const
 {
-    if( is_npc() && !has_native_player_control() ) {
+    if( capabilities().is_ai_controlled() ) {
         // No point in doing a bunch of checks on NPCs for now since they can't use stamina.
         return get_stamina_max();
     }
@@ -245,7 +245,7 @@ int Character::get_stamina() const
 
 int Character::get_stamina_max() const
 {
-    if( is_npc() && !has_native_player_control() ) {
+    if( capabilities().is_ai_controlled() ) {
         // No point in doing a bunch of checks on NPCs for now since they can't use stamina.
         return 10000;
     }
@@ -272,7 +272,7 @@ void Character::set_stamina( int new_stamina )
 void Character::mod_stamina( int mod )
 {
     // TODO: Make NPCs smart enough to use stamina
-    if( ( is_npc() && !has_native_player_control() ) || has_trait( trait_DEBUG_STAMINA ) ) {
+    if( capabilities().is_ai_controlled() || has_trait( trait_DEBUG_STAMINA ) ) {
         return;
     }
 
@@ -419,7 +419,7 @@ void ccb::domains::character::update_stamina( Character &char_self,  int turns )
 
 int ccb::domains::character::get_cardiofit( const Character &char_self )
 {
-    if( char_self.is_npc() && !char_self.has_native_player_control() ) {
+    if( char_self.capabilities().is_ai_controlled() ) {
         // No point in doing a bunch of checks on NPCs for now since they can't use cardio.
         return 2 * ccb::domains::character::get_cardio_acc_base( char_self );
     }

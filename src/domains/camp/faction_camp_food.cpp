@@ -259,7 +259,7 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         }
         item food_item = make_fake_food( food );
         // Handle allergies and other stuff
-        bool query_player = !worker.is_npc();
+        bool query_player = worker.capabilities().requires_prompts;
         const ret_val<edible_rating> rating = ccb::domains::character::will_eat( worker,  food_item, query_player );
         switch( rating.value() ) {
             case EDIBLE:
@@ -295,8 +295,8 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
                 worker.add_msg_if_npc( m_bad,
                                        _( "%s thanks you for the meal, but when they see what's in the meal their attitude suddenly changes!" ),
                                        worker.get_name() );
-                if( worker.is_npc() ) {
-                    worker.as_npc()->mutiny();
+                if( npc *guy = worker.as_npc() ) {
+                    guy->mutiny();
                 }
                 // Food specifically does not go back in the larder.
                 break;

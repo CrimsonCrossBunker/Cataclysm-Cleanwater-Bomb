@@ -305,9 +305,9 @@ bool link_up_actor::compatible_extension( const item &cable, const item &selecte
                can_extend.count( selected.typeId().str() );
     }
     const use_function *use = selected.type->get_use( "link_up" );
-    const auto *actor = use ? dynamic_cast<const link_up_actor *>( use->get_actor_ptr() ) : nullptr;
+    const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
     return selected.has_flag( flag_CABLE_SPOOL ) && actor &&
-           actor->can_extend.count( "ELECTRICAL_DEVICES" );
+           actor->can_extend_electrical_devices();
 }
 
 item_location link_up_actor::query_cable_extension( Character &who,

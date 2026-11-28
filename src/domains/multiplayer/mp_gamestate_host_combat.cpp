@@ -361,11 +361,13 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
                                    target && target == mp_session().replication.entity_ids.find_monster(
                                        static_cast<uint32_t>( monster_id ), tracker );
             } else if( !player.empty() ) {
-                identity_matches = target && target->as_character() &&
-                                   partner_identity( target->as_character()->getID() ).str() == player;
+                const Character *target_ch = target != nullptr ? target->as_character() : nullptr;
+                identity_matches = target_ch != nullptr &&
+                                   partner_identity( target_ch->getID() ).str() == player;
             } else if( npc_id >= 0 ) {
-                identity_matches = target && target->as_npc() &&
-                                   target->as_npc()->getID().get_value() == npc_id;
+                const npc *target_npc = target != nullptr ? target->as_npc() : nullptr;
+                identity_matches = target_npc != nullptr &&
+                                   target_npc->getID().get_value() == npc_id;
             } else {
                 identity_matches = intent.action == melee_action::reach;
             }

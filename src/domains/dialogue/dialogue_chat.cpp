@@ -242,12 +242,14 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
     ctx.volume = ccb::domains::character::get_shout_volume( player_character );
 
     ctx.available = g->get_creatures_if( [&]( const Creature & guy ) {
-        if( guy.is_npc() && cata_mp::is_player_proxy( *guy.as_npc() ) ) {
+        if( const npc *npc_guy = guy.as_npc(); npc_guy != nullptr && cata_mp::is_player_proxy( *npc_guy ) ) {
             return false;
         }
-        return ( guy.is_npc() || ( guy.is_monster() &&
-                                   guy.as_monster()->has_flag( mon_flag_CONVERSATION ) &&
-                                   !guy.as_monster()->type->chat_topics.empty() ) ) &&
+        const monster *mon_guy = guy.as_monster();
+        return ( ( guy.capabilities().is_character_archetype() && !guy.capabilities().requires_prompts ) ||
+                 ( mon_guy != nullptr &&
+                   mon_guy->has_flag( mon_flag_CONVERSATION ) &&
+                   !mon_guy->type->chat_topics.empty() ) ) &&
                player_character.posz() == guy.posz() &&
                player_character.sees( here, guy.pos_bub( here ) ) &&
                rl_dist( player_character.pos_abs(), guy.pos_abs() ) <= SEEX * 2;
@@ -307,19 +309,24 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
         }
     }
 
+    auto format_chat_title = []( const Creature *guy ) {
+        if( const npc *guy_npc = guy->as_npc() ) {
+            return guy_npc->name_and_activity();
+        }
+        if( guy->capabilities().is_monster_archetype() ) {
+            return guy->disp_name();
+        }
+        return std::string();
+    };
     if( !ctx.available.empty() ) {
-        const Creature *guy = ctx.available.front();
-        const std::string title = guy->is_npc() ? guy->as_npc()->name_and_activity() :
-                                  guy->is_monster() ? guy->as_monster()->disp_name() : std::string();
+        const std::string title = format_chat_title( ctx.available.front() );
         ctx.chat_entries.push_back( {
             NPC_CHAT_TALK, true, 't',
             ctx.available.size() == 1 ? string_format( _( "Talk to %s" ), title ) : _( "Talk to…" )
         } );
     }
     if( !ctx.available_for_activities.empty() ) {
-        const Creature *guy = ctx.available_for_activities.front();
-        const std::string title = guy->is_npc() ? guy->as_npc()->name_and_activity() :
-                                  guy->is_monster() ? guy->as_monster()->disp_name() : std::string();
+        const std::string title = format_chat_title( ctx.available_for_activities.front() );
         ctx.chat_entries.push_back( {
             NPC_CHAT_ACTIVITIES, true, 'A',
             ctx.available_for_activities.size() == 1 ?

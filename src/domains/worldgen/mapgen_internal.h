@@ -211,6 +211,10 @@ class jmapgen_constrained : public jmapgen_piece
         shared_ptr_fast<const jmapgen_piece> underlying_piece;
         std::vector<mapgen_constraint<Value>> constraints;
 
+        const jmapgen_piece *unwrap_constrained() const override {
+            return underlying_piece ? underlying_piece->unwrap_constrained() : this;
+        }
+
         mapgen_phase phase() const override {
             return underlying_piece->phase();
         }
@@ -365,8 +369,11 @@ class mapgen_value
         using Id_unless_string =
             std::conditional_t<std::is_same_v<Id, std::string>, void_, Id>;
 
+        enum class source_kind { null_src, id_src, param_src, distribution_src, switch_src };
+
         struct value_source {
             virtual ~value_source() = default;
+            virtual source_kind kind() const = 0;
             virtual Id get( const mapgendata & ) const = 0;
             virtual void check( const std::string &/*oter_name*/, const mapgen_parameters &
                               ) const {};
@@ -380,13 +387,15 @@ class mapgen_value
         };
 
         struct null_source : value_source {
+            source_kind kind() const override { return source_kind::null_src; }
+
             Id get( const mapgendata & ) const override {
                 return ccb::internal::mapgen_split::make_null_helper<Id> {}();
             }
 
             void check_consistent_with(
                 const value_source &o, const std::string &context ) const override {
-                if( const null_source *other = dynamic_cast<const null_source *>( &o ) ) {
+                if( o.kind() == source_kind::null_src ) {
                     // OK
                 } else {
                     debugmsg( "inconsistent default types for %s", context );
@@ -400,6 +409,8 @@ class mapgen_value
 
         struct id_source : value_source {
             Id id;
+
+            source_kind kind() const override { return source_kind::id_src; }
 
             explicit id_source( const std::string &s ) :
                 id( s ) {
@@ -422,7 +433,8 @@ class mapgen_value
 
             void check_consistent_with(
                 const value_source &o, const std::string &context ) const override {
-                if( const id_source *other = dynamic_cast<const id_source *>( &o ) ) {
+                if( o.kind() == source_kind::id_src ) {
+                    const id_source *other = static_cast<const id_source *>( &o );
                     if( id != other->id ) {
                         debugmsg( "inconsistent default values for %s (%s vs %s)",
                                   context, cata_variant( id ).get_string(),
@@ -441,6 +453,8 @@ class mapgen_value
         struct param_source : value_source {
             std::string param_name;
             std::optional<StringId> fallback;
+
+            source_kind kind() const override { return source_kind::param_src; }
 
             explicit param_source( const JsonObject &jo )
                 : param_name( jo.get_string( "param" ) ) {
@@ -481,7 +495,8 @@ class mapgen_value
 
             void check_consistent_with(
                 const value_source &o, const std::string &context ) const override {
-                if( const param_source *other = dynamic_cast<const param_source *>( &o ) ) {
+                if( o.kind() == source_kind::param_src ) {
+                    const param_source *other = static_cast<const param_source *>( &o );
                     if( param_name != other->param_name ) {
                         debugmsg( "inconsistent default values for %s (%s vs %s)",
                                   context, param_name, other->param_name );
@@ -514,6 +529,8 @@ class mapgen_value
         struct distribution_source : value_source {
             weighted_int_list<StringId> list;
 
+            source_kind kind() const override { return source_kind::distribution_src; }
+
             explicit distribution_source( const JsonObject &jo ) {
                 list.deserialize( jo.get_member( "distribution" ) );
             }
@@ -533,8 +550,9 @@ class mapgen_value
 
             void check_consistent_with(
                 const value_source &o, const std::string &context ) const override {
-                if( const distribution_source *other =
-                        dynamic_cast<const distribution_source *>( &o ) ) {
+                if( o.kind() == source_kind::distribution_src ) {
+                    const distribution_source *other =
+                        static_cast<const distribution_source *>( &o );
                     if( list != other->list ) {
                         const std::string my_list = list.to_debug_string();
                         const std::string other_list = other->list.to_debug_string();
@@ -558,6 +576,8 @@ class mapgen_value
         struct switch_source : value_source {
             std::unique_ptr<mapgen_value<std::string>> on;
             std::unordered_map<std::string, StringId> cases;
+
+            source_kind kind() const override { return source_kind::switch_src; }
 
             explicit switch_source( const JsonObject &jo )
                 : on( std::make_unique<mapgen_value<std::string>>( jo.get_object( "switch" ) ) ) {
@@ -594,7 +614,8 @@ class mapgen_value
 
             void check_consistent_with(
                 const value_source &o, const std::string &context ) const override {
-                if( const switch_source *other = dynamic_cast<const switch_source *>( &o ) ) {
+                if( o.kind() == source_kind::switch_src ) {
+                    const switch_source *other = static_cast<const switch_source *>( &o );
                     on->check_consistent_with( *other->on, context );
                     if( cases != other->cases ) {
                         auto dump_set = []( const std::unordered_map<std::string, StringId> &s ) {

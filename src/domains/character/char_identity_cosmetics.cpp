@@ -324,7 +324,7 @@ std::string ccb::domains::character::disp_profession( const Character &char_self
     if( !char_self.identity().custom_profession.empty() ) {
         return char_self.identity().custom_profession;
     }
-    if( char_self.is_npc() && char_self.as_npc()->myclass != npc_class_id::NULL_ID() ) {
+    if( const npc *guy = char_self.as_npc(); guy != nullptr && guy->myclass != npc_class_id::NULL_ID() ) {
         if( char_self.identity().play_name_suffix ) {
             return char_self.identity().play_name_suffix.value();
         }

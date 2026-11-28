@@ -374,8 +374,11 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
     if( process_item && new_item.has_flag( flag_ACT_IN_FIRE ) && get_field( p, fd_fire ) != nullptr ) {
         if( new_item.has_flag( flag_BOMB ) && new_item.is_transformable() ) {
             //Convert a bomb item into its transformable version, e.g. incendiary grenade -> active incendiary grenade
-            new_item.convert( dynamic_cast<const iuse_transform *>
-                              ( new_item.type->get_use( "transform" )->get_actor_ptr() )->transform.target );
+            const use_function *use = new_item.type->get_use( "transform" );
+            if( const std::optional<itype_id> target =
+                    ( use && use->get_actor_ptr() ) ? use->get_actor_ptr()->transformation_target() : std::nullopt ) {
+                new_item.convert( *target );
+            }
         }
         new_item.active = true;
     }

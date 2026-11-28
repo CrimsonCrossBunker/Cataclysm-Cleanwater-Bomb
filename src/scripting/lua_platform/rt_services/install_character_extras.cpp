@@ -27,6 +27,34 @@
 namespace cata::lua_platform::rt_services_detail
 {
 
+namespace
+{
+template<typename RuntimeGenFn, typename WorldGenFn>
+Character *resolve_character_target(
+    sol::state_view lua_state,
+    const cata::lua_platform::game_handle &handle,
+    const RuntimeGenFn &runtime_generation,
+    const WorldGenFn &world_generation,
+    const char *method_name,
+    sol::table &error_out )
+{
+    const cata::lua_platform::native_handle_result<Creature> resolved =
+        handle.resolve_creature( runtime_generation(), world_generation() );
+    if( !resolved ) {
+        error_out = cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
+        return nullptr;
+    }
+    Character *character = resolved.value->as_character();
+    if( character == nullptr ) {
+        error_out = cata::lua_platform::make_game_error_result( lua_state, {
+            "wrong_target", std::string( method_name ) + " requires a character handle"
+        } );
+        return nullptr;
+    }
+    return character;
+}
+} // namespace
+
 void install_services_character_extras( sol::state &lua, sol::table &services,
                                         const service_install_context &ctx )
 {
@@ -39,16 +67,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
     sol::this_state state, const cata::lua_platform::game_handle & handle ) {
         require_read();
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.bionics.summary", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.bionics.summary requires a character handle"
-            } );
+            return target_error;
         }
         const auto energy_value = []( const units::energy & value ) {
             return cata::lua_platform::script_unit_value::from_canonical_integer(
@@ -71,16 +95,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.bionics.grant requires a valid GameId<bionic>" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.bionics.grant", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.bionics.grant requires a character handle"
-            } );
+            return target_error;
         }
         const int before = character->num_bionics();
         const bionic_uid uid = character->add_bionic( bionic_id( id.value() ) );
@@ -100,16 +120,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.bionics.remove_type requires a valid GameId<bionic>" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.bionics.remove_type", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.bionics.remove_type requires a character handle"
-            } );
+            return target_error;
         }
         bool changed = false;
         if( const std::optional<bionic *> installed =
@@ -175,16 +191,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.wounds.snapshot requires a valid GameId<body_part>" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.wounds.snapshot", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.wounds.snapshot requires a character handle"
-            } );
+            return target_error;
         }
         const bodypart_id native_part_id = bodypart_str_id( body_part_id.value() ).id();
         if( !character->has_part( native_part_id, body_part_filter::strict ) ) {
@@ -212,16 +224,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.wounds.add requires a valid GameId<wound>" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.wounds.add", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.wounds.add requires a character handle"
-            } );
+            return target_error;
         }
         const bodypart_id native_part_id = bodypart_str_id( body_part_id.value() ).id();
         if( !character->has_part( native_part_id, body_part_filter::strict ) ) {
@@ -265,16 +273,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.wounds.remove requires a valid GameId<wound>" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.wounds.remove", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.wounds.remove requires a character handle"
-            } );
+            return target_error;
         }
         const bodypart_id native_part_id = bodypart_str_id( body_part_id.value() ).id();
         if( !character->has_part( native_part_id, body_part_filter::strict ) ) {
@@ -324,16 +328,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.wounds.add_unbounded requires a registered wound id" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.wounds.add_unbounded", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.wounds.add_unbounded requires a character handle"
-            } );
+            return target_error;
         }
         const bodypart_id native_part_id = native_body_part_id.id();
         bodypart *part = character->get_part( native_part_id );
@@ -378,16 +378,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.wounds.remove_all_direct requires a registered wound id" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.wounds.remove_all_direct", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.wounds.remove_all_direct requires a character handle"
-            } );
+            return target_error;
         }
         const bodypart_id native_part_id = native_body_part_id.id();
         bodypart *part = character->get_part( native_part_id );
@@ -466,16 +462,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
             }
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.morale.add", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.morale.add requires a character handle"
-            } );
+            return target_error;
         }
         const morale_type native_id( id.value() );
         const int before = character->has_morale( native_id );
@@ -498,16 +490,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.morale.remove requires a valid GameId<morale>" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.morale.remove", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.morale.remove requires a character handle"
-            } );
+            return target_error;
         }
         const morale_type native_id( id.value() );
         const int before = character->has_morale( native_id );
@@ -531,16 +519,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.martial_arts.learn requires GameId<martial_art>" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.martial_arts.learn", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.martial_arts.learn requires a character handle"
-            } );
+            return target_error;
         }
         const matype_id native_id( id.value() );
         const bool before = character->has_martialart( native_id );
@@ -561,16 +545,12 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                 "services.martial_arts.forget requires GameId<martial_art>" );
         }
         sol::state_view lua_state( state );
-        const cata::lua_platform::native_handle_result<Creature> resolved =
-            handle.resolve_creature( runtime_generation(), world_generation() );
-        if( !resolved ) {
-            return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
-        }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        sol::table target_error;
+        Character *character = resolve_character_target(
+            lua_state, handle, runtime_generation, world_generation,
+            "services.martial_arts.forget", target_error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result( lua_state, {
-                "wrong_target", "services.martial_arts.forget requires a character handle"
-            } );
+            return target_error;
         }
         const matype_id native_id( id.value() );
         const bool before = character->has_martialart( native_id );

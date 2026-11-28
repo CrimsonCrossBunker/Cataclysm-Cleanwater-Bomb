@@ -336,6 +336,16 @@ void mission::clear_all()
     world_missions.clear();
 }
 
+static monster *find_mission_monster( const int uid )
+{
+    for( Creature &critter : g->all_creatures() ) {
+        if( monster *const mon = critter.as_monster(); mon && mon->mission_ids.count( uid ) ) {
+            return mon;
+        }
+    }
+    return nullptr;
+}
+
 void mission::on_creature_death( Creature &poor_dead_dude )
 {
     if( cata_mp::is_client_mode() || poor_dead_dude.is_hallucination() ) {
@@ -402,7 +412,7 @@ void mission::on_creature_death( Creature &poor_dead_dude )
         return;
     }
     const character_id dead_id = dead_character->getID();
-    const bool was_npc = dead_character->as_npc() != nullptr;
+    const bool was_npc = dead_character->capabilities().is_ai_controlled();
     const auto affected = snapshot_missions();
     // NPC-backed remote players own quests too. Release the actual dead
     // character's active tasks, never the local avatar's or another player's.
@@ -758,19 +768,12 @@ void mission::wrap_up( Character &player_character )
             ccb::domains::character::remove_mission_items( player_character,  uid );
             break;
         case MGOAL_FIND_MONSTER: {
-            Creature *found_creature = g->get_creature_if( [&]( const Creature & critter ) {
-                const monster *const mon_ptr = dynamic_cast<const monster *>( &critter );
-                return mon_ptr && mon_ptr->mission_ids.count( uid );
-            } );
-            if( found_creature != nullptr ) {
-                monster *found_monster = found_creature->as_monster();
-                if( found_monster != nullptr ) {
-                    found_monster->mission_ids.erase( uid );
-                    found_monster->remove_effect( effect_pet );
-                    found_monster->remove_effect( effect_run );
-                    found_monster->friendly = 0;
-                    found_monster->morale = 100;
-                }
+            if( monster *found_monster = find_mission_monster( uid ) ) {
+                found_monster->mission_ids.erase( uid );
+                found_monster->remove_effect( effect_pet );
+                found_monster->remove_effect( effect_run );
+                found_monster->friendly = 0;
+                found_monster->morale = 100;
             }
         }
         break;
@@ -907,10 +910,7 @@ bool mission::is_complete( const character_id &_npc_id,
             if( npc_id.is_valid() && npc_id != _npc_id ) {
                 return false;
             }
-            return g->get_creature_if( [&]( const Creature & critter ) {
-                const monster *const mon_ptr = dynamic_cast<const monster *>( &critter );
-                return mon_ptr && mon_ptr->mission_ids.count( uid );
-            } );
+            return find_mission_monster( uid ) != nullptr;
 
         case MGOAL_RECRUIT_NPC: {
             npc *p = g->find_npc( target_npc_id );

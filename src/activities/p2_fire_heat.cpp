@@ -239,8 +239,9 @@ bool fire_start_activity_actor::validate( Character &who )
     }
     const item *tool = fire_starter->get_usable_item( "firestarter" );
     const use_function *use = tool ? tool->get_use( "firestarter" ) : nullptr;
-    const auto *fire = use ? dynamic_cast<const firestarter_actor *>( use->get_actor_ptr() ) : nullptr;
-    if( !fire || !fire->can_use( who, *tool, &here, here.get_bub( fire_placement ) ).success() ||
+    const iuse_actor *fire = use ? use->get_actor_ptr() : nullptr;
+    if( !fire || !fire->is_firestarter() ||
+        !fire->can_use( who, *tool, &here, here.get_bub( fire_placement ) ).success() ||
         here.get_field( here.get_bub( fire_placement ), fd_fire ) ) {
         return false;
     }
@@ -350,8 +351,7 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     tool = fire_starter->get_usable_item( "firestarter" );
-    const auto *fire = dynamic_cast<const firestarter_actor *>
-                       ( tool->get_use( "firestarter" )->get_actor_ptr() );
+    const iuse_actor *fire = tool->get_use( "firestarter" )->get_actor_ptr();
     const float light = fire->light_mod( &here, who.pos_bub( here ) );
     who.mod_moves( -who.get_moves() );
     act.moves_left -= light * 100;

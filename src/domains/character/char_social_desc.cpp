@@ -406,11 +406,13 @@ std::vector < Creature * > ccb::domains::character::get_targetable_creatures( co
         {
             in_range = false;
         }
-        bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
 #ifdef MP_ENABLED
+        const npc *critter_npc = critter.as_npc();
+        bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
                             char_self.attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
-                            !( critter.as_npc() && cata_mp::is_partner_npc( critter.as_npc()->getID() ) );
+                            !( critter_npc != nullptr && cata_mp::is_partner_npc( critter_npc->getID() ) );
 #else
+        bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
                             attitude_to( critter ) != Creature::Attitude::FRIENDLY;
 #endif
         return valid_target && in_range && can_see;

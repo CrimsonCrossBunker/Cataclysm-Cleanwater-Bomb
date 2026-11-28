@@ -157,10 +157,10 @@ bool dialogue_session::participants_live() const noexcept
                 if( participant.kind == "avatar" && !creature->capabilities().requires_prompts ) {
                     return false;
                 }
-                if( participant.kind == "npc" && !creature->is_npc() ) {
+                if( participant.kind == "npc" && creature->as_npc() == nullptr ) {
                     return false;
                 }
-                if( participant.kind == "monster" && !creature->is_monster() ) {
+                if( participant.kind == "monster" && !creature->capabilities().is_monster_archetype() ) {
                     return false;
                 }
                 if( participant.stable_id ) {

@@ -15,6 +15,7 @@
 
 #include "debug.h"
 #include "item_location.h"
+#include "lua_platform_creatures.h"
 #include "lua_platform_dialogue.h"
 #include "lua_platform_runtime.h"
 #include "talker.h"
@@ -123,9 +124,7 @@ native_callback_talker snapshot_native_callback_talker( const const_talker &valu
     result.pos = value.pos_abs();
     if( const Creature *creature = value.get_const_creature() ) {
         result.entity = native_callback_entity( creature );
-        result.kind = creature->capabilities().requires_prompts ? "avatar" :
-                      creature->is_npc() ? "npc" :
-                      creature->is_monster() ? "monster" : "creature";
+        result.kind = detail::creature_kind( *creature );
         if( const Character *character = creature->as_character() ) {
             result.stable_id = character->getID().get_value();
         }
@@ -276,7 +275,7 @@ bool dispatch_avatar_fatal( Character &character, const Creature *killer )
 bool dispatch_npc_fatal( Character &character, const Creature *killer )
 {
     const npc *npc_value = character.as_npc();
-    if( !character.is_npc() || npc_value == nullptr ) {
+    if( npc_value == nullptr ) {
         return false;
     }
     // npc::die() calls this at the synchronous fatal boundary before its
@@ -333,7 +332,7 @@ void dispatch_native_npc_spawn(
     // A spawn producer must prove the concrete NPC subtype and identity
     // before a safe-reference payload is published.  An invalid or already
     // dead Character is not a recoverable NPC event.
-    if( !npc.is_npc() || !npc.getID().is_valid() || npc.is_dead_state() ) {
+    if( npc.as_npc() == nullptr || !npc.getID().is_valid() || npc.is_dead_state() ) {
         return;
     }
     const bool has_creature_spawn = has_native_hook( "on_creature_spawn" );

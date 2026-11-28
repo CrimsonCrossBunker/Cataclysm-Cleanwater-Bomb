@@ -65,6 +65,54 @@ class heal_actor : public iuse_actor
 
         explicit heal_actor( const std::string &type = "heal" ) : iuse_actor( type ) {}
 
+        bool is_healing_actor() const override {
+            return true;
+        }
+        float healing_limb_power() const override {
+            return limb_power;
+        }
+        float healing_head_power() const override {
+            return head_power;
+        }
+        float healing_torso_power() const override {
+            return torso_power;
+        }
+        float healing_bandages_power() const override {
+            return bandages_power;
+        }
+        float healing_disinfectant_power() const override {
+            return disinfectant_power;
+        }
+        int healing_bleed_level() const override {
+            return bleed;
+        }
+        float healing_bite_chance() const override {
+            return bite;
+        }
+        float healing_infect_chance() const override {
+            return infect;
+        }
+        int healing_move_cost() const override {
+            return move_cost;
+        }
+        int healing_stopbleed_level( const Character &healer ) const override {
+            return get_stopbleed_level( healer );
+        }
+        int healing_action_cost( const Character &healer ) const override {
+            return healing_cost( healer );
+        }
+        bool can_treat_bodypart( const Character &patient, const bodypart_id &part ) const override {
+            return can_treat_part( patient, part );
+        }
+        int finish_healing( Character &healer, Character &patient, item &it,
+                            bodypart_id healed ) const override {
+            return finish_using( healer, patient, it, healed );
+        }
+        bodypart_id choose_healing_part( Character &healer, Character &patient,
+                                         item &it, bool force ) const override {
+            return use_healing_item( healer, patient, it, force );
+        }
+
         ~heal_actor() override = default;
         void load( const JsonObject &obj, const std::string & ) override;
         using iuse_actor::use;
@@ -172,6 +220,9 @@ class molle_attach_actor : public iuse_actor
 {
     public:
         explicit molle_attach_actor( const std::string &type = "attach_molle" ) : iuse_actor( type ) {}
+        std::optional<int> molle_pocket_capacity() const override {
+            return size;
+        }
 
         int size;
         int moves;
@@ -292,6 +343,16 @@ class link_up_actor : public iuse_actor
 
         link_up_actor() : iuse_actor( "link_up" ) {}
 
+        bool can_extend_electrical_devices() const override {
+            return can_extend.count( "ELECTRICAL_DEVICES" ) > 0;
+        }
+        bool supports_vehicle_port_link() const override;
+        bool query_cable_link_choices( Character &who, map &here,
+                                       const item_location &cable,
+                                       cable_link_selection &selection_out ) const override;
+        bool valid_cable_link_choice( Character &who, map &here, const item &cable,
+                                      const cable_link_selection &selection ) const override;
+
         ~link_up_actor() override = default;
         void load( const JsonObject &jo, const std::string & ) override;
         std::unique_ptr<iuse_actor> clone() const override;
@@ -321,7 +382,17 @@ class deploy_tent_actor : public iuse_actor
         std::optional<int> use( Character *, item &, map *here, const tripoint_bub_ms & ) const override;
         std::unique_ptr<iuse_actor> clone() const override;
 
-        bool check_intact( const tripoint_bub_ms &center ) const;
+        bool check_intact( const tripoint_bub_ms &center ) const override;
+        bool matches_deployed_floor( const furn_str_id &id ) const override {
+            return ( floor_center && *floor_center == id ) ||
+                   ( !floor_center && floor == id );
+        }
+        int collapsed_tent_radius() const override {
+            return radius;
+        }
+        std::optional<itype_id> tent_broken_item_type() const override {
+            return broken_type;
+        }
 };
 
 /**

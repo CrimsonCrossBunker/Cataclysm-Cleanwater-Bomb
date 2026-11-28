@@ -253,27 +253,26 @@ void game::try_activate_zone_sort_viewport()
         return;
     }
 
-    const zone_sort_activity_actor *actor = nullptr;
-
-    if( u.mind().activity && u.mind().activity.id() == ACT_MOVE_LOOT ) {
-        actor = dynamic_cast<const zone_sort_activity_actor *>( u.mind().activity.actor.get() );
+    std::unordered_set<tripoint_abs_ms> all_tiles;
+    bool has_active_viewport = false;
+    const activity_actor *sort_actor = nullptr;
+    if( u.mind().activity && u.mind().activity.id() == ACT_MOVE_LOOT && u.mind().activity.actor ) {
+        if( u.mind().activity.actor->collect_zone_sort_viewport_tiles(
+                all_tiles, has_active_viewport ) ) {
+            sort_actor = u.mind().activity.actor.get();
+        }
     }
-    if( !actor ) {
+    if( !sort_actor ) {
         const player_activity &dest = ccb::domains::character::peek_destination_activity( u );
-        if( !dest.is_null() && dest.id() == ACT_MOVE_LOOT ) {
-            actor = dynamic_cast<const zone_sort_activity_actor *>( dest.actor.get() );
+        if( !dest.is_null() && dest.id() == ACT_MOVE_LOOT && dest.actor ) {
+            if( dest.actor->collect_zone_sort_viewport_tiles(
+                    all_tiles, has_active_viewport ) ) {
+                sort_actor = dest.actor.get();
+            }
         }
     }
 
-    if( !actor || !actor->viewport_was_active ) {
-        return;
-    }
-
-    std::unordered_set<tripoint_abs_ms> all_tiles = actor->get_coord_set();
-    for( const tripoint_abs_ms &d : actor->get_dropoff_coords() ) {
-        all_tiles.insert( d );
-    }
-    if( all_tiles.empty() ) {
+    if( !sort_actor || !has_active_viewport || all_tiles.empty() ) {
         return;
     }
 
@@ -281,7 +280,7 @@ void game::try_activate_zone_sort_viewport()
     int target = zone_sorting::calc_target_zoom(
                      bbox.width(), bbox.height(),
                      TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
-                     get_zoom(), actor->viewport_saved_zoom );
+                     get_zoom(), sort_actor->zone_sort_viewport_restore_zoom( true ).value_or( get_zoom() ) );
 
     u.zone_sort_viewport.active = true;
     u.zone_sort_viewport.center = bbox.centroid;
@@ -373,10 +372,9 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
             return stairs;
         }
         if( Creature *blocking_creature = creatures.creature_at( stairs.value() ) ) {
-            npc *guy = dynamic_cast<npc *>( blocking_creature );
-            monster *mon = dynamic_cast<monster *>( blocking_creature );
-            const Character *other = blocking_creature->as_character();
-            if( other && other != &who && other->capabilities().controllable_by_player ) {
+            npc *guy = blocking_creature->as_npc();
+            monster *mon = blocking_creature->as_monster();
+            if( blocking_creature != &who && blocking_creature->capabilities().controllable_by_player ) {
                 who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
                 return std::nullopt;
             }

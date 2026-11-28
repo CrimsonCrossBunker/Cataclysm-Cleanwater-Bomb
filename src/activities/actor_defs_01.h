@@ -42,6 +42,7 @@ class zone_activity_actor : public activity_actor
         explicit zone_activity_actor( int moves ) : moves( moves ) {}
         explicit zone_activity_actor( zone_scope scope ) : scope( scope ) {}
         zone_query_context query_for( const Character &who ) const;
+        std::optional<zone_query_context> zone_query_for( const Character &who ) const override;
         void ensure_zone_origin( const Character &who );
 
         void start( player_activity &act, Character &who ) override;
@@ -126,6 +127,10 @@ class multi_zone_activity_actor : public activity_actor
             std::make_shared<work_progress>(); // NOLINT(cata-serialize)
     public:
         zone_query_context query_for( const Character &who ) const;
+        std::optional<zone_query_context> zone_query_for( const Character &who ) const override;
+        bool is_multi_zone_activity() const override {
+            return true;
+        }
         void read_context( const JsonObject &data );
         void write_context( JsonOut &out ) const;
         explicit multi_zone_activity_actor( bool check_only = false ) : check_only( check_only ) {}
@@ -173,6 +178,9 @@ class multi_mine_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_MINE( "ACT_MULTIPLE_MINE" );
             return ACT_MULTIPLE_MINE;
@@ -195,6 +203,9 @@ class multi_mop_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_MOP( "ACT_MULTIPLE_MOP" );
             return ACT_MULTIPLE_MOP;
@@ -217,6 +228,9 @@ class multi_chop_planks_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_CHOP_PLANKS( "ACT_MULTIPLE_CHOP_PLANKS" );
             return ACT_MULTIPLE_CHOP_PLANKS;
@@ -238,6 +252,9 @@ class multi_chop_trees_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_CHOP_TREES( "ACT_MULTIPLE_CHOP_TREES" );
             return ACT_MULTIPLE_CHOP_TREES;
@@ -260,6 +277,9 @@ class multi_vehicle_deconstruct_activity_actor : public multi_zone_activity_acto
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_VEHICLE_DECONSTRUCTION( "ACT_VEHICLE_DECONSTRUCTION" );
             return ACT_VEHICLE_DECONSTRUCTION;
@@ -281,6 +301,9 @@ class multi_vehicle_repair_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_VEHICLE_REPAIR( "ACT_VEHICLE_REPAIR" );
             return ACT_VEHICLE_REPAIR;
@@ -302,6 +325,9 @@ class multi_fish_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_FISH( "ACT_MULTIPLE_FISH" );
             return ACT_MULTIPLE_FISH;
@@ -324,6 +350,9 @@ class multi_farm_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_FARM( "ACT_MULTIPLE_FARM" );
             return ACT_MULTIPLE_FARM;
@@ -348,6 +377,9 @@ class multi_read_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_READ( "ACT_MULTIPLE_READ" );
             return ACT_MULTIPLE_READ;
@@ -367,6 +399,9 @@ class multi_study_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_STUDY( "ACT_MULTIPLE_STUDY" );
             return ACT_MULTIPLE_STUDY;
@@ -386,6 +421,9 @@ class multi_craft_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_CRAFT( "ACT_MULTIPLE_CRAFT" );
             return ACT_MULTIPLE_CRAFT;
@@ -408,6 +446,9 @@ class multi_disassemble_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_DIS( "ACT_MULTIPLE_DIS" );
             return ACT_MULTIPLE_DIS;
@@ -429,6 +470,9 @@ class multi_build_construction_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
             return ACT_MULTIPLE_CONSTRUCTION;
@@ -451,6 +495,9 @@ class multi_butchery_activity_actor : public multi_zone_activity_actor
 {
     public:
         using multi_zone_activity_actor::multi_zone_activity_actor;
+        bool allows_queued_construction() const override {
+            return true;
+        }
         const activity_id &get_type() const override {
             static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
             return ACT_MULTIPLE_BUTCHER;

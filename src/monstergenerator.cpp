@@ -93,6 +93,27 @@ class deferred_monster_attack final : public mattack_actor
 
         void load_internal( const JsonObject &, const std::string & ) override {}
 
+        bool resolve_deferred_attack(
+            const std::function<const mtype_special_attack *( const mattack_id & )> &find_prototype,
+            const std::function<mtype_special_attack( const JsonObject &, const std::string & )> &create_fn,
+            mtype_special_attack &out ) const override {
+            const mtype_special_attack *prototype = find_prototype( id );
+            if( prototype == nullptr ) {
+                const std::string message = "Unknown monster attack '" + id + "'";
+                std::visit( [&message]( const auto & ref ) {
+                    ref.throw_error( message );
+                }, reference );
+            }
+            if( const auto *object = std::get_if<JsonObject>( &reference ) ) {
+                out = create_fn( JsonObject( *object ), source );
+            } else {
+                auto actor = ( *prototype )->clone();
+                actor->cooldown.deserialize( std::get<JsonArray>( reference )[1] );
+                out = mtype_special_attack( std::move( actor ) );
+            }
+            return true;
+        }
+
         const definition reference;
         const std::string source;
 
@@ -475,25 +496,16 @@ void MonsterGenerator::finalize_mtypes()
     for( const mtype &elem : mon_templates->get_all() ) {
         mtype &mon = const_cast<mtype &>( elem );
 
-        for( auto &[id, attack] : mon.special_attacks ) {
-            const auto *deferred = dynamic_cast<const deferred_monster_attack *>( attack.get() );
-            if( deferred == nullptr ) {
-                continue;
-            }
-            const auto prototype = attack_map.find( id );
-            if( prototype == attack_map.end() ) {
-                const std::string message = "Unknown monster attack '" + id + "'";
-                std::visit( [&message]( const auto & reference ) {
-                    reference.throw_error( message );
-                }, deferred->reference );
-            }
-            if( const auto *object = std::get_if<JsonObject>( &deferred->reference ) ) {
-                attack = create_actor( JsonObject( *object ), deferred->source );
-            } else {
-                auto actor = prototype->second->clone();
-                actor->cooldown.deserialize( std::get<JsonArray>( deferred->reference )[1] );
-                attack = mtype_special_attack( std::move( actor ) );
-            }
+        for( auto &entry : mon.special_attacks ) {
+            entry.second->resolve_deferred_attack(
+            [&]( const mattack_id &lookup_id ) -> const mtype_special_attack * {
+                const auto prototype = attack_map.find( lookup_id );
+                return prototype == attack_map.end() ? nullptr : &prototype->second;
+            },
+            [&]( const JsonObject &obj, const std::string &src_name ) {
+                return create_actor( obj, src_name );
+            },
+            entry.second );
         }
 
         if( !mon.default_faction.is_valid() ) {
@@ -1325,7 +1337,7 @@ void mtype::load( const JsonObject &jo, const std::string_view src )
     optional( jo, was_loaded, "special_attacks", special_attacks, special_attacks_reader{special_attacks_names, src, id} );
     // to be extra safe
     for( const std::pair<const std::string, mtype_special_attack> &atk : special_attacks ) {
-        if( dynamic_cast<const invalid_mattack_actor *>( atk.second.get() ) != nullptr ) {
+        if( !atk.second->is_valid_attack() ) {
             jo.throw_error( string_format( "Invalid special attack format for %s", atk.first ) );
         }
     }
@@ -1858,16 +1870,7 @@ void MonsterGenerator::check_monster_definitions() const
         }
 
         for( const std::pair<const std::string, mtype_special_attack> &spatk : mon.special_attacks ) {
-            const melee_actor *atk = dynamic_cast<const melee_actor *>( &*spatk.second );
-            if( !atk ) {
-                continue;
-            }
-            for( const damage_unit &dt : atk->damage_max_instance.damage_units ) {
-                if( !dt.type.is_valid() ) {
-                    debugmsg( "Invalid monster attack damage type \"%s\" for monster %s", dt.type.c_str(),
-                              mon.id.c_str() );
-                }
-            }
+            spatk.second->validate_damage_types( mon.id );
         }
 
         mon.weakpoints.check();

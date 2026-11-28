@@ -454,7 +454,7 @@ static consumption_result try_consume( npc &p, Character &giver, item &it,
             reason = p.chat_snippets().snip_consume_cant_consume.translated();
             return REFUSED;
         } else {
-            if( to_eat.rotten() && !p.as_character()->has_trait( trait_SAPROVORE ) ) {
+            if( to_eat.rotten() && !p.has_trait( trait_SAPROVORE ) ) {
                 //TODO: once npc needs are operational again check npc hunger state and allow eating if desperate
                 reason = p.chat_snippets().snip_consume_rotten.translated();
                 return REFUSED;

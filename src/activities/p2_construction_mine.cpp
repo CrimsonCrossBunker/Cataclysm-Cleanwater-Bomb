@@ -195,7 +195,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     partial_con *pc = here.partial_con_at( construction_bub );
     // Maybe the player and the NPC are working on the same construction at the same time
     if( !pc ) {
-        if( you.is_npc() ) {
+        if( !you.capabilities().requires_prompts ) {
             // if player completes the work while NPC still in activity loop
             you.mind().activity = player_activity();
             you.set_moves( 0 );
@@ -216,7 +216,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     if( !you.has_trait( trait_DEBUG_HS ) && !you.meets_skill_requirements( built ) ) {
         add_msg( m_info, _( "%s can't work on this construction anymore." ), you.disp_name() );
         you.cancel_activity();
-        if( you.is_npc() ) {
+        if( !you.capabilities().requires_prompts ) {
             you.mind().activity = player_activity();
             you.set_moves( 0 );
         }

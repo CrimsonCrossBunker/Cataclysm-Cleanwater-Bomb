@@ -69,20 +69,23 @@ healing_options npc::has_healing_options( healing_options try_to_fix )
             return VisitResponse::NEXT;
         }
 
-        const heal_actor &actor = dynamic_cast<const heal_actor &>( *use->get_actor_ptr() );
-        if( try_to_fix.bandage && !fix_p->bandage && actor.bandages_power > 0.0f ) {
+        const iuse_actor *actor = use->get_actor_ptr();
+        if( actor == nullptr ) {
+            return VisitResponse::NEXT;
+        }
+        if( try_to_fix.bandage && !fix_p->bandage && actor->healing_bandages_power() > 0.0f ) {
             fix_p->bandage = true;
         }
-        if( try_to_fix.disinfect && !fix_p->disinfect && actor.disinfectant_power > 0.0f ) {
+        if( try_to_fix.disinfect && !fix_p->disinfect && actor->healing_disinfectant_power() > 0.0f ) {
             fix_p->disinfect = true;
         }
-        if( try_to_fix.bleed && !fix_p->bleed && actor.bleed > 0 ) {
+        if( try_to_fix.bleed && !fix_p->bleed && actor->healing_bleed_level() > 0 ) {
             fix_p->bleed = true;
         }
-        if( try_to_fix.bite && !fix_p->bite && actor.bite > 0 ) {
+        if( try_to_fix.bite && !fix_p->bite && actor->healing_bite_chance() > 0 ) {
             fix_p->bite = true;
         }
-        if( try_to_fix.infect && !fix_p->infect && actor.infect > 0 ) {
+        if( try_to_fix.infect && !fix_p->infect && actor->healing_infect_chance() > 0 ) {
             fix_p->infect = true;
         }
         // if we've found items for everything we're looking for, we're done
@@ -108,12 +111,13 @@ item &npc::get_healing_item( healing_options try_to_fix, bool first_best )
             return VisitResponse::NEXT;
         }
 
-        const heal_actor &actor = dynamic_cast<const heal_actor &>( *use->get_actor_ptr() );
-        if( ( try_to_fix.bandage && actor.bandages_power > 0.0f ) ||
-            ( try_to_fix.disinfect && actor.disinfectant_power > 0.0f ) ||
-            ( try_to_fix.bleed && actor.bleed > 0 ) ||
-            ( try_to_fix.bite && actor.bite > 0 ) ||
-            ( try_to_fix.infect && actor.infect > 0 ) ) {
+        const iuse_actor *actor = use->get_actor_ptr();
+        if( actor != nullptr &&
+            ( ( try_to_fix.bandage && actor->healing_bandages_power() > 0.0f ) ||
+              ( try_to_fix.disinfect && actor->healing_disinfectant_power() > 0.0f ) ||
+              ( try_to_fix.bleed && actor->healing_bleed_level() > 0 ) ||
+              ( try_to_fix.bite && actor->healing_bite_chance() > 0 ) ||
+              ( try_to_fix.infect && actor->healing_infect_chance() > 0 ) ) ) {
             best = node;
             if( first_best ) {
                 return VisitResponse::ABORT;
@@ -317,8 +321,8 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
         }
     }
 
-    if( other.is_npc() || other.capabilities().requires_prompts ) {
-        const Character &guy = dynamic_cast<const Character &>( other );
+    if( const Character *guy_ptr = other.as_character() ) {
+        const Character &guy = *guy_ptr;
         // check faction relationships first
         if( has_faction_relationship( guy, npc_factions::relationship::kill_on_sight ) ) {
             return Attitude::HOSTILE;
@@ -333,7 +337,7 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
         return player_character.attitude_to( other );
     }
 
-    if( other.is_npc() ) {
+    if( other.capabilities().is_character_archetype() && !other.capabilities().requires_prompts ) {
         // Hostile NPCs are also hostile towards player's allies
         if( is_enemy() && other.attitude_to( player_character ) == Attitude::FRIENDLY ) {
             return Attitude::HOSTILE;

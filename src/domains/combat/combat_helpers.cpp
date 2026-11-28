@@ -236,7 +236,7 @@ std::string melee_message( const ma_technique &tec, Character &p,
 
     if( tec.id != tec_none ) {
         std::string message;
-        if( p.is_npc() ) {
+        if( !p.capabilities().requires_prompts ) {
             message = tec.npc_message.translated();
         } else {
             message = tec.avatar_message.translated();
@@ -246,7 +246,7 @@ std::string melee_message( const ma_technique &tec, Character &p,
         }
     }
 
-    const bool npc = p.is_npc();
+    const bool npc = !p.capabilities().requires_prompts;
 
     // Cutting has more messages and so needs different handling
     const bool cutting = dominant_type.first == damage_cut;
@@ -296,7 +296,7 @@ void player_hit_message( Character *attacker, const std::string &message,
 
     Character &player_character = get_player_character();
     if( dam <= 0 ) {
-        if( attacker->is_npc() ) {
+        if( !attacker->capabilities().requires_prompts ) {
             //~ NPC hits something but does no damage
             msg = string_format( _( "%s but does no damage." ), message );
         } else {
@@ -306,7 +306,7 @@ void player_hit_message( Character *attacker, const std::string &message,
         msgtype = m_neutral;
     } else if( crit ) {
         //Player won't see exact numbers of damage dealt by NPC unless player has DEBUG_NIGHTVISION trait
-        if( attacker->is_npc() && !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
+        if( !attacker->capabilities().requires_prompts && !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
             //~ NPC hits something (critical)
             msg = string_format( _( "%s.  Critical!" ), message );
         } else if( technique && !wp_hit.empty() ) {
@@ -320,7 +320,7 @@ void player_hit_message( Character *attacker, const std::string &message,
         sSCTmod = _( "Critical!" );
         gmtSCTcolor = m_critical;
     } else {
-        if( attacker->is_npc() && !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
+        if( !attacker->capabilities().requires_prompts && !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
             //~ NPC hits something
             msg = string_format( _( "%s." ), message );
         } else if( technique && !wp_hit.empty() ) {

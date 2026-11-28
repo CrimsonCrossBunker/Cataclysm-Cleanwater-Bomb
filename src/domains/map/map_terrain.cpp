@@ -246,9 +246,9 @@ void map::examine( Character &you, const tripoint_bub_ms &pos ) const
 {
     const furn_t furn_here = furn( pos ).obj();
     if( furn_here.can_examine( pos ) ) {
-        furn_here.examine( dynamic_cast<Character &>( you ), pos );
+        furn_here.examine( you, pos );
     } else {
-        ter( pos ).obj().examine( dynamic_cast<Character &>( you ), pos );
+        ter( pos ).obj().examine( you, pos );
     }
 }
 

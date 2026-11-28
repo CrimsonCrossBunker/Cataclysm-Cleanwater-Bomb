@@ -148,11 +148,14 @@ void items_content_transaction::impl::apply_item_groups()
         const Item_group::Type kind = source.kind == "collection" ?
                                       Item_group::G_COLLECTION : Item_group::G_DISTRIBUTION;
         std::unique_ptr<Item_group> replacement;
-        Item_group *native = nullptr;
+        Item_spawn_data *native = nullptr;
         if( entry.operation == definition_operation::extend ) {
             native = previous == item_controller->m_template_groups.end() ?
-                     nullptr : dynamic_cast<Item_group *>( previous->second.get() );
-            if( native == nullptr || native->type != kind ) {
+                     nullptr : previous->second.get();
+            const std::optional<bool> existing_is_collection =
+                native == nullptr ? std::nullopt : native->is_collection_group();
+            if( !existing_is_collection ||
+                *existing_is_collection != ( kind == Item_group::G_COLLECTION ) ) {
                 throw std::runtime_error( "cannot extend missing or mismatched item group '" +
                                           source.id + "'" );
             }
@@ -176,22 +179,23 @@ void items_content_transaction::impl::apply_item_groups()
             native = replacement.get();
         }
         const auto load_reference = []( const item_group_reference & reference,
-        const Item_group & parent, const std::string & context ) {
+        const Item_spawn_data & parent, const std::string & context ) {
             auto result = std::make_unique<Single_item_creator>(
                               reference.id, reference.group ? Single_item_creator::S_ITEM_GROUP :
                               Single_item_creator::S_ITEM, 100, context );
-            result->inherit_ammo_mag_chances( parent.with_ammo, parent.with_magazine );
+            result->inherit_ammo_mag_chances( parent.group_ammo_chance(),
+                                              parent.group_magazine_chance() );
             return result;
         };
         const auto load_contents = [&load_reference]( const std::vector<item_group_reference> &contents,
-        const Item_group & parent ) -> std::unique_ptr<Item_spawn_data> {
+        const Item_spawn_data & parent ) -> std::unique_ptr<Item_spawn_data> {
             const std::string context = "contents of " + parent.context();
             if( contents.size() == 1 )
             {
                 return load_reference( contents.front(), parent, context );
             }
             auto result = std::make_unique<Item_group>( Item_group::G_COLLECTION, 100,
-                parent.with_ammo, parent.with_magazine, context );
+                parent.group_ammo_chance(), parent.group_magazine_chance(), context );
             for( const item_group_reference &child : contents )
             {
                 if( child.group ) {
@@ -202,14 +206,15 @@ void items_content_transaction::impl::apply_item_groups()
             }
             return result;
         };
-        const auto append_entries = [&]( const auto & self, Item_group & parent,
+        const auto append_entries = [&]( const auto & self, Item_spawn_data & parent,
         const std::vector<item_group_entry_definition_data> &entries ) -> void {
 for( const item_group_entry_definition_data &source_entry : entries )
         {
             if( source_entry.subgroup ) {
                     auto subgroup = std::make_unique<Item_group>(
                         *source_entry.subgroup, static_cast<int>( source_entry.probability ),
-                        parent.with_ammo, parent.with_magazine, parent.context(), source_entry.event );
+                        parent.group_ammo_chance(), parent.group_magazine_chance(),
+                        parent.context(), source_entry.event );
                     self( self, *subgroup, source_entry.children );
                     parent.add_entry( std::move( subgroup ) );
                     continue;

@@ -603,11 +603,10 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
         return it.get_usable_item( salvage_string ) != nullptr;
     };
     const std::vector<item *> salvage_tools = player_character.items_with( salvage_filter );
-    const salvage_actor *salvage_iuse = nullptr;
+    const iuse_actor *salvage_iuse = nullptr;
     if( !salvage_tools.empty() ) {
         item *usable = salvage_tools.front()->get_usable_item( salvage_string );
-        salvage_iuse = dynamic_cast<const salvage_actor *>(
-                           usable->get_use( salvage_string )->get_actor_ptr() );
+        salvage_iuse = usable->get_use( salvage_string )->get_actor_ptr();
     }
 
     for( item &items_it : items ) {

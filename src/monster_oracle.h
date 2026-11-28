@@ -19,6 +19,9 @@ class monster_oracle_t : public oracle_t
             this->subject = subject;
         }
         const Creature *get_subject() const override;
+        status_t apply_monster_predicate(
+            const std::function<status_t( const monster_oracle_t &, std::string_view )> &fn,
+            std::string_view argument ) const override;
         /**
          * Predicates used by AI to determine goals.
          */

@@ -26,6 +26,7 @@ class npc;
 class time_duration;
 class time_point;
 class vpart_reference;
+struct appliance_conversion_selection;
 struct furn_t;
 struct islot_seed;
 struct itype;
@@ -41,6 +42,10 @@ struct iexamine_actor {
     virtual void load( const JsonObject &, const std::string & ) = 0;
     virtual void call( Character &, const tripoint_bub_ms & ) const = 0;
     virtual void finalize() const = 0;
+    virtual bool try_execute_appliance_conversion( Character &/*who*/, map &/*here*/,
+            const tripoint_bub_ms &/*tile*/, const appliance_conversion_selection &/*choice*/ ) const {
+        return false;
+    }
 
     virtual std::unique_ptr<iexamine_actor> clone() const = 0;
 

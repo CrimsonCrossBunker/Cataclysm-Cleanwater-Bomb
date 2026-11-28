@@ -920,7 +920,7 @@ ret_val<edible_rating> ccb::domains::character::can_eat( const Character &char_s
     if( edible || drinkable ) {
         // Consumption EOCs run too late to refuse the food without ingesting it.
         if( food.has_flag( json_flag_MARLOSS ) ) {
-            if( char_self.is_npc() && !ccb::domains::character::is_player_controlled( char_self ) ) {
+            if( char_self.capabilities().is_ai_controlled() ) {
                 return ret_val<edible_rating>::make_failure( _( "That doesn't look edible to you." ) );
             }
             if( char_self.has_trait( trait_MARLOSS_AVOID ) ) {
@@ -958,16 +958,17 @@ ret_val<edible_rating> ccb::domains::character::can_eat( const Character &char_s
         if( char_self.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) ) {
             return ret_val<edible_rating>::make_failure( _( "You cannot use that while shapeshifted." ) );
         }
-        const consume_drug_iuse *consume_drug_use = dynamic_cast<const consume_drug_iuse *>
-            ( consume_drug->get_actor_ptr() );
-        for( const auto &tool : consume_drug_use->tools_needed ) {
-            const bool has = item::count_by_charges( tool.first )
-                             ? char_self.has_charges( tool.first, ( tool.second == -1 ) ? 1 : tool.second )
-                             : char_self.has_amount( tool.first, 1 );
-            if( !has ) {
-                return ret_val<edible_rating>::make_failure( NO_TOOL,
-                        string_format( _( "You need a %s to consume that!" ),
-                                       item::nname( tool.first ) ) );
+        const std::map<itype_id, int> *tools_needed = consume_drug->get_actor_ptr()->drug_tools_needed();
+        if( tools_needed != nullptr ) {
+            for( const auto &tool : *tools_needed ) {
+                const bool has = item::count_by_charges( tool.first )
+                                 ? char_self.has_charges( tool.first, ( tool.second == -1 ) ? 1 : tool.second )
+                                 : char_self.has_amount( tool.first, 1 );
+                if( !has ) {
+                    return ret_val<edible_rating>::make_failure( NO_TOOL,
+                            string_format( _( "You need a %s to consume that!" ),
+                                           item::nname( tool.first ) ) );
+                }
             }
         }
     }
@@ -1778,7 +1779,7 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
     }
     // Moved here and changed a bit - it was too complex
     // Incredibly minor stuff like this shouldn't require complexity
-    if( ( !char_self.is_npc() || ccb::domains::character::is_player_controlled( char_self ) ) && char_self.has_trait( trait_SLIMESPAWNER ) &&
+    if( char_self.capabilities().controllable_by_player && char_self.has_trait( trait_SLIMESPAWNER ) &&
         ( char_self.get_healthy_kcal() < char_self.get_stored_kcal() + 4000 &&
           char_self.get_thirst() - char_self.metabolism().stomach.get_water() / 5_ml < -20 ) && char_self.get_thirst() < 40 ) {
         char_self.add_msg_if_player( m_mixed,
@@ -1915,25 +1916,24 @@ time_duration ccb::domains::character::get_consume_time( const Character &char_s
             consume_time_modifier );
         consume_time_modifier *= ccb::domains::character::get_modifier( char_self,  character_modifier_liquid_consume_mod );
     } else if( use_function const *fun = it.type->get_use( "heal" ) ) {
-        time = time_duration::from_moves( dynamic_cast<heal_actor const *>
-                                          ( fun->get_actor_ptr() )->move_cost );
+        time = time_duration::from_moves( fun->get_actor_ptr()->healing_move_cost() );
     } else if( it.is_medication() ) {
         const use_function *consume_drug = it.type->get_use( "consume_drug" );
         const use_function *smoking = it.type->get_use( "SMOKING" );
         const use_function *adrenaline_injector = it.type->get_use( "ADRENALINE_INJECTOR" );
         if( consume_drug != nullptr ) { //its a drug
-            const consume_drug_iuse *consume_drug_use = dynamic_cast<const consume_drug_iuse *>
-                ( consume_drug->get_actor_ptr() );
-            if( consume_drug_use->tools_needed.find( itype_syringe ) != consume_drug_use->tools_needed.end() &&
+            const std::map<itype_id, int> *tools_needed = consume_drug->get_actor_ptr()->drug_tools_needed();
+            if( tools_needed != nullptr &&
+                tools_needed->find( itype_syringe ) != tools_needed->end() &&
                 char_self.has_bionic( bio_syringe ) ) {
                 time = time_duration::from_seconds(
                            15 );//injections with the intradermal needle CBM are much quicker than with a normal syringe
-            } else if( consume_drug_use->tools_needed.find( itype_syringe ) !=
-                       consume_drug_use->tools_needed.end() ) {
+            } else if( tools_needed != nullptr &&
+                       tools_needed->find( itype_syringe ) != tools_needed->end() ) {
                 time = time_duration::from_minutes( 5 );//sterile injections take 5 minutes
-            } else if( consume_drug_use->tools_needed.find( itype_apparatus ) !=
-                       consume_drug_use->tools_needed.end() ||
-                       consume_drug_use->tools_needed.find( itype_dab_pen_on ) != consume_drug_use->tools_needed.end() ) {
+            } else if( tools_needed != nullptr &&
+                       ( tools_needed->find( itype_apparatus ) != tools_needed->end() ||
+                         tools_needed->find( itype_dab_pen_on ) != tools_needed->end() ) ) {
                 time = time_duration::from_seconds( 30 );//smoke a bowl
             } else {
                 time = time_duration::from_seconds( 5 );//popping a pill is quick
@@ -2067,7 +2067,7 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
 
     if( target.is_craft() ) {
         char_self.add_msg_if_player( m_info, _( "You can't eat your %s." ), target.tname() );
-        if( char_self.is_npc() ) {
+        if( !char_self.capabilities().requires_prompts ) {
             debugmsg( "%s tried to eat a %s", char_self.get_name(), target.tname() );
         }
         return trinary::NONE;

@@ -2,15 +2,20 @@
 #ifndef CATA_SRC_ACTIVITY_ACTOR_H
 #define CATA_SRC_ACTIVITY_ACTOR_H
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #include "activity_type.h"
 #include "clone_ptr.h"
+#include "coords_fwd.h"
 #include "sim/world/mutation_scope.h"
 #include "type_id.h"
+#include "units_fwd.h"
 
 class Character;
 class JsonObject;
@@ -20,8 +25,12 @@ class item;
 class item_location;
 class map;
 class player_activity;
+class training_activity_actor;
+class vehicle;
 struct activity_host_op_context;
 struct activity_host_tracking;
+struct unload_liquid_choice;
+struct zone_query_context;
 
 class activity_actor
 {
@@ -134,6 +143,43 @@ class activity_actor
         virtual void write_host_status(
             Character &/*who*/, const player_activity &/*act*/,
             bool /*active*/, bool /*needs_placement*/, JsonOut &/*out*/ ) const {}
+
+        virtual std::optional<zone_query_context> zone_query_for( const Character &who ) const;
+        virtual bool is_multi_zone_activity() const {
+            return false;
+        }
+        virtual bool is_vehicle_heating_activity() const {
+            return false;
+        }
+        virtual const item *pending_heating_liquid() const {
+            return nullptr;
+        }
+        virtual std::optional<item> pop_heating_liquid( std::int64_t source_uid );
+        virtual bool finish_heating_liquid( item &remaining, bool &queue_empty );
+        virtual bool is_legacy_heat_activity() const {
+            return false;
+        }
+        virtual bool on_bionic_water_transfer_result( Character &who, bool transferred,
+                units::energy refund );
+        virtual bool prepare_bionic_water_turn( Character &who, std::optional<item> &water_out,
+                                                std::int64_t &source_uid_out );
+        virtual bool apply_bionic_water_choice( Character &who, const unload_liquid_choice &choice,
+                                                bool allow_consequences );
+        virtual std::optional<int> zone_sort_viewport_restore_zoom( bool had_visual_lock ) const;
+        virtual bool collect_zone_sort_viewport_tiles( std::unordered_set<tripoint_abs_ms> &tiles,
+                bool &has_active_viewport ) const;
+        virtual bool allows_queued_construction() const {
+            return false;
+        }
+        virtual std::optional<bool> owned_construction_confirmation( const std::string &key ) const;
+        virtual std::optional<int> target_vehicle_part_index( const vehicle &target ) const;
+        virtual void allow_remote_start( Character &who, const item_location &controller,
+                                         std::int64_t target_id );
+        virtual void allow_bionic_remote_start( unsigned int uid, std::int64_t target_id );
+        virtual void answer_security( Character &who, bool consent );
+        virtual void append_liquid_transfer_changes( std::vector<tripoint_abs_ms> &tiles,
+                std::vector<std::int64_t> &vehicles ) const;
+        virtual bool matches_training_assignment( const training_activity_actor &other ) const;
 
         /**
          * Called in player_activity::can_resume_with

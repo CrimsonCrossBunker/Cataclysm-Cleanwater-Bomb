@@ -316,10 +316,10 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
                 return false;
             }
             //if the thing that was going to be teleported into has a dimensional anchor, break out early and don't teleport.
-            if( poor_soul->as_character() &&
-                ( poor_soul->as_character()->worn_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ||
-                  poor_soul->as_character()->has_effect_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ) ) {
-                poor_soul->as_character()->add_msg_if_player( m_warning, _( "You feel disjointed." ) );
+            if( Character *poor_char = poor_soul->as_character(); poor_char != nullptr &&
+                ( poor_char->worn_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ||
+                  poor_char->has_effect_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ) ) {
+                poor_char->add_msg_if_player( m_warning, _( "You feel disjointed." ) );
                 restore_map_on_failure();
                 return false;
             }

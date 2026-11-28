@@ -341,7 +341,7 @@ talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var messa
 {
     return [message = std::move( message ), severity]( const dialogue & d ) {
         Character *actor = d.actor( false )->get_character();
-        if( actor && !actor->is_npc() ) {
+        if( actor && actor->capabilities().requires_prompts ) {
             std::string text = message.evaluate( d ).translated();
             expand_dialogue_variable_tags( text, d );
             popup_dialogue_message( text, PF_NONE );

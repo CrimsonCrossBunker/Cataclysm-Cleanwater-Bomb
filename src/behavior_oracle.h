@@ -11,6 +11,8 @@ class Creature;
 
 namespace behavior
 {
+class character_oracle_t;
+class monster_oracle_t;
 enum class status_t : char;
 
 /**
@@ -25,6 +27,15 @@ class oracle_t
     public:
         virtual ~oracle_t() = default;
         virtual const Creature *get_subject() const = 0;
+        virtual status_t apply_character_predicate(
+            const std::function<status_t( const character_oracle_t &, std::string_view )> &,
+            std::string_view ) const;
+        virtual status_t apply_monster_predicate(
+            const std::function<status_t( const monster_oracle_t &, std::string_view )> &,
+            std::string_view ) const;
+        virtual float apply_character_score(
+            const std::function<float( const character_oracle_t &, std::string_view )> &,
+            std::string_view ) const;
 };
 
 status_t return_running( const oracle_t *, std::string_view );

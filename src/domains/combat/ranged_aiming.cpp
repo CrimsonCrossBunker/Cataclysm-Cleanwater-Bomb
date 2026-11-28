@@ -701,7 +701,7 @@ std::vector<std::string> build_hidden_critter_info_lines( Character &you, Creatu
             const enchant_cache::special_vision_descriptions special_vis_desc =
                 you.enchantment_cache->get_vision_description_struct( sees_with_special, d );
             raw_description = special_vis_desc.description.translated();
-            parse_tags( raw_description, *you.as_character(), dst_critter );
+            parse_tags( raw_description, you, dst_critter );
             critter_name = dst_critter.get_name();
         }
         buf.emplace_back( raw_description );

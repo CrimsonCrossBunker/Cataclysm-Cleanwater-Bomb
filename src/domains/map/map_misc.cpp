@@ -56,8 +56,8 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         const int openable = vp->vehicle().next_part_to_open( vp->part_index(), creature_outside );
         if( openable >= 0 ) {
             if( !check_only ) {
-                if( ( u.is_npc() || u.capabilities().requires_prompts ) &&
-                    !vp->vehicle().handle_potential_theft( *u.as_character() ) ) {
+                if( const Character *ch = u.as_character();
+                    ch != nullptr && !vp->vehicle().handle_potential_theft( *ch ) ) {
                     return false;
                 }
                 vp->vehicle().open_all_at( *this, openable );

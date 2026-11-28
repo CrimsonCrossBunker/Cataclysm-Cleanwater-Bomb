@@ -564,8 +564,9 @@ float weakpoint::hit_chance( const weakpoint_attack &attack ) const
         // exceeding the difficulty.
         diff = attack.wp_skill - difficulty.of( attack );
         difficulty_mult = 0.5f * ( 1.0f + erf( diff / ( 2.0f * sqrt( 2.0f ) ) ) );
-        if( attack.source && attack.source->as_character() ) {
-            final_coverage = attack.source->as_character()->enchantment_cache->modify_value(
+        if( const Character *source_ch = attack.source != nullptr ?
+                                         attack.source->as_character() : nullptr ) {
+            final_coverage = source_ch->enchantment_cache->modify_value(
                                  enchant_vals::mod::WEAKPOINT_ACCURACY, coverage );
         } else {
             final_coverage = coverage;

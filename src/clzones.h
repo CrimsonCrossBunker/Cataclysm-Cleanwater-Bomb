@@ -89,6 +89,16 @@ class zone_type
         bool is_valid() const;
 };
 
+enum class zone_options_kind {
+    none,
+    plot,
+    blueprint,
+    loot,
+    unload,
+    study,
+    ignorable,
+};
+
 class zone_options
 {
     public:
@@ -99,6 +109,58 @@ class zone_options
 
         /* checks if options is correct base / derived class for zone type */
         static bool is_valid( const zone_type_id &type, const zone_options &options );
+
+        virtual zone_options_kind options_kind() const {
+            return zone_options_kind::none;
+        }
+
+        virtual bool validate_edit_json( const zone_type_id &/*type*/, const JsonObject &/*jo*/,
+                                         std::set<std::string> &/*strings*/,
+                                         std::set<std::string> &/*booleans*/,
+                                         std::set<std::string> &/*extra*/ ) const {
+            return true;
+        }
+
+        virtual std::string get_mark_value() const {
+            return "";
+        }
+        virtual void set_mark_value( const std::string & ) {}
+
+        virtual itype_id get_plot_seed() const {
+            return itype_id::NULL_ID();
+        }
+        virtual itype_id get_plot_fertilizer() const {
+            return itype_id::NULL_ID();
+        }
+
+        virtual construction_id get_blueprint_index() const {
+            return construction_id();
+        }
+
+        virtual bool get_ignore_contents() const {
+            return false;
+        }
+
+        virtual bool unload_mods() const {
+            return false;
+        }
+        virtual bool unload_molle() const {
+            return false;
+        }
+        virtual bool unload_sparse_only() const {
+            return false;
+        }
+        virtual int unload_sparse_threshold() const {
+            return 20;
+        }
+        virtual bool unload_always() const {
+            return false;
+        }
+
+        // Missing preference means all skills; an explicitly empty choice means none.
+        virtual const std::set<skill_id> *get_skill_preferences( const Character & ) const {
+            return nullptr;
+        }
 
         /* derived classes must always return true */
         virtual bool has_options() const {
@@ -157,6 +219,13 @@ class plot_options : public zone_options, public mark_option
         bool query_fertilizer();
 
     public:
+        zone_options_kind options_kind() const override {
+            return zone_options_kind::plot;
+        }
+        bool validate_edit_json( const zone_type_id &type, const JsonObject &jo,
+                                 std::set<std::string> &strings,
+                                 std::set<std::string> &booleans,
+                                 std::set<std::string> &extra ) const override;
         std::string get_mark() const override {
             return mark.str();
         }
@@ -164,6 +233,12 @@ class plot_options : public zone_options, public mark_option
             return seed;
         }
         itype_id get_fertilizer() const {
+            return fertilizer;
+        }
+        itype_id get_plot_seed() const override {
+            return seed;
+        }
+        itype_id get_plot_fertilizer() const override {
             return fertilizer;
         }
 
@@ -206,10 +281,20 @@ class blueprint_options :
             : mark( std::move( mark ) ), group( group ), index( index ) {
         }
 
+        zone_options_kind options_kind() const override {
+            return zone_options_kind::blueprint;
+        }
+        bool validate_edit_json( const zone_type_id &type, const JsonObject &jo,
+                                 std::set<std::string> &strings,
+                                 std::set<std::string> &booleans,
+                                 std::set<std::string> &extra ) const override;
         std::string get_mark() const override {
             return mark;
         }
         construction_id get_index() const {
+            return index;
+        }
+        construction_id get_blueprint_index() const override {
             return index;
         }
 
@@ -247,7 +332,14 @@ class ignorable_options : public zone_options
         query_ignorable_result query_ignorable();
 
     public:
-        bool get_ignore_contents() const {
+        zone_options_kind options_kind() const override {
+            return zone_options_kind::ignorable;
+        }
+        bool validate_edit_json( const zone_type_id &type, const JsonObject &jo,
+                                 std::set<std::string> &strings,
+                                 std::set<std::string> &booleans,
+                                 std::set<std::string> &extra ) const override;
+        bool get_ignore_contents() const override {
             return ignore_contents;
         }
         bool has_options() const override {
@@ -279,11 +371,24 @@ class loot_options : public zone_options, public mark_option
         query_loot_result query_loot();
 
     public:
+        zone_options_kind options_kind() const override {
+            return zone_options_kind::loot;
+        }
+        bool validate_edit_json( const zone_type_id &type, const JsonObject &jo,
+                                 std::set<std::string> &strings,
+                                 std::set<std::string> &booleans,
+                                 std::set<std::string> &extra ) const override;
         std::string get_mark() const override {
+            return mark;
+        }
+        std::string get_mark_value() const override {
             return mark;
         }
 
         void set_mark( std::string const &nmark ) {
+            mark = nmark;
+        }
+        void set_mark_value( const std::string &nmark ) override {
             mark = nmark;
         }
 
@@ -322,27 +427,34 @@ class unload_options : public zone_options, public mark_option
         query_unload_result query_unload();
 
     public:
+        zone_options_kind options_kind() const override {
+            return zone_options_kind::unload;
+        }
+        bool validate_edit_json( const zone_type_id &type, const JsonObject &jo,
+                                 std::set<std::string> &strings,
+                                 std::set<std::string> &booleans,
+                                 std::set<std::string> &extra ) const override;
         std::string get_mark() const override {
             return mark;
         }
 
-        bool unload_mods() const {
+        bool unload_mods() const override {
             return mods;
         }
 
-        bool unload_molle() const {
+        bool unload_molle() const override {
             return molle;
         }
 
-        bool unload_sparse_only() const {
+        bool unload_sparse_only() const override {
             return sparse_only;
         }
 
-        int unload_sparse_threshold() const {
+        int unload_sparse_threshold() const override {
             return sparse_threshold;
         }
 
-        bool unload_always() const {
+        bool unload_always() const override {
             return always_unload;
         }
 
@@ -381,9 +493,16 @@ class study_zone_options : public zone_options
         query_study_result query_study_skills();
 
     public:
+        zone_options_kind options_kind() const override {
+            return zone_options_kind::study;
+        }
+        bool validate_edit_json( const zone_type_id &type, const JsonObject &jo,
+                                 std::set<std::string> &strings,
+                                 std::set<std::string> &booleans,
+                                 std::set<std::string> &extra ) const override;
         static std::string preference_key( const Character &who );
         // Missing preference means all skills; an explicitly empty choice means none.
-        const std::set<skill_id> *get_skill_preferences( const Character &who ) const;
+        const std::set<skill_id> *get_skill_preferences( const Character &who ) const override;
         void set_skill_preferences( const Character &who, const std::set<skill_id> &skills );
 
         bool has_options() const override {

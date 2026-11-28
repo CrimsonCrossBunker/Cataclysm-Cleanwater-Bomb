@@ -99,6 +99,13 @@ class Trait_creation_data
          */
         virtual bool has_trait( const trait_id &tid ) const = 0;
 
+        virtual bool is_collection_group() const {
+            return false;
+        }
+        virtual bool is_distribution_group() const {
+            return false;
+        }
+
         // Probability, used by the parent object.
         int probability;
 };
@@ -184,6 +191,9 @@ class Trait_group_collection : public Trait_group
 
         trait_group::Trait_list create( RecursionList &rec ) const override;
         void add_entry( std::unique_ptr<Trait_creation_data> ptr ) override;
+        bool is_collection_group() const override {
+            return true;
+        }
 };
 
 /**
@@ -200,6 +210,9 @@ class Trait_group_distribution : public Trait_group
 
         trait_group::Trait_list create( RecursionList &rec ) const override;
         void add_entry( std::unique_ptr<Trait_creation_data> ptr ) override;
+        bool is_distribution_group() const override {
+            return true;
+        }
 };
 
 #endif // CATA_SRC_TRAIT_GROUP_H

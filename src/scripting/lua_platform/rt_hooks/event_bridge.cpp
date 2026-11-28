@@ -2,6 +2,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "lua_platform_creatures.h"
 #include "lua_platform_missions.h"
 #include "monster_uid.h"
 #include "vehicle_uid.h"
@@ -227,9 +228,9 @@ sol::table event_to_lua( runtime &owner, const cata::event &event,
             return;
         }
         sol::table snapshot = owner.lua->create_table();
-        const monster *mon = creature->as_monster();
-        snapshot["kind"] = creature->capabilities().requires_prompts ? "avatar" :
-                           creature->is_npc() ? "npc" : mon != nullptr ? "monster" : "creature";
+        const monster *mon = creature->capabilities().is_monster_archetype() ?
+                             creature->as_monster() : nullptr;
+        snapshot["kind"] = cata::lua_platform::detail::creature_kind( *creature );
         snapshot["dead"] = creature->is_dead_state();
         snapshot["position"] = script_tripoint_coord::from_native(
                                    coords::origin::abs, coords::scale::map_square, creature->pos_abs().raw() );
@@ -335,15 +336,13 @@ cata::lua_platform::game_handle platform_creature_handle( const runtime &owner,
     const tripoint_abs_ms position = creature.pos_abs();
     cata::lua_platform::game_handle_locator locator;
     locator.scope = creature.capabilities().requires_prompts ? "avatar" :
-                    creature.is_npc() ? "npc" :
-                    creature.as_character() != nullptr ? "character" : "monster";
+                    creature.as_npc() != nullptr ? "npc" :
+                    creature.capabilities().is_character_archetype() ? "character" : "monster";
     locator.x = position.x();
     locator.y = position.y();
     locator.z = position.z();
     if( const Character *character = creature.as_character() ) {
         locator.stable_id = character->getID().get_value();
-    } else if( const monster *monster_value = creature.as_monster() ) {
-        locator.stable_id = monster_value->uid().get_value();
     }
     return cata::lua_platform::game_handle::from_creature(
                mutable_creature, std::move( locator ), owner.handle_runtime(),

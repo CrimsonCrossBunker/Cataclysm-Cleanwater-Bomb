@@ -36,6 +36,12 @@ class bionic_water_activity_actor : public activity_actor
         int64_t source_uid() const;
         bool apply_choice( Character &who, const unload_liquid_choice &choice,
                            bool allow_consequences );
+        bool on_bionic_water_transfer_result( Character &who, bool transferred,
+                                              units::energy refund ) override;
+        bool prepare_bionic_water_turn( Character &who, std::optional<item> &water_out,
+                                        std::int64_t &source_uid_out ) override;
+        bool apply_bionic_water_choice( Character &who, const unload_liquid_choice &choice,
+                                        bool allow_consequences ) override;
         void handle_host_operation(
             Character &who, map &here, const std::string &operation,
             const JsonObject &request, activity_host_op_context &ctx ) override;

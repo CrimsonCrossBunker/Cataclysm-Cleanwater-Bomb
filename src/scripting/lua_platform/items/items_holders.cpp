@@ -38,7 +38,7 @@ game_handle make_character_holder_handle(
     const tripoint_abs_ms position = character.pos_abs();
     game_handle_locator locator;
     locator.scope = character.capabilities().requires_prompts ? "avatar" :
-                    character.is_npc() ? "npc" : "character";
+                    character.as_npc() != nullptr ? "npc" : "character";
     locator.stable_id = character.getID().get_value();
     locator.x = position.x();
     locator.y = position.y();

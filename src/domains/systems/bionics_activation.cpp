@@ -220,14 +220,11 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             return false;
         }
 
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        if( !lifetime || live_character == nullptr ) {
+        if( !lifetime || !character_reference ) {
             return false;
         }
         const std::optional<bionic *> spell_bionic =
-            live_character->find_bionic_by_uid( activation_uid );
+            find_bionic_by_uid( activation_uid );
         if( !spell_bionic ) {
             return false;
         }
@@ -256,14 +253,11 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             units::to_millijoule( activation_cost )
         }
     } );
-    Creature *live_creature = character_reference.get();
-    Character *live_character = live_creature == nullptr ? nullptr :
-                                live_creature->as_character();
-    if( !lifetime || live_character == nullptr ) {
+    if( !lifetime || !character_reference ) {
         return false;
     }
     const std::optional<bionic *> activated_bionic =
-        live_character->find_bionic_by_uid( activation_uid );
+        find_bionic_by_uid( activation_uid );
     if( !activated_bionic ) {
         return false;
     }
@@ -280,14 +274,11 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         }
     };
     const auto finish_activation = [&]() {
-        Creature *current_creature = character_reference.get();
-        Character *current_character = current_creature == nullptr ? nullptr :
-                                       current_creature->as_character();
-        if( !lifetime || current_character == nullptr ) {
+        if( !lifetime || !character_reference ) {
             return false;
         }
         const std::optional<bionic *> current_bionic =
-            current_character->find_bionic_by_uid( activation_uid );
+            find_bionic_by_uid( activation_uid );
         if( !current_bionic ) {
             return false;
         }
@@ -295,11 +286,11 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         const bool refresh_items = current.has_weapon() ||
                                    !current.info().passive_pseudo_items.empty() ||
                                    !current.info().toggled_pseudo_items.empty();
-        current_character->body_state().bio_flag_cache.clear();
-        current_character->calc_encumbrance();
+        body_state().bio_flag_cache.clear();
+        calc_encumbrance();
         if( refresh_items ) {
-            ccb::domains::character::invalidate_pseudo_items( *(current_character) );
-            current_character->invalidate_crafting_inventory();
+            ccb::domains::character::invalidate_pseudo_items( *this );
+            invalidate_crafting_inventory();
         }
         return true;
     };
@@ -351,14 +342,11 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             if( get_weapon_bionic_uid() ) {
                 if( std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() ) ) {
                     const bool deactivated = deactivate_bionic( **bio_opt, eff_only );
-                    Creature *live_creature = character_reference.get();
-                    Character *live_character = live_creature == nullptr ? nullptr :
-                                                live_creature->as_character();
-                    if( !lifetime || live_character == nullptr ) {
+                    if( !lifetime || !character_reference ) {
                         return false;
                     }
                     const std::optional<bionic *> current_activation =
-                        live_character->find_bionic_by_uid( activation_uid );
+                        find_bionic_by_uid( activation_uid );
                     if( !current_activation ) {
                         refund_power();
                         return false;
@@ -368,13 +356,13 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
                         refund_power();
                         ( **current_activation ).powered = false;
                         // note: deep recursion is not possible, as `deactivate_bionic` won't return true second time
-                        return live_character->activate_bionic(
+                        return activate_bionic(
                                    **current_activation, eff_only,
                                    close_bionics_ui, choices );
                     }
 
                     add_msg_if_player( m_info, _( "Deactivate your %s first!" ),
-                                       live_character->inventory_state().weapon.tname() );
+                                       inventory_state().weapon.tname() );
                     refund_power();
                     ( **current_activation ).powered = false;
                     return false;
@@ -399,14 +387,11 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             const bool disposed = choices ? execute_item_disposition( *this,
                 item_location( *this, &inventory_.weapon ), *choices->unwield ) :
                                   dispose_item( item_location( *this, &inventory_.weapon ), query );
-            Creature *live_creature = character_reference.get();
-            Character *live_character = live_creature == nullptr ? nullptr :
-                                        live_creature->as_character();
-            if( !lifetime || live_character == nullptr ) {
+            if( !lifetime || !character_reference ) {
                 return false;
             }
             const std::optional<bionic *> current_activation =
-                live_character->find_bionic_by_uid( activation_uid );
+                find_bionic_by_uid( activation_uid );
             if( !current_activation ) {
                 refund_power();
                 return false;
@@ -418,14 +403,14 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             }
             bionic &post_dispose_bio = **current_activation;
             if( !eff_only ) {
-                live_character->add_msg_if_player(
+                add_msg_if_player(
                     m_info, _( "You activate your %s." ),
                     post_dispose_bio.info().name );
             }
 
-            live_character->set_wielded_item( post_dispose_bio.get_weapon() );
-            live_character->get_wielded_item()->invlet = '#';
-            live_character->body_state().weapon_bionic_uid = post_dispose_bio.get_uid();
+            set_wielded_item( post_dispose_bio.get_weapon() );
+            get_wielded_item()->invlet = '#';
+            body_state().weapon_bionic_uid = post_dispose_bio.get_uid();
             return finish_activation();
         }
 

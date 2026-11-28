@@ -463,7 +463,7 @@ std::optional<int> iuse::prozac( Character *p, item *, const tripoint_bub_ms & )
 
 std::optional<int> iuse::datura( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
 
@@ -519,7 +519,7 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
 
 std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !p->is_npc() ) {
+    if( p->capabilities().requires_prompts ) {
         if( test_mode ) {
             p->add_msg_if_player( m_info,
                                   _( "Automatically eating the gross food because a test told us to." ) );

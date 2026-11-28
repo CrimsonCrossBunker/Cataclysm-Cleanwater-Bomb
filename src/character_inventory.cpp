@@ -400,8 +400,7 @@ static void append_holster_dispositions( std::vector<native_disposition> &opts,
                 } );
             }
         } else if( e.can_holster( *obj ) ) {
-            const holster_actor *ptr = dynamic_cast<const holster_actor *>
-                                       ( e.type->get_use( "holster" )->get_actor_ptr() );
+            const iuse_actor *ptr = e.type->get_use( "holster" )->get_actor_ptr();
             append_disposition( opts, item_disposition{ "holster", e.uid().get_value(), 0 }, dispose_option{
                 string_format( _( "Store in %s" ), e.tname() ), true, e.invlet,
                 ccb::domains::character::item_store_cost( guy,  *obj, e, false, e.insert_cost( *obj ) ),

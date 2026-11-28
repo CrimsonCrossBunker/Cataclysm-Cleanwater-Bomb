@@ -133,6 +133,14 @@ class jmapgen_furniture : public jmapgen_piece_with_has_vehicle_collision
         mapgen_phase phase() const override {
             return mapgen_phase::furniture;
         }
+        bool is_furniture_effectively_nop( const mapgen_parameters &params ) const override {
+            for( const furn_str_id &fid : id.all_possible_results( params ) ) {
+                if( !fid.is_null() && fid != furn_f_null ) {
+                    return false;
+                }
+            }
+            return true;
+        }
         void apply( const mapgendata &dat, const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                     const std::string &context ) const override {
             const furn_id &chosen_id = id.get( dat );
@@ -174,6 +182,17 @@ class jmapgen_terrain : public jmapgen_piece_with_has_vehicle_collision
 
         bool is_nop() const override {
             return id.is_null();
+        }
+        bool is_terrain_piece() const override {
+            return true;
+        }
+        void collect_terrain_ids( const mapgen_parameters &params,
+                                  std::set<ter_str_id> &out ) const override {
+            for( const ter_str_id &tid : id.all_possible_results( params ) ) {
+                if( !tid.is_null() && tid != ccb::internal::mapgen_split::ter_t_null ) {
+                    out.insert( tid );
+                }
+            }
         }
         mapgen_phase phase() const override {
             return mapgen_phase::terrain;
@@ -362,6 +381,9 @@ class jmapgen_ter_furn_transform : public jmapgen_piece
 class jmapgen_make_rubble : public jmapgen_piece
 {
     public:
+        bool is_rubble_piece() const override {
+            return true;
+        }
         mapgen_value<furn_id> rubble_type =
             mapgen_value<furn_id>( ccb::internal::mapgen_split::furn_f_rubble );
         bool items = false;
@@ -540,14 +562,7 @@ std::set<ter_str_id> get_jmapgen_terrain_ids( const jmapgen_piece *piece,
     if( piece->is_nop() ) {
         return result;
     }
-    const jmapgen_piece *unwrapped = unwrap_constrained_piece( piece );
-    if( const auto *ter = dynamic_cast<const jmapgen_terrain *>( unwrapped ) ) {
-        for( const ter_str_id &tid : ter->id.all_possible_results( params ) ) {
-            if( !tid.is_null() && tid != ter_t_null ) {
-                result.insert( tid );
-            }
-        }
-    }
+    unwrap_constrained_piece( piece )->collect_terrain_ids( params, result );
     return result;
 }
 
@@ -561,8 +576,7 @@ bool is_jmapgen_terrain_effectively_nop( const jmapgen_piece *piece,
     if( !ids.empty() ) {
         return false;
     }
-    const jmapgen_piece *unwrapped = unwrap_constrained_piece( piece );
-    return dynamic_cast<const jmapgen_terrain *>( unwrapped ) == nullptr;
+    return !unwrap_constrained_piece( piece )->is_terrain_piece();
 }
 
 bool is_jmapgen_furniture_effectively_nop( const jmapgen_piece *piece,
@@ -571,21 +585,12 @@ bool is_jmapgen_furniture_effectively_nop( const jmapgen_piece *piece,
     if( piece->is_nop() ) {
         return true;
     }
-    const jmapgen_piece *unwrapped = unwrap_constrained_piece( piece );
-    if( const auto *furn = dynamic_cast<const jmapgen_furniture *>( unwrapped ) ) {
-        for( const furn_str_id &fid : furn->id.all_possible_results( params ) ) {
-            if( !fid.is_null() && fid != furn_f_null ) {
-                return false;
-            }
-        }
-        return true;
-    }
-    return false;
+    return unwrap_constrained_piece( piece )->is_furniture_effectively_nop( params );
 }
 
 bool is_jmapgen_rubble_piece( const jmapgen_piece *piece )
 {
-    return dynamic_cast<const jmapgen_make_rubble *>( unwrap_constrained_piece( piece ) ) != nullptr;
+    return unwrap_constrained_piece( piece )->is_rubble_piece();
 }
 
 } // namespace ccb::internal::mapgen_split

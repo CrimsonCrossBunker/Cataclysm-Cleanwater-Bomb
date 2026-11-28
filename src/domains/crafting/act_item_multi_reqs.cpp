@@ -336,7 +336,7 @@ requirement_check_result requirement_fail( Character &you, const do_activity_rea
                                    act_id.c_str() );
         }
     }
-    if( you.is_npc() ) {
+    if( !you.capabilities().requires_prompts ) {
         if( reason == do_activity_reason::DONT_HAVE_SKILL ) {
             return requirement_check_result::SKIP_LOCATION_NO_SKILL;
         } else if( reason == do_activity_reason::NO_ZONE ) {
@@ -500,8 +500,7 @@ std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirem
     } else if( reason == do_activity_reason::NEEDS_PLANTING ) {
         // we can't hardcode individual seed types in JSON, so make a custom requirement
         requirement_data::alter_item_comp_vector requirement_comp_vector = { {
-                item_comp( itype_id( dynamic_cast<const plot_options &>
-                                     ( zone->get_options() ).get_seed() ), 1 )
+                item_comp( itype_id( zone->get_options().get_plot_seed() ), 1 )
             }
         };
         requirement_data::alter_quali_req_vector quality_comp_vector; //no qualities required

@@ -358,7 +358,7 @@ static bool spawn_hostile_hallucination(
     const avatar &observer = get_avatar();
     const tripoint_bub_ms origin = observer.pos_bub();
     const std::vector<Creature *> candidates = g->get_creatures_if( [&]( const Creature & candidate ) {
-        return candidate.is_monster() && candidate.pos_bub() != origin &&
+        return candidate.capabilities().is_monster_archetype() && candidate.pos_bub() != origin &&
                std::round( rl_dist_exact( origin, candidate.pos_bub() ) ) <= target_range &&
                observer.attitude_to( candidate ) == Creature::Attitude::HOSTILE;
     } );

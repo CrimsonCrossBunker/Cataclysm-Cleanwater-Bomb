@@ -133,6 +133,22 @@ class iuse_transform : public iuse_actor
         std::string get_name() const override;
         void finalize( const itype_id &my_item_type ) override;
         void info( const item &, std::vector<iteminfo> & ) const override;
+        std::optional<itype_id> transformation_target() const override {
+            return transform.target;
+        }
+        int transformation_timer_seconds() const override;
+        bool transformation_uses_ups() const override;
+        bool valid_sling_transform() const override {
+            return !set_timer && !transform.target.is_empty() &&
+                   transform.target_group.is_empty() && transform.container.is_empty();
+        }
+        ret_val<void> can_use_from_sling( const Character &who, const item &round,
+                                            map *here, const tripoint_bub_ms &pos ) const override;
+        std::optional<int> use_from_sling( Character &who, item &round,
+                                           map *here, const tripoint_bub_ms &pos ) const override;
+        int transform_move_cost() const override {
+            return moves;
+        }
 };
 
 class message_iuse : public iuse_actor
@@ -257,6 +273,8 @@ class explosion_iuse : public iuse_actor
                                 const tripoint_bub_ms &pos ) const override;
         std::unique_ptr<iuse_actor> clone() const override;
         void info( const item &, std::vector<iteminfo> & ) const override;
+        std::optional<int> explosion_safe_range() const override;
+        std::optional<int> max_explosion_blast_radius() const override;
 };
 
 namespace iuse
@@ -316,6 +334,9 @@ class consume_drug_iuse : public iuse_actor
         bool is_immediate_consumption() const override;
         std::unique_ptr<iuse_actor> clone() const override;
         void info( const item &, std::vector<iteminfo> & ) const override;
+        const std::map<itype_id, int> *drug_tools_needed() const override {
+            return &tools_needed;
+        }
 
         /** Item produced after using drugs. */
         itype_id used_up_item = itype_id::NULL_ID();
@@ -354,6 +375,9 @@ class delayed_transform_iuse : public iuse_transform
         std::optional<int> use_with_choices( Character *, item &, map *,
                                              const tripoint_bub_ms &, const item_activation_choices & ) const override;
         std::unique_ptr<iuse_actor> clone() const override;
+        std::optional<int> delayed_transform_turns_remaining( const item &it ) const override {
+            return time_to_do( it );
+        }
 };
 
 /**
@@ -364,6 +388,9 @@ class place_monster_iuse : public iuse_actor
     public:
         /** The monster type id of the monster to create. */
         mtype_id mtypeid;
+        std::optional<mtype_id> spawned_monster_type() const override {
+            return mtypeid;
+        }
         /** If true, place the monster at a random square around the player,
          * otherwise allow the player to select the target square. */
         bool place_randomly = false;

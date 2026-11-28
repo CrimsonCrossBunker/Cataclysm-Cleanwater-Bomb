@@ -397,8 +397,9 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
             !x_in_y( ( target_size * target_size + 1 ) * skill,
                      ( inter->get_size() * inter->get_size() + 1 ) * 10 ) ) {
             // Even if we miss here, low roll means weapon is pushed away or something like that
-            if( inter->has_effect( effect_pet ) || ( inter->is_npc() &&
-                    inter->as_npc()->is_friendly( char_self ) ) ) {
+            const npc *inter_npc = inter->as_npc();
+            if( inter->has_effect( effect_pet ) || ( inter_npc != nullptr &&
+                    inter_npc->is_friendly( char_self ) ) ) {
                 bool proceed = false;
                 if( allow_collateral ) {
                     proceed = *allow_collateral;

@@ -45,6 +45,9 @@ class appliance_convert_examine_actor : public iexamine_actor
         void load( const JsonObject &jo, const std::string & ) override;
         void call( Character &you, const tripoint_bub_ms &examp ) const override;
         void finalize() const override;
+        bool try_execute_appliance_conversion( Character &who, map &here,
+                const tripoint_bub_ms &tile,
+                const appliance_conversion_selection &choice ) const override;
         static bool execute( Character &who, map &here, const appliance_conversion_selection &choice );
 
         std::unique_ptr<iexamine_actor> clone() const override;

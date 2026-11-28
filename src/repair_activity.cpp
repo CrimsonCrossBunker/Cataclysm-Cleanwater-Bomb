@@ -700,7 +700,7 @@ std::set<std::pair<itype_id, std::string>> repair_tools( const vehicle &target,
     std::set<std::pair<itype_id, std::string>> result;
     const auto add = [&]( const itype_id & type ) {
         for( const auto &method : type->use_methods ) {
-            if( dynamic_cast<const repair_item_actor *>( method.second.get_actor_ptr() ) ) {
+            if( method.second.get_actor_ptr() && method.second.get_actor_ptr()->is_repair_actor() ) {
                 result.emplace( type, method.first );
             }
         }

@@ -258,19 +258,26 @@ static std::string to_string( Item_group::Type t )
     return "BUGGED";
 }
 
-static Item_group *make_group_or_throw(
+static Item_spawn_data *make_group_or_throw(
     const item_group_id &group_id, std::unique_ptr < Item_spawn_data > &isd, Item_group::Type t,
     int ammo_chance, int magazine_chance, const std::string &context )
 {
-    Item_group *ig = dynamic_cast < Item_group * >( isd.get() );
-    if( ig == nullptr ) {
-        isd.reset( ig = new Item_group( t, 100, ammo_chance, magazine_chance, context ) );
-    } else if( ig->type != t ) {
+    const std::optional<bool> existing_collection =
+        isd ? isd->is_collection_group() : std::nullopt;
+    if( !existing_collection ) {
+        auto ig = std::make_unique<Item_group>( t, 100, ammo_chance, magazine_chance, context );
+        Item_spawn_data *ptr = ig.get();
+        isd = std::move( ig );
+        return ptr;
+    } else if( *existing_collection != ( t == Item_group::Type::G_COLLECTION ) ) {
+        const Item_group::Type existing_type = *existing_collection ?
+                                               Item_group::Type::G_COLLECTION :
+                                               Item_group::Type::G_DISTRIBUTION;
         throw std::runtime_error(
             "item group \"" + group_id.str() + "\" already defined with type \"" +
-            to_string( ig->type ) + "\"" );
+            to_string( existing_type ) + "\"" );
     }
-    return ig;
+    return isd.get();
 }
 
 template < typename T >
@@ -286,7 +293,7 @@ static bool load_str_arr( std::vector < T > &arr, const JsonObject &obj, std::st
 }
 
 bool Item_factory::load_sub_ref( std::unique_ptr < Item_spawn_data > &ptr, const JsonObject &obj,
-                                 const std::string &name, const Item_group &parent )
+                                 const std::string &name, const Item_spawn_data &parent )
 {
     const std::string iname( name + "-item" );
     const std::string gname( name + "-group" );
@@ -329,14 +336,15 @@ bool Item_factory::load_sub_ref( std::unique_ptr < Item_spawn_data > &ptr, const
                                                Single_item_creator::Type::S_ITEM;
         Single_item_creator *result =
             new Single_item_creator( entries.front().first, type, prob, subcontext );
-        result->inherit_ammo_mag_chances( parent.with_ammo, parent.with_magazine );
+        result->inherit_ammo_mag_chances( parent.group_ammo_chance(), parent.group_magazine_chance() );
         ptr.reset( result );
         return true;
     } else if( entries.empty() ) {
         return false;
     }
-    Item_group *result = new Item_group( Item_group::Type::G_COLLECTION, prob, parent.with_ammo,
-                                         parent.with_magazine, subcontext );
+    Item_group *result = new Item_group( Item_group::Type::G_COLLECTION, prob,
+                                         parent.group_ammo_chance(),
+                                         parent.group_magazine_chance(), subcontext );
     ptr.reset( result );
     for( const auto &elem : entries ) {
         if( elem.second ) {
@@ -367,7 +375,7 @@ bool Item_factory::load_string( std::vector < std::string > &vec, const JsonObje
     return result;
 }
 
-void Item_factory::add_entry( Item_group &ig, const JsonObject &obj,
+void Item_factory::add_entry( Item_spawn_data &ig, const JsonObject &obj,
                               const std::string &context )
 {
     std::unique_ptr < Item_group > gptr;
@@ -376,12 +384,14 @@ void Item_factory::add_entry( Item_group &ig, const JsonObject &obj,
     std::string subcontext = "entry within " + context;
     JsonArray jarr;
     if( obj.has_member( "collection" ) ) {
-        gptr = std::make_unique < Item_group > ( Item_group::G_COLLECTION, probability, ig.with_ammo,
-                ig.with_magazine, context, event );
+        gptr = std::make_unique < Item_group > ( Item_group::G_COLLECTION, probability,
+                ig.group_ammo_chance(),
+                ig.group_magazine_chance(), context, event );
         jarr = obj.get_array( "collection" );
     } else if( obj.has_member( "distribution" ) ) {
-        gptr = std::make_unique < Item_group > ( Item_group::G_DISTRIBUTION, probability, ig.with_ammo,
-                ig.with_magazine, context, event );
+        gptr = std::make_unique < Item_group > ( Item_group::G_DISTRIBUTION, probability,
+                ig.group_ammo_chance(),
+                ig.group_magazine_chance(), context, event );
         jarr = obj.get_array( "distribution" );
     }
     if( gptr ) {
@@ -502,7 +512,7 @@ void Item_factory::load_item_group( const JsonArray &entries, const item_group_i
     }
     const Item_group::Type type = is_collection ? Item_group::G_COLLECTION : Item_group::G_DISTRIBUTION;
     std::unique_ptr < Item_spawn_data > &isd = m_template_groups[group_id];
-    Item_group *const ig =
+    Item_spawn_data *const ig =
         make_group_or_throw( group_id, isd, type, ammo_chance, magazine_chance, context );
 
     for( const JsonObject subobj : entries ) {
@@ -544,8 +554,8 @@ void Item_factory::load_item_group( const JsonObject &jsobj, const item_group_id
     } else if( subtype != "collection" ) {
         jsobj.throw_error_at( "subtype", "unknown item group type" );
     }
-    Item_group *ig = make_group_or_throw( group_id, isd, type, jsobj.get_int( "ammo", 0 ),
-                                          jsobj.get_int( "magazine", 0 ), context );
+    Item_spawn_data *ig = make_group_or_throw( group_id, isd, type, jsobj.get_int( "ammo", 0 ),
+                                                jsobj.get_int( "magazine", 0 ), context );
 
     // If it extends, read from the extends block (and extend our itemgroup)
     // Otherwise, read from the object into the fresh itemgroup
@@ -570,7 +580,7 @@ void Item_factory::load_item_group( const JsonObject &jsobj, const item_group_id
     }
 }
 
-void Item_factory::load_item_group_data( const JsonObject &jsobj, Item_group *ig,
+void Item_factory::load_item_group_data( const JsonObject &jsobj, Item_spawn_data *ig,
         const std::string &subtype )
 {
     if( subtype == "old" ) {

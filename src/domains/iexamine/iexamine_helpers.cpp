@@ -211,10 +211,10 @@ void add_firestarter( item *it, std::multimap<int, safe_reference<item>> &firest
                       Character &you, const tripoint_bub_ms &examp )
 {
     const use_function *usef = it->type->get_use( "firestarter" );
-    const auto *actor = usef ? dynamic_cast<const firestarter_actor *>( usef->get_actor_ptr() ) :
-                        nullptr;
-    if( actor && actor->can_use( you, *it, &get_map(), examp ).success() ) {
-        firestarters.emplace( actor->moves_cost_fast, it->get_safe_reference() );
+    const iuse_actor *actor = usef ? usef->get_actor_ptr() : nullptr;
+    if( actor && actor->is_firestarter() &&
+        actor->can_use( you, *it, &get_map(), examp ).success() ) {
+        firestarters.emplace( actor->firestarter_fast_moves(), it->get_safe_reference() );
     }
 }
 
@@ -287,9 +287,8 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
                 continue;
             }
             const use_function *usef = it->type->get_use( "firestarter" );
-            const auto *actor = usef ? dynamic_cast<const firestarter_actor *>( usef->get_actor_ptr() ) :
-                                nullptr;
-            if( !actor ) {
+            const iuse_actor *actor = usef ? usef->get_actor_ptr() : nullptr;
+            if( !actor || !actor->is_firestarter() ) {
                 continue;
             }
             you.add_msg_if_player( _( "You attempt to start a fire with your %s…" ), it->tname() );

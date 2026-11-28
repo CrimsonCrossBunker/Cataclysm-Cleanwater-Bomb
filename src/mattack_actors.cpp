@@ -95,6 +95,8 @@ static const flag_id json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const flag_id json_flag_GRAB( "GRAB" );
 static const flag_id json_flag_GRAB_FILTER( "GRAB_FILTER" );
 
+static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
+
 static const itype_id itype_backpack( "backpack" );
 
 static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
@@ -1017,7 +1019,7 @@ bool melee_actor::call( monster &z ) const
                 for( const tripoint_bub_ms loc : surrounding ) {
                     monster *mon = creatures.creature_at<monster>( loc );
                     if( mon && mon->has_effect_with_flag( json_flag_GRAB_FILTER ) && mon->attack_target() == target ) {
-                        if( target->is_monster() || ( !target->is_monster() &&
+                        if( target->capabilities().is_monster_archetype() || ( !target->capabilities().is_monster_archetype() &&
                                                       mon->is_grabbing( eff.get_bp().id() ) ) ) {
                             grabber = mon;
                             break;
@@ -1045,7 +1047,7 @@ bool melee_actor::call( monster &z ) const
         }
 
         // No second grabs on monsters (exclusive grabs got rolled before this)
-        if( target->is_monster() && target->has_effect_with_flag( json_flag_GRAB ) ) {
+        if( target->capabilities().is_monster_archetype() && target->has_effect_with_flag( json_flag_GRAB ) ) {
             add_msg_debug( debugmode::DF_MATTACK, "Target monster already grabbed, attack failed silently" );
             return false;
         }
@@ -1257,6 +1259,16 @@ std::unique_ptr<mattack_actor> melee_actor::clone() const
     return std::make_unique<melee_actor>( *this );
 }
 
+void melee_actor::validate_damage_types( const mtype_id &mon_id ) const
+{
+    for( const damage_unit &dt : damage_max_instance.damage_units ) {
+        if( !dt.type.is_valid() ) {
+            debugmsg( "Invalid monster attack damage type \"%s\" for monster %s", dt.type.c_str(),
+                      mon_id.c_str() );
+        }
+    }
+}
+
 bite_actor::bite_actor() = default;
 
 void bite_actor::load_internal( const JsonObject &obj, const std::string &src )
@@ -1396,6 +1408,17 @@ int gun_actor::get_max_range()  const
     return max_range;
 }
 
+bool gun_actor::try_return_fire( monster &z, const tripoint_bub_ms &fire_point,
+                                 int distance_to_source, int dispersion ) const
+{
+    sounds::sound( z.pos_bub(), 50, sounds::sound_t::alert,
+                   _( "Detected shots from unseen attacker, return fire mode engaged." ) );
+    if( get_max_range() < distance_to_source ) {
+        return false;
+    }
+    return shoot( z, fire_point, gun_mode_DEFAULT, dispersion );
+}
+
 bool gun_actor::call( monster &z ) const
 {
     map &here = get_map();
@@ -1431,7 +1454,7 @@ bool gun_actor::call( monster &z ) const
     } else {
         target = z.attack_target();
         aim_at = target ? target->pos_bub( here ) : tripoint_bub_ms::zero;
-        if( !target || !z.sees( here, *target ) || ( !target->is_monster() && !z.aggro_character ) ) {
+        if( !target || !z.sees( here, *target ) || ( !target->capabilities().is_monster_archetype() && !z.aggro_character ) ) {
             if( !target_moving_vehicles ) {
                 return false;
             }
@@ -1478,8 +1501,8 @@ bool gun_actor::try_target( monster &z, Creature &target ) const
     }
 
     const bool require_targeting = ( require_targeting_player && target.capabilities().requires_prompts ) ||
-                                   ( require_targeting_npc && target.is_npc() ) ||
-                                   ( require_targeting_monster && target.is_monster() );
+                                   ( require_targeting_npc && target.capabilities().is_character_archetype() && !target.capabilities().requires_prompts ) ||
+                                   ( require_targeting_monster && target.capabilities().is_monster_archetype() );
     const bool not_targeted = require_targeting && !z.has_effect( effect_targeted );
     const bool not_laser_locked = require_targeting && laser_lock &&
                                   !target.has_effect( effect_was_laserlocked );

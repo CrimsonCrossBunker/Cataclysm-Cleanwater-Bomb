@@ -212,8 +212,7 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
         }
         g->place_player( pnt );
     } else {
-        npc &guy = dynamic_cast<npc &>( char_self );
-        guy.setpos( here, pnt );
+        char_self.setpos( here, pnt );
     }
     z.facing = char_self.facing;
     // some rideable mechs have night-vision

@@ -514,6 +514,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
         }
     }
 
+    Character *const target_char = t.as_character();
     if( technique.knockback_dist && !( t.has_flag( mon_flag_IMMOBILE ) ||
                                        t.has_flag( json_flag_CANNOT_MOVE ) ) ) {
         const tripoint_bub_ms prev_pos = t_pos; // track target startpoint for knockback_follow
@@ -524,8 +525,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
             t.knock_back_from( kb_point );
         }
 
-        Character *passenger = t.as_character();
-        if( passenger && passenger->body_state().in_vehicle ) {
+        if( target_char && target_char->body_state().in_vehicle ) {
             here.unboard_vehicle( prev_pos );
         }
 
@@ -555,8 +555,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
         // Remove our grab if we knocked back our grabber (if we can do so is handled by tech conditions)
         if( has_flag( json_flag_GRAB ) && t.has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
             for( const effect &eff : get_effects_with_flag( json_flag_GRAB ) ) {
-                if( t.is_monster() ) {
-                    monster *m = t.as_monster();
+                if( monster *m = t.as_monster() ) {
                     if( m->is_grabbing( eff.get_bp().id() ) ) {
                         m->remove_grab( eff.get_bp().id() );
                         const std::string released_body_part_name = eff.get_bp()->name.translated();
@@ -569,29 +568,28 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
         }
     }
 
-    Character *you = dynamic_cast<Character *>( &t );
-
-    if( technique.take_weapon && !has_weapon() && you != nullptr && you->is_armed() &&
-        !you->is_hallucination() ) {
-        if( you->capabilities().requires_prompts ) {
+    if( technique.take_weapon && !has_weapon() && target_char != nullptr && target_char->is_armed() &&
+        !target_char->is_hallucination() ) {
+        if( target_char->capabilities().requires_prompts ) {
             add_msg_if_npc( _( "<npcname> disarms you and takes your weapon!" ) );
         } else {
             add_msg_player_or_npc( _( "You disarm %s and take their weapon!" ),
                                    _( "<npcname> disarms %s and takes their weapon!" ),
-                                   you->get_name() );
+                                   target_char->get_name() );
         }
-        wield( you->get_wielded_item() );
+        wield( target_char->get_wielded_item() );
     }
 
-    if( technique.disarms && you != nullptr && you->is_armed() && !you->is_hallucination() ) {
-        item weap = you->remove_weapon();
-        here.add_item_or_charges( you->pos_bub(), weap );
-        if( you->capabilities().requires_prompts ) {
+    if( technique.disarms && target_char != nullptr && target_char->is_armed() &&
+        !target_char->is_hallucination() ) {
+        item weap = target_char->remove_weapon();
+        here.add_item_or_charges( target_char->pos_bub(), weap );
+        if( target_char->capabilities().requires_prompts ) {
             add_msg_if_npc( _( "<npcname> disarms you!" ) );
         } else {
             add_msg_player_or_npc( _( "You disarm %s!" ),
                                    _( "<npcname> disarms %s!" ),
-                                   you->get_name() );
+                                   target_char->get_name() );
         }
     }
 

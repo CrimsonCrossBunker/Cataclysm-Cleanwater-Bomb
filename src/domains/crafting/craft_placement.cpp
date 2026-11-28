@@ -301,7 +301,7 @@ item_location place_craft_or_disassembly(
     if( !target ) {
         if( !ccb::domains::character::has_two_arms_lifting( ch ) ) {
             craft_in_world = set_item_map_or_vehicle( ch, ch.pos_bub(), craft );
-        } else if( !ch.has_wield_conflicts( craft ) || ch.is_npc() ) {
+        } else if( !ch.has_wield_conflicts( craft ) || !ch.capabilities().requires_prompts ) {
             craft_wield();
         } else {
             enum option : int {

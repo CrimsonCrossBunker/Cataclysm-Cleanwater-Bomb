@@ -175,7 +175,7 @@ void item::extended_photo_def::serialize( JsonOut &jsout ) const
 std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub_ms & )
 {
     //restrictions
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {

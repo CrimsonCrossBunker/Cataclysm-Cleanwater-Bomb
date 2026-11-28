@@ -319,14 +319,11 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
             units::to_millijoule( deactivation_cost )
         }
     } );
-    Creature *live_creature = character_reference.get();
-    Character *live_character = live_creature == nullptr ? nullptr :
-                                live_creature->as_character();
-    if( !lifetime || live_character == nullptr ) {
+    if( !lifetime || !character_reference ) {
         return false;
     }
     const std::optional<bionic *> deactivated_bionic =
-        live_character->find_bionic_by_uid( deactivation_uid );
+        find_bionic_by_uid( deactivation_uid );
     if( !deactivated_bionic ) {
         return true;
     }
@@ -572,14 +569,11 @@ void ccb::domains::character::force_bionic_deactivation( Character &char_self,  
     time_duration old_time = bio.incapacitated_time;
     bio.incapacitated_time = 0_turns;
     char_self.deactivate_bionic( bio, true );
-    Creature *live_creature = character_reference.get();
-    Character *live_character = live_creature == nullptr ? nullptr :
-                                live_creature->as_character();
-    if( live_character == nullptr ) {
+    if( !character_reference ) {
         return;
     }
     const std::optional<bionic *> current_bio =
-        live_character->find_bionic_by_uid( bio_uid );
+        char_self.find_bionic_by_uid( bio_uid );
     if( current_bio ) {
         ( **current_bio ).powered = false;
         ( **current_bio ).incapacitated_time = old_time;

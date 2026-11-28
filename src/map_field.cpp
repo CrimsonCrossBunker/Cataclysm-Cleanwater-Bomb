@@ -1808,9 +1808,9 @@ void map::player_in_field( Character &you )
         }
         // Process npc complaints (moved here from fields processing)
         if( const int chance = std::get<0>( ft->npc_complain_data ) ) {
-            if( you.is_npc() && chance > 0 && one_in( chance ) ) {
+            if( npc *you_npc = you.as_npc(); you_npc != nullptr && chance > 0 && one_in( chance ) ) {
                 const auto &npc_complain_data = ft->npc_complain_data;
-                ( static_cast<npc *>( &you ) )->complain_about( std::get<1>( npc_complain_data ),
+                you_npc->complain_about( std::get<1>( npc_complain_data ),
                         std::get<2>( npc_complain_data ),
                         std::get<3>( npc_complain_data ).translated() );
             }
@@ -1874,13 +1874,10 @@ void map::maybe_apply_field_effect( const std::vector<field_effect> &vfe, Creatu
 
 void map::creature_in_field( Creature &critter )
 {
-    if( critter.is_monster() ) {
-        monster_in_field( *static_cast<monster *>( &critter ) );
-    } else {
-        Character *you = critter.as_character();
-        if( you ) {
-            player_in_field( *you );
-        }
+    if( monster *mon = critter.as_monster() ) {
+        monster_in_field( *mon );
+    } else if( Character *you = critter.as_character() ) {
+        player_in_field( *you );
     }
 
     field &curfield = get_field( critter.pos_bub() );

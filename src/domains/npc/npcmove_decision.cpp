@@ -134,10 +134,12 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
     if( urgent.any_true() ) {
         const item &medicine = who.get_healing_item( urgent );
         const use_function *use = medicine.is_null() ? nullptr : medicine.get_use( "heal" );
-        const auto *healing = use ? dynamic_cast<const heal_actor *>( use->get_actor_ptr() ) : nullptr;
-        if( healing && !medicine.is_filthy() && craft_reservation::usable_by_automation( medicine ) &&
-            medicine.ammo_sufficient( &who ) && ( !urgent.bleed || healing->get_stopbleed_level( who ) > 0 ) &&
-            has_combat_action_window( who, cache, target, healing->healing_cost( who ) ) ) {
+        const iuse_actor *healing = use ? use->get_actor_ptr() : nullptr;
+        if( healing && healing->is_healing_actor() && !medicine.is_filthy() &&
+            craft_reservation::usable_by_automation( medicine ) &&
+            medicine.ammo_sufficient( &who ) &&
+            ( !urgent.bleed || healing->healing_stopbleed_level( who ) > 0 ) &&
+            has_combat_action_window( who, cache, target, healing->healing_action_cost( who ) ) ) {
             cache.can_heal = urgent;
             return npc_heal;
         }
@@ -359,12 +361,12 @@ npc_action npc::autonomous_combat_action()
             return false;
         }
         const use_function *use = medical.get_use( "heal" );
-        const heal_actor *healing = use ? dynamic_cast<const heal_actor *>( use->get_actor_ptr() ) :
-                                    nullptr;
-        return healing &&
-               autonomous_action_window( healing->healing_cost( *this ) + approach_moves, approach_tiles );
+        const iuse_actor *healing = use ? use->get_actor_ptr() : nullptr;
+        return healing && healing->is_healing_actor() &&
+               autonomous_action_window( healing->healing_action_cost( *this ) + approach_moves, approach_tiles );
     };
     shared_ptr_fast<Creature> rescue;
+    character_id rescue_id;
     healing_options rescue_options;
     rescue_options.clear_all();
     int rescue_score = 0;
@@ -400,6 +402,7 @@ npc_action npc::autonomous_combat_action()
         const int score = priority * 10 - approach;
         if( treatment_window( approach_moves, approach ) && score > rescue_score ) {
             rescue = friend_ptr;
+            rescue_id = patient->getID();
             rescue_options = ai_cache.can_heal;
             rescue_score = score;
         }
@@ -407,7 +410,7 @@ npc_action npc::autonomous_combat_action()
     if( rescue ) {
         ai_cache.ally = rescue;
         ai_cache.can_heal = rescue_options;
-        autonomy.rescue_patient = rescue->as_character()->getID();
+        autonomy.rescue_patient = rescue_id;
         autonomy.rescue_until = calendar::turn + 5_seconds;
         autonomy.recovering_until = calendar::turn + 10_seconds;
         autonomy.reason = _( "Treating a critically injured teammate while there is time." );

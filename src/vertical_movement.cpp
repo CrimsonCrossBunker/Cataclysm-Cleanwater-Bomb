@@ -316,6 +316,14 @@ std::optional<tripoint_abs_ms> ledge_peek_position( const Character &who, const 
     return where == ledge ? std::nullopt : std::make_optional( here.get_abs( where ) );
 }
 
+static bool is_yieldable_stair_occupant( const Creature &blocker )
+{
+    const npc *person = blocker.as_npc();
+    const monster *mon = blocker.as_monster();
+    return ( person && !ccb::domains::character::is_player_controlled( *person ) &&
+             !person->is_enemy() ) || ( mon && mon->friendly == -1 );
+}
+
 std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map &here,
         int direction )
 {
@@ -352,11 +360,7 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
     if( here.has_flag( stairs_flag, origin ) ) {
         if( const auto stairs = g->find_stairs( here, vertical.z(), origin ) ) {
             const Creature *blocker = get_creature_tracker().creature_at( *stairs );
-            const npc *person = blocker ? blocker->as_npc() : nullptr;
-            const monster *mon = blocker ? blocker->as_monster() : nullptr;
-            if( !blocker || blocker == &who ||
-                ( person && !ccb::domains::character::is_player_controlled( *(person) ) && !person->is_enemy() ) ||
-                ( mon && mon->friendly == -1 ) ) {
+            if( !blocker || blocker == &who || is_yieldable_stair_occupant( *blocker ) ) {
                 append( *stairs );
             }
         }
@@ -735,14 +739,11 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             choices.landing = here.get_abs( *stairs );
             if( const Creature *blocker = get_creature_tracker().creature_at( *stairs ) ) {
                 const Character *person = blocker->as_character();
-                const npc *guy = blocker->as_npc();
-                const monster *mon = blocker->as_monster();
                 if( person && person != &who && ccb::domains::character::is_player_controlled( *(person) ) ) {
                     prompt.title = _( "Another player is blocking the stairs." );
                     return prompt;
                 }
-                option.blocker = blocker != &who && !( ( guy && !guy->is_enemy() ) || ( mon &&
-                                                       mon->friendly == -1 ) );
+                option.blocker = blocker != &who && !is_yieldable_stair_occupant( *blocker );
             }
         } else {
             choices.landing = here.get_abs( vertical );

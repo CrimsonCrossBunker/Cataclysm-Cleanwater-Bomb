@@ -326,65 +326,8 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
         std::set<std::string> strings;
         std::set<std::string> booleans;
         std::set<std::string> extra;
-        if( dynamic_cast<plot_options *>( options.get() ) ) {
-            strings = { "mark", "seed", "fertilizer" };
-            for( const std::string &key : strings ) {
-                const itype_id id( object.get_string( key ) );
-                if( !id.is_null() && !id.is_valid() ) {
-                    return nullptr;
-                }
-            }
-            const itype_id seed( object.get_string( "seed" ) );
-            if( !seed.is_null() && !seed->seed ) {
-                return nullptr;
-            }
-        } else if( dynamic_cast<blueprint_options *>( options.get() ) ) {
-            strings = { "mark", "group", "index" };
-            const construction_str_id construction( object.get_string( "index" ) );
-            const construction_group_str_id group( object.get_string( "group" ) );
-            if( !construction.is_valid() || !group.is_valid() || construction->group != group ||
-                construction->post_terrain != object.get_string( "mark" ) ) {
-                return nullptr;
-            }
-        } else if( dynamic_cast<loot_options *>( options.get() ) ) {
-            strings = { "mark" };
-            if( definition.type == zone_type_LOOT_ITEM_GROUP &&
-                !item_group::group_is_defined( item_group_id( object.get_string( "mark" ) ) ) ) {
-                return nullptr;
-            }
-        } else if( dynamic_cast<unload_options *>( options.get() ) ) {
-            strings = { "mark" };
-            booleans = { "mods", "molle", "sparse_only", "always_unload" };
-            extra = { "sparse_threshold" };
-            const int threshold = object.get_int( "sparse_threshold" );
-            if( threshold < 0 || threshold > 1000000 ) {
-                return nullptr;
-            }
-        } else if( dynamic_cast<study_zone_options *>( options.get() ) ) {
-            extra = { "npc_skill_preferences", "character_skill_preferences" };
-            size_t names = 0;
-            for( const std::string &field : extra ) {
-                if( !object.has_member( field ) ) {
-                    continue; // Legacy saves have only name preferences.
-                }
-                const JsonObject preferences = object.get_object( field );
-                for( const JsonMember &member : preferences ) {
-                    if( ++names > 256 || member.name().size() > 256 ) {
-                        return nullptr;
-                    }
-                    const JsonArray skills = preferences.get_array( member.name() );
-                    if( skills.size() > 256 ) {
-                        return nullptr;
-                    }
-                    for( const JsonValue &value : skills ) {
-                        if( !skill_id( value.get_string() ).is_valid() ) {
-                            return nullptr;
-                        }
-                    }
-                }
-            }
-        } else if( dynamic_cast<ignorable_options *>( options.get() ) ) {
-            booleans = { "ignore_contents" };
+        if( !options->validate_edit_json( definition.type, object, strings, booleans, extra ) ) {
+            return nullptr;
         }
         for( const std::string &key : strings ) {
             if( object.get_string( key ).size() > 4096 ) {

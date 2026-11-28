@@ -101,6 +101,9 @@ class iuse_function_wrapper : public iuse_actor
         std::unique_ptr<iuse_actor> clone() const override {
             return std::make_unique<iuse_function_wrapper>( *this );
         }
+        bool is_function_wrapper() const override {
+            return true;
+        }
 
         bool is_immediate_consumption() const override {
             // These native callbacks use the supplied Character and finish
@@ -194,8 +197,8 @@ bool Item_factory::has_iuse( const item_action_id &type )
 bool Item_factory::has_parameterless_iuse( const item_action_id &type )
 {
     const auto it = iuse_function_list.find( type );
-    return it != iuse_function_list.end() &&
-           dynamic_cast<const iuse_function_wrapper *>( it->second.get_actor_ptr() ) != nullptr;
+    return it != iuse_function_list.end() && it->second.get_actor_ptr() != nullptr &&
+           it->second.get_actor_ptr()->is_function_wrapper();
 }
 
 void Item_factory::add_iuse( const std::string &type, const use_function_pointer f )

@@ -232,7 +232,7 @@ ret_val<void> ccb::domains::character::can_try_dodge( const Character &char_self
     if( ccb::domains::character::get_stamina_dodge_modifier( char_self ) <= 0.11 ) {
         add_msg_debug( debugmode::DF_MELEE, "Stamina too low to dodge.  Stamina: %d", char_self.get_stamina() );
         add_msg_debug( debugmode::DF_MELEE, "Stamina dodge modifier: %f", ccb::domains::character::get_stamina_dodge_modifier( char_self ) );
-        return ret_val<void>::make_failure( !char_self.is_npc() ? _( "Your stamina is too low to attempt to dodge." )
+        return ret_val<void>::make_failure( char_self.capabilities().requires_prompts ? _( "Your stamina is too low to attempt to dodge." )
                                             :
                                             _( "<npcname>'s stamina is too low to attempt to dodge." ) );
     }
@@ -507,12 +507,12 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     }
 
     // Creature attacking an invisible player will remain aware of their location as long as they keep hitting something
-    if( capabilities().requires_prompts && source->is_monster() && source->has_effect( effect_stumbled_into_invisible ) ) {
+    if( capabilities().requires_prompts && source->capabilities().is_monster_archetype() && source->has_effect( effect_stumbled_into_invisible ) ) {
         source->as_monster()->stumble_invis( *this, false );
     }
 
-    if( is_npc() ) {
-        as_npc()->on_attacked( *source );
+    if( npc *guy = as_npc() ) {
+        guy->on_attacked( *source );
     }
 
     bool u_see = get_player_view().sees( *here, *this );

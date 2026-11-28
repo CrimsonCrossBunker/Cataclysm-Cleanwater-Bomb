@@ -224,7 +224,7 @@ void ccb::domains::character::cough( Character &char_self,  bool harmful, int lo
         }
     }
 
-    if( !char_self.is_npc() ) {
+    if( char_self.capabilities().requires_prompts ) {
         add_msg( m_bad, _( "You cough heavily." ) );
     }
     sounds::sound( char_self.pos_bub(), loudness, sounds::sound_t::speech, _( "a hacking cough." ), false, "misc",

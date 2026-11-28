@@ -222,7 +222,7 @@ bool ccb::domains::character::check_outbounds_activity( Character &char_self,  c
     if( ( act.placement != tripoint_abs_ms() && act.placement != player_activity::invalid_place &&
           !here.inbounds( here.get_bub( act.placement ) ) ) || ( !act.coords.empty() &&
                   !here.inbounds( here.get_bub( act.coords.back() ) ) ) ) {
-        if( char_self.is_npc() && !check_only ) {
+        if( !char_self.capabilities().requires_prompts && !check_only ) {
             // stash activity for when reloaded.
             char_self.mind().stashed_outbounds_activity = act;
             if( !char_self.mind().backlog.empty() ) {
@@ -342,12 +342,13 @@ void Character::assign_activity( const player_activity &act )
     }
 #endif
 
-    if( is_npc() && mind_.activity ) {
-        ccb::domains::character::cancel_stashed_activity( *this );
-        npc *guy = dynamic_cast < npc * >( this );
-        guy->set_attitude( NPCATT_ACTIVITY );
-        guy->set_mission( NPC_MISSION_ACTIVITY );
-        guy->current_activity_id = mind_.activity.id();
+    if( mind_.activity ) {
+        if( npc *guy = as_npc() ) {
+            ccb::domains::character::cancel_stashed_activity( *this );
+            guy->set_attitude( NPCATT_ACTIVITY );
+            guy->set_mission( NPC_MISSION_ACTIVITY );
+            guy->current_activity_id = mind_.activity.id();
+        }
     }
 }
 

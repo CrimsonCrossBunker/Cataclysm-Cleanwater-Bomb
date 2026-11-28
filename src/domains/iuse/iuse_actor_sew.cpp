@@ -146,7 +146,7 @@ void sew_advanced_actor::finalize( const itype_id &my_item_type )
 std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         const tripoint_bub_ms & ) const
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {

@@ -43,6 +43,19 @@ class zone_sort_activity_actor : public zone_activity_actor
         const std::vector<tripoint_abs_ms> &get_dropoff_coords() const {
             return dropoff_coords;
         }
+        std::optional<int> zone_sort_viewport_restore_zoom( bool had_visual_lock ) const override {
+            return ( viewport_was_active || had_visual_lock ) ?
+                   std::optional<int>( viewport_saved_zoom ) : std::nullopt;
+        }
+        bool collect_zone_sort_viewport_tiles( std::unordered_set<tripoint_abs_ms> &tiles,
+                bool &has_active_viewport ) const override {
+            has_active_viewport = viewport_was_active;
+            if( viewport_was_active ) {
+                tiles.insert( coord_set.begin(), coord_set.end() );
+                tiles.insert( dropoff_coords.begin(), dropoff_coords.end() );
+            }
+            return true;
+        }
 
         // Viewport lock state -- serialized for save/load zoom restoration
         bool viewport_was_active = false;

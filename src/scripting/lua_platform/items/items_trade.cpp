@@ -367,10 +367,12 @@ std::optional<game_handle_error> stage_platform_trade_items(
                 "overlapping_holder", "trade source and destination Characters must differ"
             };
         }
-        if( ( source_is_avatar && !source.character->capabilities().requires_prompts ) ||
-            ( source_is_npc && !source.character->is_npc() ) ||
-            ( destination_is_avatar && !destination.character->capabilities().requires_prompts ) ||
-            ( destination_is_npc && !destination.character->is_npc() ) ) {
+        const auto matches_subtype = []( const Character & ch, bool want_avatar, bool want_npc ) {
+            return ( !want_avatar || ch.capabilities().requires_prompts ) &&
+                   ( !want_npc || ch.as_npc() != nullptr );
+        };
+        if( !matches_subtype( *source.character, source_is_avatar, source_is_npc ) ||
+            !matches_subtype( *destination.character, destination_is_avatar, destination_is_npc ) ) {
             return game_handle_error{
                 "wrong_subtype", "trade holders must resolve to their exact avatar/NPC subtype"
             };

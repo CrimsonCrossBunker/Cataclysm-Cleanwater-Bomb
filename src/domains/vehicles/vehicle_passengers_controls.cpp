@@ -305,11 +305,11 @@ int vehicle::get_passenger_count( bool hostile ) const
 {
     int count = 0;
     for( const rider_data &rd : get_riders() ) {
-        if( rd.psg->is_npc() && rd.psg->as_npc()->is_enemy() == hostile ) {
+        if( const npc *psg_npc = rd.psg->as_npc(); psg_npc != nullptr && psg_npc->is_enemy() == hostile ) {
             count++;
         }
-        if( rd.psg->is_monster() &&
-            ( rd.psg->as_monster()->attitude( get_avatar().as_character() ) == monster_attitude::MATT_ATTACK )
+        if( rd.psg->capabilities().is_monster_archetype() &&
+            ( rd.psg->as_monster()->attitude( &get_avatar() ) == monster_attitude::MATT_ATTACK )
             ==
             hostile ) {
             count++;

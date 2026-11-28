@@ -165,7 +165,7 @@ ccb::domains::character::select_tool_component( Character &char_self,  const std
     }
 
     if( ( both_has.size() + player_has.size() + map_has.size() == 1 ) || automatic ||
-        ( !npc_query && char_self.is_npc() ) ) {
+        ( !npc_query && !char_self.capabilities().requires_prompts ) ) {
         if( !both_has.empty() ) {
             selected.use_from = usage_from::both;
             selected.comp = both_has[0];

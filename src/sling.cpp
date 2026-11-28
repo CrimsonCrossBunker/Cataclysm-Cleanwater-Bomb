@@ -70,10 +70,11 @@ static const skill_id skill_throw( "throw" );
 
 namespace
 {
-const iuse_transform *sling_activation( const item &ammo )
+const iuse_actor *sling_activation( const item &ammo )
 {
     const use_function *use = ammo.type->get_use( "transform" );
-    return use ? dynamic_cast<const iuse_transform *>( use->get_actor_ptr() ) : nullptr;
+    const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
+    return actor != nullptr && actor->valid_sling_transform() ? actor : nullptr;
 }
 
 item single_round( const item &ammo )
@@ -93,10 +94,9 @@ bool is_sling_launcher( const item &weapon )
 
 bool is_sling_ammunition( const item &ammo )
 {
-    const iuse_transform *activation = sling_activation( ammo );
+    const iuse_actor *activation = sling_activation( ammo );
     return ammo.has_flag( json_flag_SLING_AMMO ) && !ammo.active && ammo.count() > 0 &&
-           activation && !activation->set_timer && !activation->transform.target.is_empty() &&
-           activation->transform.target_group.is_empty() && activation->transform.container.is_empty();
+           activation != nullptr;
 }
 
 ret_val<void> can_launch_sling( const Character &who, const item_location &ammo )
@@ -118,22 +118,15 @@ ret_val<void> can_launch_sling( const Character &who, const item_location &ammo 
     if( ccb::domains::character::throw_range( who,  single_round( *ammo ) ) <= 0 ) {
         return ret_val<void>::make_failure( _( "That is too heavy to launch." ) );
     }
-    iuse_transform activation = *sling_activation( *ammo );
-    // The sling holds the round during activation.  Keep the ordinary hand-use
-    // action and all its other requirements unchanged.
-    activation.need_wielding = false;
-    if( activation.need_fire && ( who.is_underwater() || !ccb::domains::character::has_fire( who,  activation.need_fire ) ) ) {
-        return ret_val<void>::make_failure( _( "You need a usable source of fire to light this fuse." ) );
-    }
     const item round = single_round( *ammo );
-    return activation.can_use( who, round, &get_map(), who.pos_bub() );
+    return sling_activation( *ammo )->can_use_from_sling( who, round, &get_map(), who.pos_bub() );
 }
 
 int sling_launch_moves( const Character &who, const item_location &ammo )
 {
-    const iuse_transform *activation = sling_activation( *ammo );
+    const iuse_actor *activation = sling_activation( *ammo );
     return 200 + throw_cost( who, single_round( *ammo ) ) + ammo.obtain_cost( who, 1 ) +
-           ( activation ? activation->moves : 0 );
+           ( activation ? activation->transform_move_cost() : 0 );
 }
 
 std::optional<dealt_projectile_attack> launch_sling( Character &who, item_location ammo,
@@ -174,12 +167,11 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
         proj.proj_effects.insert( ammo_effect_WIDE );
     }
 
-    iuse_transform activation = *sling_activation( round );
-    activation.need_wielding = false;
+    const iuse_actor *activation = sling_activation( round );
     const itype_id inactive_type = round.typeId();
     // Only a confirmed, valid shot can consume ignition resources or start the fuse.
     // Do not copy AMMO explosion effects: the dropped live item owns detonation.
-    if( !activation.use( &who, round, &get_map(), who.pos_bub() ) ||
+    if( !activation || !activation->use_from_sling( who, round, &get_map(), who.pos_bub() ) ||
         round.typeId() == inactive_type || !round.active ) {
         return std::nullopt;
     }
@@ -189,7 +181,7 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     } else {
         ammo.remove_item();
     }
-    who.mod_moves( -( moves - activation.moves ) );
+    who.mod_moves( -( moves - activation->transform_move_cost() ) );
     who.mod_stamina( static_cast<int>( std::round( stamina * stamina_multiplier ) ) );
     if( round.has_flag( flag_ACT_ON_RANGED_HIT ) ) {
         proj.proj_effects.insert( ammo_effect_ACT_ON_RANGED_HIT );
@@ -206,15 +198,7 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
         if( hit.second.first == 0 ) {
             continue;
         }
-        if( monster *mon = hit.first->as_monster() ) {
-            const cata::event event = cata::event::make<event_type::character_ranged_attacks_monster>(
-                                          who.getID(), launcher_type, inactive_type, true, mon->type->id );
-            get_event_bus().send_with_talker( &who, mon, event );
-        } else if( Character *person = hit.first->as_character() ) {
-            const cata::event event = cata::event::make<event_type::character_ranged_attacks_character>(
-                                          who.getID(), launcher_type, inactive_type, true, person->getID(), person->get_name() );
-            get_event_bus().send_with_talker( &who, person, event );
-        }
+        send_ranged_attack_event( who, *hit.first, launcher_type, inactive_type, true );
     }
     Creature *hit = result.last_hit_critter;
     if( hit && !hit->has_flag( mon_flag_IMMOBILE ) && !hit->has_flag( json_flag_CANNOT_MOVE ) ) {

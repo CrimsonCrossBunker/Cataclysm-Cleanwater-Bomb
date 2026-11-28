@@ -103,9 +103,11 @@ void multi_zone_activity_actor::start( player_activity &, Character &who )
     if( !progress->personal_origin ) {
         // Fetching is a child of the same work order, not a new personal-zone origin.
         if( get_type() == ACT_FETCH_REQUIRED && !who.mind().backlog.empty() ) {
-            if( const auto *parent = dynamic_cast<const multi_zone_activity_actor *>(
-                                         who.mind().backlog.front().actor.get() ) ) {
-                progress->personal_origin = parent->query_for( who ).origin;
+            const activity_actor *parent_actor = who.mind().backlog.front().actor.get();
+            if( parent_actor != nullptr && parent_actor->is_multi_zone_activity() ) {
+                if( const auto ctx = parent_actor->zone_query_for( who ) ) {
+                    progress->personal_origin = ctx->origin;
+                }
             }
         }
         if( !progress->personal_origin ) {
@@ -332,7 +334,7 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
     }
     // scanned every location, tried every route, we're out of eligible zone tiles and the activity is over.
     if( !check_only ) {
-        if( you.is_npc() ) {
+        if( !you.capabilities().requires_prompts ) {
             multi_activity_actor::activity_failure_message( you, current_activity, req_fail_reason,
                     src_sorted.empty() );
         }
@@ -374,7 +376,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
     if( reason == do_activity_reason::REFUSES_THIS_WORK ) {
         you.add_msg_if_player( m_info,
                                _( "There's a human corpse there.  You wouldn't want to butcher it by accident." ) );
-        if( you.is_npc() ) {
+        if( !you.capabilities().requires_prompts ) {
             add_msg_if_player_sees( you, m_info, _( "%s refuses to butcher a human corpse." ),
                                     you.disp_name() );
         }
@@ -385,7 +387,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
     } else if( multi_activity_actor::activity_reason_continue( reason ) ) {
         // we can do it, but we need to fetch some stuff first
         // before we set the task to fetch components - is it even worth it? are the components anywhere?
-        if( you.is_npc() ) {
+        if( !you.capabilities().requires_prompts ) {
             if( zone ) {
                 add_msg_if_player_sees( you, m_info,
                                         _( "%s is trying to find necessary items to do the %s job on zone %s, reason %s" ),
@@ -401,7 +403,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
         std::vector<tripoint_bub_ms> loot_zone_spots;
         std::vector<tripoint_bub_ms> combined_spots;
         for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
-                 you.pos_abs(), MAX_VIEW_DISTANCE, you.is_npc() && !ccb::domains::character::is_player_controlled( you ), fac_id,
+                 you.pos_abs(), MAX_VIEW_DISTANCE, you.capabilities().is_ai_controlled(), fac_id,
                  &query ) ) {
             loot_zone_spots.emplace_back( elem );
             combined_spots.emplace_back( elem );
@@ -468,9 +470,10 @@ requirement_check_result multi_zone_activity_actor::fetch_requirements( Characte
 
     map &here = get_map();
 
-    if( you.as_npc() && !ccb::domains::character::is_player_controlled( you ) &&
-        you.as_npc()->job.fetch_history.count( what_we_need.str() ) != 0 &&
-        you.as_npc()->job.fetch_history[what_we_need.str()] == calendar::turn ) {
+    if( const npc *npc_you = you.as_npc();
+        npc_you != nullptr && !ccb::domains::character::is_player_controlled( you ) &&
+        npc_you->job.fetch_history.count( what_we_need.str() ) != 0 &&
+        npc_you->job.fetch_history.at( what_we_need.str() ) == calendar::turn ) {
         // this may be a failed fetch already. Quit task to avoid infinite loop.
         you.mind().activity = player_activity();
         you.mind().backlog.clear();
@@ -516,8 +519,10 @@ void multi_zone_activity_actor::serialize( JsonOut &jsout ) const
 
 void fetch_required_activity_actor::set_npc_fetch_history( Character &you )
 {
-    if( !fetch_requirements.is_empty() && you.as_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
-        you.as_npc()->job.fetch_history[fetch_requirements.str()] = calendar::turn;
+    if( !fetch_requirements.is_empty() && !ccb::domains::character::is_player_controlled( you ) ) {
+        if( npc *npc_you = you.as_npc() ) {
+            npc_you->job.fetch_history[fetch_requirements.str()] = calendar::turn;
+        }
     }
 }
 
@@ -620,13 +625,11 @@ void migration_cancel_activity_actor::do_turn( player_activity &act, Character &
     revert( act, who );
 
     // Ensure that neither avatars nor npcs end up in an invalid state
-    if( who.is_npc() ) {
-        npc &npc_who = dynamic_cast<npc &>( who );
-        npc_who.revert_after_activity();
+    if( npc *npc_who = who.as_npc() ) {
+        npc_who->revert_after_activity();
     } else {
-        avatar &avatar_who = dynamic_cast<avatar &>( who );
-        ccb::domains::character::clear_destination( avatar_who );
-        avatar_who.mind().backlog.clear();
+        ccb::domains::character::clear_destination( who );
+        who.mind().backlog.clear();
     }
 }
 

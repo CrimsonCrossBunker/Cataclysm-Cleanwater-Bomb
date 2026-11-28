@@ -325,10 +325,8 @@ void install_activity_api_extended(
         if( teacher == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const auto *accepted_teaching =
-            dynamic_cast<const training_activity_actor *>( teacher->mind().activity.actor.get() );
-        if( !teacher->mind().activity || accepted_teaching == nullptr ||
-            !accepted_teaching->matches_assignment( teaching_assignment ) ) {
+        if( !teacher->mind().activity || !teacher->mind().activity.actor ||
+            !teacher->mind().activity.actor->matches_training_assignment( teaching_assignment ) ) {
             return make_game_error_result( state, {
                 "assignment_rejected",
                 "A synchronous activity callback replaced the teaching activity"

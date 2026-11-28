@@ -232,7 +232,7 @@ void Character::process_turn()
     }
     // NPCs currently don't make any use of their scent, pointless to calculate it
     // TODO: make use of NPC scent.
-    if( !is_npc() ) {
+    if( capabilities().requires_prompts ) {
         if( !has_effect( effect_masked_scent ) ) {
             ccb::domains::character::restore_scent( *this );
         }
@@ -297,7 +297,7 @@ void Character::process_turn()
     }
 
     // Update time spent conscious in this overmap tile for the Nomad traits.
-    if( !is_npc() && ( has_trait( trait_NOMAD ) || has_trait( trait_NOMAD2 ) ||
+    if( capabilities().requires_prompts && ( has_trait( trait_NOMAD ) || has_trait( trait_NOMAD2 ) ||
                        has_trait( trait_NOMAD3 ) ) &&
         !has_effect( effect_sleep ) && !has_effect( effect_narcosis ) ) {
         const tripoint_abs_omt ompos = pos_abs_omt();
@@ -309,7 +309,7 @@ void Character::process_turn()
         }
     }
     // Decay time spent in other overmap tiles.
-    if( !is_npc() && calendar::once_every( 1_hours ) ) {
+    if( capabilities().requires_prompts && calendar::once_every( 1_hours ) ) {
         const tripoint_abs_omt ompos = pos_abs_omt();
         const time_point now = calendar::turn;
         time_duration decay_time = 0_days;
@@ -686,7 +686,7 @@ void ccb::domains::character::pause( Character &char_self )
     char_self.progression().martial_arts_data->ma_onpause_effects( char_self );
     char_self.progression().magic->channel_magic( char_self );
 
-    if( char_self.is_npc() ) {
+    if( !char_self.capabilities().requires_prompts ) {
         // The stuff below doesn't apply to NPCs
         // search_surroundings should eventually do, though
         return;

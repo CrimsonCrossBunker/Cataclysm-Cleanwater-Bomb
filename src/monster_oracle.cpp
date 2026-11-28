@@ -21,6 +21,13 @@ const Creature *monster_oracle_t::get_subject() const
     return subject;
 }
 
+status_t monster_oracle_t::apply_monster_predicate(
+    const std::function<status_t( const monster_oracle_t &, std::string_view )> &fn,
+    const std::string_view argument ) const
+{
+    return fn( *this, argument );
+}
+
 status_t monster_oracle_t::not_hallucination( std::string_view ) const
 {
     return subject->is_hallucination() ? status_t::failure : status_t::running;

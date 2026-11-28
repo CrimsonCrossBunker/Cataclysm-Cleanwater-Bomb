@@ -123,8 +123,8 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     }
 
     const use_function *use_fun = used_tool->get_use( iuse_name_string );
-    const heal_actor *actor = dynamic_cast<const heal_actor *>( use_fun->get_actor_ptr() );
-    if( actor == nullptr ) {
+    const iuse_actor *actor = use_fun ? use_fun->get_actor_ptr() : nullptr;
+    if( actor == nullptr || !actor->is_healing_actor() ) {
         debugmsg( "iuse_actor type descriptor and actual type mismatch" );
         act.set_to_null();
         return;
@@ -147,15 +147,14 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     const safe_reference<item> tool_lifetime = used_tool->get_safe_reference();
 
     // Capture pre-heal state so we can reward the player for helping NPCs.
-    npc *patient_npc = ( who.capabilities().requires_prompts && patient->is_npc() ) ?
-                       dynamic_cast<npc *>( patient ) : nullptr;
+    npc *patient_npc = who.capabilities().requires_prompts ? patient->as_npc() : nullptr;
     const int pre_hp = patient_npc ? patient->get_part_hp_cur( healed ) : 0;
     const int pre_pain = patient_npc ? patient->get_pain() : 0;
     const bool pre_bleed = patient_npc ? patient->has_effect( effect_bleed, healed ) : false;
     const bool pre_bite = patient_npc ? patient->has_effect( effect_bite, healed ) : false;
     const bool pre_infected = patient_npc ? patient->has_effect( effect_infected, healed ) : false;
 
-    int charges_consumed = actor->finish_using( who, *patient,
+    int charges_consumed = actor->finish_healing( who, *patient,
         *used_tool, healed );
     if( !healer_lifetime || !patient_lifetime ) {
         return;

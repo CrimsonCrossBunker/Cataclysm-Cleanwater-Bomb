@@ -98,17 +98,17 @@ sol::table commit_trade(
     }
 
     Character *seller = nullptr;
+    npc *seller_npc = nullptr;
     if( const std::optional<game_handle_error> error = resolve_trade_participant(
-            snapshot->seller, runtime, world_generation, seller ) ) {
+            snapshot->seller, runtime, world_generation, seller, &seller_npc ) ) {
         return validation_failure( *error );
     }
     Character *buyer = nullptr;
+    npc *buyer_npc = nullptr;
     if( const std::optional<game_handle_error> error = resolve_trade_participant(
-            snapshot->buyer, runtime, world_generation, buyer ) ) {
+            snapshot->buyer, runtime, world_generation, buyer, &buyer_npc ) ) {
         return validation_failure( *error );
     }
-    npc *seller_npc = seller->as_npc();
-    npc *buyer_npc = buyer->as_npc();
     if( ( seller_npc == nullptr ) == ( buyer_npc == nullptr ) ||
         ( seller_npc == nullptr && !seller->capabilities().requires_prompts ) ||
         ( buyer_npc == nullptr && !buyer->capabilities().requires_prompts ) ) {
@@ -219,13 +219,15 @@ sol::table commit_trade(
     }
 
     Character *post_seller = nullptr;
+    npc *post_seller_npc = nullptr;
     if( const std::optional<game_handle_error> error = resolve_trade_participant(
-            snapshot->seller, runtime, world_generation, post_seller ) ) {
+            snapshot->seller, runtime, world_generation, post_seller, &post_seller_npc ) ) {
         return rollback_after_item_stage( *error );
     }
     Character *post_buyer = nullptr;
+    npc *post_buyer_npc = nullptr;
     if( const std::optional<game_handle_error> error = resolve_trade_participant(
-            snapshot->buyer, runtime, world_generation, post_buyer ) ) {
+            snapshot->buyer, runtime, world_generation, post_buyer, &post_buyer_npc ) ) {
         return rollback_after_item_stage( *error );
     }
     if( post_seller == nullptr || post_buyer == nullptr ||
@@ -233,8 +235,8 @@ sol::table commit_trade(
         post_seller->getID().get_value() != snapshot->seller.locator().stable_id ||
         post_buyer->getID().get_value() != snapshot->buyer.locator().stable_id ||
         post_seller->is_dead_state() || post_buyer->is_dead_state() ||
-        ( post_seller->as_npc() != nullptr && post_seller->as_npc()->is_dead() ) ||
-        ( post_buyer->as_npc() != nullptr && post_buyer->as_npc()->is_dead() ) ) {
+        ( post_seller_npc != nullptr && post_seller_npc->is_dead() ) ||
+        ( post_buyer_npc != nullptr && post_buyer_npc->is_dead() ) ) {
         return rollback_after_item_stage( {
             "stale_participant", "A trade participant changed during Item commit"
         } );
@@ -258,8 +260,8 @@ sol::table commit_trade(
         } );
     }
 
-    seller_npc = post_seller->as_npc();
-    buyer_npc = post_buyer->as_npc();
+    seller_npc = post_seller_npc;
+    buyer_npc = post_buyer_npc;
     trade_settlement_plan post_settlement;
     if( const std::optional<game_handle_error> error = prepare_trade_settlement(
             options, *post_seller, *post_buyer, seller_npc, buyer_npc,
@@ -340,13 +342,15 @@ sol::table quote_trade(
     trade_quote_options options = read_trade_quote_options( requested_options );
     std::optional<game_handle_error> error;
     Character *seller = nullptr;
+    npc *seller_npc = nullptr;
     Character *buyer = nullptr;
+    npc *buyer_npc = nullptr;
     if( const std::optional<game_handle_error> participant_error =
-            resolve_trade_participant( seller_handle, runtime, world_generation, seller ) ) {
+            resolve_trade_participant( seller_handle, runtime, world_generation, seller, &seller_npc ) ) {
         return make_game_error_result( state, *participant_error );
     }
     if( const std::optional<game_handle_error> participant_error =
-            resolve_trade_participant( buyer_handle, runtime, world_generation, buyer ) ) {
+            resolve_trade_participant( buyer_handle, runtime, world_generation, buyer, &buyer_npc ) ) {
         return make_game_error_result( state, *participant_error );
     }
     if( seller == buyer ) {
@@ -354,7 +358,7 @@ sol::table quote_trade(
             "same_participant", "trade quote seller and buyer must differ"
         } );
     }
-    if( seller->as_npc() == nullptr && buyer->as_npc() == nullptr ) {
+    if( seller_npc == nullptr && buyer_npc == nullptr ) {
         return trade_error_result( state, {
             "unsupported_pricing",
             "authoritative NPC pricing requires an explicit NPC participant"
@@ -396,7 +400,7 @@ sol::table quote_trade(
         snapshot->available_settlement_modes.emplace_back( "npc_allowance" );
     }
 
-    if( ( seller->as_npc() == nullptr ) != ( buyer->as_npc() == nullptr ) &&
+    if( ( seller_npc == nullptr ) != ( buyer_npc == nullptr ) &&
         ( seller->capabilities().requires_prompts || buyer->capabilities().requires_prompts ) ) {
         snapshot->available_settlement_modes.emplace_back( "npc_debt" );
     }
@@ -484,7 +488,7 @@ sol::table quote_trade(
 
     trade_settlement_plan settlement;
     if( const std::optional<game_handle_error> settlement_error = prepare_trade_settlement(
-            options, *seller, *buyer, seller->as_npc(), buyer->as_npc(),
+            options, *seller, *buyer, seller_npc, buyer_npc,
             snapshot->seller_to_buyer_total, snapshot->buyer_to_seller_total,
             snapshot->net, settlement ) ) {
         return make_game_error_result( state, *settlement_error );

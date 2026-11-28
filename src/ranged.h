@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "coordinates.h"
+#include "type_id.h"
 
 class Character;
 class Creature;
@@ -139,6 +140,10 @@ double occupied_tile_fraction( creature_size target_size );
 
 double projectile_target_mobility_weight( const Creature &target, const map &here,
         const Creature *attacker );
+
+void send_ranged_attack_event( Character &attacker, Creature &target,
+                               const itype_id &weapon_id, const itype_id &ammo_id,
+                               bool is_thrown );
 
 struct Target_attributes {
     int range = 1;

@@ -216,13 +216,10 @@ void Character::burn_fuel( bionic &bio )
 
     bionic_fuels result = bionic_fuel_check( bio, false );
 
-    Creature *live_creature = character_reference.get();
-    Character *live_character = live_creature == nullptr ? nullptr :
-                                live_creature->as_character();
-    if( live_character == nullptr ) {
+    if( !character_reference ) {
         return;
     }
-    const std::optional<bionic *> current_bionic = live_character->find_bionic_by_uid( bio_uid );
+    const std::optional<bionic *> current_bionic = find_bionic_by_uid( bio_uid );
     if( !current_bionic ) {
         return;
     }
@@ -344,15 +341,12 @@ void Character::burn_fuel( bionic &bio )
     }
 
     const emit_id power_generation_emission = current_bio.info().power_gen_emission;
-    ccb::domains::character::mod_power_level( *(live_character),  energy_gain * efficiency );
-    ccb::domains::character::heat_emission( *(live_character),  current_bio, energy_gain );
-    live_creature = character_reference.get();
-    live_character = live_creature == nullptr ? nullptr :
-                     live_creature->as_character();
-    if( live_character == nullptr ) {
+    ccb::domains::character::mod_power_level( *this, energy_gain * efficiency );
+    ccb::domains::character::heat_emission( *this, current_bio, energy_gain );
+    if( !character_reference ) {
         return;
     }
-    get_map().emit_field( live_character->pos_bub(), power_generation_emission );
+    get_map().emit_field( pos_bub(), power_generation_emission );
 }
 
 void ccb::domains::character::heat_emission( Character &char_self,  const bionic &bio, units::energy fuel_energy )
@@ -372,25 +366,19 @@ void ccb::domains::character::heat_emission( Character &char_self,  const bionic
     const int heat_prod = units::to_kilojoule( fuel_energy * ( 1.0f - efficiency ) );
     const int heat_level = std::min( heat_prod / 10, 4 );
     const emit_id hotness = emit_id( "emit_hot_air" + std::to_string( heat_level ) + "_cbm" );
-    Creature *live_creature = character_reference.get();
-    Character *live_character = live_creature == nullptr ? nullptr :
-                                live_creature->as_character();
-    if( live_character == nullptr ) {
+    if( !character_reference ) {
         return;
     }
     map &here = get_map();
     if( hotness.is_valid() ) {
         const int heat_spread = std::max( heat_prod / 10 - heat_level, 1 );
-        here.emit_field( live_character->pos_bub(), hotness, heat_spread );
+        here.emit_field( char_self.pos_bub(), hotness, heat_spread );
     }
     for( const bodypart_id &part : occupied_body_parts ) {
-        live_creature = character_reference.get();
-        live_character = live_creature == nullptr ? nullptr :
-                         live_creature->as_character();
-        if( live_character == nullptr ) {
+        if( !character_reference ) {
             return;
         }
-        live_character->add_effect( effect_heating_bionic, 2_seconds, part, false, heat_prod );
+        char_self.add_effect( effect_heating_bionic, 2_seconds, part, false, heat_prod );
     }
 }
 
@@ -483,14 +471,11 @@ void Character::process_bionic( bionic &initial_bio )
             if( initial_bio.info().has_flag( json_flag_BIONIC_POWER_SOURCE ) ) {
                 // Convert fuel to bionic power
                 burn_fuel( initial_bio );
-                Creature *live_creature = character_reference.get();
-                Character *live_character = live_creature == nullptr ? nullptr :
-                                            live_creature->as_character();
-                if( live_character == nullptr ) {
+                if( !character_reference ) {
                     return;
                 }
                 const std::optional<bionic *> current_bio =
-                    live_character->find_bionic_by_uid( processed_uid );
+                    find_bionic_by_uid( processed_uid );
                 if( !current_bio ) {
                     return;
                 }
@@ -514,14 +499,11 @@ void Character::process_bionic( bionic &initial_bio )
         }
     }
 
-    Creature *live_creature = character_reference.get();
-    Character *live_character = live_creature == nullptr ? nullptr :
-                                live_creature->as_character();
-    if( live_character == nullptr ) {
+    if( !character_reference ) {
         return;
     }
     const std::optional<bionic *> before_callbacks =
-        live_character->find_bionic_by_uid( processed_uid );
+        find_bionic_by_uid( processed_uid );
     if( !before_callbacks ) {
         return;
     }
@@ -536,37 +518,28 @@ void Character::process_bionic( bionic &initial_bio )
             units::to_millijoule( overtime_cost )
         }
     } );
-    live_creature = character_reference.get();
-    live_character = live_creature == nullptr ? nullptr :
-                     live_creature->as_character();
-    if( live_character == nullptr ) {
+    if( !character_reference ) {
         return;
     }
     const std::optional<bionic *> processed_bionic =
-        live_character->find_bionic_by_uid( processed_uid );
+        find_bionic_by_uid( processed_uid );
     if( !processed_bionic ) {
         return;
     }
     bionic &bio = **processed_bionic;
     const std::string processed_bionic_name = bio.info().name.translated();
     const auto deactivate_processed_bionic = [&]() {
-        Creature *current_creature = character_reference.get();
-        Character *current_character = current_creature == nullptr ? nullptr :
-                                       current_creature->as_character();
-        if( current_character == nullptr ) {
+        if( !character_reference ) {
             return false;
         }
         const std::optional<bionic *> current_bionic =
-            current_character->find_bionic_by_uid( processed_uid );
+            find_bionic_by_uid( processed_uid );
         if( !current_bionic ) {
             return false;
         }
-        current_character->deactivate_bionic( **current_bionic );
-        current_creature = character_reference.get();
-        current_character = current_creature == nullptr ? nullptr :
-                            current_creature->as_character();
-        return current_character != nullptr &&
-               current_character->find_bionic_by_uid( processed_uid ).has_value();
+        deactivate_bionic( **current_bionic );
+        return character_reference &&
+               find_bionic_by_uid( processed_uid ).has_value();
     };
 
     // Bionic effects on every turn they are active go here.

@@ -212,11 +212,10 @@ void monster::die( map *here, Creature *nkiller )
     g->set_critter_died();
     dead = true;
     set_killer( nkiller );
-    if( get_killer() != nullptr ) {
-        Character *ch = get_killer()->as_character();
-        if( ch == nullptr && get_killer()->get_summoner() != nullptr ) {
-            ch = get_killer()->get_summoner()->as_character();
-        }
+    if( Creature *killer = get_killer() ) {
+        Creature *credit = killer->capabilities().is_character_archetype()
+                           ? killer : killer->get_summoner();
+        Character *ch = credit ? credit->as_character() : nullptr;
         if( !is_hallucination() && ch != nullptr ) {
             const int kill_xp = compute_kill_xp( type->id );
             cata::event e = cata::event::make<event_type::character_kills_monster>( ch->getID(), type->id,
@@ -305,7 +304,7 @@ void monster::die( map *here, Creature *nkiller )
         type->mdeath_effect.lua_platform_handler, *this, killer, pos_abs() );
 
     // scale overkill damage by enchantments
-    if( nkiller && ( nkiller->is_npc() || nkiller->capabilities().requires_prompts ) ) {
+    if( nkiller && nkiller->capabilities().is_character_archetype() ) {
         int current_hp = get_hp();
         current_hp = nkiller->as_character()->enchantment_cache->modify_value(
                          enchant_vals::mod::OVERKILL_DAMAGE, current_hp );
@@ -412,7 +411,7 @@ void monster::die( map *here, Creature *nkiller )
                 // Anger trumps fear trumps ennui
                 if( critter.type->has_anger_trigger( mon_trigger::FRIEND_DIED ) ) {
                     critter.anger += 15;
-                    if( nkiller != nullptr && !nkiller->is_monster() && !nkiller->is_fake() ) {
+                    if( nkiller != nullptr && !nkiller->capabilities().is_monster_archetype() && !nkiller->is_fake() ) {
                         // A character killed our friend
                         add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by killing a friendly %s",
                                        critter.name(), name() );

@@ -211,25 +211,23 @@ void map::drop_furniture( const tripoint_bub_ms &p )
                                         _( "Falling %s hits <npcname>" ),
                                         furn_name );
         // TODO: A chance to dodge/uncanny dodge
-        Character *pl = critter->as_character();
-        monster *mon = critter->as_monster();
-        if( pl != nullptr ) {
+        if( !critter->capabilities().is_monster_archetype() ) {
             // FIXME: Hardcoded damage types
-            pl->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash, rng( dmg / 3, dmg ),
-                    0, 0.5f ) );
-            pl->deal_damage( nullptr, bodypart_id( "head" ),  damage_instance( damage_bash, rng( dmg / 3, dmg ),
-                    0, 0.5f ) );
-            pl->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
-                    0, 0.4f ) );
-            pl->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
-                    0, 0.4f ) );
-            pl->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
-                    0, 0.4f ) );
-            pl->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
-                    0, 0.4f ) );
-        } else if( mon != nullptr ) {
+            critter->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash, rng( dmg / 3, dmg ),
+                                  0, 0.5f ) );
+            critter->deal_damage( nullptr, bodypart_id( "head" ),  damage_instance( damage_bash, rng( dmg / 3, dmg ),
+                                  0, 0.5f ) );
+            critter->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
+                                  0, 0.4f ) );
+            critter->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
+                                  0, 0.4f ) );
+            critter->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
+                                  0, 0.4f ) );
+            critter->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_bash, rng( dmg / 2, dmg ),
+                                  0, 0.4f ) );
+        } else {
             // TODO: Monster's armor and size - don't crush hulks with chairs
-            mon->apply_damage( nullptr, bodypart_id( "torso" ), rng( dmg, dmg * 2 ) );
+            critter->apply_damage( nullptr, bodypart_id( "torso" ), rng( dmg, dmg * 2 ) );
         }
     }
 
@@ -325,7 +323,7 @@ void map::drop_items( const tripoint_bub_ms &p )
             }
             // Did we hit at all? Then run the message.
             if( creature_hit_chance < 100 ) {
-                if( hit_part.is_valid() && !creature_below->is_monster() ) {
+                if( hit_part.is_valid() && !creature_below->capabilities().is_monster_archetype() ) {
                     //~First positional argument: Item name. Second: Name of a person (e.g. "Jane") or player (e.g. "you"). Third: Body part name, accusative.
                     const std::string msg = _( "Falling %1$s hits %2$s on the %3$s for %4$i damage!" );
                     add_msg_if_player_sees( creature_below->pos_bub(), msg,
@@ -504,10 +502,11 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
         height++;
     }
 
-    if( height == 0 && c->as_character() && ccb::domains::character::is_player_controlled( *(c->as_character()) ) ) {
+    if( const Character *ch = height == 0 ? c->as_character() : nullptr;
+        ch != nullptr && ccb::domains::character::is_player_controlled( *ch ) ) {
         // Only player-controlled characters can land on and displace a zombie.
         Creature *critter = creatures.creature_at( below, true );
-        if( critter == nullptr || !critter->is_monster() ) {
+        if( critter == nullptr || !critter->capabilities().is_monster_archetype() ) {
             return false;
         }
 

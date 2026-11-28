@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -12,6 +13,7 @@
 #include "type_id.h"
 
 class Character;
+class Creature;
 class monster;
 
 namespace cata::lua_platform
@@ -21,6 +23,7 @@ class game_handle_runtime;
 
 namespace detail
 {
+std::string creature_kind( const Creature &creature );
 std::size_t count_native_nearby_monsters( const tripoint_abs_ms &origin, int radius,
         std::string_view attitude, const std::function<bool( const monster & )> &matches );
 std::size_t count_native_nearby_characters( const tripoint_abs_ms &origin, int radius,

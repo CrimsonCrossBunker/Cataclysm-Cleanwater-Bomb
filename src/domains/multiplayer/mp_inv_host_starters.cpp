@@ -91,7 +91,7 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
     request.read( "position", position, true );
     if( kind == "construction_auto" ) {
         const construction_str_id id( request.get_string( "construction" ) );
-        if( !id.is_valid() || !who.is_npc() ) {
+        if( !id.is_valid() || who.capabilities().requires_prompts ) {
             return false;
         }
         // The client chooses a blueprint, never its costs or resulting terrain.
@@ -276,7 +276,7 @@ bool start_firstaid( Character &who, map &here, const JsonObject &request )
                   get_creature_tracker().creature_at<Character>( here.get_bub( position ) ) : nullptr;
         const std::string player = request.get_string( "target_player", "" );
         if( !patient || ( !player.empty() ? partner_identity( patient->getID() ).str() != player :
-                          partner_identity( patient->getID() ).valid() || !patient->is_npc() ||
+                          partner_identity( patient->getID() ).valid() || patient->capabilities().requires_prompts ||
                           patient->getID().get_value() != request.get_int( "target_npc", -1 ) ) ) {
             return false;
         }

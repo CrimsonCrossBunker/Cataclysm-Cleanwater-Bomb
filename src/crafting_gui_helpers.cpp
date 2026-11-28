@@ -154,7 +154,7 @@ availability::availability( Character &_crafter, const recipe *r, int batch_size
     std::string reason;
     craft_flags flag = camp_crafting ? craft_flags::none : craft_flags::start_only;
 
-    if( crafter.is_npc() && !r->npc_can_craft( reason ) && !camp_crafting ) {
+    if( !crafter.capabilities().requires_prompts && !r->npc_can_craft( reason ) && !camp_crafting ) {
         can_craft = false;
     } else if( r->is_nested() ) {
         can_craft = check_can_craft_nested( _crafter, *r, camp_crafting, inventory_override );
@@ -178,7 +178,7 @@ availability::availability( Character &_crafter, const recipe *r, int batch_size
     apparently_craftable = can_craft;
     if( !can_craft && !r->is_nested() &&
         ( !r->is_practice() || has_all_skills ) && has_proficiencies &&
-        meets_character_requirements && !( crafter.is_npc() && !camp_crafting &&
+        meets_character_requirements && !( !crafter.capabilities().requires_prompts && !camp_crafting &&
                                            !r->npc_can_craft( reason ) ) ) {
         apparently_craftable = r->simple_requirements().can_make_with_inventory(
                                    &crafter, inv, all_items_filter, batch_size, flag );
@@ -241,7 +241,7 @@ bool availability::check_can_craft_nested( Character &crafter, const recipe &r,
     for( const recipe_id &nested_r : r.nested_category_data ) {
         const recipe &child = nested_r.obj();
         std::string reason;
-        if( !camp_crafting && crafter.is_npc() && !child.npc_can_craft( reason ) ) {
+        if( !camp_crafting && !crafter.capabilities().requires_prompts && !child.npc_can_craft( reason ) ) {
             continue;
         }
         if( child.is_nested() ) {
@@ -460,7 +460,7 @@ std::vector<std::string> recipe_info(
                   "when it is not</color>.\n" );
     }
     std::string reason;
-    bool npc_cant = avail.crafter.is_npc() && !recp.npc_can_craft( reason ) && !avail.inv_override ;
+    bool npc_cant = !avail.crafter.capabilities().requires_prompts && !recp.npc_can_craft( reason ) && !avail.inv_override ;
     if( !can_craft_this && avail.apparently_craftable && !recp.is_nested() && !npc_cant ) {
         oss << _( "<color_red>Cannot be crafted because the same item is needed "
                   "for multiple components.</color>\n" );

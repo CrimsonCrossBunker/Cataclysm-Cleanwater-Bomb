@@ -318,6 +318,35 @@ std::string iuse_actor::get_description() const
     return std::string();
 }
 
+ret_val<void> iuse_actor::can_use_from_sling( const Character &, const item &, map *,
+        const tripoint_bub_ms & ) const
+{
+    return ret_val<void>::make_failure();
+}
+
+std::optional<int> iuse_actor::use_from_sling( Character &, item &, map *,
+        const tripoint_bub_ms & ) const
+{
+    return std::nullopt;
+}
+
+bool iuse_actor::query_cable_link_choices( Character &, map &, const item_location &,
+        cable_link_selection & ) const
+{
+    return false;
+}
+
+bool iuse_actor::valid_cable_link_choice( Character &, map &, const item &,
+        const cable_link_selection & ) const
+{
+    return false;
+}
+
+bodypart_id iuse_actor::choose_healing_part( Character &, Character &, item &, bool ) const
+{
+    return bodypart_id();
+}
+
 std::string use_function::get_name() const
 {
     if( actor ) {

@@ -657,11 +657,10 @@ void script_mapgen_context::queue_zone(
     }
     auto options = zone_options::create( type );
     if( !filter.empty() ) {
-        auto *const loot = dynamic_cast<loot_options *>( options.get() );
-        if( loot == nullptr ) {
+        if( options->options_kind() != zone_options_kind::loot ) {
             throw std::invalid_argument( "Lua mapgen queue_zone filter requires a custom loot zone" );
         }
-        loot->set_mark( filter );
+        options->set_mark_value( filter );
     }
     consume( 1 );
     state.zones.push_back( { state.data->m.get_abs( start ), state.data->m.get_abs( end ),

@@ -227,7 +227,7 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
         } else {
             target = d.actor( is_npc )->get_character();
         }
-        if( !target || target->is_npc() ) {
+        if( !target || !target->capabilities().requires_prompts ) {
             return;
         }
         game_message_type type = m_neutral;

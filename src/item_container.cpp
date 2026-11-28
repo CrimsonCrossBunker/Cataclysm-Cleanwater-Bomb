@@ -683,7 +683,7 @@ bool item::spill_contents( Character &c )
         return true;
     }
 
-    if( c.is_npc() ) {
+    if( !c.capabilities().requires_prompts ) {
         return spill_contents( c.pos_bub() );
     }
 
@@ -927,9 +927,8 @@ bool item::can_holster( const item &obj ) const
         return false; // item is not a holster
     }
 
-    const holster_actor *ptr = dynamic_cast<const holster_actor *>
-                               ( type->get_use( "holster" )->get_actor_ptr() );
-    return ptr->can_holster( *this, obj );
+    const iuse_actor *ptr = type->get_use( "holster" )->get_actor_ptr();
+    return ptr && ptr->can_holster( *this, obj );
 }
 
 bool item::will_spill() const

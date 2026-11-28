@@ -289,7 +289,7 @@ std::optional<bool> invoke_technique_condition_handler(
     if( target ) {
         sol::table selected = owner->lua->create_table();
         selected["creature"] = platform_creature_handle( *owner, *target );
-        selected["kind"] = target->is_npc() ? "npc" : target->is_monster() ? "monster" : "avatar";
+        selected["kind"] = ( target->capabilities().is_character_archetype() && !target->capabilities().requires_prompts ) ? "npc" : target->capabilities().is_monster_archetype() ? "monster" : "avatar";
         selected["hostile"] = target->attitude_to( character ) == Creature::Attitude::HOSTILE;
         selected["alive"] = !target->is_dead_state();
         selected["downed"] = target->is_on_ground() || target->has_effect( effect_downed );

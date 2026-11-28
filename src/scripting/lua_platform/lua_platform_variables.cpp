@@ -247,7 +247,7 @@ void install_variable_api(
         require_active_callback( has_active_callback, "services.variables.set_string_notifying" );
         const auto resolved = handle.resolve_creature( current_runtime_generation(),
             current_world_generation() );
-        if( !resolved || resolved.value->as_character() == nullptr ) {
+        if( !resolved || !resolved.value->capabilities().is_character_archetype() ) {
             throw std::runtime_error( "services.variables.set_string_notifying requires a live Character" );
         }
         dialogue context( get_talker_for( *resolved.value ), nullptr );

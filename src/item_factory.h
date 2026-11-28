@@ -170,7 +170,7 @@ class Item_factory
         * @param subtype The type of the item group, either "collection", "distribution" or "old"
         * ("old" is a distribution, too).
         */
-        void load_item_group_data( const JsonObject &jsobj, Item_group *ig,
+        void load_item_group_data( const JsonObject &jsobj, Item_spawn_data *ig,
                                    const std::string &subtype );
         /**
          * Like above, but the above loads data from several members of the object, this function
@@ -355,9 +355,9 @@ class Item_factory
          * @returns Whether anything was loaded.
          */
         bool load_sub_ref( std::unique_ptr<Item_spawn_data> &ptr, const JsonObject &obj,
-                           const std::string &name, const Item_group &parent );
+                           const std::string &name, const Item_spawn_data &parent );
         bool load_string( std::vector<std::string> &vec, const JsonObject &obj, std::string_view name );
-        void add_entry( Item_group &ig, const JsonObject &obj, const std::string &context );
+        void add_entry( Item_spawn_data &ig, const JsonObject &obj, const std::string &context );
 
         // declared here to have friendship status with itype
         static void npc_implied_flags( itype &item_template );

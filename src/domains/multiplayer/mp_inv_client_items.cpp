@@ -154,9 +154,10 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     } else if( starting_fire ) {
         const item *tool = source->get_usable_item( method );
         const use_function *use = tool ? tool->type->get_use( method ) : nullptr;
-        const auto *fire = use ? dynamic_cast<const firestarter_actor *>( use->get_actor_ptr() ) : nullptr;
+        const iuse_actor *fire = use ? use->get_actor_ptr() : nullptr;
         tripoint_bub_ms position = here.get_bub( explicit_target.value_or( target ) );
-        if( !fire || !fire->query_fire_choices( who, *tool, here, position, choices ) || !source ) {
+        if( !fire || !fire->is_firestarter() ||
+            !fire->query_fire_choices( who, *tool, here, position, choices ) || !source ) {
             return true;
         }
         target = here.get_abs( position );

@@ -600,7 +600,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
                     crafter.cancel_activity();
                     return;
                 }
-            } else if( crafter.is_npc() ) {
+            } else if( !crafter.capabilities().requires_prompts ) {
                 crafter.cancel_activity();
                 return;
             }

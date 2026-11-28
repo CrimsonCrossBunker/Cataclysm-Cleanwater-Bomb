@@ -500,13 +500,15 @@ std::optional<game_handle_error> validate_trade_quote(
     }
 
     Character *seller = nullptr;
+    npc *seller_npc = nullptr;
     Character *buyer = nullptr;
+    npc *buyer_npc = nullptr;
     if( const std::optional<game_handle_error> error = resolve_trade_participant(
-            snapshot.seller, runtime, world_generation, seller ) ) {
+            snapshot.seller, runtime, world_generation, seller, &seller_npc ) ) {
         return error;
     }
     if( const std::optional<game_handle_error> error = resolve_trade_participant(
-            snapshot.buyer, runtime, world_generation, buyer ) ) {
+            snapshot.buyer, runtime, world_generation, buyer, &buyer_npc ) ) {
         return error;
     }
     if( seller == buyer ||
@@ -515,8 +517,8 @@ std::optional<game_handle_error> validate_trade_quote(
         snapshot.seller.identity_generation() != snapshot.seller_identity_generation ||
         snapshot.buyer.identity_generation() != snapshot.buyer_identity_generation ||
         seller->is_dead_state() || buyer->is_dead_state() ||
-        ( seller->as_npc() != nullptr && seller->as_npc()->is_dead() ) ||
-        ( buyer->as_npc() != nullptr && buyer->as_npc()->is_dead() ) ) {
+        ( seller_npc != nullptr && seller_npc->is_dead() ) ||
+        ( buyer_npc != nullptr && buyer_npc->is_dead() ) ) {
         return game_handle_error{
             "stale_participant", "A quoted trade participant changed identity"
         };
@@ -681,7 +683,7 @@ std::optional<game_handle_error> validate_trade_quote(
 
     trade_settlement_plan settlement;
     if( const std::optional<game_handle_error> error = prepare_trade_settlement(
-            options, *seller, *buyer, seller->as_npc(), buyer->as_npc(),
+            options, *seller, *buyer, seller_npc, buyer_npc,
             seller_to_buyer_total, buyer_to_seller_total, net, settlement ) ) {
         return error;
     }

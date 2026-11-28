@@ -567,19 +567,8 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
             if( hit_entry.second.first == 0 ) {
                 continue;
             }
-            if( monster *const m = hit_entry.first->as_monster() ) {
-                cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>( char_self.getID(), gun_id,
-                    projectile_use_ammo_id,
-                    false,
-                    m->type->id );
-                get_event_bus().send_with_talker( (&char_self), m, e );
-            } else if( Character *const c = hit_entry.first->as_character() ) {
-                cata::event e = cata::event::make<event_type::character_ranged_attacks_character>( char_self.getID(), gun_id,
-                    projectile_use_ammo_id,
-                    false,
-                    c->getID(), c->get_name() );
-                get_event_bus().send_with_talker( (&char_self), c, e );
-            }
+            send_ranged_attack_event( char_self, *hit_entry.first, gun_id,
+                                      projectile_use_ammo_id, false );
             if( shot.proj.multishot ) {
                 // TODO: Pull projectile name from the ammo entry.
                 multi_projectile_hit_message( hit_entry.first, hit_entry.second.first, hit_entry.second.second,
@@ -746,5 +735,20 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
     char_self.mark_aim_cache_dirty();
 
     return curshot;
+}
+
+void send_ranged_attack_event( Character &attacker, Creature &target,
+                               const itype_id &weapon_id, const itype_id &ammo_id,
+                               const bool is_thrown )
+{
+    if( monster *const m = target.as_monster() ) {
+        const cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>(
+                                  attacker.getID(), weapon_id, ammo_id, is_thrown, m->type->id );
+        get_event_bus().send_with_talker( &attacker, m, e );
+    } else if( Character *const c = target.as_character() ) {
+        const cata::event e = cata::event::make<event_type::character_ranged_attacks_character>(
+                                  attacker.getID(), weapon_id, ammo_id, is_thrown, c->getID(), c->get_name() );
+        get_event_bus().send_with_talker( &attacker, c, e );
+    }
 }
 

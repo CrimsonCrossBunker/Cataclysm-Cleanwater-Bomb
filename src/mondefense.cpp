@@ -192,18 +192,10 @@ void mdefense::return_fire( monster &m, Creature *source, const dealt_projectile
     const int dispersion = 150;
 
     for( const std::pair<const std::string, mtype_special_attack> &attack : m.type->special_attacks ) {
-        if( attack.second->id == "gun" ) {
-            sounds::sound( m.pos_bub(), 50, sounds::sound_t::alert,
-                           _( "Detected shots from unseen attacker, return fire mode engaged." ) );
-            const gun_actor *gunactor = dynamic_cast<const gun_actor *>( attack.second.get() );
-            if( gunactor->get_max_range() < distance_to_source ) {
-                continue;
-            }
-
-            if( gunactor->shoot( m, fire_point, gun_mode_DEFAULT, dispersion ) ) {
-                // We only return fire once with one gun.
-                return;
-            }
+        if( attack.second->id == "gun" &&
+            attack.second->try_return_fire( m, fire_point, distance_to_source, dispersion ) ) {
+            // We only return fire once with one gun.
+            return;
         }
     }
 }

@@ -117,6 +117,7 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 
 static const itype_id itype_fire( "fire" );
@@ -530,6 +531,36 @@ void iuse_transform::info( const item &it, std::vector<iteminfo> &dump ) const
     if( explosion_use != nullptr ) {
         explosion_use->get_actor_ptr()->info( it, dump );
     }
+}
+
+int iuse_transform::transformation_timer_seconds() const
+{
+    return to_seconds<int>( transform.target_timer );
+}
+
+bool iuse_transform::transformation_uses_ups() const
+{
+    return transform.target->has_flag( flag_id( "USE_UPS" ) );
+}
+
+ret_val<void> iuse_transform::can_use_from_sling( const Character &who, const item &round,
+        map *here, const tripoint_bub_ms &pos ) const
+{
+    iuse_transform activation = *this;
+    activation.need_wielding = false;
+    if( activation.need_fire &&
+        ( who.is_underwater() || !ccb::domains::character::has_fire( who, activation.need_fire ) ) ) {
+        return ret_val<void>::make_failure( _( "You need a usable source of fire to light this fuse." ) );
+    }
+    return activation.can_use( who, round, here, pos );
+}
+
+std::optional<int> iuse_transform::use_from_sling( Character &who, item &round,
+        map *here, const tripoint_bub_ms &pos ) const
+{
+    iuse_transform activation = *this;
+    activation.need_wielding = false;
+    return activation.use( &who, round, here, pos );
 }
 
 std::unique_ptr<iuse_actor> delayed_transform_iuse::clone() const

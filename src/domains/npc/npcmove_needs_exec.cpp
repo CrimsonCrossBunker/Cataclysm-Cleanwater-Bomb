@@ -16,11 +16,8 @@ static bool is_usable_npc_firestarter( const npc &who, const item &it )
         return false;
     }
     const use_function *usef = it.type->get_use( "firestarter" );
-    if( !usef || !usef->get_actor_ptr() ) {
-        return false;
-    }
-    const auto *actor = dynamic_cast<const firestarter_actor *>( usef->get_actor_ptr() );
-    if( !actor ) {
+    const iuse_actor *actor = usef ? usef->get_actor_ptr() : nullptr;
+    if( !actor || !actor->is_firestarter() ) {
         return false;
     }
     // Delegate to real validation: ammo, sunlight, underwater, qualities.
@@ -306,7 +303,7 @@ npc::need_result npc::execute_seek_warmth()
         // Fire spot is always adjacent. Find a usable tool via the
         // shared helper, then call the real firestarter hook.
         item *fire_tool = nullptr;
-        const firestarter_actor *actor = nullptr;
+        const iuse_actor *actor = nullptr;
         visit_items( [this, &fire_tool, &actor]( item * it, item * ) -> VisitResponse {
             if( !craft_reservation::usable_by_automation( *it ) ||
             !is_usable_npc_firestarter( *this, *it ) )
@@ -314,7 +311,7 @@ npc::need_result npc::execute_seek_warmth()
             return VisitResponse::NEXT;
         }
         const use_function *usef = it->type->get_use( "firestarter" );
-        const auto *a = dynamic_cast<const firestarter_actor *>( usef->get_actor_ptr() );
+        const iuse_actor *a = usef->get_actor_ptr();
         fire_tool = it;
         actor = a;
         return VisitResponse::ABORT;

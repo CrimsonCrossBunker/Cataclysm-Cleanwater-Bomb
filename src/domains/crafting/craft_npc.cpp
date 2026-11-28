@@ -121,7 +121,7 @@ std::vector < Character * > ccb::domains::character::get_crafting_helpers( const
 #ifdef MP_ENABLED
         const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
         return char_self.getID() != guy.getID()
-               && guy.is_npc()
+               && !guy.capabilities().requires_prompts
                && ( !is_mp_partner || cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) )
                && !guy.in_sleep_state()
                && guy.is_obeying( char_self )
@@ -129,7 +129,7 @@ std::vector < Character * > ccb::domains::character::get_crafting_helpers( const
                && get_map().clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #else
         return getID() != guy.getID()
-               && guy.is_npc()
+               && !guy.capabilities().requires_prompts
                && !guy.in_sleep_state()
                && guy.is_obeying( *this )
                && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range

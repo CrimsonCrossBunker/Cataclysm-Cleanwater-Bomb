@@ -458,6 +458,9 @@ class build_construction_activity_actor : public activity_actor
             return text_choice;
         }
         bool confirmed( const std::string &key ) const;
+        std::optional<bool> owned_construction_confirmation( const std::string &key ) const override {
+            return server_owned ? std::optional<bool>( confirmed( key ) ) : std::nullopt;
+        }
         void set_view_progress( std::string progress ) {
             view_progress = std::move( progress );
         }

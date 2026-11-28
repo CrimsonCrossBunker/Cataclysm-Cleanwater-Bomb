@@ -502,3 +502,35 @@ void explosion_iuse::info( const item &, std::vector<iteminfo> &dump ) const
     }
 }
 
+std::optional<int> explosion_iuse::explosion_safe_range() const
+{
+    return explosion.safe_range();
+}
+
+std::optional<int> explosion_iuse::max_explosion_blast_radius() const
+{
+    int radius = -1;
+    if( fields_radius > radius ) {
+        radius = fields_radius;
+    }
+    if( emp_blast_radius > radius ) {
+        radius = emp_blast_radius;
+    }
+    if( explosion.power > -1 ) {
+        const int tmp = static_cast<int>( std::sqrt( static_cast<double>( explosion.power / 4 ) ) );
+        if( tmp > radius ) {
+            radius = tmp;
+        }
+    }
+    if( explosion.shrapnel.casing_mass > 0 ) {
+        const int tmp = static_cast<int>( std::sqrt( explosion.power ) );
+        if( tmp > radius ) {
+            radius = tmp;
+        }
+    }
+    if( do_flashbang && radius < 8 ) {
+        radius = 8;
+    }
+    return radius;
+}
+

@@ -419,7 +419,7 @@ void ccb::domains::character::craft( Character &char_self,  const std::optional<
                                     batch_size, goto_recipe, (&char_self), filterstring );
     if( rec ) {
         std::string reason;
-        if( char_self.is_npc() && !rec->npc_can_craft( reason ) ) {
+        if( !char_self.capabilities().requires_prompts && !rec->npc_can_craft( reason ) ) {
             add_msg( m_info, reason );
             return;
         }

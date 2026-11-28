@@ -2,8 +2,10 @@
 #ifndef CATA_SRC_IUSE_H
 #define CATA_SRC_IUSE_H
 
+#include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +24,8 @@ class JsonValue;
 class item;
 class map;
 class monster;
+class npc;
+struct cable_link_selection;
 struct iteminfo;
 struct item_activation_choices;
 template<typename T> class ret_val;
@@ -340,6 +344,159 @@ class iuse_actor
          * Finalizes the actor. Must be called after all items are loaded.
          */
         virtual void finalize( const itype_id &/*my_item_type*/ ) { }
+
+        virtual bool is_function_wrapper() const {
+            return false;
+        }
+        virtual const std::map<itype_id, int> *drug_tools_needed() const {
+            return nullptr;
+        }
+        virtual std::optional<int> molle_pocket_capacity() const {
+            return std::nullopt;
+        }
+        virtual std::optional<std::string> inscription_gerund() const {
+            return std::nullopt;
+        }
+        virtual std::optional<int> delayed_transform_turns_remaining( const item &/*it*/ ) const {
+            return std::nullopt;
+        }
+        virtual std::optional<mtype_id> spawned_monster_type() const {
+            return std::nullopt;
+        }
+        virtual std::optional<int> explosion_safe_range() const {
+            return std::nullopt;
+        }
+        virtual std::optional<int> max_explosion_blast_radius() const {
+            return std::nullopt;
+        }
+        virtual std::optional<itype_id> transformation_target() const {
+            return std::nullopt;
+        }
+        virtual int transformation_timer_seconds() const {
+            return 0;
+        }
+        virtual bool transformation_uses_ups() const {
+            return false;
+        }
+        virtual bool valid_sling_transform() const {
+            return false;
+        }
+        virtual ret_val<void> can_use_from_sling( const Character &who, const item &round,
+                map *here, const tripoint_bub_ms &pos ) const;
+        virtual std::optional<int> use_from_sling( Character &who, item &round,
+                map *here, const tripoint_bub_ms &pos ) const;
+        virtual int transform_move_cost() const {
+            return 0;
+        }
+        virtual bool can_holster( const item &/*holster*/, const item &/*obj*/ ) const {
+            return false;
+        }
+        virtual bool store( Character &/*you*/, item &/*holster*/, item &/*obj*/ ) const {
+            return false;
+        }
+        virtual bool query_salvage_choices( Character &/*who*/, const item &/*tool*/,
+                                            item_activation_choices &/*choices*/ ) const {
+            return false;
+        }
+        virtual bool valid_to_cut_up( const Character * /*p*/, const item &/*it*/ ) const {
+            return false;
+        }
+        virtual int time_to_cut_up( const item &/*it*/ ) const {
+            return 0;
+        }
+        virtual bool matches_deployed_floor( const furn_str_id &/*id*/ ) const {
+            return false;
+        }
+        virtual int collapsed_tent_radius() const {
+            return 1;
+        }
+        virtual std::optional<itype_id> tent_broken_item_type() const {
+            return std::nullopt;
+        }
+        virtual bool check_intact( const tripoint_bub_ms &/*center*/ ) const {
+            return false;
+        }
+        virtual bool can_extend_electrical_devices() const {
+            return false;
+        }
+        virtual bool supports_vehicle_port_link() const {
+            return false;
+        }
+        virtual bool query_cable_link_choices( Character &who, map &here,
+                                               const item_location &cable,
+                                               cable_link_selection &selection_out ) const;
+        virtual bool valid_cable_link_choice( Character &who, map &here, const item &cable,
+                                              const cable_link_selection &selection ) const;
+        virtual bool is_firestarter() const {
+            return false;
+        }
+        virtual int firestarter_fast_moves() const {
+            return 0;
+        }
+        virtual float light_mod( map * /*here*/, const tripoint_bub_ms &/*pos*/ ) const {
+            return 0.0f;
+        }
+        virtual bool query_fire_choices( Character &/*who*/, const item &/*tool*/, map &/*here*/,
+                                         tripoint_bub_ms &/*position*/,
+                                         item_activation_choices &/*choices*/ ) const {
+            return false;
+        }
+        virtual bool npc_start_fire( npc &/*who*/, item &/*tool*/,
+                                     const tripoint_bub_ms &/*fire_pos*/ ) const {
+            return false;
+        }
+        virtual bool is_healing_actor() const {
+            return false;
+        }
+        virtual float healing_limb_power() const {
+            return 0.0f;
+        }
+        virtual float healing_head_power() const {
+            return 0.0f;
+        }
+        virtual float healing_torso_power() const {
+            return 0.0f;
+        }
+        virtual float healing_bandages_power() const {
+            return 0.0f;
+        }
+        virtual float healing_disinfectant_power() const {
+            return 0.0f;
+        }
+        virtual int healing_bleed_level() const {
+            return 0;
+        }
+        virtual float healing_bite_chance() const {
+            return 0.0f;
+        }
+        virtual float healing_infect_chance() const {
+            return 0.0f;
+        }
+        virtual int healing_move_cost() const {
+            return 0;
+        }
+        virtual int healing_stopbleed_level( const Character &/*healer*/ ) const {
+            return 0;
+        }
+        virtual int healing_action_cost( const Character &/*healer*/ ) const {
+            return 0;
+        }
+        virtual bool can_treat_bodypart( const Character &/*patient*/,
+                                         const bodypart_id &/*part*/ ) const {
+            return false;
+        }
+        virtual int finish_healing( Character &/*healer*/, Character &/*patient*/, item &/*it*/,
+                                    bodypart_id /*healed*/ ) const {
+            return 0;
+        }
+        virtual bodypart_id choose_healing_part( Character &healer, Character &patient,
+                item &it, bool force ) const;
+        virtual bool is_repair_actor() const {
+            return false;
+        }
+        virtual const std::set<material_id> *repairable_materials() const {
+            return nullptr;
+        }
 };
 
 struct use_function {

@@ -359,7 +359,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
         return std::nullopt;
     }
 
-    if( !p->is_npc() && music::is_active_music_id( music::music_id::instrument ) ) {
+    if( p->capabilities().requires_prompts && music::is_active_music_id( music::music_id::instrument ) ) {
         music::deactivate_music_id( music::music_id::instrument );
         // Because musical instrument creates musical sound too
         if( music::is_active_music_id( music::music_id::sound ) ) {
@@ -416,7 +416,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     }
 
     // We can play the music now
-    if( !p->is_npc() ) {
+    if( p->capabilities().requires_prompts ) {
         music::activate_music_id( music::music_id::instrument );
     }
 
@@ -431,7 +431,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     if( morale_effect >= 0 && calendar::once_every( description_frequency ) ) {
         if( !player_descriptions.empty() && p->capabilities().requires_prompts ) {
             desc = random_entry( player_descriptions ).translated();
-        } else if( !npc_descriptions.empty() && p->is_npc() ) {
+        } else if( !npc_descriptions.empty() && !p->capabilities().requires_prompts ) {
             //~ %1$s: npc name, %2$s: npc action description
             desc = string_format( pgettext( "play music", "%1$s %2$s" ), p->disp_name( false ),
                                   random_entry( npc_descriptions ) );
@@ -582,8 +582,8 @@ bool holster_actor::store( Character &you, item &holster, item &obj ) const
                            obj.tname(), holster.tname() );
 
     // holsters ignore penalty effects (e.g. GRABBED) when determining number of moves to consume
-    you.as_character()->store( holster, obj, false, holster.obtain_cost( obj ),
-                               pocket_type::CONTAINER, true );
+    you.store( holster, obj, false, holster.obtain_cost( obj ),
+               pocket_type::CONTAINER, true );
     return true;
 }
 

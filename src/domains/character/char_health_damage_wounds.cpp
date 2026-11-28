@@ -551,8 +551,10 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
     const map &here = get_map();
 
     // If we actually know the source, and the source is the player, flag the NPC as being unjustly attacked
-    if( is_npc() && source && source == &get_player_character() && !as_npc()->guaranteed_hostile() ) {
-        as_npc()->hit_by_player = true;
+    if( source && source == &get_player_character() ) {
+        if( npc *guy = as_npc(); guy != nullptr && !guy->guaranteed_hostile() ) {
+            guy->hit_by_player = true;
+        }
     }
 
     if( has_trait( trait_ADRENALINE ) && !has_effect( effect_adrenaline ) &&
@@ -565,7 +567,7 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
         if( in_sleep_state() && !has_bionic( bio_sleep_shutdown ) ) {
             wake_up();
         }
-        if( uistate.distraction_attack && !is_npc() && !has_effect( effect_narcosis ) ) {
+        if( uistate.distraction_attack && capabilities().requires_prompts && !has_effect( effect_narcosis ) ) {
             if( source != nullptr ) {
                 if( sees( here, *source ) ) {
                     g->cancel_activity_or_ignore_query( distraction_type::attacked,

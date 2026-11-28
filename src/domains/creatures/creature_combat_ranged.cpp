@@ -101,16 +101,16 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
     if( proj_effects.count( ammo_effect_TANGLE ) ) {
         // if its a tameable animal, its a good way to catch them if they are running away, like them ranchers do!
         // we assume immediate success, then certain monster types immediately break free in monster.cpp move_effects()
-        if( target.is_monster() ) {
+        if( monster *target_mon = target.as_monster() ) {
             const item &drop_item = get_drop();
             if( !drop_item.is_null() ) {
                 target.add_effect( effect_source( source ), effect_tied, 1_turns, true );
-                target.as_monster()->tied_item = cata::make_value<item>( drop_item );
+                target_mon->tied_item = cata::make_value<item>( drop_item );
             } else {
                 add_msg_debug( debugmode::DF_CREATURE,
                                "projectile with TANGLE effect, but no drop item specified" );
             }
-        } else if( ( target.is_npc() || target.capabilities().requires_prompts ) &&
+        } else if( target.capabilities().is_character_archetype() &&
                    !target.is_immune_effect( effect_downed ) ) {
             // no tied up effect for people yet, just down them and stun them, its close enough to the desired effect.
             // we can assume a person knows how to untangle their legs eventually and not panic like an animal.
@@ -313,7 +313,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
             if( hit_selection.wp_hit.empty() ) {
                 //~ 1$ - monster name, 2$ - character's bodypart or monster's skin/armor
                 add_msg( m_bad, _( "The shot reflects off %1$s %2$s!" ), disp_name( true ),
-                         is_monster() ?
+                         capabilities().is_monster_archetype() ?
                          skin_name() :
                          body_part_name_accusative( hit_selection.bp_hit ) );
             } else {
@@ -481,12 +481,12 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
 
     bool soaked_through = false;
     if( attack.proj.proj_effects.count( ammo_effect_LIQUID ) > 0 ) {
-        if( Character *char_target = as_character() ) {
+        if( guy != nullptr ) {
             // clothing_wetness_mult returns the effective permeability of the armor on bp_hit
             // as a float between 0 and 1
             // 0 permeability means no liquid touches the skin and the damage is negated
             // 1 permeability means all liquid touches the skin and no damage is negated
-            float permeability = char_target->inventory_state().worn.clothing_wetness_mult( hit_selection.bp_hit, true );
+            float permeability = guy->inventory_state().worn.clothing_wetness_mult( hit_selection.bp_hit, true );
             permeability = std::clamp( permeability, 0.0f, 1.0f );
             soaked_through = permeability > 0;
             impact.mult_damage( permeability );

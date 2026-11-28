@@ -264,7 +264,7 @@ static bool good_fishing_spot( const tripoint_bub_ms &pos, Character *p )
 
 std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         // Long actions - NPCs don't like those yet.
         return std::nullopt;
     }
@@ -514,7 +514,7 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
 
 std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         return 1; //This eats the seed object.
     }
     const std::string prompt_msg = string_format(

@@ -150,7 +150,7 @@ item *ccb::domains::character::invlet_to_item( const Character &char_self,  cons
         return nullptr;
     }
     const char invlet = static_cast<char>( linvlet );
-    if( char_self.is_npc() ) {
+    if( !char_self.capabilities().requires_prompts ) {
         DebugLog( D_WARNING, D_GAME ) << "Why do you need to call Character::invlet_to_position on npc " <<
                                       char_self.get_name();
     }
@@ -517,9 +517,9 @@ item ccb::domains::character::find_firestarter_with_charges( const Character &ch
     char_self.cache_has_item_with( flag_FIRESTARTER, [&]( const item & it ) {
         if( !it.typeId()->can_have_charges() ) {
             const use_function *usef = it.type->get_use( "firestarter" );
-            if( usef != nullptr && usef->get_actor_ptr() != nullptr ) {
-                const firestarter_actor *actor = dynamic_cast<const firestarter_actor *>( usef->get_actor_ptr() );
-                if( actor->can_use( *char_self.as_character(), it, &get_map(), tripoint_bub_ms::zero ).success() ) {
+            if( usef != nullptr && usef->get_actor_ptr() != nullptr &&
+                usef->get_actor_ptr()->is_firestarter() ) {
+                if( usef->get_actor_ptr()->can_use( char_self, it, &get_map(), tripoint_bub_ms::zero ).success() ) {
                     ret = it;
                     return true;
                 }
@@ -546,7 +546,7 @@ bool ccb::domains::character::has_fire( const Character &char_self,  const int q
     if( !ccb::domains::character::find_firestarter_with_charges( char_self,  quantity ).is_null() ) {
         return true;
     }
-    if( char_self.is_npc() && !char_self.has_native_player_control() ) {
+    if( char_self.capabilities().is_ai_controlled() ) {
         // HACK: Allow AI NPCs to use their Molotovs; players need a real fire source.
         return true;
     }

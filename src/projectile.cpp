@@ -276,7 +276,7 @@ void multi_projectile_hit_message( Creature *critter, int hit_count, int damage_
         if( critter->capabilities().requires_prompts ) {
             //~ Phrase describing getting hit by multiple projectiles, i.e. "You are hit by many bomb fragments, dealing 50 damage."
             add_msg( _( "You are hit by %s %s, %s." ), impact_count, projectile_name, damage_description );
-        } else if( critter->is_npc() ) {
+        } else if( critter->capabilities().is_character_archetype() ) {
             //~ Phrase describing getting hit by multiple projectiles, i.e. "Fred Johnson is hit by many bomb fragments, dealing 50 damage."
             critter->add_msg_if_npc( _( "<npcname> is hit by %s %s, %s." ), impact_count, projectile_name,
                                      damage_description );

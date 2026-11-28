@@ -291,8 +291,8 @@ void mark_ranged_target( Character &you, bool harmful )
                 guy->hit_by_player = true; // used for morale penalty
             }
         }
-    } else if( monster *const mon = dynamic_cast < monster * >( lt_ptr.get() ) ) {
-        mon->add_effect( effect_hit_by_player, 10_minutes );
+    } else if( lt_ptr && lt_ptr->capabilities().is_monster_archetype() ) {
+        lt_ptr->add_effect( effect_hit_by_player, 10_minutes );
     }
 }
 

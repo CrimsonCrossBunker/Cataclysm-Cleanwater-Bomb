@@ -259,7 +259,7 @@ static bool comestible_sort_compare( Character &you, const item_location &lhs,
 int get_auto_consume_moves( Character &you, const bool food )
 {
     const auto query = active_zone_query( you );
-    if( you.is_npc() ) {
+    if( !you.capabilities().requires_prompts ) {
         return 0;
     }
 

@@ -517,19 +517,14 @@ void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
     }
 }
 
-static std::pair<itype_id, const deploy_tent_actor *> find_tent_itype( const furn_str_id &id )
+static std::pair<itype_id, const iuse_actor *> find_tent_itype( const furn_str_id &id )
 {
     const itype_id &iid = id->deployed_item;
     if( item::type_is_defined( iid ) ) {
         const itype &type = *item::find_type( iid );
         for( const auto &pair : type.use_methods ) {
-            const deploy_tent_actor *actor = dynamic_cast<const deploy_tent_actor *>
-                                             ( pair.second.get_actor_ptr() );
-            if( !actor ) {
-                continue;
-            }
-            if( ( actor->floor_center && *actor->floor_center == id ) || ( !actor->floor_center &&
-                    actor->floor == id ) ) {
+            const iuse_actor *actor = pair.second.get_actor_ptr();
+            if( actor != nullptr && actor->matches_deployed_floor( id ) ) {
                 return std::make_pair( iid, actor );
             }
         }
@@ -544,7 +539,7 @@ void iexamine::portable_structure( Character &you, const tripoint_bub_ms &examp 
 {
     map &here = get_map();
     const furn_str_id fid = here.furn( examp ).id();
-    const std::pair<itype_id, const deploy_tent_actor *> tent_item_type = find_tent_itype( fid );
+    const std::pair<itype_id, const iuse_actor *> tent_item_type = find_tent_itype( fid );
     if( tent_item_type.first.is_null() ) {
         debugmsg( "unknown furniture %s: don't know how to transform it into an item", fid.str() );
         return;
@@ -555,17 +550,18 @@ void iexamine::portable_structure( Character &you, const tripoint_bub_ms &examp 
     int radius;
 
     if( tent_item_type.second ) {
-        const deploy_tent_actor &actor = *tent_item_type.second;
+        const iuse_actor &actor = *tent_item_type.second;
         if( !actor.check_intact( examp ) ) {
-            if( !actor.broken_type ) {
+            const std::optional<itype_id> broken_item = actor.tent_broken_item_type();
+            if( !broken_item ) {
                 add_msg( _( "The %s is broken and can not be picked up." ), name );
                 none( you, examp );
                 return;
             }
-            dropped = *actor.broken_type;
+            dropped = *broken_item;
             name = string_format( _( "damaged %s" ), name );
         }
-        radius = actor.radius;
+        radius = actor.collapsed_tent_radius();
     } else {
         const std::optional<map_furn_bash_info> &furn_bash = fid.obj().bash;
         radius = std::max( 1, furn_bash ? furn_bash->collapse_radius : 0 );

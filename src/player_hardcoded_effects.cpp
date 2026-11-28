@@ -449,7 +449,7 @@ static void eff_fun_hallu( Character &u, effect &it )
                 u.vomit();
             }
         }
-        if( u.is_npc() && one_in( 1200 ) ) {
+        if( !u.capabilities().requires_prompts && one_in( 1200 ) ) {
             static const std::array<std::string, 4> npc_hallu = {{
                     translate_marker( "\"I think it's starting to kick in.\"" ),
                     translate_marker( "\"Oh God, what's happening?\"" ),
@@ -652,7 +652,7 @@ static void eff_fun_teleglow( Character &u, effect &it )
     if( dur > 10_hours ) {
         // 20 teleports (no decay; in practice at least 21)
         if( one_in( 6000 - ( ( dur - 600_minutes ) / 1_minutes ) ) ) {
-            if( !u.is_npc() ) {
+            if( u.capabilities().requires_prompts ) {
                 add_msg( _( "Glowing lights surround you, and you teleport." ) );
             }
             teleport::teleport_creature( u );
@@ -1346,7 +1346,7 @@ void ccb::domains::character::hardcoded_effects( Character &char_self,  effect &
     if( id == effect_formication ) {
         ///\EFFECT_INT decreases occurrence of itching from formication effect
         if( x_in_y( intense, 600 + 300 * char_self.get_int() ) && !char_self.has_effect( effect_narcosis ) ) {
-            if( !char_self.is_npc() ) {
+            if( char_self.capabilities().requires_prompts ) {
                 //~ %s is bodypart in accusative.
                 add_msg( m_warning, _( "You start scratching your %s!" ),
                          body_part_name_accusative( bp ) );

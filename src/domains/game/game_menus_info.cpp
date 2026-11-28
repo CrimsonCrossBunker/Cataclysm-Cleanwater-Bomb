@@ -338,7 +338,8 @@ bool game::npc_menu( npc &who )
         ccb::domains::character::body_window( who,  _( "Limbs of: " ) + who.disp_name(), true, precise, 0, 0, 0, 0.0f, 0.0f, 0.0f,
                          0.0f, 0.0f );
     } else if( choice == examine_status ) {
-        if( debug_mode || ( who.is_npc() && ( who.as_npc()->op_of_u.trust >= 5 ||
+        const npc *who_npc = who.as_npc();
+        if( debug_mode || ( who_npc != nullptr && ( who_npc->op_of_u.trust >= 5 ||
                                               who.is_friendly( u ) ) ) ||
             who.in_sleep_state() ) {
             display_bodygraph( who );
@@ -356,12 +357,13 @@ bool game::npc_menu( npc &who )
                 return false;
             }
 
-            const auto *actor = dynamic_cast<const heal_actor *>( use_fun->get_actor_ptr() );
+            const iuse_actor *actor = use_fun->get_actor_ptr();
 
             return actor != nullptr &&
-                   actor->limb_power >= 0 &&
-                   actor->head_power >= 0 &&
-                   actor->torso_power >= 0;
+                   actor->is_healing_actor() &&
+                   actor->healing_limb_power() >= 0 &&
+                   actor->healing_head_power() >= 0 &&
+                   actor->healing_torso_power() >= 0;
         };
         item_location loc = game_menus::inv::titled_filter_menu( will_accept, u, _( "Use which item?" ) );
 

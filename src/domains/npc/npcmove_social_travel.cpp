@@ -209,7 +209,7 @@ void npc::mug_player( Character &mark )
         }
         set_moves( 0 );
         // Describe the action
-        if( mark.is_npc() ) {
+        if( !mark.capabilities().requires_prompts ) {
             if( u_see ) {
                 add_msg( _( "%1$s takes %2$s's money!" ), get_name(), mark.get_name() );
             }
@@ -225,7 +225,7 @@ void npc::mug_player( Character &mark )
     double value_mod = 1 - ( ( 10 - personality.bravery ) * .05 ) -
                        ( ( 10 - personality.aggression ) * .04 ) -
                        ( ( 10 - personality.collector ) * .06 );
-    if( !mark.is_npc() ) {
+    if( mark.capabilities().requires_prompts ) {
         value_mod += ( op_of_u.fear * .08 );
         value_mod -= ( ( 8 - op_of_u.value ) * .07 );
     }
@@ -259,7 +259,7 @@ void npc::mug_player( Character &mark )
         stolen = mark.i_rem( to_steal );
         i_add( stolen );
     }
-    if( mark.is_npc() ) {
+    if( !mark.capabilities().requires_prompts ) {
         if( u_see ) {
             add_msg( _( "%1$s takes %2$s's %3$s." ), get_name(), mark.get_name(), stolen.tname() );
         }
@@ -267,7 +267,7 @@ void npc::mug_player( Character &mark )
         add_msg( m_bad, _( "%1$s takes your %2$s." ), get_name(), stolen.tname() );
     }
     mod_moves( -get_speed() );
-    if( !mark.is_npc() ) {
+    if( mark.capabilities().requires_prompts ) {
         op_of_u.value -= rng( 0, 1 );  // Decrease the value of the player
     }
 }

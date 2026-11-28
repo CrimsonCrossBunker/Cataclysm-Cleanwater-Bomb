@@ -12,6 +12,27 @@
 namespace behavior
 {
 
+status_t oracle_t::apply_character_predicate(
+    const std::function<status_t( const character_oracle_t &, std::string_view )> &,
+    std::string_view ) const
+{
+    return status_t::failure;
+}
+
+status_t oracle_t::apply_monster_predicate(
+    const std::function<status_t( const monster_oracle_t &, std::string_view )> &,
+    std::string_view ) const
+{
+    return status_t::failure;
+}
+
+float oracle_t::apply_character_score(
+    const std::function<float( const character_oracle_t &, std::string_view )> &,
+    std::string_view ) const
+{
+    return 0.0f;
+}
+
 status_t return_running( const oracle_t *, std::string_view )
 {
     return status_t::running;
@@ -22,10 +43,11 @@ static std::function < status_t( const oracle_t *, std::string_view ) >
 make_function( status_t ( character_oracle_t::* fun )( std::string_view ) const )
 {
     return [fun]( const oracle_t *oracle, const std::string_view argument ) {
-        const character_oracle_t *character =
-            dynamic_cast<const character_oracle_t *>( oracle );
-        return character == nullptr ? status_t::failure :
-               ( character->*fun )( argument );
+        return oracle == nullptr ? status_t::failure :
+               oracle->apply_character_predicate( [fun]( const character_oracle_t &character,
+                       const std::string_view arg ) {
+            return ( character.*fun )( arg );
+        }, argument );
     };
 }
 
@@ -33,10 +55,11 @@ static std::function < status_t( const oracle_t *, std::string_view ) >
 make_function( status_t ( monster_oracle_t::* fun )( std::string_view ) const )
 {
     return [fun]( const oracle_t *oracle, const std::string_view argument ) {
-        const monster_oracle_t *monster =
-            dynamic_cast<const monster_oracle_t *>( oracle );
-        return monster == nullptr ? status_t::failure :
-               ( monster->*fun )( argument );
+        return oracle == nullptr ? status_t::failure :
+               oracle->apply_monster_predicate( [fun]( const monster_oracle_t &monster,
+                       const std::string_view arg ) {
+            return ( monster.*fun )( arg );
+        }, argument );
     };
 }
 
@@ -44,9 +67,11 @@ static std::function<float( const oracle_t *, std::string_view )>
 make_score_function( float ( character_oracle_t::* fun )( std::string_view ) const )
 {
     return [fun]( const oracle_t *oracle, const std::string_view argument ) {
-        const character_oracle_t *character =
-            dynamic_cast<const character_oracle_t *>( oracle );
-        return character == nullptr ? 0.0f : ( character->*fun )( argument );
+        return oracle == nullptr ? 0.0f :
+               oracle->apply_character_score( [fun]( const character_oracle_t &character,
+                       const std::string_view arg ) {
+            return ( character.*fun )( arg );
+        }, argument );
     };
 }
 

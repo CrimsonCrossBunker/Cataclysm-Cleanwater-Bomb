@@ -247,7 +247,7 @@ bool construction_selection::start( Character &who, bool server_owned ) const
     // that parent's origin and progress in the backlog. Other activities must
     // still finish or be canceled before starting a construction.
     if( ( who.mind().activity &&
-          !dynamic_cast<const multi_build_construction_activity_actor *>( who.mind().activity.actor.get() ) ) ||
+          ( !who.mind().activity.actor || !who.mind().activity.actor->allows_queued_construction() ) ) ||
         !valid( who ) ) {
         return false;
     }
@@ -379,11 +379,10 @@ void build_construction_activity_actor::complete_construction( player_activity &
     partial_con *pc = here.partial_con_at( terp );
     if( !pc ) {
         debugmsg( "No partial construction found at activity placement in complete_construction()" );
-        if( you.is_npc() ) {
-            npc &guy = dynamic_cast<npc & >( you );
-            guy.current_activity_id = activity_id::NULL_ID();
-            guy.revert_after_activity();
-            guy.set_moves( 0 );
+        if( npc *guy = you.as_npc() ) {
+            guy->current_activity_id = activity_id::NULL_ID();
+            guy->revert_after_activity();
+            guy->set_moves( 0 );
         }
         return;
     }

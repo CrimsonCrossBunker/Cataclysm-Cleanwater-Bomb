@@ -29,13 +29,14 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 
-const heal_actor *healing_action( const item_location &source )
+const iuse_actor *healing_action( const item_location &source )
 {
     if( !source ) {
         return nullptr;
     }
     const use_function *use = source->type->get_use( "heal" );
-    return use ? dynamic_cast<const heal_actor *>( use->get_actor_ptr() ) : nullptr;
+    const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
+    return actor != nullptr && actor->is_healing_actor() ? actor : nullptr;
 }
 
 Character *find_healing_patient( Character &healer, character_id id )
@@ -92,11 +93,11 @@ bool start_owned_healing( Character &healer, Character &patient, const item_loca
         !healing_allowed( healer, patient, source, part, allow_theft ) ) {
         return false;
     }
-    const heal_actor *use = healing_action( source );
-    if( !use->can_treat_part( patient, part ) ) {
+    const iuse_actor *use = healing_action( source );
+    if( !use->can_treat_bodypart( patient, part ) ) {
         return false;
     }
-    firstaid_activity_actor activity( use->healing_cost( healer ), source->tname(), patient.getID() );
+    firstaid_activity_actor activity( use->healing_action_cost( healer ), source->tname(), patient.getID() );
     activity.set_owned_target( capture_item_source( healer, source ), source->typeId(), part.id(),
                                allow_theft );
     healer.inventory_state().last_item = source->typeId();
@@ -112,7 +113,7 @@ void select_client_healing( Character &healer, const item_location &source,
         cata_mp::is_client_waiting_for_ack() || healer.get_moves() <= 0 ) {
         return;
     }
-    const heal_actor *use = healing_action( source );
+    const iuse_actor *use = healing_action( source );
     if( !use ) {
         return;
     }
@@ -145,7 +146,7 @@ void select_client_healing( Character &healer, const item_location &source,
     }
     const safe_reference<Creature> patient_lifetime = patient->get_safe_reference();
     item_location selected = source;
-    const bodypart_id part = use->use_healing_item( healer, *patient, *selected, false );
+    const bodypart_id part = use->choose_healing_part( healer, *patient, *selected, false );
     if( source && patient_lifetime && part.is_valid() &&
         query_consumption_ownership( *source, healer ) ) {
         cata_mp::client_start_firstaid( source, *patient, part.id(),

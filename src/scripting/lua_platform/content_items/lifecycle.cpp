@@ -374,10 +374,7 @@ void items_content_transaction::rollback_phase( const items_content_rollback_pha
                  it != pimpl_->item_group_extension_undo.rend(); ++it ) {
                 const auto existing = item_controller->m_template_groups.find( it->first );
                 if( existing != item_controller->m_template_groups.end() ) {
-                    Item_group *const native = dynamic_cast<Item_group *>( existing->second.get() );
-                    if( native != nullptr ) {
-                        native->truncate_entries( it->second );
-                    }
+                    existing->second->truncate_entries( it->second );
                 }
             }
             pimpl_->item_group_extension_undo.clear();

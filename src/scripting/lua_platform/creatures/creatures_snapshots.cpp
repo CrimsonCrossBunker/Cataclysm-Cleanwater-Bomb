@@ -19,7 +19,7 @@ static sol::table snapshot_character(
     result["id"] = character.getID().get_value();
     result["name"] = character.get_name();
     result["avatar"] = character.capabilities().requires_prompts;
-    result["npc"] = character.is_npc();
+    result["npc"] = character.as_npc() != nullptr;
     result["male"] = character.identity().male;
     result["cash"] = character.identity().cash;
     result["faction_id"] = character.get_faction_id().str();

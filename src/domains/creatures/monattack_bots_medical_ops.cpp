@@ -26,17 +26,16 @@ static const skill_id skill_melee( "melee" );
 bool mattack::nurse_check_up( monster *z )
 {
     bool found_target = false;
-    Character *target = nullptr;
+    Creature *target = nullptr;
     tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
     map &here = get_map();
     for( Creature *critter : here.get_creatures_in_radius( z->pos_bub(), 6 ) ) {
-        Character *tmp_player = dynamic_cast<Character *>( critter );
-        if( tmp_player != nullptr && z->sees( here, *tmp_player ) &&
-            here.clear_path( z->pos_bub(), tmp_player->pos_bub(), 10, 0,
+        if( !critter->capabilities().is_monster_archetype() && z->sees( here, *critter ) &&
+            here.clear_path( z->pos_bub(), critter->pos_bub(), 10, 0,
                              100 ) ) { // no need to scan players we can't reach
-            if( rl_dist( z->pos_bub(), tmp_player->pos_bub() ) < rl_dist( z->pos_bub(), tmp_pos ) ) {
-                tmp_pos = tmp_player->pos_bub();
-                target = tmp_player;
+            if( rl_dist( z->pos_bub(), critter->pos_bub() ) < rl_dist( z->pos_bub(), tmp_pos ) ) {
+                tmp_pos = critter->pos_bub();
+                target = critter;
                 found_target = true;
             }
         }
@@ -365,18 +364,17 @@ bool mattack::bio_op_takedown( monster *z )
     foe->deal_damage( z,  hit, damage_instance( damage_bash, dam ) );
     // At this point, Martial Arts or Tentacle Bracing can make this much less painful
     if( target->has_grab_break_tec() ) {
-        Character *pl = dynamic_cast<Character *>( target );
         ///\EFFECT_STR increases chance to avoid being grabbed
         ///\EFFECT_DEX increases chance to avoid being grabbed
-        int defender_check = rng( 0, std::max( pl->get_dex(), pl->get_str() ) );
+        int defender_check = rng( 0, std::max( foe->get_dex(), foe->get_str() ) );
         int attacker_check = rng( 0, z->type->melee_sides + z->type->melee_dice );
-        const ma_technique grab_break = pl->progression().martial_arts_data->get_grab_break( *pl );
+        const ma_technique grab_break = foe->progression().martial_arts_data->get_grab_break( *foe );
 
-        if( pl->get_effect_int( effect_stunned ) ) {
+        if( foe->get_effect_int( effect_stunned ) ) {
             defender_check = defender_check - 2;
         }
 
-        if( pl->get_effect_int( effect_downed ) ) {
+        if( foe->get_effect_int( effect_downed ) ) {
             defender_check = defender_check - 2;
         }
 
@@ -430,7 +428,6 @@ bool mattack::bio_op_impale( monster *z )
     }
 
     const bool seen = get_player_view().sees( here, *z );
-    Character *foe = dynamic_cast< Character * >( target );
     if( seen ) {
         add_msg( _( "The %1$s mechanically lunges at %2$s!" ), z->name(),
                  target->disp_name() );
@@ -455,7 +452,7 @@ bool mattack::bio_op_impale( monster *z )
         do_bleed = true;
     }
 
-    if( foe == nullptr ) {
+    if( target->capabilities().is_monster_archetype() ) {
         // Handle mons earlier - less to check for
         target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_stab, dam ) );
         if( do_bleed ) {
@@ -471,7 +468,7 @@ bool mattack::bio_op_impale( monster *z )
 
     const bodypart_id hit = target->get_random_body_part( true );
 
-    t_dam = foe->deal_damage( z, hit, damage_instance( damage_stab, dam ) ).total_damage();
+    t_dam = target->deal_damage( z, hit, damage_instance( damage_stab, dam ) ).total_damage();
 
     target->add_msg_player_or_npc( _( "The %1$s tries to impale your %2$s…" ),
                                    _( "The %1$s tries to impale <npcname>'s %2$s…" ),
@@ -489,7 +486,7 @@ bool mattack::bio_op_impale( monster *z )
     }
 
     target->on_hit( &here, z, hit, z->type->melee_skill );
-    foe->check_dead_state( &here );
+    target->check_dead_state( &here );
 
     return true;
 }

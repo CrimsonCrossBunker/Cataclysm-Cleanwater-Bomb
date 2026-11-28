@@ -7,6 +7,7 @@
 #include "behavior_oracle.h"
 
 class Character;
+class npc;
 
 namespace behavior
 {
@@ -15,10 +16,14 @@ enum class status_t : char;
 class character_oracle_t : public oracle_t
 {
     public:
-        explicit character_oracle_t( const Character *subject ) {
-            this->subject = subject;
-        }
+        explicit character_oracle_t( const Character *subject );
         const Creature *get_subject() const override;
+        status_t apply_character_predicate(
+            const std::function<status_t( const character_oracle_t &, std::string_view )> &fn,
+            std::string_view argument ) const override;
+        float apply_character_score(
+            const std::function<float( const character_oracle_t &, std::string_view )> &fn,
+            std::string_view argument ) const override;
         /**
          * Predicates used by AI to determine goals.
          */
@@ -36,7 +41,7 @@ class character_oracle_t : public oracle_t
         status_t needs_sleep_badly( std::string_view ) const;
         status_t can_sleep( std::string_view ) const;
         /**
-         * Top-level decision predicates (NPC-specific via dynamic_cast).
+         * Top-level decision predicates (NPC-specific).
          */
         status_t in_danger( std::string_view ) const;
         status_t should_flee( std::string_view ) const;
@@ -66,6 +71,7 @@ class character_oracle_t : public oracle_t
         float free_time_urgency( std::string_view ) const;
     private:
         const Character *subject;
+        const npc *npc_subject = nullptr;
 };
 
 } //namespace behavior

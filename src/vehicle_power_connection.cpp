@@ -300,8 +300,9 @@ bool execute_appliance_connection( Character &who, map &here,
     }
     static const itype_id power_cord( "power_cord" );
     const use_function *use = power_cord->get_use( "link_up" );
-    const auto *link = use ? dynamic_cast<const link_up_actor *>( use->get_actor_ptr() ) : nullptr;
-    if( !link || link->targets.count( link_state::vehicle_port ) == 0 ) {
+    const link_up_actor *link = use ? dynamic_cast<const link_up_actor *>( use->get_actor_ptr() ) :
+                                nullptr;
+    if( !link || !link->supports_vehicle_port_link() ) {
         return false;
     }
     if( !authorize_vehicle_cable_endpoint( who, here, from, link_state::vehicle_port ) ||

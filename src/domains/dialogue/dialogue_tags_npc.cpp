@@ -21,7 +21,7 @@ void npc::handle_sound( const sounds::sound_t spriority, const std::string &desc
     Character &player_character = get_player_character();
     bool player_ally = player_character.pos_bub() == spos && is_player_ally();
     Character *const sound_source = get_creature_tracker().creature_at < Character > ( spos );
-    bool npc_ally = sound_source && sound_source->is_npc() && is_ally( *sound_source );
+    bool npc_ally = sound_source && !sound_source->capabilities().requires_prompts && is_ally( *sound_source );
 
     if( ( player_ally || npc_ally ) && spriority == sounds::sound_t::order ) {
         say( chat_snippets().snip_acknowledged.translated() );
@@ -137,6 +137,7 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
 
     const Character *u_chr = u.get_const_character();
     const Character *me_chr = me.get_const_character();
+    const npc *const me_npc = me_chr ? me_chr->as_npc() : nullptr;
     size_t fa;
     size_t fb;
     size_t fa_;
@@ -200,9 +201,8 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
             }
         } else if( tag == "<current_activity>" ) {
             std::string activity_name;
-            const npc *guy = dynamic_cast < const npc * >( me_chr );
-            if( guy && guy->current_activity_id ) {
-                activity_name = guy->get_current_activity();
+            if( me_npc && me_npc->current_activity_id ) {
+                activity_name = me_npc->get_current_activity();
             } else {
                 activity_name = _( "doing this and that" );
             }
@@ -225,13 +225,11 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
             int price = total_price( u, item_type );
             phrase.replace( fa, l, format_money( price ) );
         } else if( tag == "<interval>" ) {
-            const npc *guy = dynamic_cast < const npc * >( me_chr );
-            const npc *trader = guy ? &guy->get_trade_delegate() : nullptr;
+            const npc *trader = me_npc ? &me_npc->get_trade_delegate() : nullptr;
             std::string restock_interval = trader ? trader->get_restock_interval() : _( "a few days" );
             phrase.replace( fa, l, restock_interval );
         } else if( tag == "<restock_time_point>" ) {
-            const npc *guy = dynamic_cast < const npc * >( me_chr );
-            const npc *trader = guy ? &guy->get_trade_delegate() : nullptr;
+            const npc *trader = me_npc ? &me_npc->get_trade_delegate() : nullptr;
             if( trader == nullptr ) {
                 phrase.replace( fa, l, _( "the future" ) );
             } else if( get_option < bool > ( "SHOW_MONTHS" ) && calendar::year_length() ==  364_days ) {

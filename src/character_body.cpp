@@ -246,7 +246,7 @@ void Character::update_body( const time_point &from, const time_point &to )
         last_updated = to;
         return;
     }
-    if( !is_npc() || has_native_player_control() ) {
+    if( capabilities().controllable_by_player ) {
         ccb::domains::character::update_stamina( *this,  to_turns<int>( to - from ) );
     }
     if( ccb::domains::character::can_recover_oxygen( *this ) && metabolism_.oxygen < get_oxygen_max() ) {

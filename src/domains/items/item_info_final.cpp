@@ -208,17 +208,18 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     if( parts->test( iteminfo_parts::DESCRIPTION_ACTIVATABLE_TRANSFORMATION ) ) {
         insert_separation_line( info );
         for( const auto &u : type->use_methods ) {
-            const delayed_transform_iuse *tt = dynamic_cast<const delayed_transform_iuse *>
-                                               ( u.second.get_actor_ptr() );
-            if( tt == nullptr ) {
+            const std::optional<int> time_to_do =
+                u.second.get_actor_ptr() ?
+                u.second.get_actor_ptr()->delayed_transform_turns_remaining( *this ) :
+                std::nullopt;
+            if( !time_to_do ) {
                 continue;
             }
-            const int time_to_do = tt->time_to_do( *this );
-            if( time_to_do <= 0 ) {
+            if( *time_to_do <= 0 ) {
                 info.emplace_back( "DESCRIPTION",
                                    _( "It's done and <info>can be activated</info>." ) );
             } else {
-                const std::string time = to_string_clipped( time_duration::from_turns( time_to_do ) );
+                const std::string time = to_string_clipped( time_duration::from_turns( *time_to_do ) );
                 info.emplace_back( "DESCRIPTION",
                                    string_format( _( "It will be done in %s." ),
                                                   time.c_str() ) );
@@ -237,12 +238,13 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
             item_controller->find_template(
                 itype_id( item_note_tool->second.str() ) )->get_use( "inscribe" ) :
             nullptr;
-        const inscribe_actor *use_actor =
-            use_func ? dynamic_cast<const inscribe_actor *>( use_func->get_actor_ptr() ) : nullptr;
-        if( use_actor ) {
+        const std::optional<std::string> gerund =
+            ( use_func && use_func->get_actor_ptr() ) ?
+            use_func->get_actor_ptr()->inscription_gerund() : std::nullopt;
+        if( gerund ) {
             //~ %1$s: gerund (e.g. carved), %2$s: item name, %3$s: inscription text
             ntext = string_format( pgettext( "carving", "%1$s on the %2$s is: %3$s" ),
-                                   use_actor->gerund, tname(), item_note->second.str() );
+                                   *gerund, tname(), item_note->second.str() );
         } else {
             //~ %1$s: inscription text
             ntext = string_format( pgettext( "carving", "Note: %1$s" ), item_note->second.str() );

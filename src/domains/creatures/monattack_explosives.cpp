@@ -112,15 +112,17 @@ bool mattack::kamikaze( monster *z )
         z->disable_special( "KAMIKAZE" );
         return true;
     }
-    const iuse_transform *actor = dynamic_cast<const iuse_transform *>( usage->get_actor_ptr() );
-    if( actor == nullptr ) {
+    const iuse_actor *actor = usage->get_actor_ptr();
+    const std::optional<itype_id> target_type =
+        actor ? actor->transformation_target() : std::nullopt;
+    if( !target_type ) {
         // Invalid bomb item, Toggle this special off so we stop processing
         debugmsg( "Invalid bomb type in kamikaze special for %s.", z->name() );
         z->disable_special( "KAMIKAZE" );
         return true;
     }
-    act_bomb_type = item::find_type( actor->transform.target );
-    int delay = to_seconds<int>( actor->transform.target_timer );
+    act_bomb_type = item::find_type( *target_type );
+    int delay = actor->transformation_timer_seconds();
 
     // HACK: HORRIBLE HACK ALERT! Remove the following code completely once we have working monster inventory processing
     if( z->has_effect( effect_countdown ) ) {
@@ -147,8 +149,9 @@ bool mattack::kamikaze( monster *z )
         z->disable_special( "KAMIKAZE" );
         return true;
     }
-    const explosion_iuse *exp_actor = dynamic_cast<const explosion_iuse *>( use->get_actor_ptr() );
-    if( exp_actor == nullptr ) {
+    const std::optional<int> radius_opt =
+        use->get_actor_ptr() ? use->get_actor_ptr()->max_explosion_blast_radius() : std::nullopt;
+    if( !radius_opt ) {
         // Invalid active bomb item, Toggle this special off so we stop processing
         debugmsg( "Invalid active bomb type in kamikaze special for %s.",
                   z->name() );
@@ -157,31 +160,7 @@ bool mattack::kamikaze( monster *z )
     }
 
     // Get our blast radius
-    int radius = -1;
-    if( exp_actor->fields_radius > radius ) {
-        radius = exp_actor->fields_radius;
-    }
-    if( exp_actor->emp_blast_radius > radius ) {
-        radius = exp_actor->emp_blast_radius;
-    }
-    // Extra check here to avoid sqrt if not needed
-    if( exp_actor->explosion.power > -1 ) {
-        int tmp = static_cast<int>( std::sqrt( static_cast<double>( exp_actor->explosion.power / 4 ) ) );
-        if( tmp > radius ) {
-            radius = tmp;
-        }
-    }
-    if( exp_actor->explosion.shrapnel.casing_mass > 0 ) {
-        // Actual factor is 2 * radius, but figure most pieces of shrapnel will miss
-        int tmp = static_cast<int>( std::sqrt( exp_actor->explosion.power ) );
-        if( tmp > radius ) {
-            radius = tmp;
-        }
-    }
-    // Flashbangs have a max range of 8
-    if( exp_actor->do_flashbang && radius < 8 ) {
-        radius = 8;
-    }
+    int radius = *radius_opt;
     if( radius <= -1 ) {
         // Not a valid explosion size, toggle this special off to stop processing
         z->disable_special( "KAMIKAZE" );
@@ -292,9 +271,9 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
                        z->name() );
         return -1;
     }
-    const place_monster_iuse *actor = dynamic_cast<const place_monster_iuse *>
-                                      ( usage->get_actor_ptr() );
-    if( actor == nullptr ) {
+    const std::optional<mtype_id> mon_type =
+        usage->get_actor_ptr() ? usage->get_actor_ptr()->spawned_monster_type() : std::nullopt;
+    if( !mon_type ) {
         // Invalid bomb item, Toggle this special off so we stop processing
         add_msg_debug( debugmode::DF_MATTACK, "Invalid bomb type in grenadier special for %s.", z->name() );
         return -1;
@@ -302,7 +281,7 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
 
     const tripoint_bub_ms where{ empty_neighbors.first[get_random_index( empty_neighbor_count )] };
 
-    if( monster *const hack = g->place_critter_at( actor->mtypeid, where ) ) {
+    if( monster *const hack = g->place_critter_at( *mon_type, where ) ) {
         hack->make_ally( *z );
     }
     return 1;

@@ -477,8 +477,7 @@ npc *resolve_exact_npc(
         };
         return nullptr;
     }
-    Character *character = resolved.value->as_character();
-    npc *value = character == nullptr ? nullptr : character->as_npc();
+    npc *value = resolved.value->as_npc();
     if( value == nullptr ) {
         error = game_handle_error{
             "wrong_subtype",

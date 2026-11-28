@@ -410,14 +410,14 @@ bool Creature::attack_air( const tripoint_bub_ms &p )
 {
     // Calculate move cost differently for monsters and npcs
     int move_cost = 100;
-    if( is_monster() ) {
-        move_cost = as_monster()->type->attack_cost;
-    } else if( is_npc() ) {
+    if( const monster *mon = as_monster() ) {
+        move_cost = mon->type->attack_cost;
+    } else if( Character *ch = as_character(); ch != nullptr && !ch->capabilities().requires_prompts ) {
         // Simplified moves calculation from Character::melee_attack_abstract
-        item_location cur_weapon = as_character()->used_weapon();
+        item_location cur_weapon = ch->used_weapon();
         item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
-        move_cost = as_character()->attack_speed( cur_weap ) * ( 1 /
-            ccb::domains::character::exertion_adjusted_move_multiplier( *(as_character()),  EXTRA_EXERCISE ) );
+        move_cost = ch->attack_speed( cur_weap ) * ( 1 /
+            ccb::domains::character::exertion_adjusted_move_multiplier( *ch, EXTRA_EXERCISE ) );
     }
     mod_moves( -move_cost );
 
@@ -469,7 +469,7 @@ bool Creature::dodge_check( monster *z, bodypart_id bp, const damage_instance &d
                             float training_level )
 {
 
-    if( is_monster() ) {
+    if( capabilities().is_monster_archetype() ) {
         return dodge_check( z );
     }
 

@@ -153,8 +153,8 @@ void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
     const safe_reference<Creature> source = origin ? origin->get_safe_reference() :
                                             safe_reference<Creature>();
     std::optional<character_action_guard> character_source;
-    if( origin && origin->as_character() ) {
-        character_source.emplace( *origin->as_character(), true );
+    if( Character *origin_ch = origin != nullptr ? origin->as_character() : nullptr ) {
+        character_source.emplace( *origin_ch, true );
     }
     for( const tripoint_bub_ms &tile : here.points_in_radius( p, 1 ) ) {
         if( !context || ( origin && !source ) || ( character_source && !*character_source ) ) {

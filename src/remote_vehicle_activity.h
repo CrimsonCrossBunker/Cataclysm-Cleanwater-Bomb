@@ -51,7 +51,7 @@ class remote_vehicle_activity_actor : public activity_actor
         bool uses_bionic() const {
             return bionic_uid != 0;
         }
-        void answer_security( Character &who, bool consent );
+        void answer_security( Character &who, bool consent ) override;
         bool apply_action( Character &who, const vehicle_control_selection &selection );
         void run_local( Character &who );
         void handle_host_operation(

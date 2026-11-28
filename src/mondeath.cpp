@@ -237,7 +237,11 @@ void mdeath::broken( map *here, monster &z )
                 bool spawned = false;
                 for( const std::pair<const std::string, mtype_special_attack> &attack : z.type->special_attacks ) {
                     if( attack.second->id == "gun" ) {
-                        item gun = item( dynamic_cast<const gun_actor *>( attack.second.get() )->gun_type );
+                        const std::optional<itype_id> gun_id = attack.second->dropped_gun_type();
+                        if( !gun_id ) {
+                            continue;
+                        }
+                        item gun = item( *gun_id );
                         const ammotype at = item( ammo_entry.first ).ammo_type();
                         // TODO(multimag): picks the first well-default whose mag accepts this
                         // ammo type. Sibling wells with the same ammotype but different default

@@ -177,6 +177,27 @@ class vehicle_heating_activity_actor : public activity_actor
             static const activity_id id( "ACT_HEATING" );
             return id;
         }
+        bool is_vehicle_heating_activity() const override {
+            return true;
+        }
+        const item *pending_heating_liquid() const override {
+            return !pending.empty() ? &pending.front() : nullptr;
+        }
+        std::optional<item> pop_heating_liquid( std::int64_t source_uid ) override {
+            if( pending.empty() || pending.front().uid().get_value() != source_uid ) {
+                return std::nullopt;
+            }
+            item result = std::move( pending.front() );
+            pending.erase( pending.begin() );
+            return result;
+        }
+        bool finish_heating_liquid( item &remaining, bool &queue_empty ) override {
+            if( remaining.charges > 0 ) {
+                pending.insert( pending.begin(), std::move( remaining ) );
+            }
+            queue_empty = pending.empty();
+            return true;
+        }
         void start( player_activity &act, Character & ) override {
             act.moves_total = act.moves_left = duration;
         }
@@ -545,56 +566,57 @@ std::optional<vehicle_control_selection> query_vehicle_heating( Character &who, 
 
 bool is_vehicle_heating( const player_activity &activity )
 {
-    return dynamic_cast<const vehicle_heating_activity_actor *>( activity.actor.get() ) != nullptr;
+    return activity.actor && activity.actor->is_vehicle_heating_activity();
 }
 
 const item *vehicle_heating_liquid( const player_activity &activity )
 {
-    const auto *actor = dynamic_cast<const vehicle_heating_activity_actor *>( activity.actor.get() );
-    return actor && !actor->pending.empty() ? &actor->pending.front() : nullptr;
+    return activity.actor ? activity.actor->pending_heating_liquid() : nullptr;
 }
 
 bool apply_vehicle_heating_liquid( Character &who, const unload_liquid_choice &choice,
                                    bool allow_consequences )
 {
-    auto *actor = dynamic_cast<vehicle_heating_activity_actor *>( who.mind().activity.actor.get() );
-    if( !actor || actor->pending.empty() ||
-        choice.source != actor->pending.front().uid().get_value() ) {
+    const item *queued = who.mind().activity.actor ?
+                         who.mind().activity.actor->pending_heating_liquid() : nullptr;
+    if( !queued || choice.source != queued->uid().get_value() ) {
         return false;
     }
     if( choice.kind == LD_NULL ) {
         who.cancel_activity();
         return false;
     }
-    if( choice.kind == LD_CONSUME && ( !ccb::domains::character::can_eat( who,  actor->pending.front() ).success() ||
-                                       ( !allow_consequences && !ccb::domains::character::will_eat( who,  actor->pending.front(), false ).success() ) ) ) {
+    if( choice.kind == LD_CONSUME && ( !ccb::domains::character::can_eat( who, *queued ).success() ||
+                                       ( !allow_consequences && !ccb::domains::character::will_eat( who, *queued, false ).success() ) ) ) {
         return false;
     }
     const character_action_guard lifetime( who );
     const auto generation = who.mind().activity.identity_generation();
     const tripoint_bub_ms fallback = who.pos_bub();
-    item liquid = std::move( actor->pending.front() );
-    actor->pending.erase( actor->pending.begin() );
+    std::optional<item> liquid_opt = who.mind().activity.actor->pop_heating_liquid( choice.source );
+    if( !liquid_opt ) {
+        return false;
+    }
+    item liquid = std::move( *liquid_opt );
     const int before = liquid.charges;
     if( choice.kind == LD_CONSUME ) {
-        const int moves = to_moves<int>( ccb::domains::character::get_consume_time( who,  liquid ) );
-        if( ccb::domains::character::consume( who,  liquid, true, true ) != trinary::NONE && lifetime ) {
+        const int moves = to_moves<int>( ccb::domains::character::get_consume_time( who, liquid ) );
+        if( ccb::domains::character::consume( who, liquid, true, true ) != trinary::NONE && lifetime ) {
             who.mod_moves( -moves );
         }
     } else {
         receive_unloaded_item( who, liquid, liquid, nullptr, std::vector<unload_liquid_choice> { choice } );
     }
-    auto *current = lifetime && who.mind().activity.identity_generation() == generation ?
-                    dynamic_cast<vehicle_heating_activity_actor *>( who.mind().activity.actor.get() ) : nullptr;
     const bool transferred = liquid.charges < before;
-    if( liquid.charges > 0 ) {
-        if( current ) {
-            current->pending.insert( current->pending.begin(), std::move( liquid ) );
-        } else {
+    bool queue_empty = false;
+    const bool handled_by_actor = lifetime && who.mind().activity.identity_generation() == generation &&
+                                  who.mind().activity.actor &&
+                                  who.mind().activity.actor->finish_heating_liquid( liquid, queue_empty );
+    if( !handled_by_actor ) {
+        if( liquid.charges > 0 ) {
             get_map().add_item_or_charges( fallback, liquid );
         }
-    }
-    if( current && current->pending.empty() ) {
+    } else if( queue_empty ) {
         who.mind().activity.set_to_null();
     }
     return transferred;

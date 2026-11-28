@@ -119,14 +119,14 @@ shared_ptr_fast<T> game::shared_from( const T &critter )
         // u is not stored in a shared_ptr, but it won't go out of scope anyway
         return std::dynamic_pointer_cast<T>( u_shared_ptr );
     }
-    if( critter.is_monster() ) {
+    if( critter.capabilities().is_monster_archetype() ) {
         if( const shared_ptr_fast<monster> mon_ptr = critter_tracker->find( critter.pos_abs() ) ) {
             if( static_cast<const Creature *>( mon_ptr.get() ) == static_cast<const Creature *>( &critter ) ) {
                 return std::dynamic_pointer_cast<T>( mon_ptr );
             }
         }
     }
-    if( critter.is_npc() ) {
+    if( critter.capabilities().is_character_archetype() && critter.capabilities().is_ai_controlled() ) {
         for( auto &cur_npc : critter_tracker->active_npc ) {
             if( static_cast<const Creature *>( cur_npc.get() ) == static_cast<const Creature *>( &critter ) ) {
                 return std::dynamic_pointer_cast<T>( cur_npc );
@@ -163,7 +163,7 @@ bool game::swap_critters( Creature &a, Creature &b )
     Creature *lhs = &a;
     Creature *rhs = &b;
 
-    if( rhs->as_character() && !lhs->as_character() ) {
+    if( !rhs->capabilities().is_monster_archetype() && lhs->capabilities().is_monster_archetype() ) {
         std::swap( lhs, rhs ); // LHS will always be a character if either is a character
     }
 
@@ -203,15 +203,14 @@ bool game::swap_critters( Creature &a, Creature &b )
         return false;
     }
 
-    if( lhs->is_monster() ) { // then we have two monsters.
-        monster *lhs_as_mon = dynamic_cast< monster * >( lhs );
-        monster *rhs_as_mon = dynamic_cast< monster * >( rhs );
-        if( lhs_as_mon == nullptr || rhs_as_mon == nullptr || lhs_as_mon == rhs_as_mon ) {
+    if( lhs->capabilities().is_monster_archetype() ) { // then we have two monsters.
+        if( !rhs->capabilities().is_monster_archetype() || lhs == rhs ) {
             debugmsg( "Couldn't swap two monsters" );
             return false;
         }
 
-        critter_tracker->swap_positions( *lhs_as_mon, *rhs_as_mon );
+        critter_tracker->swap_positions( *static_cast<monster *>( lhs ),
+                                         *static_cast<monster *>( rhs ) );
         return true;
     }
 
@@ -219,7 +218,7 @@ bool game::swap_critters( Creature &a, Creature &b )
     Character *lhs_as_char = static_cast< Character * >( lhs );
 
     // Case: character swaps with monster.
-    if( rhs->as_monster() ) {
+    if( rhs->capabilities().is_monster_archetype() ) {
         if( lhs_as_char->body_state().in_vehicle ) { // unboard lhs always...
             here.unboard_vehicle( lhs_cached_pos );
         }
@@ -513,11 +512,11 @@ bool game::non_dead_range<Creature>::iterator::valid()
         return false;
     }
     const Creature *const critter = current.get();
-    if( critter->is_monster() ) {
+    if( critter->capabilities().is_monster_archetype() ) {
         return !static_cast<const monster *>( critter )->is_dead();
     }
-    if( critter->is_npc() ) {
-        return !static_cast<const npc *>( critter )->is_dead();
+    if( const npc *npc_critter = critter->as_npc() ) {
+        return !npc_critter->is_dead();
     }
     return true; // must be the avatar
 }

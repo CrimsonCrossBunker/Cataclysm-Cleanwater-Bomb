@@ -674,7 +674,7 @@ void install_services_text_random( sol::state &lua, sol::table &services,
         if( !resolved ) {
             return cata::lua_platform::make_game_error_result( lua_state, *resolved.error );
         }
-        Character *character = dynamic_cast<Character *>( resolved.value );
+        Character *character = resolved.value->as_character();
         if( character == nullptr ) {
             return cata::lua_platform::make_game_error_result( lua_state, {
                 "wrong_target", "services.progression.grant_random_missing requires a character handle"

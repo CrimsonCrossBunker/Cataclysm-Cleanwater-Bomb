@@ -169,7 +169,7 @@ enum class spell_caster_kind {
 creature_query_options read_query_options(
     const sol::optional<sol::table> &requested );
 
-std::string creature_kind( const Creature &creature );
+using detail::creature_kind;
 
 game_handle make_creature_handle(
     Creature &creature, const game_handle_runtime &runtime_generation,

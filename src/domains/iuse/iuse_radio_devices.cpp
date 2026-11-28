@@ -170,7 +170,7 @@ void remove_radio_mod( item &it, Character &p )
 
 std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         // Now THAT would be kinda cruel
         return std::nullopt;
     }

@@ -83,29 +83,15 @@ static bool query_kind_matches(
         return true;
     }
     if( kind == "character" ) {
-        return candidate.as_character() != nullptr;
+        return candidate.capabilities().is_character_archetype();
     }
     if( kind == "avatar" ) {
         return candidate.capabilities().requires_prompts;
     }
     if( kind == "npc" ) {
-        return candidate.is_npc();
+        return creature_kind( candidate ) == "npc";
     }
-    return candidate.is_monster();
-}
-
-std::string creature_kind( const Creature &creature )
-{
-    if( creature.capabilities().requires_prompts ) {
-        return "avatar";
-    }
-    if( creature.is_npc() ) {
-        return "npc";
-    }
-    if( creature.is_monster() ) {
-        return "monster";
-    }
-    return "creature";
+    return candidate.capabilities().is_monster_archetype();
 }
 
 static std::string creature_size_name( const creature_size size )
@@ -137,8 +123,6 @@ static game_handle_locator creature_locator( Creature &creature )
     locator.z = position.z();
     if( Character *character = creature.as_character() ) {
         locator.stable_id = character->getID().get_value();
-    } else if( monster *mon = creature.as_monster() ) {
-        locator.stable_id = mon->uid().get_value();
     }
     return locator;
 }
@@ -158,8 +142,9 @@ sol::table snapshot_creature(
 {
     map &here = get_map();
     const tripoint_abs_ms position = creature.pos_abs();
+    const std::string kind = creature_kind( creature );
     sol::table result = lua.create_table();
-    result["kind"] = creature_kind( creature );
+    result["kind"] = kind;
     result["name"] = creature.get_name();
     result["display_name"] = creature.disp_name();
     result["position"] = script_tripoint_coord::from_native(
@@ -211,7 +196,7 @@ sol::table snapshot_creature(
     } else {
         result["type_id"] = std::string();
         if( observer != nullptr ) {
-            result["friendly"] = !creature.is_npc() ||
+            result["friendly"] = kind != "npc" ||
                                  creature.attitude_to( *observer ) ==
                                  Creature::Attitude::FRIENDLY;
         }
@@ -277,10 +262,11 @@ sol::table creature_has_flag(
         return make_game_error_result( state, *resolved.error );
     }
     if( monster_flag ) {
-        const monster *target = resolved.value->as_monster();
-        return make_game_value_result(
-                   state, sol::make_object( state, target != nullptr &&
-                                            target->has_flag( mon_flag_str_id( requested.value() ) ) ) );
+        const mon_flag_str_id flag_sid( requested.value() );
+        const bool has_mon_flag = resolved.value->capabilities().is_monster_archetype() &&
+                                  flag_sid.is_valid() &&
+                                  resolved.value->has_flag( flag_sid.id() );
+        return make_game_value_result( state, sol::make_object( state, has_mon_flag ) );
     }
     return make_game_value_result(
                state, sol::make_object(
@@ -326,7 +312,7 @@ sol::table creature_has_body_type(
     bool matches = false;
     if( const monster *entry = resolved.value->as_monster() ) {
         matches = entry->type->bodytype == requested;
-    } else if( resolved.value->as_character() != nullptr ) {
+    } else if( resolved.value->capabilities().is_character_archetype() ) {
         // This mirrors talker_character_const::bodytype until Characters
         // gain a native body-type property.
         matches = requested == "human";
@@ -571,7 +557,7 @@ sol::table monsters_seeing_position(
     map &here = get_map();
     const tripoint_bub_ms origin = here.get_bub( tripoint_abs_ms( position.to_native() ) );
     const std::vector<Creature *> monsters = g->get_creatures_if( [&]( const Creature & candidate ) {
-        return candidate.is_monster() && candidate.posz() == origin.z() &&
+        return candidate.capabilities().is_monster_archetype() && candidate.posz() == origin.z() &&
                candidate.sees( here, origin ) && rl_dist( origin, candidate.pos_bub( here ) ) <= radius;
     } );
     for( Creature *monster : monsters ) {
@@ -581,5 +567,24 @@ sol::table monsters_seeing_position(
 }
 
 } // namespace cata::lua_platform::creatures_service_detail
+
+namespace cata::lua_platform::detail
+{
+
+std::string creature_kind( const Creature &creature )
+{
+    if( creature.capabilities().requires_prompts ) {
+        return "avatar";
+    }
+    if( creature.as_npc() != nullptr ) {
+        return "npc";
+    }
+    if( creature.capabilities().is_monster_archetype() ) {
+        return "monster";
+    }
+    return "creature";
+}
+
+} // namespace cata::lua_platform::detail
 
 #endif // CATA_ENABLE_LUA_PLATFORM

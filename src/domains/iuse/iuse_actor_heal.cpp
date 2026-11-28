@@ -561,7 +561,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
         return bodypart_str_id::NULL_ID().id(); // canceled
     }
 
-    if( healer.is_npc() ) {
+    if( !healer.capabilities().requires_prompts ) {
         // NPCs heal whatever has sustained the most damage that they can heal but don't
         // rebandage parts unless they are bleeding significantly
         int highest_damage = 0;

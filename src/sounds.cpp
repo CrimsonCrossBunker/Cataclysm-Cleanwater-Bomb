@@ -707,9 +707,8 @@ void sounds::process_sound_markers( Character *you )
             }
         }
         const std::string &description = sound.description.empty() ? _( "a noise" ) : sound.description;
-        if( you->is_npc() ) {
+        if( npc *guy = you->as_npc() ) {
             if( !sound.ambient ) {
-                npc *guy = dynamic_cast<npc *>( you );
                 guy->handle_sound( sound.category, description, heard_volume, pos );
             }
             continue;
@@ -1513,8 +1512,8 @@ void sfx::do_projectile_hit( const Creature &target )
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( get_player_character() );
     const bool night = is_night( calendar::turn );
-    if( target.is_monster() ) {
-        const monster &mon = dynamic_cast<const monster &>( target );
+    if( const monster *mon_ptr = target.as_monster() ) {
+        const monster &mon = *mon_ptr;
         static const std::set<material_id> fleshy = {
             material_flesh,
             material_hflesh,
@@ -1751,7 +1750,7 @@ void sfx::do_footstep( const Character &ch )
             return;
         }
 
-        units::angle heard_angle = ch.is_npc() ? sfx::get_heard_angle( ch.pos_bub() ) : 0_degrees;
+        units::angle heard_angle = !ch.capabilities().requires_prompts ? sfx::get_heard_angle( ch.pos_bub() ) : 0_degrees;
         const auto terrain = here.ter( ch.pos_bub() ).id();
         static const std::set<ter_str_id> grass = {
             ter_t_grass,

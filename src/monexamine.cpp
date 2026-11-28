@@ -169,8 +169,8 @@ void bandage_animal( monster &z )
                  wieldede_item.get_item()->display_name(), z.name() );
         return;
     }
-    const heal_actor *actor = dynamic_cast<const heal_actor *>( usage->get_actor_ptr() );
-    if( actor->bleed ) {
+    const iuse_actor *actor = usage->get_actor_ptr();
+    if( actor != nullptr && actor->healing_bleed_level() ) {
         z.remove_effect( effect_bleed );
         wieldede_item.remove_item();
         add_msg( _( "You stop the %s's bleeding." ), z.name() );

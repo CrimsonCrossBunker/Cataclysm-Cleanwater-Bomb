@@ -161,7 +161,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
 
     Character &player_character = get_player_character();
     if( target.capabilities().requires_prompts ||
-        ( target.is_npc() && player_character.attitude_to( target ) == Attitude::FRIENDLY ) ) {
+        ( target.capabilities().is_character_archetype() && !target.capabilities().requires_prompts && player_character.attitude_to( target ) == Attitude::FRIENDLY ) ) {
         // Make us a valid target for a few turns
         add_effect( effect_hit_by_player, 3_turns );
     }
@@ -205,7 +205,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
                 } else {
                     add_msg( _( "You dodge %s." ), u_see_me ? disp_name() : _( "something" ) );
                 }
-            } else if( target.is_npc() ) {
+            } else if( target.capabilities().is_character_archetype() ) {
                 if( monster_missed ) {
                     add_msg( _( "%1$s misses %2$s!" ),
                              u_see_me ? disp_name( false, true ) : _( "Something" ), target.disp_name() );
@@ -230,7 +230,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
                 //~ 1$s is attacker name, 2$s is bodypart name in accusative.
                 add_msg( m_bad, _( "%1$s hits your %2$s." ), u_see_me ? disp_name( false, true ) : _( "Something" ),
                          body_part_name_accusative( dealt_dam.bp_hit ) );
-            } else if( target.is_npc() ) {
+            } else if( target.capabilities().is_character_archetype() ) {
                 if( has_effect( effect_ridden ) && has_flag( mon_flag_RIDEABLE_MECH ) &&
                     pos_bub() == player_character.pos_bub() ) {
                     //~ %1$s: name of your mount, %2$s: target NPC name, %3$d: damage value
@@ -273,7 +273,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
                 add_msg( _( "%1$s hits your %2$s, but your %3$s protects you." ), u_see_me ? disp_name( false,
                         true ) : _( "Something" ),
                          body_part_name_accusative( dealt_dam.bp_hit ), target.skin_name() );
-            } else if( target.is_npc() ) {
+            } else if( target.capabilities().is_character_archetype() ) {
                 //~ $1s is monster name, %2$s is that monster target name,
                 //~ $3s is target bodypart name in accusative, $4s is the monster target name,
                 //~ 5$s is target armor name.
@@ -390,10 +390,9 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
         time_duration bleed_dur = 1_minutes * rng( 0, adjusted_damage );
         if( du.type == damage_cut ) {
             const Creature *src_creature = source.resolve_creature();
-            if( src_creature != nullptr && src_creature->as_character() != nullptr ) {
-                const Character &chr_src = *src_creature->as_character();
+            if( const Character *chr_src = src_creature != nullptr ? src_creature->as_character() : nullptr ) {
                 // Skill with cutting weapons deepens cut wounds, capped at +25%.
-                const double bonus = 0.025 * chr_src.get_skill_level( damage_cut->skill );
+                const double bonus = 0.025 * chr_src->get_skill_level( damage_cut->skill );
                 const int bonus_pct = static_cast<int>( std::min( bonus, 0.25 ) * 100 );
                 bleed_dur = bleed_dur * ( 100 + bonus_pct ) / 100;
             }
@@ -446,7 +445,7 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
     } else if( dam > 0 ) {
         process_trigger( mon_trigger::HURT, 1 + static_cast<int>( dam / 3 ) );
         // Get angry at characters if hurt by one
-        if( source != nullptr && !aggro_character && !source->is_monster() && !source->is_fake() ) {
+        if( source != nullptr && !aggro_character && !source->capabilities().is_monster_archetype() && !source->is_fake() ) {
             aggro_character = true;
         }
     }
@@ -618,7 +617,7 @@ void monster::on_hit( map *here, Creature *source, bodypart_id,
                 // Anger trumps fear trumps ennui
                 if( critter.type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
                     critter.anger += 15;
-                    if( source != nullptr && !source->is_monster() && !source->is_fake() ) {
+                    if( source != nullptr && !source->capabilities().is_monster_archetype() && !source->is_fake() ) {
                         // A character attacked our friend
                         add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by attacking a friendly %s",
                                        critter.name(), name() );

@@ -365,7 +365,7 @@ sol::table nearby_creatures_snapshot( sol::this_state lua, const Character &play
         const Creature::Attitude attitude = entry.attitude_to( player );
         sol::table snapshot = state.create_table();
         snapshot["name"] = entry.get_name();
-        snapshot["kind"] = entry.is_monster() ? "monster" : entry.is_npc() ? "npc" : "creature";
+        snapshot["kind"] = entry.capabilities().is_monster_archetype() ? "monster" : ( entry.capabilities().is_character_archetype() && !entry.capabilities().requires_prompts ) ? "npc" : "creature";
         snapshot["attitude"] = Creature::attitude_raw_string( attitude );
         snapshot["distance"] = rl_dist( player.pos_bub(), entry.pos_bub( here ) );
         snapshot["x"] = position.x();

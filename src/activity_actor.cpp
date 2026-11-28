@@ -7,6 +7,7 @@
 #include "activities/activity_host_context.h"
 #include "calendar.h"
 #include "character_action_guard.h"
+#include "clzones.h"
 #include "debug.h"
 #include "item_location.h"
 #include "item_move.h"
@@ -37,12 +38,90 @@ void activity_actor::handle_host_operation(
     }
 }
 
+std::optional<zone_query_context> activity_actor::zone_query_for( const Character & ) const
+{
+    return std::nullopt;
+}
+
+std::optional<item> activity_actor::pop_heating_liquid( std::int64_t )
+{
+    return std::nullopt;
+}
+
+bool activity_actor::finish_heating_liquid( item &, bool &queue_empty )
+{
+    queue_empty = false;
+    return false;
+}
+
+bool activity_actor::on_bionic_water_transfer_result( Character &, bool, units::energy )
+{
+    return false;
+}
+
+bool activity_actor::prepare_bionic_water_turn( Character &, std::optional<item> &, std::int64_t & )
+{
+    return false;
+}
+
+bool activity_actor::apply_bionic_water_choice( Character &, const unload_liquid_choice &, bool )
+{
+    return false;
+}
+
+std::optional<int> activity_actor::zone_sort_viewport_restore_zoom( bool ) const
+{
+    return std::nullopt;
+}
+
+bool activity_actor::collect_zone_sort_viewport_tiles(
+    std::unordered_set<tripoint_abs_ms> &, bool &has_active_viewport ) const
+{
+    has_active_viewport = false;
+    return false;
+}
+
+std::optional<bool> activity_actor::owned_construction_confirmation( const std::string & ) const
+{
+    return std::nullopt;
+}
+
+std::optional<int> activity_actor::target_vehicle_part_index( const vehicle & ) const
+{
+    return std::nullopt;
+}
+
+void activity_actor::allow_remote_start( Character &, const item_location &, std::int64_t ) {}
+
+void activity_actor::allow_bionic_remote_start( unsigned int, std::int64_t ) {}
+
+void activity_actor::answer_security( Character &, bool ) {}
+
+void activity_actor::append_liquid_transfer_changes(
+    std::vector<tripoint_abs_ms> &, std::vector<std::int64_t> & ) const {}
+
+bool activity_actor::matches_training_assignment( const training_activity_actor & ) const
+{
+    return false;
+}
+
+std::optional<zone_query_context> zone_activity_actor::zone_query_for( const Character &who ) const
+{
+    return query_for( who );
+}
+
 void zone_activity_actor::collect_host_replication_hints(
     const Character &/*who*/, const map &/*here*/, activity_host_tracking &tracking ) const
 {
     if( tracking.authoritative ) {
         tracking.refresh_observers = true;
     }
+}
+
+std::optional<zone_query_context> multi_zone_activity_actor::zone_query_for(
+    const Character &who ) const
+{
+    return query_for( who );
 }
 
 void multi_zone_activity_actor::collect_host_replication_hints(

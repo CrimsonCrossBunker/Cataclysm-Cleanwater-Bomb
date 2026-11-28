@@ -927,8 +927,14 @@ bool _friend_match_filter_character( Character const & beta, Character const & g
         case character_filter::not_allies:
             return !guy.is_ally( beta );
         case character_filter::hostile:
-            return guy.attitude_to( beta ) == Creature::Attitude::HOSTILE ||
-                   ( beta.capabilities().requires_prompts && guy.is_npc() && guy.as_npc()->guaranteed_hostile() );
+            if( guy.attitude_to( beta ) == Creature::Attitude::HOSTILE ) {
+                return true;
+            }
+            if( beta.capabilities().requires_prompts ) {
+                const npc *guy_npc = guy.as_npc();
+                return guy_npc != nullptr && guy_npc->guaranteed_hostile();
+            }
+            return false;
         case character_filter::any:
             return true;
     }
@@ -1006,21 +1012,21 @@ double characters_nearby_eval( const_dialogue const & d, char scope,
 }
 
 template <class ID>
-using f_monster_match = bool ( * )( Creature const & critter, ID const & id );
+using f_monster_match = bool ( * )( monster const & mon, ID const & id );
 
-bool mon_check_id( Creature const & critter, mtype_id const & id )
+bool mon_check_id( monster const & mon, mtype_id const & id )
 {
-    return id == critter.as_monster()->type->id;
+    return id == mon.type->id;
 }
 
-bool mon_check_species( Creature const & critter, species_id const & id )
+bool mon_check_species( monster const & mon, species_id const & id )
 {
-    return critter.as_monster()->in_species( id );
+    return mon.in_species( id );
 }
 
-bool mon_check_group( Creature const & critter, mongroup_id const & id )
+bool mon_check_group( monster const & mon, mongroup_id const & id )
 {
-    return MonsterGroupManager::IsMonsterInGroup( id, critter.as_monster()->type->id );
+    return MonsterGroupManager::IsMonsterInGroup( id, mon.type->id );
 }
 
 enum class mon_filter : int {
@@ -1029,14 +1035,13 @@ enum class mon_filter : int {
     both,
 };
 
-bool _matches_attitude_filter( Creature const & critter, mon_filter filter )
+bool _matches_attitude_filter( monster const & mon, mon_filter filter )
 {
-    monster const *mon = critter.as_monster();
     switch( filter ) {
         case mon_filter::enemies:
-            return mon->friendly == 0;
+            return mon.friendly == 0;
         case mon_filter::friends:
-            return mon->friendly != 0;
+            return mon.friendly != 0;
         case mon_filter::both:
             return true;
     }
@@ -1047,14 +1052,14 @@ template <class ID>
 bool _filter_monster( Creature const & critter, std::vector<ID> const & ids, int radius,
                       tripoint_abs_ms const & loc, f_monster_match<ID> f, mon_filter filter )
 {
-    if( critter.is_monster() ) {
+    if( monster const *mon = critter.as_monster() ) {
         bool const id_filter =
-        ids.empty() || std::any_of( ids.begin(), ids.end(), [&critter, f]( ID const & id ) {
-            return ( *f )( critter, id );
+        ids.empty() || std::any_of( ids.begin(), ids.end(), [mon, f]( ID const & id ) {
+            return ( *f )( *mon, id );
         } );
 
-        return id_filter && _matches_attitude_filter( critter, filter ) &&
-               radius >= rl_dist( critter.pos_abs(), loc );
+        return id_filter && _matches_attitude_filter( *mon, filter ) &&
+               radius >= rl_dist( mon->pos_abs(), loc );
     }
     return false;
 }

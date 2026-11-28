@@ -76,10 +76,10 @@ item_location find_fireplace_firestarter( Character &who, map &here, const tripo
         return {};
     }
     item_location best;
-    const firestarter_actor *best_method = nullptr;
+    const iuse_actor *best_method = nullptr;
     const auto consider = [&]( const item_location & candidate ) {
-        const firestarter_actor *method = firestarter_for( candidate );
-        if( method && ( !best_method || method->moves_cost_fast < best_method->moves_cost_fast ) &&
+        const iuse_actor *method = firestarter_for( candidate );
+        if( method && ( !best_method || method->firestarter_fast_moves() < best_method->firestarter_fast_moves() ) &&
             !candidate->is_broken() && available_fireplace_supply( who, candidate ) &&
             method->can_use( who, *candidate, &here, tile ).success() ) {
             best = candidate;
@@ -135,7 +135,7 @@ bool has_fireplace_quencher( Character &who, map &here, const tripoint_bub_ms &t
 bool query_fireplace_ignition( Character &who, map &here, const item_location &tool,
                                fireplace_selection &choice )
 {
-    const firestarter_actor *method = firestarter_for( tool );
+    const iuse_actor *method = firestarter_for( tool );
     if( !method ) {
         return false;
     }

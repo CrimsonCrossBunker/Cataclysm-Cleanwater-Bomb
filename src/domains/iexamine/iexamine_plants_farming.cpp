@@ -478,7 +478,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     stage, stage, {}, {
         { "plant_count", static_cast<double>( plant_count ) },
         { "seed_count", static_cast<double>( seed_count ) },
-        { "actor_is_npc", you.is_npc() ? 1.0 : 0.0 }
+        { "actor_is_npc", !you.capabilities().requires_prompts ? 1.0 : 0.0 }
     }, furniture );
     for( const item_location &product : products ) {
         if( !lifetime || !context || you.pos_abs() != origin ||

@@ -380,8 +380,8 @@ talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view 
             dov_max_radius, outdoor_only, indoor_only, group, single_target, dov_lifespan, target_var,
             spawn_message, spawn_message_plural, true_eocs, false_eocs, open_air_allowed, temporary_drop_items,
     friendly, summoner_is_alpha, summoner_is_beta, set_mon_var, is_npc, &here]( dialogue & d ) {
-        monster target_monster;
-        std::vector < Creature * > target_monsters;
+        mtype_id target_mtype;
+        std::vector < mtype_id > target_mtypes;
         mongroup_id target_mongroup;
         bool use_target_monster = single_target;
 
@@ -390,53 +390,48 @@ talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view 
                 debugmsg( "Cannot use group without a valid monstergroup.  %s", d.get_callstack() );
             }
             if( single_target ) {
-                target_monster = monster( MonsterGroupManager::GetRandomMonsterFromGroup( mongroup_id(
-                        monster_id.evaluate( d ) ) ) );
+                target_mtype = MonsterGroupManager::GetRandomMonsterFromGroup( mongroup_id(
+                                   monster_id.evaluate( d ) ) );
             } else {
                 target_mongroup = mongroup_id( monster_id.evaluate( d ) );
             }
         } else if( monster_id.evaluate( d ).empty() ) {
             int target_range = dov_target_range.evaluate( d );
+            std::vector<Creature *> candidates;
+            const auto is_hostile_target = [target_range]( const Creature & critter ) -> bool {
+                bool not_self = get_player_character().pos_bub() != critter.pos_bub();
+                bool in_range = std::round( rl_dist_exact( get_player_character().pos_bub(),
+                                            critter.pos_bub() ) ) <= target_range;
+                bool valid_target = get_player_character().attitude_to( critter ) == Creature::Attitude::HOSTILE;
+                return not_self && in_range && valid_target;
+            };
             if( single_target ) {
                 // Find a hostile creature in range to be used to create a hallucination or a copy of
-                Creature *copy = g->get_creature_if( [target_range]( const Creature & critter ) -> bool {
-                    bool not_self = get_player_character().pos_bub() != critter.pos_bub();
-                    bool in_range = std::round( rl_dist_exact( get_player_character().pos_bub(), critter.pos_bub() ) ) <= target_range;
-                    bool valid_target = get_player_character().attitude_to( critter ) == Creature::Attitude::HOSTILE;
-                    return not_self && in_range && valid_target;
-                } );
-                if( copy == nullptr ) {
-                    run_eoc_vector( false_eocs, d );
-                    return;
+                if( Creature *copy = g->get_creature_if( is_hostile_target ) ) {
+                    candidates.push_back( copy );
                 }
-                target_monster = *copy->as_monster();
             } else {
                 // Find all hostile creatures in range to be used to create hallucinations or copies of
-                std::vector < Creature * > monsters_in_range = g->get_creatures_if( [target_range](
-                const Creature & critter ) -> bool {
-                    bool not_self = get_player_character().pos_bub() != critter.pos_bub();
-                    bool in_range = std::round( rl_dist_exact( get_player_character().pos_bub(), critter.pos_bub() ) ) <= target_range;
-                    bool valid_target = get_player_character().attitude_to( critter ) == Creature::Attitude::HOSTILE;
-                    return not_self && in_range && valid_target;
-                } );
-                int valid_monsters = monsters_in_range.size();
-                if( valid_monsters == 0 ) {
-                    run_eoc_vector( false_eocs, d );
-                    return;
-                } else if( valid_monsters == 1 ) {
-                    Creature *copy = monsters_in_range[0];
-                    target_monster = *copy->as_monster();
-                    use_target_monster = true;
-                } else {
-                    target_monsters = monsters_in_range;
+                candidates = g->get_creatures_if( is_hostile_target );
+            }
+            for( Creature *copy : candidates ) {
+                if( const monster *mon = copy->as_monster() ) {
+                    target_mtypes.push_back( mon->type->id );
                 }
+            }
+            if( target_mtypes.empty() ) {
+                run_eoc_vector( false_eocs, d );
+                return;
+            } else if( target_mtypes.size() == 1 ) {
+                target_mtype = target_mtypes.front();
+                use_target_monster = true;
             }
         } else {
             if( single_target ) {
                 debugmsg( "single_target doesn't need to be defined for a singlular monster_id.  %s",
                           d.get_callstack() );
             }
-            target_monster = monster( mtype_id( monster_id.evaluate( d ) ) );
+            target_mtype = mtype_id( monster_id.evaluate( d ) );
             use_target_monster = true;
         }
         int min_radius = dov_min_radius.evaluate( d );
@@ -453,20 +448,16 @@ talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view 
         for( int i = 0; i < hallucination_count; i++ ) {
             tripoint_bub_ms spawn_point;
             if( !use_target_monster ) {
-                if( group ) {
-                    target_monster = monster( MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup ) );
-                } else {
-                    Creature *copy = target_monsters[ rng( 0, target_monsters.size() - 1 ) ];
-                    target_monster = *copy->as_monster();
-                }
+                target_mtype = group ? MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup )
+                               : target_mtypes[ rng( 0, target_mtypes.size() - 1 ) ];
             }
-            if( g->find_nearby_spawn_point( target_pos, target_monster.type->id, min_radius,
+            if( g->find_nearby_spawn_point( target_pos, target_mtype, min_radius,
                                             max_radius, spawn_point, outdoor_only, indoor_only, open_air_allowed ) ) {
                 lifespan = dov_lifespan.evaluate( d );
                 if( lifespan.value() == 0_seconds ) {
                     lifespan.reset();
                 }
-                if( g->spawn_hallucination( spawn_point, target_monster.type->id, lifespan ) ) {
+                if( g->spawn_hallucination( spawn_point, target_mtype, lifespan ) ) {
                     Creature *critter = get_creature_tracker().creature_at( spawn_point );
                     if( critter ) {
                         if( friendly ) {
@@ -483,16 +474,12 @@ talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view 
         for( int i = 0; i < real_count; i++ ) {
             tripoint_bub_ms spawn_point;
             if( !use_target_monster ) {
-                if( group ) {
-                    target_monster = monster( MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup ) );
-                } else {
-                    Creature *copy = target_monsters[ rng( 0, target_monsters.size() - 1 ) ];
-                    target_monster = *copy->as_monster();
-                }
+                target_mtype = group ? MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup )
+                               : target_mtypes[ rng( 0, target_mtypes.size() - 1 ) ];
             }
-            if( g->find_nearby_spawn_point( target_pos, target_monster.type->id, min_radius,
+            if( g->find_nearby_spawn_point( target_pos, target_mtype, min_radius,
                                             max_radius, spawn_point, outdoor_only, indoor_only, open_air_allowed ) ) {
-                monster *spawned = g->place_critter_at( target_monster.type->id, spawn_point );
+                monster *spawned = g->place_critter_at( target_mtype, spawn_point );
                 if( spawned ) {
                     if( friendly ) {
                         spawned->friendly = -1;

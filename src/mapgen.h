@@ -203,6 +203,24 @@ class jmapgen_piece
         virtual bool is_nop() const {
             return false;
         }
+        virtual const jmapgen_piece *unwrap_constrained() const {
+            return this;
+        }
+        virtual bool is_terrain_piece() const {
+            return false;
+        }
+        virtual void collect_terrain_ids( const mapgen_parameters &/*params*/,
+                                          std::set<ter_str_id> &/*out*/ ) const {}
+        virtual bool is_furniture_effectively_nop( const mapgen_parameters &/*params*/ ) const {
+            return false;
+        }
+        virtual bool is_rubble_piece() const {
+            return false;
+        }
+        virtual bool collect_nested_ids( const mapgen_parameters &/*params*/,
+                                         std::vector<nested_mapgen_id> &/*out*/ ) const {
+            return false;
+        }
         virtual mapgen_phase phase() const {
             return mapgen_phase::default_;
         }

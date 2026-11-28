@@ -180,8 +180,7 @@ item_location find_study_book( const tripoint_abs_ms &zone_pos, Character &you )
     if( !zone || !zone->get_enabled() || !here.inbounds( zone_pos ) ) {
         return {};
     }
-    const auto *options = dynamic_cast<const study_zone_options *>( &zone->get_options() );
-    const std::set<skill_id> *skill_prefs = options ? options->get_skill_preferences( you ) : nullptr;
+    const std::set<skill_id> *skill_prefs = zone->get_options().get_skill_preferences( you );
     const tripoint_bub_ms zone_loc = here.get_bub( zone_pos );
     for( item &root : here.i_at( zone_loc ) ) {
         if( item_location found = find_study_book_in( item_location( map_cursor( zone_loc ), &root ), you,
@@ -223,7 +222,7 @@ itype_id get_first_fertilizer_itype( Character &you, const tripoint_abs_ms &src 
         act_item_fac_id( you ), &query );
     for( const zone_data &zone : zones ) {
         const itype_id fertilizer =
-            dynamic_cast<const plot_options &>( zone.get_options() ).get_fertilizer();
+            zone.get_options().get_plot_fertilizer();
         if( fertilizer.is_valid() ) {
             std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,  fertilizer );
             fertilizer_inv.erase( std::remove_if( fertilizer_inv.begin(), fertilizer_inv.end(),

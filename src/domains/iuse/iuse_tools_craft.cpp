@@ -404,7 +404,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
     }
 
     do {
-        item_location loc = game_menus::inv::gun_to_modify( *p->as_character(), *it );
+        item_location loc = game_menus::inv::gun_to_modify( *p, *it );
 
         if( !loc ) {
             add_msg( m_info, _( "Never mind." ) );

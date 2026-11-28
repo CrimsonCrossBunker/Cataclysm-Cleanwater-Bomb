@@ -1208,12 +1208,12 @@ static Trait_group &make_group_or_throw( const trait_group::Trait_group_tag &gid
                    : trait_groups.emplace( gid, make_shared_fast<Trait_group_distribution>( 100 ) ) ).first;
     // Evidently, making the collection/distribution separation better has made the code for this check worse.
     if( is_collection ) {
-        if( dynamic_cast<Trait_group_distribution *>( found->second.get() ) ) {
+        if( found->second->is_distribution_group() ) {
             throw std::runtime_error( string_format(
                                           R"("mutation group "%s" already defined with type "distribution")", gid.str() ) );
         }
     } else {
-        if( dynamic_cast<Trait_group_collection *>( found->second.get() ) ) {
+        if( found->second->is_collection_group() ) {
             throw std::runtime_error( string_format(
                                           R"("mutation group "%s" already defined with type "collection")", gid.str() ) );
         }
@@ -1296,26 +1296,27 @@ void mutation_branch::load_trait_group( const JsonObject &jsobj,
 
 void mutation_branch::add_entry( Trait_group &tg, const JsonObject &obj )
 {
-    std::unique_ptr<Trait_creation_data> ptr;
+    std::unique_ptr<Trait_group> subgroup_ptr;
     int probability = obj.get_int( "prob", 100 );
     JsonArray jarr;
 
     if( obj.has_member( "collection" ) ) {
-        ptr = std::make_unique<Trait_group_collection>( probability );
+        subgroup_ptr = std::make_unique<Trait_group_collection>( probability );
         jarr = obj.get_array( "collection" );
     } else if( obj.has_member( "distribution" ) ) {
-        ptr = std::make_unique<Trait_group_distribution>( probability );
+        subgroup_ptr = std::make_unique<Trait_group_distribution>( probability );
         jarr = obj.get_array( "distribution" );
     }
 
-    if( ptr ) {
-        Trait_group &tg2 = dynamic_cast<Trait_group &>( *ptr );
+    if( subgroup_ptr ) {
         for( const JsonObject job2 : jarr ) {
-            add_entry( tg2, job2 );
+            add_entry( *subgroup_ptr, job2 );
         }
-        tg.add_entry( std::move( ptr ) );
+        tg.add_entry( std::move( subgroup_ptr ) );
         return;
     }
+
+    std::unique_ptr<Trait_creation_data> ptr;
 
     if( obj.has_member( "trait" ) ) {
         trait_id id( obj.get_string( "trait" ) );

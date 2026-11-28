@@ -509,7 +509,7 @@ void suffer::from_addictions( Character &you )
         }
         if( cur_addiction.sated <= 0_turns &&
             cur_addiction.intensity >= MIN_ADDICTION_LEVEL ) {
-            if( uistate.distraction_withdrawal && !you.is_npc() ) {
+            if( uistate.distraction_withdrawal && you.capabilities().requires_prompts ) {
                 g->cancel_activity_or_ignore_query( distraction_type::withdrawal,
                                                     _( "You start having withdrawals!" ) );
             }
@@ -739,7 +739,7 @@ void suffer::from_asthma( Character &you, const int current_stim )
                     you.wake_up();
                 }
             } else {
-                if( uistate.distraction_asthma && !you.is_npc() ) {
+                if( uistate.distraction_asthma && you.capabilities().requires_prompts ) {
                     g->cancel_activity_or_ignore_query( distraction_type::asthma,
                                                         _( "You can't focus while choking!" ) );
                 }
@@ -777,7 +777,7 @@ void suffer::from_asthma( Character &you, const int current_stim )
         }
     } else {
         you.add_effect( effect_asthma, rng( 5_minutes, 20_minutes ) );
-        if( uistate.distraction_asthma && !you.is_npc() ) {
+        if( uistate.distraction_asthma && you.capabilities().requires_prompts ) {
             g->cancel_activity_or_ignore_query( distraction_type::asthma,
                                                 _( "You can't focus while choking!" ) );
         }

@@ -116,8 +116,8 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
                     }
                 }
             } while( !target_is_valid );
-        } else if( source->is_npc() ) {
-            npc &source_npc = *source->as_npc();
+        } else if( npc *source_npc_ptr = source->as_npc() ) {
+            npc &source_npc = *source_npc_ptr;
             npc_attack_spell npc_spell( id() );
             // recalculate effectiveness because it's been a few turns since the npc started casting.
             const npc_attack_rating effectiveness = npc_spell.evaluate( source_npc,

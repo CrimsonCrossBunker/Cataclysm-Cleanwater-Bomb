@@ -181,6 +181,17 @@ class owned_liquid_transfer_actor : public activity_actor
         void finish( player_activity &act, Character & ) override {
             act.set_to_null();
         }
+        void append_liquid_transfer_changes( std::vector<tripoint_abs_ms> &tiles,
+                std::vector<std::int64_t> &vehicles ) const override {
+            tiles.push_back( source.position );
+            if( destination.kind == LD_KEG || destination.kind == LD_GROUND ) {
+                tiles.push_back( destination.position );
+            } else if( destination.kind == LD_ITEM && destination.container.kind != "carried" ) {
+                tiles.push_back( destination.container.position );
+            } else if( destination.kind == LD_VEH && destination.vehicle > 0 ) {
+                vehicles.push_back( destination.vehicle );
+            }
+        }
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<owned_liquid_transfer_actor>( *this );
         }
@@ -254,18 +265,8 @@ std::unique_ptr<activity_actor> deserialize_owned_liquid_transfer( JsonValue &da
 void append_owned_liquid_transfer_changes( const player_activity &activity,
         std::vector<tripoint_abs_ms> &tiles, std::vector<int64_t> &vehicles )
 {
-    const auto *actor = dynamic_cast<const owned_liquid_transfer_actor *>( activity.actor.get() );
-    if( !actor ) {
-        return;
-    }
-    tiles.push_back( actor->source.position );
-    const auto &target = actor->destination;
-    if( target.kind == LD_KEG || target.kind == LD_GROUND ) {
-        tiles.push_back( target.position );
-    } else if( target.kind == LD_ITEM && target.container.kind != "carried" ) {
-        tiles.push_back( target.container.position );
-    } else if( target.kind == LD_VEH && target.vehicle > 0 ) {
-        vehicles.push_back( target.vehicle );
+    if( activity.actor ) {
+        activity.actor->append_liquid_transfer_changes( tiles, vehicles );
     }
 }
 

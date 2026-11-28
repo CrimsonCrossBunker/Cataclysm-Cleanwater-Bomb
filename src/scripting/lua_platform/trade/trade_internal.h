@@ -169,7 +169,7 @@ std::optional<game_handle_error> read_trade_holder(
     trade_holder_input &result );
 std::optional<game_handle_error> resolve_trade_participant(
     const game_handle &handle, const game_handle_runtime &runtime,
-    const std::size_t world_generation, Character *&result );
+    const std::size_t world_generation, Character *&result, npc **out_npc = nullptr );
 std::optional<game_handle_error> resolve_trade_holder(
     const trade_holder_input &holder, const game_handle_runtime &runtime,
     const std::size_t world_generation, Character *&character );

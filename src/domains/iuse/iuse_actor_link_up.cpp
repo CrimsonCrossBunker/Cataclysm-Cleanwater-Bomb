@@ -33,6 +33,7 @@
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
 #include "repair_activity.h"
+#include "vehicle_power_connection.h"
 #include "character_id.h"
 #include "clothing_mod.h"
 #include "clzones.h"
@@ -522,6 +523,29 @@ bool link_up_actor::valid_activation_choices( const item_activation_choices &cho
     item_activation_choices other = choices;
     other.cable_link.reset();
     return other.empty();
+}
+
+bool link_up_actor::supports_vehicle_port_link() const
+{
+    return targets.count( link_state::vehicle_port ) > 0;
+}
+
+bool link_up_actor::query_cable_link_choices( Character &who, map &here,
+        const item_location &cable,
+        cable_link_selection &selection_out ) const
+{
+    const std::optional<cable_link_selection> selected = query_cable_link( who, here, cable, *this );
+    if( !selected ) {
+        return false;
+    }
+    selection_out = *selected;
+    return true;
+}
+
+bool link_up_actor::valid_cable_link_choice( Character &who, map &here, const item &cable,
+        const cable_link_selection &selection ) const
+{
+    return valid_cable_link( who, here, cable, *this, selection );
 }
 
 std::optional<int> link_up_actor::use_with_choices( Character *who, item &it, map *here,

@@ -300,7 +300,7 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
             "fertilize", who, here, current_position, *current, stage, stage,
         { { "fertilizer_id", fertilizer.str() } }, {
             { "reduction_turns", static_cast<double>( to_turns<int>( reduction ) ) },
-            { "actor_is_npc", who.is_npc() ? 1.0 : 0.0 }
+            { "actor_is_npc", !who.capabilities().requires_prompts ? 1.0 : 0.0 }
         } );
     }
 }

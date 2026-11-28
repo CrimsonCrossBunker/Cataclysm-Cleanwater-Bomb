@@ -11,8 +11,9 @@ namespace ccb::internal::dialogue_split
 
 bool friendly_teacher( const Character &student, const Character &teacher )
 {
-    return ( student.is_npc() && teacher.capabilities().requires_prompts ) ||
-           ( teacher.is_npc() && teacher.as_npc()->is_player_ally() );
+    const npc *teacher_npc = teacher.as_npc();
+    return ( !student.capabilities().requires_prompts && teacher.capabilities().requires_prompts ) ||
+           ( teacher_npc != nullptr && teacher_npc->is_player_ally() );
 }
 
 int total_price( const_talker const &seller, const itype_id &item_type )

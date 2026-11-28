@@ -116,7 +116,7 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
                                   ? vp.install_requirements()
                                   : vp.repair_requirements() * pt.get_base().repairable_levels();
 
-    const bool require_reach = !who.is_npc() || ccb::domains::character::is_player_controlled( who );
+    const bool require_reach = who.capabilities().controllable_by_player;
     const temp_crafting_inventory &inv = who.crafting_inventory( who.pos_bub(), pickup_range,
                                          require_reach );
     temp_crafting_inventory map_inv;

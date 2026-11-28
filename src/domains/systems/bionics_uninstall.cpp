@@ -396,58 +396,44 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
         }
     }
     for( const bionic_uid uid : weapon_bionics_to_deactivate ) {
-        Creature *live_installer_creature = installer_reference.get();
-        Creature *live_patient_creature = patient_reference.get();
-        if( live_installer_creature == nullptr || live_patient_creature == nullptr ) {
-            return false;
-        }
-        Character *live_installer = live_installer_creature->as_character();
-        Character *live_patient = live_patient_creature->as_character();
-        if( live_installer == nullptr || live_patient == nullptr ) {
+        if( !installer_reference || !patient_reference ) {
             return false;
         }
         const std::optional<bionic *> installed =
-            live_installer->find_bionic_by_uid( uid );
+            installer.find_bionic_by_uid( uid );
         if( installed && ( **installed ).powered &&
             ( **installed ).info().has_flag( json_flag_BIONIC_WEAPON ) ) {
-            live_installer->deactivate_bionic( **installed );
+            installer.deactivate_bionic( **installed );
         }
         if( !installer_reference || !patient_reference ) {
             return false;
         }
     }
 
-    Creature *live_patient_creature = patient_reference.get();
-    Creature *live_installer_creature = installer_reference.get();
-    if( live_patient_creature == nullptr || live_installer_creature == nullptr ) {
-        return false;
-    }
-    Character *live_patient = live_patient_creature->as_character();
-    Character *live_installer = live_installer_creature->as_character();
-    if( live_patient == nullptr || live_installer == nullptr ||
-        !live_patient->find_bionic_by_uid( target_uid ) ) {
+    if( !patient_reference || !installer_reference ||
+        !char_self.find_bionic_by_uid( target_uid ) ) {
         return false;
     }
 
     int success = chance_of_success - rng( 1, 100 );
-    if( live_installer->has_trait( trait_DEBUG_BIONICS ) ||
-        live_installer->has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
+    if( installer.has_trait( trait_DEBUG_BIONICS ) ||
+        installer.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
         const std::optional<bionic *> target =
-            live_patient->find_bionic_by_uid( target_uid );
+            char_self.find_bionic_by_uid( target_uid );
         if( !target ) {
             return false;
         }
-        ccb::domains::character::perform_uninstall( *(live_patient),  **target, difficulty, success, pl_skill );
+        ccb::domains::character::perform_uninstall( char_self, **target, difficulty, success, pl_skill );
         return static_cast<bool>( patient_reference );
     }
-    live_patient->assign_activity( bionic_operation_activity_actor(
+    char_self.assign_activity( bionic_operation_activity_actor(
                                        false, success, autodoc, pl_skill,
                                        difficulty, target_id, target_uid ) );
     if( !patient_reference ) {
         return false;
     }
     for( const bodypart_id &part : occupied_body_parts ) {
-        live_patient->add_effect(
+        char_self.add_effect(
             effect_under_operation, difficulty * 20_minutes,
             part, true, difficulty );
         if( !patient_reference ) {
@@ -472,33 +458,27 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
 
     if( success > 0 ) {
         get_event_bus().send<event_type::removes_cbm>( char_self.getID(), bio_id );
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        if( live_character == nullptr ) {
+        if( !character_reference ) {
             return;
         }
-        bio_opt = live_character->find_bionic_by_uid( bio_uid );
+        bio_opt = char_self.find_bionic_by_uid( bio_uid );
         if( !bio_opt ) {
             return;
         }
 
         // until bionics can be flagged as non-removable
-        live_character->add_msg_player_or_npc(
+        char_self.add_msg_player_or_npc(
             m_neutral, _( "Your parts are jiggled back into their familiar places." ),
             _( "<npcname>'s parts are jiggled back into their familiar places." ) );
         add_msg( m_good, _( "Successfully removed %s." ), bio_id.obj().name );
-        live_character->remove_bionic( **bio_opt );
-        live_creature = character_reference.get();
-        live_character = live_creature == nullptr ? nullptr :
-                         live_creature->as_character();
-        if( live_character == nullptr ) {
+        char_self.remove_bionic( **bio_opt );
+        if( !character_reference ) {
             return;
         }
 
         // remove dependent bionics
         std::vector<bionic> dependent_bionics;
-        for( const bionic &installed : *live_character->body_state().my_bionics ) {
+        for( const bionic &installed : *char_self.body_state().my_bionics ) {
             if( installed.id == bio_id ) {
                 continue;
             }
@@ -517,48 +497,36 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
         }
 
         for( const bionic &dependent : dependent_bionics ) {
-            live_creature = character_reference.get();
-            live_character = live_creature == nullptr ? nullptr :
-                             live_creature->as_character();
-            if( live_character == nullptr ) {
+            if( !character_reference ) {
                 return;
             }
             const bionic_uid dependent_uid = dependent.get_uid();
             const bionic_id dependent_id = dependent.id;
             const std::optional<item> dependent_source_item = dependent.source_item;
             const auto dependent_mutations = dependent_id->give_mut_on_removal;
-            if( !live_character->find_bionic_by_uid( dependent_uid ) ) {
+            if( !char_self.find_bionic_by_uid( dependent_uid ) ) {
                 continue;
             }
             add_msg( m_neutral, _( "%s removed with %s." ),
                      dependent_id->name.translated(),
                      bio_id->name.translated() );
             get_event_bus().send<event_type::removes_cbm>( char_self.getID(), dependent_id );
-            live_creature = character_reference.get();
-            live_character = live_creature == nullptr ? nullptr :
-                             live_creature->as_character();
-            if( live_character == nullptr ) {
+            if( !character_reference ) {
                 return;
             }
             const std::optional<bionic *> current_dependent =
-                live_character->find_bionic_by_uid( dependent_uid );
+                char_self.find_bionic_by_uid( dependent_uid );
             if( !current_dependent ) {
                 continue;
             }
-            live_character->remove_bionic( **current_dependent );
-            live_creature = character_reference.get();
-            live_character = live_creature == nullptr ? nullptr :
-                             live_creature->as_character();
-            if( live_character == nullptr ) {
+            char_self.remove_bionic( **current_dependent );
+            if( !character_reference ) {
                 return;
             }
             for( const trait_id &mid : dependent_mutations ) {
-                if( !live_character->has_trait( mid ) ) {
-                    live_character->set_mutation( mid );
-                    live_creature = character_reference.get();
-                    live_character = live_creature == nullptr ? nullptr :
-                                     live_creature->as_character();
-                    if( live_character == nullptr ) {
+                if( !char_self.has_trait( mid ) ) {
+                    char_self.set_mutation( mid );
+                    if( !character_reference ) {
                         return;
                     }
                 }
@@ -570,7 +538,7 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
                 dependent_cbm.set_flag( flag_NO_PACKED );
                 dependent_cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
                 get_map().add_item(
-                    live_character->pos_bub(), dependent_cbm );
+                    char_self.pos_bub(), dependent_cbm );
             } else {
                 item dependent_cbm( itype_burnt_out_bionic );
                 if( item::type_is_defined( dependent_id->itype() ) ) {
@@ -581,33 +549,24 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
                 dependent_cbm.set_flag( flag_NO_PACKED );
                 dependent_cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
                 get_map().add_item(
-                    live_character->pos_bub(), dependent_cbm );
+                    char_self.pos_bub(), dependent_cbm );
             }
         }
 
         // give us any muts it's supposed to (silently) if removed
         for( const trait_id &mid : bio_id->give_mut_on_removal ) {
-            live_creature = character_reference.get();
-            live_character = live_creature == nullptr ? nullptr :
-                             live_creature->as_character();
-            if( live_character == nullptr ) {
+            if( !character_reference ) {
                 return;
             }
-            if( !live_character->has_trait( mid ) ) {
-                live_character->set_mutation( mid );
-                live_creature = character_reference.get();
-                live_character = live_creature == nullptr ? nullptr :
-                                 live_creature->as_character();
-                if( live_character == nullptr ) {
+            if( !char_self.has_trait( mid ) ) {
+                char_self.set_mutation( mid );
+                if( !character_reference ) {
                     return;
                 }
             }
         }
 
-        live_creature = character_reference.get();
-        live_character = live_creature == nullptr ? nullptr :
-                         live_creature->as_character();
-        if( live_character == nullptr ) {
+        if( !character_reference ) {
             return;
         }
         if( bio_source_item ) {
@@ -616,7 +575,7 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
             cbm.set_flag( flag_NO_STERILE );
             cbm.set_flag( flag_NO_PACKED );
             cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
-            get_map().add_item( live_character->pos_bub(), cbm );
+            get_map().add_item( char_self.pos_bub(), cbm );
         } else {
             item cbm( itype_burnt_out_bionic );
             if( item::type_is_defined( bio_id->itype() ) ) {
@@ -626,27 +585,21 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
             cbm.set_flag( flag_NO_STERILE );
             cbm.set_flag( flag_NO_PACKED );
             cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
-            get_map().add_item( live_character->pos_bub(), cbm );
+            get_map().add_item( char_self.pos_bub(), cbm );
         }
     } else {
         get_event_bus().send<event_type::fails_to_remove_cbm>( char_self.getID(), bio_id );
-        Creature *live_creature = character_reference.get();
-        Character *live_character = live_creature == nullptr ? nullptr :
-                                    live_creature->as_character();
-        if( live_character == nullptr ) {
+        if( !character_reference ) {
             return;
         }
         // for chance_of_success calculation, shift skill down to a float between ~0.4 - 30
         float adjusted_skill = static_cast<float>( pl_skill ) - std::min( static_cast<float>( 40 ),
             static_cast<float>( pl_skill ) - static_cast<float>( pl_skill ) / static_cast<float>
             ( 10.0 ) );
-        ccb::domains::character::bionics_uninstall_failure( *(live_character),  difficulty, success, adjusted_skill );
+        ccb::domains::character::bionics_uninstall_failure( char_self, difficulty, success, adjusted_skill );
 
     }
-    Creature *live_creature = character_reference.get();
-    Character *live_character = live_creature == nullptr ? nullptr :
-                                live_creature->as_character();
-    if( live_character != nullptr ) {
+    if( character_reference ) {
         map &here = get_map();
         here.invalidate_map_cache( here.get_abs_sub().z() );
     }
@@ -701,7 +654,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
         if( patient.capabilities().requires_prompts ) {
             add_msg( m_neutral, _( "Your parts are jiggled back into their familiar places." ) );
             add_msg( m_mixed, _( "Successfully removed %s." ), bio.info().name );
-        } else if( patient.is_npc() && player_view.sees( here, patient ) ) {
+        } else if( !patient.capabilities().requires_prompts && player_view.sees( here, patient ) ) {
             add_msg( m_neutral, _( "%s's parts are jiggled back into their familiar places." ),
                      patient.disp_name() );
             add_msg( m_mixed, _( "Successfully removed %s." ), bio.info().name );

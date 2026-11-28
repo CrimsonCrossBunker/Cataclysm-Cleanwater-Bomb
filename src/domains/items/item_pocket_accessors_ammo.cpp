@@ -331,7 +331,7 @@ void item_pocket::casings_handle( const std::function<bool( item & )> &func )
 
 void item_pocket::handle_liquid_or_spill( Character &guy, const item *avoid )
 {
-    if( guy.is_npc() ) {
+    if( !guy.capabilities().requires_prompts ) {
         spill_contents( guy.pos_bub() );
         return;
     }

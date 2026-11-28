@@ -135,7 +135,7 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
                     }
                 } else if( search_type.value() == "monster" ) {
                     Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
-                    if( tmp_critter != nullptr && tmp_critter->is_monster() &&
+                    if( tmp_critter != nullptr && tmp_critter->capabilities().is_monster_archetype() &&
                         ( tmp_critter->as_monster()->type->id.c_str() == cur_search_target ||
                           cur_search_target.empty() ) ) {
                         target_pos = here.get_abs( search_loc );
@@ -146,8 +146,8 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
                 } else if( search_type.value() == "species" ) {
                     Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
                     const species_id species_target( cur_search_target );
-                    if( tmp_critter != nullptr && tmp_critter->is_monster() &&
-                        ( tmp_critter->as_monster()->in_species( species_target ) ||
+                    if( tmp_critter != nullptr && tmp_critter->capabilities().is_monster_archetype() &&
+                        ( tmp_critter->in_species( species_target ) ||
                           cur_search_target.empty() ) ) {
                         target_pos = here.get_abs( search_loc );
                         found = true;

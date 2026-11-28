@@ -47,10 +47,14 @@ bool nearby_character_attitude_matches(
         case nearby_character_attitude::not_allies:
             return !candidate.is_ally( observer );
         case nearby_character_attitude::hostile:
-            return candidate.attitude_to( observer ) ==
-                   Creature::Attitude::HOSTILE ||
-                   ( observer.capabilities().requires_prompts && candidate.is_npc() &&
-                     candidate.as_npc()->guaranteed_hostile() );
+            if( candidate.attitude_to( observer ) == Creature::Attitude::HOSTILE ) {
+                return true;
+            }
+            if( observer.capabilities().requires_prompts ) {
+                const npc *candidate_npc = candidate.as_npc();
+                return candidate_npc != nullptr && candidate_npc->guaranteed_hostile();
+            }
+            return false;
     }
     return false;
 }

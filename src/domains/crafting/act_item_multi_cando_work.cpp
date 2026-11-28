@@ -125,9 +125,9 @@ static activity_reason_info vehicle_work_can_do( const activity_id &, Character 
     {
         return do_activity_reason::ALREADY_WORKING;
     }
-    if( const auto *work = dynamic_cast<const vehicle_activity_actor *>( other.mind().activity.actor.get() ) )
+    if( other.mind().activity.actor )
         {
-            if( const auto index = work->target_part_index( *veh ) ) {
+            if( const auto index = other.mind().activity.actor->target_vehicle_part_index( *veh ) ) {
                 already_working_indexes.push_back( *index );
             }
         }

@@ -223,7 +223,7 @@ std::function < bool( const tripoint_bub_ms & ) > Character::get_path_avoid() co
 
     return [this, &here]( const tripoint_bub_ms & p ) {
         Creature *critter = get_creature_tracker().creature_at( p, true );
-        return critter && critter->is_npc() && this->sees( here, *critter );
+        return critter && critter->capabilities().is_character_archetype() && !critter->capabilities().requires_prompts && this->sees( here, *critter );
     };
 }
 
@@ -363,14 +363,12 @@ void ccb::domains::character::abort_automove( Character &char_self )
     ccb::domains::character::zone_sort_viewport_t *const vp = char_self.zone_sort_viewport_ptr();
     const bool had_visual_lock = vp != nullptr && vp->active;
     const player_activity &dest = ccb::domains::character::peek_destination_activity( char_self );
-    if( !dest.is_null() && dest.id() == ACT_MOVE_LOOT ) {
-        if( const auto *a = dynamic_cast < const zone_sort_activity_actor * >(
-                                dest.actor.get() ) ) {
-            if( a->viewport_was_active || had_visual_lock ) {
-                if( !test_mode ) {
-                    g->set_zoom( a->viewport_saved_zoom );
-                    g->mark_main_ui_adaptor_resize();
-                }
+    if( !dest.is_null() && dest.id() == ACT_MOVE_LOOT && dest.actor ) {
+        if( const std::optional<int> saved_zoom =
+                dest.actor->zone_sort_viewport_restore_zoom( had_visual_lock ) ) {
+            if( !test_mode ) {
+                g->set_zoom( *saved_zoom );
+                g->mark_main_ui_adaptor_resize();
             }
         }
     }
@@ -738,7 +736,7 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
     // If we're still in the function at this point, we're actually moving a tile!
     if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, to ) &&
         here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, to ) ) {
-        if( !is_npc() ) {
+        if( capabilities().requires_prompts ) {
             avatar_action::swim( here, get_avatar(), to );
         }
         // TODO: NPCs can't swim!

@@ -326,7 +326,7 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
             ccb::internal::crafting_split::act_item_fac_id( you ), &query );
         for( const zone_data &zone : zones ) {
             const itype_id seed =
-                dynamic_cast<const plot_options &>( zone.get_options() ).get_seed();
+                zone.get_options().get_plot_seed();
             std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", itype_id( seed ), {},
                 &item::is_seed );
             seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),

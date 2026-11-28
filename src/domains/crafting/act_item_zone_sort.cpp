@@ -189,7 +189,7 @@ unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &s
         if( !zone->get_enabled() ) {
             continue;
         };
-        unload_options const &options = dynamic_cast<const unload_options &>( zone->get_options() );
+        zone_options const &options = zone->get_options();
         zone_sort_options.unload_molle |= options.unload_molle();
         zone_sort_options.unload_mods |= options.unload_mods();
         zone_sort_options.unload_always |= options.unload_always();
@@ -273,8 +273,7 @@ bool ignore_contents( Character &you, const tripoint_abs_ms &src, const zone_que
         // add zones using mgr.get_zones_at
         for( zone_data const *zone : mgr.get_zones_at( src, zone_type,
                 ccb::internal::crafting_split::act_item_fac_id( you ), query ) ) {
-            ignorable_options const &options = dynamic_cast<const ignorable_options &>( zone->get_options() );
-            if( options.get_ignore_contents() ) {
+            if( zone->get_options().get_ignore_contents() ) {
                 return true;
             }
         }

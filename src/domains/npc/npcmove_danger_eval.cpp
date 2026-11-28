@@ -200,8 +200,12 @@ std::vector<sphere> npc::find_dangerous_explosives() const
             continue;
         }
 
-        const explosion_iuse *actor = dynamic_cast<const explosion_iuse *>( use->get_actor_ptr() );
-        const int safe_range = actor->explosion.safe_range();
+        const std::optional<int> safe_range_opt =
+            use->get_actor_ptr() ? use->get_actor_ptr()->explosion_safe_range() : std::nullopt;
+        if( !safe_range_opt ) {
+            continue;
+        }
+        const int safe_range = *safe_range_opt;
 
         if( rl_dist( pos_abs(), elem.pos_abs() ) >= safe_range ) {
             continue;   // Far enough.
@@ -353,7 +357,7 @@ float npc::evaluate_self( bool my_gun )
     float pain_factor = rng( 0.0f,
                              static_cast<float>( get_pain() ) / static_cast<float>( get_per() ) );
     mem_combat.my_health = ( hp_percentage() - pain_factor ) / 100.0f;
-    float armour = estimate_armour( dynamic_cast<const Character &>( *this ) );
+    float armour = estimate_armour( *this );
     float speed = std::max( 0.5f, get_speed() / 100.0f );
     if( my_gun ) {
         // Your speed is less important if you can shoot people.  Pew pew.

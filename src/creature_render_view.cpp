@@ -35,7 +35,7 @@ entity_render_view capture_character_render_view( const Character &ch,
         return mut.override_look.has_value();
     } );
     if( mutations.empty() ) {
-        view.body = ch.is_npc() ? ( ch.identity().male ? "npc_male" : "npc_female" ) :
+        view.body = !ch.capabilities().requires_prompts ? ( ch.identity().male ? "npc_male" : "npc_female" ) :
                     ( ch.identity().male ? "player_male" : "player_female" );
         view.category = "none";
         view.overlays = ch.get_overlay_ids();
@@ -110,7 +110,7 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
         } else if( mon->has_flag( mon_flag_COPY_AVATAR_LOOK ) ) {
             view.body.clear();
             view.ridden_body.clear();
-            view.character = capture_character_render_view( *get_avatar().as_character(), mon->facing );
+            view.character = capture_character_render_view( get_avatar(), mon->facing );
             // Retain the legacy copy-avatar branch's false result after drawing.
         }
         view.monster_overlays = capture_monster_overlay_view( *mon );
@@ -126,23 +126,11 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
 
 std::string capture_creature_disposition( const map &here, Character &you, const Creature &actor )
 {
-    bool player = false;
-    bool sees = false;
-    Creature::Attitude attitude = Creature::Attitude::ANY;
-    if( const monster *mon = dynamic_cast<const monster *>( &actor ) ) {
-        sees = mon->sees( here, you );
-        attitude = mon->attitude_to( you );
-    }
-    if( const Character *ch = dynamic_cast<const Character *>( &actor ) ) {
-        player = ch->capabilities().requires_prompts;
-        if( !player ) {
-            sees = ch->sees( here, you );
-            attitude = ch->attitude_to( you );
-        }
-    }
-    if( player ) {
+    if( actor.capabilities().requires_prompts ) {
         return {};
     }
+    const bool sees = actor.sees( here, you );
+    const Creature::Attitude attitude = actor.attitude_to( you );
     std::string id = "overlay_" + Creature::attitude_raw_string( attitude );
     if( sees && !you.has_trait( trait_id( "INATTENTIVE" ) ) ) {
         id += "_sees_player";

@@ -203,7 +203,7 @@ void creatures_content_transaction::impl::apply_monster()
             }
             const auto callback = source.attack_handlers.find( source_attack.id );
             if( callback != source.attack_handlers.end() &&
-                dynamic_cast<melee_actor *>( actor.get() ) == nullptr ) {
+                !actor->is_melee_attack() ) {
                 actor = std::make_unique<lua_monster_attack_result_actor>(
                             std::move( actor ), source.id, this->owner,
                             callback->second );

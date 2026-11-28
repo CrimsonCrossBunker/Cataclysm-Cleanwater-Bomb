@@ -191,6 +191,24 @@ class Item_spawn_data
         bool is_event_based() const {
             return event != holiday::none;
         }
+        virtual std::optional<bool> is_collection_group() const {
+            return std::nullopt;
+        }
+        virtual int group_ammo_chance() const {
+            return 0;
+        }
+        virtual int group_magazine_chance() const {
+            return 0;
+        }
+        virtual void inherit_ammo_mag_chances( int /*ammo*/, int /*mag*/ ) {}
+        virtual std::size_t entry_count() const {
+            return 0;
+        }
+        virtual void truncate_entries( std::size_t /*retained_entries*/ ) {}
+        virtual void add_entry( std::unique_ptr<Item_spawn_data> /*ptr*/ ) {}
+        virtual void add_item_entry( const itype_id &/*itemid*/, int /*probability*/,
+                                     const std::string &/*variant*/ = "" ) {}
+        virtual void add_group_entry( const item_group_id &/*groupid*/, int /*probability*/ ) {}
 
         /**
          * The group spawns contained in this item
@@ -344,7 +362,7 @@ class Single_item_creator : public Item_spawn_data
         Type type;
         std::optional<Item_modifier> modifier;
 
-        void inherit_ammo_mag_chances( int ammo, int mag );
+        void inherit_ammo_mag_chances( int ammo, int mag ) override;
 
         std::size_t create( ItemList &list, const time_point &birthday, RecursionList &rec,
                             spawn_flags ) const override;
@@ -387,19 +405,28 @@ class Item_group : public Item_spawn_data
          */
         using prop_list = std::vector<std::unique_ptr<Item_spawn_data> >;
 
+        std::optional<bool> is_collection_group() const override {
+            return type == G_COLLECTION;
+        }
+        int group_ammo_chance() const override {
+            return with_ammo;
+        }
+        int group_magazine_chance() const override {
+            return with_magazine;
+        }
         void add_item_entry( const itype_id &itemid, int probability,
-                             const std::string &variant = "" );
-        void add_group_entry( const item_group_id &groupid, int probability );
+                             const std::string &variant = "" ) override;
+        void add_group_entry( const item_group_id &groupid, int probability ) override;
         /**
          * Once the relevant data has been read from JSON, this function is always called (either from
          * @ref Item_factory::add_entry, @ref add_item_entry or @ref add_group_entry). Its purpose is to add
          * a Single_item_creator or Item_group to @ref items.
          */
-        void add_entry( std::unique_ptr<Item_spawn_data> ptr );
+        void add_entry( std::unique_ptr<Item_spawn_data> ptr ) override;
         /** Number of direct entries, used to transactionally extend and restore this group. */
-        std::size_t entry_count() const;
+        std::size_t entry_count() const override;
         /** Remove entries after the retained prefix and rebuild distribution bookkeeping. */
-        void truncate_entries( std::size_t retained_entries );
+        void truncate_entries( std::size_t retained_entries ) override;
         std::size_t create( ItemList &list, const time_point &birthday, RecursionList &rec,
                             spawn_flags ) const override;
         item create_single( const time_point &birthday, RecursionList &rec ) const override;

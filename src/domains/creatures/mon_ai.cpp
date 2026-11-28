@@ -152,7 +152,7 @@ bool monster::is_fleeing( Character &u ) const
 
 Creature::Attitude monster::attitude_to( const Creature &other ) const
 {
-    const monster *m = other.is_monster() ? static_cast< const monster *>( &other ) : nullptr;
+    const monster *m = other.as_monster();
     const Character *p = other.as_character();
     if( m != nullptr ) {
         if( m == this ) {
@@ -200,7 +200,7 @@ monster_attitude monster::attitude( const Character *u ) const
 {
     // override for the Personal Portal Storms Mod
     // if the monster is a nether portal monster and the character is an NPC then ignore
-    if( u != nullptr && faction == monfaction_nether_player_hate && u->is_npc() &&
+    if( u != nullptr && faction == monfaction_nether_player_hate && !u->capabilities().requires_prompts &&
         get_option<bool>( "PORTAL_STORM_IGNORE_NPC" ) ) {
         // portal storm creatures ignore NPCs no matter what with this mod on
         return MATT_FPASSIVE;
@@ -214,7 +214,7 @@ monster_attitude monster::attitude( const Character *u ) const
             if( u->capabilities().requires_prompts ) {
                 return MATT_FRIEND;
             }
-            if( u->is_npc() ) {
+            if( !u->capabilities().requires_prompts ) {
                 // Zombies don't understand not attacking NPCs, but dogs and bots should.
                 if( u->get_attitude() != NPCATT_KILL && !type->in_species( species_ZOMBIE ) ) {
                     return MATT_FRIEND;
@@ -247,7 +247,7 @@ monster_attitude monster::attitude( const Character *u ) const
         }
     }
     // ONLY IGNORE IF NEITHER AGGRO NOR ANGER-RELATION
-    if( u != nullptr && !aggro_character && !u->is_monster() && !target_has_anger_relation ) {
+    if( u != nullptr && !aggro_character && !u->capabilities().is_monster_archetype() && !target_has_anger_relation ) {
         return MATT_IGNORE;
     }
 

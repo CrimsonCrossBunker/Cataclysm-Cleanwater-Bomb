@@ -82,12 +82,13 @@ bool query_item_activation_choices( const item_location &location, const std::st
     }
     if( method == "link_up" ) {
         const use_function *use = source.type->get_use( method );
-        const auto *link = use ? dynamic_cast<const link_up_actor *>( use->get_actor_ptr() ) : nullptr;
-        if( !link ) {
+        const iuse_actor *link = use ? use->get_actor_ptr() : nullptr;
+        cable_link_selection selection;
+        if( !link || !link->query_cable_link_choices( get_avatar(), get_map(), location, selection ) ) {
             return false;
         }
-        choices.cable_link = query_cable_link( get_avatar(), get_map(), location, *link );
-        return choices.cable_link.has_value();
+        choices.cable_link = selection;
+        return true;
     }
     if( method == "REMOTEVEH" ) {
         return query_remote_vehicle_choices( get_avatar(), source, choices );
@@ -103,7 +104,7 @@ bool query_item_activation_choices( const item_location &location, const std::st
     const item *used = source.get_usable_item( method );
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
     if( method == "salvage" ) {
-        const auto *actor = use ? dynamic_cast<const salvage_actor *>( use->get_actor_ptr() ) : nullptr;
+        const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
         return actor && actor->query_salvage_choices( get_avatar(), source, choices );
     }
     return use && use->get_actor_ptr() && use->get_actor_ptr()->query_activation_choices( choices );
@@ -173,9 +174,9 @@ static bool activate_owned_item( Character &who, item_location source,
             return false;
         }
         if( choices.cable_link ) {
-            const auto *link = dynamic_cast<const link_up_actor *>( use->get_actor_ptr() );
+            const iuse_actor *link = use->get_actor_ptr();
             if( !link || used != source.get_item() ||
-                !valid_cable_link( who, here, *used, *link, *choices.cable_link ) ) {
+                !link->valid_cable_link_choice( who, here, *used, *choices.cable_link ) ) {
                 return false;
             }
         }

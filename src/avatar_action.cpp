@@ -447,10 +447,11 @@ void avatar_action::autoattack( avatar &you, map &m )
         if( !ccb::domains::character::can_reach_attack( you,  *c ) ) { // target on different z-level
             return true;
         }
-        if( !c->is_npc() ) {
+        const npc *guy = c->as_npc();
+        if( !guy ) {
             return false;
         }
-        return !dynamic_cast<const npc &>( *c ).is_enemy();
+        return !guy->is_enemy();
     } ), critters.end() );
     if( critters.empty() ) {
         add_msg( m_info, _( "No hostile creature in reach.  Waiting a turn." ) );

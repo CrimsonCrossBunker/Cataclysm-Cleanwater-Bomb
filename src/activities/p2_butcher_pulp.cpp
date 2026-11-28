@@ -233,9 +233,9 @@ void pulp_activity_actor::finish( player_activity &act, Character &you )
 
     send_final_message( you );
 
-    if( you.is_npc() && !owned_target ) {
-        you.as_npc()->revert_after_activity();
-        you.as_npc()->pulp_location.reset();
+    if( npc *you_npc = you.as_npc(); you_npc != nullptr && !owned_target ) {
+        you_npc->revert_after_activity();
+        you_npc->pulp_location.reset();
     } else {
         act.set_to_null();
     }
@@ -270,7 +270,7 @@ void pulp_activity_actor::send_final_message( Character &you ) const
         return;
     }
 
-    if( you.is_npc() ) {
+    if( !you.capabilities().requires_prompts ) {
         you.add_msg_if_npc( n_gettext( "<npcname> finished pulping the corpse.",
                                        "<npcname> finished pulping the corpses.",
                                        unpulped_corpses_qty ) );

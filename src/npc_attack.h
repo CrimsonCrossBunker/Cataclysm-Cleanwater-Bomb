@@ -58,6 +58,12 @@ class npc_attack
          */
         virtual std::vector<npc_attack_rating> all_evaluations( const npc &source,
                 const Creature *target ) const = 0;
+        virtual bool is_spell_attack() const {
+            return false;
+        }
+        virtual bool is_firearm_attack() const {
+            return false;
+        }
 
         virtual ~npc_attack() = default;
 };
@@ -74,6 +80,9 @@ class npc_attack_spell : public npc_attack
         npc_attack_rating evaluate( const npc &source, const Creature *target ) const override;
         std::vector<npc_attack_rating> all_evaluations( const npc &source,
                 const Creature *target ) const override;
+        bool is_spell_attack() const override {
+            return true;
+        }
         void use( npc &source, const tripoint_bub_ms &location ) const override;
     private:
         bool can_use( const npc &source ) const;
@@ -90,6 +99,9 @@ class npc_attack_melee : public npc_attack
         npc_attack_rating evaluate( const npc &source, const Creature *target ) const override;
         std::vector<npc_attack_rating> all_evaluations( const npc &source,
                 const Creature *target ) const override;
+        bool is_firearm_attack() const override {
+            return true;
+        }
         void use( npc &source, const tripoint_bub_ms &location ) const override;
     private:
         tripoint_range<tripoint_bub_ms> targetable_points( const npc &source ) const;
@@ -110,6 +122,9 @@ class npc_attack_gun : public npc_attack
         npc_attack_rating evaluate( const npc &source, const Creature *target ) const override;
         std::vector<npc_attack_rating> all_evaluations( const npc &source,
                 const Creature *target ) const override;
+        bool is_firearm_attack() const override {
+            return true;
+        }
         void use( npc &source, const tripoint_bub_ms &location ) const override;
     private:
         std::vector<tripoint_bub_ms> targetable_creatures( const npc &source ) const;
@@ -133,6 +148,9 @@ class npc_attack_throw : public npc_attack
         npc_attack_rating evaluate( const npc &source, const Creature *target ) const override;
         std::vector<npc_attack_rating> all_evaluations( const npc &source,
                 const Creature *target ) const override;
+        bool is_firearm_attack() const override {
+            return true;
+        }
         void use( npc &source, const tripoint_bub_ms &location ) const override;
     private:
         tripoint_range<tripoint_bub_ms> targetable_points( const npc &source ) const;
@@ -151,6 +169,9 @@ class npc_attack_activate_item : public npc_attack
         npc_attack_rating evaluate( const npc &source, const Creature *target ) const override;
         std::vector<npc_attack_rating> all_evaluations( const npc &source,
                 const Creature *target ) const override;
+        bool is_firearm_attack() const override {
+            return true;
+        }
         void use( npc &source, const tripoint_bub_ms &location ) const override;
     private:
         bool can_use( const npc &source ) const;

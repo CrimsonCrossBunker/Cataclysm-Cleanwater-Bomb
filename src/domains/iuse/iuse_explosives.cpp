@@ -273,7 +273,7 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
 
 std::optional<int> iuse::teleport( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         // That would be evil
         return std::nullopt;
     }

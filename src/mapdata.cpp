@@ -852,7 +852,7 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
 
     // if NPC, pick the very first option
     // TODO, but i have no idea how to approach it for generic use cases
-    if( you.is_npc() ) {
+    if( !you.capabilities().requires_prompts ) {
         if( examine_actor.size() > 0 ) {
             examine_actor.front()->call( you, examp );
         } else {

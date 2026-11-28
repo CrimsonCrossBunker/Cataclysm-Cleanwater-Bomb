@@ -172,22 +172,46 @@ bool bionic_water_activity_actor::apply_choice( Character &who,
     if( !lifetime ) {
         return transferred;
     }
-    auto *current = who.mind().activity.identity_generation() == generation ?
-                    dynamic_cast<bionic_water_activity_actor *>( who.mind().activity.actor.get() ) : nullptr;
+    const bool handled_by_actor =
+        who.mind().activity.identity_generation() == generation &&
+        who.mind().activity.actor &&
+        who.mind().activity.actor->on_bionic_water_transfer_result( who, transferred, refund );
     if( !transferred ) {
-        if( current ) {
-            current->refundable_power = refund;
-        } else {
-            ccb::domains::character::mod_power_level( who,  refund );
+        if( !handled_by_actor ) {
+            ccb::domains::character::mod_power_level( who, refund );
         }
     } else if( refund > 0_kJ ) {
         who.add_msg_if_player( m_neutral, _( "You activate your %s." ),
                                bionic_id( "bio_water_extractor" )->name );
     }
-    if( current ) {
-        current->prepare( who );
-    }
     return transferred;
+}
+
+bool bionic_water_activity_actor::on_bionic_water_transfer_result(
+    Character &who, bool transferred, units::energy refund )
+{
+    if( !transferred ) {
+        refundable_power = refund;
+    }
+    prepare( who );
+    return true;
+}
+
+bool bionic_water_activity_actor::prepare_bionic_water_turn(
+    Character &who, std::optional<item> &water_out, std::int64_t &source_uid_out )
+{
+    if( !prepare( who ) ) {
+        return false;
+    }
+    water_out = preview( who );
+    source_uid_out = source_uid();
+    return true;
+}
+
+bool bionic_water_activity_actor::apply_bionic_water_choice(
+    Character &who, const unload_liquid_choice &choice, bool allow_consequences )
+{
+    return apply_choice( who, choice, allow_consequences );
 }
 
 bool run_local_bionic_water( Character &who )
@@ -195,17 +219,18 @@ bool run_local_bionic_water( Character &who )
     const character_action_guard lifetime( who );
     bool transferred = false;
     while( lifetime ) {
-        auto *actor = dynamic_cast<bionic_water_activity_actor *>( who.mind().activity.actor.get() );
-        if( !actor || !actor->prepare( who ) ) {
+        std::optional<item> water;
+        std::int64_t water_source_uid = 0;
+        if( !who.mind().activity.actor ||
+            !who.mind().activity.actor->prepare_bionic_water_turn( who, water, water_source_uid ) ) {
             break;
         }
-        const auto water = actor->preview( who );
         if( !water ) {
             who.cancel_activity();
             break;
         }
         const auto generation = who.mind().activity.identity_generation();
-        const auto choice = query_liquid_destination( *water, nullptr, actor->source_uid(), true );
+        const auto choice = query_liquid_destination( *water, nullptr, water_source_uid, true );
         if( !lifetime || who.mind().activity.identity_generation() != generation ) {
             break;
         }
@@ -213,9 +238,9 @@ bool run_local_bionic_water( Character &who )
         if( !lifetime || who.mind().activity.identity_generation() != generation ) {
             break;
         }
-        actor = dynamic_cast<bionic_water_activity_actor *>( who.mind().activity.actor.get() );
-        if( actor && consume ) {
-            transferred = actor->apply_choice( who, choice, true ) || transferred;
+        if( consume && who.mind().activity.actor ) {
+            transferred = who.mind().activity.actor->apply_bionic_water_choice( who, choice, true ) ||
+                          transferred;
         }
     }
     return transferred;

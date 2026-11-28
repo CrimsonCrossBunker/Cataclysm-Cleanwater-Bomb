@@ -918,7 +918,7 @@ void vehicle::operate_reaper( map &here )
             "harvest", *who, here, position, seed_snapshot, stage, stage, {}, {
                 { "plant_count", static_cast<double>( plant_count ) },
                 { "seed_count", static_cast<double>( seed_count ) },
-                { "actor_is_npc", who->is_npc() ? 1.0 : 0.0 }
+                { "actor_is_npc", !who->capabilities().requires_prompts ? 1.0 : 0.0 }
             }, furniture );
         }
         if( !operation.valid() ) {
@@ -1059,7 +1059,7 @@ void vehicle::operate_planter( map &here )
         }
         iexamine::run_plant_lifecycle_event(
         "plant", *who, here, position, *planted_seed, "GROWTH_SEED", "GROWTH_SEED", {}, {
-            { "actor_is_npc", who->is_npc() ? 1.0 : 0.0 }
+            { "actor_is_npc", !who->capabilities().requires_prompts ? 1.0 : 0.0 }
         } );
     }
 }
@@ -1958,7 +1958,7 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
     player_activity &act = who.mind().activity;
     // Older heater actors still receive the mounted position here. The owned
     // heater already retains the vehicle, hardware and tool identities.
-    if( dynamic_cast<heat_activity_actor *>( act.actor.get() ) ) {
+    if( act.actor && act.actor->is_legacy_heat_activity() ) {
         act.coords.push_back( here->get_abs( vp_pos ) );
     }
 

@@ -106,9 +106,8 @@ namespace multi_activity_actor
 {
 void check_npc_revert( Character &you )
 {
-    if( you.is_npc() && !ccb::domains::character::is_player_controlled( you ) ) {
-        npc *guy = dynamic_cast<npc *>( &you );
-        if( guy ) {
+    if( !ccb::domains::character::is_player_controlled( you ) ) {
+        if( npc *guy = you.as_npc() ) {
             guy->revert_after_activity();
         }
     }

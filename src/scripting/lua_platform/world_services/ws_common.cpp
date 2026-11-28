@@ -2,6 +2,8 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
+#include "lua_platform_creatures.h"
+
 namespace cata::lua_platform::world_services_detail
 {
 
@@ -186,16 +188,7 @@ tripoint_bub_ms require_loaded_position(
 
 std::string creature_scope( const Creature &creature )
 {
-    if( creature.capabilities().requires_prompts ) {
-        return "avatar";
-    }
-    if( creature.is_npc() ) {
-        return "npc";
-    }
-    if( creature.is_monster() ) {
-        return "monster";
-    }
-    return "creature";
+    return cata::lua_platform::detail::creature_kind( creature );
 }
 
 game_handle make_creature_handle(
@@ -211,8 +204,6 @@ game_handle make_creature_handle(
     locator.z = position.z();
     if( Character *character = creature.as_character() ) {
         locator.stable_id = character->getID().get_value();
-    } else if( monster *mon = creature.as_monster() ) {
-        locator.stable_id = mon->uid().get_value();
     }
     return game_handle::from_creature(
                creature, std::move( locator ),

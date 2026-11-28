@@ -315,7 +315,7 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
 {
     const map &here = get_map();
 
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         // Long action
         return std::nullopt;
     }
@@ -515,7 +515,7 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
 
 std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         // Long action
         // Also, that would be creepy as fuck, seriously
         return std::nullopt;
@@ -608,7 +608,7 @@ std::optional<int> iuse::coin_flip( Character *p, item *it, const tripoint_bub_m
 std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_ms & )
 {
     const map &here = get_map();
-    if( p->is_npc() ) {
+    if( !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
 

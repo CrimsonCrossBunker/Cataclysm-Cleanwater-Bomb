@@ -48,6 +48,9 @@ class vehicle_activity_actor : public activity_actor
         bool can_continue_owned_work( const Character &who, map &here );
         // Used by other work orders to avoid claiming the same live part.
         std::optional<int> target_part_index( const vehicle &target ) const;
+        std::optional<int> target_vehicle_part_index( const vehicle &target ) const override {
+            return target_part_index( target );
+        }
         void collect_host_replication_hints(
             const Character &who, const map &here,
             activity_host_tracking &tracking ) const override;
@@ -202,8 +205,8 @@ class start_engines_activity_actor : public activity_actor
         void canceled( player_activity &act, Character &who ) override;
         void finish( player_activity &act, Character &who ) override;
 
-        void allow_remote_start( Character &who, const item_location &controller, int64_t target_id );
-        void allow_bionic_remote_start( unsigned int uid, int64_t target_id );
+        void allow_remote_start( Character &who, const item_location &controller, int64_t target_id ) override;
+        void allow_bionic_remote_start( unsigned int uid, int64_t target_id ) override;
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<start_engines_activity_actor>( *this );
@@ -263,6 +266,9 @@ class training_activity_actor : public activity_actor
                    subject.prof == other.subject.prof &&
                    teaching == other.teaching &&
                    ( teaching ? trainees == other.trainees : teacher == other.teacher );
+        }
+        bool matches_training_assignment( const training_activity_actor &other ) const override {
+            return matches_assignment( other );
         }
 
         const activity_id &get_type() const override {
@@ -459,6 +465,9 @@ class heat_activity_actor : public activity_actor
         const activity_id &get_type() const override {
             static const activity_id ACT_HEATING( "ACT_HEATING" );
             return ACT_HEATING;
+        }
+        bool is_legacy_heat_activity() const override {
+            return true;
         }
 
         void start( player_activity &act, Character & ) override;
