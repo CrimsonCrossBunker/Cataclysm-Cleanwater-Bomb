@@ -88,6 +88,7 @@ static const bionic_id bio_painkiller( "bio_painkiller" );
 static const flag_id json_flag_CALORIES_INTAKE( "CALORIES_INTAKE" );
 static const flag_id json_flag_CALORIE_BURN( "CALORIE_BURN" );
 
+static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_water_clean( "water_clean" );
 
 static const json_character_flag json_flag_MANUAL_CBM_INSTALLATION( "MANUAL_CBM_INSTALLATION" );
@@ -655,8 +656,10 @@ class disassemble_inventory_preset : public inventory_selector_preset
                 if( req.is_empty() ) {
                     return std::string();
                 }
-                const item *i = loc.get_item();
-                std::vector<item_comp> components = i->get_uncraft_components();
+                std::vector<item_comp> components =
+                    loc->typeId() == itype_disassembly && !loc->components.empty() ?
+                    loc->components.only_item().get_uncraft_components() :
+                    loc->get_uncraft_components();
                 std::sort( components.begin(), components.end() );
                 auto it = components.begin();
                 while( ( it = std::adjacent_find( it, components.end() ) ) != components.end() ) {
@@ -670,8 +673,12 @@ class disassemble_inventory_preset : public inventory_selector_preset
             }, _( "YIELD" ) );
 
             append_cell( [ this ]( const item_location & loc ) {
-                return to_string_clipped( get_recipe( loc ).time_to_craft( get_player_character(),
-                                          {}, recipe_time_flag::ignore_proficiencies ) );
+                time_duration time = get_recipe( loc ).time_to_craft(
+                                         get_player_character(), {}, recipe_time_flag::ignore_proficiencies );
+                if( loc->typeId() == itype_disassembly ) {
+                    time = time * std::max( 0.0, ( 10000000 - loc->item_counter ) / 10000000.0 );
+                }
+                return to_string_clipped( time );
             }, _( "TIME" ) );
         }
 
@@ -689,7 +696,8 @@ class disassemble_inventory_preset : public inventory_selector_preset
 
     protected:
         const recipe &get_recipe( const item_location &loc ) const {
-            return recipe_dictionary::get_uncraft( loc->typeId() );
+            return loc->typeId() == itype_disassembly && loc->is_craft() ? loc->get_making() :
+                   recipe_dictionary::get_uncraft( loc->typeId() );
         }
 
     private:
