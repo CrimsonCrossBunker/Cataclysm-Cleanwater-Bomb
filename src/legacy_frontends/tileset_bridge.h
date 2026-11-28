@@ -4,6 +4,8 @@
 
 #include <string>
 
+#include "coords_fwd.h"
+
 namespace ccb::legacy_frontends
 {
 
@@ -19,6 +21,9 @@ bool void_tileset_async_anim_bridge();
 bool has_blinking_minimap_bridge();
 bool expire_tileset_hit_animations_bridge();
 bool has_animated_tiles_bridge();
+void start_creature_move_anim_bridge( const tripoint_abs_ms &old_pos,
+                                      const tripoint_abs_ms &new_pos,
+                                      bool is_avatar );
 void shutdown_curses_on_crash();
 
 } // namespace ccb::legacy_frontends

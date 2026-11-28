@@ -135,6 +135,21 @@ bool has_animated_tiles_bridge()
 #endif
 }
 
+void start_creature_move_anim_bridge( const tripoint_abs_ms &old_pos,
+                                      const tripoint_abs_ms &new_pos,
+                                      const bool is_avatar )
+{
+#if defined(TILES)
+    if( tilecontext ) {
+        tilecontext->start_creature_move_anim( old_pos, new_pos, is_avatar );
+    }
+#else
+    static_cast<void>( old_pos );
+    static_cast<void>( new_pos );
+    static_cast<void>( is_avatar );
+#endif
+}
+
 void shutdown_curses_on_crash()
 {
 #if !(defined(WIN32) || defined(TILES)) && !defined(CYGWIN) && !defined(HEADLESS)

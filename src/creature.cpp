@@ -14,6 +14,7 @@
 #include "enums.h"
 #include "flexbuffer_json.h"
 #include "item.h"
+#include "legacy_frontends/tileset_bridge.h"
 #include "map.h"
 #include "monster.h"
 #include "mtype.h"
@@ -211,15 +212,9 @@ void Creature::set_pos_abs_only( const tripoint_abs_ms &loc )
 
 void Creature::on_move( const tripoint_abs_ms &old_pos )
 {
-#if defined(TILES)
     // Register a sprite glide from the old tile to the new one. Cheap and a no-op
-    // when the option is off; non-planar/teleport moves are filtered inside.
-    if( tilecontext ) {
-        tilecontext->start_creature_move_anim( old_pos, pos_abs(), is_avatar() );
-    }
-#else
-    static_cast<void>( old_pos );
-#endif
+    // when the option is off or in non-tiles builds; non-planar/teleport moves are filtered inside.
+    ccb::legacy_frontends::start_creature_move_anim_bridge( old_pos, pos_abs(), is_avatar() );
 }
 
 std::vector<std::string> Creature::get_grammatical_genders() const
