@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -93,7 +94,7 @@ static void configure_spawned_inventory_item(
         entry.set_flag( flag );
     }
     if( entry.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
-        entry.preserve_location( position );
+        ccb::domains::items::preserve_location( entry,  position );
     }
 }
 
@@ -189,7 +190,7 @@ sol::table receive_inventory_items(
     const tripoint_abs_ms spawn_position = character->pos_abs();
     const auto preserve_spawn_location = [&]( item & created ) {
         if( created.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
-            created.preserve_location( spawn_position );
+            ccb::domains::items::preserve_location( created,  spawn_position );
         }
     };
     const auto deliver = [&]( item & created, const bool preserve_location = true ) {

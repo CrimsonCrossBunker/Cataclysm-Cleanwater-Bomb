@@ -43,10 +43,13 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 int chopping_work_moves( Character &who, const item &tool )
 {
-    const int quality = tool.get_quality( quality_id( "AXE" ) );
+    const int quality = ccb::domains::items::get_quality( tool,  quality_id( "AXE" ) );
     const int attr = tool.has_flag( flag_POWERED ) ? who.get_dex() : ccb::domains::character::get_arm_str( who );
     int moves = to_moves<int>( time_duration::from_minutes( 60 - attr ) / std::pow( 2, quality - 1 ) );
     moves *= 1.0f - ccb::domains::character::get_num_crafting_helpers( who,  3 ) / 10.0f;
@@ -75,7 +78,7 @@ bool start_chopping_work( Character &who, const item_location &tool,
     const bool tree = here.has_flag( ter_furn_flag::TFLAG_TREE, here.get_bub( position ) );
     const auto source = owned_tool_activity_source::capture( who, tool, position );
     if( !source.valid( who, tool, tree ? adjacent_tool_action::tree : adjacent_tool_action::logs ) ||
-        !tool->ammo_sufficient( &who, tree ? "CHOP_TREE" : "CHOP_LOGS" ) ) {
+        !ccb::domains::items::ammo_sufficient( *(tool),  &who, tree ? "CHOP_TREE" : "CHOP_LOGS" ) ) {
         return false;
     }
     const int moves = chopping_work_moves( who, *tool );
@@ -364,7 +367,7 @@ bool available_plank_tool( Character &who, const item_location &tool, bool autom
 {
     return tool && !tool->is_broken() &&
            resolve_item_source( who, get_map(), capture_item_source( who, tool ) ) == tool &&
-           ( automatic ? tool->get_quality( quality_id( "AXE" ) ) >= 1 : tool->type->can_use( "LUMBER" ) );
+           ( automatic ? ccb::domains::items::get_quality( *(tool),  quality_id( "AXE" ) ) >= 1 : tool->type->can_use( "LUMBER" ) );
 }
 } // namespace
 
@@ -408,7 +411,7 @@ bool start_plank_work( Character &who, const item_location &tool, const lumber_s
     map &here = get_map();
     if( who.is_dead_state() || who.is_mounted() || who.has_effect( efftype_id( "incorporeal" ) ) ||
         ( who.mind().activity && !automatic ) || !available_plank_tool( who, tool, automatic ) ||
-        !tool->ammo_sufficient( &who, "LUMBER" ) ) {
+        !ccb::domains::items::ammo_sufficient( *(tool),  &who, "LUMBER" ) ) {
         return false;
     }
     item_location log = resolve_item_source( who, here, selection.log );
@@ -428,7 +431,7 @@ bool start_plank_work( Character &who, const item_location &tool, const lumber_s
                who.pos_abs() == origin;
     };
     const int count = log->count();
-    log->handle_pickup_ownership( who );
+    ccb::domains::items::handle_pickup_ownership( *(log),  who );
     if( !continuing() || !available_plank_tool( who, tool, automatic ) ||
         resolve_item_source( who, here, selection.log ) != log || !available_log( who, log ) ||
         log->count() != count ) {

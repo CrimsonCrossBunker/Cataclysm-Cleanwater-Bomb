@@ -29,6 +29,11 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -41,11 +46,11 @@ int units_of( const item &it )
 
 bool same_slot( const npc &who, const item &a, const item &b )
 {
-    if( a.get_layer() != b.get_layer() ) {
+    if( ccb::domains::items::get_layer( a ) != ccb::domains::items::get_layer( b ) ) {
         return false;
     }
     for( const bodypart_id &bp : who.get_all_body_parts() ) {
-        if( a.covers( bp ) && b.covers( bp ) ) {
+        if( ccb::domains::items::covers( a,  bp ) && ccb::domains::items::covers( b,  bp ) ) {
             return true;
         }
     }
@@ -174,11 +179,11 @@ void npc::refresh_autonomous_inventory( bool force )
         autonomy.quantities[node->typeId()] += count;
         for( const auto &quality : node->type->qualities ) {
             autonomy.tool_qualities[quality.first] = std::max( autonomy.tool_qualities[quality.first],
-                    node->get_quality_nonrecursive( quality.first ) );
+                    ccb::domains::items::get_quality_nonrecursive( *(node),  quality.first ) );
         }
         for( const auto &quality : node->type->charged_qualities ) {
             autonomy.tool_qualities[quality.first] = std::max( autonomy.tool_qualities[quality.first],
-                    node->get_quality_nonrecursive( quality.first ) );
+                    ccb::domains::items::get_quality_nonrecursive( *(node),  quality.first ) );
         }
         if( node->get_use( "heal" ) ) {
             autonomy.healing_units += std::min( count, 100 );
@@ -208,7 +213,7 @@ void npc::refresh_autonomous_inventory( bool force )
         }
         if( node->is_gun() ) {
             for( const ammotype &ammo : node->ammo_types() ) {
-                const int capacity = node->ammo_capacity( ammo );
+                const int capacity = ccb::domains::items::ammo_capacity( *(node),  ammo );
                 autonomy.ammo_targets[ammo] = std::max( autonomy.ammo_targets[ammo],
                                                         std::clamp( capacity * ( autonomy.magazine_target + 1 ), 30,
                                                                 autonomy.magazine_target == 3 ? 360 : 180 ) );
@@ -222,10 +227,10 @@ void npc::refresh_autonomous_inventory( bool force )
 int npc::autonomous_pickup_quantity( const item &it )
 {
     refresh_autonomous_inventory();
-    if( it.is_dangerous() || it.is_corpse() || it.is_filthy() || it.is_medication() ||
+    if( ccb::domains::items::is_dangerous( it ) || it.is_corpse() || it.is_filthy() || it.is_medication() ||
         craft_reservation::contains_reserved( it ) || craft_reservation::contains_live_craft( it ) ) {
         // Healing consumables below are explicitly recognized, not arbitrary drugs.
-        if( !it.get_use( "heal" ) || it.is_dangerous() || it.is_filthy() ||
+        if( !it.get_use( "heal" ) || ccb::domains::items::is_dangerous( it ) || it.is_filthy() ||
             craft_reservation::contains_reserved( it ) || craft_reservation::contains_live_craft( it ) ) {
             return 0;
         }
@@ -255,11 +260,11 @@ int npc::autonomous_pickup_quantity( const item &it )
     if( it.is_magazine() ) {
         bool needed = false;
         visit_items( [this, &it, &needed]( item * node, item * ) {
-            if( !node->is_gun() || !node->can_reload_with( it, false ) ) {
+            if( !node->is_gun() || !ccb::domains::items::can_reload_with( *(node),  it, false ) ) {
                 return VisitResponse::NEXT;
             }
             int compatible = 0;
-            for( const itype_id &type : node->magazine_compatible() ) {
+            for( const itype_id &type : ccb::domains::items::magazine_compatible( *(node) ) ) {
                 compatible += autonomy.quantities[type];
             }
             needed = compatible < autonomy.magazine_target;
@@ -276,7 +281,7 @@ int npc::autonomous_pickup_quantity( const item &it )
             }
         }
     }
-    if( it.is_armor() && !it.is_pet_armor() && !it.is_power_armor() ) {
+    if( it.is_armor() && !ccb::domains::items::is_pet_armor( it ) && !ccb::domains::items::is_power_armor( it ) ) {
         const double score = autonomous_armor_score( it );
         double existing = 0;
         int worn_copies = 0;
@@ -303,7 +308,7 @@ int npc::autonomous_pickup_quantity( const item &it )
     }
     if( it.is_tool() && !it.type->qualities.empty() ) {
         for( const auto &quality : it.type->qualities ) {
-            if( autonomy.tool_qualities[quality.first] < it.get_quality_nonrecursive( quality.first ) ) {
+            if( autonomy.tool_qualities[quality.first] < ccb::domains::items::get_quality_nonrecursive( it,  quality.first ) ) {
                 return 1;
             }
         }
@@ -331,7 +336,7 @@ double npc::autonomous_item_score( const item &it )
 
 double npc::autonomous_armor_score( const item &it ) const
 {
-    if( !it.is_armor() || it.is_pet_armor() || it.is_power_armor() || it.is_dangerous() ) {
+    if( !it.is_armor() || ccb::domains::items::is_pet_armor( it ) || ccb::domains::items::is_power_armor( it ) || ccb::domains::items::is_dangerous( it ) ) {
         return -1000;
     }
     static const damage_type_id bash( "bash" );
@@ -350,26 +355,26 @@ double npc::autonomous_armor_score( const item &it ) const
     double warmth = 0;
     double coverage_value = 0;
     for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
-        if( !it.covers( bp ) ) {
+        if( !ccb::domains::items::covers( it,  bp ) ) {
             continue;
         }
-        const double coverage = it.get_coverage( bp ) / 100.0;
+        const double coverage = ccb::domains::items::get_coverage( it,  bp ) / 100.0;
         coverage_value += coverage * 2;
-        protection += coverage * ( it.resist( bash, false, bp ) +
-                                   it.resist( cut, false, bp ) +
-                                   it.resist( bullet, false, bp ) * ( ranged_threat ? 2.0 : 1.0 ) );
+        protection += coverage * ( ccb::domains::items::resist( it,  bash, false, bp ) +
+                                   ccb::domains::items::resist( it,  cut, false, bp ) +
+                                   ccb::domains::items::resist( it,  bullet, false, bp ) * ( ranged_threat ? 2.0 : 1.0 ) );
         const auto temperature = get_part_temp_conv( bp );
         if( temperature < BODYTEMP_COLD ) {
-            warmth += coverage * it.get_warmth( bp ) * 0.4;
+            warmth += coverage * ccb::domains::items::get_warmth( it,  bp ) * 0.4;
         } else if( temperature > BODYTEMP_HOT ) {
-            warmth -= coverage * it.get_warmth( bp ) * 0.5;
+            warmth -= coverage * ccb::domains::items::get_warmth( it,  bp ) * 0.5;
         }
     }
-    const double storage = std::min( 12.0, units::to_milliliter( it.get_volume_capacity() ) / 1000.0 );
-    const double environmental = autonomy.air_hazard ? it.get_env_resist() * 3.0 : 0.0;
+    const double storage = std::min( 12.0, units::to_milliliter( ccb::domains::items::get_volume_capacity( it ) ) / 1000.0 );
+    const double environmental = autonomy.air_hazard ? ccb::domains::items::get_env_resist( it ) * 3.0 : 0.0;
     const double mobility = get_stamina() < get_stamina_max() / 3 ? 1.2 : 0.8;
     return coverage_value + protection * 0.6 + warmth + storage + environmental -
-           it.get_avg_encumber( *this ) * mobility -
+           ccb::domains::items::get_avg_encumber( it,  *this ) * mobility -
            units::to_gram( it.weight() ) / 1500.0 - it.damage_level() * 2.0;
 }
 
@@ -382,8 +387,8 @@ bool npc::autonomous_action_window( int move_cost, int approach_tiles ) const
         }
         if( const Character *person = enemy.as_character() ) {
             const item_location weapon = person->get_wielded_item();
-            if( weapon && weapon->is_gun() && weapon->has_ammo() &&
-                get_map().sees( enemy.pos_bub(), pos_bub(), weapon->gun_range( person ) ) ) {
+            if( weapon && weapon->is_gun() && ccb::domains::items::has_ammo( *(weapon) ) &&
+                get_map().sees( enemy.pos_bub(), pos_bub(), ccb::domains::items::gun_range( *(weapon),  person ) ) ) {
                 return false;
             }
         }
@@ -544,12 +549,12 @@ bool npc::autonomous_equipment_step()
         }
         if( old_location ) {
             for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
-                if( old_location->get_coverage( bp ) > node->get_coverage( bp ) + 10 ) {
+                if( ccb::domains::items::get_coverage( *(old_location),  bp ) > ccb::domains::items::get_coverage( *(node),  bp ) + 10 ) {
                     return VisitResponse::NEXT;
                 }
             }
-            if( old_location->get_env_resist() >= 10 &&
-                node->get_env_resist() < old_location->get_env_resist() ) {
+            if( ccb::domains::items::get_env_resist( *(old_location) ) >= 10 &&
+                ccb::domains::items::get_env_resist( *(node) ) < ccb::domains::items::get_env_resist( *(old_location) ) ) {
                 return VisitResponse::NEXT;
             }
         }
@@ -614,14 +619,14 @@ bool npc::autonomous_weapon_step()
         }
     }
     const auto usable_range = [this]( const item & weapon ) {
-        if( weapon.is_gun() && weapon.ammo_sufficient( this ) &&
+        if( weapon.is_gun() && ccb::domains::items::ammo_sufficient( weapon,  this ) &&
             rules.has_flag( ally_rule::use_guns ) &&
-            ( !rules.has_flag( ally_rule::use_silent ) || weapon.is_silent() ) ) {
-            return std::max( 1, std::min( weapon.gun_range( this ),
+            ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( weapon ) ) ) {
+            return std::max( 1, std::min( ccb::domains::items::gun_range( weapon,  this ),
                                           confident_shoot_range( weapon,
                                                   ccb::domains::character::most_accurate_aiming_method_limit( *this,  weapon ) ) ) );
         }
-        return std::max( 1, weapon.reach_range( *this ).first );
+        return std::max( 1, ccb::domains::items::reach_range( weapon,  *this ).first );
     };
     const int target_distance = target ? rl_dist( pos_bub(), target->pos_bub() ) : 0;
     const double current_combat = npc_autonomy::combat_weapon_value( current, target_distance,
@@ -646,7 +651,7 @@ bool npc::autonomous_weapon_step()
                 break;
             }
             if( ( !candidate.is_gun() && !candidate.is_melee() ) || candidate.active ||
-                candidate.is_dangerous() || candidate.is_favorite ||
+                ccb::domains::items::is_dangerous( candidate ) || candidate.is_favorite ||
                 craft_reservation::contains_reserved( candidate ) ||
                 craft_reservation::contains_live_craft( candidate ) ||
                 autonomous_target_reserved( candidate ) || !would_take_that( candidate, p ) ||
@@ -796,7 +801,7 @@ Character *npc::autonomous_triage_patient()
         }
         item &medical = get_healing_item( options );
         if( medical.is_null() || medical.is_filthy() ||
-            !craft_reservation::usable_by_automation( medical ) || !medical.ammo_sufficient( this ) ) {
+            !craft_reservation::usable_by_automation( medical ) || !ccb::domains::items::ammo_sufficient( medical,  this ) ) {
             return;
         }
         const int score = autonomous_care_priority( patient ) * 10 -
@@ -883,7 +888,7 @@ bool npc::autonomous_follow_maintenance()
     refresh_autonomous_inventory();
     const item_location weapon = get_wielded_item();
     // Restore the ability to fight before optional housekeeping, even when separated.
-    if( weapon && weapon->is_gun() && !weapon->ammo_sufficient( this ) &&
+    if( weapon && weapon->is_gun() && !ccb::domains::items::ammo_sufficient( *(weapon),  this ) &&
         autonomous_reload_step() ) {
         return true;
     }
@@ -898,7 +903,7 @@ bool npc::autonomous_follow_maintenance()
     const bool supplies_missing = autonomy.food_kcal < autonomy.food_target / 2 ||
                                   autonomy.water_quench < autonomy.water_target / 2 ||
                                   autonomy.healing_units == 0;
-    const bool loaded = weapon && weapon->is_gun() && weapon->ammo_sufficient( this );
+    const bool loaded = weapon && weapon->is_gun() && ccb::domains::items::ammo_sufficient( *(weapon),  this );
     const double priorities[] = { has_new_items ? 0.55 : 0.25, loaded ? 0.35 : 0.65,
                                   0.30, 0.15, supplies_missing ? 0.60 : 0.20
                                 };

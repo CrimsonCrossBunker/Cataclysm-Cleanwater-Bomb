@@ -50,6 +50,8 @@
 #include "type_id.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 
@@ -297,7 +299,7 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
     }
     int target_distance = rl_dist( source.pos_bub(), location );
     if( !source.is_adjacent( critter, true ) ) {
-        if( target_distance <= weapon.reach_range( source ).first ) {
+        if( target_distance <= ccb::domains::items::reach_range( weapon,  source ).first ) {
             add_msg_debug( debugmode::debug_filter::DF_NPC, "%s is attempting a reach attack",
                            source.disp_name() );
             // check for friendlies in the line of fire
@@ -458,10 +460,10 @@ npc_attack_rating npc_attack_melee::evaluate_critter( const npc &source,
         }
     }
 
-    const double damage = damage_after_armor( weapon.base_damage_melee(), *critter );
-    const int reach_range = weapon.reach_range( source ).first;
+    const double damage = damage_after_armor( ccb::domains::items::base_damage_melee( weapon ), *critter );
+    const int reach_range = ccb::domains::items::reach_range( weapon,  source ).first;
     const int approach = std::max( 0, rl_dist( source.pos_bub(), critter->pos_bub() ) - reach_range );
-    const int attack_moves = std::max( 25, weapon.attack_time( source ) );
+    const int attack_moves = std::max( 25, ccb::domains::items::attack_time( weapon,  source ) );
     const double hit = std::clamp( 0.5 + ( ccb::domains::character::get_melee_hit_base( source ) -
                                            critter->get_dodge_base() ) * 0.08, 0.1, 0.95 );
     double potential = npc_autonomy::attack_utility( damage, hit,
@@ -490,7 +492,7 @@ enum class npc_gun_range : int {
 
 static npc_gun_range npc_gun_distance( const npc &source, const item &weapon, int distance )
 {
-    const float skill = std::clamp( source.get_skill_level( weapon.gun_skill() ),
+    const float skill = std::clamp( source.get_skill_level( ccb::domains::items::gun_skill( weapon ) ),
                                     0.0f, static_cast<float>( MAX_SKILL ) );
     // At maximum skill, the close and medium bands end at 4 and 12 tiles.
     const int close = 1 + static_cast<int>( 3 * skill / MAX_SKILL );
@@ -533,12 +535,12 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
         return;
     }
 
-    if( !gun.gun_set_mode( mode_id ) ) {
+    if( !ccb::domains::items::gun_set_mode( gun,  mode_id ) ) {
         source.move_pause();
         return;
     }
-    const gun_mode mode = gun.gun_current_mode();
-    if( !mode->ammo_sufficient( &source ) ) {
+    const gun_mode mode = ccb::domains::items::gun_current_mode( gun );
+    if( !ccb::domains::items::ammo_sufficient( *(mode),  &source ) ) {
         // todo: make gun an item_location instead of getting wielded item here
         // but since wielding is required before this, it should be fine
         source.do_reload( source.get_wielded_item() );
@@ -562,10 +564,10 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
     map &here = get_map();
     const auto sweep = mode.full_auto() && !source.is_hallucination() &&
                        ( !source.is_player_ally() || source.rules.allow_sweep ) &&
-                       max_aoe_size( mode->ammo_effects() ) == 0 &&
-                       !mode->ammo_effects().count( ammo_effect_BOUNCE )
-                       ? find_firearm_sweep( source, here, location, mode->gun_range( &source ), mode.rpm,
-                               mode->shots_remaining( here, &source ) )
+                       max_aoe_size( ccb::domains::items::ammo_effects( *(mode) ) ) == 0 &&
+                       !ccb::domains::items::ammo_effects( *(mode) ).count( ammo_effect_BOUNCE )
+                       ? find_firearm_sweep( source, here, location, ccb::domains::items::gun_range( *(mode),  &source ), mode.rpm,
+                               ccb::domains::items::shots_remaining( *(mode),  here, &source ) )
                        : std::nullopt;
     const tripoint_bub_ms aim_location = sweep ? sweep->start : location;
     int burst_rounds = 0;
@@ -609,7 +611,7 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
     if( source.is_hallucination() ) {
         source.pretend_fire( mode, burst_rounds );
     } else if( sweep ) {
-        ccb::domains::character::fire_gun_sweep( source,  here, *sweep, mode, mode->shots_remaining( here, &source ), true );
+        ccb::domains::character::fire_gun_sweep( source,  here, *sweep, mode, ccb::domains::items::shots_remaining( *(mode),  here, &source ), true );
     } else {
         source.fire_gun( here, location, mode, item_location(), burst_rounds );
     }
@@ -623,7 +625,7 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
 bool npc_attack_gun::can_use( const npc &source ) const
 {
     return ( source.is_wielding( gun ) || source.can_wield( gun ).success() ) &&
-           gunmode->ammo_sufficient( &source ) &&
+           ccb::domains::items::ammo_sufficient( *(gunmode),  &source ) &&
            ( gunmode.rpm > 0 || gunmode.shots_available( calendar::turn ) > 0 );
 }
 
@@ -635,7 +637,7 @@ int npc_attack_gun::base_time_penalty( const npc &source ) const
         time_penalty += npc_attack_constants::base_time_penalty;
     }
     // we want the need to reload a gun cumulative with needing to wield the gun
-    if( !weapon.ammo_sufficient( &source ) ) {
+    if( !ccb::domains::items::ammo_sufficient( weapon,  &source ) ) {
         time_penalty += npc_attack_constants::base_time_penalty;
     }
     return time_penalty;
@@ -643,7 +645,7 @@ int npc_attack_gun::base_time_penalty( const npc &source ) const
 
 tripoint_range<tripoint_bub_ms> npc_attack_gun::targetable_points( const npc &source ) const
 {
-    return get_map().points_in_radius( source.pos_bub(), gunmode->gun_range( &source ) );
+    return get_map().points_in_radius( source.pos_bub(), ccb::domains::items::gun_range( *(gunmode),  &source ) );
 }
 
 std::vector<tripoint_bub_ms> npc_attack_gun::targetable_creatures( const npc &source ) const
@@ -742,7 +744,7 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
     }
     const item *weapon = gunmode.target;
     const int distance = rl_dist( source.pos_bub(), location );
-    if( distance > weapon->gun_range( &source ) ) {
+    if( distance > ccb::domains::items::gun_range( *(weapon),  &source ) ) {
         return npc_attack_rating( std::nullopt, location );
     }
     const bool avoids_friendly_fire = source.rules.has_flag( ally_rule::avoid_friendly_fire );
@@ -756,11 +758,11 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
                       ? npc_burst_estimate( source.rules.burst, npc_gun_distance( source, *weapon, distance ) )
                       : 0;
     const int rounds = burst > 0 ? burst : gunmode.shots_available( calendar::turn );
-    const int shots = std::min( rounds, weapon->shots_remaining( get_map(), &source ) );
+    const int shots = std::min( rounds, ccb::domains::items::shots_remaining( *(weapon),  get_map(), &source ) );
     if( shots <= 0 ) {
         return npc_attack_rating( std::nullopt, location );
     }
-    const double damage = damage_after_armor( weapon->gun_damage(), *critter ) * shots;
+    const double damage = damage_after_armor( ccb::domains::items::gun_damage( *(weapon) ), *critter ) * shots;
     const int aim_recoil = ccb::domains::character::most_accurate_aiming_method_limit( source,  *weapon );
     const double hit = npc_autonomy::hit_estimate( distance,
                        source.confident_gun_mode_range( gunmode, aim_recoil ), critter->ranged_target_size() );
@@ -881,7 +883,7 @@ void npc_attack_throw::use( npc &source, const tripoint_bub_ms &location ) const
     item thrown;
     if( thrown_item.count_by_charges() && thrown_item.charges > 1 ) {
         thrown = thrown_item;
-        thrown_item.mod_charges( -1 );
+        ccb::domains::items::mod_charges( thrown_item,  -1 );
         thrown.charges = 1;
     } else {
         thrown = keep_wielded ? source.i_rem( &thrown_item ) : source.remove_weapon();

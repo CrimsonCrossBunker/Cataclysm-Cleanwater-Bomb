@@ -117,6 +117,7 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_brazier( "brazier" );
 static const skill_id skill_survival( "survival" );
@@ -290,7 +291,7 @@ ret_val<void> firestarter_actor::can_use( const Character &p, const item &it,
         return ret_val<void>::make_failure( _( "You can't do that while underwater." ) );
     }
 
-    if( !it.ammo_sufficient( &p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( it,  &p ) ) {
         return ret_val<void>::make_failure( _( "This tool doesn't have enough charges." ) );
     }
 
@@ -592,7 +593,7 @@ bool firestarter_actor::npc_start_fire( npc &who, item &tool,
     // Quick resolution: fast tool on flammable terrain skips the activity.
     if( moves < to_moves<int>( 2_turns ) && here.is_flammable( fire_pos ) ) {
         who.mod_moves( -moves );
-        tool.activation_consume( 1, who.pos_bub(), &who );
+        ccb::domains::items::activation_consume( tool,  1, who.pos_bub(), &who );
         if( lifetime && context ) {
             resolve_firestarter_use( &who, &here, fire_pos, start_type::FIRE );
         }

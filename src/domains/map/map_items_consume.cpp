@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "legacy_frontends/menus/item_prompts.h"
+#include "domains/items/item_firearm_ops.h"
 
 
 // Crafting/item finding functions
@@ -370,7 +371,7 @@ units::energy map::consume_ups( const std::vector<tripoint_bub_ms> &reachable_pt
             map_stack items = i_at( p );
             for( item &elem : items ) {
                 if( elem.has_flag( flag_IS_UPS ) ) {
-                    qty -= elem.energy_consume( qty, p, nullptr );
+                    qty -= ccb::domains::items::energy_consume( elem,  qty, p, nullptr );
                     if( qty <= 0_J ) {
                         break;
                     }

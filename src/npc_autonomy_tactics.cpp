@@ -10,6 +10,7 @@
 #include "map.h"
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -125,7 +126,7 @@ bool npc::autonomous_tactical_step()
         const int range = rl_dist( p, target->pos_bub() );
         if( shooter && !vulnerable ) {
             result -= std::abs( range - preferred_range ) * 5;
-            if( !here.sees( p, target->pos_bub(), weapon->gun_range( this ) ) ) {
+            if( !here.sees( p, target->pos_bub(), ccb::domains::items::gun_range( *(weapon),  this ) ) ) {
                 result -= 35;
             }
         }

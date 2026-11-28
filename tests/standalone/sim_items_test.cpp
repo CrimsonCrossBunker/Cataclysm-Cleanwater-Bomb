@@ -14,6 +14,7 @@
 #include "protocol/world_view.h"
 #include "sim/control/prompt_queue.h"
 #include "sim/items/item_ops.h"
+#include "sim/items/item_ref.h"
 
 namespace
 {
@@ -394,6 +395,64 @@ void test_ambiguous_queries_enqueue_non_blocking_prompt()
     assert( resolve_amb.ok() );
 }
 
+void test_item_ref_ownership_and_equality()
+{
+    using ccb::sim::items::CharacterOwner;
+    using ccb::sim::items::ContainerOwner;
+    using ccb::sim::items::ItemOwnerKind;
+    using ccb::sim::items::ItemRef;
+    using ccb::sim::items::MapOwner;
+    using ccb::sim::items::VehicleOwner;
+
+    const ItemRef empty_ref;
+    assert( empty_ref.kind() == ItemOwnerKind::invalid );
+    assert( !empty_ref.has_uid() );
+    assert( !empty_ref.is_valid() );
+
+    const ItemRef char_ref = ItemRef::on_character( 42, 1001 );
+    assert( char_ref.kind() == ItemOwnerKind::character );
+    assert( char_ref.has_uid() );
+    assert( char_ref.is_valid() );
+    assert( std::get<CharacterOwner>( char_ref.owner ).character_id == 42 );
+    assert( char_ref == ItemRef::on_character( 42, 1001 ) );
+    assert( char_ref != ItemRef::on_character( 42, 1002 ) );
+    assert( char_ref != ItemRef::on_character( 43, 1001 ) );
+
+    const ItemRef char_zero_uid = ItemRef::on_character( 42, 0 );
+    assert( char_zero_uid.kind() == ItemOwnerKind::character );
+    assert( !char_zero_uid.has_uid() );
+    assert( !char_zero_uid.is_valid() );
+
+    const ItemRef map_ref = ItemRef::on_map( { 12, -5, 1 }, 2002 );
+    assert( map_ref.kind() == ItemOwnerKind::map );
+    assert( map_ref.has_uid() );
+    assert( map_ref.is_valid() );
+    assert( std::get<MapOwner>( map_ref.owner ).abs_pos == ( ccb::protocol::world_coord{ 12, -5, 1 } ) );
+    assert( map_ref != char_ref );
+
+    const ItemRef veh_cargo = ItemRef::on_vehicle( 500, 501, 3, 3003, false );
+    assert( veh_cargo.kind() == ItemOwnerKind::vehicle );
+    assert( veh_cargo.has_uid() );
+    assert( veh_cargo.is_valid() );
+    assert( std::get<VehicleOwner>( veh_cargo.owner ).vehicle_uid == 500 );
+    assert( std::get<VehicleOwner>( veh_cargo.owner ).part_uid == 501 );
+    assert( std::get<VehicleOwner>( veh_cargo.owner ).part_index == 3 );
+    assert( !std::get<VehicleOwner>( veh_cargo.owner ).is_base_item );
+
+    const ItemRef veh_base = ItemRef::on_vehicle( 500, 501, 3, 0, true );
+    assert( veh_base.kind() == ItemOwnerKind::vehicle );
+    assert( !veh_base.has_uid() );
+    assert( veh_base.is_valid() );
+    assert( veh_base != veh_cargo );
+
+    const ItemRef cont_ref = ItemRef::in_container( 9001, 9002 );
+    assert( cont_ref.kind() == ItemOwnerKind::container );
+    assert( cont_ref.has_uid() );
+    assert( cont_ref.is_valid() );
+    assert( std::get<ContainerOwner>( cont_ref.owner ).parent_item_uid == 9001 );
+    assert( cont_ref != map_ref );
+}
+
 } // namespace
 
 int main()
@@ -401,5 +460,6 @@ int main()
     test_validation_and_unsupported();
     test_successful_item_commands_and_failures();
     test_ambiguous_queries_enqueue_non_blocking_prompt();
+    test_item_ref_ownership_and_equality();
     return 0;
 }

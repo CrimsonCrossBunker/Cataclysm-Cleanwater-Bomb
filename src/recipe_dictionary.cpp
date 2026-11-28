@@ -54,6 +54,11 @@
 #include "value_ptr.h"
 #include "visitable.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const flag_id json_flag_NUTRIENT_OVERRIDE( "NUTRIENT_OVERRIDE" );
 
@@ -214,7 +219,7 @@ static std::string cached_item_info( const itype_id &item_type )
         return item_info_cache.at( item_type );
     }
     const item result( item_type );
-    item_info_cache[item_type] = result.info( true );
+    item_info_cache[item_type] = ccb::domains::items::info( result,  true );
     return item_info_cache.at( item_type );
 }
 
@@ -291,22 +296,22 @@ std::vector<const recipe *> recipe_subset::search(
             case search_type::length:
             case search_type::volume:
             case search_type::mass:
-                return item( r->result() ).can_contain( filtered_fake_item ).success();
+                return ccb::domains::items::can_contain( item( r->result() ),  filtered_fake_item ).success();
 
             case search_type::covers: {
                 const item result_item( r->result() );
                 return std::any_of( filtered_bodyparts.begin(), filtered_bodyparts.end(),
                 [&result_item]( const bodypart_id & bp ) {
-                    return result_item.covers( bp );
+                    return ccb::domains::items::covers( result_item,  bp );
                 } )
                 || std::any_of( filtered_sub_bodyparts.begin(), filtered_sub_bodyparts.end(),
                 [&result_item]( const sub_bodypart_id & sbp ) {
-                    return result_item.covers( sbp );
+                    return ccb::domains::items::covers( result_item,  sbp );
                 } );
             }
 
             case search_type::layer: {
-                const std::vector<layer_level> layers = item( r->result() ).get_layer();
+                const std::vector<layer_level> layers = ccb::domains::items::get_layer( item( r->result() ) );
                 return std::any_of( layers.begin(), layers.end(), []( layer_level l ) {
                     return filtered_layers.count( l );
                 } );
@@ -335,7 +340,7 @@ std::vector<const recipe *> recipe_subset::search(
                 bool found = false;
                 crafting_inventory.visit_items(
                 [&]( item * node, item * ) {
-                    for( const auto &recipe : node->get_available_recipes( crafter_ref ) ) {
+                    for( const auto &recipe : ccb::domains::items::get_available_recipes( *(node),  crafter_ref ) ) {
                         if( recipe.first == r && ( lcmatch( node->display_name(), txt ) ||
                                                    lcmatch( item::nname( node->typeId() ), txt ) ) ) {
                             found = true;
@@ -479,7 +484,7 @@ std::vector<const recipe *> recipe_subset::search(
         case search_type::layer: {
             filtered_layers.clear();
             for( layer_level layer = layer_level( 0 ); layer != layer_level::NUM_LAYER_LEVELS; ++layer ) {
-                if( lcmatch( item::layer_to_string( layer ), txt ) ) {
+                if( lcmatch( ccb::domains::items::layer_to_string( layer ), txt ) ) {
                     filtered_layers.insert( layer );
                 }
             }

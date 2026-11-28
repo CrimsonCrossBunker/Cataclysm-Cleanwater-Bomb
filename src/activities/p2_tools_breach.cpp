@@ -20,6 +20,8 @@
 #include "trap.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_battery( "battery" );
@@ -89,8 +91,8 @@ void oxytorch_activity_actor::do_turn( player_activity &act, Character &who )
 
     map &here = get_map();
 
-    if( tool->ammo_sufficient( &who ) ) {
-        tool->consume_tool_uses( 1, here, tool.pos_bub( here ), &who );
+    if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
+        ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
         sfx::play_activity_sound( "tool", "oxytorch", sfx::get_heard_volume( target ) );
         if( calendar::once_every( 2_turns ) ) {
             sounds::sound( target, 10, sounds::sound_t::destructive_activity, _( "hissssssssss!" ) );
@@ -255,11 +257,11 @@ void reel_cable_activity_actor::finish( player_activity &act, Character &who )
                  item_location();
     }
     act.set_to_null();
-    if( !target || !target->link_has_state( link_state::needs_reeling ) ) {
+    if( !target || !ccb::domains::items::link_has_state( *(target),  link_state::needs_reeling ) ) {
         return;
     }
-    target->reset_link( false, &who, -2 );
-    who.add_msg_if_player( m_info, _( "You reel in the %s and wind it up." ), target->link_name() );
+    ccb::domains::items::reset_link( *(target),  false, &who, -2 );
+    who.add_msg_if_player( m_info, _( "You reel in the %s and wind it up." ), ccb::domains::items::link_name( *(target) ) );
     if( target->has_flag( flag_NO_DROP ) ) {
         target.remove_item();
     } else {
@@ -300,7 +302,7 @@ time_duration prying_activity_actor::prying_time( const activity_data_common &da
     }
 
     int difficulty = pdata.difficulty;
-    difficulty -= tool->get_quality( qual_PRY ) - pdata.prying_level;
+    difficulty -= ccb::domains::items::get_quality( *(tool),  qual_PRY ) - pdata.prying_level;
     return time_duration::from_seconds(
                /** @ARM_STR speeds up crowbar prying attempts */
                std::max( 5, 2 * ( 4 * difficulty - ccb::domains::character::get_arm_str( who ) ) ) );
@@ -369,10 +371,10 @@ void prying_activity_actor::do_turn( player_activity &act, Character &who )
 
     std::string method = "CROWBAR";
 
-    if( tool->ammo_sufficient( &who, method ) ) {
+    if( ccb::domains::items::ammo_sufficient( *(tool),  &who, method ) ) {
         std::map<std::string, int>::const_iterator iter = tool->type->ammo_scale.find( method );
         const int uses = iter == tool->type->ammo_scale.end() ? 1 : iter->second;
-        tool->consume_tool_uses( uses, here, tool.pos_bub( here ), &who );
+        ccb::domains::items::consume_tool_uses( *(tool),  uses, here, tool.pos_bub( here ), &who );
         if( prying_nails ) {
             sfx::play_activity_sound( "tool", "hammer", sfx::get_heard_volume( target ) );
         }
@@ -391,7 +393,7 @@ void prying_activity_actor::handle_prying( Character &who )
         const pry_data &pdata = data.prying_data();
 
         int difficulty = pdata.difficulty;
-        difficulty -= tool->get_quality( qual_PRY ) - pdata.prying_level;
+        difficulty -= ccb::domains::items::get_quality( *(tool),  qual_PRY ) - pdata.prying_level;
 
         /** @ARM_STR increases chance of prying success */
         const int dice_str = dice( 4, ccb::domains::character::get_arm_str( who ) );
@@ -403,7 +405,7 @@ void prying_activity_actor::handle_prying( Character &who )
         if( pdata.breakable )
     {
         int difficulty = pdata.difficulty;
-        difficulty -= tool->get_quality( qual_PRY ) - pdata.prying_level;
+        difficulty -= ccb::domains::items::get_quality( *(tool),  qual_PRY ) - pdata.prying_level;
 
             /** @EFFECT_MECHANICS reduces chance of breaking when prying */
             const int dice_mech = dice( 2,
@@ -644,7 +646,7 @@ void hand_crank_activity_actor::do_turn( player_activity &act, Character &who )
     // Modify for weariness
     time_to_crank /= ccb::domains::character::exertion_adjusted_move_multiplier( who,  act.exertion_level() );
     if( calendar::once_every( time_duration::from_seconds( time_to_crank ) ) ) {
-        if( hand_crank_item.ammo_capacity( ammo_battery ) > hand_crank_item.ammo_remaining() ) {
+        if( ccb::domains::items::ammo_capacity( hand_crank_item,  ammo_battery ) > hand_crank_item.ammo_remaining() ) {
             hand_crank_item.ammo_set( itype_battery, hand_crank_item.ammo_remaining() + 1 );
         } else {
             act.set_to_null();

@@ -24,6 +24,8 @@
 #include "translations.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -36,7 +38,7 @@ int remaining_water( const item &corpse )
 item water_from_corpse( const item &corpse )
 {
     item water( itype_id( "water_clean" ), calendar::turn, remaining_water( corpse ) );
-    water.set_item_temperature( corpse.temperature );
+    ccb::domains::items::set_item_temperature( water,  corpse.temperature );
     return water;
 }
 } // namespace
@@ -69,7 +71,7 @@ std::optional<item_source> query_bionic_water_source( Character &who )
         if( target && ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                 who, "bionic_water_activity::extract",
                 string_format( _( "Extract water from the %s" ),
-                               colorize( target->tname(), target->color_in_inventory() ) ) ) ) {
+                               colorize( target->tname(), ccb::domains::items::color_in_inventory( *(target) ) ) ) ) ) {
             return lifetime && resolve_bionic_water_source( who, source ) ?
                    std::make_optional( source ) : std::nullopt;
         }

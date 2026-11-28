@@ -1,4 +1,6 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_display_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -251,19 +253,19 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
             const item &ablative_armor = contents.front();
             info.emplace_back( arm_type_str, string_format( "%s%s", _( "Coverage:" ), space ), "",
                                iteminfo::no_newline,
-                               ablative_armor.get_avg_coverage() );
+                               ccb::domains::items::get_avg_coverage( ablative_armor ) );
             //~ (M)elee coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(M):" ), space ), "",
                                iteminfo::no_newline,
-                               ablative_armor.get_avg_coverage( item::cover_type::COVER_MELEE ) );
+                               ccb::domains::items::get_avg_coverage( ablative_armor,  item::cover_type::COVER_MELEE ) );
             //~ (R)anged coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(R):" ), space ), "",
                                iteminfo::no_newline,
-                               ablative_armor.get_avg_coverage( item::cover_type::COVER_RANGED ) );
+                               ccb::domains::items::get_avg_coverage( ablative_armor,  item::cover_type::COVER_RANGED ) );
             //~ (V)itals coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(V):" ), space ), "",
                                iteminfo::no_flags,
-                               ablative_armor.get_avg_coverage( item::cover_type::COVER_VITALS ) );
+                               ccb::domains::items::get_avg_coverage( ablative_armor,  item::cover_type::COVER_VITALS ) );
 
             info.back().bNewLine = true;
 
@@ -276,7 +278,7 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
                                                    uppercase_first_letter( dio.dmg_type->name.translated() ) );
                 iteminfo::flags flgs = idx == all_ablate.size() - 1 ?
                                        iteminfo::is_decimal : iteminfo::no_newline | iteminfo::is_decimal;
-                info.emplace_back( arm_type_str, label, "", flgs, ablative_armor.resist( dio.dmg_type ) );
+                info.emplace_back( arm_type_str, label, "", flgs, ccb::domains::items::resist( ablative_armor,  dio.dmg_type ) );
                 idx++;
             }
         }
@@ -325,16 +327,16 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
 
             if( contents_item->made_of_from_type( phase_id::LIQUID ) ) {
                 info.emplace_back( "DESCRIPTION",
-                                   colorize( space + contents_item->display_name(), contents_item->color_in_inventory() ) );
+                                   colorize( space + contents_item->display_name(), ccb::domains::items::color_in_inventory( *(contents_item) ) ) );
                 info.emplace_back( vol_to_info( cont_type_str, desc + space, contents_item->volume() ) );
             } else {
                 if( count > 1 ) {
                     info.emplace_back( "DESCRIPTION",
                                        space + std::to_string( count ) + " " + colorize( contents_item->display_name(
-                                                   count ), contents_item->color_in_inventory() ) );
+                                                   count ), ccb::domains::items::color_in_inventory( *(contents_item) ) ) );
                 } else {
                     info.emplace_back( "DESCRIPTION",
-                                       space + colorize( contents_item->display_name(), contents_item->color_in_inventory() ) );
+                                       space + colorize( contents_item->display_name(), ccb::domains::items::color_in_inventory( *(contents_item) ) ) );
                 }
             }
         }

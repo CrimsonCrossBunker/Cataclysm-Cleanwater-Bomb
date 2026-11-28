@@ -34,6 +34,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_backpack( "backpack" );
 static const itype_id itype_test_wakeup_dummy( "test_wakeup_dummy" );
@@ -278,7 +279,7 @@ TEST_CASE( "item_wakeup_handler_called_once_per_fire", "[item_wakeup][idempotenc
 TEST_CASE( "item_wakeup_default_enumerate_is_empty", "[item_wakeup][rebuild]" )
 {
     item it( itype_test_wakeup_dummy, calendar::turn );
-    CHECK( it.enumerate_scheduled_wakeups( item_location() ).empty() );
+    CHECK( ccb::domains::items::enumerate_scheduled_wakeups( it,  item_location() ).empty() );
 }
 
 TEST_CASE( "item_wakeup_rebuild_schedules_from_item", "[item_wakeup][rebuild]" )

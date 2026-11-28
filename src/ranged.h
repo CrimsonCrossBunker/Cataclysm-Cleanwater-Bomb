@@ -9,6 +9,8 @@
 
 #include "coordinates.h"
 #include "type_id.h"
+#include "damage.h"
+#include "gun_mode.h"
 
 class Character;
 class Creature;
@@ -155,5 +157,15 @@ struct Target_attributes {
     explicit Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target );
     explicit Target_attributes( int rng, double size, float l, bool can_see );
 };
+
+// === CCB_WP43_ITEMS_BRIDGE_BEGIN ===
+namespace ccb::domains::items
+{
+gun_mode gun_current_mode( const item &item_self );
+damage_instance gun_damage( const item &item_self, bool with_ammo = true, bool shot = false );
+damage_instance gun_damage( const item &item_self, itype_id ammo );
+skill_id gun_skill( const item &item_self );
+} // namespace ccb::domains::items
+// === CCB_WP43_ITEMS_BRIDGE_END ===
 
 #endif // CATA_SRC_RANGED_H

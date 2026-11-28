@@ -110,6 +110,7 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
@@ -221,7 +222,7 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
     std::string dummy;
 
     visit_items( [ this, &craft_item_list, &dummy ]( item * itm, item * ) {
-        if( itm->is_craft() && itm->get_making().npc_can_craft( dummy ) ) {
+        if( itm->is_craft() && ccb::domains::items::get_making( *(itm) ).npc_can_craft( dummy ) ) {
             item_location to_craft = item_location( *this, itm );
             if( !is_anyone_crafting( to_craft, this ) ) {
                 craft_item_list.push_back( to_craft );
@@ -236,7 +237,7 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
             continue;
         }
         for( item &itm : here.i_at( adj ) ) {
-            if( itm.is_craft() && itm.get_making().npc_can_craft( dummy ) ) {
+            if( itm.is_craft() && ccb::domains::items::get_making( itm ).npc_can_craft( dummy ) ) {
                 item_location to_craft = item_location( map_cursor( adj ), &itm );
                 if( !is_anyone_crafting( to_craft, this ) ) {
                     craft_item_list.push_back( to_craft );
@@ -245,7 +246,7 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
         }
         if( const std::optional < vpart_reference > vp = here.veh_at( adj ).cargo() ) {
             for( item &itm : vp->items() ) {
-                if( itm.is_craft() && itm.get_making().npc_can_craft( dummy ) ) {
+                if( itm.is_craft() && ccb::domains::items::get_making( itm ).npc_can_craft( dummy ) ) {
                     item_location to_craft = item_location( vehicle_cursor( vp->vehicle(), vp->part_index() ), &itm );
                     if( !is_anyone_crafting( to_craft, this ) ) {
                         craft_item_list.push_back( to_craft );

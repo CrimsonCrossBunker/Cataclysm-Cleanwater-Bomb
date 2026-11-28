@@ -15,6 +15,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_firearm_ops.h"
 
 TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power][save]" )
 {
@@ -30,7 +31,7 @@ TEST_CASE( "appliance_power_failure_recovers_after_save_load", "[vehicle][power]
     place_appliance( here, lamp_pos, vpart_id( "ap_test_standing_lamp" ),
                      get_player_character(), lamp );
     item cord( itype_id( "test_power_cord" ) );
-    REQUIRE( cord.link_to( here.veh_at( battery_pos ), here.veh_at( lamp_pos ),
+    REQUIRE( ccb::domains::items::link_to( cord,  here.veh_at( battery_pos ), here.veh_at( lamp_pos ),
                            link_state::vehicle_port ).success() );
     vehicle &consumer = here.veh_at( lamp_pos )->vehicle();
     vehicle &supply = here.veh_at( battery_pos )->vehicle();

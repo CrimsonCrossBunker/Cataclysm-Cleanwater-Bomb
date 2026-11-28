@@ -47,6 +47,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 namespace ccb::domains::movement
 {
@@ -132,7 +133,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     }
     const item_location weapon = who.get_wielded_item();
     if( !climb_flying && !here.has_flag( ter_furn_flag::TFLAG_LADDER, pos ) && weapon &&
-        weapon->is_two_handed( who ) ) {
+        ccb::domains::items::is_two_handed( *(weapon),  who ) ) {
         if( choices ) {
             if( !choices->unwield || weapon->uid().get_value() != choices->wielded_uid ||
                 !execute_item_disposition( who, weapon, *choices->unwield ) || !at_origin() ||

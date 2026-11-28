@@ -102,90 +102,96 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const itype_id itype_barrel_small( "barrel_small" );
 
-bool item::display_stacked_with( const item &rhs, bool check_components ) const
+bool ccb::domains::items::display_stacked_with( const item &item_self,  const item &rhs, bool check_components )
 {
-    return !count_by_charges() && stacks_with( rhs, check_components );
+    return !item_self.count_by_charges() && item_self.stacks_with( rhs, check_components );
 }
 
-bool item::can_combine( const item &rhs ) const
+bool ccb::domains::items::can_combine( const item &item_self,  const item &rhs )
 {
-    if( damage_ != rhs.damage_ ) {
+    if( item_self.runtime_state().damage_ != rhs.runtime_state().damage_ ) {
         return false;
     }
-    if( !contents.empty() || !rhs.contents.empty() ) {
+    if( !item_self.get_contents().empty() || !rhs.get_contents().empty() ) {
         return false;
     }
-    if( !count_by_charges() ) {
+    if( !item_self.count_by_charges() ) {
         return false;
     }
-    if( !stacks_with( rhs, true, true ) ) {
+    if( !item_self.stacks_with( rhs, true, true ) ) {
         return false;
     }
     return true;
 }
 
-bool item::combine( const item &rhs )
+bool ccb::domains::items::combine( item &item_self,  const item &rhs )
 {
-    if( !can_combine( rhs ) ) {
+    if( !ccb::domains::items::can_combine( item_self,  rhs ) ) {
         return false;
     }
-    if( made_of_from_type( phase_id::LIQUID ) ) {
+    if( item_self.made_of_from_type( phase_id::LIQUID ) ) {
         // A liquid batch without ownership can mix with an owned batch.
         // Keep the available record regardless of which batch was in the tank first.
-        if( owner.is_null() ) {
-            owner = rhs.owner;
+        if( item_self.runtime_state().owner.is_null() ) {
+            item_self.runtime_state().owner = rhs.runtime_state().owner;
         }
-        if( old_owner.is_null() ) {
-            old_owner = rhs.old_owner;
+        if( item_self.runtime_state().old_owner.is_null() ) {
+            item_self.runtime_state().old_owner = rhs.runtime_state().old_owner;
         }
     }
-    if( has_temperature() ) {
-        if( goes_bad() ) {
+    if( ccb::domains::items::has_temperature( item_self ) ) {
+        if( ccb::domains::items::goes_bad( item_self ) ) {
             //use maximum rot between the two
-            set_relative_rot( std::max( get_relative_rot(),
-                                        rhs.get_relative_rot() ) );
+            ccb::domains::items::set_relative_rot( item_self,  std::max( ccb::domains::items::get_relative_rot( item_self ),
+                                        ccb::domains::items::get_relative_rot( rhs ) ) );
         }
-        const float lhs_energy = get_item_thermal_energy();
-        const float rhs_energy = rhs.get_item_thermal_energy();
+        const float lhs_energy = ccb::domains::items::get_item_thermal_energy( item_self );
+        const float rhs_energy = ccb::domains::items::get_item_thermal_energy( rhs );
         if( rhs_energy > 0 && lhs_energy > 0 ) {
             const float combined_specific_energy = ( lhs_energy + rhs_energy ) / ( to_gram(
-                    weight() ) + to_gram( rhs.weight() ) );
-            set_item_specific_energy( units::from_joule_per_gram( combined_specific_energy ) );
+                    item_self.weight() ) + to_gram( rhs.weight() ) );
+            ccb::domains::items::set_item_specific_energy( item_self,  units::from_joule_per_gram( combined_specific_energy ) );
         }
 
-        if( item_counter > 0 || rhs.item_counter > 0 ) {
-            item_counter = ( static_cast<double>( item_counter ) * charges + static_cast<double>
-                             ( rhs.item_counter ) * rhs.charges ) / ( charges + rhs.charges );
+        if( item_self.item_counter > 0 || rhs.item_counter > 0 ) {
+            item_self.item_counter = ( static_cast<double>( item_self.item_counter ) * item_self.charges + static_cast<double>
+                             ( rhs.item_counter ) * rhs.charges ) / ( item_self.charges + rhs.charges );
         }
     }
-    charges += rhs.charges;
+    item_self.charges += rhs.charges;
     if( !rhs.has_flag( flag_NO_PARASITES ) ) {
-        unset_flag( flag_NO_PARASITES );
+        item_self.unset_flag( flag_NO_PARASITES );
     }
     return true;
 }
 
-bool item::same_for_rle( const item &rhs ) const
+bool ccb::domains::items::same_for_rle( const item &item_self,  const item &rhs )
 {
-    if( type != rhs.type ) {
+    if( item_self.type != rhs.type ) {
         return false;
     }
-    if( charges != rhs.charges ) {
+    if( item_self.charges != rhs.charges ) {
         return false;
     }
-    if( !contents.empty_with_no_mods() || !rhs.contents.empty_with_no_mods() ) {
+    if( !item_self.get_contents().empty_with_no_mods() || !rhs.get_contents().empty_with_no_mods() ) {
         return false;
     }
-    if( has_itype_variant( false ) != rhs.has_itype_variant( false ) ||
-        ( has_itype_variant( false ) && rhs.has_itype_variant( false ) &&
-          itype_variant().id != rhs.itype_variant().id ) ) {
+    if( ccb::domains::items::has_itype_variant( item_self,  false ) != ccb::domains::items::has_itype_variant( rhs,  false ) ||
+        ( ccb::domains::items::has_itype_variant( item_self,  false ) && ccb::domains::items::has_itype_variant( rhs,  false ) &&
+          ccb::domains::items::itype_variant( item_self ).id != ccb::domains::items::itype_variant( rhs ).id ) ) {
         return false;
     }
-    return stacks_with( rhs, true, false, false, 0, 999, true );
+    return item_self.stacks_with( rhs, true, false, false, 0, 999, true );
 }
 
 namespace
@@ -195,8 +201,8 @@ bool _stacks_whiteblacklist( item const &lhs, item const &rhs )
 {
     bool wbl = false;
     if( lhs.get_contents().size() == rhs.get_contents().size() ) {
-        std::vector<item_pocket const *> const lpkts = lhs.get_container_pockets();
-        std::vector<item_pocket const *> const rpkts = rhs.get_container_pockets();
+        std::vector<item_pocket const *> const lpkts = ccb::domains::items::get_container_pockets( lhs );
+        std::vector<item_pocket const *> const rpkts = ccb::domains::items::get_container_pockets( rhs );
         if( lpkts.size() == rpkts.size() ) {
             wbl = true;
             for( std::size_t i = 0; i < lpkts.size(); i++ ) {
@@ -215,8 +221,8 @@ bool _stacks_whiteblacklist( item const &lhs, item const &rhs )
 
 bool _stacks_weapon_mods( item const &lhs, item const &rhs )
 {
-    item const *const lb = lhs.is_gun() ? lhs.gunmod_find( itype_barrel_small ) : nullptr;
-    item const *const rb = rhs.is_gun() ? rhs.gunmod_find( itype_barrel_small ) : nullptr;
+    item const *const lb = lhs.is_gun() ? ccb::domains::items::gunmod_find( lhs,  itype_barrel_small ) : nullptr;
+    item const *const rb = rhs.is_gun() ? ccb::domains::items::gunmod_find( rhs,  itype_barrel_small ) : nullptr;
     constexpr uint64_t mask = static_cast<uint64_t>( hot_flag_bit::REMOVED_STOCK ) |
                               static_cast<uint64_t>( hot_flag_bit::DIAMOND );
     return ( ( lb && rb ) || ( !lb && !rb ) ) &&
@@ -281,14 +287,14 @@ bool _stacks_rot( item const &lhs, item const &rhs, bool combine_liquid )
     // Stack items that fall into the same "bucket" of freshness.
     // Distant buckets are larger than near ones.
     std::pair<int, clipped_unit> my_clipped_time_to_rot =
-        clipped_time( std::max( lhs.get_shelf_life() - lhs.get_rot(), 0_seconds ) );
+        clipped_time( std::max( ccb::domains::items::get_shelf_life( lhs ) - ccb::domains::items::get_rot( lhs ), 0_seconds ) );
     std::pair<int, clipped_unit> other_clipped_time_to_rot =
-        clipped_time( std::max( rhs.get_shelf_life() - rhs.get_rot(), 0_seconds ) );
+        clipped_time( std::max( ccb::domains::items::get_shelf_life( rhs ) - ccb::domains::items::get_rot( rhs ), 0_seconds ) );
 
     return ( ( combine_liquid && lhs.made_of_from_type( phase_id::LIQUID ) &&
                rhs.made_of_from_type( phase_id::LIQUID ) ) ||
              my_clipped_time_to_rot == other_clipped_time_to_rot ) &&
-           lhs.rotten() == rhs.rotten();
+           ccb::domains::items::rotten( lhs ) == ccb::domains::items::rotten( rhs );
 }
 
 bool _stacks_mushy_dirty( item const &lhs, item const &rhs )
@@ -301,8 +307,8 @@ bool _stacks_mushy_dirty( item const &lhs, item const &rhs )
 
 bool _stacks_food_status( item const &lhs, item const &rhs )
 {
-    return ( lhs.is_fresh() == rhs.is_fresh() || lhs.is_going_bad() == rhs.is_going_bad() ||
-             lhs.rotten() == rhs.rotten() ) &&
+    return ( ccb::domains::items::is_fresh( lhs ) == ccb::domains::items::is_fresh( rhs ) || ccb::domains::items::is_going_bad( lhs ) == ccb::domains::items::is_going_bad( rhs ) ||
+             ccb::domains::items::rotten( lhs ) == ccb::domains::items::rotten( rhs ) ) &&
            _stacks_mushy_dirty( lhs, rhs );
 }
 
@@ -325,17 +331,17 @@ bool _stacks_food_perishable( item const &lhs, item const &rhs, bool check_cat )
 {
     constexpr uint64_t bit = static_cast<uint64_t>( hot_flag_bit::INEDIBLE );
     return !check_cat || ( !lhs.is_food() && !rhs.is_food() ) ||
-           ( lhs.is_food() && rhs.is_food() && lhs.goes_bad() == rhs.goes_bad() &&
+           ( lhs.is_food() && rhs.is_food() && ccb::domains::items::goes_bad( lhs ) == ccb::domains::items::goes_bad( rhs ) &&
              ( lhs.combined_hot_flags() & bit ) == ( rhs.combined_hot_flags() & bit ) );
 }
 
 bool _stacks_clothing_size( item const &lhs, item const &rhs )
 {
     avatar &u = get_avatar();
-    item::sizing const u_sizing = lhs.get_sizing( u );
+    item::sizing const u_sizing = ccb::domains::items::get_sizing( lhs,  u );
     constexpr uint64_t mask = static_cast<uint64_t>( hot_flag_bit::FIT ) |
                               static_cast<uint64_t>( hot_flag_bit::VARSIZE );
-    return u_sizing == rhs.get_sizing( u ) &&
+    return u_sizing == ccb::domains::items::get_sizing( rhs,  u ) &&
            ( u_sizing == item::sizing::ignore ||
              ( lhs.combined_hot_flags() & mask ) == ( rhs.combined_hot_flags() & mask ) );
 }
@@ -349,8 +355,8 @@ bool _stacks_cbm_status( item const &lhs, item const &rhs )
 {
     constexpr uint64_t mask = static_cast<uint64_t>( hot_flag_bit::NO_PACKED ) |
                               static_cast<uint64_t>( hot_flag_bit::NO_STERILE );
-    return ( !lhs.is_bionic() && !rhs.is_bionic() ) ||
-           ( lhs.is_bionic() && rhs.is_bionic() &&
+    return ( !ccb::domains::items::is_bionic( lhs ) && !ccb::domains::items::is_bionic( rhs ) ) ||
+           ( ccb::domains::items::is_bionic( lhs ) && ccb::domains::items::is_bionic( rhs ) &&
              ( lhs.combined_hot_flags() & mask ) == ( rhs.combined_hot_flags() & mask ) );
 }
 
@@ -371,9 +377,9 @@ bool _stacks_ups( item const &lhs, item const &rhs )
 
 bool _stacks_mods( item const &lhs, item const &rhs )
 {
-    const std::vector<const item *> this_mods = lhs.mods();
-    const std::vector<const item *> that_mods = rhs.mods();
-    if( lhs.is_armor() && rhs.is_armor() && lhs.has_clothing_mod() != rhs.has_clothing_mod() ) {
+    const std::vector<const item *> this_mods = ccb::domains::items::mods( lhs );
+    const std::vector<const item *> that_mods = ccb::domains::items::mods( rhs );
+    if( lhs.is_armor() && rhs.is_armor() && ccb::domains::items::has_clothing_mod( lhs ) != ccb::domains::items::has_clothing_mod( rhs ) ) {
         return false;
     }
     if( this_mods.size() != that_mods.size() ) {
@@ -400,9 +406,9 @@ bool _stacks_mods( item const &lhs, item const &rhs )
 
 bool _stacks_variant( item const &lhs, item const &rhs )
 {
-    return ( !lhs.has_itype_variant() && !rhs.has_itype_variant() ) ||
-           ( lhs.has_itype_variant() && rhs.has_itype_variant() &&
-             lhs.itype_variant().id == rhs.itype_variant().id );
+    return ( !ccb::domains::items::has_itype_variant( lhs ) && !ccb::domains::items::has_itype_variant( rhs ) ) ||
+           ( ccb::domains::items::has_itype_variant( lhs ) && ccb::domains::items::has_itype_variant( rhs ) &&
+             ccb::domains::items::itype_variant( lhs ).id == ccb::domains::items::itype_variant( rhs ).id );
 }
 
 bool _stacks_components( item const &lhs, item const &rhs, bool check_components )
@@ -410,7 +416,7 @@ bool _stacks_components( item const &lhs, item const &rhs, bool check_components
     return ( !check_components && !lhs.is_comestible() && !lhs.is_craft() ) ||
            // Only check if at least one item isn't using the default recipe or is comestible
            ( lhs.components.empty() && rhs.components.empty() ) ||
-           ( lhs.get_uncraft_components() == rhs.get_uncraft_components() );
+           ( ccb::domains::items::get_uncraft_components( lhs ) == ccb::domains::items::get_uncraft_components( rhs ) );
 }
 
 } // namespace
@@ -420,15 +426,15 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
 {
     // A mixed liquid can retain the sole non-null ownership record. Conflicting
     // records and ordinary item stacks still need identical ownership.
-    if( owner != rhs.owner || old_owner != rhs.old_owner ) {
+    if( runtime_state_.owner != rhs.runtime_state().owner || runtime_state_.old_owner != rhs.runtime_state().old_owner ) {
         if( !combine_liquid || type != rhs.type || !made_of_from_type( phase_id::LIQUID ) ||
-            ( !owner.is_null() && !rhs.owner.is_null() && owner != rhs.owner ) ||
-            ( !old_owner.is_null() && !rhs.old_owner.is_null() && old_owner != rhs.old_owner ) ) {
+            ( !runtime_state_.owner.is_null() && !rhs.runtime_state().owner.is_null() && runtime_state_.owner != rhs.runtime_state().owner ) ||
+            ( !runtime_state_.old_owner.is_null() && !rhs.runtime_state().old_owner.is_null() && runtime_state_.old_owner != rhs.runtime_state().old_owner ) ) {
             return {};
         }
     }
-    if( count_by_charges() && ( !container_type_pockets_empty() ||
-                                !rhs.container_type_pockets_empty() ) ) {
+    if( count_by_charges() && ( !ccb::domains::items::container_type_pockets_empty( *this ) ||
+                                !ccb::domains::items::container_type_pockets_empty( rhs ) ) ) {
         return {};
     }
 
@@ -446,8 +452,8 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
 
     bits.set( tname::segments::CATEGORY,
               !check_cat ||
-              get_category_of_contents( depth, maxdepth ).get_id() ==
-              rhs.get_category_of_contents( depth, maxdepth ).get_id() );
+              ccb::domains::items::get_category_of_contents( *this,  depth, maxdepth ).get_id() ==
+              ccb::domains::items::get_category_of_contents( rhs,  depth, maxdepth ).get_id() );
 
     if( check_cat && bits.none() ) {
         return {};
@@ -456,7 +462,7 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     bits.set( tname::segments::VARIANT, _stacks_variant( *this, rhs ) );
     bool const same_type = bits[tname::segments::TYPE] && bits[tname::segments::VARIANT];
 
-    bits.set( tname::segments::RELIC, is_same_relic( rhs ) );
+    bits.set( tname::segments::RELIC, ccb::domains::items::is_same_relic( *this,  rhs ) );
 
     // This function is also used to test whether items counted by charges should be merged, for that
     // check the, the charges must be ignored. In all other cases (tools/guns), the charges are important.
@@ -465,10 +471,10 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     bits.set( tname::segments::FAVORITE_PRE, is_favorite == rhs.is_favorite );
     bits.set( tname::segments::FAVORITE_POST, is_favorite == rhs.is_favorite );
     bits.set( tname::segments::DURABILITY,
-              damage_level( precise ) == rhs.damage_level( precise ) && degradation_ == rhs.degradation_ );
+              damage_level( precise ) == rhs.damage_level( precise ) && runtime_state_.degradation_ == rhs.runtime_state().degradation_ );
     bits.set( tname::segments::BURN, burnt == rhs.burnt );
     bits.set( tname::segments::ACTIVE, active == rhs.active );
-    const bool both_empty_vars = item_vars.empty() && rhs.item_vars.empty();
+    const bool both_empty_vars = tags_state_.item_vars.empty() && rhs.tags_state().item_vars.empty();
     bits.set( tname::segments::ACTIVITY_OCCUPANCY,
               both_empty_vars ||
               ( get_var( "activity_var", "" ) == rhs.get_var( "activity_var", "" ) &&
@@ -477,14 +483,14 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     bits.set( tname::segments::WETNESS, _stacks_wetness( *this, rhs, precise ) );
     bits.set( tname::segments::WEAPON_MODS, _stacks_weapon_mods( *this, rhs ) );
 
-    if( combine_liquid && same_type && has_temperature() && made_of_from_type( phase_id::LIQUID ) ) {
+    if( combine_liquid && same_type && ccb::domains::items::has_temperature( *this ) && made_of_from_type( phase_id::LIQUID ) ) {
         // we can combine liquids of same type and different temperatures
         bits.set( tname::segments::TAGS, equal_ignoring_elements( rhs.get_flags(), get_flags(),
         { flag_COLD, flag_FROZEN, flag_HOT, flag_NO_PARASITES, flag_FROM_FROZEN_LIQUID } ) );
         bits.set( tname::segments::TEMPERATURE );
     } else {
-        bits.set( tname::segments::TEMPERATURE, is_same_temperature( rhs ) );
-        bits.set( tname::segments::TAGS, item_tags == rhs.item_tags );
+        bits.set( tname::segments::TEMPERATURE, ccb::domains::items::is_same_temperature( *this,  rhs ) );
+        bits.set( tname::segments::TAGS, tags_state_.item_tags == rhs.tags_state().item_tags );
     }
 
     bits.set( tname::segments::CUSTOM_ITEM_PREFIX, bits[tname::segments::TAGS] );
@@ -492,11 +498,11 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
 
     bits.set( tname::segments::FAULTS, faults == rhs.faults );
     bits.set( tname::segments::FAULTS_SUFFIX, faults == rhs.faults );
-    bits.set( tname::segments::TECHNIQUES, techniques == rhs.techniques );
-    bits.set( tname::segments::OVERHEAT, overheat_symbol() == rhs.overheat_symbol() );
+    bits.set( tname::segments::TECHNIQUES, tags_state_.techniques == rhs.tags_state().techniques );
+    bits.set( tname::segments::OVERHEAT, ccb::domains::items::overheat_symbol( *this ) == ccb::domains::items::overheat_symbol( rhs ) );
     bits.set( tname::segments::DIRT,
               both_empty_vars || get_var( "dirt", 0 ) == rhs.get_var( "dirt", 0 ) );
-    bits.set( tname::segments::SEALED, all_pockets_sealed() == rhs.all_pockets_sealed() );
+    bits.set( tname::segments::SEALED, ccb::domains::items::all_pockets_sealed( *this ) == ccb::domains::items::all_pockets_sealed( rhs ) );
     bits.set( tname::segments::CBM_STATUS, _stacks_cbm_status( *this, rhs ) );
     bits.set( tname::segments::BROKEN, is_broken() == rhs.is_broken() );
     bits.set( tname::segments::UPS, _stacks_ups( *this, rhs ) );
@@ -507,14 +513,14 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     bits.set( tname::segments::TRAITS, template_traits == rhs.template_traits );
     bits.set( tname::segments::VARS,
               both_empty_vars ||
-              map_equal_ignoring_keys( item_vars, rhs.item_vars, ignore_keys ) );
+              map_equal_ignoring_keys( tags_state_.item_vars, rhs.tags_state().item_vars, ignore_keys ) );
     bits.set( tname::segments::ETHEREAL, _stacks_ethereal( *this, rhs ) );
     bits.set( tname::segments::LOCATION_HINT, _stacks_location_hint( *this, rhs ) );
     bits.set( tname::segments::LOCATION_PRECISE_CLOSEST_CITY,
               _stacks_location_precise_closest_city( *this, rhs ) );
 
-    bool const this_goes_bad = goes_bad();
-    bool const that_goes_bad = rhs.goes_bad();
+    bool const this_goes_bad = ccb::domains::items::goes_bad( *this );
+    bool const that_goes_bad = ccb::domains::items::goes_bad( rhs );
     if( this_goes_bad && that_goes_bad ) {
         if( same_type ) {
             bits.set( tname::segments::FOOD_STATUS,
@@ -531,30 +537,30 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
 
     bits.set( tname::segments::FOOD_TRAITS, _stacks_food_traits( *this, rhs ) );
     bits.set( tname::segments::CORPSE,
-              ( corpse == nullptr && rhs.corpse == nullptr ) ||
-              ( corpse != nullptr && rhs.corpse != nullptr && corpse->id == rhs.corpse->id &&
-                corpse_name == rhs.corpse_name ) );
+              ( runtime_state_.corpse_ptr() == nullptr && rhs.runtime_state().corpse_ptr() == nullptr ) ||
+              ( runtime_state_.corpse_ptr() != nullptr && rhs.runtime_state().corpse_ptr() != nullptr && runtime_state_.corpse_ptr()->id == rhs.runtime_state().corpse_ptr()->id &&
+                runtime_state_.corpse_name_ref() == rhs.runtime_state().corpse_name_ref() ) );
     bits.set( tname::segments::FOOD_PERISHABLE, _stacks_food_perishable( *this, rhs, check_cat ) );
     bits.set( tname::segments::CLOTHING_SIZE, _stacks_clothing_size( *this, rhs ) );
     bits.set( tname::segments::BROKEN, is_broken() == rhs.is_broken() );
     // In-progress crafts are always distinct items. Easier to handle for the player,
     // and there shouldn't be that many items of this type around anyway.
-    bits.set( tname::segments::CRAFT, !craft_data_ && !rhs.craft_data_ );
+    bits.set( tname::segments::CRAFT, !runtime_state_.craft_data_ && !rhs.runtime_state().craft_data_ );
     bits.set( tname::segments::COMPONENTS, same_type &&
               _stacks_components( *this, rhs, check_components ) );
     bits.set( tname::segments::LINK,
-              link_length() == rhs.link_length() && max_link_length() == rhs.max_link_length() );
+              ccb::domains::items::link_length( *this ) == ccb::domains::items::link_length( rhs ) && ccb::domains::items::max_link_length( *this ) == ccb::domains::items::max_link_length( rhs ) );
     bits.set( tname::segments::MODS, _stacks_mods( *this, rhs ) );
     //checking browsed status is not necessary, equal vars are checked earlier
-    const bool lhs_estorage = is_estorage();
-    const bool rhs_estorage = rhs.is_estorage();
+    const bool lhs_estorage = ccb::domains::items::is_estorage( *this );
+    const bool rhs_estorage = ccb::domains::items::is_estorage( rhs );
     // Non-estorage pairs short-circuit true (printer skips segment); mixed pairs
     // stay false so aggregated headers drop free-mem when grouped with non-estorage.
     bits.set( tname::segments::EMEMORY,
               lhs_estorage == rhs_estorage &&
               ( !lhs_estorage ||
-                ( occupied_ememory() == rhs.occupied_ememory() &&
-                  total_ememory() == rhs.total_ememory() ) ) );
+                ( ccb::domains::items::occupied_ememory( *this ) == ccb::domains::items::occupied_ememory( rhs ) &&
+                  ccb::domains::items::total_ememory( *this ) == ccb::domains::items::total_ememory( rhs ) ) ) );
     bits.set( tname::segments::last_segment );
 
     // only check contents if everything else matches
@@ -567,23 +573,23 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
     return { bits };
 }
 
-bool item::merge_charges( const item &rhs )
+bool ccb::domains::items::merge_charges( item &item_self,  const item &rhs )
 {
     // Display grouping may round damage and ignore crafting components, but
     // destructive merging must not replace either item's physical state.
-    if( !count_by_charges() || damage_ != rhs.damage_ || !stacks_with( rhs, true ) ) {
+    if( !item_self.count_by_charges() || item_self.runtime_state().damage_ != rhs.runtime_state().damage_ || !item_self.stacks_with( rhs, true ) ) {
         return false;
     }
     // Prevent overflow when either item has "near infinite" charges.
-    if( charges >= INFINITE_CHARGES / 2 || rhs.charges >= INFINITE_CHARGES / 2 ) {
-        charges = INFINITE_CHARGES;
+    if( item_self.charges >= item::INFINITE_CHARGES / 2 || rhs.charges >= item::INFINITE_CHARGES / 2 ) {
+        item_self.charges = item::INFINITE_CHARGES;
         return true;
     }
     // We'll just hope that the item counter represents the same thing for both items
-    if( item_counter > 0 || rhs.item_counter > 0 ) {
-        item_counter = ( static_cast<double>( item_counter ) * charges + static_cast<double>
-                         ( rhs.item_counter ) * rhs.charges ) / ( charges + rhs.charges );
+    if( item_self.item_counter > 0 || rhs.item_counter > 0 ) {
+        item_self.item_counter = ( static_cast<double>( item_self.item_counter ) * item_self.charges + static_cast<double>
+                         ( rhs.item_counter ) * rhs.charges ) / ( item_self.charges + rhs.charges );
     }
-    charges += rhs.charges;
+    item_self.charges += rhs.charges;
     return true;
 }

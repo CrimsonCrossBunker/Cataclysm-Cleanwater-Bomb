@@ -28,6 +28,9 @@
 #include "translations.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const activity_id ACT_WEAR( "ACT_WEAR" );
@@ -92,7 +95,7 @@ void outfit_swap_actor::finish( player_activity &act, Character &who )
         item outfit_component( *worn_item );
         std::size_t old_it_list_size = it_list.size();
         if( who.takeoff( worn_item, &it_list ) && it_list.size() > old_it_list_size ) {
-            ground->force_insert_item( outfit_component, pocket_type::CONTAINER );
+            ccb::domains::items::force_insert_item( *(ground),  outfit_component, pocket_type::CONTAINER );
         }
     }
 
@@ -480,7 +483,7 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
 
-    if( !gun.is_gunmod_compatible( mod ).success() ) {
+    if( !ccb::domains::items::is_gunmod_compatible( gun,  mod ).success() ) {
         debugmsg( "Invalid arguments in ACT_GUNMOD_ADD" );
         return;
     }
@@ -496,10 +499,10 @@ void gunmod_add_activity_actor::finish( player_activity &act, Character &who )
         gun.on_contents_changed();
 
     } else if( rng( 0, 100 ) <= risk ) {
-        if( gun.inc_damage() ) {
+        if( ccb::domains::items::inc_damage( gun ) ) {
             // Remove irremovable mods prior to destroying the gun
-            for( item *mod : gun.gunmods() ) {
-                if( mod->is_irremovable() ) {
+            for( item *mod : ccb::domains::items::gunmods( gun ) ) {
+                if( ccb::domains::items::is_irremovable( *(mod) ) ) {
                     who.remove_item( *mod );
                 }
             }

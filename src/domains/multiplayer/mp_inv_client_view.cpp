@@ -65,6 +65,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -369,10 +370,10 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             std::optional<std::vector<attention_plan>> plans;
             if( view.craft_decision == "resume" ) {
                 const item &craft = *view.preview;
-                plans = craft.get_step_plans();
-                if( craft.get_making().has_remaining_attention_steps( craft.get_current_step() ) ) {
-                    plans = show_craft_planning_modal( craft.get_making(), who, craft.get_making_batch_size(),
-                                                       craft.get_current_step(), craft.get_step_plans(), &craft );
+                plans = ccb::domains::items::get_step_plans( craft );
+                if( ccb::domains::items::get_making( craft ).has_remaining_attention_steps( ccb::domains::items::get_current_step( craft ) ) ) {
+                    plans = show_craft_planning_modal( ccb::domains::items::get_making( craft ), who, ccb::domains::items::get_making_batch_size( craft ),
+                                                       ccb::domains::items::get_current_step( craft ), ccb::domains::items::get_step_plans( craft ), &craft );
                     if( !plans ) {
                         view.cancel_requested = true;
                         send_inventory_activity( "cancel" );
@@ -433,7 +434,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
                     }
                 }
             } else {
-                for( const item &result : view.preview->get_craft_results().pending ) {
+                for( const item &result : ccb::domains::items::get_craft_results( *(view.preview) ).pending ) {
                     if( !canceled ) {
                         select( result, view.preview.get() );
                     }

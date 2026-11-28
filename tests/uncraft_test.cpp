@@ -19,6 +19,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_boltcutters( "boltcutters" );
 static const itype_id itype_cable( "cable" );
@@ -110,7 +111,7 @@ TEST_CASE( "completed_disassembly_delivers_materials_and_consumes_the_workpiece"
     item_location workpiece = ccb::domains::character::create_in_progress_disassembly( they,  original );
     REQUIRE( workpiece );
     workpiece->item_counter = 10000000;
-    const recipe &rec = workpiece->get_making();
+    const recipe &rec = ccb::domains::items::get_making( *(workpiece) );
     REQUIRE( rec.difficulty == 0 );
     ccb::domains::character::complete_disassemble( they,  workpiece, rec );
     CHECK_FALSE( workpiece );

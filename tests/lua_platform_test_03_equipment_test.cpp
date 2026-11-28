@@ -1,5 +1,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "ret_val.h"
@@ -315,11 +317,11 @@ TEST_CASE( "lua_platform_inventory_has_stolen_from_matches_native_condition",
     // With available_to_take=true, the native predicate treats an item with
     // no old-owner faction as a match.
     check_native_match( true );
-    held_item->set_old_owner( owner.get_faction()->id );
+    ccb::domains::items::set_old_owner( *(held_item),  owner.get_faction()->id );
     check_native_match( true );
     REQUIRE( faction_robofac.is_valid() );
     REQUIRE( faction_robofac != owner.get_faction()->id );
-    held_item->set_old_owner( faction_robofac );
+    ccb::domains::items::set_old_owner( *(held_item),  faction_robofac );
     check_native_match( false );
 }
 
@@ -493,7 +495,7 @@ TEST_CASE( "lua_platform_equipment_conflict_destination_rollback",
            "[lua][platform][equipment]" )
 {
     platform_equipment_fixture fixture( 206, 1, 6206 );
-    const int maximum_worn = item( itype_backpack_hiking ).max_worn();
+    const int maximum_worn = ccb::domains::items::max_worn( item( itype_backpack_hiking ) );
     REQUIRE( maximum_worn > 0 );
     item *existing = nullptr;
     for( int index = 0; index < maximum_worn; ++index ) {

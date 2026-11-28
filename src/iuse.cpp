@@ -149,6 +149,8 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "weather_type.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const flag_id json_flag_NO_MANUAL_ACTIVATION( "NO_MANUAL_ACTIVATION" );
 static const ter_str_id ter_t_grave_new( "t_grave_new" );
@@ -158,7 +160,7 @@ std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_
     if( !p->capabilities().requires_prompts ) {
         return std::nullopt;
     }
-    if( it->get_container_pockets().empty() ) {
+    if( ccb::domains::items::get_container_pockets( *(it) ).empty() ) {
         add_msg( m_warning, _( "Your %s does not have any pockets to contain modules." ), it->tname() );
         return std::nullopt;
     }
@@ -175,7 +177,7 @@ std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "Your attempt to perform a test spray with your %s is unsuccessful.  Nothing happens." ),
                               it->tname() );

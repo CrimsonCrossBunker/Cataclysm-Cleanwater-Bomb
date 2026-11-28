@@ -61,6 +61,7 @@
 #include "type_id.h"
 #include "walking.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -365,7 +366,7 @@ for( const item_location & loc : who.all_items_loc() )
             out.member( "request", ++fire_seq );
             out.member( "operation", op );
             out.member( "weapon", gun_uid );
-            out.member( "mode", fx.remote.get_wielded_item()->gun_get_mode_id() );
+            out.member( "mode", ccb::domains::items::gun_get_mode_id( *(fx.remote.get_wielded_item()) ) );
             out.member( "origin", fx.remote.pos_abs() );
             out.member( "target", target_mon->pos_abs() );
             out.member( "grant_seq", fx.peer().turn.grant_seq );

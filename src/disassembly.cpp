@@ -29,6 +29,7 @@
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace
 {
@@ -36,7 +37,7 @@ const itype_id itype_disassembly( "disassembly" );
 
 const recipe &uncraft_recipe( const item &value )
 {
-    return value.typeId() == itype_disassembly ? value.get_making() :
+    return value.typeId() == itype_disassembly ? ccb::domains::items::get_making( value ) :
            recipe_dictionary::get_uncraft( value.typeId() );
 }
 
@@ -124,7 +125,7 @@ disassembly_selection capture_disassembly( Character &who, const item_location &
     selected.source = capture_item_source( who, target );
     selected.type = target->typeId();
     selected.recipe = uncraft_recipe( *target ).ident();
-    selected.quantity = target->typeId() == itype_disassembly ? target->get_making_batch_size() :
+    selected.quantity = target->typeId() == itype_disassembly ? ccb::domains::items::get_making_batch_size( *(target) ) :
                         quantity;
     return selected;
 }
@@ -133,9 +134,9 @@ item_location resolve_disassembly( Character &who, const disassembly_selection &
 {
     item_location target = resolve_item_source( who, get_map(), selected.source );
     if( !accessible_disassembly( who, target ) || target->typeId() != selected.type ||
-        !target->is_disassemblable() || uncraft_recipe( *target ).ident() != selected.recipe ||
+        !ccb::domains::items::is_disassemblable( *(target) ) || uncraft_recipe( *target ).ident() != selected.recipe ||
         selected.quantity <= 0 ||
-        ( target->typeId() == itype_disassembly ? selected.quantity != target->get_making_batch_size() :
+        ( target->typeId() == itype_disassembly ? selected.quantity != ccb::domains::items::get_making_batch_size( *(target) ) :
           selected.quantity > ( target->count_by_charges() ? target->charges : 1 ) ) ||
         ( target->is_favorite && !selected.allow_favorite ) ||
         ( who.is_worn( *target ) && !selected.allow_worn ) ||
@@ -186,7 +187,7 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
     if( player && interactive && get_option<bool>( "QUERY_DISASSEMBLE" ) &&
         target->typeId() != itype_disassembly ) {
         std::string list;
-        for( const item_comp &component : target->get_uncraft_components() ) {
+        for( const item_comp &component : ccb::domains::items::get_uncraft_components( *(target) ) ) {
             list += "- " + component.to_string() + "\n";
         }
         if( !rec.learn_by_disassembly.empty() && !who.knows_recipe( &rec ) &&

@@ -18,6 +18,7 @@
 #include "translation.h"
 #include "type_id.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_acorns_cooked( "acorns_cooked" );
 static const itype_id itype_dry_rice( "dry_rice" );
@@ -154,8 +155,8 @@ TEST_CASE( "compost_fermentation_preserves_biomass_age", "[iexamine][compost]" )
     here.furn_set( pos, furn_id( "f_compost_full" ) );
     item biomass( itype_fermentable_liquid_mixture, calendar::turn );
     biomass.charges = 10;
-    biomass.set_age( 10_days );
-    REQUIRE( biomass.age() == 10_days );
+    ccb::domains::items::set_age( biomass,  10_days );
+    REQUIRE( ccb::domains::items::age( biomass ) == 10_days );
     here.add_item( pos, biomass );
     REQUIRE( here.i_at( pos ).size() == 1 );
     const std::string debug_message = capture_debugmsg_during( [&] {
@@ -163,7 +164,7 @@ TEST_CASE( "compost_fermentation_preserves_biomass_age", "[iexamine][compost]" )
     } );
     CHECK( debug_message.empty() );
     REQUIRE( here.i_at( pos ).size() == 1 );
-    CHECK( here.i_at( pos ).only_item().age() == 10_days );
+    CHECK( ccb::domains::items::age( here.i_at( pos ).only_item() ) == 10_days );
     CHECK( here.i_at( pos ).only_item().charges == 10 );
     CHECK( here.furn( pos ) == furn_id( "f_compost_full" ) );
 }

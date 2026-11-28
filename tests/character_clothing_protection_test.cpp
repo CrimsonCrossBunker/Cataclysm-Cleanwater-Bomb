@@ -28,6 +28,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const damage_type_id damage_heat( "heat" );
 static const itype_id itype_test_extra_bodypart_clothing( "test_extra_bodypart_clothing" );
@@ -151,7 +152,7 @@ TEST_CASE( "burnt_out_smoking_items_do_not_provide_wind_resistance", "[character
         REQUIRE( worn.has_value() );
         // Smoking converts the worn item in place when it burns out.
         ( **worn ).convert( itype_id( smoking_item.second ) );
-        REQUIRE( ( **worn ).get_covered_body_parts().none() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( ( **worn ) ).none() );
         std::map<bodypart_id, int> actual;
         const std::string debug_message = capture_debugmsg_during( [&] {
             actual = dummy.inventory_state().worn.wind_resistance( dummy );

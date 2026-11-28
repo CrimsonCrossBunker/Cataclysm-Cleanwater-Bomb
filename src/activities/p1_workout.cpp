@@ -43,6 +43,7 @@
 #include "veh_utils.h"
 #include "vpart_range.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const activity_id ACT_WORKOUT_ACTIVE( "ACT_WORKOUT_ACTIVE" );
 static const activity_id ACT_WORKOUT_HARD( "ACT_WORKOUT_HARD" );
@@ -308,7 +309,7 @@ bool craft_activity_actor::suppresses_practice_sync() const
 {
     return server_owned && !view_only && input_needed != "repeat" &&
            !( craft_item &&
-              craft_item->get_craft_results().stage >= craft_completion_stage::byproducts );
+              ccb::domains::items::get_craft_results( *(craft_item) ).stage >= craft_completion_stage::byproducts );
 }
 
 std::optional<int> craft_activity_actor::explicit_progress_counter( const map &/*here*/ ) const

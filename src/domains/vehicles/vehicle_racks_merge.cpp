@@ -113,6 +113,7 @@
 
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -436,10 +437,10 @@ bool vehicle::merge_vehicle_parts( map *here, vehicle *veh )
             // Disconnect cables that are attached between the merging vehicles.
             // Delete power cords, drop extension cords on the ground.
             item drop = source->part_to_item( *here, part );
-            if( drop.link().t_veh.get() == this ) {
+            if( ccb::domains::items::link( drop ).t_veh.get() == this ) {
                 if( !source->magic && part.info().id != vpart_power_cord ) {
                     const tripoint_bub_ms drop_pos = source->bub_part_pos( *here, part );
-                    drop.reset_link( false, nullptr, -1, true, drop_pos );
+                    ccb::domains::items::reset_link( drop,  false, nullptr, -1, true, drop_pos );
                     here->add_item_or_charges( drop_pos, drop );
                 }
                 source->remove_remote_part( *here, part );
@@ -517,7 +518,7 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
             // Redirect existing connections to the same port on the merged grid.
             for( const item_reference &item_ref : network_connections ) {
                 if( item_ref.item_ref ) {
-                    item::link_data &link = item_ref.item_ref->link();
+                    item::link_data &link = ccb::domains::items::link( *(item_ref.item_ref) );
                     link.t_mount += old_grid_reference - pos_bub( *here );
                     link.t_veh = get_safe_reference();
                     link.t_abs_pos = pos_abs();

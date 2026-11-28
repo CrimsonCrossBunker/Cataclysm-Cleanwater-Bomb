@@ -51,6 +51,10 @@
 #include "vpart_range.h"
 #include "weather_type.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_efile_junk( "efile_junk" );
 static const itype_id itype_efile_photos( "efile_photos" );
@@ -114,12 +118,12 @@ void efile_activity_actor::start( player_activity &act, Character &who )
         }
     }
     for( item_location &i : target_edevices ) {
-        if( !i->has_pocket_type( pocket_type::E_FILE_STORAGE ) ) {
+        if( !ccb::domains::items::has_pocket_type( *(i),  pocket_type::E_FILE_STORAGE ) ) {
             debugmsg( "invalid item %s provided to efile activity; must have \"E_FILE_STORAGE\" pocket",
                       i->tname() );
         }
         add_msg_debug( debugmode::DF_ACT_EBOOK, "initialized with edevice %s with %d efiles",
-                       i->display_name(), i->efiles().size() );
+                       i->display_name(), ccb::domains::items::efiles( *(i) ).size() );
     }
     //only skip if loaded through deserialization
     if( !started_processing ) {
@@ -148,13 +152,13 @@ void efile_activity_actor::do_turn( player_activity &act, Character &who )
 
     auto edevice_reduce_charge = [&]( item_location & edevice ) {
         if( calendar::once_every( charge_time( action_type ) ) ) {
-            if( !edevice->ammo_sufficient( &who ) ) {
+            if( !ccb::domains::items::ammo_sufficient( *(edevice),  &who ) ) {
                 add_msg_if_player_sees(
                     who, m_warning, string_format( _( "The %s ran out of batteries!" ),
                                                    edevice->display_name() ) );
                 return false;
             }
-            edevice->consume_tool_uses( 1, here, edevice.pos_bub( here ), &who );
+            ccb::domains::items::consume_tool_uses( *(edevice),  1, here, edevice.pos_bub( here ), &who );
             add_msg_debug( debugmode::DF_ACT_EBOOK, "%s power check", edevice->display_name() );
         }
         return true;
@@ -250,7 +254,7 @@ void efile_activity_actor::start_processing_next_efile( player_activity &/*act*/
 void efile_activity_actor::completed_processing_current_edevice()
 {
     if( action_type == EF_BROWSE ) {
-        get_currently_processed_edevice()->set_browsed( true );
+        ccb::domains::items::set_browsed( *(get_currently_processed_edevice()),  true );
     }
     processed_edevices++;
     add_msg_debug( debugmode::DF_ACT_EBOOK, string_format( "completed processing edevice %s",
@@ -286,13 +290,13 @@ void efile_activity_actor::completed_processing_current_efile( player_activity &
             }
             //instead of moving the recipe e-file, instead try to combine it with an existing one
             if( added_efile.typeId()->memory_card_data ) {
-                item *edevice_recipe_catalog = edevice->get_recipe_catalog();
+                item *edevice_recipe_catalog = ccb::domains::items::get_recipe_catalog( *(edevice) );
                 if( edevice_recipe_catalog != nullptr ) {
-                    std::set<recipe_id> merged_catalogs = edevice_recipe_catalog->get_saved_recipes();
-                    for( const auto &recipe : added_efile.get_saved_recipes() ) {
+                    std::set<recipe_id> merged_catalogs = ccb::domains::items::get_saved_recipes( *(edevice_recipe_catalog) );
+                    for( const auto &recipe : ccb::domains::items::get_saved_recipes( added_efile ) ) {
                         merged_catalogs.emplace( recipe );
                     }
-                    edevice_recipe_catalog->set_saved_recipes( merged_catalogs );
+                    ccb::domains::items::set_saved_recipes( *(edevice_recipe_catalog),  merged_catalogs );
                     return;
                 }
             } else if( added_efile.typeId() == itype_efile_photos ) {
@@ -302,9 +306,9 @@ void efile_activity_actor::completed_processing_current_efile( player_activity &
                 item *edevice_photos = edevice->get_contents().get_item_with( filter );
                 if( edevice_photos != nullptr ) {
                     std::vector<item::extended_photo_def> extended_photos;
-                    edevice_photos->read_extended_photos( extended_photos, "CAMERA_EXTENDED_PHOTOS", false );
-                    added_efile.read_extended_photos( extended_photos, "CAMERA_EXTENDED_PHOTOS", true );
-                    edevice_photos->write_extended_photos( extended_photos, "CAMERA_EXTENDED_PHOTOS" );
+                    ccb::domains::items::read_extended_photos( *(edevice_photos),  extended_photos, "CAMERA_EXTENDED_PHOTOS", false );
+                    ccb::domains::items::read_extended_photos( added_efile,  extended_photos, "CAMERA_EXTENDED_PHOTOS", true );
+                    ccb::domains::items::write_extended_photos( *(edevice_photos),  extended_photos, "CAMERA_EXTENDED_PHOTOS" );
                     return;
                 }
 
@@ -322,12 +326,12 @@ void efile_activity_actor::completed_processing_current_efile( player_activity &
                 remove_efile( current_edevice, *current_efile );
                 break;
             }
-            if( current_efile->get_recipe_catalog() != nullptr ) {
-                if( current_efile->get_saved_recipes().empty() ) {
-                    current_efile->generate_recipes();
+            if( ccb::domains::items::get_recipe_catalog( *(current_efile) ) != nullptr ) {
+                if( ccb::domains::items::get_saved_recipes( *(current_efile) ).empty() ) {
+                    ccb::domains::items::generate_recipes( *(current_efile) );
                 }
             }
-            current_efile->set_browsed( true );
+            ccb::domains::items::set_browsed( *(current_efile),  true );
             break;
         case EF_MOVE_ONTO_THIS:
             add_efile( used_edevice, *current_efile, false );
@@ -412,15 +416,15 @@ item_location efile_activity_actor::find_external_transfer_estorage( Character &
     if( edevices_compatible( ed1, ed2 ) == ECOMPAT_FAST ) {
         return fastest_edevice;
     }
-    units::ememory largest_efile_size = efile->ememory_size();
+    units::ememory largest_efile_size = ccb::domains::items::ememory_size( *(efile) );
     //search for fastest, large-enough, browsed, non-tool, estorage device in radius or on person
     units::ememory fastest_rate = 0_KB;
     const std::function<bool( const item *it, const item * )> func = [&]( const item * it,
     const item * ) {
-        return it->is_browsed() &&
+        return ccb::domains::items::is_browsed( *(it) ) &&
                !edevice_has_use( it ) && //is not a usable e-device (e.g. a USB drive)
-               it->is_estorage() &&
-               it->remaining_ememory() >= largest_efile_size &&
+               ccb::domains::items::is_estorage( *(it) ) &&
+               ccb::domains::items::remaining_ememory( *(it) ) >= largest_efile_size &&
                it->is_tool();
     };
     std::vector<item_location> nearby_etds = ccb::domains::character::nearby( p,  func, pickup_range );
@@ -477,20 +481,20 @@ void efile_activity_actor::combo_next_activity( Character &who )
 
     if( combo_type == COMBO_MOVE_ONTO_BROWSE ) {
         for( item_location &edevice : target_edevices_copy ) {
-            for( item *efile : edevice->efiles() ) {
+            for( item *efile : ccb::domains::items::efiles( *(edevice) ) ) {
                 all_updated_files.emplace_back( edevice, efile );
             }
         }
 
         units::ememory total_ememory;
         for( item_location &edevice : target_edevices_copy ) {
-            if( edevice->is_browsed() ) {
-                for( item *efile : edevice->efiles() ) {
-                    total_ememory += efile->ememory_size();
+            if( ccb::domains::items::is_browsed( *(edevice) ) ) {
+                for( item *efile : ccb::domains::items::efiles( *(edevice) ) ) {
+                    total_ememory += ccb::domains::items::ememory_size( *(efile) );
                 }
             }
         }
-        if( total_ememory <= used_edevice->remaining_ememory() ) {
+        if( total_ememory <= ccb::domains::items::remaining_ememory( *(used_edevice) ) ) {
             new_action = EF_MOVE_ONTO_THIS;
         } else {
             add_msg_if_player_sees( who, m_warning,
@@ -596,12 +600,12 @@ time_duration efile_activity_actor::efile_processing_time( const item_location &
     if( action_type == EF_BROWSE ) {
         processing_time = time_per_browsed_efile;
     } else if( action_type == EF_WIPE ) {
-        processing_time = 1_seconds + ( efile->ememory_size() / local_etransfer_rate ) * 1_seconds;
+        processing_time = 1_seconds + ( ccb::domains::items::ememory_size( *(efile) ) / local_etransfer_rate ) * 1_seconds;
     } else if( efile_skip_copy( transfer, *efile ) ) {
         return 1_seconds;
     } else {
         //otherwise, this is a basic file transfer
-        processing_time = 1_seconds + ( efile->ememory_size() / current_etransfer_rate(
+        processing_time = 1_seconds + ( ccb::domains::items::ememory_size( *(efile) ) / current_etransfer_rate(
                                             who, transfer, efile ) ) * 1_seconds;
     }
     if( computer_low_skill ) {
@@ -675,14 +679,14 @@ bool efile_activity_actor::efile_action_is_from( efile_action action_type )
 bool efile_activity_actor::efile_skip_copy( const efile_transfer &transfer, const item &efile )
 {
     auto check_for_file = [&efile]( const item_location & edevice ) {
-        for( const item *i : edevice->efiles() ) {
+        for( const item *i : ccb::domains::items::efiles( *(edevice) ) ) {
             if( i->typeId() == efile.typeId() ) {
                 return true;
             }
         }
         return false;
     };
-    if( efile.is_ecopiable() && !efile.has_flag( flag_E_FILE_COLLECTION ) ) {
+    if( ccb::domains::items::is_ecopiable( efile ) && !efile.has_flag( flag_E_FILE_COLLECTION ) ) {
         return check_for_file( transfer.used_edevice ) && check_for_file( transfer.target_edevice );
     }
     return false;

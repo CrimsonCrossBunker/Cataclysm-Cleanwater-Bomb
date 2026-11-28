@@ -26,6 +26,8 @@
 #include "translations.h"
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace keg
 {
@@ -93,7 +95,7 @@ bool pour( map &here, const tripoint_bub_ms &tile, item &liquid )
     item *batch = nullptr;
     for( item &entry : here.i_at( tile ) ) {
         if( entry.made_of_from_type( phase_id::LIQUID ) && entry.charges > 0 ) {
-            if( batch || &entry == &liquid || !is_pourable( entry ) || !entry.can_combine( liquid ) ) {
+            if( batch || &entry == &liquid || !is_pourable( entry ) || !ccb::domains::items::can_combine( entry,  liquid ) ) {
                 return false;
             }
             batch = &entry;
@@ -111,7 +113,7 @@ bool pour( map &here, const tripoint_bub_ms &tile, item &liquid )
     }
     item portion( liquid );
     portion.charges = amount;
-    if( batch ? !batch->combine( portion ) :
+    if( batch ? !ccb::domains::items::combine( *(batch),  portion ) :
         here.add_item_unprocessed( tile, std::move( portion ), true ).is_null() ) {
         return false;
     }
@@ -123,7 +125,7 @@ bool available_supply( Character &who, const item_location &supply )
 {
     return supply && supply.held_by( who ) && is_pourable( *supply ) &&
            supply->is_owned_by( who, true ) && can_remove_from_item_pockets( who, supply ) &&
-           ( !supply.has_parent() || supply.parent_item()->can_unload() ) &&
+           ( !supply.has_parent() || ccb::domains::items::can_unload( *(supply.parent_item()) ) ) &&
            !activity_helpers::activity_item_reserved_for_other( *supply, who );
 }
 

@@ -16,6 +16,7 @@
 #include "json.h"
 #include "map.h"
 #include "visitable.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace craft_reservation
 {
@@ -106,7 +107,7 @@ bool contains_live_craft( const item &it )
     bool found = false;
     it.visit_items( [&found]( const item * node, const item * ) {
         if( node->is_craft() &&
-            node->get_passive_started_at() != calendar::before_time_starts ) {
+            ccb::domains::items::get_passive_started_at( *(node) ) != calendar::before_time_starts ) {
             found = true;
             return VisitResponse::ABORT;
         }
@@ -123,7 +124,7 @@ bool contains_reserved_or_live_craft( const item &it )
     it.visit_items( [&idx, any_claims, &found]( const item * node, const item * ) {
         if( ( any_claims && idx.is_reserved_uid( node->uid().get_value() ) ) ||
             ( node->is_craft() &&
-              node->get_passive_started_at() != calendar::before_time_starts ) ) {
+              ccb::domains::items::get_passive_started_at( *(node) ) != calendar::before_time_starts ) ) {
             found = true;
             return VisitResponse::ABORT;
         }
@@ -137,7 +138,7 @@ scoped_own_claims::scoped_own_claims( const item &craft )
     std::set<int64_t> items;
     std::set<int64_t> parts;
     std::set<tripoint_abs_ms> tiles;
-    for( const binding &b : craft.get_reservations() ) {
+    for( const binding &b : ccb::domains::items::get_reservations( craft ) ) {
         switch( b.kind ) {
             case provider_kind::item:
                 items.insert( b.provider_uid );
@@ -461,20 +462,20 @@ void craft_reservation_index::rebuild_for_craft( const item_location &loc )
         return;
     }
     const item &craft = *loc;
-    const int64_t token = craft.peek_reservation_owner_token();
+    const int64_t token = ccb::domains::items::peek_reservation_owner_token( craft );
     if( token == 0 ) {
         return;
     }
 
     record rec;
     rec.craft_uid = token;
-    rec.crafter = craft.get_crafter_id();
-    rec.craft_tile = craft.get_reserved_tile();
+    rec.crafter = ccb::domains::items::get_crafter_id( craft );
+    rec.craft_tile = ccb::domains::items::get_reserved_tile( craft );
     // Copied, never minted: a craft whose lease lapsed before the save comes back
     // expired rather than reclaiming its provider.
-    rec.expires_at = craft.get_reservation_expiry();
+    rec.expires_at = ccb::domains::items::get_reservation_expiry( craft );
 
-    for( const craft_reservation::binding &b : craft.get_reservations() ) {
+    for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         switch( b.kind ) {
             case craft_reservation::provider_kind::item:
                 rec.provider_item_uids.push_back( b.provider_uid );

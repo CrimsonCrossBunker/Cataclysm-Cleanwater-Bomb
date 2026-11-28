@@ -111,6 +111,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/items/item_crafting_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -520,7 +521,7 @@ int vehicle::damage_direct( map &here, vehicle_part &vp, int dmg, const damage_t
             explode_fuel( here, vp, type );
         } else if( vpi.has_flag( "FRAGILE_COMPONENTS" ) && one_in( 5 ) ) {
             // Then any damage has a chance to cause faults, even if it would be nulled out.
-            vp.base.set_random_fault_of_type( "mechanical_damage" );
+            ccb::domains::items::set_random_fault_of_type( vp.base,  "mechanical_damage" );
         }
 
         return dmg;

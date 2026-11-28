@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -355,7 +356,7 @@ sol::table transfer_item(
         } );
     }
     if( quantity < available && resolved.value->is_container() &&
-        !resolved.value->container_type_pockets_empty() ) {
+        !ccb::domains::items::container_type_pockets_empty( *(resolved.value) ) ) {
         return make_game_error_result( state, {
             "unsupported_transfer",
             "Partial transfer of a container stack with contents is unsupported"

@@ -5,6 +5,7 @@
 #include "item.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_gasoline( "gasoline" );
@@ -21,15 +22,15 @@ TEST_CASE( "Fuel_energy", "[energy]" )
         battery.charges = 1;
         gasoline.charges = 1;
 
-        CHECK( units::to_millijoule( gasoline.fuel_energy() ) == gasoline_per_charge );
-        CHECK( units::to_millijoule( battery.fuel_energy() ) == battery_per_charge );
+        CHECK( units::to_millijoule( ccb::domains::items::fuel_energy( gasoline ) ) == gasoline_per_charge );
+        CHECK( units::to_millijoule( ccb::domains::items::fuel_energy( battery ) ) == battery_per_charge );
     }
 
     SECTION( "Energy of 200 units" ) {
         battery.charges = 200;
         gasoline.charges = 200;
 
-        CHECK( units::to_millijoule( gasoline.fuel_energy() ) == gasoline_per_charge );
-        CHECK( units::to_millijoule( battery.fuel_energy() ) == battery_per_charge );
+        CHECK( units::to_millijoule( ccb::domains::items::fuel_energy( gasoline ) ) == gasoline_per_charge );
+        CHECK( units::to_millijoule( ccb::domains::items::fuel_energy( battery ) ) == battery_per_charge );
     }
 }

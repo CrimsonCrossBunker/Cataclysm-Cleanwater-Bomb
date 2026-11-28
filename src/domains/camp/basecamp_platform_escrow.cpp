@@ -16,6 +16,7 @@
 #include "requirements.h"
 #include "temp_crafting_inventory.h"
 #include "cata_utility.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::camp_split;
 
@@ -48,7 +49,7 @@ bool consume_detached_recipe_items(
             continue;
         }
         const bool root_matches = entry->value.typeId() == type && filter( entry->value );
-        if( root_matches && !entry->value.is_container_empty() ) {
+        if( root_matches && !ccb::domains::items::is_container_empty( entry->value ) ) {
             error = "recipe_work cannot consume a non-empty escrow container";
             return false;
         }

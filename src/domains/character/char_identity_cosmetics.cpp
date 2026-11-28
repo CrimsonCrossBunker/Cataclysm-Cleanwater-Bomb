@@ -144,6 +144,8 @@
 #include "worldfactory.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 
 static const bionic_id bio_synlungs( "bio_synlungs" );
@@ -260,7 +262,7 @@ void ccb::domains::character::starting_inv_damage_worn( Character &char_self,  i
             int damage_count = rng( 1, 3 );
             bool destroy = false;
             do {
-                destroy = to_damage->inc_damage();
+                destroy = ccb::domains::items::inc_damage( *(to_damage) );
                 if( destroy ) {
                     //if the clothing was destroyed in a simulated "dangerous situation", all contained items are lost
                     char_self.i_rem( to_damage );
@@ -571,7 +573,7 @@ int Character::intimidation() const
         ret += 10;
     }
     for( const damage_type &dt : damage_type::get_all() ) {
-        if( dt.melee_only && inventory_.weapon.damage_melee( dt.id ) >= 12 ) {
+        if( dt.melee_only && ccb::domains::items::damage_melee( inventory_.weapon,  dt.id ) >= 12 ) {
             ret += 5;
             break;
         }

@@ -53,6 +53,8 @@
 #include "spell_casting_choice.h"
 #include "legacy_frontends/menus/veh_interact.h"
 #include "cata_scope_helpers.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -292,7 +294,7 @@ bool start_reload( Character &who, map &here, const JsonObject &request )
         return false;
     }
     item_location base = selected;
-    if( base->type->can_use( "holster" ) && base->num_item_stacks() == 1 ) {
+    if( base->type->can_use( "holster" ) && ccb::domains::items::num_item_stacks( *(base) ) == 1 ) {
         base = item_location( base, &base->only_item() );
     }
     std::vector<item::reload_option> options;
@@ -327,7 +329,7 @@ bool start_reload( Character &who, map &here, const JsonObject &request )
     if( !actor || !target || !ammo ) {
         return false;
     }
-    if( ammo->is_frozen_liquid() && !execute_crush_frozen_liquid( who, ammo,
+    if( ccb::domains::items::is_frozen_liquid( *(ammo) ) && !execute_crush_frozen_liquid( who, ammo,
             request.get_bool( "allow_hammer", false ) ) ) {
         return false;
     }

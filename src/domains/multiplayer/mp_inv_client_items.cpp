@@ -62,6 +62,8 @@
 
 #include "iuse_actor.h"
 #include "mp_unload.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -76,7 +78,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
                                        const item_activation_choices *selected_choices = nullptr )
 {
     if( !is_client_mode() || !source ||
-        ( kind == "item_use" && source->has_relic_activation() ) ) {
+        ( kind == "item_use" && ccb::domains::items::has_relic_activation( *(source) ) ) ) {
         return false;
     }
     avatar &who = get_avatar();
@@ -152,7 +154,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( starting_fire && selected_choices ) {
         target = choices.fire_target->position;
     } else if( starting_fire ) {
-        const item *tool = source->get_usable_item( method );
+        const item *tool = ccb::domains::items::get_usable_item( *(source),  method );
         const use_function *use = tool ? tool->type->get_use( method ) : nullptr;
         const iuse_actor *fire = use ? use->get_actor_ptr() : nullptr;
         tripoint_bub_ms position = here.get_bub( explicit_target.value_or( target ) );
@@ -164,7 +166,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     }
     const adjacent_tool_action action = adjacent_tool_method( method );
     if( action != adjacent_tool_action::none ) {
-        const item *tool = examine_pry ? source.get_item() : source->get_usable_item( method );
+        const item *tool = examine_pry ? source.get_item() : ccb::domains::items::get_usable_item( *(source),  method );
         if( !tool ) {
             return true;
         }
@@ -243,7 +245,7 @@ std::optional<bool> client_bionic_action( const bionic &bio, bionic_action actio
     if( action == bionic_action::activate &&
         bio.info().has_flag( json_flag_BIONIC_GUN ) ) {
         const item *gun = bionic_firearm_source( who, bio.get_uid() );
-        if( who.mind().activity || !gun || gun->get_gun_bionic_drain() > who.get_power_level() ||
+        if( who.mind().activity || !gun || ccb::domains::items::get_gun_bionic_drain( *(gun) ) > who.get_power_level() ||
             ( choices && !valid_bionic_activation_choices( who, bio, *choices ) ) ) {
             return false;
         }

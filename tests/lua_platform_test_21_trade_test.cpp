@@ -1,4 +1,5 @@
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_pockets_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
 #include <calendar.h>
@@ -237,7 +238,7 @@ TEST_CASE( "lua_platform_allowance_item_rollback_restores_mixed_content_owners",
     platform_trade_quote_fixture fixture( 971, 972, 973001, 973002 );
     REQUIRE( fixture.ready() );
     item bag( itype_backpack, calendar::turn );
-    bag.force_insert_item( item( itype_rock, calendar::turn ), pocket_type::CONTAINER );
+    ccb::domains::items::force_insert_item( bag,  item( itype_rock, calendar::turn ), pocket_type::CONTAINER );
     bag.set_owner( *fixture.buyer );
     const auto contents = bag.get_contents().all_items_top();
     REQUIRE( contents.size() == 1 );
@@ -292,7 +293,7 @@ TEST_CASE( "lua_platform_contained_trade_preserves_exact_source_and_rollback_ord
     for( int i = 0; i < 3; ++i ) {
         item child( itype_bandages, calendar::turn );
         child.set_var( "trade_fixture_position", std::to_string( i ) );
-        bag.force_insert_item( child, pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( bag,  child, pocket_type::CONTAINER );
     }
     bag.set_owner( *fixture.buyer );
     item &container = fixture.buyer->inventory_state().inv->add_item( std::move( bag ), false, false, false );
@@ -378,7 +379,7 @@ TEST_CASE( "lua_platform_contained_trade_preserves_exact_source_and_rollback_ord
         if( mode == 5 ) {
             item other_bag( itype_backpack, calendar::turn );
             item &other = fixture.buyer->inventory_state().inv->add_item( std::move( other_bag ), false, false, false );
-            const auto other_pockets = other.get_container_pockets();
+            const auto other_pockets = ccb::domains::items::get_container_pockets( other );
             REQUIRE_FALSE( other_pockets.empty() );
             // Preserve the Item UID/address and Character owner, changing only its container.
             pockets[pocket_index]->move_contents_to( *other_pockets.front() );

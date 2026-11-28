@@ -137,6 +137,7 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const bionic_id bio_lighter( "bio_lighter" );
 static const efftype_id effect_sleep( "sleep" );
@@ -364,7 +365,7 @@ item &cyborg_on_couch( const tripoint_bub_ms &couch_pos, item &null_cyborg )
             return it;
         }
         if( it.typeId() == itype_corpse ) {
-            if( it.get_mtype()->id == mon_broken_cyborg || it.get_mtype()->id == mon_prototype_cyborg ) {
+            if( ccb::domains::items::get_mtype( it )->id == mon_broken_cyborg || ccb::domains::items::get_mtype( it )->id == mon_prototype_cyborg ) {
                 return it;
             }
         }

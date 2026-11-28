@@ -80,6 +80,9 @@
 #include "uistate.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const trait_id trait_INATTENTIVE( "INATTENTIVE" );
 
@@ -289,7 +292,7 @@ void item_tab_data::add_item_recursive( std::vector<std::string> &item_order, co
         items[name].add_at_pos( it, relative_pos, it->count() );
     }
 
-    for( const item *content : it->all_known_contents() ) {
+    for( const item *content : ccb::domains::items::all_known_contents( *(it) ) ) {
         add_item_recursive( item_order, content, relative_pos );
     }
 }
@@ -775,7 +778,7 @@ surroundings_menu::surroundings_menu( avatar &you, map &m, std::optional<tripoin
     highlight_new = get_option<bool>( "HIGHLIGHT_UNREAD_ITEMS" );
     switch_tab = uistate.vmenu_tab;
     if( you.get_wielded_item() ) {
-        max_gun_range = you.get_wielded_item()->gun_range( &you );
+        max_gun_range = ccb::domains::items::gun_range( *(you.get_wielded_item()),  &you );
     }
 }
 
@@ -836,7 +839,7 @@ static content_newness check_items_newness( const item *itm )
 static void mark_items_read_rec( const item *itm )
 {
     uistate.read_items.insert( itm->typeId() );
-    for( const item *child : itm->all_known_contents() ) {
+    for( const item *child : ccb::domains::items::all_known_contents( *(itm) ) ) {
         mark_items_read_rec( child );
     }
 }
@@ -976,7 +979,7 @@ void surroundings_menu::draw_item_tab()
                         // embedded info for selected item
                         auto cached = item_info_cache.try_emplace( selected_it );
                         if( cached.second ) {
-                            selected_it->info( true, cached.first->second );
+                            ccb::domains::items::info( *(selected_it),  true, cached.first->second );
                         }
                         const std::vector<iteminfo> &selected_info = cached.first->second;
                         std::vector<iteminfo> dummy_info;
@@ -1217,7 +1220,7 @@ void surroundings_menu::draw_examine_info()
             std::vector<iteminfo> selected_info;
             std::vector<iteminfo> dummy_info;
             const item *selected_item = item_data.selected_entry->get_selected_entity();
-            selected_item->info( true, selected_info );
+            ccb::domains::items::info( *(selected_item),  true, selected_info );
             item_info_data dummy( selected_item->tname(), selected_item->type_name(), selected_info,
                                   dummy_info );
             dummy.handle_scrolling = true;

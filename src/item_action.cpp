@@ -40,6 +40,9 @@
 #include "type_id.h"
 #include "visitable.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const std::string errstring( "ERROR" );
 
@@ -53,13 +56,13 @@ item_action_generator::item_action_generator() = default;
 
 item_action_generator::~item_action_generator() = default;
 
-bool item::item_has_uses_recursive( bool contents_only ) const
+bool ccb::domains::items::item_has_uses_recursive( const item &item_self,  bool contents_only )
 {
-    if( !contents_only && !type->use_methods.empty() ) {
+    if( !contents_only && !item_self.type->use_methods.empty() ) {
         return true;
     }
 
-    return contents.item_has_uses_recursive();
+    return item_self.get_contents().item_has_uses_recursive();
 }
 
 bool item_contents::item_has_uses_recursive() const
@@ -77,7 +80,7 @@ bool item_contents::item_has_uses_recursive() const
 bool item_pocket::item_has_uses_recursive() const
 {
     for( const item &it : contents ) {
-        if( it.item_has_uses_recursive() ) {
+        if( ccb::domains::items::item_has_uses_recursive( it ) ) {
             return true;
         }
     }
@@ -123,14 +126,14 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
 
     std::unordered_set< item_action_id > to_remove;
     for( item *i : items ) {
-        if( !i->item_has_uses_recursive() ) {
+        if( !ccb::domains::items::item_has_uses_recursive( *(i) ) ) {
             continue;
         }
 
         for( const item_action_id &use : unmapped_actions ) {
             // Actually used item can be different from the "outside item"
             // For example, sheathed knife
-            item *actual_item = i->get_usable_item( use );
+            item *actual_item = ccb::domains::items::get_usable_item( *(i),  use );
             if( actual_item == nullptr ) {
                 continue;
             }
@@ -141,18 +144,18 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
                 continue;
             }
 
-            if( !actual_item->ammo_sufficient( &you, use ) ) {
+            if( !ccb::domains::items::ammo_sufficient( *(actual_item),  &you, use ) ) {
                 continue;
             }
 
             // Don't try to remove 'irremovable' toolmods
-            if( actual_item->is_toolmod() && use == item_action_TOOLMOD_ATTACH &&
+            if( ccb::domains::items::is_toolmod( *(actual_item) ) && use == item_action_TOOLMOD_ATTACH &&
                 actual_item->has_flag( json_flag_IRREMOVABLE ) ) {
                 continue;
             }
 
             // Prevent drinking frozen liquids that have specific use actions (ex: ALCOHOL)
-            if( actual_item->is_frozen_liquid() ) {
+            if( ccb::domains::items::is_frozen_liquid( *(actual_item) ) ) {
                 continue;
             }
 
@@ -162,8 +165,8 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
             if( found == candidates.end() ) {
                 better = true;
             } else {
-                if( actual_item->expected_cost_per_use( use ) >
-                    found->second->expected_cost_per_use( use ) ) {
+                if( ccb::domains::items::expected_cost_per_use( *(actual_item),  use ) >
+                    ccb::domains::items::expected_cost_per_use( *(found->second),  use ) ) {
                     continue; // Other item consumes less charges
                 }
 
@@ -171,12 +174,12 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
                 // sums across pocket flavors and isn't a meaningful comparator.
                 map &here = get_map();
                 const int actual_remaining =
-                    actual_item->uses_firing_requirements()
-                    ? actual_item->tool_uses_remaining( here, &you )
+                    ccb::domains::items::uses_firing_requirements( *(actual_item) )
+                    ? ccb::domains::items::tool_uses_remaining( *(actual_item),  here, &you )
                     : actual_item->ammo_remaining();
                 const int found_remaining =
-                    found->second->uses_firing_requirements()
-                    ? found->second->tool_uses_remaining( here, &you )
+                    ccb::domains::items::uses_firing_requirements( *(found->second) )
+                    ? ccb::domains::items::tool_uses_remaining( *(found->second),  here, &you )
                     : found->second->ammo_remaining();
                 if( found_remaining > actual_remaining ) {
                     better = true; // Items with less charges preferred
@@ -185,7 +188,7 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
 
             if( better ) {
                 candidates[use] = actual_item;
-                if( !actual_item->needs_charges_to_use() ) {
+                if( !ccb::domains::items::needs_charges_to_use( *(actual_item) ) ) {
                     to_remove.insert( use );
                 }
             }

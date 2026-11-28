@@ -27,6 +27,8 @@
 #include "vehicle.h"
 #include "vehicle_selector.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class item_category;
 
@@ -139,7 +141,7 @@ std::vector<advanced_inv_listitem> outfit::get_AIM_inventory( size_t &item_index
 
             // dont show if the content are liquids
             if( !it_stack.empty() && it_stack.front()->made_of_from_type( phase_id::LIQUID ) &&
-                !it_stack.front()->is_frozen_liquid() ) {
+                !ccb::domains::items::is_frozen_liquid( *(it_stack.front()) ) ) {
                 continue;
             }
 
@@ -169,7 +171,7 @@ std::vector<advanced_inv_listitem> avatar::get_AIM_inventory( const advanced_inv
 
             // dont show if the content are liquids
             if( !it_stack.empty() && it_stack.front()->made_of_from_type( phase_id::LIQUID ) &&
-                !it_stack.front()->is_frozen_liquid() ) {
+                !ccb::domains::items::is_frozen_liquid( *(it_stack.front()) ) ) {
                 continue;
             }
 
@@ -233,7 +235,7 @@ void advanced_inventory_pane::add_items_from_area( advanced_inv_area &square,
         square.volume = 0_ml;
         square.weight = 0_gram;
         if( container ) {
-            if( !container->is_container_empty() ) {
+            if( !ccb::domains::items::is_container_empty( *(container) ) ) {
                 // filtering does not make sense for liquid in container
                 size_t item_index = 0;
                 for( const std::vector<item_location> &it_stack : item_list_to_stack( container,
@@ -454,7 +456,7 @@ units::volume advanced_inventory_pane::free_volume( const advanced_inv_area &squ
         if( !container ) {
             return 0_ml;
         }
-        return container->get_remaining_volume();
+        return ccb::domains::items::get_remaining_volume( *(container) );
     } else if( area == AIM_INVENTORY || area == AIM_WORN ) {
         return ccb::domains::character::free_space( get_player_character() );
     } else if( in_vehicle() ) {
@@ -472,7 +474,7 @@ units::mass advanced_inventory_pane::free_weight_capacity() const
         if( !container ) {
             return 0_gram;
         }
-        return container->get_remaining_weight_capacity();
+        return ccb::domains::items::get_remaining_weight_capacity( *(container) );
     } else if( area == AIM_INVENTORY || area == AIM_WORN ) {
         return get_player_character().free_weight_capacity();
     } else {

@@ -38,6 +38,8 @@
 #include "type_id.h"
 #include "value_ptr.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const skill_id skill_dodge( "dodge" );
 static const skill_id skill_survival( "survival" );
@@ -468,8 +470,8 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
         map_stack items = bay.i_at( p );
         for( map_stack::iterator it = items.begin(); it != items.end(); ) {
             if( !it->made_of( phase_id::LIQUID ) &&
-                ( ( ( it->is_food() || it->is_food_container() ) && !one_in( 8 ) ) ||
-                  ( it->price( true ) > 1000 && !one_in( 4 ) ) || one_in( 5 ) ) ) {
+                ( ( ( it->is_food() || ccb::domains::items::is_food_container( *(it) ) ) && !one_in( 8 ) ) ||
+                  ( ccb::domains::items::price( *(it),  true ) > 1000 && !one_in( 4 ) ) || one_in( 5 ) ) ) {
                 return_items.insert( *it );
                 it = items.erase( it );
             } else {

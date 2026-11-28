@@ -148,6 +148,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 
 static const character_modifier_id character_modifier_swim_mod( "swim_mod" );
@@ -632,7 +633,7 @@ bool ccb::domains::character::can_lift( const Character &char_self,  item &obj )
         str = mons->mech_str_addition() == 0 ? str : mons->mech_str_addition();
     }
     const int npc_str = ccb::domains::character::get_lift_assist( char_self );
-    return str + npc_str >= obj.lift_strength();
+    return str + npc_str >= ccb::domains::items::lift_strength( obj );
 }
 
 bool ccb::domains::character::can_lift( const Character &char_self,  vehicle &veh, map &here )

@@ -54,6 +54,7 @@
 #include "weighted_list.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_meth( "meth" );
 static const efftype_id effect_npc_run_away( "npc_run_away" );
@@ -712,7 +713,7 @@ TEST_CASE( "check_monster_behavior_tree_theoretical_corpse_eater", "[monster][be
         CHECK( monster_goals.tick( &oracle ) == "idle" );
 
         item corpse( itype_corpse );
-        corpse.force_insert_item( item( itype_pencil ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( corpse,  item( itype_pencil ), pocket_type::CONTAINER );
 
         here.add_item( test_monster.pos_bub(), corpse );
         CHECK( monster_goals.tick( &oracle ) == "ABSORB_ITEMS" );
@@ -770,7 +771,7 @@ TEST_CASE( "check_monster_behavior_tree_theoretical_absorb", "[monster][behavior
         CHECK( monster_goals.tick( &oracle ) == "idle" );
 
         item corpse( itype_corpse );
-        corpse.force_insert_item( item( itype_pencil ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( corpse,  item( itype_pencil ), pocket_type::CONTAINER );
 
         here.add_item( test_monster.pos_bub(), corpse );
         CHECK( monster_goals.tick( &oracle ) == "ABSORB_ITEMS" );

@@ -38,6 +38,7 @@
 #include "character_martial_arts.h"
 #include "mp_actor_binding.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 static const efftype_id effect_asocial_dissatisfied( "asocial_dissatisfied" );
@@ -460,9 +461,9 @@ void generic_entertainment_activity_actor::do_turn( player_activity &act, Charac
     if( calendar::once_every( 1_minutes ) ) {
         if( !!entertain_item ) {
             item &game_item = *entertain_item;
-            const bool needs_power = game_item.needs_charges_to_use();
+            const bool needs_power = ccb::domains::items::needs_charges_to_use( game_item );
             const bool fail = needs_power
-                              && game_item.consume_tool_uses( 1, get_map(),
+                              && ccb::domains::items::consume_tool_uses( game_item,  1, get_map(),
                                   tripoint_bub_ms::zero, &who ) == 0;
             if( fail ) {
                 act.moves_left = 0;
@@ -577,7 +578,7 @@ void vibe_activity_actor::do_turn( player_activity &act, Character &who )
 
     if( calendar::once_every( 1_minutes ) ) {
         if( vibrator_item.ammo_remaining( who_ptr ) > 0 ) {
-            vibrator_item.consume_tool_uses( 1, get_map(), who.pos_bub(), who_ptr );
+            ccb::domains::items::consume_tool_uses( vibrator_item,  1, get_map(), who.pos_bub(), who_ptr );
             who.add_morale( morale_feeling_good, 3, 40 );
             if( vibrator_item.ammo_remaining( who_ptr ) == 0 ) {
                 add_msg( m_info, _( "The %s runs out of batteries." ), vibrator_item.tname() );

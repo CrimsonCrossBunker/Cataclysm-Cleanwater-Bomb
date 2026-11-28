@@ -17,6 +17,7 @@
 #include "rng.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const furn_str_id furn_f_ash( "f_ash" );
 static const itype_id itype_ash( "ash" );
@@ -331,7 +332,7 @@ bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset
                 while( m.flammable_items_at( target_pos ) ) {
                     map_stack stack = m.i_at( target_pos );
                     for( auto it = stack.begin(); it != stack.end(); ) {
-                        if( it->flammable() ) {
+                        if( ccb::domains::items::flammable( *(it) ) ) {
                             m.create_burnproducts( target_pos, *it, it->weight() );
                             it = stack.erase( it );
                         } else {

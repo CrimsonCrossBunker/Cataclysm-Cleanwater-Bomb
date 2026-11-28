@@ -136,6 +136,8 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_nectar( "nectar" );
 static const quality_id qual_DIG( "DIG" );
@@ -198,8 +200,8 @@ void iexamine_helper::handle_harvest( Character &you, const itype_id &itemid, bo
 {
     map &here = get_map();
     item value( itemid );
-    if( value.has_temperature() ) {
-        value.set_item_temperature( get_weather().get_temperature( you.pos_bub() ) );
+    if( ccb::domains::items::has_temperature( value ) ) {
+        ccb::domains::items::set_item_temperature( value,  get_weather().get_temperature( you.pos_bub() ) );
     }
     item &stored = here.add_item_unprocessed( you.pos_bub(), std::move( value ) );
     if( !stored.is_null() ) {

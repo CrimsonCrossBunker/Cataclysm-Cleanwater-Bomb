@@ -99,6 +99,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 #if defined(TILES)
     // Only for the graphical vehicle-layout branch in display_veh(): use_tiles (cached_options),
@@ -271,7 +275,7 @@ time_duration vehicle_work_duration( vehicle_action action, const Character &who
                 return info.install_time( who );
             }
             return part && part->is_repairable() ?
-                   info.repair_time( who ) * part->get_base().repairable_levels() : 0_seconds;
+                   info.repair_time( who ) * ccb::domains::items::repairable_levels( part->get_base() ) : 0_seconds;
         case VEHICLE_REMOVE:
         case VEHICLE_REMOVE_APPLIANCE:
             return info.removal_time( who );
@@ -285,11 +289,11 @@ time_duration vehicle_work_duration( vehicle_action action, const Character &who
 bool can_refill_vehicle_part( const vehicle_part &part, const item &source )
 {
     if( part.is_tank() ) {
-        return source.is_watertight_container() && source.num_item_stacks() == 1 &&
+        return ccb::domains::items::is_watertight_container( source ) && ccb::domains::items::num_item_stacks( source ) == 1 &&
                part.can_reload( source.only_item() );
     }
     return part.is_fuel_store() &&
-           ( part.can_reload( source ) || part.get_base().can_reload_with( source, true ) );
+           ( part.can_reload( source ) || ccb::domains::items::can_reload_with( part.get_base(),  source, true ) );
 }
 
 bool vehicle_work_in_reach( const Character &who, map &here, const vehicle &target )
@@ -478,7 +482,7 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
                 return std::nullopt;
             }
             requirements = part->is_broken() ? info.install_requirements() :
-                           info.repair_requirements() * part->get_base().repairable_levels();
+                           info.repair_requirements() * ccb::domains::items::repairable_levels( part->get_base() );
             skills = part->is_broken() ? &info.install_skills : &info.repair_skills;
             needs_lifting = part->is_broken() && info.has_flag( "NEEDS_JACKING" );
             break;
@@ -1989,7 +1993,7 @@ void veh_interact::do_repair( map &here )
                 nmsg += colorize( _( "This vehicle cannot be repaired.\n" ), c_light_red );
                 ok = false;
             } else {
-                const int levels = pt.base.repairable_levels();
+                const int levels = ccb::domains::items::repairable_levels( pt.base );
                 ok = format_reqs( nmsg, vp.repair_requirements() * levels, vp.repair_skills,
                                   vp.repair_time( player_character ) * levels );
             }
@@ -2234,14 +2238,14 @@ void veh_interact::calc_overview( map &here )
                     std::string specials;
                     // vehicle parts can only have one pocket, and we are showing a liquid,
                     // which can only be one.
-                    const item &it = pt.base.legacy_front();
+                    const item &it = ccb::domains::items::legacy_front( pt.base );
                     // a space isn't actually needed in front of the tags here,
                     // but item::display_name tags use a space so this prevents
                     // needing *second* translation for the same thing with a
                     // space in front of it
                     if( it.has_own_flag( flag_FROZEN ) ) {
                         specials += _( " (frozen)" );
-                    } else if( it.rotten() ) {
+                    } else if( ccb::domains::items::rotten( it ) ) {
                         specials += _( " (rotten)" );
                     }
                     const itype *pt_ammo_cur = item::find_type( pt.ammo_current() );
@@ -2266,7 +2270,7 @@ void veh_interact::calc_overview( map &here )
                 // Solid fuel is in a magazine pocket, not a container pocket.
                 if( pt.ammo_remaining() > 0 && !pt.ammo_current().is_null() ) {
                     const itype *pt_ammo_cur = item::find_type( pt.ammo_current() );
-                    const double vol_L = to_liter( pt.base.first_ammo().volume() );
+                    const double vol_L = to_liter( ccb::domains::items::first_ammo( pt.base ).volume() );
                     int offset = 1;
                     std::string fmtstring = "%s  %5.1fL";
                     if( pt.is_leaking() ) {
@@ -2331,7 +2335,7 @@ void veh_interact::calc_overview( map &here )
                                             details_ammo );
             }
             if( vpr.part().is_turret() ) {
-                if( vpr.part().get_base().uses_firing_requirements() ) {
+                if( ccb::domains::items::uses_firing_requirements( vpr.part().get_base() ) ) {
                     auto multimag_details = [veh = this->veh]( const vehicle_part & pt,
                     const catacurses::window & w, int y ) {
                         const turret_data td = veh->turret_query( const_cast<vehicle_part &>( pt ) );
@@ -2617,7 +2621,7 @@ bool veh_interact::can_remove_part( map &here, int idx, const Character &you )
         std::map<itype_id, int>::iterator it;
         for( it = unique_salvageable_items.begin(); it != unique_salvageable_items.end(); it++ ) {
             const item salvage( it->first );
-            nmsg += "> " + salvage.display_name_with_count( it->second ) + "\n";
+            nmsg += "> " + ccb::domains::items::display_name_with_count( salvage,  it->second ) + "\n";
         }
     }
 
@@ -2778,7 +2782,7 @@ void veh_interact::do_siphon( map &here )
         }
         const item &base = pt.get_base();
         const int idx = veh->index_of_part( &pt );
-        item liquid( base.legacy_front() );
+        item liquid( ccb::domains::items::legacy_front( base ) );
         const int liq_charges = liquid.charges;
         liquid_dest_opt liquid_target;
         if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
@@ -2938,7 +2942,7 @@ std::pair<bool, std::string> veh_interact::calc_lift_requirements( map &here, co
         qual = qual_LIFT;
         lvl = std::ceil( units::quantity<double, units::mass::unit_type>( base.weight() ) /
                          lifting_quality_to_mass( 1 ) );
-        str = base.lift_strength();
+        str = ccb::domains::items::lift_strength( base );
         use_aid = max_lift >= base.weight();
         use_str = ccb::domains::character::can_lift( player_character,  base );
     }
@@ -4544,7 +4548,7 @@ void veh_app_interact::siphon( map &here )
 
     const item &base = pt->get_base();
     const int idx = veh->index_of_part( pt );
-    item liquid( base.legacy_front() );
+    item liquid( ccb::domains::items::legacy_front( base ) );
     const int liq_charges = liquid.charges;
     liquid_dest_opt liquid_target;
 
@@ -4648,7 +4652,7 @@ void veh_app_interact::plug( map &here )
     }
     const tripoint_bub_ms pos = veh->bub_part_pos( here, part );
     item cord( app_itype_power_cord );
-    if( !cord.link_to( *veh, a_point, link_state::automatic ).success() ) {
+    if( !ccb::domains::items::link_to( cord,  *veh, a_point, link_state::automatic ).success() ) {
         return;
     }
     if( cord.get_use( "link_up" ) ) {

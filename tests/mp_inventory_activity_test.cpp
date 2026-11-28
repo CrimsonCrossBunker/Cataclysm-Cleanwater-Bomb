@@ -174,6 +174,11 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 namespace
@@ -652,7 +657,7 @@ TEST_CASE( "reload_capacity_preview_accounts_for_consumed_sibling_ammo",
     CHECK( reload_would_fit( target, ammo, 30 ) );
     CHECK( target->ammo_remaining() == 0 );
     CHECK( ammo->charges == 30 );
-    REQUIRE( target->reload( who, ammo, 30 ) );
+    REQUIRE( ccb::domains::items::reload( *(target),  who, ammo, 30 ) );
     CHECK( target.check_parent_capacity_recursive() );
 }
 
@@ -861,9 +866,9 @@ TEST_CASE( "owned_unload_selects_only_the_requested_integral_source",
     }
     const int before = who.get_moves();
     start_unload( fixture, who, root, selected );
-    CHECK( root->ammo_remaining_in_pocket( "ammo" ) == ( valid ? 0 : 1 ) );
-    REQUIRE( root->magazines_current().size() == 1 );
-    CHECK( root->magazines_current().front()->ammo_remaining() == 100 );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(root),  "ammo" ) == ( valid ? 0 : 1 ) );
+    REQUIRE( ccb::domains::items::magazines_current( *(root) ).size() == 1 );
+    CHECK( ccb::domains::items::magazines_current( *(root) ).front()->ammo_remaining() == 100 );
     CHECK( ( who.get_moves() < before ) == valid );
     CHECK( get_avatar().get_moves() == 517 );
     CHECK_FALSE( who.mind().activity );
@@ -878,16 +883,16 @@ TEST_CASE( "owned_unload_uses_explicit_liquid_container_without_host_ui",
     get_avatar().set_moves( 517 );
     who.set_wielded_item( item( itype_id( "test_multimag_turret_flamethrower" ) ) );
     item_location root = who.get_wielded_item();
-    item_pocket *fuel = root->pocket_by_id( "fuel" );
+    item_pocket *fuel = ccb::domains::items::pocket_by_id( *(root),  "fuel" );
     REQUIRE( fuel );
     item gasoline( itype_id( "gasoline" ), calendar::turn, 20 );
     REQUIRE( fuel->insert_item( gasoline ).success() );
     item &bottle = get_map().add_item_or_charges( who.pos_bub(), item( itype_id( "bottle_plastic" ) ) );
     item supply = gasoline;
     supply.charges = 10000;
-    const int capacity = bottle.get_remaining_capacity_for_liquid( supply, true );
+    const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( bottle,  supply, true );
     REQUIRE( capacity > 5 );
-    REQUIRE( bottle.fill_with( supply, capacity - 5 ) == capacity - 5 );
+    REQUIRE( ccb::domains::items::fill_with( bottle,  supply, capacity - 5 ) == capacity - 5 );
     unload_liquid_choice choice;
     choice.source = fuel->all_items_top().front()->uid().get_value();
     choice.kind = LD_ITEM;
@@ -902,13 +907,13 @@ TEST_CASE( "owned_unload_uses_explicit_liquid_container_without_host_ui",
         out.member( "unload", intent );
     } );
     fixture.run( who, wire );
-    CHECK( root->ammo_remaining_in_pocket( "fuel" ) == 15 );
-    CHECK( bottle.legacy_front().charges == capacity );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(root),  "fuel" ) == 15 );
+    CHECK( ccb::domains::items::legacy_front( bottle ).charges == capacity );
     const int after = who.get_moves();
     CHECK( after < 1400 );
     fixture.run( who, wire );
-    CHECK( root->ammo_remaining_in_pocket( "fuel" ) == 15 );
-    CHECK( bottle.legacy_front().charges == capacity );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(root),  "fuel" ) == 15 );
+    CHECK( ccb::domains::items::legacy_front( bottle ).charges == capacity );
     CHECK( who.get_moves() == after );
     CHECK( get_avatar().get_moves() == 517 );
     CHECK_FALSE( get_avatar().mind().activity );
@@ -981,11 +986,11 @@ TEST_CASE( "owned_unload_liquid_activity_revalidates_destination_after_save",
     who.set_wielded_item( item( itype_id( "bottle_plastic" ) ) );
     item_location root = who.get_wielded_item();
     item water( itype_id( "water_clean" ), calendar::turn, 2 );
-    REQUIRE( root->fill_with( water, 2 ) == 2 );
+    REQUIRE( ccb::domains::items::fill_with( *(root),  water, 2 ) == 2 );
     item &bottle = get_map().add_item_or_charges( who.pos_bub(), item( itype_id( "bottle_plastic" ) ) );
     item_location destination( map_cursor( who.pos_bub() ), &bottle );
     unload_liquid_choice choice;
-    choice.source = root->legacy_front().uid().get_value();
+    choice.source = ccb::domains::items::legacy_front( *(root) ).uid().get_value();
     choice.kind = LD_ITEM;
     choice.container = capture_item_source( who, destination );
     start_unload( fixture, who, root, { root, {} }, { choice } );
@@ -1008,10 +1013,10 @@ TEST_CASE( "owned_unload_liquid_activity_revalidates_destination_after_save",
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
     if( missing ) {
-        CHECK( root->legacy_front().charges == 2 );
+        CHECK( ccb::domains::items::legacy_front( *(root) ).charges == 2 );
     } else {
-        CHECK( root->is_container_empty() );
-        CHECK( destination->legacy_front().charges == 2 );
+        CHECK( ccb::domains::items::is_container_empty( *(root) ) );
+        CHECK( ccb::domains::items::legacy_front( *(destination) ).charges == 2 );
     }
 }
 
@@ -1231,7 +1236,7 @@ TEST_CASE( "owned_insert_rejects_invalid_selection_and_lost_targets",
         CHECK( source->charges == 5 );
     }
     if( destination ) {
-        CHECK( destination->is_container_empty() );
+        CHECK( ccb::domains::items::is_container_empty( *(destination) ) );
     }
 }
 
@@ -1257,7 +1262,7 @@ TEST_CASE( "owned_unload_to_selected_container_uses_insert_activity",
     who.set_moves( 100000 );
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
-    CHECK( root->is_container_empty() );
+    CHECK( ccb::domains::items::is_container_empty( *(root) ) );
     CHECK( container_quantity( destination, itype_id( "556" ) ) == 5 );
 }
 
@@ -1283,7 +1288,7 @@ TEST_CASE( "owned_insert_wire_applies_without_duplicate_client_execution",
     local.assign_activity( insert_item_activity_actor::client_view() );
     const auto rng = rng_get_engine();
     REQUIRE( cata_mp::client_apply_message( started ) );
-    CHECK( local.get_wielded_item()->is_container_empty() );
+    CHECK( ccb::domains::items::is_container_empty( *(local.get_wielded_item()) ) );
     view.pending_request = 2;
     REQUIRE( cata_mp::client_apply_message( finished ) );
     cata_mp::client_update_inventory_activity_view();
@@ -1464,7 +1469,7 @@ TEST_CASE( "owned_consumption_validates_actor_food_and_confirmation",
         CHECK_FALSE( who.mind().activity );
     }
     SECTION( "rotten food requires the owner's confirmation" ) {
-        source->set_relative_rot( 2.0 );
+        ccb::domains::items::set_relative_rot( *(source),  2.0 );
         fixture.run( who, consume_request( fixture, who, source ) );
         CHECK_FALSE( who.mind().activity );
         fixture.run( who, consume_request( fixture, who, source, true ) );
@@ -1806,7 +1811,7 @@ TEST_CASE( "current_item_replica_preserves_zero_charges_and_timers",
     item bag( itype_id( "backpack" ) );
     REQUIRE( bag.put_in( ammo, pocket_type::CONTAINER ).success() );
     item cable( itype_id( "power_cord" ) );
-    cable.link().last_processed = calendar::turn - 17_turns;
+    ccb::domains::items::link( cable ).last_processed = calendar::turn - 17_turns;
     REQUIRE( bag.put_in( cable, pocket_type::CONTAINER ).success() );
     const std::string nested = encode( bag );
     const auto nested_rng = rng_get_engine();
@@ -2335,7 +2340,7 @@ TEST_CASE( "owned_craft_pending_outputs_survive_cancel_and_reject_an_old_activit
     who.set_wielded_item( item( &recipe.obj(), 1, item_components{}, {}, false ) );
     item_location workpiece = who.get_wielded_item();
     workpiece->item_counter = 10000000;
-    auto &completion = workpiece->get_craft_results();
+    auto &completion = ccb::domains::items::get_craft_results( *(workpiece) );
     completion.stage = craft_completion_stage::primary_results;
     completion.primary_had_results = true;
     completion.pending.emplace_back( itype_id( "gasoline" ), calendar::turn, 20 );
@@ -2349,8 +2354,8 @@ TEST_CASE( "owned_craft_pending_outputs_survive_cancel_and_reject_an_old_activit
     fixture.run( who, fixture.request( who, "cancel" ) );
     CHECK_FALSE( who.mind().activity );
     REQUIRE( workpiece );
-    REQUIRE( workpiece->get_craft_results().pending.size() == 1 );
-    CHECK( workpiece->get_craft_results().pending.front().uid().get_value() == fuel_id );
+    REQUIRE( ccb::domains::items::get_craft_results( *(workpiece) ).pending.size() == 1 );
+    CHECK( ccb::domains::items::get_craft_results( *(workpiece) ).pending.front().uid().get_value() == fuel_id );
     who.set_moves( 100 );
     who.assign_activity( craft_activity_actor( workpiece, false, &who ) );
     fixture.run( who, fixture.request( who, "cancel", {}, old_activity ) );
@@ -2369,10 +2374,10 @@ TEST_CASE( "owned_craft_pending_outputs_survive_cancel_and_reject_an_old_activit
     CHECK_FALSE( who.mind().activity );
     CHECK_FALSE( workpiece );
     REQUIRE_FALSE( bottle.empty() );
-    CHECK( bottle.legacy_front().charges == 20 );
+    CHECK( ccb::domains::items::legacy_front( bottle ).charges == 20 );
     const auto received = rng_get_engine();
     fixture.run( who, collect );
-    CHECK( bottle.legacy_front().charges == 20 );
+    CHECK( ccb::domains::items::legacy_front( bottle ).charges == 20 );
     CHECK( rng_get_engine() == received );
 }
 
@@ -2392,7 +2397,7 @@ TEST_CASE( "owned_workpiece_cannot_be_claimed_by_two_active_players",
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     other.assign_activity( craft_activity_actor( workpiece, false, &other ) );
     CHECK_FALSE( other.mind().activity );
-    CHECK( workpiece->get_crafter_id() == who.getID() );
+    CHECK( ccb::domains::items::get_crafter_id( *(workpiece) ) == who.getID() );
     CHECK( cata_mp::owns_inventory_activity( who ) );
 }
 
@@ -2434,7 +2439,7 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
     CHECK_FALSE( material );
     CHECK( tool->ammo_remaining() < initial_ammo );
     const int paid_ammo = tool->ammo_remaining();
-    const int paid_buckets = workpiece->get_step_tool_allocs().front().front().consumed_buckets;
+    const int paid_buckets = ccb::domains::items::get_step_tool_allocs( *(workpiece) ).front().front().consumed_buckets;
     fixture.run( who, start );
     CHECK( who.mind().activity.targets.front() == workpiece );
     CHECK( tool->ammo_remaining() == paid_ammo );
@@ -2467,14 +2472,14 @@ TEST_CASE( "owned_craft_start_resume_and_repeat_consume_each_selection_once",
             out.member( "decision", "resume" );
             out.member( "selection", *plan );
             out.member( "plans" );
-            write_craft_plans( out, workpiece->get_step_plans() );
+            write_craft_plans( out, ccb::domains::items::get_step_plans( *(workpiece) ) );
         } );
         fixture.run( who, choose );
         actor = dynamic_cast<craft_activity_actor *>( who.mind().activity.actor.get() );
         REQUIRE( actor );
         CHECK( actor->waiting_for().empty() );
         CHECK( tool->ammo_remaining() == paid_ammo );
-        CHECK( workpiece->get_step_tool_allocs().front().front().consumed_buckets == paid_buckets );
+        CHECK( ccb::domains::items::get_step_tool_allocs( *(workpiece) ).front().front().consumed_buckets == paid_buckets );
         fixture.run( who, choose );
         CHECK( tool->ammo_remaining() == paid_ammo );
         CHECK( workpiece->item_counter == progress );
@@ -2526,12 +2531,12 @@ TEST_CASE( "owned_craft_keeps_component_liquid_until_its_owner_selects_a_contain
     const recipe_id recipe( "cudgel_test_charged_fast_stepless" );
     item container( itype_id( "bottle_plastic" ) );
     item fuel( itype_id( "gasoline" ), calendar::turn, 20 );
-    REQUIRE( container.fill_with( fuel, 20 ) == 20 );
+    REQUIRE( ccb::domains::items::fill_with( container,  fuel, 20 ) == 20 );
     item_components components;
     components.add( container );
     who.set_wielded_item( item( &recipe.obj(), 1, components, {}, false ) );
     item_location workpiece = who.get_wielded_item();
-    workpiece->get_craft_results().components_pending = true;
+    ccb::domains::items::get_craft_results( *(workpiece) ).components_pending = true;
     who.assign_activity( craft_activity_actor( workpiece, false, &who ) );
     REQUIRE( cata_mp::owns_inventory_activity( who ) );
     const auto *actor = dynamic_cast<const craft_activity_actor *>( who.mind().activity.actor.get() );
@@ -2542,7 +2547,7 @@ TEST_CASE( "owned_craft_keeps_component_liquid_until_its_owner_selects_a_contain
         out.member( "liquids", std::vector<unload_liquid_choice> {} );
     } ) );
     REQUIRE( craft_has_pending_components( *workpiece ) );
-    item &remaining = workpiece->components.begin()->second.front().legacy_front();
+    item &remaining = ccb::domains::items::legacy_front( workpiece->components.begin()->second.front() );
     CHECK( remaining.charges == 20 );
     CHECK( workpiece->item_counter == 0 );
     item_location destination = get_map().add_item_or_charges_ret_loc( who.pos_bub(),
@@ -2558,9 +2563,9 @@ TEST_CASE( "owned_craft_keeps_component_liquid_until_its_owner_selects_a_contain
     fixture.run( who, pour );
     CHECK_FALSE( craft_has_pending_components( *workpiece ) );
     REQUIRE_FALSE( destination->empty() );
-    CHECK( destination->legacy_front().charges == 20 );
+    CHECK( ccb::domains::items::legacy_front( *(destination) ).charges == 20 );
     fixture.run( who, pour );
-    CHECK( destination->legacy_front().charges == 20 );
+    CHECK( ccb::domains::items::legacy_front( *(destination) ).charges == 20 );
     fixture.run( who, fixture.request( who, "cancel" ) );
     REQUIRE( workpiece );
     CHECK( workpiece->components.size() == 1 );
@@ -2645,7 +2650,7 @@ TEST_CASE( "owned_construction_start_and_completion_apply_once",
         REQUIRE( boards->charges == 10 );
         item carried = *boards;
         carried.charges = 5;
-        boards->mod_charges( -5 );
+        ccb::domains::items::mod_charges( *(boards),  -5 );
         who.i_add( carried );
         REQUIRE( who.charges_of( itype_id( "2x4" ) ) == 5 );
         who.invalidate_crafting_inventory();
@@ -3272,7 +3277,7 @@ TEST_CASE( "item_activation_choices_preserve_delayed_readiness_and_npc_defaults"
     choices.timer_seconds = 23;
     CHECK_FALSE( action.use_with_choices( &remote, explosive, &get_map(), remote.pos_bub(), choices ) );
     CHECK( explosive.typeId() == itype_id( "c4" ) );
-    explosive.set_age( 100_seconds );
+    ccb::domains::items::set_age( explosive,  100_seconds );
     REQUIRE( action.time_to_do( explosive ) == 0 );
     REQUIRE( action.use_with_choices( &remote, explosive, &get_map(), remote.pos_bub(), choices ) );
     CHECK( explosive.typeId() == itype_id( "c4armed" ) );
@@ -4992,7 +4997,7 @@ item_location extraction_corpse( Character &who, int charges )
 {
     item corpse = item::make_corpse( mtype_id( "mon_zombie" ), calendar::turn );
     corpse.set_var( "remaining_water", charges );
-    corpse.set_item_temperature( units::from_celsius( 20 ) );
+    ccb::domains::items::set_item_temperature( corpse,  units::from_celsius( 20 ) );
     return get_map().add_item_or_charges_ret_loc( who.pos_bub(), corpse );
 }
 
@@ -5042,7 +5047,7 @@ TEST_CASE( "water_extraction_keeps_one_activation_across_containers_and_save", "
     who.set_wielded_item( item( itype_id( "bottle_plastic" ) ) );
     item_location bottle = who.get_wielded_item();
     item water( itype_id( "water_clean" ), calendar::turn, 7 );
-    const int capacity = bottle->get_remaining_capacity_for_liquid( water, true );
+    const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( *(bottle),  water, true );
     REQUIRE( capacity > 0 );
     REQUIRE( capacity < 7 );
     unload_liquid_choice choice;
@@ -5052,8 +5057,8 @@ TEST_CASE( "water_extraction_keeps_one_activation_across_containers_and_save", "
     const auto pour = water_choice_request( fixture, who, choice );
     fixture.run( who, pour );
     CHECK( fixture.reload.refresh_observers );
-    REQUIRE_FALSE( bottle->is_container_empty() );
-    CHECK( bottle->legacy_front().charges == capacity );
+    REQUIRE_FALSE( ccb::domains::items::is_container_empty( *(bottle) ) );
+    CHECK( ccb::domains::items::legacy_front( *(bottle) ).charges == capacity );
     CHECK( corpse->get_var( "remaining_water", -1 ) == 7 - capacity );
     CHECK( who.get_moves() == 0 );
     CHECK( who.get_power_level() == 180_kJ );
@@ -5270,7 +5275,7 @@ TEST_CASE( "water_extraction_never_duplicates_frozen_water", "[mp_bionic_water]"
     npc &who = fixture.remote();
     const auto uid = prepare_targeted_bionic( who, bionic_id( "bio_water_extractor" ) );
     auto corpse = extraction_corpse( who, 4 );
-    corpse->set_item_temperature( units::from_celsius( -20 ) );
+    ccb::domains::items::set_item_temperature( *(corpse),  units::from_celsius( -20 ) );
     fixture.run( who, water_start_request( fixture, who, uid, capture_item_source( who, corpse ) ) );
     const auto *actor = dynamic_cast<bionic_water_activity_actor *>( who.mind().activity.actor.get() );
     REQUIRE( actor );
@@ -5290,7 +5295,7 @@ TEST_CASE( "water_extraction_never_duplicates_frozen_water", "[mp_bionic_water]"
     CHECK( who.get_power_level() == 200_kJ );
     CHECK( who.get_moves() == 100 );
     CHECK( corpse->get_var( "remaining_water", -1 ) == 4 );
-    CHECK( who.get_wielded_item()->is_container_empty() );
+    CHECK( ccb::domains::items::is_container_empty( *(who.get_wielded_item()) ) );
     CHECK( who.charges_of( itype_id( "water_clean" ) ) == 0 );
     CHECK( who.metabolism().stomach.contains() == stomach );
     CHECK( events.actors.empty() );
@@ -6702,7 +6707,7 @@ item_location remote_controller( Character &who )
     REQUIRE( controller.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
     who.set_wielded_item( controller );
     who.set_moves( 1000 );
-    REQUIRE( who.get_wielded_item()->ammo_sufficient( &who, "REMOTEVEH" ) );
+    REQUIRE( ccb::domains::items::ammo_sufficient( *(who.get_wielded_item()),  &who, "REMOTEVEH" ) );
     return who.get_wielded_item();
 }
 
@@ -6748,7 +6753,7 @@ void arrange_security_prompt( Character &who, item &controller, vehicle &target 
     bool found = false;
     for( int attempt = 0; attempt < 100 && !found; ++attempt ) {
         selected = rng_get_engine();
-        REQUIRE( controller.activation_success() );
+        REQUIRE( ccb::domains::items::activation_success( controller ) );
         const int roll = dice( 12, who.get_int() ) - 50;
         found = roll >= 0 && roll < 20;
     }
@@ -6992,9 +6997,9 @@ TEST_CASE( "radio_car_moves_only_for_its_operator_and_retains_identity", "[mp_ra
     const tripoint_bub_ms origin( 52, 50, 0 );
     const item_location car = toy_car( here, origin );
     const int64_t uid = car->uid().get_value();
-    REQUIRE( car->magazine_current() );
-    const int battery_ammo = car->magazine_current()->ammo_remaining();
-    const int64_t battery_uid = car->magazine_current()->uid().get_value();
+    REQUIRE( ccb::domains::items::magazine_current( *(car) ) );
+    const int battery_ammo = ccb::domains::items::magazine_current( *(car) )->ammo_remaining();
+    const int64_t battery_uid = ccb::domains::items::magazine_current( *(car) )->uid().get_value();
     const auto actor_position = who.pos_abs();
     const auto host_position = get_avatar().pos_abs();
     const int host_moves = get_avatar().get_moves();
@@ -7021,9 +7026,9 @@ TEST_CASE( "radio_car_moves_only_for_its_operator_and_retains_identity", "[mp_ra
     const item &remaining = here.i_at( origin + point_rel_ms( 1, 0 ) ).only_item();
     CHECK( remaining.uid().get_value() == uid );
     CHECK( remaining.active );
-    REQUIRE( remaining.magazine_current() );
-    CHECK( remaining.magazine_current()->ammo_remaining() == battery_ammo );
-    CHECK( remaining.magazine_current()->uid().get_value() == battery_uid );
+    REQUIRE( ccb::domains::items::magazine_current( remaining ) );
+    CHECK( ccb::domains::items::magazine_current( remaining )->ammo_remaining() == battery_ammo );
+    CHECK( ccb::domains::items::magazine_current( remaining )->uid().get_value() == battery_uid );
     CHECK( who.get_moves() == moves - 50 );
     CHECK( who.pos_abs() == actor_position );
     CHECK( get_avatar().pos_abs() == host_position );
@@ -7247,7 +7252,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
     const bool consent = GENERATE( false, true );
     const int charges = controller->charges;
     const int ammo = controller->ammo_remaining();
-    const int battery_ammo = controller->magazine_current()->ammo_remaining();
+    const int battery_ammo = ccb::domains::items::magazine_current( *(controller) )->ammo_remaining();
     const auto answer = fixture.request( who, "choose", [&]( JsonOut & out ) {
         out.member( "remote_security", consent );
     } );
@@ -7259,7 +7264,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
         const int effort = ( 1000 - who.get_moves() ) / 100;
         CHECK( controller->charges == charges - effort );
         CHECK( controller->ammo_remaining() == ammo - effort - 1 );
-        CHECK( controller->magazine_current()->ammo_remaining() == battery_ammo - 1 );
+        CHECK( ccb::domains::items::magazine_current( *(controller) )->ammo_remaining() == battery_ammo - 1 );
         CHECK( who.get_moves() <= 800 );
         CHECK( who.get_moves() >= 200 );
     } else {
@@ -7268,7 +7273,7 @@ TEST_CASE( "remote_security_scan_survives_save_and_owner_choice_without_reroll",
         CHECK( who.get_moves() == 900 );
         CHECK( controller->charges == charges - 1 );
         CHECK( controller->ammo_remaining() == ammo - 1 );
-        CHECK( controller->magazine_current()->ammo_remaining() == battery_ammo );
+        CHECK( ccb::domains::items::magazine_current( *(controller) )->ammo_remaining() == battery_ammo );
         CHECK( rng_get_engine() == scanned );
     }
     const auto final_rng = rng_get_engine();
@@ -7772,7 +7777,7 @@ void add_dirty_cargo( vehicle &target, int part, const itype_id &type = itype_id
 {
     item cargo( type, calendar::turn );
     cargo.set_flag( flag_FILTHY );
-    cargo.set_age( 30_minutes );
+    ccb::domains::items::set_age( cargo,  30_minutes );
     REQUIRE( target.add_item( get_map(), target.part( part ), cargo ) );
 }
 } // namespace
@@ -7807,7 +7812,7 @@ TEST_CASE( "owned_washer_uses_operator_supplies_and_never_duplicates_start_costs
     const auto request = control_request( fixture, who, *query );
     fixture.run( who, request );
     CHECK( target.part( machine ).enabled );
-    CHECK( target.get_items( target.part( machine ) ).only_item().age() == 0_turns );
+    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item() ) == 0_turns );
     CHECK( target.fuel_left( get_map(), itype_id( "water" ) ) == 76 );
     CHECK( who.charges_of( itype_id( "detergent" ) ) == 5 );
     CHECK( get_avatar().charges_of( itype_id( "detergent" ) ) == 20 );
@@ -7907,7 +7912,7 @@ TEST_CASE( "owned_autoclave_preserves_sterilization_preconditions",
     item cbm( itype_id( "bio_power_storage" ), calendar::turn );
     cbm.unset_flag( flag_FILTHY );
     cbm.unset_flag( flag_id( "NO_PACKED" ) );
-    cbm.set_age( 30_minutes );
+    ccb::domains::items::set_age( cbm,  30_minutes );
     bool valid = true;
     SECTION( "packed CBM" ) {}
     SECTION( "unpacked CBM" ) {
@@ -7922,7 +7927,7 @@ TEST_CASE( "owned_autoclave_preserves_sterilization_preconditions",
     fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine, true ) ) );
     CHECK( target.part( machine ).enabled == valid );
     CHECK( target.fuel_left( get_map(), itype_id( "water" ) ) == ( valid ? 92 : 100 ) );
-    CHECK( target.get_items( target.part( machine ) ).only_item().age() ==
+    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item() ) ==
            ( valid ? 0_turns : 30_minutes ) );
 }
 
@@ -7964,7 +7969,7 @@ TEST_CASE( "owned_weather_station_start_and_cancel_reuse_native_timer",
     REQUIRE( target.get_items( target.part( machine ) ).size() == 1 );
     CHECK( target.get_items( target.part( machine ) ).only_item().typeId() ==
            itype_id( "mws_weather_data_incomplete" ) );
-    CHECK( target.get_items( target.part( machine ) ).only_item().age() == 0_turns );
+    CHECK( ccb::domains::items::age( target.get_items( target.part( machine ) ).only_item() ) == 0_turns );
     fixture.run( who, start );
     CHECK( target.get_items( target.part( machine ) ).size() == 1 );
     fixture.run( who, control_request( fixture, who, appliance_choice( who, target, machine,
@@ -8188,7 +8193,7 @@ TEST_CASE( "owned_vehicle_purification_is_atomic_and_replays_without_power_loss"
     const bool frozen = GENERATE( false, true );
     if( frozen ) {
         item_location base = item_location::from_vehicle_part( vehicle_cursor( target, tank ) );
-        base->only_item().set_item_temperature( units::from_kelvin( 250 ) );
+        ccb::domains::items::set_item_temperature( base->only_item(),  units::from_kelvin( 250 ) );
         REQUIRE( base->only_item().made_of( phase_id::SOLID ) );
     }
     const int cost = 100 * itype_id( "water_purifier" )->charges_to_use();
@@ -8362,7 +8367,7 @@ TEST_CASE( "mounted_heating_owns_food_power_duration_and_saved_completion",
     npc &who = fixture.remote();
     who.set_wielded_item( item( itype_id( "apple" ), calendar::turn, 2 ) );
     item_location food = who.get_wielded_item();
-    food->set_item_temperature( units::from_kelvin( 280 ) );
+    ccb::domains::items::set_item_temperature( *(food),  units::from_kelvin( 280 ) );
     vehicle &target = electronic_vehicle( who );
     const auto choice = heating_choice( who, target, food );
     const std::string host = needs_state( get_avatar() );
@@ -8402,7 +8407,7 @@ TEST_CASE( "mounted_heating_cancels_without_loss_when_inputs_or_access_change",
     appliance_fixture fixture;
     npc &who = fixture.remote();
     item_location food = drinking_source( who );
-    food->set_item_temperature( units::from_kelvin( 280 ) );
+    ccb::domains::items::set_item_temperature( *(food),  units::from_kelvin( 280 ) );
     vehicle &target = electronic_vehicle( who );
     const auto choice = heating_choice( who, target, food );
     fixture.run( who, control_request( fixture, who, choice ) );
@@ -8453,7 +8458,7 @@ TEST_CASE( "mounted_heating_preserves_liquid_until_owner_choice_and_replays_with
     appliance_fixture fixture;
     npc &who = fixture.remote();
     item_location food = drinking_source( who );
-    food->set_item_temperature( units::from_kelvin( 280 ) );
+    ccb::domains::items::set_item_temperature( *(food),  units::from_kelvin( 280 ) );
     vehicle &target = electronic_vehicle( who );
     const auto choice = heating_choice( who, target, food );
     fixture.run( who, control_request( fixture, who, choice ) );
@@ -8528,7 +8533,7 @@ TEST_CASE( "canceling_saved_heated_liquid_keeps_the_result_and_does_not_refund_s
     appliance_fixture fixture;
     npc &who = fixture.remote();
     item_location food = drinking_source( who );
-    food->set_item_temperature( units::from_kelvin( 280 ) );
+    ccb::domains::items::set_item_temperature( *(food),  units::from_kelvin( 280 ) );
     vehicle &target = electronic_vehicle( who );
     const auto choice = heating_choice( who, target, food );
     fixture.run( who, control_request( fixture, who, choice ) );
@@ -8564,7 +8569,7 @@ TEST_CASE( "legacy_portable_heating_actor_still_loads_and_finishes",
     REQUIRE( who.wear_item( item( itype_id( "backpack" ) ), false ).has_value() );
     who.set_wielded_item( item( itype_id( "hotplate" ), calendar::turn ) );
     item_location food = who.i_add( item( itype_id( "apple" ), calendar::turn, 1 ) );
-    food->set_item_temperature( units::from_kelvin( 280 ) );
+    ccb::domains::items::set_item_temperature( *(food),  units::from_kelvin( 280 ) );
     heating_requirements required{ 0_ml, 0, 100 };
     heater source{ who.get_wielded_item(), false, 0, 0, {}, false };
     who.assign_activity( heat_activity_actor( {{food, 1}}, required, source ) );
@@ -8610,7 +8615,7 @@ TEST_CASE( "mounted_hotplate_charges_startup_once_and_preserves_legacy_position_
     appliance_fixture fixture;
     npc &who = fixture.remote();
     item_location food = drinking_source( who );
-    food->set_item_temperature( units::from_kelvin( 280 ) );
+    ccb::domains::items::set_item_temperature( *(food),  units::from_kelvin( 280 ) );
     vehicle &target = electronic_vehicle( who );
     const int gas_tank = install_test_appliance( who, target, "small_pressure_tank" );
     target.part( gas_tank ).ammo_set( itype_id( "propane" ), 1000 );
@@ -8619,7 +8624,7 @@ TEST_CASE( "mounted_hotplate_charges_startup_once_and_preserves_legacy_position_
     const auto choice = heating_choice( who, target, food, tool.str() );
     REQUIRE( choice.heating->method == "HOTPLATE" );
     const int before = target.fuel_left( get_map(), itype_id( "propane" ) );
-    const int initial = item( tool ).ammo_required();
+    const int initial = ccb::domains::items::ammo_required( item( tool ) );
     REQUIRE( initial > 0 );
     const auto required = heating_requirements_for_weight( 0_gram,
         food->weight( false, false ) / food->charges, food->volume( false, true, 1 ) );
@@ -8767,7 +8772,7 @@ TEST_CASE( "owned_portable_repair_keeps_choices_resources_and_saved_progress_wit
     REQUIRE( repair_actor( who ).waiting );
     CHECK( target->damage() == itype::damage_scale );
     CHECK( who.charges_of( itype_id( "steel_chunk" ) ) == 9 );
-    CHECK( tool->ammo_remaining() == 1000 - tool->ammo_required() );
+    CHECK( tool->ammo_remaining() == 1000 - ccb::domains::items::ammo_required( *(tool) ) );
     fixture.run( who, step );
     CHECK( target->damage() == itype::damage_scale );
     CHECK( who.charges_of( itype_id( "steel_chunk" ) ) == 9 );
@@ -8840,7 +8845,7 @@ TEST_CASE( "repair_menu_keeps_the_selected_workpiece_across_remote_choices_and_s
         CHECK( target->damage() == ( changed_to_other ? 2 : 1 ) * itype::damage_scale );
     }
     CHECK( other->damage() == ( changed_to_other ? 1 : 2 ) * itype::damage_scale );
-    CHECK( tool->ammo_remaining() == 1000 - ( should_repair ? tool->ammo_required() : 0 ) );
+    CHECK( tool->ammo_remaining() == 1000 - ( should_repair ? ccb::domains::items::ammo_required( *(tool) ) : 0 ) );
     CHECK( who.charges_of( itype_id( "steel_chunk" ) ) == ( should_repair ? 9 : 10 ) );
     CHECK_FALSE( get_avatar().mind().activity );
 }
@@ -8900,13 +8905,13 @@ TEST_CASE( "mounted_repair_bills_the_selected_vehicle_once_and_keeps_inventory_t
     fixture.run( who, step );
     REQUIRE( repair_actor( who ).waiting );
     CHECK( car.fuel_left( get_map(),
-                          itype_id( "battery" ) ) == before - carried_tool->ammo_required() );
+                          itype_id( "battery" ) ) == before - ccb::domains::items::ammo_required( *(carried_tool) ) );
     CHECK( carried_tool->ammo_remaining() == 1000 );
     CHECK( who.charges_of( itype_id( "steel_chunk" ) ) == 9 );
     CHECK( target->damage() == itype::damage_scale );
     fixture.run( who, step );
     CHECK( car.fuel_left( get_map(),
-                          itype_id( "battery" ) ) == before - carried_tool->ammo_required() );
+                          itype_id( "battery" ) ) == before - ccb::domains::items::ammo_required( *(carried_tool) ) );
 }
 
 TEST_CASE( "mounted_repair_rechecks_hardware_access_and_materials_before_attempting",
@@ -8980,7 +8985,7 @@ TEST_CASE( "owned_repair_preserves_native_attempt_and_random_sequence",
     REQUIRE( native );
     const auto random_before = rng_get_engine();
     REQUIRE( native->repair( who, *tool, target ) == repair_item_actor::AS_SUCCESS );
-    tool->consume_tool_uses( 1, get_map(), who.pos_bub(), &who );
+    ccb::domains::items::consume_tool_uses( *(tool),  1, get_map(), who.pos_bub(), &who );
     const auto expected_rng = rng_get_engine();
     const int expected_damage = target->damage();
     const int expected_ammo = tool->ammo_remaining();
@@ -9022,7 +9027,7 @@ TEST_CASE( "actorless_legacy_repair_still_loads_and_completes",
     who.mind().activity.actor->finish( who.mind().activity, who );
     CHECK_FALSE( who.mind().activity );
     CHECK( target->damage() == itype::damage_scale );
-    CHECK( tool->ammo_remaining() == 1000 - tool->ammo_required() );
+    CHECK( tool->ammo_remaining() == 1000 - ccb::domains::items::ammo_required( *(tool) ) );
 }
 
 TEST_CASE( "owned_repair_repeat_and_refit_stop_at_the_native_completion_boundary",
@@ -9067,10 +9072,10 @@ TEST_CASE( "owned_repair_repeat_and_refit_stop_at_the_native_completion_boundary
     if( refit ) {
         CHECK( who.amount_of( itype_id( "lc_chain_link" ) ) == 0 );
     }
-    CHECK( tool->ammo_remaining() == 1000 - attempts * tool->ammo_required() );
+    CHECK( tool->ammo_remaining() == 1000 - attempts * ccb::domains::items::ammo_required( *(tool) ) );
     who.set_moves( 100 );
     fixture.run( who, fixture.request( who, "step" ) );
-    CHECK( tool->ammo_remaining() == 1000 - attempts * tool->ammo_required() );
+    CHECK( tool->ammo_remaining() == 1000 - attempts * ccb::domains::items::ammo_required( *(tool) ) );
 }
 
 TEST_CASE( "mounted_multimag_repair_consumes_each_bound_resource_once",
@@ -9125,11 +9130,11 @@ namespace
 item empty_station_tool()
 {
     item tool( itype_id( "welder" ) );
-    tool.clear_items();
+    ccb::domains::items::clear_items( tool );
     tool.set_damage( itype::damage_scale );
     tool.set_var( "station_test_owner", "remote" );
     REQUIRE( tool.empty() );
-    REQUIRE( tool.toolmods().empty() );
+    REQUIRE( ccb::domains::items::toolmods( tool ).empty() );
     return tool;
 }
 
@@ -9958,7 +9963,7 @@ TEST_CASE( "owned_turret_configuration_is_explicit_and_does_not_take_another_dri
     choice = fixture.choice( who, car, index, "mode" );
     choice.turret->turrets.front().mode = gun_mode_id( "BURST" );
     fixture.run( who, control_request( fixture, who, choice ) );
-    CHECK( car.part( index ).get_base().gun_get_mode_id() == gun_mode_id( "BURST" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "BURST" ) );
     CHECK( driver.body_state().controlling_vehicle );
     CHECK_FALSE( who.body_state().controlling_vehicle );
     CHECK( driver.get_moves() == driver_moves );
@@ -10018,10 +10023,10 @@ TEST_CASE( "owned_direct_turret_fire_uses_the_shooters_selected_mode_and_native_
     const auto rng = rng_get_engine();
     REQUIRE( valid_vehicle_turret_control( who, get_map(), car, *choice.turret ) );
     CHECK( rng_get_engine() == rng );
-    CHECK( car.part( index ).get_base().gun_get_mode_id() == gun_mode_id( "DEFAULT" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "DEFAULT" ) );
     fixture.run( who, control_request( fixture, who, choice ) );
     REQUIRE( who.get_moves() < 100 );
-    CHECK( car.part( index ).get_base().gun_get_mode_id() == gun_mode_id( "BURST" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "BURST" ) );
     const int consumed = 15 - car.part( index ).get_base().ammo_remaining();
     REQUIRE( consumed > 0 );
     CHECK( battery - car.battery_left( get_map() ) == consumed * 5 );
@@ -10122,7 +10127,7 @@ TEST_CASE( "owned_turret_configuration_validates_the_whole_selection_before_appl
     }
     const auto rng = rng_get_engine();
     CHECK_FALSE( execute_vehicle_control( who, get_map(), choice ) );
-    CHECK( car.part( first ).get_base().gun_get_mode_id() == gun_mode_id( "DEFAULT" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( first ).get_base() ) == gun_mode_id( "DEFAULT" ) );
     CHECK( rng_get_engine() == rng );
 }
 
@@ -10148,7 +10153,7 @@ TEST_CASE( "client_turret_choices_do_not_fire_or_change_live_modes_ammo_and_targ
     who.mind().activity.do_turn( who );
     CHECK( car.battery_left( get_map() ) == battery );
     CHECK( car.part( index ).get_base().ammo_remaining() == 15 );
-    CHECK( car.part( index ).get_base().gun_get_mode_id() == gun_mode_id( "DEFAULT" ) );
+    CHECK( ccb::domains::items::gun_get_mode_id( car.part( index ).get_base() ) == gun_mode_id( "DEFAULT" ) );
     CHECK( car.part( index ).target == previous_target );
     CHECK( rng_get_engine() == rng );
     CHECK( g->multiplayer_session().client_inventory_activity.pending_request != 0 );
@@ -10813,7 +10818,7 @@ TEST_CASE( "owned_metal_cutting_reloads_bills_only_operator_and_cancels_competin
     CHECK_FALSE( who.mind().activity );
     const auto result = furn_str_id( torch ? "test_f_oxytorch1" : "test_f_boltcut1" ).id();
     CHECK( here.furn( target ) == result );
-    CHECK( tool->ammo_remaining() == fuel - tool->ammo_required() );
+    CHECK( tool->ammo_remaining() == fuel - ccb::domains::items::ammo_required( *(tool) ) );
     CHECK( host_tool->ammo_remaining() == host_fuel );
     CHECK( host.get_moves() == host_moves );
     const auto after_rng = rng_get_engine();
@@ -10880,7 +10885,7 @@ TEST_CASE( "owned_torch_uses_an_in_place_ground_source_and_requires_operator_gla
     torch.ammo_set( itype_id( "oxyacetylene" ) );
     item &placed = here.add_item_or_charges( who.pos_bub( here ), std::move( torch ) );
     const item_location source( map_cursor( who.pos_abs() ), &placed );
-    REQUIRE( source->ammo_sufficient( &who ) );
+    REQUIRE( ccb::domains::items::ammo_sufficient( *(source),  &who ) );
     const tripoint_bub_ms target( 61, 60, 0 );
     here.furn_set( target, furn_str_id( "test_f_oxytorch2" ) );
     // The host's welding protection must never authorize the other player.
@@ -10900,7 +10905,7 @@ TEST_CASE( "owned_torch_uses_an_in_place_ground_source_and_requires_operator_gla
     fixture.run( who, fixture.request( who, "step" ) );
     CHECK_FALSE( who.mind().activity );
     CHECK( here.furn( target ) == furn_str_id( "test_f_oxytorch1" ).id() );
-    CHECK( source->ammo_remaining() == fuel - source->ammo_required() );
+    CHECK( source->ammo_remaining() == fuel - ccb::domains::items::ammo_required( *(source) ) );
     CHECK( host_tool->ammo_remaining() == host_fuel );
 }
 
@@ -11274,7 +11279,7 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
     const auto source_pos = who.pos_bub() + tripoint::east;
     const auto destination = who.pos_bub() + tripoint::south;
     item ammunition( itype_id( "556" ), calendar::turn, 20 );
-    const int capacity = ammunition.charges_per_volume( here.free_volume( destination ), true );
+    const int capacity = ccb::domains::items::charges_per_volume( ammunition,  here.free_volume( destination ), true );
     REQUIRE( capacity > 20 );
     int reserved_space = 10;
     SECTION( "only part of the source fits" ) {}
@@ -11286,7 +11291,7 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
     here.add_item( destination, filler );
     // Individual stacks round up to whole milliliters, so the filler can
     // leave room for fewer charges than subtracting their counts suggests.
-    const int room = ammunition.charges_per_volume( here.free_volume( destination ), true );
+    const int room = ccb::domains::items::charges_per_volume( ammunition,  here.free_volume( destination ), true );
     CHECK( room < ammunition.charges );
     CHECK( ( room > 0 ) == ( reserved_space > 0 ) );
     item_location source( map_cursor( source_pos ), &here.add_item( source_pos, ammunition ) );
@@ -12190,7 +12195,7 @@ TEST_CASE( "vehicle_work_keeps_exact_vehicle_and_part_identity_across_save_and_r
     const int64_t original_part = target->part( original_index ).get_base().uid().get_value();
     item fuel( itype_id( "gasoline" ), calendar::turn, 100 );
     item container( itype_id( "test_watertight_open_sealed_container_1L" ) );
-    REQUIRE( container.fill_with( fuel, 100 ) == 100 );
+    REQUIRE( ccb::domains::items::fill_with( container,  fuel, 100 ) == 100 );
     const item_location source = here.add_item_or_charges_ret_loc( who.pos_bub(), container );
     who.assign_activity( vehicle_activity_actor( VEHICLE_REFILL, 1_seconds, target,
             target->abs_part_pos( original_index ), tripoint_rel_ms::zero, original_index,
@@ -16168,10 +16173,10 @@ TEST_CASE( "owned_stook_checks_the_selected_batch_and_waits_for_all_grain",
     for( const item &entry : products ) {
         if( entry.typeId() == itype_id( "dry_wheat_stalks" ) ) {
             dried_wheat += entry.count();
-            CHECK( entry.birthday() == wheat_birthday );
+            CHECK( ccb::domains::items::birthday( entry ) == wheat_birthday );
         } else if( entry.typeId() == itype_id( "dry_buckwheat_stalks" ) ) {
             dried_buckwheat += entry.count();
-            CHECK( entry.birthday() == buckwheat_birthday );
+            CHECK( ccb::domains::items::birthday( entry ) == buckwheat_birthday );
         } else if( entry.typeId() == meat ) {
             ++unchanged_meat;
         }
@@ -16232,7 +16237,7 @@ TEST_CASE( "owned_furniture_autoclave_validates_water_batch_and_cycle",
     unpacked.set_flag( flag_FILTHY );
     fixture.run( who, request( *start ) );
     CHECK( here.furn( tile ) == idle );
-    CHECK( packed.age() == 1_hours );
+    CHECK( ccb::domains::items::age( packed ) == 1_hours );
     CHECK( who.charges_of( water ) == 32 );
     CHECK( nearby.charges_of( water ) == 32 );
 
@@ -16243,7 +16248,7 @@ TEST_CASE( "owned_furniture_autoclave_validates_water_batch_and_cycle",
     fixture.run( who, start_request );
     CHECK( who.charges_of( water ) == 0 );
     CHECK( nearby.charges_of( water ) == 0 );
-    CHECK( packed.age() == 0_turns );
+    CHECK( ccb::domains::items::age( packed ) == 0_turns );
 
     const autoclave::command early{ autoclave::operation::finish, who.pos_abs(),
                                     tool_activity_target::capture( here, here.get_abs( tile ) ), start->batch, {}, {}
@@ -16323,10 +16328,10 @@ TEST_CASE( "owned_mill_loads_once_brakes_and_finishes_on_the_native_clock",
     }
     REQUIRE( clock );
     calendar::turn += mill::duration - 1_minutes;
-    CHECK_FALSE( clock->process( here, nullptr, tile ) );
+    CHECK_FALSE( ccb::domains::items::process( *(clock),  here, nullptr, tile ) );
     CHECK( mill::is_active( here, tile ) );
     calendar::turn += 1_minutes;
-    REQUIRE( clock->process( here, nullptr, tile ) );
+    REQUIRE( ccb::domains::items::process( *(clock),  here, nullptr, tile ) );
     here.i_rem( tile, clock );
     CHECK( here.furn( tile ) == wind );
     int produced = 0;
@@ -16406,7 +16411,7 @@ TEST_CASE( "owned_furniture_reload_checks_capacity_and_moves_only_the_selected_s
         } else {
             REQUIRE( here.i_at( origin ).size() == 1 );
             CHECK( here.i_at( origin ).only_item().charges == 5 );
-            CHECK( here.i_at( origin ).only_item().birthday() == birthday );
+            CHECK( ccb::domains::items::birthday( here.i_at( origin ).only_item() ) == birthday );
         }
     }
 }
@@ -16446,7 +16451,7 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
         item_location source = who.get_wielded_item();
         item_location host_source = host.get_wielded_item();
         item initial( water, calendar::turn );
-        const int limit = initial.charges_per_volume( keg::capacity( here, tile ) );
+        const int limit = ccb::domains::items::charges_per_volume( initial,  keg::capacity( here, tile ) );
         REQUIRE( limit > 2 );
         initial.charges = limit - 1;
         item &batch = here.add_item_unprocessed( tile, std::move( initial ), true );
@@ -16481,7 +16486,7 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
         save_reload_activity( who );
         SECTION( "same bottle" ) {
             step();
-            REQUIRE_FALSE( who.get_wielded_item()->is_container_empty() );
+            REQUIRE_FALSE( ccb::domains::items::is_container_empty( *(who.get_wielded_item()) ) );
             CHECK( who.get_wielded_item()->only_item().charges == 2 );
             CHECK( batch.charges == 3 );
             step();
@@ -16492,7 +16497,7 @@ TEST_CASE( "owned_keg_actions_conserve_liquid_across_refill_drinking_and_saved_d
             who.set_wielded_item( item( bottle ) );
             step();
             CHECK_FALSE( who.mind().activity );
-            CHECK( who.get_wielded_item()->is_container_empty() );
+            CHECK( ccb::domains::items::is_container_empty( *(who.get_wielded_item()) ) );
             CHECK( batch.charges == 5 );
         }
     }
@@ -16584,7 +16589,7 @@ TEST_CASE( "owned_fermentation_conserves_supplies_and_resumes_exact_bottling",
         const auto collect = capture( operation::gather_gas );
         REQUIRE( fermentation_vessel::gas_days_available( here.i_at( target ).only_item() ) == 1 );
         submit( collect );
-        CHECK( here.i_at( target ).only_item().age() == 31_days );
+        CHECK( ccb::domains::items::age( here.i_at( target ).only_item() ) == 31_days );
         CHECK( fermentation_vessel::gas_days_available( here.i_at( target ).only_item() ) == 0 );
         const auto gas_charges = who.charges_of( itype_id( "biogas" ) );
         const auto items_after = here.i_at( who.pos_bub() ).size();
@@ -16600,7 +16605,7 @@ TEST_CASE( "owned_fermentation_conserves_supplies_and_resumes_exact_bottling",
     REQUIRE( result.typeId() == product );
     REQUIRE( result.charges == batch_size );
     const int first_pour = std::min( batch_size,
-                                     std::max( 1, result.charges_per_volume( units::from_liter( 4.0F / 6.0F ) ) ) );
+                                     std::max( 1, ccb::domains::items::charges_per_volume( result,  units::from_liter( 4.0F / 6.0F ) ) ) );
     REQUIRE( first_pour < batch_size );
     submit( finish );
     CHECK( here.i_at( target ).only_item().charges == batch_size );
@@ -17354,7 +17359,7 @@ butchery_selection select_butchery( Character &who, const item_location &corpse,
 {
     butchery_selection selection;
     selection.corpse = capture_item_source( who, corpse );
-    selection.type = corpse->get_mtype()->id;
+    selection.type = ccb::domains::items::get_mtype( *(corpse) )->id;
     selection.action = action;
     return selection;
 }
@@ -17470,7 +17475,7 @@ TEST_CASE( "saved_butchery_stops_for_wrong_body_location_or_corpse_and_releases_
         who.setpos( here, who.pos_bub() + tripoint::east, false );
     }
     SECTION( "corpse_changed_in_place" ) {
-        corpse->set_mtype( &mtype_id( "mon_deer" ).obj() );
+        ccb::domains::items::set_mtype( *(corpse),  &mtype_id( "mon_deer" ).obj() );
     }
     SECTION( "cancel_before_initialization" ) {
         fixture.run( who, fixture.request( who, "cancel" ) );
@@ -17612,7 +17617,7 @@ TEST_CASE( "bleeding_marks_the_original_and_returns_real_saved_blood_sources",
     item_location corpse = here.add_item_or_charges_ret_loc( who.pos_bub(),
         item::make_corpse( mtype_id( "mon_deer" ), calendar::turn ) );
     REQUIRE( corpse );
-    corpse->set_item_temperature( 20_C );
+    ccb::domains::items::set_item_temperature( *(corpse),  20_C );
     butchery_data work( corpse, butcher_type::BLEED );
     butchery_activity_actor calculation( work );
     calculation.calculate_butchery_data( who, work );
@@ -17681,7 +17686,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
     item_location corpse = here.add_item_or_charges_ret_loc( position,
         item::make_corpse( mtype_id( "mon_deer" ), calendar::turn ) );
     REQUIRE( corpse );
-    corpse->set_item_temperature( 20_C );
+    ccb::domains::items::set_item_temperature( *(corpse),  20_C );
     // Resume the native saved progress at completion; no timing shortcut in production.
     corpse->set_var( butcher_progress_var( butcher_type::BLEED ), 1.0 );
     fixture.run( who, butchery_request( fixture, who,
@@ -17725,7 +17730,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
     choice.container = capture_item_source( who, bottle );
     who.set_moves( 100 );
     SECTION( "partial_fill_save_then_cancel_preserves_every_charge" ) {
-        const int capacity = bottle->get_remaining_capacity_for_liquid( *actor->pending_liquid( who ),
+        const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( *(bottle),  *actor->pending_liquid( who ),
             true );
         REQUIRE( capacity > 0 );
         REQUIRE( capacity < initial );
@@ -19026,7 +19031,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     CHECK( here.i_at( tree ).size() == 2 );
 
     item sap( itype_id( "maple_sap" ), calendar::turn, 2 );
-    REQUIRE( installed.container->fill_with( sap, 2, true ) == 2 );
+    REQUIRE( ccb::domains::items::fill_with( *(installed.container),  sap, 2, true ) == 2 );
     const auto filled = inspect_maple_tree( here, here.get_abs( tree ) );
     REQUIRE( filled.sap );
     item &receiver = here.add_item_unprocessed( destination, item( itype_id( "bottle_plastic" ) ) );
@@ -20074,7 +20079,7 @@ TEST_CASE( "owned_smash_pulps_the_original_corpse_instead_of_bashing_the_ground"
     };
     item_location corpse = place_corpse();
     REQUIRE( corpse );
-    REQUIRE( corpse->can_revive() );
+    REQUIRE( ccb::domains::items::can_revive( *(corpse) ) );
     const int damage = corpse->damage();
     fixture.run( who, smash_request( fixture, who, who.pos_abs(), here.get_abs( position ) ) );
     REQUIRE( who.mind().activity.id() == activity_id( "ACT_PULP" ) );
@@ -20209,7 +20214,7 @@ TEST_CASE( "owned_vehicle_refill_preserves_the_selected_tank_and_liquid_through_
     const itype_id gasoline( "gasoline" );
     item fuel( gasoline, calendar::turn, 100 );
     item bottle( itype_id( "test_watertight_open_sealed_container_1L" ) );
-    REQUIRE( bottle.fill_with( fuel, 100 ) == 100 );
+    REQUIRE( ccb::domains::items::fill_with( bottle,  fuel, 100 ) == 100 );
     who.set_wielded_item( bottle );
     item_location container = who.get_wielded_item();
     item_location original( container, &container->only_item() );
@@ -20243,7 +20248,7 @@ TEST_CASE( "owned_vehicle_refill_preserves_the_selected_tank_and_liquid_through_
     if( replace ) {
         original.remove_item();
         item new_fuel( gasoline, calendar::turn, 100 );
-        REQUIRE( container->fill_with( new_fuel, 100 ) == 100 );
+        REQUIRE( ccb::domains::items::fill_with( *(container),  new_fuel, 100 ) == 100 );
     }
     who.set_moves( 100 );
     const auto step = fixture.request( who, "step" );
@@ -20496,7 +20501,7 @@ TEST_CASE( "owned_appliance_plug_checks_both_ports_and_applies_the_native_grid_o
     safe_reference<item> laid_cable;
     if( merge ) {
         item cable( itype_id( "jumper_cable_heavy" ) );
-        REQUIRE( cable.link_to( *destination, destination->part( 0 ).mount,
+        REQUIRE( ccb::domains::items::link_to( cable,  *destination, destination->part( 0 ).mount,
                                 link_state::vehicle_battery ).success() );
         laid_cable = here.add_item_or_charges( origin + tripoint::north,
                                                std::move( cable ) ).get_safe_reference();
@@ -20515,11 +20520,11 @@ TEST_CASE( "owned_appliance_plug_checks_both_ports_and_applies_the_native_grid_o
         CHECK_FALSE( vehicle::find_vehicle_by_uid( here, selection.destination.vehicle_id ) );
         CHECK( source->part( 1 ).get_base().uid().get_value() == selection.destination.part_id );
         REQUIRE( laid_cable );
-        REQUIRE( laid_cable->has_link_data() );
-        CHECK( laid_cable->link().t_veh.get() == source );
-        CHECK( laid_cable->link().t_abs_pos == source->pos_abs() );
-        CHECK( laid_cable->link().t_mount == source->part( 1 ).mount_pos3() );
-        CHECK( laid_cable->link().t_part_uid == selection.destination.part_id );
+        REQUIRE( ccb::domains::items::has_link_data( *(laid_cable) ) );
+        CHECK( ccb::domains::items::link( *(laid_cable) ).t_veh.get() == source );
+        CHECK( ccb::domains::items::link( *(laid_cable) ).t_abs_pos == source->pos_abs() );
+        CHECK( ccb::domains::items::link( *(laid_cable) ).t_mount == source->part( 1 ).mount_pos3() );
+        CHECK( ccb::domains::items::link( *(laid_cable) ).t_part_uid == selection.destination.part_id );
     } else {
         REQUIRE( destination->part_count_real() == 2 );
         CHECK( source->part( 1 ).info().has_flag( VPFLAG_POWER_TRANSFER ) );
@@ -20566,12 +20571,12 @@ TEST_CASE( "owned_handheld_cable_keeps_the_first_port_and_spends_only_the_origin
     auto wrong_spool = identity;
     ++wrong_spool.path.front();
     fixture.run( who, request( selection, wrong_spool ) );
-    CHECK( spool->has_no_links() );
+    CHECK( ccb::domains::items::has_no_links( *(spool) ) );
     fixture.run( who, request( selection, identity ) );
     REQUIRE( spool );
-    REQUIRE( spool->has_link_data() );
-    CHECK( spool->link().target == link_state::vehicle_battery );
-    CHECK( spool->link().t_part_uid == selection.destination->part_id );
+    REQUIRE( ccb::domains::items::has_link_data( *(spool) ) );
+    CHECK( ccb::domains::items::link( *(spool) ).target == link_state::vehicle_battery );
+    CHECK( ccb::domains::items::link( *(spool) ).t_part_uid == selection.destination->part_id );
     CHECK( first.part_count_real() == 1 );
     CHECK( second.part_count_real() == 1 );
 
@@ -20585,12 +20590,12 @@ TEST_CASE( "owned_handheld_cable_keeps_the_first_port_and_spends_only_the_origin
     spool = who.get_wielded_item();
     REQUIRE( spool );
     REQUIRE( spool->uid().get_value() == identity.path.back() );
-    REQUIRE( spool->has_link_data() );
-    REQUIRE( spool->link().t_part_uid == selection.destination->part_id );
+    REQUIRE( ccb::domains::items::has_link_data( *(spool) ) );
+    REQUIRE( ccb::domains::items::link( *(spool) ).t_part_uid == selection.destination->part_id );
 
-    selection.expected_source = spool->link().source;
-    selection.expected_target = spool->link().target;
-    selection.expected_part = spool->link().t_part_uid;
+    selection.expected_source = ccb::domains::items::link( *(spool) ).source;
+    selection.expected_target = ccb::domains::items::link( *(spool) ).target;
+    selection.expected_part = ccb::domains::items::link( *(spool) ).t_part_uid;
     selection.first = selection.destination;
     selection.destination = cable_part_endpoint( second );
     who.set_moves( 100 );
@@ -20599,7 +20604,7 @@ TEST_CASE( "owned_handheld_cable_keeps_the_first_port_and_spends_only_the_origin
         auto wrong_first = selection;
         ++wrong_first.first->part_id;
         fixture.run( who, request( wrong_first, identity ) );
-        CHECK( spool->link().t_part_uid == selection.expected_part );
+        CHECK( ccb::domains::items::link( *(spool) ).t_part_uid == selection.expected_part );
         CHECK( first.part_count_real() == 1 );
         CHECK( second.part_count_real() == 1 );
 
@@ -20626,18 +20631,18 @@ TEST_CASE( "owned_handheld_cable_keeps_the_first_port_and_spends_only_the_origin
     SECTION( "a long disconnected spool reels on the host and resumes after save" ) {
         selection.action = "detach";
         selection.destination.reset();
-        spool->link().length = 9;
+        ccb::domains::items::link( *(spool) ).length = 9;
         fixture.run( who, request( selection, identity ) );
         REQUIRE( who.mind().activity.id() == activity_id( "ACT_REEL_CABLE" ) );
         CHECK( who.mind().activity.moves_left == 600 );
-        CHECK( spool->link_has_state( link_state::needs_reeling ) );
+        CHECK( ccb::domains::items::link_has_state( *(spool),  link_state::needs_reeling ) );
         save_reload_activity( who );
         who.mind().activity.moves_left = 1;
         who.set_moves( 100 );
         fixture.run( who, fixture.request( who, "step" ) );
         CHECK_FALSE( who.mind().activity );
         CHECK( who.amount_of( cord ) == 1 );
-        CHECK( spool->has_no_links() );
+        CHECK( ccb::domains::items::has_no_links( *(spool) ) );
         CHECK( first.part_count_real() == 1 );
         CHECK( second.part_count_real() == 1 );
     }
@@ -20674,13 +20679,13 @@ TEST_CASE( "owned_tow_cable_uses_two_current_parts_and_the_selected_towing_direc
     selection.destination = cable_part_endpoint( *tower );
     fixture.run( who, cable_use_request( fixture, who, cord, identity, selection ) );
     REQUIRE( spool );
-    REQUIRE( spool->link_has_states( link_state::vehicle_tow, link_state::no_link ) );
-    CHECK( spool->link().t_part_uid == selection.destination->part_id );
+    REQUIRE( ccb::domains::items::link_has_states( *(spool),  link_state::vehicle_tow, link_state::no_link ) );
+    CHECK( ccb::domains::items::link( *(spool) ).t_part_uid == selection.destination->part_id );
     CHECK_FALSE( tower->is_towing() );
 
-    selection.expected_source = spool->link().source;
-    selection.expected_target = spool->link().target;
-    selection.expected_part = spool->link().t_part_uid;
+    selection.expected_source = ccb::domains::items::link( *(spool) ).source;
+    selection.expected_target = ccb::domains::items::link( *(spool) ).target;
+    selection.expected_part = ccb::domains::items::link( *(spool) ).t_part_uid;
     selection.first = selection.destination;
     selection.destination = cable_part_endpoint( *towed );
     who.set_moves( 100 );
@@ -20711,7 +20716,7 @@ TEST_CASE( "owned_bionic_supply_draws_from_the_selected_ups",
     REQUIRE( ccb::domains::character::get_remote_fueled_bionic( who ) == bionic_id( "bio_cable" ) );
 
     item ups( itype_id( "UPS_off" ) );
-    item battery( ups.magazine_default() );
+    item battery( ccb::domains::items::magazine_default( ups ) );
     battery.ammo_set( battery.ammo_default(), 50 );
     REQUIRE( ups.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
     REQUIRE( ups.ammo_remaining() > 0 );
@@ -20731,17 +20736,17 @@ TEST_CASE( "owned_bionic_supply_draws_from_the_selected_ups",
     selection.device = capture_item_source( who, device );
     who.set_moves( 100 );
     fixture.run( who, cable_use_request( fixture, who, cord, identity, selection ) );
-    REQUIRE( spool->link_has_states( link_state::ups, link_state::no_link ) );
-    CHECK( spool->link().s_item_uid == device->uid().get_value() );
+    REQUIRE( ccb::domains::items::link_has_states( *(spool),  link_state::ups, link_state::no_link ) );
+    CHECK( ccb::domains::items::link( *(spool) ).s_item_uid == device->uid().get_value() );
     CHECK( ccb::domains::character::get_cable_ups( who ).empty() );
 
     selection.action = "bionic";
     selection.device.reset();
-    selection.expected_source = spool->link().source;
-    selection.expected_device = spool->link().s_item_uid;
+    selection.expected_source = ccb::domains::items::link( *(spool) ).source;
+    selection.expected_device = ccb::domains::items::link( *(spool) ).s_item_uid;
     who.set_moves( 100 );
     fixture.run( who, cable_use_request( fixture, who, cord, identity, selection ) );
-    REQUIRE( spool->link_has_states( link_state::ups, link_state::bio_cable ) );
+    REQUIRE( ccb::domains::items::link_has_states( *(spool),  link_state::ups, link_state::bio_cable ) );
     const std::vector<item *> supplies = ccb::domains::character::get_cable_ups( who );
     REQUIRE( supplies.size() == 1 );
     CHECK( supplies.front() == device.get_item() );
@@ -20770,24 +20775,24 @@ TEST_CASE( "owned_cable_extension_moves_the_chosen_spool_once_and_recovers_it_on
     selection.device = identity;
     who.set_moves( 100 );
     fixture.run( who, cable_use_request( fixture, who, small, identity, selection ) );
-    CHECK( receiver->cables().empty() );
+    CHECK( ccb::domains::items::cables( *(receiver) ).empty() );
     CHECK( resolve_item_source( who, here, identity ) == spool );
 
     selection.device = receiver_id;
     const std::string extend = cable_use_request( fixture, who, small, identity, selection );
     fixture.run( who, extend );
-    REQUIRE( receiver->cables().size() == 1 );
-    CHECK( receiver->cables().front()->typeId() == small );
+    REQUIRE( ccb::domains::items::cables( *(receiver) ).size() == 1 );
+    CHECK( ccb::domains::items::cables( *(receiver) ).front()->typeId() == small );
     CHECK_FALSE( resolve_item_source( who, here, identity ) );
-    CHECK( receiver->max_link_length() == 24 );
+    CHECK( ccb::domains::items::max_link_length( *(receiver) ) == 24 );
     fixture.run( who, extend );
-    CHECK( receiver->cables().size() == 1 );
+    CHECK( ccb::domains::items::cables( *(receiver) ).size() == 1 );
 
     selection.action = "remove_extensions";
     selection.device.reset();
     who.set_moves( 100 );
     fixture.run( who, cable_use_request( fixture, who, long_cord, receiver_id, selection ) );
-    CHECK( receiver->cables().empty() );
+    CHECK( ccb::domains::items::cables( *(receiver) ).empty() );
     CHECK( who.amount_of( small ) == 1 );
     CHECK( who.amount_of( long_cord ) == 1 );
 }
@@ -20815,7 +20820,7 @@ TEST_CASE( "owned_vehicle_siphon_uses_the_original_liquid_and_a_live_hose_after_
     const item_location bottle = who.i_add( item( itype_id( "bottle_plastic" ), calendar::turn ) );
     REQUIRE( bottle );
     const item &original = target->part( tank ).get_base().only_item();
-    const int serving = std::min( 300, std::max( 1, original.charges_per_volume( 250_ml ) ) );
+    const int serving = std::min( 300, std::max( 1, ccb::domains::items::charges_per_volume( original,  250_ml ) ) );
     vehicle_control_selection choice;
     choice.action = "siphon";
     choice.vehicle_id = target->uid().get_value();
@@ -20994,7 +20999,7 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
     const itype_id belt( "drivebelt" );
     const skill_id mechanics( "mechanics" );
     item_location target = veh->part_base( part );
-    REQUIRE( target->set_fault( fault, true, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault, true, nullptr, true ) );
     const item_repair::mending_selection selection{ item_repair::capture_target( who, target ),
             fault, fix };
     REQUIRE( selection.target.source.kind == "vehicle_part" );
@@ -21028,7 +21033,7 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
     forged.expected_fault = true;
     start( forged );
     CHECK_FALSE( who.mind().activity );
-    REQUIRE( target->has_fault( fault ) );
+    REQUIRE( ccb::domains::items::has_fault( *(target),  fault ) );
     REQUIRE( who.has_amount( belt, 1 ) );
 
     start( selection );
@@ -21050,7 +21055,7 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
         REQUIRE( part >= 0 );
         here.add_vehicle_to_cache( veh );
         target = veh->part_base( part );
-        REQUIRE( target->set_fault( fault, true, nullptr, true ) );
+        REQUIRE( ccb::domains::items::set_fault( *(target),  fault, true, nullptr, true ) );
     }
     SECTION( "belt removed before completion" ) {
         spare.remove_item();
@@ -21061,10 +21066,10 @@ TEST_CASE( "owned_vehicle_mending_requires_the_selected_fault_part_and_resources
     const std::string step = fixture.request( who, "step" );
     fixture.run( who, step );
     REQUIRE_FALSE( who.mind().activity );
-    CHECK( target->has_fault( fault ) == !success );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault ) == !success );
     CHECK( who.has_amount( belt, 1 ) == has_belt );
     fixture.run( who, step );
-    CHECK( target->has_fault( fault ) == !success );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault ) == !success );
     CHECK( who.has_amount( belt, 1 ) == has_belt );
     CHECK_FALSE( get_avatar().mind().activity );
 }

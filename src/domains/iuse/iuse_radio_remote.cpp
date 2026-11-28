@@ -143,6 +143,9 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_radio_car_on( "radio_car_on" );
@@ -151,7 +154,7 @@ static const itype_id itype_radio_car_on( "radio_car_on" );
 std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms & )
 {
     int choice = -1;
-    item *bomb_it = it->get_item_with( []( const item & c ) {
+    item *bomb_it = ccb::domains::items::get_item_with( *(it),  []( const item & c ) {
         return c.has_flag( flag_RADIOCARITEM );
     } );
     const std::string title = _( "Using RC car:" );
@@ -166,12 +169,12 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
     }
 
     if( choice == 0 ) { //Turn car ON
-        if( !it->ammo_sufficient( p ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
             p->add_msg_if_player( _( "The RC car's batteries seem to be dead." ) );
             return std::nullopt;
         }
 
-        if( !it->activation_success() ) {
+        if( !ccb::domains::items::activation_success( *(it) ) ) {
             p->add_msg_if_player( m_bad, _( "Your %s fails to react when you try to turn it on." ),
                                   it->tname() );
             return std::nullopt;
@@ -236,7 +239,7 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
     for( const tripoint_bub_ms &point : here.points_in_radius( p.pos_bub(), MAX_VIEW_DISTANCE ) ) {
         for( item &it : here.i_at( point ) ) {
             if( ( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) ||
-            ( !it.empty_container() && it.get_item_with( [&signal]( const item & inside ) {
+            ( !ccb::domains::items::empty_container( it ) && ccb::domains::items::get_item_with( it,  [&signal]( const item & inside ) {
             return inside.has_flag( signal );
             } ) ) ) {
                 receivers.emplace_back( map_cursor( point ), &it );
@@ -272,8 +275,8 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
                     here.update_lum( location, true );
                 }
             }
-        } else if( !it.empty_container() ) {
-            item *inside = it.get_item_with( [&signal]( const item & candidate ) {
+        } else if( !ccb::domains::items::empty_container( it ) ) {
+            item *inside = ccb::domains::items::get_item_with( it,  [&signal]( const item & candidate ) {
                 return candidate.has_flag( signal );
             } );
             if( inside ) {
@@ -347,7 +350,7 @@ std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice
         return std::nullopt;
     }
     const character_action_guard lifetime( *p );
-    if( !lifetime || !it->activation_success() ) {
+    if( !lifetime || !ccb::domains::items::activation_success( *(it) ) ) {
         add_msg( m_bad, _( "Your action on the %s seems to have no effect." ), it->tname() );
         return std::nullopt;
     }
@@ -386,7 +389,7 @@ std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice
         }
 
         if( p->cache_has_item_with( flag_RADIO_CONTAINER, [&p, &signal]( const item & it ) {
-        const item *rad_cont = it.get_item_with( [&signal]( const item & c ) {
+        const item *rad_cont = ccb::domains::items::get_item_with( it,  [&signal]( const item & c ) {
             return c.has_flag( flag_BOMB ) && c.has_flag( signal );
             } );
             if( rad_cont != nullptr ) {
@@ -420,7 +423,7 @@ std::optional<int> iuse::remoteveh_tick( Character *p, item *it, const tripoint_
 
     vehicle *remote = p ? get_remote_vehicle( *p, here ) : nullptr;
     bool stop = false;
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         if( p != nullptr ) {
             p->add_msg_if_player( m_bad, _( "The remote control's battery goes dead." ) );
         }

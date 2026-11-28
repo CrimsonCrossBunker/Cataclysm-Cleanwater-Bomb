@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
@@ -214,7 +215,7 @@ std::string map::furnname( const tripoint_bub_ms &p )
             debugmsg( "Missing seed for plant at (%d, %d, %d)", p.x(), p.y(), p.z() );
             return "null";
         }
-        const std::string &plant = seed->get_plant_name();
+        const std::string &plant = ccb::domains::items::get_plant_name( *(seed) );
         return string_format( "%s (%s)", f.name(), plant );
     } else {
         return f.name();

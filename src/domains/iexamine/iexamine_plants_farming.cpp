@@ -135,6 +135,7 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const activity_id ACT_HARVEST( "ACT_HARVEST" );
 static const furn_str_id furn_f_flower_fungal( "f_flower_fungal" );
@@ -578,7 +579,7 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     if( !seed || !here.furn( examp )->plant ) {
         return;
     }
-    const std::string pname = seed->get_plant_name();
+    const std::string pname = ccb::domains::items::get_plant_name( *(seed) );
     const bool can_harvest = is_plant_harvestable( here, examp );
     const bool can_fertilize = !is_plant_mature( here, examp ) &&
                                !is_plant_harvestable( here, examp ) &&

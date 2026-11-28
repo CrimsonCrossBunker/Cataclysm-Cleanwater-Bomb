@@ -41,6 +41,7 @@
 #include "units.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const character_modifier_id
 character_modifier_ranged_dispersion_manip_mod( "ranged_dispersion_manip_mod" );
@@ -281,8 +282,8 @@ static void test_fast_shooting( npc &shooter, const int moves, float hit_rate )
     INFO( "Min aim speed: " << ccb::domains::character::aim_per_move( shooter,  *shooter.get_wielded_item(), shooter.body_state().recoil,
             target, aim_cache ) );
     CAPTURE( ccb::domains::character::get_modifier( shooter,  character_modifier_ranged_dispersion_manip_mod ) );
-    CAPTURE( shooter.get_wielded_item()->gun_skill().str() );
-    CAPTURE( shooter.get_skill_level( shooter.get_wielded_item()->gun_skill() ) );
+    CAPTURE( ccb::domains::items::gun_skill( *(shooter.get_wielded_item()) ).str() );
+    CAPTURE( shooter.get_skill_level( ccb::domains::items::gun_skill( *(shooter.get_wielded_item()) ) ) );
     CAPTURE( shooter.get_dex() );
     CAPTURE( to_milliliter( shooter.get_wielded_item()->volume() ) );
     CAPTURE( fast_stats.n() );

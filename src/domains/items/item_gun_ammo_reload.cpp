@@ -81,30 +81,33 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammotype ammo_plutonium( "plutonium" );
 
-item::reload_option::reload_option( const reload_option & ) = default;
+ccb::domains::items::ItemReloadOption::ItemReloadOption( const ItemReloadOption & ) = default;
 
-item::reload_option &item::reload_option::operator=( const reload_option & ) = default;
+ccb::domains::items::ItemReloadOption &ccb::domains::items::ItemReloadOption::operator=( const ItemReloadOption & ) = default;
 
-item::reload_option::reload_option( const Character *who, const item_location &target,
+ccb::domains::items::ItemReloadOption::ItemReloadOption( const Character *who, const item_location &target,
                                     const item_location &ammo, int pocket_index ) :
     who( who ), target( target ), ammo( ammo ), pocket_index( pocket_index )
 {
-    if( this->target->is_ammo_belt() && this->target->type->magazine->linkage ) {
+    if( ccb::domains::items::is_ammo_belt( *(this->target) ) && this->target->type->magazine->linkage ) {
         max_qty = this->who->charges_of( * this->target->type->magazine->linkage );
     }
     qty( max_qty );
 }
 
-int item::reload_option::moves() const
+int ccb::domains::items::ItemReloadOption::moves() const
 {
     int mv = ammo.obtain_cost( *who, qty() ) + ccb::domains::character::item_reload_cost( *(who),  *target, *ammo, qty() );
     if( target.has_parent() ) {
         item_location parent = target.parent_item();
         if( parent->is_gun() && !target->is_gunmod() ) {
-            mv += parent->get_reload_time() * 1.5;
+            mv += ccb::domains::items::get_reload_time( *(parent) ) * 1.5;
         } else if( parent->is_tool() ) {
             mv += 100;
         }
@@ -112,7 +115,7 @@ int item::reload_option::moves() const
     return mv;
 }
 
-void item::reload_option::qty( int val )
+void ccb::domains::items::ItemReloadOption::qty( int val )
 {
     item_pocket *integral_pocket = nullptr;
     if( pocket_index >= 0 ) {
@@ -120,7 +123,7 @@ void item::reload_option::qty( int val )
         // MAGAZINE targeted reload loads loose ammo and follows the
         // general capacity math below, scoped to that pocket so sibling
         // wells do not poison the count on multimag hosts.
-        const std::vector<item_pocket *> pockets = target->get_pockets(
+        const std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( *(target), 
         []( const item_pocket & ) {
             return true;
         } );
@@ -133,11 +136,11 @@ void item::reload_option::qty( int val )
         }
     }
 
-    bool ammo_in_container = ammo->is_ammo_container();
-    bool ammo_in_liquid_container = ammo->is_watertight_container();
+    bool ammo_in_container = ccb::domains::items::is_ammo_container( *(ammo) );
+    bool ammo_in_liquid_container = ccb::domains::items::is_watertight_container( *(ammo) );
     item &ammo_obj = ( ammo_in_container || ammo_in_liquid_container ) ?
                      // this is probably not the right way to do this. there is no guarantee whatsoever that ammo_obj will be an ammo
-                     *ammo->contents.all_items_top( pocket_type::CONTAINER ).front() : *ammo;
+                     *ammo->get_contents().all_items_top( pocket_type::CONTAINER ).front() : *ammo;
 
     if( ( ammo_in_container && !ammo_obj.is_ammo() ) ||
         ( ammo_in_liquid_container && !ammo_obj.made_of( phase_id::LIQUID ) ) ) {
@@ -153,9 +156,9 @@ void item::reload_option::qty( int val )
                              ? integral_pocket->remaining_ammo_capacity( ammo_obj.ammo_type() )
                              : 0;
     } else {
-        remaining_capacity = target->is_watertight_container() ?
-                             target->get_remaining_capacity_for_liquid( ammo_obj, true ) :
-                             target->remaining_ammo_capacity();
+        remaining_capacity = ccb::domains::items::is_watertight_container( *(target) ) ?
+                             ccb::domains::items::get_remaining_capacity_for_liquid( *(target),  ammo_obj, true ) :
+                             ccb::domains::items::remaining_ammo_capacity( *(target) );
     }
     if( ammo_obj.type->ammo ) {
         if( ammo_obj.ammo_type() == ammo_plutonium ) {
@@ -180,11 +183,11 @@ void item::reload_option::qty( int val )
 
 }
 
-int item::casings_count() const
+int ccb::domains::items::casings_count( const item &item_self )
 {
     int res = 0;
 
-    const_cast<item *>( this )->casings_handle( [&res]( item & ) {
+    ccb::domains::items::casings_handle( *(const_cast<item *>( (&item_self) )),  [&res]( item & ) {
         ++res;
         return false;
     } );
@@ -192,12 +195,12 @@ int item::casings_count() const
     return res;
 }
 
-void item::casings_handle( const std::function<bool( item & )> &func )
+void ccb::domains::items::casings_handle( item &item_self,  const std::function<bool( item & )> &func )
 {
-    if( !is_gun() && !is_tool() ) {
+    if( !item_self.is_gun() && !item_self.is_tool() ) {
         return;
     }
-    contents.casings_handle( func );
+    item_self.get_contents().casings_handle( func );
 }
 
 namespace
@@ -229,16 +232,16 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
     const auto unwrap_speedloader = [&]() {
         if( source().has_flag( flag_SPEEDLOADER ) || source().has_flag( flag_SPEEDLOADER_CLIP ) ) {
             if( preview_ammo ) {
-                preview_ammo = &preview_ammo->first_ammo();
+                preview_ammo = &ccb::domains::items::first_ammo( *(preview_ammo) );
             } else {
-                ammo = item_location( ammo, &ammo->first_ammo() );
+                ammo = item_location( ammo, &ccb::domains::items::first_ammo( *(ammo) ) );
             }
         }
     };
 
     // Targeted reload: MAGAZINE_WELL swap, or loose ammo into integral MAGAZINE.
     if( pocket_index >= 0 ) {
-        std::vector<item_pocket *> all_pockets = target.get_pockets(
+        std::vector<item_pocket *> all_pockets = ccb::domains::items::get_pockets( target, 
         []( const item_pocket & ) {
             return true;
         } );
@@ -260,7 +263,7 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
         if( integral_magazine ) {
             // Eject casings before the compatibility gate; a spent shell
             // fills the pocket and would make can_reload_with refuse.
-            target.casings_handle( [who]( item & e ) {
+            ccb::domains::items::casings_handle( target,  [who]( item & e ) {
                 return !who || who->i_add_or_drop( e );
             } );
         }
@@ -325,7 +328,7 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
         return true;
     }
 
-    if( !target.can_reload_with( source(), true ) ) {
+    if( !ccb::domains::items::can_reload_with( target,  source(), true ) ) {
         return false;
     }
     bool ammo_from_map = who && !ammo.held_by( *who );
@@ -333,10 +336,10 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
 
     // limit quantity of ammo loaded to remaining capacity
     int limit = 0;
-    if( target.is_watertight_container() && source().made_of_from_type( phase_id::LIQUID ) ) {
-        limit = target.get_remaining_capacity_for_liquid( source() );
+    if( ccb::domains::items::is_watertight_container( target ) && source().made_of_from_type( phase_id::LIQUID ) ) {
+        limit = ccb::domains::items::get_remaining_capacity_for_liquid( target,  source() );
     } else if( source().is_ammo() ) {
-        limit = target.ammo_capacity( source().ammo_type() ) - target.ammo_remaining( );
+        limit = ccb::domains::items::ammo_capacity( target,  source().ammo_type() ) - target.ammo_remaining( );
     }
 
     if( source().ammo_type() == ammo_plutonium ) {
@@ -345,14 +348,14 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
 
     qty = std::min( qty, limit );
 
-    target.casings_handle( [who]( item & e ) {
+    ccb::domains::items::casings_handle( target,  [who]( item & e ) {
         return !who || who->i_add_or_drop( e );
     } );
 
     if( target.is_magazine() ) {
         qty = std::min( qty, source().charges );
 
-        if( who && target.is_ammo_belt() && target.type->magazine->linkage ) {
+        if( who && ccb::domains::items::is_ammo_belt( target ) && target.type->magazine->linkage ) {
             if( !ccb::domains::character::use_charges_if_avail( *(who),  *target.type->magazine->linkage, qty ) ) {
                 debugmsg( "insufficient linkages available when reloading ammo belt" );
             }
@@ -363,32 +366,32 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
 
         if( source().ammo_type() == ammo_plutonium ) {
             // any excess is wasted rather than overfilling the item
-            item_copy.charges = std::min( qty * PLUTONIUM_CHARGES, target.ammo_capacity( ammo_plutonium ) );
-            item_copy.mark_internal_plutonium_fuel();
+            item_copy.charges = std::min( qty * PLUTONIUM_CHARGES, ccb::domains::items::ammo_capacity( target,  ammo_plutonium ) );
+            ccb::domains::items::mark_internal_plutonium_fuel( item_copy );
         } else {
             item_copy.charges = qty;
         }
 
         target.put_in( item_copy, pocket_type::MAGAZINE );
 
-    } else if( target.is_watertight_container() && source().made_of_from_type( phase_id::LIQUID ) ) {
+    } else if( ccb::domains::items::is_watertight_container( target ) && source().made_of_from_type( phase_id::LIQUID ) ) {
         item contents( source() );
-        target.fill_with( contents, qty );
+        ccb::domains::items::fill_with( target,  contents, qty );
         if( who && ammo.has_parent() ) {
-            ammo.parent_item()->contained_where( source() )->on_contents_changed();
+            ccb::domains::items::contained_where( *(ammo.parent_item()),  source() )->on_contents_changed();
         }
         source().charges -= qty;
     } else {
         std::optional<item> magazine_removed;
         bool allow_wield = false;
         // if we already have a magazine loaded prompt to eject it
-        if( target.magazine_current() ) {
+        if( ccb::domains::items::magazine_current( target ) ) {
             // we don't want to replace wielded `ammo` with ejected magazine
             // as it will invalidate `ammo`. Also keep wielding the item being reloaded.
             allow_wield = ( who && !who->is_wielding( source() ) && !who->is_wielding( target ) );
             // Defer placing the magazine into inventory until new magazine is installed.
-            magazine_removed = *target.magazine_current();
-            target.remove_item( *target.magazine_current() );
+            magazine_removed = *ccb::domains::items::magazine_current( target );
+            target.remove_item( *ccb::domains::items::magazine_current( target ) );
         }
 
         target.put_in( source(), pocket_type::MAGAZINE_WELL );
@@ -449,7 +452,7 @@ std::optional<bool> reload_copy_capacity( const item &root, int64_t target )
     if( root.uid().get_value() == target ) {
         return true;
     }
-    for( const item_pocket *pocket : root.get_pockets( []( const item_pocket & ) {
+    for( const item_pocket *pocket : ccb::domains::items::get_pockets( root,  []( const item_pocket & ) {
     return true;
 } ) ) {
         for( const item *child : pocket->all_items_top() ) {
@@ -464,9 +467,9 @@ std::optional<bool> reload_copy_capacity( const item &root, int64_t target )
 
 } // namespace
 
-bool item::reload( Character &u, item_location ammo, int qty, int pocket_index )
+bool ccb::domains::items::reload( item &item_self,  Character &u, item_location ammo, int qty, int pocket_index )
 {
-    return reload_contents( *this, &u, std::move( ammo ), qty, pocket_index, nullptr );
+    return reload_contents( item_self, &u, std::move( ammo ), qty, pocket_index, nullptr );
 }
 
 std::optional<item> preview_reload( const item &target, item_location ammo, int qty,
@@ -543,29 +546,29 @@ item_location reload_item_at( item_location root, const std::vector<size_t> &pat
     return root;
 }
 
-bool item::detonate( const tripoint_bub_ms &p, std::vector<item> &drops )
+bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p, std::vector<item> &drops )
 {
-    const Creature *source = get_player_character().get_faction()->id == owner
+    const Creature *source = get_player_character().get_faction()->id == item_self.runtime_state().owner
                              ? &get_player_character()
                              : nullptr;
-    if( type->explosion.power >= 0 ) {
-        explosion_handler::explosion( source, p, type->explosion );
+    if( item_self.type->explosion.power >= 0 ) {
+        explosion_handler::explosion( source, p, item_self.type->explosion );
         return true;
-    } else if( type->ammo && ( type->ammo->special_cookoff || type->ammo->cookoff ) ) {
-        int charges_remaining = charges;
+    } else if( item_self.type->ammo && ( item_self.type->ammo->special_cookoff || item_self.type->ammo->cookoff ) ) {
+        int charges_remaining = item_self.charges;
         const int rounds_exploded = rng( 1, charges_remaining / 2 );
-        if( type->ammo->special_cookoff ) {
+        if( item_self.type->ammo->special_cookoff ) {
             // If it has a special effect just trigger it.
-            apply_ammo_effects( nullptr, p, type->ammo->ammo_effects, 1 );
+            apply_ammo_effects( nullptr, p, item_self.type->ammo->ammo_effects, 1 );
         }
-        if( type->ammo->cookoff ) {
+        if( item_self.type->ammo->cookoff ) {
             // If ammo type can burn, then create an explosion proportional to quantity.
             float power = 3.0f * std::pow( rounds_exploded / 25.0f, 0.25f );
             explosion_handler::explosion( nullptr, p, power, 0.0f, false, 0 );
         }
         charges_remaining -= rounds_exploded;
         if( charges_remaining > 0 ) {
-            item temp_item = *this;
+            item temp_item = item_self;
             temp_item.charges = charges_remaining;
             drops.push_back( temp_item );
         }

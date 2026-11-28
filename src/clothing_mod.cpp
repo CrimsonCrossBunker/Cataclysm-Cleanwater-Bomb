@@ -13,6 +13,7 @@
 #include "generic_factory.h"
 #include "item.h"
 #include "lua_platform_content.h"
+#include "domains/items/item_armor_ops.h"
 
 namespace
 {
@@ -104,8 +105,8 @@ void clothing_mod::load( const JsonObject &jo, std::string_view )
 
 float clothing_mod::get_mod_val( const clothing_mod_type &type, const item &it ) const
 {
-    const int thickness = it.get_thickness();
-    const int coverage = it.get_avg_coverage();
+    const int thickness = ccb::domains::items::get_thickness( it );
+    const int coverage = ccb::domains::items::get_avg_coverage( it );
     float result = 0.0f;
     for( const mod_value &mv : mod_values ) {
         if( mv.type == type ) {

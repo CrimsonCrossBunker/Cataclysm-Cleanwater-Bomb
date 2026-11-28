@@ -31,6 +31,8 @@
 #include "vpart_range.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_VEHICLE( "ACT_VEHICLE" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -402,7 +404,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
             vehicle_part &vp = veh.part( vp_ind );
             if( vp.is_tank() ) {
                 // The source and tank may have changed while the activity was running.
-                if( !src->is_container() || src->num_item_stacks() != 1 ) {
+                if( !src->is_container() || ccb::domains::items::num_item_stacks( *(src) ) != 1 ) {
                     you.add_msg_if_player( m_info, _( "You can no longer refill this tank from that container." ) );
                     break;
                 }
@@ -438,7 +440,7 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 handler.unseal_pocket_containing( src );
 
                 int qty = src->charges;
-                vp.base.reload( you, std::move( src ), qty );
+                ccb::domains::items::reload( vp.base,  you, std::move( src ), qty );
 
                 //~ 1$s vehicle name, 2$s reactor name
                 you.add_msg_if_player( m_good, _( "You refuel the %1$s's %2$s." ), veh.name, vp.name() );

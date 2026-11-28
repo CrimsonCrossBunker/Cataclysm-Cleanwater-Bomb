@@ -75,6 +75,13 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 #if defined(__ANDROID__)
     #include <SDL_keyboard.h>
@@ -131,7 +138,7 @@ item_name_t &get_cached_name( item const *it )
         return item_name_cache
                .emplace( it, item_name_t{ remove_color_tags( it->tname( 1, tname::tname_sort_key ) ),
                                           remove_color_tags( it->tname( 1, tname::unprefixed_tname, true ) ),
-                                          it->aggregated_contents().count } )
+                                          ccb::domains::items::aggregated_contents( *(it) ).count } )
                .first->second;
     }
 
@@ -219,7 +226,7 @@ bool is_worn_ablative( item_location const &container, item_location const &chil
 {
     // if the item is in an ablative pocket then put it with the item it is in
     // first do a short circuit test if the parent has ablative pockets at all
-    return container->is_ablative() && container->is_worn_by_player() &&
+    return ccb::domains::items::is_ablative( *(container) ) && ccb::domains::items::is_worn_by_player( *(container) ) &&
            child.parent_pocket()->get_pocket_data()->ablative;
 }
 
@@ -297,13 +304,13 @@ class selection_column_preset : public inventory_selector_preset
             } else if( available_count != 1 && !item->count_by_charges() ) {
                 res += string_format( "%s ", entry.any_item()->type->item_measure_prefix( available_count ) );
             }
-            if( item->is_money() ) {
+            if( ccb::domains::items::is_money( *(item) ) ) {
                 cata_assert( available_count == entry.get_stack_size() );
                 if( entry.chosen_count > 0 && entry.chosen_count < available_count ) {
-                    res += item->display_money( available_count, item->ammo_remaining( ),
+                    res += ccb::domains::items::display_money( *(item),  available_count, item->ammo_remaining( ),
                                                 entry.get_selected_charges() );
                 } else {
-                    res += item->display_money( available_count, item->ammo_remaining( ) );
+                    res += ccb::domains::items::display_money( *(item),  available_count, item->ammo_remaining( ) );
                 }
             } else if( item->count_by_charges() ) {
                 const size_t total = entry.get_total_charges();
@@ -315,7 +322,7 @@ class selection_column_preset : public inventory_selector_preset
                                                          item->type->item_measure_prefix( selected ),
                                                          item->type->item_measure_prefix( total ) ) );
                 } else {
-                    res += item->display_name_with_count( total );
+                    res += ccb::domains::items::display_name_with_count( *(item),  total );
                 }
             } else {
                 res += item->display_name( available_count );
@@ -713,7 +720,7 @@ const item_category *inventory_entry::get_category_ptr() const
     if( !is_item() ) {
         return nullptr;
     }
-    cached_category_ptr = &any_item()->get_category_of_contents();
+    cached_category_ptr = &ccb::domains::items::get_category_of_contents( *(any_item()) );
     return cached_category_ptr;
 }
 
@@ -789,7 +796,7 @@ bool inventory_selector_preset::sort_compare( const inventory_entry &lhs,
 {
     auto const sort_key = []( inventory_entry const & e ) {
         return std::make_tuple( *e.cached_name, e.contents_count, *e.cached_name_full,
-                                e.any_item()->link_sort_key(), e.generation );
+                                ccb::domains::items::link_sort_key( *(e.any_item()) ), e.generation );
     };
     return localized_compare( sort_key( lhs ), sort_key( rhs ) );
 }
@@ -802,7 +809,7 @@ bool inventory_selector_preset::cat_sort_compare( const inventory_entry &lhs,
 
 nc_color inventory_selector_preset::get_color( const inventory_entry &entry ) const
 {
-    return entry.is_item() ? entry.any_item()->color_in_inventory() : c_magenta;
+    return entry.is_item() ? ccb::domains::items::color_in_inventory( *(entry.any_item()) ) : c_magenta;
 }
 
 std::function<bool( const inventory_entry & )> inventory_selector_preset::get_filter(
@@ -819,11 +826,11 @@ std::string inventory_selector_preset::get_caption( const inventory_entry &entry
 {
     size_t count = entry.get_stack_size();
     std::string disp_name;
-    if( entry.any_item()->is_money() ) {
-        disp_name = entry.any_item()->display_money( count, entry.any_item()->ammo_remaining( ) );
+    if( ccb::domains::items::is_money( *(entry.any_item()) ) ) {
+        disp_name = ccb::domains::items::display_money( *(entry.any_item()),  count, entry.any_item()->ammo_remaining( ) );
     } else {
         count = entry.any_item()->count_by_charges() ? entry.get_total_charges() : count;
-        return entry.any_item()->display_name_with_count( count, true );
+        return ccb::domains::items::display_name_with_count( *(entry.any_item()),  count, true );
     }
 
     return ( count > 1 ) ? string_format( "%s %s",
@@ -853,18 +860,18 @@ std::string inventory_selector_preset::get_cell_text( const inventory_entry &ent
             // if we want additional info for all items or it is worn then add the additional info
             if( info_display == "ALL" || ( info_display == "WORN" &&
                                            is_worn_id( entry.get_category_ptr()->get_id() ) &&
-                                           actual_item.is_worn_by_player() ) ) {
+                                           ccb::domains::items::is_worn_by_player( actual_item ) ) ) {
                 if( cell_index == 0 && !text.empty() &&
-                    actual_item.is_container() && actual_item.has_unrestricted_pockets() ) {
+                    actual_item.is_container() && ccb::domains::items::has_unrestricted_pockets( actual_item ) ) {
                     auto ok_unrestricted_container = []( const item_pocket & pocket ) {
                         return item_pocket::ok_default_containers( pocket ) && !pocket.is_restricted();
                     };
-                    const units::volume total_capacity = actual_item.get_volume_capacity( ok_unrestricted_container );
-                    const units::mass total_capacity_weight = actual_item.get_total_weight_capacity( true );
-                    const units::length max_containable_length = actual_item.max_containable_length( true );
+                    const units::volume total_capacity = ccb::domains::items::get_volume_capacity( actual_item,  ok_unrestricted_container );
+                    const units::mass total_capacity_weight = ccb::domains::items::get_total_weight_capacity( actual_item,  true );
+                    const units::length max_containable_length = ccb::domains::items::max_containable_length( actual_item,  true );
 
-                    const units::volume actual_capacity = actual_item.get_contents_volume( ok_unrestricted_container );
-                    const units::mass actual_capacity_weight = actual_item.get_total_contained_weight( true );
+                    const units::volume actual_capacity = ccb::domains::items::get_contents_volume( actual_item,  ok_unrestricted_container );
+                    const units::mass actual_capacity_weight = ccb::domains::items::get_total_contained_weight( actual_item,  true );
 
                     container_data container_data = {
                         actual_capacity,
@@ -941,7 +948,7 @@ bool inventory_holster_preset::is_shown( const item_location &contained ) const
         return false;
     }
     if( !is_container( contained ) && contained->made_of( phase_id::LIQUID ) &&
-        !contained->is_frozen_liquid() ) {
+        !ccb::domains::items::is_frozen_liquid( *(contained) ) ) {
         // spilt liquid cannot be picked up
         return false;
     }
@@ -964,7 +971,7 @@ std::string inventory_holster_preset::get_denial( const item_location &it ) cons
         }
     }
 
-    if( it->is_bucket_nonempty() ) {
+    if( ccb::domains::items::is_bucket_nonempty( *(it) ) ) {
         return "item would spill";
     }
 
@@ -972,7 +979,7 @@ std::string inventory_holster_preset::get_denial( const item_location &it ) cons
     item_copy.charges = 1;
     item_location parent = it.has_parent() ? it.parent_item() : item_location();
 
-    ret_val<void> ret = holster->can_contain( item_copy, false, false, true, false, parent );
+    ret_val<void> ret = ccb::domains::items::can_contain( *(holster),  item_copy, false, false, true, false, parent );
     if( !ret.success() ) {
         return !ret.str().empty() ? ret.str() : "item can't be stored there";
     }
@@ -1314,7 +1321,7 @@ void inventory_column::set_stack_favorite( inventory_entry &entry,
         const bool favorite )
 {
     for( item_location &loc : entry.locations ) {
-        loc->set_favorite( favorite );
+        ccb::domains::items::set_favorite( *(loc),  favorite );
     }
     entry.make_entry_cell_cache( preset );
 }
@@ -1329,7 +1336,7 @@ void inventory_column::set_collapsed( inventory_entry &entry, const bool collaps
         std::vector<item_location> &locations = entry.locations;
 
         for( item_location &loc : locations ) {
-            for( item_pocket *pocket : loc->get_pockets( []( const item_pocket & pocket ) {
+            for( item_pocket *pocket : ccb::domains::items::get_pockets( *(loc),  []( const item_pocket & pocket ) {
             return pocket.is_standard_type() || pocket.is_type( pocket_type::MOD );
             } ) ) {
                 pocket->settings.set_collapse( collapse );
@@ -1409,10 +1416,10 @@ inventory_entry *inventory_column::add_entry( const inventory_entry &entry )
                    entry_item.where() == found_entry_item.where() &&
                    entry_item.pos_abs() == found_entry_item.pos_abs() &&
                    entry_item.parent_item() == found_entry_item.parent_item() &&
-                   entry_item->is_collapsed() == found_entry_item->is_collapsed() &&
-                   entry_item->link_length() == found_entry_item->link_length() &&
-                   entry_item->max_link_length() == found_entry_item->max_link_length() &&
-                   entry_item->display_stacked_with( *found_entry_item, preset.get_checking_components() );
+                   ccb::domains::items::is_collapsed( *(entry_item) ) == ccb::domains::items::is_collapsed( *(found_entry_item) ) &&
+                   ccb::domains::items::link_length( *(entry_item) ) == ccb::domains::items::link_length( *(found_entry_item) ) &&
+                   ccb::domains::items::max_link_length( *(entry_item) ) == ccb::domains::items::max_link_length( *(found_entry_item) ) &&
+                   ccb::domains::items::display_stacked_with( *(entry_item),  *found_entry_item, preset.get_checking_components() );
         } );
         if( entry_with_loc != dest.end() ) {
             std::vector<item_location> &locations = entry_with_loc->locations;
@@ -1528,12 +1535,12 @@ void inventory_column::collate()
             if( e->is_item() && e->get_category_ptr() == outer->get_category_ptr() &&
                 e->any_item()->is_favorite == outer->any_item()->is_favorite &&
                 e->any_item()->typeId() == outer->any_item()->typeId() &&
-                std::min( 0, e->any_item()->link_length() ) == std::min( 0, outer->any_item()->link_length() ) &&
-                e->any_item()->max_link_length() == outer->any_item()->max_link_length() &&
+                std::min( 0, ccb::domains::items::link_length( *(e->any_item()) ) ) == std::min( 0, ccb::domains::items::link_length( *(outer->any_item()) ) ) &&
+                ccb::domains::items::max_link_length( *(e->any_item()) ) == ccb::domains::items::max_link_length( *(outer->any_item()) ) &&
                 ( !indent_entries() ||
                   e->any_item().parent_item() == outer->any_item().parent_item() ) &&
                 ( e->is_collation_header() || !e->chevron ) &&
-                e->any_item()->is_same_relic( *outer->any_item() ) ) {
+                ccb::domains::items::is_same_relic( *(e->any_item()),  *outer->any_item() ) ) {
 
                 if( !outer->is_collated() ) {
                     outer->collation_meta = std::make_shared<collation_meta_t>(
@@ -2035,7 +2042,7 @@ inventory_entry *inventory_selector::add_shown_entry( inventory_column &target_c
                            true, chosen_count,
                            entry_generation_number++, topmost_parent, chevron );
 
-    entry.collapsed = locations.front()->is_collapsed();
+    entry.collapsed = ccb::domains::items::is_collapsed( *(locations.front()) );
     inventory_entry *const ret = target_column.add_entry( entry );
 
     shared_ptr_fast<ui_adaptor> current_ui = ui.lock();
@@ -2056,7 +2063,7 @@ bool inventory_selector::add_entry_rec( inventory_column &entry_column,
     const bool shown = preset.is_shown( loc );
     inventory_column temp_children( preset );
     bool vis_contents;
-    if( add_efiles && loc->is_estorage() ) {
+    if( add_efiles && ccb::domains::items::is_estorage( *(loc) ) ) {
         vis_contents = add_contained_efiles( loc );
     } else {
         vis_contents =
@@ -2083,7 +2090,7 @@ bool inventory_selector::drag_drop_item( item *sourceItem, item *destItem )
     if( sourceItem == destItem ) {
         return false;
     }
-    auto pockets = destItem->get_container_pockets();
+    auto pockets = ccb::domains::items::get_container_pockets( *(destItem) );
     if( pockets.empty() ) {
         popup( _( "Destination has no pockets." ) );
         return false;
@@ -2091,7 +2098,7 @@ bool inventory_selector::drag_drop_item( item *sourceItem, item *destItem )
     int base_move_cost = 0;
     auto parentContainers = u.parents( *sourceItem );
     for( item *parent : parentContainers ) {
-        base_move_cost += parent->obtain_cost( *sourceItem );
+        base_move_cost += ccb::domains::items::obtain_cost( *(parent),  *sourceItem );
     }
     std::vector<item_pocket *> containable_pockets;
     uilist action_menu;
@@ -2178,12 +2185,12 @@ void inventory_selector::add_contained_gunmods( Character &you, item &gun )
         gunmods.erase(
             std::remove_if(
         gunmods.begin(), gunmods.end(), []( const item * i ) {
-            return i->is_irremovable();
+            return ccb::domains::items::is_irremovable( *(i) );
         } ),
         gunmods.end() );
     };
 
-    std::vector<item *> mods = gun.gunmods();
+    std::vector<item *> mods = ccb::domains::items::gunmods( gun );
     item_location gun_item_location( you, &gun );
 
     filter_irremovable( mods );
@@ -2197,7 +2204,7 @@ void inventory_selector::add_contained_gunmods( Character &you, item &gun )
 bool inventory_selector::add_contained_ebooks( item_location &container )
 {
     bool ret = false;
-    if( !container->is_estorage() ) {
+    if( !ccb::domains::items::is_estorage( *(container) ) ) {
         return ret;
     }
 
@@ -2212,11 +2219,11 @@ bool inventory_selector::add_contained_ebooks( item_location &container )
 bool inventory_selector::add_contained_efiles( item_location &container )
 {
     bool ret = false;
-    if( !container->is_estorage() ) {
+    if( !ccb::domains::items::is_estorage( *(container) ) ) {
         return ret;
     }
 
-    for( item *it : container->efiles() ) {
+    for( item *it : ccb::domains::items::efiles( *(container) ) ) {
         item_location child( container, it );
         add_entry( own_inv_column, std::vector<item_location>( 1, child ) );
         ret = true;
@@ -3648,7 +3655,7 @@ void inventory_column::remove_duplicate_itypes( bool include_variants )
         for( inventory_entry inv_entry : audited_entries ) {
             for( item_location &loc : inv_entry.locations ) {
                 itype_id item_id = loc->typeId();
-                std::string variant_id = loc->has_itype_variant() ? loc->itype_variant().id : "";
+                std::string variant_id = ccb::domains::items::has_itype_variant( *(loc) ) ? ccb::domains::items::itype_variant( *(loc) ).id : "";
                 if( !item_types.count( item_id ) || ( include_variants && !variant_types.count( variant_id ) ) ) {
                     held_locs.emplace_back( loc );
                 }
@@ -4138,7 +4145,7 @@ inventory_selector::header_stats container_inventory_selector::get_raw_stats() c
     units::volume rigid_capacity = 0_ml;
     units::volume flex_capacity = 0_ml;
     units::volume flex_contents = 0_ml;
-    for( const item_pocket *p : loc->get_container_pockets() ) {
+    for( const item_pocket *p : ccb::domains::items::get_container_pockets( *(loc) ) ) {
         pocket_constraint pc( p );
         pc.constrain_by( container_constraints );
         pockets.emplace_back( p, pc );
@@ -4153,9 +4160,9 @@ inventory_selector::header_stats container_inventory_selector::get_raw_stats() c
 
     std::string weight_label_override = _( "Contents Weight:" );
     return get_pocket_summary_header_stats(
-               loc->get_total_contained_weight(),
-               std::min( loc->get_total_weight_capacity(), container_constraints.weight_capacity ),
-               loc->get_contents_volume(),
+               ccb::domains::items::get_total_contained_weight( *(loc) ),
+               std::min( ccb::domains::items::get_total_weight_capacity( *(loc) ), container_constraints.weight_capacity ),
+               ccb::domains::items::get_contents_volume( *(loc) ),
                rigid_capacity + std::min( container_constraints.remaining_volume + flex_contents, flex_capacity ),
                pockets, true,
                &weight_label_override, nullptr
@@ -4184,9 +4191,9 @@ std::vector<reload_target> get_possible_reload_targets( const item_location &tar
     auto append_owner = [&opts]( const item_location & owner ) {
         // pocket_index is the position in contents (stable across empty
         // wells), not the position in magazines_current().
-        const bool multimag = owner->uses_firing_requirements();
+        const bool multimag = ccb::domains::items::uses_firing_requirements( *(owner) );
         int idx = 0;
-        for( const item_pocket *p : owner->get_pockets( pocket_filter ) ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *(owner),  pocket_filter ) ) {
             if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
                 reload_target well;
                 well.target = owner;
@@ -4242,7 +4249,7 @@ std::vector<reload_target> get_possible_reload_targets( const item_location &tar
     };
 
     append_owner( target );
-    for( const item *mod : target->gunmods() ) {
+    for( const item *mod : ccb::domains::items::gunmods( *(target) ) ) {
         append_owner( item_location( target, const_cast<item *>( mod ) ) );
     }
 
@@ -4259,7 +4266,7 @@ static bool reload_target_accepts( const reload_target &rt, const item_location 
             return false;
         }
         int idx = 0;
-        for( const item_pocket *p : rt.owner->get_pockets( []( const item_pocket & ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *(rt.owner),  []( const item_pocket & ) {
         return true;
     } ) ) {
             if( idx == rt.pocket_index ) {
@@ -4321,7 +4328,7 @@ void ammo_inventory_selector::set_all_entries_chosen_count()
             if( rt.kind == reload_target::kind::well ) {
                 const item_pocket *well = nullptr;
                 int idx = 0;
-                for( const item_pocket *p : rt.owner->get_pockets( []( const item_pocket & ) {
+                for( const item_pocket *p : ccb::domains::items::get_pockets( *(rt.owner),  []( const item_pocket & ) {
                 return true;
             } ) ) {
                     if( idx == rt.pocket_index ) {
@@ -4468,7 +4475,7 @@ void inventory_selector::action_examine( const item_location &sitem )
     std::vector<iteminfo> vThisItem;
     std::vector<iteminfo> vDummy;
 
-    sitem->info( true, vThisItem );
+    ccb::domains::items::info( *(sitem),  true, vThisItem );
     vThisItem.insert( vThisItem.begin(),
     { {}, string_format( _( "Location: %s" ), sitem.describe( &u ) ) } );
 
@@ -4866,7 +4873,7 @@ void inventory_multiselector::deselect_contained_items()
                         continue;
                     }
                     bool deselected = false;
-                    for( const item *item_contained : loc_container->all_items_ptr() ) {
+                    for( const item *item_contained : ccb::domains::items::all_items_ptr( *(loc_container) ) ) {
                         for( const item_location &selected_loc : selected->locations ) {
                             if( selected_loc.get_item() == item_contained ) {
                                 set_chosen_count( *selected, 0 );
@@ -4885,7 +4892,7 @@ void inventory_multiselector::deselect_contained_items()
     for( inventory_column *col : get_all_columns() ) {
         for( inventory_entry *selected : col->get_entries(
         []( const inventory_entry & entry ) {
-        return entry.is_item() && entry.chosen_count > 0 && entry.locations.front()->is_frozen_liquid() &&
+        return entry.is_item() && entry.chosen_count > 0 && ccb::domains::items::is_frozen_liquid( *(entry.locations.front()) ) &&
                    // Frozen liquid can be selected if it has the SHREDDED flag.
                    !entry.locations.front()->has_flag( json_flag_SHREDDED ) &&
                    (
@@ -5043,7 +5050,7 @@ drop_locations inventory_drop_selector::execute()
     for( const std::pair<item_location, int> &drop_pair : to_use ) {
         bool should_drop = true;
         if( drop_pair.first->made_of_from_type( phase_id::LIQUID ) &&
-            !drop_pair.first->is_frozen_liquid() ) {
+            !ccb::domains::items::is_frozen_liquid( *(drop_pair.first) ) ) {
             if( should_drop_liquid == drop_liquid::ask ) {
                 if( !warn_liquid || query_yn(
                         _( "You are dropping liquid from its container.  You might not be able to pick it back up.  Really do so?" ) ) ) {
@@ -5111,7 +5118,7 @@ inventory_selector::header_stats inventory_insert_selector::get_raw_stats() cons
     units::volume rigid_capacity = 0_ml;
     units::volume flex_capacity = 0_ml;
     units::volume flex_contents = 0_ml;
-    for( const item_pocket *p : loc->get_container_pockets() ) {
+    for( const item_pocket *p : ccb::domains::items::get_container_pockets( *(loc) ) ) {
         pocket_constraint pc( p );
         pc.constrain_by( container_constraints );
         pockets.emplace_back( p, pc );
@@ -5125,9 +5132,9 @@ inventory_selector::header_stats inventory_insert_selector::get_raw_stats() cons
 
     std::string weight_label_override = _( "Contents Weight:" );
     header_stats stats = get_pocket_summary_header_stats(
-                             loc->get_total_contained_weight(),
-                             std::min( loc->get_total_weight_capacity(), container_constraints.weight_capacity ),
-                             loc->get_contents_volume(),
+                             ccb::domains::items::get_total_contained_weight( *(loc) ),
+                             std::min( ccb::domains::items::get_total_weight_capacity( *(loc) ), container_constraints.weight_capacity ),
+                             ccb::domains::items::get_contents_volume( *(loc) ),
                              rigid_capacity + std::min( container_constraints.remaining_volume + flex_contents, flex_capacity ),
                              pockets,
                              true,
@@ -5337,7 +5344,7 @@ inventory_selector::header_stats pickup_selector::get_raw_stats() const
 
 bool inventory_examiner::check_parent_item()
 {
-    return !( parent_item->is_container_empty() || empty() );
+    return !( ccb::domains::items::is_container_empty( *(parent_item) ) || empty() );
 }
 
 int inventory_examiner::cleanup() const
@@ -5354,7 +5361,7 @@ void inventory_examiner::draw_item_details( const item_location &sitem )
     std::vector<iteminfo> vThisItem;
     std::vector<iteminfo> vDummy;
 
-    sitem->info( true, vThisItem );
+    ccb::domains::items::info( *(sitem),  true, vThisItem );
 
     item_info_data data( sitem->tname( 1, tname::unprefixed_tname, true ), sitem->type_name(),
                          vThisItem, vDummy,

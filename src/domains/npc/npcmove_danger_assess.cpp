@@ -1,5 +1,6 @@
 #include "npc_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -41,7 +42,7 @@ void npc::assess_danger()
     const item_location firearm = get_wielded_item();
     const bool npc_ranged = firearm && firearm->is_gun() &&
                             ( !is_player_ally() || ( rules.has_flag( ally_rule::use_guns ) &&
-                                ( !rules.has_flag( ally_rule::use_silent ) || firearm->is_silent() ) ) );
+                                ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( *(firearm) ) ) ) );
 
     if( !confident_range_cache ) {
         invalidate_range_cache();
@@ -509,7 +510,7 @@ void npc::act_on_danger_assessment()
         }
         const Character *person = enemy->as_character();
         const item_location weapon = person ? person->get_wielded_item() : item_location();
-        return weapon && weapon->is_gun() && weapon->ammo_sufficient( person );
+        return weapon && weapon->is_gun() && ccb::domains::items::ammo_sufficient( *(weapon),  person );
     } );
     if( support_leader && !has_effect( effect_npc_fire_bad ) ) {
         if( has_effect( effect_npc_run_away ) ) {

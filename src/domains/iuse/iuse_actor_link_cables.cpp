@@ -116,6 +116,9 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_power_cord( "power_cord" );
 
@@ -166,20 +169,20 @@ std::optional<int> link_up_actor::link_to_veh_app( Character *p, item &it,
 std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, map &here,
         const vpart_position &endpoint, const bool to_ports ) const
 {
-    const bool joining_vehicles = it.link_has_state( link_state::vehicle_port ) ||
-                                  it.link_has_state( link_state::vehicle_battery );
+    const bool joining_vehicles = ccb::domains::items::link_has_state( it,  link_state::vehicle_port ) ||
+                                  ccb::domains::items::link_has_state( it,  link_state::vehicle_battery );
     const bool power_cord = it.typeId() == itype_power_cord;
     vehicle &destination = endpoint.vehicle();
     if( joining_vehicles ) {
-        vehicle *previous = it.link().t_veh.get();
+        vehicle *previous = ccb::domains::items::link( it ).t_veh.get();
         if( !previous ) {
-            previous = vehicle::find_vehicle( here, it.link().t_abs_pos );
+            previous = vehicle::find_vehicle( here, ccb::domains::items::link( it ).t_abs_pos );
         }
         if( !previous ) {
             who.add_msg_if_player( m_bad, _( "The first end of the cable is no longer connected." ) );
             return std::nullopt;
         }
-        const item::link_data &first = it.link();
+        const item::link_data &first = ccb::domains::items::link( it );
         const int port = previous->avail_linkable_part( first.t_mount,
             first.target == link_state::vehicle_port );
         if( port < 0 || ( first.t_part_uid > 0 &&
@@ -188,7 +191,7 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
             return std::nullopt;
         }
         if( power_cord && previous->is_powergrid() && destination.is_powergrid() ) {
-            const tripoint_abs_ms from = previous->mount_to_tripoint_abs( it.link().t_mount );
+            const tripoint_abs_ms from = previous->mount_to_tripoint_abs( ccb::domains::items::link( it ).t_mount );
             const tripoint_abs_ms to = destination.mount_to_tripoint_abs( endpoint.mount_pos3() );
             if( from.z() == to.z() && from.xy().raw().distance( to.xy().raw() ) <= 1.5f &&
                 previous->merge_appliance_into_grid( &here, destination ) ) {
@@ -200,8 +203,8 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
         }
     }
 
-    const bool had_bio_link = it.link_has_state( link_state::bio_cable );
-    const ret_val<void> result = it.link_to( destination, endpoint.mount_pos3(),
+    const bool had_bio_link = ccb::domains::items::link_has_state( it,  link_state::bio_cable );
+    const ret_val<void> result = ccb::domains::items::link_to( it,  destination, endpoint.mount_pos3(),
         to_ports ? link_state::vehicle_port : link_state::vehicle_battery );
     if( !result.success() ) {
         who.add_msg_if_player( m_bad, result.str() );
@@ -214,7 +217,7 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
         }
         if( power_cord ) {
             // The installed cable parts now maintain the connection.
-            it.reset_link( true, &who );
+            ccb::domains::items::reset_link( it,  true, &who );
         }
     } else {
         const int part_index = destination.avail_linkable_part( endpoint.mount_pos3(), to_ports );
@@ -222,11 +225,11 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
                                  destination.part( part_index ).name( false );
         if( had_bio_link ) {
             who.add_msg_if_player( m_good, _( "You are now plugged into the %s." ), name );
-            it.link().source = link_state::bio_cable;
+            ccb::domains::items::link( it ).source = link_state::bio_cable;
         } else {
             who.add_msg_if_player( _( "You connect the %1$s to the %2$s." ), it.type_name(), name );
         }
-        it.process( here, &who, who.pos_bub( here ) );
+        ccb::domains::items::process( it,  here, &who, who.pos_bub( here ) );
     }
     who.mod_moves( -move_cost );
     return joining_vehicles ? 1 : 0; // The caller consumes a completed cable.
@@ -262,13 +265,13 @@ std::optional<int> link_up_actor::link_tow_cable( Character *p, item &it,
 std::optional<int> link_up_actor::attach_tow_cable( Character &who, item &it, map &here,
         const vpart_position &endpoint, const bool to_towing ) const
 {
-    const bool starting = it.has_no_links();
-    if( !starting && !it.link_has_states( to_towing ? link_state::no_link : link_state::vehicle_tow,
+    const bool starting = ccb::domains::items::has_no_links( it );
+    if( !starting && !ccb::domains::items::link_has_states( it,  to_towing ? link_state::no_link : link_state::vehicle_tow,
                                           to_towing ? link_state::vehicle_tow : link_state::no_link ) ) {
         return std::nullopt;
     }
     vehicle &destination = endpoint.vehicle();
-    const ret_val<void> result = it.link_to( destination, endpoint.mount_pos3(),
+    const ret_val<void> result = ccb::domains::items::link_to( it,  destination, endpoint.mount_pos3(),
         link_state::vehicle_tow );
     if( !result.success() ) {
         who.add_msg_if_player( m_bad, result.str() );
@@ -276,11 +279,11 @@ std::optional<int> link_up_actor::attach_tow_cable( Character &who, item &it, ma
     }
 
     if( starting ) {
-        it.link().source = to_towing ? link_state::vehicle_tow : link_state::no_link;
-        it.link().target = to_towing ? link_state::no_link : link_state::vehicle_tow;
+        ccb::domains::items::link( it ).source = to_towing ? link_state::vehicle_tow : link_state::no_link;
+        ccb::domains::items::link( it ).target = to_towing ? link_state::no_link : link_state::vehicle_tow;
         who.add_msg_if_player( _( "You connect the %1$s to the %2$s." ), it.type_name(),
                                destination.name );
-        it.process( here, &who, who.pos_bub( here ) );
+        ccb::domains::items::process( it,  here, &who, who.pos_bub( here ) );
     } else if( who.has_item( it ) ) {
         who.add_msg_if_player( m_good, result.str() );
     }
@@ -292,11 +295,11 @@ std::optional<int> link_up_actor::attach_tow_cable( Character &who, item &it, ma
 bool link_up_actor::compatible_extension( const item &cable, const item &selected ) const
 {
     const bool spool = cable.has_flag( flag_CABLE_SPOOL );
-    const bool loose = spool ? cable.link_has_state( link_state::no_link ) : cable.has_no_links();
-    if( &cable == &selected || !loose || !selected.can_link_up() || cable.link_length() == -1 ||
-        selected.link_length() == -1 || cable.link_has_state( link_state::vehicle_tow ) ||
-        selected.link_has_state( link_state::vehicle_tow ) || cable.has_item( selected ) ||
-        selected.has_item( cable ) || ( !cable.has_no_links() && !selected.has_no_links() ) ) {
+    const bool loose = spool ? ccb::domains::items::link_has_state( cable,  link_state::no_link ) : ccb::domains::items::has_no_links( cable );
+    if( &cable == &selected || !loose || !selected.can_link_up() || ccb::domains::items::link_length( cable ) == -1 ||
+        ccb::domains::items::link_length( selected ) == -1 || ccb::domains::items::link_has_state( cable,  link_state::vehicle_tow ) ||
+        ccb::domains::items::link_has_state( selected,  link_state::vehicle_tow ) || cable.has_item( selected ) ||
+        selected.has_item( cable ) || ( !ccb::domains::items::has_no_links( cable ) && !ccb::domains::items::has_no_links( selected ) ) ) {
         return false;
     }
     if( spool ) {
@@ -347,7 +350,7 @@ std::optional<prepared_cable_extension> prepare_cable_extension( Character &who,
     work.extension = spool ? cable : selected;
     work.receiver = spool ? selected : cable;
     work.combined = *work.receiver;
-    std::vector<const item *> cables = work.extension->cables();
+    std::vector<const item *> cables = ccb::domains::items::cables( *(work.extension) );
     cables.push_back( work.extension.get_item() );
     for( const item *part : cables ) {
         if( part->count_by_charges() ) {
@@ -355,22 +358,22 @@ std::optional<prepared_cable_extension> prepare_cable_extension( Character &who,
         }
         item copy( *part );
         copy.get_contents().clear_items();
-        copy.reset_link( false, nullptr, -2 );
+        ccb::domains::items::reset_link( copy,  false, nullptr, -2 );
         if( !work.combined.put_in( copy, pocket_type::CABLE, false, nullptr, true ).success() ) {
             return std::nullopt;
         }
         work.additions.push_back( std::move( copy ) );
     }
 
-    if( !work.extension->has_no_links() ) {
-        work.combined.link() = work.extension->link();
+    if( !ccb::domains::items::has_no_links( *(work.extension) ) ) {
+        ccb::domains::items::link( work.combined ) = ccb::domains::items::link( *(work.extension) );
     }
-    work.combined.update_link_traits();
+    ccb::domains::items::update_link_traits( work.combined );
     if( work.receiver.has_parent() && work.receiver.parent_pocket() != work.extension.parent_pocket() &&
         ( work.receiver.volume_capacity() < work.combined.volume() - work.receiver->volume() ||
           work.receiver.weight_capacity() < work.combined.weight() - work.receiver->weight() ) ) {
         const item_location parent = work.receiver.parent_item();
-        work.relocate = parent && parent->can_contain( work.combined, false, false, false, false,
+        work.relocate = parent && ccb::domains::items::can_contain( *(parent),  work.combined, false, false, false, false,
             item_location(), 10000000_ml, false ).success();
         work.needs_spill = !work.relocate;
     }
@@ -425,7 +428,7 @@ std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_
             const auto placed = receiver->get_contents().insert_item( part, pocket_type::CABLE );
             if( !placed.success() ) {
                 for( item *entry : inserted ) {
-                    if( item_pocket *pocket = receiver->contained_where( *entry ) ) {
+                    if( item_pocket *pocket = ccb::domains::items::contained_where( *(receiver),  *entry ) ) {
                         pocket->remove_item( *entry );
                     }
                 }
@@ -434,10 +437,10 @@ std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_
             }
             inserted.push_back( placed.value() );
         }
-        if( !extension->has_no_links() ) {
-            receiver->link() = extension->link();
+        if( !ccb::domains::items::has_no_links( *(extension) ) ) {
+            ccb::domains::items::link( *(receiver) ) = ccb::domains::items::link( *(extension) );
         }
-        receiver->update_link_traits();
+        ccb::domains::items::update_link_traits( *(receiver) );
     }
 
     extension.remove_item();
@@ -446,9 +449,9 @@ std::optional<int> link_up_actor::extend_cable( Character &who, map &here, item_
     }
     receiver.on_contents_changed();
     receiver.make_active();
-    who.add_msg_if_player( _( "You extend the %1$s with the %2$s." ), receiver->link_name(),
+    who.add_msg_if_player( _( "You extend the %1$s with the %2$s." ), ccb::domains::items::link_name( *(receiver) ),
                            extension_name );
-    receiver->process( here, &who, who.pos_bub( here ) );
+    ccb::domains::items::process( *(receiver),  here, &who, who.pos_bub( here ) );
     if( lifetime && context ) {
         who.invalidate_inventory_validity_cache();
         ccb::domains::character::drop_invalid_inventory( who );
@@ -476,7 +479,7 @@ std::optional<int> link_up_actor::link_extend_cable( Character *p, item &it, map
 
 std::optional<int> link_up_actor::remove_extensions( Character *p, item &it ) const
 {
-    std::list<item *> all_cables = it.all_items_ptr( pocket_type::CABLE );
+    std::list<item *> all_cables = ccb::domains::items::all_items_ptr( it,  pocket_type::CABLE );
     all_cables.remove_if( []( const item * cable ) {
         return !cable->has_flag( flag_CABLE_SPOOL ) || !cable->can_link_up();
     } );
@@ -495,7 +498,7 @@ std::optional<int> link_up_actor::remove_extensions( Character *p, item &it ) co
         for( item *cable : all_cables ) {
             item cable_copy( *cable );
             cable_copy.get_contents().clear_items();
-            cable_copy.reset_link( false, nullptr, -2 );
+            ccb::domains::items::reset_link( cable_copy,  false, nullptr, -2 );
             if( !cable_main_copy.put_in( cable_copy, pocket_type::CABLE, false, nullptr, true ).success() ) {
                 return std::nullopt;
             }
@@ -508,12 +511,12 @@ std::optional<int> link_up_actor::remove_extensions( Character *p, item &it ) co
         return pocket.is_type( pocket_type::CABLE );
     } );
 
-    if( it.has_link_data() ) {
+    if( ccb::domains::items::has_link_data( it ) ) {
         // If the item was linked, keep the extension cables linked.
-        cable_main_copy.link() = it.link();
-        it.reset_link( true, p );
-        cable_main_copy.update_link_traits();
-        cable_main_copy.process( get_map(), p, p->pos_bub() );
+        ccb::domains::items::link( cable_main_copy ) = ccb::domains::items::link( it );
+        ccb::domains::items::reset_link( it,  true, p );
+        ccb::domains::items::update_link_traits( cable_main_copy );
+        ccb::domains::items::process( cable_main_copy,  get_map(), p, p->pos_bub() );
     }
 
     p->i_add_or_drop( cable_main_copy );

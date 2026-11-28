@@ -13,6 +13,7 @@
 #include "mapdata.h"
 #include "output.h"
 #include "units.h"
+#include "domains/items/item_combat_ops.h"
 
 size_t item_stack::size() const
 {
@@ -121,7 +122,7 @@ int item_stack::amount_can_fit( const item &it ) const
         return 0;
     }
     // Call max because a tile may have been overfilled to begin with (e.g. #14115)
-    const int ret = std::max( 0, it.charges_per_volume( free_volume() ) );
+    const int ret = std::max( 0, ccb::domains::items::charges_per_volume( it,  free_volume() ) );
     return it.count_by_charges() ? std::min( ret, it.charges ) : ret;
 }
 

@@ -80,6 +80,9 @@
 #include "vitamin.h"
 #include "weighted_list.h"
 #include "item_core_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 bool item_is_blacklisted( const itype_id &id )
 {
@@ -422,7 +425,7 @@ itype_id Item_factory::migrate_id( const itype_id &id )
 static void apply_migration( const migration *migrant, item &obj )
 {
     if( migrant->reset_item_vars ) {
-        obj.clear_vars();
+        ccb::domains::items::clear_vars( obj );
         for( const auto &pair : migrant->replace.obj().item_variables ) {
             obj.set_var( pair.first, pair.second ) ;
         }
@@ -435,13 +438,13 @@ static void apply_migration( const migration *migrant, item &obj )
     }
 
     if( migrant->from_variant ) {
-        obj.clear_itype_variant();
+        ccb::domains::items::clear_itype_variant( obj );
     }
-    obj.set_itype_variant( migrant->variant );
+    ccb::domains::items::set_itype_variant( obj,  migrant->variant );
 
     for( const migration::content &it : migrant->contents ) {
         int count = it.count;
-        item content( it.id, obj.birthday(), 1 );
+        item content( it.id, ccb::domains::items::birthday( obj ), 1 );
         if( content.count_by_charges() ) {
             content.charges = count;
             count = 1;
@@ -454,7 +457,7 @@ static void apply_migration( const migration *migrant, item &obj )
     }
 
     if( !migrant->contents.empty() && migrant->sealed ) {
-        obj.seal();
+        ccb::domains::items::seal( obj );
     }
 }
 
@@ -467,7 +470,7 @@ void Item_factory::migrate_item( const itype_id &id, item &obj )
     bool convert = false;
     const migration *migrant = nullptr;
     for( const migration &m : iter->second ) {
-        if( m.from_variant && obj.has_itype_variant() && obj.itype_variant().id == *m.from_variant ) {
+        if( m.from_variant && ccb::domains::items::has_itype_variant( obj ) && ccb::domains::items::itype_variant( obj ).id == *m.from_variant ) {
             migrant = &m;
             // This is not the variant that the item has already been convert to
             // So we'll convert it again.

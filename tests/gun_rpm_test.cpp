@@ -22,6 +22,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const gun_mode_id gun_mode_AUTO( "AUTO" );
 static const gun_mode_id gun_mode_BURST( "BURST" );
@@ -98,10 +99,10 @@ TEST_CASE( "trained_rifle_shooters_can_hold_a_close_automatic_burst",
     item rifle( battle_rifle ? itype_m14ebr : itype_modular_m16_auto_rifle );
     rifle.ammo_set( battle_rifle ? itype_308 : itype_223, 12 );
     REQUIRE( rifle.ammo_remaining() == 12 );
-    REQUIRE( rifle.gun_set_mode( gun_mode_AUTO ) );
-    const gun_mode mode = rifle.gun_current_mode();
+    REQUIRE( ccb::domains::items::gun_set_mode( rifle,  gun_mode_AUTO ) );
+    const gun_mode mode = ccb::domains::items::gun_current_mode( rifle );
     REQUIRE( mode.full_auto() );
-    const int kick = rifle.gun_recoil( shooter );
+    const int kick = ccb::domains::items::gun_recoil( rifle,  shooter );
     REQUIRE( kick > 0 );
 
     firearm_burst_recoil control( ccb::domains::character::get_arm_str( shooter ), shooter.get_skill_level( skill_rifle ),
@@ -110,7 +111,7 @@ TEST_CASE( "trained_rifle_shooters_can_hold_a_close_automatic_burst",
     const double third_shot = control.after_shot( kick );
     CHECK( second_shot < kick * 5.0 * 0.65 );
     CHECK( third_shot > second_shot );
-    const double aim = rifle.sight_dispersion( shooter ).second;
+    const double aim = ccb::domains::items::sight_dispersion( rifle,  shooter ).second;
     for( int fired = 3; fired < 12; ++fired ) {
         const double recoil = control.after_shot( kick );
         if( fired >= 5 ) {
@@ -158,12 +159,12 @@ TEST_CASE( "faster_cyclic_rate_and_lower_weapon_kick_tighten_the_second_shot",
     kord.ammo_set( itype_545, 2 );
     REQUIRE( m16.ammo_remaining() == 3 );
     REQUIRE( kord.ammo_remaining() == 2 );
-    REQUIRE( m16.gun_set_mode( gun_mode_BURST ) );
-    REQUIRE( kord.gun_set_mode( gun_mode_BURST ) );
-    const int m16_rpm = m16.gun_current_mode().rpm;
-    const int kord_rpm = kord.gun_current_mode().rpm;
-    const int m16_kick = m16.gun_recoil( shooter );
-    const int kord_kick = kord.gun_recoil( shooter );
+    REQUIRE( ccb::domains::items::gun_set_mode( m16,  gun_mode_BURST ) );
+    REQUIRE( ccb::domains::items::gun_set_mode( kord,  gun_mode_BURST ) );
+    const int m16_rpm = ccb::domains::items::gun_current_mode( m16 ).rpm;
+    const int kord_rpm = ccb::domains::items::gun_current_mode( kord ).rpm;
+    const int m16_kick = ccb::domains::items::gun_recoil( m16,  shooter );
+    const int kord_kick = ccb::domains::items::gun_recoil( kord,  shooter );
     REQUIRE( kord_rpm > m16_rpm );
     REQUIRE( m16_kick > kord_kick );
     REQUIRE( kord_kick > 0 );
@@ -273,8 +274,8 @@ TEST_CASE( "fixed_burst_gunmod_uses_burst_mode_id", "[ranged][gun_rpm]" )
 TEST_CASE( "legacy_burst_has_a_fixed_count_on_every_trigger_pull", "[ranged][gun_rpm]" )
 {
     item gun( itype_test_multimag_gun_consume );
-    REQUIRE( gun.gun_set_mode( gun_mode_BURST ) );
-    const gun_mode burst = gun.gun_current_mode();
+    REQUIRE( ccb::domains::items::gun_set_mode( gun,  gun_mode_BURST ) );
+    const gun_mode burst = ccb::domains::items::gun_current_mode( gun );
     REQUIRE( burst.fixed_burst() );
     CHECK( burst.rpm == 900 );
     CHECK( burst.start_firing( calendar::turn_zero ) == 3 );

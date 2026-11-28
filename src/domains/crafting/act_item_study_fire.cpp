@@ -92,6 +92,9 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const flag_id json_flag_NO_AUTO_CONSUME( "NO_AUTO_CONSUME" );
@@ -187,7 +190,7 @@ static VisitResponse visit_item_contents( item_location &loc,
             return VisitResponse::ABORT;
 
         case VisitResponse::NEXT:
-            for( item_pocket *pocket : loc->get_container_pockets() ) {
+            for( item_pocket *pocket : ccb::domains::items::get_container_pockets( *(loc) ) ) {
                 for( item &i : pocket->edit_contents() ) {
                     item_location child_loc( loc, &i );
                     if( visit_item_contents( child_loc, func ) == VisitResponse::ABORT ) {
@@ -208,7 +211,7 @@ static VisitResponse visit_item_contents( item_location &loc,
 static int get_comestible_order( Character &you, const item_location &loc,
                                  const time_duration &time )
 {
-    if( loc->rotten() ) {
+    if( ccb::domains::items::rotten( *(loc) ) ) {
         if( you.has_trait( trait_SAPROPHAGE ) || you.has_trait( trait_SAPROVORE ) ) {
             return 1;
         } else {
@@ -230,7 +233,7 @@ static time_duration get_comestible_time_left( const item_location &loc )
                                      calendar::INDEFINITELY_LONG_DURATION;
     if( shelf_life > 0_turns ) {
         const item &it = *loc;
-        const double relative_rot = it.get_relative_rot();
+        const double relative_rot = ccb::domains::items::get_relative_rot( it );
         time_left = shelf_life - shelf_life * relative_rot;
 
         // Correct for an estimate that exceeds shelf life -- this happens especially with
@@ -313,7 +316,7 @@ int get_auto_consume_moves( Character &you, const bool food )
                 // not quenching enough
                 return VisitResponse::NEXT;
             }
-            if( !food && it->is_watertight_container() && it->made_of( phase_id::SOLID ) ) {
+            if( !food && ccb::domains::items::is_watertight_container( *(it) ) && it->made_of( phase_id::SOLID ) ) {
                 // it's frozen
                 return VisitResponse::NEXT;
             }
@@ -412,7 +415,7 @@ bool try_fuel_fire( Character &you, std::optional<tripoint_bub_ms> fire_target )
     // First, simulate expected burn per turn, to see if we need more fuel
     map_stack fuel_on_fire = here.i_at( *best_fire );
     for( item &it : fuel_on_fire ) {
-        it.simulate_burn( fd );
+        ccb::domains::items::simulate_burn( it,  fd );
         // Unconstrained fires grow below -50_minutes age
         if( !contained && fire_age < -40_minutes && fd.fuel_produced > 1.0f &&
             !it.made_of( phase_id::LIQUID ) ) {
@@ -438,9 +441,9 @@ bool try_fuel_fire( Character &you, std::optional<tripoint_bub_ms> fire_target )
         }
 
         float last_fuel = fd.fuel_produced;
-        it.simulate_burn( fd );
+        ccb::domains::items::simulate_burn( it,  fd );
         if( fd.fuel_produced > last_fuel ) {
-            int quantity = std::max( 1, std::min( it.charges, it.charges_per_volume( 250_ml ) ) );
+            int quantity = std::max( 1, std::min( it.charges, ccb::domains::items::charges_per_volume( it,  250_ml ) ) );
             // Note: move_item() handles messages (they're the generic "you drop x")
             ccb::internal::crafting_split::act_move_item( you, it, quantity, *refuel_spot, *best_fire,
                     std::nullopt );

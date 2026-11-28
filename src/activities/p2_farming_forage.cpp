@@ -33,6 +33,8 @@
 #include "farming.h"
 #include "submap.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const item_group_id
 Item_spawn_data_SUS_trash_forest_no_manmade( "SUS_trash_forest_no_manmade" );
@@ -200,7 +202,7 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
     const int mature_stage_idx = iexamine::get_plant_mature_stage_idx( *seed->type->seed );
     if( mature_stage_idx < 0 ) {
         who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
-                               seed->get_plant_name() );
+                               ccb::domains::items::get_plant_name( *(seed) ) );
         return;
     }
     const time_duration mature_threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
@@ -216,7 +218,7 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
     const time_duration distance_to_mature = mature_threshold - current_effective;
     if( distance_to_mature <= 0_seconds ) {
         who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
-                               seed->get_plant_name() );
+                               ccb::domains::items::get_plant_name( *(seed) ) );
         return;
     }
 
@@ -267,7 +269,7 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
     iexamine::set_plant_effective_growth_time( *spent_seed, new_effective, growth_multiplier,
             crop_growth_speed );
 
-    const std::string plant_name = spent_seed->get_plant_name();
+    const std::string plant_name = ccb::domains::items::get_plant_name( *(spent_seed) );
     //~ %1$s: plant name, %2$s: fertilizer name
     who.add_msg_if_player( m_info, _( "You fertilize the %1$s with the %2$s." ),
                            plant_name, planted.front().tname() );
@@ -523,7 +525,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
             // older stack already on the player's tile when the yields merge.
             const bool merged = value.count_by_charges() &&
             std::any_of( generated.begin(), generated.end(), [&]( item & other ) {
-                return other.merge_charges( value );
+                return ccb::domains::items::merge_charges( other,  value );
             } );
             if( !merged ) {
                 generated.push_back( std::move( value ) );

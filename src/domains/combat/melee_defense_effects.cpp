@@ -98,6 +98,10 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const bionic_id bio_heat_absorb( "bio_heat_absorb" );
@@ -130,11 +134,11 @@ using ccb::internal::combat_split::player_hit_message;
 int melee::blocking_ability( const item &shield )
 {
     int block_bonus = 0;
-    if( shield.has_technique( WBLOCK_3 ) ) {
+    if( ccb::domains::items::has_technique( shield,  WBLOCK_3 ) ) {
         block_bonus = 10;
-    } else if( shield.has_technique( WBLOCK_2 ) ) {
+    } else if( ccb::domains::items::has_technique( shield,  WBLOCK_2 ) ) {
         block_bonus = 6;
-    } else if( shield.has_technique( WBLOCK_1 ) ) {
+    } else if( ccb::domains::items::has_technique( shield,  WBLOCK_1 ) ) {
         block_bonus = 4;
     } else if( shield.has_flag( flag_BLOCK_WHILE_WORN ) ) {
         block_bonus = 2;
@@ -233,7 +237,7 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
 
     if( has_shield ) {
         block_bonus = melee::blocking_ability( *shield );
-        conductive_shield = shield->conductive();
+        conductive_shield = ccb::domains::items::conductive( *(shield) );
     }
 
     /** @ARM_STR increases attack blocking effectiveness with a limb or worn/wielded item */
@@ -279,12 +283,12 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
         bp_hit = select_blocking_part( arm_block, leg_block, nonstandard_block );
         block_score *= get_part( bp_hit )->get_limb_score( *this, limb_score_block );
         add_msg_debug( debugmode::DF_MELEE, "Block score after multiplier %d", block_score );
-        if( worn_shield && shield->covers( bp_hit ) ) {
+        if( worn_shield && ccb::domains::items::covers( *(shield),  bp_hit ) ) {
             thing_blocked_with = shield->tname();
 
             if( source != nullptr && !source->is_hallucination() ) {
                 for( damage_unit &du : dam.damage_units ) {
-                    shield->damage_armor_durability( du, du, bp_hit, calculate_by_enchantment( 1,
+                    ccb::domains::items::damage_armor_durability( *(shield),  du, du, bp_hit, calculate_by_enchantment( 1,
                             enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ),
                                                      this );
                 }
@@ -455,7 +459,7 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     std::string target = t.disp_name();
 
     if( ccb::domains::character::has_active_bionic( char_self,  bio_shock ) && char_self.get_power_level() >= bio_shock->power_trigger &&
-        ( weap.is_null() || weap.conductive() || char_self.inventory_state().weapon.conductive() ) ) {
+        ( weap.is_null() || ccb::domains::items::conductive( weap ) || ccb::domains::items::conductive( char_self.inventory_state().weapon ) ) ) {
         ccb::domains::character::mod_power_level( char_self,  -bio_shock->power_trigger );
         d.add_damage( damage_electric, rng( 2, 10 ) );
 
@@ -490,9 +494,9 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
     if( weap.has_flag( flag_HURT_WHEN_WIELDED ) && x_in_y( 2, 3 ) ) {
         char_self.add_msg_if_player( m_bad, _( "The %s cuts your hand!" ), weap.tname() );
         damage_instance di = damage_instance();
-        di.add_damage( damage_cut, weap.damage_melee( damage_cut ) );
+        di.add_damage( damage_cut, ccb::domains::items::damage_melee( weap,  damage_cut ) );
         char_self.deal_damage( nullptr, bodypart_id( "hand_r" ), di );
-        if( weap.is_two_handed( char_self ) ) { // Hurt left hand too, if it was big
+        if( ccb::domains::items::is_two_handed( weap,  char_self ) ) { // Hurt left hand too, if it was big
             char_self.deal_damage( nullptr, bodypart_id( "hand_l" ), di );
         }
     }
@@ -519,12 +523,12 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
         sounds::sound( char_self.pos_bub(), 16, sounds::sound_t::combat, "Crack!", true, "smash_success",
                        "smash_glass_contents" );
         // Dump its contents on the ground
-        weap.spill_contents( char_self.pos_bub() );
+        ccb::domains::items::spill_contents( weap,  char_self.pos_bub() );
         // Take damage
         damage_instance di = damage_instance();
         di.add_damage( damage_cut, std::clamp( rng( 0, vol * 2 ), 0, 7 ) );
         char_self.deal_damage( nullptr, bodypart_id( "arm_r" ), di );
-        if( weap.is_two_handed( char_self ) ) { // Hurt left arm too, if it was big
+        if( ccb::domains::items::is_two_handed( weap,  char_self ) ) { // Hurt left arm too, if it was big
             //redeclare shatter_dam because deal_damage mutates it
             char_self.deal_damage( nullptr, bodypart_id( "arm_l" ), di );
         }
@@ -548,7 +552,7 @@ static damage_instance hardcoded_mutation_attack( const Character &u, const trai
             num_attacks = 7;
         }
         // Note: we're counting arms, so we want wielded item here, not weapon used for attack
-        if( ( u.get_wielded_item() && u.get_wielded_item()->is_two_handed( u ) ) ||
+        if( ( u.get_wielded_item() && ccb::domains::items::is_two_handed( *(u.get_wielded_item()),  u ) ) ||
             !ccb::domains::character::has_two_arms_lifting( u ) || u.worn_with_flag( flag_RESTRICT_HANDS ) ) {
             num_attacks--;
         }

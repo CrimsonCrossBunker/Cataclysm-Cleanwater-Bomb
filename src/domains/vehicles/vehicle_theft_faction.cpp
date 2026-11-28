@@ -114,6 +114,7 @@
 
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -138,7 +139,7 @@ void vehicle::unlock()
             vp.enabled = false;
         }
         if( vp.is_engine() ) {
-            vp.base.remove_fault( fault_engine_immobiliser );
+            ccb::domains::items::remove_fault( vp.base,  fault_engine_immobiliser );
         }
     }
 }

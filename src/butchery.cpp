@@ -61,6 +61,8 @@
 #include "weakpoint.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
@@ -171,7 +173,7 @@ static void butcher_dissect_item( const item &what, const tripoint_bub_ms &pos,
         return;
     }
     const bool success = check_butcher_dissect( roll );
-    if( what.is_bionic() && !success ) {
+    if( ccb::domains::items::is_bionic( what ) && !success ) {
         item burnt_out_cbm( itype_burnt_out_bionic, age );
         add_msg( m_good, _( "You discover a %s!" ), burnt_out_cbm.tname() );
         products.push_back( { std::move( burnt_out_cbm ), pos, false, true } );
@@ -342,7 +344,7 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
         }
         butchery_selection selection;
         selection.corpse = capture_item_source( who, corpse );
-        selection.type = corpse->get_mtype()->id;
+        selection.type = ccb::domains::items::get_mtype( *(corpse) )->id;
         selection.action = action;
         selection.allow_theft = !corpse->is_owned_by( who, true );
         if( selection.allow_theft && !ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
@@ -362,7 +364,7 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
             }
         }
         if( !lifetime || !context || who.pos_abs() != origin || !corpse ||
-            !corpse->is_corpse() || corpse->get_mtype()->id != selection.type ||
+            !corpse->is_corpse() || ccb::domains::items::get_mtype( *(corpse) )->id != selection.type ||
             resolve_item_source( who, here, selection.corpse ) != corpse ) {
             return false;
         }
@@ -385,7 +387,7 @@ bool start_owned_butchery( Character &who, const std::vector<butchery_selection>
         item_location corpse = resolve_item_source( who, here, selection.corpse );
         if( selection.corpse.kind != "map" || selection.corpse.path.size() != 1 ||
             selection.action < butcher_type::BLEED || selection.action >= butcher_type::NUM_TYPES ||
-            !accessible_butchery_corpse( who, corpse ) || corpse->get_mtype()->id != selection.type ||
+            !accessible_butchery_corpse( who, corpse ) || ccb::domains::items::get_mtype( *(corpse) )->id != selection.type ||
             !seen.insert( corpse->uid().get_value() ).second ||
             !butcher_action_applicable( who, *corpse, selection.action ) ||
             ( !selection.allow_theft && !corpse->is_owned_by( who, true ) ) ||
@@ -410,7 +412,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
 
     const butcher_type action = bd.b_type;
     const item &corpse_item = *bd.corpse;
-    const mtype &corpse = *corpse_item.get_mtype();
+    const mtype &corpse = *ccb::domains::items::get_mtype( corpse_item );
 
     if( bd.b_type != butcher_type::DISSECT ) {
         if( factor == INT_MIN ) {
@@ -506,7 +508,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
         }
         if( !( corpse_item.has_flag( flag_FIELD_DRESS ) ||
                corpse_item.has_flag( flag_FIELD_DRESS_FAILED ) ) &&
-            corpse_item.get_mtype()->harvest->has_entry_type( harvest_drop_offal ) ) {
+            ccb::domains::items::get_mtype( corpse_item )->harvest->has_entry_type( harvest_drop_offal ) ) {
             you.add_msg_if_player( m_bad, _( "You need to perform field dressing before quartering." ),
                                    corpse.nname() );
             return false;
@@ -569,7 +571,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
 
 int butcher_time_to_cut( Character &you, const item &corpse_item, const butcher_type action )
 {
-    const mtype &corpse = *corpse_item.get_mtype();
+    const mtype &corpse = *ccb::domains::items::get_mtype( corpse_item );
     const int factor = you.max_quality( action == butcher_type::DISSECT ? qual_CUT_FINE : qual_BUTCHER,
                                         pickup_range );
     // in moves
@@ -789,17 +791,17 @@ static std::vector<item> create_charge_items( const itype *drop, int count,
         obj.charges = std::min( count, default_tile_volume / obj.volume() );
         count -= obj.charges;
 
-        if( obj.has_temperature() ) {
-            obj.set_item_temperature( corpse_item->temperature );
-            if( obj.goes_bad() ) {
-                obj.set_rot( corpse_item->get_rot() );
+        if( ccb::domains::items::has_temperature( obj ) ) {
+            ccb::domains::items::set_item_temperature( obj,  corpse_item->temperature );
+            if( ccb::domains::items::goes_bad( obj ) ) {
+                ccb::domains::items::set_rot( obj,  ccb::domains::items::get_rot( *(corpse_item) ) );
             }
         }
         for( const flag_id &flg : entry.flags ) {
             obj.set_flag( flg );
         }
         for( const fault_id &flt : entry.faults ) {
-            obj.set_fault( flt, false, nullptr, true );
+            ccb::domains::items::set_fault( obj,  flt, false, nullptr, true );
         }
         if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
             activity_helpers::mark_activity_item( obj, you );
@@ -824,7 +826,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
     };
     const butcher_type action = bt.b_type;
     item corpse_item = *bt.corpse.get_item();
-    const mtype &mt = *corpse_item.get_mtype();
+    const mtype &mt = *ccb::domains::items::get_mtype( corpse_item );
     const time_duration moves_total = bt.time_to_butcher;
 
     const int tool_quality = you.max_quality( action == butcher_type::DISSECT ? qual_CUT_FINE :
@@ -869,7 +871,7 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
         for( item *item : corpse_item.all_items_top( pocket_type::CORPSE ) ) {
             dissectable_num++;
             const int skill_level = butchery_dissect_skill_level( you, tool_quality,
-                item->dropped_from );
+                item->runtime_state().dropped_from_id() );
             const int butchery = roll_butchery_dissect( skill_level, you.get_dex(), tool_quality );
             dissectable_practice += ( 4 + butchery );
             int roll = butchery - corpse_item.damage_level();
@@ -1041,17 +1043,17 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
             }
             if( drop->phase == phase_id::LIQUID ) {
                 item obj( drop, calendar::turn, roll );
-                if( obj.has_temperature() ) {
-                    obj.set_item_temperature( corpse_item.temperature );
-                    if( obj.goes_bad() ) {
-                        obj.set_rot( corpse_item.get_rot() );
+                if( ccb::domains::items::has_temperature( obj ) ) {
+                    ccb::domains::items::set_item_temperature( obj,  corpse_item.temperature );
+                    if( ccb::domains::items::goes_bad( obj ) ) {
+                        ccb::domains::items::set_rot( obj,  ccb::domains::items::get_rot( corpse_item ) );
                     }
                 }
                 for( const flag_id &flg : entry.flags ) {
                     obj.set_flag( flg );
                 }
                 for( const fault_id &flt : entry.faults ) {
-                    obj.remove_fault( flt );
+                    ccb::domains::items::remove_fault( obj,  flt );
                 }
 
                 // If we're not bleeding the animal we don't care about the blood being wasted
@@ -1069,18 +1071,18 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
                 }
             } else {
                 item obj( drop, calendar::turn );
-                obj.set_mtype( &mt );
-                if( obj.has_temperature() ) {
-                    obj.set_item_temperature( corpse_item.temperature );
-                    if( obj.goes_bad() ) {
-                        obj.set_rot( corpse_item.get_rot() );
+                ccb::domains::items::set_mtype( obj,  &mt );
+                if( ccb::domains::items::has_temperature( obj ) ) {
+                    ccb::domains::items::set_item_temperature( obj,  corpse_item.temperature );
+                    if( ccb::domains::items::goes_bad( obj ) ) {
+                        ccb::domains::items::set_rot( obj,  ccb::domains::items::get_rot( corpse_item ) );
                     }
                 }
                 for( const flag_id &flg : entry.flags ) {
                     obj.set_flag( flg );
                 }
                 for( const fault_id &flt : entry.faults ) {
-                    obj.remove_fault( flt );
+                    ccb::domains::items::remove_fault( obj,  flt );
                 }
                 if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
                     activity_helpers::mark_activity_item( obj, you );
@@ -1122,9 +1124,9 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
                 leftover_id )->weight );
         if( item_charges > 0 ) {
             item ruined_parts( leftover_id, calendar::turn );
-            ruined_parts.set_mtype( &mt );
-            ruined_parts.set_item_temperature( corpse_item.temperature );
-            ruined_parts.set_rot( corpse_item.get_rot() );
+            ccb::domains::items::set_mtype( ruined_parts,  &mt );
+            ccb::domains::items::set_item_temperature( ruined_parts,  corpse_item.temperature );
+            ccb::domains::items::set_rot( ruined_parts,  ccb::domains::items::get_rot( corpse_item ) );
             if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
                 activity_helpers::mark_activity_item( ruined_parts, you );
             }
@@ -1278,9 +1280,9 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
                                          tool_quality ) + 10 ) * 5 > rng( 0, 100 ) ) {
                 //~ %1$s - item name, %2$s - monster name
                 you.add_msg_if_player( m_good, _( "You discover a %1$s in the %2$s!" ), content->tname(),
-                                       corpse_item.get_mtype()->nname() );
+                                       ccb::domains::items::get_mtype( corpse_item )->nname() );
                 products.push_back( { *content, you.pos_bub() } );
-            } else if( content->is_bionic() ) {
+            } else if( ccb::domains::items::is_bionic( *(content) ) ) {
                 products.push_back( { item( itype_burnt_out_bionic, calendar::turn ), you.pos_bub() } );
             }
         }
@@ -1309,7 +1311,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
     const item_source source = capture_item_source( you, target );
     const auto corpse_pos = target.pos_bub( here );
     const butcher_type action = bd.b_type;
-    const mtype *corpse = original.get_mtype();
+    const mtype *corpse = ccb::domains::items::get_mtype( original );
     const auto continuing = [&]() {
         return lifetime && context && you.mind().activity.identity_generation() == generation &&
                you.pos_abs() == origin;
@@ -1414,8 +1416,8 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
             continue;
         }
         if( product.direct ) {
-            if( location->has_temperature() && !location->is_corpse() ) {
-                location->process( here, nullptr, location.pos_bub( here ) );
+            if( ccb::domains::items::has_temperature( *(location) ) && !location->is_corpse() ) {
+                ccb::domains::items::process( *(location),  here, nullptr, location.pos_bub( here ) );
             }
         } else {
             item_location destination;
@@ -1499,7 +1501,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
 bool butcher_action_applicable( Character &you, const item &corpse_item,
                                 const butcher_type action )
 {
-    const mtype *corpse = corpse_item.get_mtype();
+    const mtype *corpse = ccb::domains::items::get_mtype( corpse_item );
     if( !corpse || action < butcher_type::BLEED || action >= butcher_type::NUM_TYPES ) {
         return false;
     }
@@ -1570,7 +1572,7 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
             const map_stack::iterator &it = corpses[i];
             if( butcher_action_applicable( player_character, *it, bt ) ) {
                 ++eligible_counts[bt_i];
-                const mtype &corpse = *it->get_mtype();
+                const mtype &corpse = *ccb::domains::items::get_mtype( *(it) );
                 const float factor = corpse.harvest->get_butchery_requirements().get_fastest_requirements(
                                          &player_character, player_character.crafting_inventory(),
                                          corpse.size, bt ).first;
@@ -1621,7 +1623,7 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
     std::string dissect_wp_hint; // dissection weakpoint proficiencies training hint
 
     if( index != -1 ) {
-        const mtype *dead_mon = corpses[index]->get_mtype();
+        const mtype *dead_mon = ccb::domains::items::get_mtype( *(corpses[index]) );
         if( dead_mon ) {
             if( !dead_mon->families.families.empty() ) {
                 dissect_wp_hint += std::string( "\n\n" ) + _( "Dissecting may yield knowledge of:" );

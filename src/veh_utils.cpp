@@ -40,6 +40,7 @@
 #include "vpart_range.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace veh_utils
 {
@@ -91,7 +92,7 @@ vehicle_part *most_repairable_part( vehicle &veh, Character &who )
         }
 
         if( who.meets_skill_requirements( info.repair_skills ) ) {
-            const requirement_data reqs = info.repair_requirements() * vp.get_base().repairable_levels();
+            const requirement_data reqs = info.repair_requirements() * ccb::domains::items::repairable_levels( vp.get_base() );
             if( reqs.can_make_with_inventory( &who, inv, is_crafting_component ) ) {
                 const int repairable_damage = vp.get_base().damage();
                 if( repairable_damage > most_damage ) {
@@ -114,7 +115,7 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
 
     const requirement_data reqs = pt.is_broken()
                                   ? vp.install_requirements()
-                                  : vp.repair_requirements() * pt.get_base().repairable_levels();
+                                  : vp.repair_requirements() * ccb::domains::items::repairable_levels( pt.get_base() );
 
     const bool require_reach = who.capabilities().controllable_by_player;
     const temp_crafting_inventory &inv = who.crafting_inventory( who.pos_bub(), pickup_range,
@@ -153,7 +154,7 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
 
     // If part is broken, it will be destroyed and references invalidated
     const std::string partname = pt.name( false );
-    const std::string startdurability = pt.get_base().damage_indicator();
+    const std::string startdurability = ccb::domains::items::damage_indicator( pt.get_base() );
     if( pt.is_broken() ) {
         const vpart_id vpid = pt.info().id;
         const tripoint_rel_ms mount = pt.mount_pos3();
@@ -175,8 +176,8 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
         // Remove them before restoring HP, or every repair leaves the same damage
         // behind.  Dedicated engine faults and permanent wear are not repaired here.
         item &part_item = *veh.part_base( veh.index_of_part( &pt ) );
-        while( part_item.has_fault_of_type( "mechanical_damage" ) ) {
-            part_item.remove_single_fault_of_type( "mechanical_damage" );
+        while( ccb::domains::items::has_fault_of_type( part_item,  "mechanical_damage" ) ) {
+            ccb::domains::items::remove_single_fault_of_type( part_item,  "mechanical_damage" );
         }
         veh.set_hp( pt, pt.info().durability, true );
         who.add_msg_if_player( m_good, _( "You repair the %1$s's %2$s. (was %3$s)" ),

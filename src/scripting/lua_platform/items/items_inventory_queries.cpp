@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
+#include "ranged.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -348,7 +350,7 @@ sol::table inventory_category_count(
         requested_category.value() );
     const std::vector<item *> matches = character->items_with(
     [&category]( const item & entry ) {
-        return entry.get_category_shallow().get_id() == category;
+        return ccb::domains::items::get_category_shallow( entry ).get_id() == category;
     } );
     return make_game_value_result(
                state, sol::make_object(
@@ -468,8 +470,8 @@ sol::table inventory_wielded_matches(
                           weapon_category_id( criterion.value() ) ) > 0;
         } else if( kind == "skill" ) {
             const skill_id used_skill = entry.is_gun() ?
-                                        entry.gun_skill() :
-                                        entry.melee_skill();
+                                        ccb::domains::items::gun_skill( entry ) :
+                                        ccb::domains::items::melee_skill( entry );
             matches = used_skill == skill_id( criterion.value() );
         } else {
             matches = entry.ammo_types().count(
@@ -504,7 +506,7 @@ sol::table inventory_has_stolen_from(
     const bool present = std::any_of(
                              items.begin(), items.end(),
     [owner]( const item * entry ) {
-        return entry != nullptr && entry->is_old_owner( *owner, true );
+        return entry != nullptr && ccb::domains::items::is_old_owner( *(entry),  *owner, true );
     } );
     return make_game_value_result(
                state, sol::make_object( state, present ) );

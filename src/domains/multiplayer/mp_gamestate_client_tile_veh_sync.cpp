@@ -54,6 +54,7 @@
 #include "mp_log.h"
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -489,11 +490,11 @@ void apply_vehicle_sync( JsonObject &jo )
                     if( vp.is_tank() && po.has_member( "liquid_uid" ) ) {
                         const int64_t liquid_uid = po.get_int64( "liquid_uid" );
                         const item &base = vp.get_base();
-                        if( fuel_amt > 0 && !base.empty() && base.legacy_front().typeId() == ftype &&
-                            base.legacy_front().uid().get_value() == liquid_uid &&
+                        if( fuel_amt > 0 && !base.empty() && ccb::domains::items::legacy_front( base ).typeId() == ftype &&
+                            ccb::domains::items::legacy_front( base ).uid().get_value() == liquid_uid &&
                             vp.ammo_remaining() != fuel_amt ) {
                             item_location tank = found->part_base( part.part_index() );
-                            tank->legacy_front().charges = fuel_amt;
+                            ccb::domains::items::legacy_front( *(tank) ).charges = fuel_amt;
                             tank.on_contents_changed();
                             found->invalidate_mass();
                         }

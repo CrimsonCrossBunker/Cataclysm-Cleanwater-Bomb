@@ -112,6 +112,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
@@ -122,13 +124,13 @@ bool ccb::domains::character::can_continue_craft( Character &char_self,  item &c
         return false;
     }
 
-    return ccb::domains::character::can_continue_craft( char_self,  craft, craft.get_continue_reqs() );
+    return ccb::domains::character::can_continue_craft( char_self,  craft, ccb::domains::items::get_continue_reqs( craft ) );
 }
 
 struct ccb::domains::character::craft_resume_access {
     static bool run( Character &char_self, item &craft, const requirement_data &continue_reqs,
                      craft_resume_selection *prepared ) {
-        const recipe &rec = craft.get_making();
+        const recipe &rec = ccb::domains::items::get_making( craft );
         if( !rec.character_has_required_proficiencies( char_self ) ) {
             return false;
         }
@@ -139,8 +141,8 @@ struct ccb::domains::character::craft_resume_access {
         if( !continue_reqs.is_empty() ) {
 
             auto std_filter = [&rec]( const item & it ) {
-                return rec.get_component_filter()( it ) && ( it.is_container_empty() ||
-                    !it.is_watertight_container() );
+                return rec.get_component_filter()( it ) && ( ccb::domains::items::is_container_empty( it ) ||
+                    !ccb::domains::items::is_watertight_container( it ) );
             };
             const std::function < bool( const item & ) > no_rotten_filter =
                 rec.get_component_filter( recipe_filter_flags::no_rotten );
@@ -231,15 +233,15 @@ struct ccb::domains::character::craft_resume_access {
             }
         }
 
-        if( !craft.has_tools_to_continue() ) {
+        if( !ccb::domains::items::has_tools_to_continue( craft ) ) {
 
-            const int batch_size = craft.get_making_batch_size();
+            const int batch_size = ccb::domains::items::get_making_batch_size( craft );
             // Step recipes meter tools per step; preflight only the current step's
             // tools plus the recipe-root tools, not the whole recipe, so a later
             // step's tool cannot block resuming the current one.
             std::vector < std::vector < tool_comp>> tool_reqs;
             if( rec.has_steps() ) {
-                const int cur = std::clamp( craft.get_current_step(), 0,
+                const int cur = std::clamp( ccb::domains::items::get_current_step( craft ), 0,
                                             static_cast < int >( rec.steps().size() ) - 1 );
                 tool_reqs = rec.steps()[cur].requirements.get_tools();
                 const std::vector < std::vector < tool_comp>> &root_tools = rec.root_requirements().get_tools();
@@ -285,8 +287,8 @@ struct ccb::domains::character::craft_resume_access {
             map_inv.form_from_map( char_self.pos_bub(), pickup_range, (&char_self) );
 
             if( rec.has_steps() ) {
-                const std::vector < std::vector < step_tool_alloc>> &prior = craft.get_step_tool_allocs();
-                const int cur = std::clamp( craft.get_current_step(), 0,
+                const std::vector < std::vector < step_tool_alloc>> &prior = ccb::domains::items::get_step_tool_allocs( craft );
+                const int cur = std::clamp( ccb::domains::items::get_current_step( craft ), 0,
                                             static_cast < int >( rec.steps().size() ) - 1 );
                 // With a full prior shape, reselect only the current step's own tools
                 // (root is still redistributed across all steps) and keep future steps'
@@ -457,7 +459,7 @@ comp_selection < item_comp > ccb::domains::character::select_item_component( Cha
             // Can't use pseudo items as components
             if( player_inv ) {
                 const item item_sought( type );
-                if( ( item_sought.is_software() && ccb::domains::character::count_softwares( char_self,  type ) > 0 ) ||
+                if( ( ccb::domains::items::is_software( item_sought ) && ccb::domains::character::count_softwares( char_self,  type ) > 0 ) ||
                     char_self.has_amount( type, count, false, preferred_component_filter ) ) {
                     player_has.emplace_back( component, std::nullopt );
                 } else if( map_inv.has_components( type, count, preferred_component_filter ) ) {
@@ -479,7 +481,7 @@ comp_selection < item_comp > ccb::domains::character::select_item_component( Cha
                 if( map_inv.has_components( type, count, filter ) ) {
                     std::optional < nc_color > colr = std::nullopt;
                     if( !map_inv.has_components( type, count, [&filter]( const item & it ) {
-                    return filter( it ) && ( it.is_container_empty() || !it.is_watertight_container() );
+                    return filter( it ) && ( ccb::domains::items::is_container_empty( it ) || !ccb::domains::items::is_watertight_container( it ) );
                     } ) ) {
                         colr = c_magenta;
                     }

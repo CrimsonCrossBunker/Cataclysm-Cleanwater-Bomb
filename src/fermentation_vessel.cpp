@@ -24,6 +24,8 @@
 #include "translations.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace fermentation_vessel
 {
@@ -80,7 +82,7 @@ bool seal( Character &who, map &here, const tripoint_bub_ms &pos, const vessel_t
     if( !here.furn_set( pos, type.closed ) ) {
         return false;
     }
-    batch.set_age( 0_turns );
+    ccb::domains::items::set_age( batch,  0_turns );
     if( type.compost ) {
         batch.erase_var( gas_collection );
         who.add_msg_if_player( full ?
@@ -121,7 +123,7 @@ bool deposit( Character &who, map &here, const tripoint_bub_ms &pos, const vesse
             ( batch && batch->typeId() != source->typeId() ) ) {
             continue;
         }
-        const int limit = source->charges_per_volume( type.capacity );
+        const int limit = ccb::domains::items::charges_per_volume( *(source),  type.capacity );
         const int amount = std::min( source->charges, limit - ( batch ? batch->charges : 0 ) );
         if( amount <= 0 ) {
             break;
@@ -156,7 +158,7 @@ bool deposit( Character &who, map &here, const tripoint_bub_ms &pos, const vesse
     who.add_msg_if_player( type.compost ? _( "The tank now contains %s (%d), %0.f%% full." ) :
                            _( "The keg now contains %s (%d), %0.f%% full." ),
                            batch->tname(), batch->charges, batch->volume() * 100.0 / type.capacity );
-    const bool full = batch->charges >= batch->charges_per_volume( type.capacity );
+    const bool full = batch->charges >= ccb::domains::items::charges_per_volume( *(batch),  type.capacity );
     if( full || request.start_after_deposit ) {
         seal( who, here, pos, type, *batch, full );
     }
@@ -180,13 +182,13 @@ void award_gas( Character &who, item &product, int amount, int charges )
 bool collect_gas( Character &who, item &batch )
 {
     const int days = gas_days_available( batch );
-    if( days <= 0 || batch.age() >= batch.composting_time() ) {
+    if( days <= 0 || ccb::domains::items::age( batch ) >= ccb::domains::items::composting_time( batch ) ) {
         return false;
     }
     const int amount = batch.count() * days * 80 / 30;
-    const time_point birthday = batch.birthday();
-    const auto &results = batch.composting_results();
-    batch.set_var( gas_collection, to_turns<int>( batch.age() ) );
+    const time_point birthday = ccb::domains::items::birthday( batch );
+    const auto &results = ccb::domains::items::composting_results( batch );
+    batch.set_var( gas_collection, to_turns<int>( ccb::domains::items::age( batch ) ) );
     const character_action_guard lifetime( who );
     for( const auto &[result, multiplier] : results ) {
         if( !lifetime ) {
@@ -194,7 +196,7 @@ bool collect_gas( Character &who, item &batch )
         }
         if( result.first->phase == phase_id::GAS ) {
             item product( result.first, birthday );
-            product.set_itype_variant( result.second );
+            ccb::domains::items::set_itype_variant( product,  result.second );
             award_gas( who, product, amount, multiplier );
         }
     }
@@ -205,10 +207,10 @@ bool finish_batch( Character &who, map &here, const tripoint_bub_ms &pos, const 
                    item &batch )
 {
     const time_duration needed = duration( here.furn( pos ), batch );
-    if( batch.age() < needed ) {
+    if( ccb::domains::items::age( batch ) < needed ) {
         return false;
     }
-    const auto &results = type.compost ? batch.composting_results() : batch.brewing_results();
+    const auto &results = type.compost ? ccb::domains::items::composting_results( batch ) : ccb::domains::items::brewing_results( batch );
     const int gas = type.compost ? batch.count() * gas_days_available( batch ) * 80 / 30 : 0;
     std::vector<std::pair<item, int>> outputs;
     std::vector<item *> stored;
@@ -217,8 +219,8 @@ bool finish_batch( Character &who, map &here, const tripoint_bub_ms &pos, const 
         if( quantity <= 0 || quantity > std::numeric_limits<int>::max() ) {
             continue;
         }
-        item product( result.first, batch.birthday() );
-        product.set_itype_variant( result.second );
+        item product( result.first, ccb::domains::items::birthday( batch ) );
+        ccb::domains::items::set_itype_variant( product,  result.second );
         if( product.made_of_from_type( phase_id::LIQUID ) ) {
             product.charges = static_cast<int>( quantity );
             item &placed = here.add_item_unprocessed( pos, std::move( product ), true );
@@ -301,7 +303,7 @@ bool accepts( const furn_id &vessel, const item &input )
 time_duration duration( const furn_id &vessel, const item &input )
 {
     const vessel_type *type = find_type( vessel );
-    return type && type->compost ? input.composting_time() : input.brewing_time();
+    return type && type->compost ? ccb::domains::items::composting_time( input ) : ccb::domains::items::brewing_time( input );
 }
 
 int gas_days_available( const item &input )
@@ -310,7 +312,7 @@ int gas_days_available( const item &input )
     const double stored = std::max( start, input.get_var( gas_collection, start ) );
     const int last = static_cast<int>( std::clamp( stored, start,
                                        static_cast<double>( std::numeric_limits<int>::max() ) ) );
-    return std::clamp( to_days<int>( input.age() - time_duration::from_turns( last ) ), 0, 5 );
+    return std::clamp( to_days<int>( ccb::domains::items::age( input ) - time_duration::from_turns( last ) ), 0, 5 );
 }
 
 void command::serialize( JsonOut &out ) const
@@ -445,7 +447,7 @@ void drain_turn( player_activity &act, Character &who, const item_source &source
     const tripoint_abs_ms position = source.position;
     const bool drink = choice.kind == LD_CONSUME;
     const int amount = drink ? 1 : std::min( batch->charges,
-                       std::max( 1, batch->charges_per_volume( units::from_liter( 4.0F / 6.0F ) ) ) );
+                       std::max( 1, ccb::domains::items::charges_per_volume( *(batch),  units::from_liter( 4.0F / 6.0F ) ) ) );
     item portion( *batch );
     portion.charges = amount;
     // Debit first so a destination callback cannot draw the same charges.

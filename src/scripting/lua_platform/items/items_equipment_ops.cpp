@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -133,7 +134,7 @@ std::optional<game_handle_error> insert_equipment_item_into_inventory(
     }
     item &result = destination.inventory_state().inv->add_item(
                        std::move( value ), false, false, false );
-    result.on_pickup( destination );
+    ccb::domains::items::on_pickup( result,  destination );
     inserted = &result;
     return std::nullopt;
 }
@@ -237,7 +238,7 @@ bool equipment_worn_item_conflicts(
         return true;
     }
 
-    const bool overlaps = incoming.covers_overlaps( existing ).has_value();
+    const bool overlaps = ccb::domains::items::covers_overlaps( incoming,  existing ).has_value();
     if( !overlaps ) {
         return false;
     }
@@ -245,23 +246,23 @@ bool equipment_worn_item_conflicts(
         existing.has_flag( json_flag_ONE_PER_LAYER ) ) {
         return true;
     }
-    if( incoming.is_rigid() && existing.is_rigid() ) {
+    if( ccb::domains::items::is_rigid( incoming ) && ccb::domains::items::is_rigid( existing ) ) {
         return true;
     }
-    if( incoming.is_power_armor() &&
+    if( ccb::domains::items::is_power_armor( incoming ) &&
         !existing.has_flag( flag_POWERARMOR_COMPATIBLE ) &&
         !existing.has_flag( flag_INTEGRATED ) &&
         !existing.has_flag( flag_AURA ) ) {
         return true;
     }
-    if( !incoming.is_power_armor() && existing.is_power_armor() &&
+    if( !ccb::domains::items::is_power_armor( incoming ) && ccb::domains::items::is_power_armor( existing ) &&
         !incoming.has_flag( flag_POWERARMOR_COMPATIBLE ) &&
         !incoming.has_flag( flag_AURA ) ) {
         return true;
     }
     if( incoming.typeId() == existing.typeId() &&
-        ( actor.amount_worn( incoming.typeId() ) >= incoming.max_worn() ||
-          existing.max_worn() == 1 ) ) {
+        ( actor.amount_worn( incoming.typeId() ) >= ccb::domains::items::max_worn( incoming ) ||
+          ccb::domains::items::max_worn( existing ) == 1 ) ) {
         return true;
     }
     return false;

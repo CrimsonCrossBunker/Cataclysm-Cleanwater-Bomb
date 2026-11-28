@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -345,7 +346,7 @@ std::optional<technique_position_plan> invoke_technique_position_handler(
     payload["unarmed_skill"] = static_cast<float>( attacker.get_skill_level( skill_unarmed ) );
     payload["armed"] = attacker.is_armed();
     payload["weapon_bash"] = attacker.is_armed() ?
-                             attacker.get_wielded_item()->damage_melee( damage_bash ) : 0;
+                             ccb::domains::items::damage_melee( *(attacker.get_wielded_item()),  damage_bash ) : 0;
     payload["terrain"] = here.ter( position ).id().str();
     payload["furniture"] = here.furn( position ).id().str();
     payload["window"] = here.has_flag( ter_furn_flag::TFLAG_WINDOW, position );

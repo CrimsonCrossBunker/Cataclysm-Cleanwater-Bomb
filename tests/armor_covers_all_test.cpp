@@ -9,6 +9,7 @@
 #include "itype.h"
 #include "subbodypart.h"
 #include "type_id.h"
+#include "domains/items/item_armor_ops.h"
 
 static const itype_id itype_artifact_energy_shield( "artifact_energy_shield" );
 static const itype_id itype_debug_energy_shield( "debug_energy_shield" );
@@ -51,13 +52,13 @@ TEST_CASE( "covers_all_shields_and_aura_have_bounded_coverage", "[armor][coverag
         const item armor( armor_type );
         for( const item::cover_type &coverage_type : coverage_types ) {
             CAPTURE( armor_type, coverage_type );
-            CHECK( armor.get_coverage( body_part_foot_r.id(), coverage_type ) == 100 );
+            CHECK( ccb::domains::items::get_coverage( armor,  body_part_foot_r.id(), coverage_type ) == 100 );
         }
         for( const body_part_type &body_part : body_part_type::get_all() ) {
             CAPTURE( armor_type, body_part.id );
             for( const item::cover_type &coverage_type : coverage_types ) {
                 CAPTURE( coverage_type );
-                const int coverage = armor.get_coverage( body_part.id.id(), coverage_type );
+                const int coverage = ccb::domains::items::get_coverage( armor,  body_part.id.id(), coverage_type );
                 CHECK( coverage >= 0 );
                 CHECK( coverage <= 100 );
             }

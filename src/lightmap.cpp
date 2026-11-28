@@ -56,6 +56,8 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const dimension_id dimension_world_default( "default" );
 
@@ -137,7 +139,7 @@ void map::add_item_light_recursive( const tripoint_bub_ms &p, const item &it )
     float ilum = 0.0f; // brightness
     units::angle iwidth = 0_degrees; // 0-360 degrees. 0 is a circular light_source
     units::angle idir = 0_degrees;   // otherwise, it's a light_arc pointed in this direction
-    if( it.getlight( ilum, iwidth, idir ) ) {
+    if( ccb::domains::items::getlight( it,  ilum, iwidth, idir ) ) {
         if( iwidth > 0_degrees ) {
             apply_light_arc( p, idir, ilum, iwidth );
         } else {
@@ -145,7 +147,7 @@ void map::add_item_light_recursive( const tripoint_bub_ms &p, const item &it )
         }
     }
 
-    for( const item_pocket *pkt : it.get_container_pockets() ) {
+    for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( it ) ) {
         if( pkt->transparent() ) {
             for( const item *cont : pkt->all_items_top() ) {
                 add_item_light_recursive( p, *cont );

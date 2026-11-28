@@ -135,6 +135,7 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const furn_str_id furn_f_arcfurnace_empty( "f_arcfurnace_empty" );
 static const furn_str_id furn_f_arcfurnace_full( "f_arcfurnace_full" );
@@ -187,7 +188,7 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
             add_msg( _( "This furnace already contains calcium carbide." ) );
             add_msg( _( "Remove it before activating the arc furnace again." ) );
             return;
-        } else if( i.made_of_any( arcfurnaceable ) ) {
+        } else if( ccb::domains::items::made_of_any( i,  arcfurnaceable ) ) {
             fuel_present = true;
         } else {
             add_msg( m_bad, _( "This furnace contains %s, which can't be made into calcium carbide!" ),

@@ -99,6 +99,8 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
 static const efftype_id effect_quadruped_full( "quadruped_full" );
@@ -357,7 +359,7 @@ static std::vector < aim_type_prediction > calculate_ranged_chances(
     double target_mobility_multiplier = 1.0;
     if( mode == target_ui::TargetMode::Fire ) {
         const Creature *target_critter = get_creature_tracker().creature_at( pos, true );
-        if( target_critter != nullptr && !weapon.ammo_effects().count( ammo_effect_MAGIC ) ) {
+        if( target_critter != nullptr && !ccb::domains::items::ammo_effects( weapon ).count( ammo_effect_MAGIC ) ) {
             target_mobility_multiplier = projectile_target_mobility_weight( *target_critter,
                 get_map(), &you );
         }
@@ -599,7 +601,7 @@ std::vector<control_line_entry> build_target_ui_controls_lines( const target_ui 
 std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
 {
     std::vector<gun_info_line> out;
-    gun_mode m = ui.relevant->gun_current_mode();
+    gun_mode m = ccb::domains::items::gun_current_mode( *(ui.relevant) );
     const std::string mode_name = m.tname();
     std::string gunmod_name;
     if( m.target != ui.relevant ) {
@@ -610,7 +612,7 @@ std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
                                          m.firing_label( gunmod_name + mode_name ) ) } );
 
     if( ui.mode == target_ui::TargetMode::TurretManual && ui.turret &&
-        ui.relevant->uses_firing_requirements() ) {
+        ccb::domains::items::uses_firing_requirements( *(ui.relevant) ) ) {
         if( ui.get_status() == target_ui::Status::OutOfAmmo ) {
             out.push_back( { c_red, _( "OUT OF AMMO" ) } );
         }
@@ -637,13 +639,13 @@ std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
     } else if( ui.get_status() == target_ui::Status::OutOfAmmo ) {
         out.push_back( { c_red, _( "OUT OF AMMO" ) } );
     } else if( ui.ammo ) {
-        const bool is_favorite = ui.relevant->is_ammo_container() && ui.relevant->first_ammo().is_favorite;
+        const bool is_favorite = ccb::domains::items::is_ammo_container( *(ui.relevant) ) && ccb::domains::items::first_ammo( *(ui.relevant) ).is_favorite;
         const int rounds_left = m->ammo_remaining();
         const std::string ammo_str = string_format(
                                          rounds_left ? _( "Ammo: %s%s (%d/%d)" ) : _( "Ammo: %s%s" ),
                                          colorize( ui.ammo->nname( std::max( rounds_left, 1 ) ), ui.ammo->color ),
                                          colorize( is_favorite ? " *" : "", ui.ammo->color ), rounds_left,
-                                         m->ammo_capacity( ui.ammo->ammo->type ) );
+                                         ccb::domains::items::ammo_capacity( *(m),  ui.ammo->ammo->type ) );
         out.push_back( { clr, ammo_str } );
     }
     return out;
@@ -652,7 +654,7 @@ std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
 std::string build_target_ui_recoil_line( const target_ui &ui )
 {
     const int val = ccb::domains::character::recoil_total( *(ui.you) );
-    const int min_recoil = ui.relevant->sight_dispersion( *ui.you ).second;
+    const int min_recoil = ccb::domains::items::sight_dispersion( *(ui.relevant),  *ui.you ).second;
     const int recoil_range = MAX_RECOIL - min_recoil;
     std::string str;
     if( val >= min_recoil + ( recoil_range * 2 / 3 ) ) {

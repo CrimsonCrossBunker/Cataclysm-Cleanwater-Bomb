@@ -83,32 +83,34 @@
 #include "item_core_internal.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
 
-int item::shots_remaining( const map &here, const Character *carrier ) const
+int ccb::domains::items::shots_remaining( const item &item_self,  const map &here, const Character *carrier )
 {
-    if( uses_firing_requirements() ) {
-        const gun_mode_id mode = is_gun() ? gun_get_mode_id() : gun_mode_DEFAULT;
-        if( firing_mode_blocked( mode ) ) {
+    if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
+        const gun_mode_id mode = item_self.is_gun() ? ccb::domains::items::gun_get_mode_id( item_self ) : gun_mode_DEFAULT;
+        if( ccb::domains::items::firing_mode_blocked( item_self,  mode ) ) {
             return 0;
         }
         const std::vector<pocket_consumption_entry> *entries =
-            ccb::internal::item_core_split::resolve_firing_entries( *this, mode );
+            ccb::internal::item_core_split::resolve_firing_entries( item_self, mode );
         if( entries == nullptr || entries->empty() ) {
             return 0;
         }
         map &mut_here = const_cast<map &>( here );
-        return ccb::internal::item_core_split::feasible_uses_with_external_power( *this, *entries, INT_MAX,
+        return ccb::internal::item_core_split::feasible_uses_with_external_power( item_self, *entries, INT_MAX,
                 mut_here, carrier );
     }
     int ret = 1000; // Arbitrary large number for things that do not require ammo.
-    if( ammo_required() ) {
-        ret = std::min( ammo_remaining_linked( here,  carrier ) / ammo_required(), ret );
+    if( ccb::domains::items::ammo_required( item_self ) ) {
+        ret = std::min( ccb::domains::items::ammo_remaining_linked( item_self,  here,  carrier ) / ccb::domains::items::ammo_required( item_self ), ret );
     }
-    if( get_gun_energy_drain() > 0_kJ ) {
-        ret = std::min( static_cast<int>( energy_remaining( carrier ) / get_gun_energy_drain() ), ret );
+    if( ccb::domains::items::get_gun_energy_drain( item_self ) > 0_kJ ) {
+        ret = std::min( static_cast<int>( ccb::domains::items::energy_remaining( item_self,  carrier ) / ccb::domains::items::get_gun_energy_drain( item_self ) ), ret );
     }
     return ret;
 }
@@ -128,14 +130,14 @@ int item::ammo_remaining( const map &here, const std::set<ammotype> &ammo, const
 
     // Sum ammo across every loaded MAGAZINE_WELL pocket.
     // TODO(multimag): aggregate; per-well callers use the indexed overload.
-    for( const item *mag : magazines_current() ) {
+    for( const item *mag : ccb::domains::items::magazines_current( *this ) ) {
         ret += mag->ammo_remaining( );
     }
 
     // Integral MAGAZINE pockets sitting alongside wells (multimag).
     // is_magazine() hosts are covered by the dedicated branch below.
     if( !is_magazine() ) {
-        for( const item_pocket *p : get_pockets( []( const item_pocket & q ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *this,  []( const item_pocket & q ) {
         return q.is_type( pocket_type::MAGAZINE );
         } ) ) {
             for( const item *e : p->all_items_top() ) {
@@ -154,12 +156,12 @@ int item::ammo_remaining( const map &here, const std::set<ammotype> &ammo, const
     }
 
     // Cable connections
-    if( include_linked && link_length() >= 0 &&
-        link().efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
-        if( link().t_veh ) {
-            ret += link().t_veh->connected_battery_power_level( here ).first;
+    if( include_linked && ccb::domains::items::link_length( *this ) >= 0 &&
+        ccb::domains::items::link( *this ).efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
+        if( ccb::domains::items::link( *this ).t_veh ) {
+            ret += ccb::domains::items::link( *this ).t_veh->connected_battery_power_level( here ).first;
         } else {
-            const optional_vpart_position vp = here.veh_at( link().t_abs_pos );
+            const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( *this ).t_abs_pos );
             if( vp ) {
                 ret += vp->vehicle().connected_battery_power_level( here ).first;
             }
@@ -181,7 +183,7 @@ int item::ammo_remaining( const map &here, const std::set<ammotype> &ammo, const
     }
 
     // Handle non-magazines with ammo_restriction in a CONTAINER type pocket (like quivers)
-    if( magazines_current().empty() && !is_magazine() && !ammo.empty() ) {
+    if( ccb::domains::items::magazines_current( *this ).empty() && !is_magazine() && !ammo.empty() ) {
         for( const item *e : contents.all_items_top( pocket_type::CONTAINER ) ) {
             if( e->is_ammo() && ammo.find( e->ammo_type() ) != ammo.end() ) {
                 ret += e->charges;
@@ -203,10 +205,10 @@ int item::ammo_remaining( const map &here, const std::set<ammotype> &ammo, const
     return ret;
 }
 
-int item::ammo_remaining_linked( const map &here, const Character *carrier ) const
+int ccb::domains::items::ammo_remaining_linked( const item &item_self,  const map &here, const Character *carrier )
 {
-    std::set<ammotype> ammo = ammo_types();
-    return ammo_remaining( here, ammo, carrier, true );
+    std::set<ammotype> ammo = item_self.ammo_types();
+    return item_self.ammo_remaining( here, ammo, carrier, true );
 }
 int item::ammo_remaining( const Character *carrier ) const
 {
@@ -214,9 +216,9 @@ int item::ammo_remaining( const Character *carrier ) const
     return ammo_remaining( get_map(), ammo, carrier, false ); // get_map() is a dummy parameter here.
 }
 
-int item::ammo_remaining_linked( const map &here ) const
+int ccb::domains::items::ammo_remaining_linked( const item &item_self,  const map &here )
 {
-    return ammo_remaining_linked( here, nullptr );
+    return ccb::domains::items::ammo_remaining_linked( item_self,  here, nullptr );
 }
 
 int item::ammo_remaining( ) const
@@ -224,29 +226,29 @@ int item::ammo_remaining( ) const
     return ammo_remaining( nullptr );
 }
 
-bool item::uses_energy() const
+bool ccb::domains::items::uses_energy( const item &item_self )
 {
-    if( is_vehicle_battery() ) {
+    if( ccb::domains::items::is_vehicle_battery( item_self ) ) {
         return true;
     }
-    for( const item *mag : magazines_current() ) {
-        if( mag && mag->uses_energy() ) {
+    for( const item *mag : ccb::domains::items::magazines_current( item_self ) ) {
+        if( mag && ccb::domains::items::uses_energy( *(mag) ) ) {
             return true;
         }
     }
-    return has_flag( flag_USES_BIONIC_POWER ) ||
-           has_flag( flag_USE_UPS ) ||
-           ( is_magazine() && ammo_capacity( ammo_battery ) > 0 );
+    return item_self.has_flag( flag_USES_BIONIC_POWER ) ||
+           item_self.has_flag( flag_USE_UPS ) ||
+           ( item_self.is_magazine() && ccb::domains::items::ammo_capacity( item_self,  ammo_battery ) > 0 );
 }
 
-bool item::is_chargeable() const
+bool ccb::domains::items::is_chargeable( const item &item_self )
 {
-    if( !uses_energy() ) {
+    if( !ccb::domains::items::uses_energy( item_self ) ) {
         return false;
     }
     // Bionic-powered items have ammo_capacity tied to player bionic storage,
     // so they can't actually receive charge unless they also carry a magazine.
-    if( has_flag( flag_USES_BIONIC_POWER ) && magazines_current().empty() ) {
+    if( item_self.has_flag( flag_USES_BIONIC_POWER ) && ccb::domains::items::magazines_current( item_self ).empty() ) {
         return false;
     }
     // Compare battery-flavored stock vs battery-flavored capacity so a
@@ -254,58 +256,58 @@ bool item::is_chargeable() const
     // because its non-battery wells are loaded.
     int battery_charges = 0;
     int battery_capacity = 0;
-    for( const item *mag : magazines_current() ) {
-        if( mag && mag->ammo_capacity( ammo_battery ) > 0 ) {
+    for( const item *mag : ccb::domains::items::magazines_current( item_self ) ) {
+        if( mag && ccb::domains::items::ammo_capacity( *(mag),  ammo_battery ) > 0 ) {
             battery_charges += mag->ammo_remaining();
-            battery_capacity += mag->ammo_capacity( ammo_battery );
+            battery_capacity += ccb::domains::items::ammo_capacity( *(mag),  ammo_battery );
         }
     }
     if( battery_capacity == 0 ) {
-        battery_capacity = ammo_capacity( ammo_battery );
-        battery_charges = ammo_remaining();
+        battery_capacity = ccb::domains::items::ammo_capacity( item_self,  ammo_battery );
+        battery_charges = item_self.ammo_remaining();
     }
     return battery_charges < battery_capacity;
 }
 
-units::energy item::energy_remaining( const Character *carrier ) const
+units::energy ccb::domains::items::energy_remaining( const item &item_self,  const Character *carrier )
 {
-    return energy_remaining( carrier, false );
+    return ccb::domains::items::energy_remaining( item_self,  carrier, false );
 }
 
-units::energy item::energy_remaining( const Character *carrier, bool ignoreExternalSources ) const
+units::energy ccb::domains::items::energy_remaining( const item &item_self,  const Character *carrier, bool ignoreExternalSources )
 {
     units::energy ret = 0_kJ;
 
     // Sum across every loaded MAGAZINE_WELL; mixed projectile+battery
     // multimag items would otherwise read only the first well's energy.
-    for( const item *mag : magazines_current() ) {
+    for( const item *mag : ccb::domains::items::magazines_current( item_self ) ) {
         if( mag ) {
-            ret += mag->energy_remaining( carrier );
+            ret += ccb::domains::items::energy_remaining( *(mag),  carrier );
         }
     }
 
     if( !ignoreExternalSources ) {
 
         // Future energy based batteries
-        if( is_vehicle_battery() ) {
-            ret += energy;
+        if( ccb::domains::items::is_vehicle_battery( item_self ) ) {
+            ret += item_self.energy;
         }
 
         // Power from bionic
-        if( carrier != nullptr && has_flag( flag_USES_BIONIC_POWER ) ) {
+        if( carrier != nullptr && item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
             ret += carrier->get_power_level();
         }
 
         // Extra power from UPS
-        if( carrier != nullptr && has_flag( flag_USE_UPS ) ) {
+        if( carrier != nullptr && item_self.has_flag( flag_USE_UPS ) ) {
             ret += ccb::domains::character::available_ups( *(carrier) );
         }
     };
 
     // Battery(ammo) contained within
-    if( is_magazine() ) {
-        ret += energy;
-        for( const item *e : contents.all_items_top( pocket_type::MAGAZINE ) ) {
+    if( item_self.is_magazine() ) {
+        ret += item_self.energy;
+        for( const item *e : item_self.get_contents().all_items_top( pocket_type::MAGAZINE ) ) {
             if( e->ammo_type() == ammo_battery ) {
                 ret += units::from_kilojoule( static_cast<std::int64_t>( e->charges ) );
             }
@@ -315,27 +317,27 @@ units::energy item::energy_remaining( const Character *carrier, bool ignoreExter
     return ret;
 }
 
-int item::remaining_ammo_capacity() const
+int ccb::domains::items::remaining_ammo_capacity( const item &item_self )
 {
-    if( ammo_types().empty() ) {
+    if( item_self.ammo_types().empty() ) {
         return 0;
     }
 
     // First-loaded-mag fallback; per-pocket callers use the dedicated overload.
-    if( const item *mag = magazine_current() ) {
-        return mag->remaining_ammo_capacity();
+    if( const item *mag = ccb::domains::items::magazine_current( item_self ) ) {
+        return ccb::domains::items::remaining_ammo_capacity( *(mag) );
     }
 
     // Integral mag: ammo_remaining() excludes MAGAZINE_WELL here.
-    const itype *loaded_ammo = ammo_data();
+    const itype *loaded_ammo = ccb::domains::items::ammo_data( item_self );
     if( loaded_ammo == nullptr ) {
-        loaded_ammo = item::find_type( ammo_default() );
+        loaded_ammo = item::find_type( item_self.ammo_default() );
     }
     if( !loaded_ammo || !loaded_ammo->ammo ) {
         return 0;
     }
     // Clamp: a capacity-shrinking mod can leave an integral pocket overfilled.
-    return std::max( 0, ammo_capacity( loaded_ammo->ammo->type ) - ammo_remaining( ) );
+    return std::max( 0, ccb::domains::items::ammo_capacity( item_self,  loaded_ammo->ammo->type ) - item_self.ammo_remaining( ) );
 }
 
 // Returns the MAGAZINE_WELL pocket at well_idx in contents, or nullptr if
@@ -345,7 +347,7 @@ static const item_pocket *well_pocket_at( const item &it, int well_idx )
     if( well_idx < 0 ) {
         return nullptr;
     }
-    const std::vector<const item_pocket *> all = it.get_pockets(
+    const std::vector<const item_pocket *> all = ccb::domains::items::get_pockets( it, 
     []( const item_pocket & ) {
         return true;
     } );
@@ -369,9 +371,9 @@ int item::ammo_remaining( int well_idx ) const
     return mag ? mag->ammo_remaining() : 0;
 }
 
-int item::ammo_capacity( int well_idx ) const
+int ccb::domains::items::ammo_capacity( const item &item_self,  int well_idx )
 {
-    const item_pocket *p = well_pocket_at( *this, well_idx );
+    const item_pocket *p = well_pocket_at( item_self, well_idx );
     if( p == nullptr ) {
         return 0;
     }
@@ -379,46 +381,46 @@ int item::ammo_capacity( int well_idx ) const
     if( !mag ) {
         return 0;
     }
-    const itype *adata = mag->ammo_data();
+    const itype *adata = ccb::domains::items::ammo_data( *(mag) );
     if( adata ) {
-        return mag->ammo_capacity( adata->ammo->type );
+        return ccb::domains::items::ammo_capacity( *(mag),  adata->ammo->type );
     }
     const itype_id default_ammo = mag->ammo_default();
     if( !default_ammo.is_null() && default_ammo->ammo ) {
-        return mag->ammo_capacity( default_ammo->ammo->type );
+        return ccb::domains::items::ammo_capacity( *(mag),  default_ammo->ammo->type );
     }
     return 0;
 }
 
-int item::remaining_ammo_capacity( int well_idx ) const
+int ccb::domains::items::remaining_ammo_capacity( const item &item_self,  int well_idx )
 {
-    const item_pocket *p = well_pocket_at( *this, well_idx );
+    const item_pocket *p = well_pocket_at( item_self, well_idx );
     if( p == nullptr ) {
         return 0;
     }
     const item *mag = p->magazine_current();
-    return mag ? mag->remaining_ammo_capacity() : 0;
+    return mag ? ccb::domains::items::remaining_ammo_capacity( *(mag) ) : 0;
 }
 
-int item::ammo_capacity( const ammotype &ammo, bool include_linked ) const
+int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &ammo, bool include_linked )
 {
     map &here = get_map();
 
-    if( include_linked && has_link_data() ) {
-        return link().t_veh ? link().t_veh->connected_battery_power_level( here ).second : 0;
+    if( include_linked && ccb::domains::items::has_link_data( item_self ) ) {
+        return ccb::domains::items::link( item_self ).t_veh ? ccb::domains::items::link( item_self ).t_veh->connected_battery_power_level( here ).second : 0;
     }
 
     // Route per-ammotype lookup through the matching pocket; magazine_current()
     // returns the first loaded mag regardless of ammotype and misreports here.
-    if( const item_pocket *p = pocket_for_ammo( ammo ) ) {
+    if( const item_pocket *p = ccb::domains::items::pocket_for_ammo( item_self,  ammo ) ) {
         if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
             if( const item *mag = p->magazine_current() ) {
-                return mag->ammo_capacity( ammo );
+                return ccb::domains::items::ammo_capacity( *(mag),  ammo );
             }
             // Multimag hosts surface the default mag's capacity for unloaded
             // wells so item info shows the projected per-well number. Single-
             // well guns keep returning 0 so "is this loaded?" stays correct.
-            if( uses_firing_requirements() ) {
+            if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
                 const itype_id default_mag = p->magazine_default();
                 if( !default_mag.is_null() && default_mag->magazine ) {
                     return default_mag->magazine->capacity;
@@ -435,97 +437,97 @@ int item::ammo_capacity( const ammotype &ammo, bool include_linked ) const
         }
     }
 
-    if( const item *mag = magazine_current() ) {
-        return mag->ammo_capacity( ammo );
+    if( const item *mag = ccb::domains::items::magazine_current( item_self ) ) {
+        return ccb::domains::items::ammo_capacity( *(mag),  ammo );
     }
-    if( has_flag( flag_USES_BIONIC_POWER ) ) {
+    if( item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
         return units::to_kilojoule( get_player_character().get_max_power_level() );
     }
 
-    if( contents.has_pocket_type( pocket_type::MAGAZINE ) ) {
-        return contents.ammo_capacity( ammo );
+    if( item_self.get_contents().has_pocket_type( pocket_type::MAGAZINE ) ) {
+        return item_self.get_contents().ammo_capacity( ammo );
     }
-    if( is_magazine() ) {
-        return type->magazine->capacity;
+    if( item_self.is_magazine() ) {
+        return item_self.type->magazine->capacity;
     }
     return 0;
 }
 
-int item::ammo_required() const
+int ccb::domains::items::ammo_required( const item &item_self )
 {
-    if( is_gun() ) {
-        if( type->gun->ammo.empty() ) {
+    if( item_self.is_gun() ) {
+        if( item_self.type->gun->ammo.empty() ) {
             return 0;
         } else {
             int modifier = 0;
             float multiplier = 1.0f;
-            for( const item *mod : gunmods() ) {
+            for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
                 modifier += mod->type->gunmod->ammo_to_fire_modifier;
                 multiplier *= mod->type->gunmod->ammo_to_fire_multiplier;
             }
-            return ( type->gun->ammo_to_fire * multiplier ) + modifier;
+            return ( item_self.type->gun->ammo_to_fire * multiplier ) + modifier;
         }
     }
 
-    return type->charges_to_use();
+    return item_self.type->charges_to_use();
 }
 
-item &item::first_ammo()
+item &ccb::domains::items::first_ammo( item &item_self )
 {
-    return contents.first_ammo();
+    return item_self.get_contents().first_ammo();
 }
 
-const item &item::first_ammo() const
+const item &ccb::domains::items::first_ammo( const item &item_self )
 {
-    return contents.first_ammo();
+    return item_self.get_contents().first_ammo();
 }
 
-bool item::ammo_sufficient( const Character *carrier, int qty ) const
+bool ccb::domains::items::ammo_sufficient( const item &item_self,  const Character *carrier, int qty )
 {
     map &here = get_map();
 
-    if( count_by_charges() ) {
-        return ammo_remaining_linked( here, carrier ) >= qty;
+    if( item_self.count_by_charges() ) {
+        return ccb::domains::items::ammo_remaining_linked( item_self,  here, carrier ) >= qty;
     }
 
-    if( is_comestible() ) {
+    if( item_self.is_comestible() ) {
         return true;
     }
 
-    return shots_remaining( here, carrier ) >= qty;
+    return ccb::domains::items::shots_remaining( item_self,  here, carrier ) >= qty;
 }
 
-bool item::ammo_sufficient( const Character *carrier, const std::string &method, int qty ) const
+bool ccb::domains::items::ammo_sufficient( const item &item_self,  const Character *carrier, const std::string &method, int qty )
 {
-    auto iter = type->ammo_scale.find( method );
-    if( iter != type->ammo_scale.end() ) {
+    auto iter = item_self.type->ammo_scale.find( method );
+    if( iter != item_self.type->ammo_scale.end() ) {
         qty *= iter->second;
     }
 
-    return ammo_sufficient( carrier, qty );
+    return ccb::domains::items::ammo_sufficient( item_self,  carrier, qty );
 }
 
-int item::ammo_consume( int qty, const tripoint_bub_ms &pos, Character *carrier )
+int ccb::domains::items::ammo_consume( item &item_self,  int qty, const tripoint_bub_ms &pos, Character *carrier )
 {
-    return item::ammo_consume( qty, get_map(), pos, carrier );
+    return ccb::domains::items::ammo_consume( item_self, qty, get_map(), pos, carrier );
 }
 
-int item::ammo_consume( int qty, map &here, const tripoint_bub_ms &pos, Character *carrier )
+int ccb::domains::items::ammo_consume( item &item_self,  int qty, map &here, const tripoint_bub_ms &pos, Character *carrier )
 {
     if( qty < 0 ) {
-        debugmsg( "Cannot consume negative quantity of ammo for %s", tname() );
+        debugmsg( "Cannot consume negative quantity of ammo for %s", item_self.tname() );
         return 0;
     }
-    if( uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
         debugmsg( "ammo_consume(%d) called on multimag item %s; caller must use "
-                  "consume_shots / consume_tool_uses instead", qty, tname() );
+                  "consume_shots / consume_tool_uses instead", qty, item_self.tname() );
         return 0;
     }
     const int wanted_qty = qty;
-    const bool is_tool_with_carrier = carrier != nullptr && is_tool();
+    const bool is_tool_with_carrier = carrier != nullptr && item_self.is_tool();
 
-    if( is_tool_with_carrier && has_flag( flag_USES_NEARBY_AMMO ) ) {
-        const ammotype ammo = ammo_type();
+    if( is_tool_with_carrier && item_self.has_flag( flag_USES_NEARBY_AMMO ) ) {
+        const ammotype ammo = item_self.ammo_type();
         if( !ammo.is_null() ) {
             const temp_crafting_inventory &carrier_inventory = carrier->crafting_inventory( &here );
             itype_id ammo_type = ammo->default_ammotype();
@@ -541,11 +543,11 @@ int item::ammo_consume( int qty, map &here, const tripoint_bub_ms &pos, Characte
     }
 
     // Consume power from appliances/vehicles connected with cables
-    if( has_link_data() ) {
-        if( link().t_veh && link().efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
-            qty = link().t_veh->discharge_battery( here, qty, true );
+    if( ccb::domains::items::has_link_data( item_self ) ) {
+        if( ccb::domains::items::link( item_self ).t_veh && ccb::domains::items::link( item_self ).efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
+            qty = ccb::domains::items::link( item_self ).t_veh->discharge_battery( here, qty, true );
         } else {
-            const optional_vpart_position vp = here.veh_at( link().t_abs_pos );
+            const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( item_self ).t_abs_pos );
             if( vp ) {
                 qty = vp->vehicle().discharge_battery( here, qty, true );
             }
@@ -553,39 +555,39 @@ int item::ammo_consume( int qty, map &here, const tripoint_bub_ms &pos, Characte
     }
 
     // Consume charges loaded in the item or its magazines
-    if( is_magazine() || uses_magazine() ) {
-        qty -= contents.ammo_consume( qty, &here, pos );
-        if( ammo_capacity( ammo_battery ) == 0 && carrier != nullptr ) {
+    if( item_self.is_magazine() || ccb::domains::items::uses_magazine( item_self ) ) {
+        qty -= item_self.get_contents().ammo_consume( qty, &here, pos );
+        if( ccb::domains::items::ammo_capacity( item_self,  ammo_battery ) == 0 && carrier != nullptr ) {
             carrier->invalidate_weight_carried_cache();
         }
     }
 
     // Dirty fix: activating a container of meds leads here, and used to use up all of the charges.
-    if( is_medication() && charges > 1 ) {
-        int charg_used = std::min( charges, qty );
-        charges -= charg_used;
+    if( item_self.is_medication() && item_self.charges > 1 ) {
+        int charg_used = std::min( item_self.charges, qty );
+        item_self.charges -= charg_used;
         qty -= charg_used;
     }
 
     // Some weird internal non-item charges (used by grenades)
-    if( is_tool() && type->tool->ammo_id.empty() ) {
-        int charg_used = std::min( charges, qty );
-        charges -= charg_used;
+    if( item_self.is_tool() && item_self.type->tool->ammo_id.empty() ) {
+        int charg_used = std::min( item_self.charges, qty );
+        item_self.charges -= charg_used;
         qty -= charg_used;
     }
 
-    bool is_off_grid_powered = has_flag( flag_USE_UPS ) || has_flag( flag_USES_BIONIC_POWER );
+    bool is_off_grid_powered = item_self.has_flag( flag_USE_UPS ) || item_self.has_flag( flag_USES_BIONIC_POWER );
 
     // Modded tools can consume UPS/bionic energy instead of ammo.
     // Guns handle energy in energy_consume()
     if( is_tool_with_carrier && is_off_grid_powered ) {
         units::energy wanted_energy = units::from_kilojoule( static_cast<std::int64_t>( qty ) );
 
-        if( has_flag( flag_USE_UPS ) ) {
+        if( item_self.has_flag( flag_USE_UPS ) ) {
             wanted_energy -= ccb::domains::character::consume_ups( *(carrier),  wanted_energy );
         }
 
-        if( has_flag( flag_USES_BIONIC_POWER ) ) {
+        if( item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
             units::energy bio_used = std::min( carrier->get_power_level(), wanted_energy );
             ccb::domains::character::mod_power_level( *(carrier),  -bio_used );
             wanted_energy -= bio_used;
@@ -598,27 +600,27 @@ int item::ammo_consume( int qty, map &here, const tripoint_bub_ms &pos, Characte
     return wanted_qty - qty;
 }
 
-units::energy item::energy_consume( units::energy qty, const tripoint_bub_ms &pos,
+units::energy ccb::domains::items::energy_consume( item &item_self,  units::energy qty, const tripoint_bub_ms &pos,
                                     Character *carrier,
                                     float fuel_efficiency )
 {
-    return item::energy_consume( qty, &get_map(), pos, carrier, fuel_efficiency );
+    return ccb::domains::items::energy_consume( item_self, qty, &get_map(), pos, carrier, fuel_efficiency );
 }
 
-units::energy item::energy_consume( units::energy qty, map *here, const tripoint_bub_ms &pos,
+units::energy ccb::domains::items::energy_consume( item &item_self,  units::energy qty, map *here, const tripoint_bub_ms &pos,
                                     Character *carrier,
                                     float fuel_efficiency )
 {
     if( qty < 0_kJ ) {
-        debugmsg( "Cannot consume negative quantity of energy for %s", tname() );
+        debugmsg( "Cannot consume negative quantity of energy for %s", item_self.tname() );
         return 0_kJ;
     }
 
     const units::energy wanted_energy = qty;
 
     // Consume battery(ammo) and other fuel (if allowed)
-    if( is_battery() || fuel_efficiency >= 0 ) {
-        int consumed_kj = contents.ammo_consume( units::to_kilojoule( qty ), here, pos, fuel_efficiency );
+    if( ccb::domains::items::is_battery( item_self ) || fuel_efficiency >= 0 ) {
+        int consumed_kj = item_self.get_contents().ammo_consume( units::to_kilojoule( qty ), here, pos, fuel_efficiency );
         qty -= units::from_kilojoule( static_cast<std::int64_t>( consumed_kj ) );
         // Either we're out of juice or truncating the value above means we didn't drain quite enough.
         // In the latter case at least this will bump up energy enough to satisfy the remainder,
@@ -627,34 +629,34 @@ units::energy item::energy_consume( units::energy qty, map *here, const tripoint
         // the remainder of energy from burning the fuel in the item in question,
         // which potentially allows it to burn less fuel next time.
         // Do we want an implicit 1kJ battery in the generator to smooth things out?
-        if( qty > energy ) {
-            int64_t residual_drain = contents.ammo_consume( 1, here, pos, fuel_efficiency );
-            energy += units::from_kilojoule( residual_drain );
+        if( qty > item_self.energy ) {
+            int64_t residual_drain = item_self.get_contents().ammo_consume( 1, here, pos, fuel_efficiency );
+            item_self.energy += units::from_kilojoule( residual_drain );
         }
-        if( qty > energy ) {
-            qty -= energy;
-            energy = 0_J;
+        if( qty > item_self.energy ) {
+            qty -= item_self.energy;
+            item_self.energy = 0_J;
         } else {
-            energy -= qty;
+            item_self.energy -= qty;
             qty = 0_J;
         }
     }
 
     // Consume energy from contained magazine
-    for( item *mag : magazines_current() ) {
-        qty -= mag->energy_consume( qty, here, pos, carrier );
+    for( item *mag : ccb::domains::items::magazines_current( item_self ) ) {
+        qty -= ccb::domains::items::energy_consume( *(mag),  qty, here, pos, carrier );
         if( qty == 0_kJ ) {
             break;
         }
     }
 
     // Consume UPS energy from various sources
-    if( carrier != nullptr && has_flag( flag_USE_UPS ) ) {
+    if( carrier != nullptr && item_self.has_flag( flag_USE_UPS ) ) {
         qty -= ccb::domains::character::consume_ups( *(carrier),  qty );
     }
 
     // Consume bio energy
-    if( carrier != nullptr && has_flag( flag_USES_BIONIC_POWER ) ) {
+    if( carrier != nullptr && item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
         units::energy bio_used = std::min( carrier->get_power_level(), qty );
         ccb::domains::character::mod_power_level( *(carrier),  -bio_used );
         qty -= bio_used;
@@ -663,10 +665,10 @@ units::energy item::energy_consume( units::energy qty, map *here, const tripoint
     return wanted_energy - qty;
 }
 
-int item::activation_consume( int qty, const tripoint_bub_ms &pos, Character *carrier )
+int ccb::domains::items::activation_consume( item &item_self,  int qty, const tripoint_bub_ms &pos, Character *carrier )
 {
-    if( uses_firing_requirements() ) {
-        return consume_tool_uses( qty, get_map(), pos, carrier );
+    if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
+        return ccb::domains::items::consume_tool_uses( item_self,  qty, get_map(), pos, carrier );
     }
-    return ammo_consume( qty * ammo_required(), pos, carrier );
+    return ccb::domains::items::ammo_consume( item_self,  qty * ccb::domains::items::ammo_required( item_self ), pos, carrier );
 }

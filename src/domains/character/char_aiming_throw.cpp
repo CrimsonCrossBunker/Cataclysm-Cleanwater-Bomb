@@ -145,6 +145,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 
 static const bionic_id fcl_bio_railgun( "fcl_bio_railgun" );
@@ -239,7 +241,7 @@ static double modified_sight_speed( double aim_speed_modifier, double effective_
 int ccb::domains::character::point_shooting_limit( const Character &char_self,  const item &gun )
 {
     // This value is not affected by PER, because the accuracy of aim shooting depends more on muscle memory and skill
-    skill_id gun_skill = gun.gun_skill();
+    skill_id gun_skill = ccb::domains::items::gun_skill( gun );
     if( gun_skill == skill_archery ) {
         return 30 + 220 / ( 1 + std::min( char_self.get_skill_level( gun_skill ), static_cast<float>( MAX_SKILL ) ) );
     } else {
@@ -250,7 +252,7 @@ int ccb::domains::character::point_shooting_limit( const Character &char_self,  
 aim_mods_cache ccb::domains::character::gen_aim_mods_cache( const Character &char_self,  const item &gun )
 {
     parallax_cache parallaxes{ ccb::domains::character::get_character_parallax( char_self,  true ), ccb::domains::character::get_character_parallax( char_self,  false ) };
-    return { ccb::domains::character::get_modifier( char_self,  character_modifier_aim_speed_skill_mod, gun.gun_skill() ), ccb::domains::character::get_modifier( char_self,  character_modifier_aim_speed_dex_mod ), ccb::domains::character::get_modifier( char_self,  character_modifier_aim_speed_mod ), ccb::domains::character::most_accurate_aiming_method_limit( char_self,  gun ), ccb::domains::character::aim_factor_from_volume( char_self,  gun ), ccb::domains::character::aim_factor_from_length( char_self,  gun ), parallaxes };
+    return { ccb::domains::character::get_modifier( char_self,  character_modifier_aim_speed_skill_mod, ccb::domains::items::gun_skill( gun ) ), ccb::domains::character::get_modifier( char_self,  character_modifier_aim_speed_dex_mod ), ccb::domains::character::get_modifier( char_self,  character_modifier_aim_speed_mod ), ccb::domains::character::most_accurate_aiming_method_limit( char_self,  gun ), ccb::domains::character::aim_factor_from_volume( char_self,  gun ), ccb::domains::character::aim_factor_from_length( char_self,  gun ), parallaxes };
 }
 
 double ccb::domains::character::fastest_aiming_method_speed( const Character &char_self,  const item &gun, double recoil,
@@ -259,7 +261,7 @@ double ccb::domains::character::fastest_aiming_method_speed( const Character &ch
 {
     // Get fastest aiming method that can be used to improve aim further below @ref recoil.
 
-    skill_id gun_skill = gun.gun_skill();
+    skill_id gun_skill = ccb::domains::items::gun_skill( gun );
     // aim with instinct (point shooting)
 
     // When it is a negative number, the effect of reducing the aiming speed is very significant.
@@ -292,7 +294,7 @@ double ccb::domains::character::fastest_aiming_method_speed( const Character &ch
     bool laser_light_available = target_attributes.range <= ( base_distance + char_self.get_per() ) * std::max(
                                      1.0f - target_attributes.light / light_limit, 0.0f ) && target_attributes.visible;
 
-    for( const item *e : gun.gunmods() ) {
+    for( const item *e : ccb::domains::items::gunmods( gun ) ) {
         const islot_gunmod &mod = *e->type->gunmod;
         if( mod.sight_dispersion < 0 || mod.field_of_view <= 0 ) {
             continue; // skip gunmods which don't provide a sight
@@ -337,7 +339,7 @@ int ccb::domains::character::most_accurate_aiming_method_limit( const Character 
         }
     }
 
-    for( const item *e : gun.gunmods() ) {
+    for( const item *e : ccb::domains::items::gunmods( gun ) ) {
         const islot_gunmod &mod = *e->type->gunmod;
         if( mod.field_of_view > 0 && mod.sight_dispersion >= 0 ) {
             limit = std::min( limit, ccb::domains::character::effective_dispersion( char_self,  mod.sight_dispersion, e->has_flag( flag_ZOOM ) ) );
@@ -349,12 +351,12 @@ int ccb::domains::character::most_accurate_aiming_method_limit( const Character 
 
 double ccb::domains::character::aim_factor_from_volume( const Character & /*char_self*/, const item &gun )
 {
-    skill_id gun_skill = gun.gun_skill();
+    skill_id gun_skill = ccb::domains::items::gun_skill( gun );
     double wielded_volume = gun.volume() / 1_ml;
     // this is only here for mod support
     if( gun.has_flag( flag_COLLAPSIBLE_STOCK ) ) {
         // use the unfolded volume
-        wielded_volume += gun.collapsed_volume_delta() / 1_ml;
+        wielded_volume += ccb::domains::items::collapsed_volume_delta( gun ) / 1_ml;
     }
 
     double factor = gun_skill == skill_pistol ? 4 : 1;
@@ -408,7 +410,7 @@ double ccb::domains::character::aim_per_move( const Character &char_self,  const
     // Base speed is non-zero to prevent extreme rate changes as aim speed approaches 0.
     double aim_speed = 10.0;
 
-    const skill_id gun_skill = gun.gun_skill();
+    const skill_id gun_skill = ccb::domains::items::gun_skill( gun );
 
     aim_speed += sight_speed_modifier;
 
@@ -549,7 +551,7 @@ int ccb::domains::character::throw_range( const Character &char_self,  const ite
             range_multiplier *= wielded->type->throw_correction->range_multiplier;
         }
         if( wielded && wielded->is_gun() ) {
-            for( const item *mod : wielded->gunmods() ) {
+            for( const item *mod : ccb::domains::items::gunmods( *(wielded) ) ) {
                 if( has_railgun_throw_multiplier &&
                     mod->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) &&
                     mod->type->gunmod->throw_correction ) {
@@ -592,7 +594,7 @@ static float throw_bonus_with_mods( const Character &thrower, const item &thrown
     float mult_total = 1.0f;
     float add_total = 0.0f;
     if( wielded && wielded->is_gun() ) {
-        for( const item *mod : wielded->gunmods() ) {
+        for( const item *mod : ccb::domains::items::gunmods( *(wielded) ) ) {
             if( has_railgun_throw_multiplier &&
                 mod->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) ) {
                 continue;
@@ -611,7 +613,7 @@ static float throw_bonus_with_mods( const Character &thrower, const item &thrown
 bool ccb::domains::character::is_fcl_railgun_throw( const Character &char_self,  const item &thrown )
 {
     if( !fcl_mod_is_active() || !ccb::domains::character::has_active_bionic( char_self,  fcl_bio_railgun ) ||
-        !thrown.made_of_any( ferric ) ) {
+        !ccb::domains::items::made_of_any( thrown,  ferric ) ) {
         return false;
     }
     return !char_self.is_mounted() || char_self.body_state().mounted_creature->mech_str_addition() == 0;

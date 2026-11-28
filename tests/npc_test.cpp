@@ -89,6 +89,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class Creature;
 enum npc_action : int;
@@ -625,7 +629,7 @@ TEST_CASE( "npc-movement" )
                 guy->normalize();
                 guy->randomize();
                 ccb::domains::character::remove_worn_items_with( *(guy),  [&]( item & armor ) {
-                    return armor.covers( bodypart_id( "foot_r" ) ) || armor.covers( bodypart_id( "foot_l" ) );
+                    return ccb::domains::items::covers( armor,  bodypart_id( "foot_r" ) ) || ccb::domains::items::covers( armor,  bodypart_id( "foot_l" ) );
                 } );
                 REQUIRE( !guy->is_immune_field( fd_acid ) );
                 guy->spawn_at_precise( get_map().get_abs( p ) );
@@ -840,7 +844,7 @@ TEST_CASE( "npc_extracts_weapon_from_wielded_container", "[npc_ai]" )
 
     // Wield a non-melee container with a melee weapon inside
     item backpack( itype_debug_backpack );
-    backpack.force_insert_item( item( itype_bat ), pocket_type::CONTAINER );
+    ccb::domains::items::force_insert_item( backpack,  item( itype_bat ), pocket_type::CONTAINER );
     REQUIRE( !backpack.empty() );
     hostile.set_wielded_item( backpack );
     REQUIRE( hostile.get_wielded_item() );
@@ -1032,8 +1036,8 @@ TEST_CASE( "npc_saprovore_eats_rotten_food", "[npc][food]" )
     guy.set_thirst( 0 );
 
     item rotten_meat( itype_meat_cooked );
-    rotten_meat.set_relative_rot( 1.01 );
-    REQUIRE( rotten_meat.get_relative_rot() >= 1.0 );
+    ccb::domains::items::set_relative_rot( rotten_meat,  1.01 );
+    REQUIRE( ccb::domains::items::get_relative_rot( rotten_meat ) >= 1.0 );
 
     SECTION( "normal NPC refuses rotten food" ) {
         guy.i_add( rotten_meat );
@@ -1664,7 +1668,7 @@ TEST_CASE( "npc_find_nearby_warm_clothing", "[npc][needs]" )
         REQUIRE( !warm.empty() );
         CHECK( warm[0].loc.get_item()->typeId() == itype_sweater );
         CHECK( warm[0].loc.pos_bub( here ) == adj );
-        CHECK( warm[0].score == static_cast<float>( item( itype_sweater ).get_warmth() ) );
+        CHECK( warm[0].score == static_cast<float>( ccb::domains::items::get_warmth( item( itype_sweater ) ) ) );
     }
 
     SECTION( "results sorted by descending warmth" ) {
@@ -7589,7 +7593,7 @@ TEST_CASE( "npc_shop_cons_rates", "[npc][trade]" )
     }
     WHEN( "item is matched by junk threshold" ) {
         item const glass_shard( itype_glass_shard );
-        REQUIRE( glass_shard.price_no_contents( true ) < units::to_cent( myrates.junk_threshold ) );
+        REQUIRE( ccb::domains::items::price_no_contents( glass_shard,  true ) < units::to_cent( myrates.junk_threshold ) );
         REQUIRE( myrates.get_rate( glass_shard, guy ) == -1 );
     }
     WHEN( "item is matched by typeid" ) {

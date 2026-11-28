@@ -23,6 +23,7 @@
 #include "proficiency.h"
 #include "type_id.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const item_group_id
 Item_spawn_data_cattle_sample_single( "cattle_sample_single" );
@@ -79,7 +80,7 @@ static void butcher_mon( const mtype_id &monid, butcher_type butchery_type, int 
         act.calculate_butchery_data( u, bd );
         destroy_the_carcass( bd, u );
         for( const item &it : here.i_at( cow_loc ) ) {
-            if( it.is_bionic() ) {
+            if( ccb::domains::items::is_bionic( it ) ) {
                 ( *cbm_count )++;
             } else if( item_group::group_contains_item( Item_spawn_data_cattle_sample_single,
                        it.typeId() ) ) {

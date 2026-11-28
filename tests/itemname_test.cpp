@@ -12,6 +12,11 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_bookplate( "bookplate" );
 static const itype_id itype_bootsheath( "bootsheath" );
@@ -51,7 +56,7 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
             std::string name = i.display_name();
 
             THEN( "we have the correct sizing" ) {
-                const item::sizing sizing_level = i.get_sizing( player_character );
+                const item::sizing sizing_level = ccb::domains::items::get_sizing( i,  player_character );
                 CHECK( sizing_level == item::sizing::small_sized_human_char );
             }
 
@@ -87,7 +92,7 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
             std::string name = i.display_name();
 
             THEN( "we have the correct sizing" ) {
-                const item::sizing sizing_level = i.get_sizing( player_character );
+                const item::sizing sizing_level = ccb::domains::items::get_sizing( i,  player_character );
                 CHECK( sizing_level == item::sizing::small_sized_big_char );
             }
 
@@ -123,7 +128,7 @@ TEST_CASE( "item_sizing_display", "[item][iteminfo][display_name][sizing]" )
             std::string name = i.display_name();
 
             THEN( "we have the correct sizing" ) {
-                const item::sizing sizing_level = i.get_sizing( player_character );
+                const item::sizing sizing_level = ccb::domains::items::get_sizing( i,  player_character );
                 CHECK( sizing_level == item::sizing::small_sized_small_char );
             }
 
@@ -146,10 +151,10 @@ TEST_CASE( "display_name_includes_item_contents", "[item][display_name][contents
     item quiver( itype_test_quiver );
     // Quivers are not magazines, nor do they have magazines
     REQUIRE_FALSE( quiver.is_magazine() );
-    REQUIRE_FALSE( quiver.magazine_current() );
+    REQUIRE_FALSE( ccb::domains::items::magazine_current( quiver ) );
     // But they do have ammo types and can contain ammo
     REQUIRE_FALSE( quiver.ammo_types().empty() );
-    REQUIRE( quiver.can_contain( arrow ).success() );
+    REQUIRE( ccb::domains::items::can_contain( quiver,  arrow ).success() );
 
     // Check empty quiver display
     CHECK( quiver.display_name() ==
@@ -160,7 +165,7 @@ TEST_CASE( "display_name_includes_item_contents", "[item][display_name][contents
     quiver.put_in( arrow, pocket_type::CONTAINER );
     // Expect 1 arrow remaining and displayed
     CHECK( quiver.ammo_remaining( ) == 10 );
-    std::string const arrow_color = get_tag_from_color( arrow.color_in_inventory() );
+    std::string const arrow_color = get_tag_from_color( ccb::domains::items::color_in_inventory( arrow ) );
     std::string const color_end_tag = "</color>";
     CHECK( quiver.display_name() ==
            "<color_c_green>++</color>\u00A0"
@@ -175,14 +180,14 @@ TEST_CASE( "display_name_rotten_food", "[item][display_name][contents]" )
     item butter_std( itype_butter_test );
     item butter_rot1( itype_butter_test );
     item butter_rot2( itype_butter_test );
-    butter_std.set_relative_rot( 0.5 );
-    butter_rot1.set_relative_rot( 1.01 );
-    butter_rot2.set_relative_rot( 1.02 );
+    ccb::domains::items::set_relative_rot( butter_std,  0.5 );
+    ccb::domains::items::set_relative_rot( butter_rot1,  1.01 );
+    ccb::domains::items::set_relative_rot( butter_rot2,  1.02 );
 
     const std::string butter_std_tname =
-        colorize( butter_std.tname(), butter_std.color_in_inventory() );
+        colorize( butter_std.tname(), ccb::domains::items::color_in_inventory( butter_std ) );
     const std::string butter_rot_tname =
-        colorize( butter_rot1.tname(), butter_rot1.color_in_inventory() );
+        colorize( butter_rot1.tname(), ccb::domains::items::color_in_inventory( butter_rot1 ) );
     REQUIRE( butter_std_tname == "<color_c_light_cyan>butter</color>" );
     REQUIRE( butter_rot_tname == "<color_c_brown>butter (rotten)</color>" );
     REQUIRE_FALSE( butter_std.stacks_with( butter_rot1 ) );

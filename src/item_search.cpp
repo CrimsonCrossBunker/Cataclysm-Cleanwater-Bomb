@@ -31,6 +31,11 @@
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_debug_item_search( "debug_item_search" );
 
@@ -59,7 +64,7 @@ static std::function< bool( const item & )> can_contain_filter( std::string_view
     item filtered_fake_item = set_function( filtered_fake_itype.get(), uni );
     // pass to keep filtered_fake_itype valid until lambda capture is destroyed (while item is needed)
     return [filtered_fake_itype, filtered_fake_item]( const item & i ) {
-        return i.can_contain( filtered_fake_item ).success();
+        return ccb::domains::items::can_contain( i,  filtered_fake_item ).success();
     };
 }
 
@@ -77,7 +82,7 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
         // category
         case 'c':
             return [filter]( const item & i ) {
-                return lcmatch( i.get_category_of_contents().name_header(), filter );
+                return lcmatch( ccb::domains::items::get_category_of_contents( i ).name_header(), filter );
             };
         // material
         case 'm':
@@ -102,7 +107,7 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
         // disassembled components
         case 'd':
             return [filter]( const item & i ) {
-                const auto &components = i.get_uncraft_components();
+                const auto &components = ccb::domains::items::get_uncraft_components( i );
                 for( const item_comp &component : components ) {
                     if( lcmatch( component.to_string(), filter ) ) {
                         return true;
@@ -132,7 +137,7 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
         case 's':
             return [filter]( const item & i ) {
                 if( get_avatar().has_identified( i.typeId() ) ) {
-                    return lcmatch( i.get_book_skill(), filter );
+                    return lcmatch( ccb::domains::items::get_book_skill( i ), filter );
                 }
                 return false;
             };
@@ -182,11 +187,11 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
             return [filtered_bodyparts, filtered_sub_bodyparts]( const item & i ) {
                 return std::any_of( filtered_bodyparts.begin(), filtered_bodyparts.end(),
                 [&i]( const bodypart_id & bp ) {
-                    return i.covers( bp );
+                    return ccb::domains::items::covers( i,  bp );
                 } )
                 || std::any_of( filtered_sub_bodyparts.begin(), filtered_sub_bodyparts.end(),
                 [&i]( const sub_bodypart_id & sbp ) {
-                    return i.covers( sbp );
+                    return ccb::domains::items::covers( i,  sbp );
                 } );
             };
         }
@@ -194,12 +199,12 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
         case 'e': {
             std::unordered_set<layer_level> filtered_layers;
             for( layer_level layer = layer_level( 0 ); layer != layer_level::NUM_LAYER_LEVELS; ++layer ) {
-                if( lcmatch( item::layer_to_string( layer ), filter ) ) {
+                if( lcmatch( ccb::domains::items::layer_to_string( layer ), filter ) ) {
                     filtered_layers.insert( layer );
                 }
             }
             return [filtered_layers]( const item & i ) {
-                const std::vector<layer_level> layers = i.get_layer();
+                const std::vector<layer_level> layers = ccb::domains::items::get_layer( i );
                 return std::any_of( layers.begin(), layers.end(), [&filtered_layers]( layer_level l ) {
                     return filtered_layers.count( l );
                 } );

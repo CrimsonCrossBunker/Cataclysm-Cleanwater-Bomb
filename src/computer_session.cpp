@@ -66,6 +66,8 @@
 #include "units.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_amigara( "amigara" );
 
@@ -322,7 +324,7 @@ bool computer_session::hack_attempt( Character &you, int Security ) const
 static item *pick_estorage( units::ememory can_hold_ememory, avatar &you )
 {
     auto filter = [&can_hold_ememory]( const item & it ) {
-        return it.is_estorage() && it.remaining_ememory() >= can_hold_ememory;
+        return ccb::domains::items::is_estorage( it ) && ccb::domains::items::remaining_ememory( it ) >= can_hold_ememory;
     };
 
     item_location loc = game_menus::inv::titled_filter_menu( filter, you,
@@ -548,12 +550,12 @@ void computer_session::action_sample( map &here, avatar &you )
             bool found_item = false;
             item sewage( itype_sewage, calendar::turn );
             for( item &elem : here.i_at( n ) ) {
-                int capa = elem.get_remaining_capacity_for_liquid( sewage );
+                int capa = ccb::domains::items::get_remaining_capacity_for_liquid( elem,  sewage );
                 if( capa <= 0 ) {
                     continue;
                 }
                 sewage.charges = std::min( sewage.charges, capa );
-                if( elem.can_contain( sewage ).success() ) {
+                if( ccb::domains::items::can_contain( elem,  sewage ).success() ) {
                     elem.put_in( sewage, pocket_type::CONTAINER );
                 }
                 found_item = true;
@@ -816,7 +818,7 @@ void computer_session::action_list_bionics( map &here, avatar &you )
     int more = 0;
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         for( item &elem : here.i_at( p ) ) {
-            if( elem.is_bionic() ) {
+            if( ccb::domains::items::is_bionic( elem ) ) {
                 if( static_cast<int>( names.size() ) < TERMY - 8 ) {
                     names.push_back( elem.type_name() );
                 } else {
@@ -1037,7 +1039,7 @@ void computer_session::action_download_software( map & /*here*/, avatar &you )
         return;
     }
     item software( miss->get_item_id(), calendar::turn_zero );
-    units::ememory downloaded_size = software.ememory_size();
+    units::ememory downloaded_size = ccb::domains::items::ememory_size( software );
 
     if( item *const estorage = pick_estorage( downloaded_size, you ) ) {
         you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
@@ -1287,11 +1289,11 @@ void computer_session::action_irradiator( map &here, avatar &you )
                 you.mod_moves( -to_moves<int>( 3_seconds ) );
                 for( auto it = ms.begin(); it != ms.end(); ++it ) {
                     // actual food processing
-                    if( !it->rotten() ) {
+                    if( !ccb::domains::items::rotten( *(it) ) ) {
                         it->set_flag( flag_IRRADIATED );
-                        time_duration rot_val = it->get_rot();
+                        time_duration rot_val = ccb::domains::items::get_rot( *(it) );
                         rot_val *= 0.25;
-                        it->set_rot( rot_val );
+                        ccb::domains::items::set_rot( *(it),  rot_val );
                     }
                     // critical failure - radiation spike sets off electronic detonators
                     if( it->typeId() == itype_mininuke || it->typeId() == itype_mininuke_act ||

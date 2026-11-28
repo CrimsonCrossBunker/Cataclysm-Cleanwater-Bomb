@@ -58,6 +58,8 @@
 #include "vpart_range.h"
 #include "wcwidth.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class emit;
 class proficiency;
@@ -851,7 +853,7 @@ void vpart_info::finalize()
     if( !fuel_type.is_null() ) {
         const item base_item_as_container( base_item, calendar::turn_zero );
         const item fuel_containee( fuel_type, calendar::turn_zero );
-        if( !fuel_containee.is_fuel() && !base_item_as_container.can_contain( fuel_containee ).success() ) {
+        if( !ccb::domains::items::is_fuel( fuel_containee ) && !ccb::domains::items::can_contain( base_item_as_container,  fuel_containee ).success() ) {
             // HACK: Tanks are allowed to specify non-fuel "fuel",
             // because currently legacy blazemod uses it as a hack to restrict content types
             debugmsg( "non-tank vehicle part %s uses non-fuel item %s as fuel, setting to null",
@@ -1128,7 +1130,7 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
         float spoil_multiplier = cargo_spoil_multiplier / 100.0f;
         if( has_flag( VPFLAG_FLUIDTANK ) ) {
             class::item base( base_item );
-            for( item_pocket *const pocket : base.get_container_pockets() ) {
+            for( item_pocket *const pocket : ccb::domains::items::get_container_pockets( base ) ) {
                 spoil_multiplier = std::min( spoil_multiplier, pocket->spoil_multiplier() );
             }
         }
@@ -1150,19 +1152,19 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
     }
     if( has_flag( "TURRET" ) ) {
         class::item base( base_item );
-        if( base.ammo_required() && !base.ammo_remaining( ) ) {
-            itype_id default_ammo = base.magazine_current() ? base.common_ammo_default() : base.ammo_default();
+        if( ccb::domains::items::ammo_required( base ) && !base.ammo_remaining( ) ) {
+            itype_id default_ammo = ccb::domains::items::magazine_current( base ) ? ccb::domains::items::common_ammo_default( base ) : base.ammo_default();
             if( !default_ammo.is_null() ) {
                 base.ammo_set( default_ammo );
-            } else if( !base.magazine_default().is_null() ) {
-                class::item tmp_mag( base.magazine_default() );
+            } else if( !ccb::domains::items::magazine_default( base ).is_null() ) {
+                class::item tmp_mag( ccb::domains::items::magazine_default( base ) );
                 tmp_mag.ammo_set( tmp_mag.ammo_default() );
                 base.put_in( tmp_mag, pocket_type::MAGAZINE_WELL );
             }
         }
         long_descrip += string_format( _( "\nRange: %1$5d     Damage: %2$5.0f" ),
-                                       base.gun_range( true ),
-                                       base.gun_damage().total_damage() );
+                                       ccb::domains::items::gun_range( base,  true ),
+                                       ccb::domains::items::gun_damage( base ).total_damage() );
     }
 
     if( !get_pseudo_tools().empty() ) {
@@ -1782,7 +1784,7 @@ void vehicles::finalize_prototypes()
                 }
             }
 
-            if( item( &*base ).can_contain( item( pt.fuel ) ).success() || base->magazine ) {
+            if( ccb::domains::items::can_contain( item( &*base ),  item( pt.fuel ) ).success() || base->magazine ) {
                 if( !item::type_is_defined( pt.fuel ) ) {
                     debugmsg( "init_vehicles: tank %s specified invalid fuel in %s",
                               pt.part.c_str(), proto.id.str() );

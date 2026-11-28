@@ -81,6 +81,7 @@
 #include "vitamin.h"
 #include "weighted_list.h"
 #include "domains/items/item_core_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_debug_backpack( "debug_backpack" );
 
@@ -339,7 +340,7 @@ Item_factory::get_armor_containers( units::volume min_volume ) const
             if( !itm.is_armor() ) {
                 continue;
             }
-            const units::volume vol = itm.get_biggest_pocket_capacity();
+            const units::volume vol = ccb::domains::items::get_biggest_pocket_capacity( itm );
             if( vol == 0_ml ) {
                 continue;
             }

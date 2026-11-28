@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "coords_fwd.h"
+#include "sim/items/item_ref.h"
 #include "units_fwd.h"
 
 class Character;
@@ -71,6 +72,7 @@ class item_location
 
         /** Returns the type of location where the item is found */
         type where() const;
+        ccb::sim::items::ItemRef to_ref() const;
 
         /** Returns the type of location where the topmost container of the item is found.
          *  Therefore can not return item_location::type::container */

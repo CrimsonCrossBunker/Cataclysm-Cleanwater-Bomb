@@ -153,6 +153,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const efftype_id effect_bleed( "bleed" );
@@ -221,7 +222,7 @@ void Character::process_turn()
     inventory_.last_item = itype_id::NULL_ID();
 
     ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this]( item_location & it ) {
-        it->process_relic( this, pos_bub() );
+        ccb::domains::items::process_relic( *(it),  this, pos_bub() );
     } );
 
     ccb::domains::character::suffer( *this );

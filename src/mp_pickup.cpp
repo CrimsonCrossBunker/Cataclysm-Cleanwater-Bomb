@@ -27,6 +27,9 @@
 #include "player_identity.h"
 #include "rng.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 #include <stdexcept>
 
 namespace cata_mp
@@ -366,7 +369,7 @@ std::vector<carried_turn_node> carried_turn_nodes( Character &who )
     int pocket, int position ) -> void {
         nodes.push_back( { &current, parent, pocket, position } );
         int index = 0;
-        for( item_pocket *child_pocket : current.get_pockets( []( const item_pocket & )
+        for( item_pocket *child_pocket : ccb::domains::items::get_pockets( current, []( const item_pocket & )
     {
         return true;
     } ) )
@@ -408,7 +411,7 @@ inventory_turn_snapshot capture_inventory_turn( Character &who )
         entry.position = node.position;
         entry.charges = value.charges;
         entry.type = value.typeId().str();
-        if( value.needs_processing() || value.is_battery() ) {
+        if( ccb::domains::items::needs_processing( value ) || ccb::domains::items::is_battery( value ) ) {
             entry.state = scalar_item_state( value );
         }
     }
@@ -434,7 +437,7 @@ std::optional<std::string> make_inventory_turn_update( Character &who,
             old->second.type != value.typeId().str() ) {
             return make_inventory_update( who, state );
         }
-        if( !old->second.state.empty() || value.needs_processing() || value.is_battery() ||
+        if( !old->second.state.empty() || ccb::domains::items::needs_processing( value ) || ccb::domains::items::is_battery( value ) ||
             old->second.charges != value.charges ) {
             std::string current = scalar_item_state( value );
             if( current != old->second.state ) {

@@ -53,6 +53,7 @@
 #include "vehicle_uid.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_combat_ops.h"
 
 // IWYU pragma: no_forward_declare npc // behind unique_ptr
 class Character;
@@ -2731,7 +2732,7 @@ class DefaultRemovePartHandler : public RemovePartHandler
         }
         void removed( map *here, vehicle &veh, int part ) override;
         void spawn_animal_from_part( item &base, map * /*here*/, const tripoint_bub_ms &loc ) override {
-            base.release_monster( loc, 1 );
+            ccb::domains::items::release_monster( base,  loc, 1 );
         }
         map &get_map_ref() override {
             return get_map();

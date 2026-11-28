@@ -111,6 +111,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -329,7 +330,7 @@ static int reactor_fuel_source( const vehicle &veh, const int reactor )
             // Reuse the generator's own fuel restrictions, including diesel
             // substitutes. Test a single charge, not the tank's entire contents.
             const item fuel( source.ammo_current(), calendar::turn, 1 );
-            if( generator.get_base().can_contain( fuel ).success() ) {
+            if( ccb::domains::items::can_contain( generator.get_base(),  fuel ).success() ) {
                 return tank;
             }
         }

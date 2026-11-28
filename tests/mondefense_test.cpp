@@ -10,6 +10,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_faraday( "bio_faraday" );
 static const bionic_id bio_power_storage( "bio_power_storage" );
@@ -99,7 +100,7 @@ TEST_CASE( "zapback_npc_meleeattack_ranged_reach_weapon", "[mondefense]" )
 {
     standard_npc attacker( "Attacker" );
     item ranged_reach_weapon( itype_reach_bow );
-    REQUIRE( ranged_reach_weapon.gun_set_mode( gun_mode_MELEE ) );
+    REQUIRE( ccb::domains::items::gun_set_mode( ranged_reach_weapon,  gun_mode_MELEE ) );
     attacker.wield( ranged_reach_weapon );
     test_zapback( attacker, true );
 }

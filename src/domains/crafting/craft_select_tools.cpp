@@ -110,6 +110,7 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
@@ -280,7 +281,7 @@ bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &
         }
 
         // Account for batch size
-        ret *= craft.get_making_batch_size();
+        ret *= ccb::domains::items::get_making_batch_size( craft );
 
         // In case more than 5% progress was accomplished in one turn
         ret *= multiplier;
@@ -290,14 +291,14 @@ bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &
 
         // If just starting consume the remainder as well
         if( start_craft ) {
-            ret += ( charges * craft.get_making_batch_size() ) % 20;
+            ret += ( charges * ccb::domains::items::get_making_batch_size( craft ) ) % 20;
         }
         return ret;
     };
 
     // First check if we still have our cached selections
     std::vector < comp_selection < tool_comp>> cached_tool_selections;
-    for( const std::vector < step_tool_alloc > &step_allocs : craft.get_step_tool_allocs() ) {
+    for( const std::vector < step_tool_alloc > &step_allocs : ccb::domains::items::get_step_tool_allocs( craft ) ) {
         for( const step_tool_alloc &alloc : step_allocs ) {
             cached_tool_selections.push_back( alloc.sel );
         }
@@ -317,7 +318,7 @@ bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &
                             _( "You have insufficient %s charges and can't continue crafting." ),
                             _( "<npcname> has insufficient %s charges and can't continue crafting." ),
                             item::nname( type ) );
-                        craft.set_tools_to_continue( false );
+                        ccb::domains::items::set_tools_to_continue( craft,  false );
                         return false;
                     }
                     break;
@@ -327,7 +328,7 @@ bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &
                             _( "You have insufficient %s charges and can't continue crafting." ),
                             _( "<npcname> has insufficient %s charges and can't continue crafting." ),
                             item::nname( type ) );
-                        craft.set_tools_to_continue( false );
+                        ccb::domains::items::set_tools_to_continue( craft,  false );
                         return false;
                     }
                     break;
@@ -337,7 +338,7 @@ bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &
                             _( "You have insufficient %s charges and can't continue crafting." ),
                             _( "<npcname> has insufficient %s charges and can't continue crafting." ),
                             item::nname( type ) );
-                        craft.set_tools_to_continue( false );
+                        ccb::domains::items::set_tools_to_continue( craft,  false );
                         return false;
                     }
                     break;
@@ -352,7 +353,7 @@ bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &
                 _( "You no longer have a %s and can't continue crafting." ),
                 _( "<npcname> no longer has a %s and can't continue crafting." ),
                 item::nname( type ) );
-            craft.set_tools_to_continue( false );
+            ccb::domains::items::set_tools_to_continue( craft,  false );
             return false;
         }
     }
@@ -370,7 +371,7 @@ bool ccb::domains::character::consume_step_tool_targets( Character &char_self,  
         const tripoint_bub_ms &origin, int radius, bool pin_to_map, bool report_shortfall )
 {
     const craft_reservation::scoped_own_claims own_claims( craft );
-    std::vector < std::vector < step_tool_alloc>> allocs = craft.get_step_tool_allocs();
+    std::vector < std::vector < step_tool_alloc>> allocs = ccb::domains::items::get_step_tool_allocs( craft );
 
     // A selected non-charged tool drains nothing but must still be present, or
     // the step would advance free using a tool the crafter no longer has.
@@ -402,7 +403,7 @@ bool ccb::domains::character::consume_step_tool_targets( Character &char_self,  
     }
 
     if( debits.empty() && presence.empty() ) {
-        craft.set_step_tool_allocs( allocs );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocs );
         return true;
     }
 
@@ -461,7 +462,7 @@ for( const std::pair < const itype_id, int > &n : need )
     }
     if( shortfall( need_player, 0 ) || shortfall( need_map, 1 ) || shortfall( need_both, 2 )
         || presence_short ) {
-        craft.set_tools_to_continue( false );
+        ccb::domains::items::set_tools_to_continue( craft,  false );
         return false;
     }
 
@@ -476,7 +477,7 @@ for( const std::pair < const itype_id, int > &n : need )
     for( const pending_presence &p : presence ) {
         allocs[p.step_idx][p.alloc_idx].consumed_buckets = p.new_count;
     }
-    craft.set_step_tool_allocs( allocs );
+    ccb::domains::items::set_step_tool_allocs( craft,  allocs );
     return true;
 }
 
@@ -487,7 +488,7 @@ bool ccb::domains::character::verify_step_tools( Character &char_self,  item &cr
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return true;
     }
-    const std::vector < std::vector < step_tool_alloc>> &allocs = craft.get_step_tool_allocs();
+    const std::vector < std::vector < step_tool_alloc>> &allocs = ccb::domains::items::get_step_tool_allocs( craft );
     if( step_idx < 0 || step_idx >= static_cast < int >( allocs.size() ) ) {
         return true;
     }
@@ -517,7 +518,7 @@ bool ccb::domains::character::verify_step_tools( Character &char_self,  item &cr
                     item::nname( alloc.sel.comp.type ) );
             }
             // Resume must reselect; otherwise an OR alternative is unreachable.
-            craft.set_tools_to_continue( false );
+            ccb::domains::items::set_tools_to_continue( craft,  false );
             return false;
         }
     }

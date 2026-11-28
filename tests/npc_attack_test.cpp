@@ -47,6 +47,7 @@
 #include "type_id.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 class Creature;
 
@@ -297,13 +298,13 @@ TEST_CASE( "NPC_automatic_fire_respects_distance_and_burst_orders", "[npc_attack
     npc &shooter = npc_attack_setup::respawn_main_npc();
     arm_shooter( shooter, itype_modular_m16_auto_rifle );
     item &rifle = *shooter.get_wielded_item();
-    REQUIRE( rifle.gun_set_mode( gun_mode_AUTO ) );
-    const gun_mode mode = rifle.gun_current_mode();
+    REQUIRE( ccb::domains::items::gun_set_mode( rifle,  gun_mode_AUTO ) );
+    const gun_mode mode = ccb::domains::items::gun_current_mode( rifle );
     REQUIRE( mode.full_auto() );
     const int turn_shots = mode.shots_available( calendar::turn );
     REQUIRE( turn_shots > 7 );
     shooter.rules.burst = order;
-    shooter.set_skill_level( rifle.gun_skill(), skill );
+    shooter.set_skill_level( ccb::domains::items::gun_skill( rifle ), skill );
     monster *zombie = npc_attack_setup::spawn_zombie_at_range( distance );
     REQUIRE( zombie );
     zombie->set_hp( 10000 );
@@ -338,11 +339,11 @@ TEST_CASE( "NPC_automatic_bursts_use_remaining_moves_and_resume_aim",
     npc &shooter = npc_attack_setup::respawn_main_npc();
     arm_shooter( shooter, itype_modular_m16_auto_rifle );
     item &rifle = *shooter.get_wielded_item();
-    REQUIRE( rifle.gun_set_mode( gun_mode_AUTO ) );
-    const gun_mode mode = rifle.gun_current_mode();
+    REQUIRE( ccb::domains::items::gun_set_mode( rifle,  gun_mode_AUTO ) );
+    const gun_mode mode = ccb::domains::items::gun_current_mode( rifle );
     REQUIRE( mode.full_auto() );
     shooter.rules.burst = burst_rule::SHORT;
-    shooter.set_skill_level( rifle.gun_skill(), MAX_SKILL );
+    shooter.set_skill_level( ccb::domains::items::gun_skill( rifle ), MAX_SKILL );
     monster *zombie = npc_attack_setup::spawn_zombie_at_range( 4 );
     REQUIRE( zombie );
     zombie->set_hp( 10000 );
@@ -390,13 +391,13 @@ TEST_CASE( "NPC_fixed_bursts_keep_the_configured_count_under_full_auto_orders",
     arm_shooter( shooter, itype_modular_m16a4 );
     item &rifle = *shooter.get_wielded_item();
     rifle.set_flag( flag_NEVER_JAMS );
-    REQUIRE( rifle.gun_set_mode( gun_mode_BURST ) );
-    const gun_mode mode = rifle.gun_current_mode();
+    REQUIRE( ccb::domains::items::gun_set_mode( rifle,  gun_mode_BURST ) );
+    const gun_mode mode = ccb::domains::items::gun_current_mode( rifle );
     REQUIRE( mode.fixed_burst() );
     REQUIRE( mode.qty == 3 );
     REQUIRE( mode.rpm == 800 );
     shooter.rules.burst = burst_rule::FULL_AUTO;
-    shooter.set_skill_level( rifle.gun_skill(), 0 );
+    shooter.set_skill_level( ccb::domains::items::gun_skill( rifle ), 0 );
     monster *zombie = npc_attack_setup::spawn_zombie_at_range( 4 );
     REQUIRE( zombie );
     const tripoint_bub_ms target = zombie->pos_bub();
@@ -518,7 +519,7 @@ TEST_CASE( "NPC reloads the empty gun in hand when there is time in combat",
     follower.rules.clear_flag( ally_rule::use_silent );
     REQUIRE( follower.wear_item( item( itype_backpack ) ) );
     item gun( itype_modular_m16a4 );
-    item magazine( gun.magazine_default() );
+    item magazine( ccb::domains::items::magazine_default( gun ) );
     magazine.ammo_set( gun.ammo_default(), 10 );
     REQUIRE( magazine.ammo_remaining() == 10 );
     const item_location added_magazine = follower.i_add( std::move( magazine ) );
@@ -914,8 +915,8 @@ TEST_CASE( "NPC_can_load_a_first_shot_without_filling_a_magazine_during_combat",
     REQUIRE( shooter.wear_item( item( itype_debug_backpack ), false ).has_value() );
     item weapon( itype_glock_19 );
     weapon.ammo_set( itype_9mm, 15 );
-    REQUIRE( weapon.magazine_current() != nullptr );
-    weapon.magazine_current()->ammo_unset();
+    REQUIRE( ccb::domains::items::magazine_current( weapon ) != nullptr );
+    ccb::domains::items::ammo_unset( *(ccb::domains::items::magazine_current( weapon )) );
     shooter.set_wielded_item( weapon );
     REQUIRE( shooter.i_add( item( itype_9mm, calendar::turn, 100 ) ) );
     const item_location gun = shooter.get_wielded_item();
@@ -944,8 +945,8 @@ TEST_CASE( "NPC_fires_the_evaluated_burst_instead_of_the_previous_single_shot_mo
     item_location gun = shooter.get_wielded_item();
     REQUIRE( gun );
     gun->set_flag( flag_NEVER_JAMS );
-    REQUIRE( gun->gun_set_mode( gun_mode_DEFAULT ) );
-    const gun_mode burst = gun->gun_all_modes().at( gun_mode_BURST );
+    REQUIRE( ccb::domains::items::gun_set_mode( *(gun),  gun_mode_DEFAULT ) );
+    const gun_mode burst = ccb::domains::items::gun_all_modes( *(gun) ).at( gun_mode_BURST );
     REQUIRE( burst.qty == 3 );
     const int rounds = gun->ammo_remaining();
     REQUIRE( rounds >= burst.qty );
@@ -953,7 +954,7 @@ TEST_CASE( "NPC_fires_the_evaluated_burst_instead_of_the_previous_single_shot_mo
     shooter.set_moves( 1000 );
     npc_attack_gun attack( *gun, gun_mode_BURST, burst );
     attack.use( shooter, shooter.pos_bub() + tripoint::east );
-    CHECK( gun->gun_current_mode().qty == burst.qty );
+    CHECK( ccb::domains::items::gun_current_mode( *(gun) ).qty == burst.qty );
     CHECK( gun->ammo_remaining() == rounds - burst.qty );
 }
 
@@ -975,10 +976,10 @@ TEST_CASE( "NPC_sparse_gun_candidates_preserve_occupied_tile_order_and_best_atta
     set_time_to_day();
     item_location gun = shooter.get_wielded_item();
     REQUIRE( gun );
-    npc_attack_gun attack( *gun, gun->gun_get_mode_id(), gun->gun_current_mode() );
+    npc_attack_gun attack( *gun, ccb::domains::items::gun_get_mode_id( *(gun) ), ccb::domains::items::gun_current_mode( *(gun) ) );
     std::vector<tripoint_bub_ms> expected;
     for( const tripoint_bub_ms &p : get_map().points_in_radius( shooter.pos_bub(),
-            gun->gun_range( &shooter ) ) ) {
+            ccb::domains::items::gun_range( *(gun),  &shooter ) ) ) {
         if( get_creature_tracker().creature_at( p ) ) {
             expected.push_back( p );
         }

@@ -56,6 +56,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -425,7 +427,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
     item &it = *target.get_item();
     bool actually_unloaded = false;
     const bool can_hold_legacy_plutonium = ( it.is_tool() || it.is_gun() || it.is_magazine() ) &&
-                                           it.ammo_capacity( ammo_plutonium ) > 0;
+                                           ccb::domains::items::ammo_capacity( it,  ammo_plutonium ) > 0;
 
     if( it.is_container() ) {
         contents_change_handler handler;
@@ -439,7 +441,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
 
             for( item *contained : it.all_items_top( ptype, true ) ) {
                 int old_charges = contained->charges;
-                contained->normalize_plutonium_fuel( can_hold_legacy_plutonium );
+                ccb::domains::items::normalize_plutonium_fuel( *(contained),  can_hold_legacy_plutonium );
                 const bool consumed = receive_unloaded_item( who, *contained, it, contained, choices );
                 if( consumed || contained->charges != old_charges ) {
                     changed = true;
@@ -468,7 +470,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
 
     std::vector<item *> remove_contained;
     for( item *contained : it.all_items_top() ) {
-        contained->normalize_plutonium_fuel( can_hold_legacy_plutonium );
+        ccb::domains::items::normalize_plutonium_fuel( *(contained),  can_hold_legacy_plutonium );
         const int before = contained->charges;
         const bool consumed = receive_unloaded_item( who, *contained, it, contained, choices );
         if( consumed || contained->charges != before ) {
@@ -490,7 +492,7 @@ void unload_activity_actor::unload( Character &who, item_location &target,
     }
 
     // remove the belt linkage
-    if( it.is_ammo_belt() ) {
+    if( ccb::domains::items::is_ammo_belt( it ) ) {
         if( it.type->magazine->linkage ) {
             item link( *it.type->magazine->linkage, calendar::turn, qty );
             if( ccb::domains::character::add_or_drop_with_msg( who,  link, true ) ) {

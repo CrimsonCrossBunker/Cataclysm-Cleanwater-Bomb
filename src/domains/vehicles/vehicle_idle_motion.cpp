@@ -111,6 +111,8 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -249,7 +251,7 @@ void vehicle::check_flats_do_rim_damage_or_sounds( map &here )
 
         const tripoint_bub_ms part_bub_pos = bub_part_pos( here, vp );
 
-        if( vp.get_base().has_fault( fault_punctured_tires ) ) {
+        if( ccb::domains::items::has_fault( vp.get_base(),  fault_punctured_tires ) ) {
             // Most tire leaks are actually silent or nearly silent! But we don't represent a range of possibilities, so this is a pretty random asspull number.
             const int leaking_sound_vol = 5;
             sounds::sound( part_bub_pos, leaking_sound_vol,
@@ -259,11 +261,11 @@ void vehicle::check_flats_do_rim_damage_or_sounds( map &here )
 
             if( one_in( vp.info().durability ) ) {
                 if( vp.fault_set( fault_flat_tire_riding_on_rims ) ) {
-                    vp.base.remove_fault( fault_punctured_tires );
+                    ccb::domains::items::remove_fault( vp.base,  fault_punctured_tires );
                     refresh_pivot( here );
                 }
             }
-        } else if( vp.get_base().has_fault( fault_flat_tire_riding_on_rims ) ) {
+        } else if( ccb::domains::items::has_fault( vp.get_base(),  fault_flat_tire_riding_on_rims ) ) {
             const int arbitrary_sound_volume = 40;
             sounds::sound( part_bub_pos, arbitrary_sound_volume,
                            sounds::sound_t::destructive_activity,
@@ -397,9 +399,9 @@ void vehicle::idle( map &here, bool on_map )
         item_location base = turret_query( *turret ).base();
         // Notify player about status of a turret if they're on the same tile
         if( player_at_controls || player_character.pos_abs( ) == base.pos_abs() ) {
-            base->process( here, &player_character, base.pos_bub( here ) );
+            ccb::domains::items::process( *(base),  here, &player_character, base.pos_bub( here ) );
         } else {
-            base->process( here, nullptr, base.pos_bub( here ) );
+            ccb::domains::items::process( *(base),  here, nullptr, base.pos_bub( here ) );
         }
     }
 }

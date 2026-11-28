@@ -54,6 +54,10 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
@@ -347,7 +351,7 @@ enum class hack_type : int {
 static int hack_level( const Character &who, item_location &tool )
 {
     // Quality of 2 is a base electrohack, which results in no modifier
-    int tool_quality_modifier = tool->get_quality( qual_HACK ) - 2;
+    int tool_quality_modifier = ccb::domains::items::get_quality( *(tool),  qual_HACK ) - 2;
     ///\EFFECT_COMPUTER increases success chance of hacking
     // odds go up with int>8, down with int<8
     // 4 int stat is worth 1 computer skill here
@@ -373,10 +377,10 @@ static hack_result hack_attempt( Character &who, item_location &tool )
     int success = std::ceil( normal_roll( hack_level( who, tool ), hack_stddev ) );
     if( success < 0 ) {
         who.add_msg_if_player( _( "You cause a short circuit!" ) );
-        tool->consume_tool_uses( 1, here, tool.pos_bub( here ), &who );
+        ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
 
         if( success <= -5 ) {
-            tool->consume_tool_uses( 2, here, tool.pos_bub( here ), &who );
+            ccb::domains::items::consume_tool_uses( *(tool),  2, here, tool.pos_bub( here ), &who );
         }
         return hack_result::FAIL;
     } else if( success < 6 ) {
@@ -494,16 +498,16 @@ void bookbinder_copy_activity_actor::do_turn( player_activity &, Character &p )
 
 void bookbinder_copy_activity_actor::finish( player_activity &act, Character &p )
 {
-    if( !book_binder->can_contain( item( itype_paper, calendar::turn, pages ) ).success() ) {
+    if( !ccb::domains::items::can_contain( *(book_binder),  item( itype_paper, calendar::turn, pages ) ).success() ) {
         debugmsg( "Book binder can not contain '%s' recipe when it should.", rec_id.str() );
         act.set_to_null();
         return;
     }
 
-    std::set<recipe_id> recipes = book_binder->get_saved_recipes();
+    std::set<recipe_id> recipes = ccb::domains::items::get_saved_recipes( *(book_binder) );
 
     if( recipes.emplace( rec_id ).second ) { // if .second is true then recipe was inserted
-        book_binder->set_saved_recipes( recipes );
+        ccb::domains::items::set_saved_recipes( *(book_binder),  recipes );
         p.add_msg_if_player( m_good, _( "You copy the recipe for %1$s into your recipe book." ),
                              rec_id->result_name() );
 
@@ -513,9 +517,9 @@ void bookbinder_copy_activity_actor::finish( player_activity &act, Character &p 
         p.crafting_inventory().items_with( [&]( const item & it ) {
             // Match the local-only crafting drain so the filter doesn't pick
             // a multimag tool that ammo_sufficient counts via UPS/bionic.
-            const bool enough = it.uses_firing_requirements()
-                                ? ( !it.needs_charges_to_use() || it.tool_uses_remaining_local() > 0 )
-                                : it.ammo_sufficient( &p );
+            const bool enough = ccb::domains::items::uses_firing_requirements( it )
+                                ? ( !ccb::domains::items::needs_charges_to_use( it ) || ccb::domains::items::tool_uses_remaining_local( it ) > 0 )
+                                : ccb::domains::items::ammo_sufficient( it,  &p );
             return it.has_flag( flag_WRITE_MESSAGE ) && enough;
         } );
 

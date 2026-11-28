@@ -37,6 +37,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 void move_items_activity_actor::do_turn( player_activity &act, Character &who )
 {
@@ -111,7 +112,7 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
             //     By setting the preference, the player is explicitly telling us to steal it, so we do.
             //
             // Either way, handle_pickup_ownership() will do the right thing.
-            newit.handle_pickup_ownership( who );
+            ccb::domains::items::handle_pickup_ownership( newit,  who );
             if( !activity_current() ) {
                 return;
             }

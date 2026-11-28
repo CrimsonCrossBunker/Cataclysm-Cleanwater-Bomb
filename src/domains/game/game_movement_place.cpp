@@ -116,6 +116,8 @@
 #include "weather.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -229,10 +231,10 @@ static void autopulp_or_butcher( Character &u )
     for( const tripoint_bub_ms &pos : target ) {
         for( item &it : here.i_at( pos ) ) {
             // skip not corpses or corpses that are already pulped
-            if( !it.can_revive() ) {
+            if( !ccb::domains::items::can_revive( it ) ) {
                 continue;
             }
-            if( who == AUTO_WHO::ZOMBIES && !it.get_mtype()->has_flag( mon_flag_REVIVES ) ) {
+            if( who == AUTO_WHO::ZOMBIES && !ccb::domains::items::get_mtype( it )->has_flag( mon_flag_REVIVES ) ) {
                 continue;
             }
             const item_location corpse_loc( map_cursor( pos ), &it );
@@ -268,7 +270,7 @@ static void autopulp_or_butcher( Character &u )
             to_be_pulped.reserve( corpses.size() );
             to_be_butchered.reserve( corpses.size() );
             for( item_location &loc : corpses ) {
-                if( g->can_pulp_corpse( u, *loc.get_item()->get_mtype() ) ) {
+                if( g->can_pulp_corpse( u, *ccb::domains::items::get_mtype( *(loc.get_item()) ) ) ) {
                     to_be_pulped.emplace_back( loc );
                 } else {
                     butchery_data bd( loc, butcher_type::DISMEMBER );

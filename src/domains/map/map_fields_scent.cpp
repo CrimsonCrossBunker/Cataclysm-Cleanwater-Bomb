@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/items/item_crafting_ops.h"
 
 
 bool map::is_water_shallow_current( const tripoint_bub_ms &p ) const
@@ -161,7 +162,7 @@ bool map::flammable_items_at( const tripoint_bub_ms &p, int threshold )
     }
 
     for( const item &i : i_at( p ) ) {
-        if( i.flammable( threshold ) ) {
+        if( ccb::domains::items::flammable( i,  threshold ) ) {
             return true;
         }
     }

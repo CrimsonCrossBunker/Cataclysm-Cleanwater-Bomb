@@ -118,6 +118,7 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_masked_scent( "masked_scent" );
 static const itype_id itype_syringe( "syringe" );
@@ -283,7 +284,7 @@ std::optional<int> consume_drug_iuse::use( Character *p, item &it, map *here,
     }
 
     if( !used_up_item.is_null() ) {
-        item used_up( used_up_item, it.birthday() );
+        item used_up( used_up_item, ccb::domains::items::birthday( it ) );
         // TODO: Use map aware 'i_add_or_drop' when available
         p->i_add_or_drop( used_up );
     }

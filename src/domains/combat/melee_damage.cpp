@@ -99,6 +99,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
 static const bionic_id bio_cqb( "bio_cqb" );
@@ -194,10 +195,10 @@ double ccb::domains::character::crit_chance( const Character &char_self,  float 
         /** @EFFECT_UNARMED increases critical chance */
         weapon_crit_chance = 0.5 + 0.05 * char_self.get_skill_level( skill_unarmed );
     }
-    if( weap.get_to_hit() > 0 ) {
-        weapon_crit_chance = std::max( weapon_crit_chance, 0.5 + 0.1 * weap.get_to_hit() );
-    } else if( weap.get_to_hit() < 0 ) {
-        weapon_crit_chance += 0.1 * weap.get_to_hit();
+    if( ccb::domains::items::get_to_hit( weap ) > 0 ) {
+        weapon_crit_chance = std::max( weapon_crit_chance, 0.5 + 0.1 * ccb::domains::items::get_to_hit( weap ) );
+    } else if( ccb::domains::items::get_to_hit( weap ) < 0 ) {
+        weapon_crit_chance += 0.1 * ccb::domains::items::get_to_hit( weap );
     }
     weapon_crit_chance = limit_probability( weapon_crit_chance );
 
@@ -211,7 +212,7 @@ double ccb::domains::character::crit_chance( const Character &char_self,  float 
     /** @EFFECT_CUTTING increases critical chance with cutting weapons */
     /** @EFFECT_STABBING increases critical chance with piercing weapons */
     /** @EFFECT_UNARMED increases critical chance with unarmed weapons */
-    float sk = char_self.get_skill_level( weap.melee_skill() );
+    float sk = char_self.get_skill_level( ccb::domains::items::melee_skill( weap ) );
     if( ccb::domains::character::has_active_bionic( char_self,  bio_cqb ) ) {
         sk = std::max( sk, static_cast<float>( BIO_CQB_LEVEL ) );
     }
@@ -338,7 +339,7 @@ static void roll_melee_damage_internal( const Character &u, const damage_type_id
                                         float target_cut_armor, float weapon_damage_multiplier )
 {
     float dmg = u.mabuff_damage_bonus( dt ) +
-                weap.damage_melee( dt ) * weapon_damage_multiplier;
+                ccb::domains::items::damage_melee( weap,  dt ) * weapon_damage_multiplier;
     float dmg_mul = 1.0f;
     bool unarmed = !attack_vector->weapon;
     int arpen = 0;
@@ -451,7 +452,7 @@ void ccb::domains::character::roll_damage( const Character &char_self,  const da
         return;
     }
 
-    float other_dam = char_self.mabuff_damage_bonus( dt ) + weap.damage_melee( dt );
+    float other_dam = char_self.mabuff_damage_bonus( dt ) + ccb::domains::items::damage_melee( weap,  dt );
     float arpen = 0.0f;
     bool unarmed = !attack_vector->weapon;
     if( unarmed && !ccb::domains::character::natural_attack_restricted_on( char_self,  contact ) ) {

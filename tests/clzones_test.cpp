@@ -51,6 +51,9 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "pickup.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 
@@ -441,7 +444,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
     SECTION( "without perishable zones" ) {
         GIVEN( "a non-perishable food" ) {
             item nonperishable_food( itype_test_bitter_almond );
-            REQUIRE_FALSE( nonperishable_food.goes_bad() );
+            REQUIRE_FALSE( ccb::domains::items::goes_bad( nonperishable_food ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the food zone" ) {
@@ -452,7 +455,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a non-perishable drink" ) {
             item nonperishable_drink( itype_test_wine );
-            REQUIRE_FALSE( nonperishable_drink.goes_bad() );
+            REQUIRE_FALSE( ccb::domains::items::goes_bad( nonperishable_drink ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the drink zone" ) {
@@ -463,7 +466,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a perishable food" ) {
             item perishable_food( itype_test_apple );
-            REQUIRE( perishable_food.goes_bad() );
+            REQUIRE( ccb::domains::items::goes_bad( perishable_food ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the food zone" ) {
@@ -474,7 +477,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a perishable drink" ) {
             item perishable_drink( itype_test_milk );
-            REQUIRE( perishable_drink.goes_bad() );
+            REQUIRE( ccb::domains::items::goes_bad( perishable_drink ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the drink zone" ) {
@@ -490,7 +493,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a non-perishable food" ) {
             item nonperishable_food( itype_test_bitter_almond );
-            REQUIRE_FALSE( nonperishable_food.goes_bad() );
+            REQUIRE_FALSE( ccb::domains::items::goes_bad( nonperishable_food ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the food zone" ) {
@@ -501,7 +504,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within an unsealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( nonperishable_food, pocket_type::CONTAINER ).success() );
-                REQUIRE( !container.any_pockets_sealed() );
+                REQUIRE( !ccb::domains::items::any_pockets_sealed( container ) );
 
                 THEN( "should put in the food zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_FOOD );
@@ -511,10 +514,10 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within a sealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( nonperishable_food, pocket_type::CONTAINER ).success() );
-                REQUIRE( container.seal() );
-                REQUIRE( container.get_container_pockets().front()->spoil_multiplier() ==
+                REQUIRE( ccb::domains::items::seal( container ) );
+                REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->spoil_multiplier() ==
                          0.0f );
-                REQUIRE( container.all_pockets_sealed() );
+                REQUIRE( ccb::domains::items::all_pockets_sealed( container ) );
 
                 THEN( "should put in the food zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_FOOD );
@@ -524,7 +527,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a non-perishable drink" ) {
             item nonperishable_drink( itype_test_wine );
-            REQUIRE_FALSE( nonperishable_drink.goes_bad() );
+            REQUIRE_FALSE( ccb::domains::items::goes_bad( nonperishable_drink ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the drink zone" ) {
@@ -535,7 +538,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within an unsealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( nonperishable_drink, pocket_type::CONTAINER ).success() );
-                REQUIRE( !container.any_pockets_sealed() );
+                REQUIRE( !ccb::domains::items::any_pockets_sealed( container ) );
 
                 THEN( "should put in the drink zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_DRINK );
@@ -545,10 +548,10 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within a sealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( nonperishable_drink, pocket_type::CONTAINER ).success() );
-                REQUIRE( container.seal() );
-                REQUIRE( container.get_container_pockets().front()->spoil_multiplier() ==
+                REQUIRE( ccb::domains::items::seal( container ) );
+                REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->spoil_multiplier() ==
                          0.0f );
-                REQUIRE( container.all_pockets_sealed() );
+                REQUIRE( ccb::domains::items::all_pockets_sealed( container ) );
 
                 THEN( "should put in the drink zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_DRINK );
@@ -558,7 +561,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a perishable food" ) {
             item perishable_food( itype_test_apple );
-            REQUIRE( perishable_food.goes_bad() );
+            REQUIRE( ccb::domains::items::goes_bad( perishable_food ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the perishable food zone" ) {
@@ -569,7 +572,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within an unsealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( perishable_food, pocket_type::CONTAINER ).success() );
-                REQUIRE( !container.any_pockets_sealed() );
+                REQUIRE( !ccb::domains::items::any_pockets_sealed( container ) );
 
                 THEN( "should put in the perishable food zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_PFOOD );
@@ -579,10 +582,10 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within a sealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( perishable_food, pocket_type::CONTAINER ).success() );
-                REQUIRE( container.seal() );
-                REQUIRE( container.get_container_pockets().front()->spoil_multiplier() ==
+                REQUIRE( ccb::domains::items::seal( container ) );
+                REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->spoil_multiplier() ==
                          0.0f );
-                REQUIRE( container.all_pockets_sealed() );
+                REQUIRE( ccb::domains::items::all_pockets_sealed( container ) );
 
                 THEN( "should put in the food zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_FOOD );
@@ -592,7 +595,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 
         GIVEN( "a perishable drink" ) {
             item perishable_drink( itype_test_milk );
-            REQUIRE( perishable_drink.goes_bad() );
+            REQUIRE( ccb::domains::items::goes_bad( perishable_drink ) );
 
             WHEN( "sorting without a container" ) {
                 THEN( "should put in the perishable drink zone" ) {
@@ -603,7 +606,7 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within an unsealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( perishable_drink, pocket_type::CONTAINER ).success() );
-                REQUIRE( !container.any_pockets_sealed() );
+                REQUIRE( !ccb::domains::items::any_pockets_sealed( container ) );
 
                 THEN( "should put in the perishable drink zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_PDRINK );
@@ -613,10 +616,10 @@ TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
             WHEN( "sorting within a sealed container" ) {
                 item container( itype_test_watertight_open_sealed_container_250ml );
                 REQUIRE( container.put_in( perishable_drink, pocket_type::CONTAINER ).success() );
-                REQUIRE( container.seal() );
-                REQUIRE( container.get_container_pockets().front()->spoil_multiplier() ==
+                REQUIRE( ccb::domains::items::seal( container ) );
+                REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->spoil_multiplier() ==
                          0.0f );
-                REQUIRE( container.all_pockets_sealed() );
+                REQUIRE( ccb::domains::items::all_pockets_sealed( container ) );
 
                 THEN( "should put in the drink zone" ) {
                     CHECK( zm.get_near_zone_type_for_item( container, origin_pos ) == zone_type_LOOT_DRINK );
@@ -3158,7 +3161,7 @@ TEST_CASE( "zone_sort_skips_spillable_container_in_mixed_source",
     item liquid( itype_test_liquid_1ml );
     liquid.charges = 5;
     REQUIRE( container.put_in( liquid, pocket_type::CONTAINER ).success() );
-    REQUIRE( container.is_bucket_nonempty() );
+    REQUIRE( ccb::domains::items::is_bucket_nonempty( container ) );
     here.add_item_or_charges( start_pos, container );
 
     // Normal food item alongside the spillable container
@@ -3239,7 +3242,7 @@ TEST_CASE( "zone_sort_completes_when_only_spillable_items_at_source",
     item liquid( itype_test_liquid_1ml );
     liquid.charges = 5;
     REQUIRE( container.put_in( liquid, pocket_type::CONTAINER ).success() );
-    REQUIRE( container.is_bucket_nonempty() );
+    REQUIRE( ccb::domains::items::is_bucket_nonempty( container ) );
     here.add_item_or_charges( start_pos, container );
 
     dummy.assign_activity( zone_sort_activity_actor() );
@@ -3285,7 +3288,7 @@ TEST_CASE( "has_items_to_sort_returns_false_for_spillable_only_source",
     item liquid( itype_test_liquid_1ml );
     liquid.charges = 5;
     REQUIRE( container.put_in( liquid, pocket_type::CONTAINER ).success() );
-    REQUIRE( container.is_bucket_nonempty() );
+    REQUIRE( ccb::domains::items::is_bucket_nonempty( container ) );
     here.add_item_or_charges( start_pos, container );
 
     zone_sorting::zone_items items = zone_sorting::populate_items( start_pos );
@@ -3329,8 +3332,8 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
     item liquid( itype_test_liquid_1ml );
     liquid.charges = 5;
     REQUIRE( container.put_in( liquid, pocket_type::CONTAINER ).success() );
-    REQUIRE( container.seal() );
-    REQUIRE( !container.is_bucket_nonempty() );
+    REQUIRE( ccb::domains::items::seal( container ) );
+    REQUIRE( !ccb::domains::items::is_bucket_nonempty( container ) );
 
     // Verify zone classification recognizes this item
     const zone_manager &mgr = zone_manager::get_manager();
@@ -4566,7 +4569,7 @@ TEST_CASE( "zone_gunmod_removal_preserves_location_and_resumes_sorting",
     CHECK( you.backlog.front().id() == ACT_MOVE_LOOT );
     CHECK( you.backlog.front().auto_resume );
     you.activity.actor->finish( you.activity, you );
-    CHECK( stored->gunmods().empty() );
+    CHECK( ccb::domains::items::gunmods( *(stored) ).empty() );
     you.resume_backlog_activity();
     REQUIRE( you.activity.id() == ACT_MOVE_LOOT );
     // With no remaining sortable items, the resumed parent restores the view.
@@ -4590,7 +4593,7 @@ TEST_CASE( "zone_disassembly_releases_reservation_on_cancel", "[activities][zone
     map &here = get_map();
     const tripoint_bub_ms pos = you.pos_bub( here );
     item &target = here.add_item_or_charges( pos, item( itype_id( "sheet" ) ) );
-    REQUIRE( target.is_disassemblable() );
+    REQUIRE( ccb::domains::items::is_disassemblable( target ) );
     you.i_add( item( itype_id( "scissors" ) ) );
     multi_disassemble_activity_actor actor;
     you.assign_activity( actor );

@@ -19,6 +19,7 @@
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace cata_mp
 {
@@ -186,13 +187,13 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
     if( keep_wielded ) {
         who.mod_moves( -source.obtain_cost( who ) );
         if( source->count_by_charges() && source->charges > 1 ) {
-            source->mod_charges( -1 );
+            ccb::domains::items::mod_charges( *(source),  -1 );
             thrown.charges = 1;
         } else {
             source.remove_item();
         }
     } else if( weapon->count_by_charges() && weapon->charges > 1 ) {
-        weapon->mod_charges( -1 );
+        ccb::domains::items::mod_charges( *(weapon),  -1 );
         thrown.charges = 1;
     } else if( in_mech ) {
         source.remove_item();

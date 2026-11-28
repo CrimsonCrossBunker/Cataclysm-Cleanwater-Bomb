@@ -49,6 +49,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bodypart_str_id body_part_debug_tail( "debug_tail" );
 
@@ -372,7 +373,7 @@ TEST_CASE( "active_techniques_exclude_counters_and_passive_abilities",
         tec_feint, tec_break
     };
     for( const matec_id &id : excluded ) {
-        weapon.add_technique( id );
+        ccb::domains::items::add_technique( weapon,  id );
     }
     dude.set_wielded_item( weapon );
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint::east );
@@ -398,7 +399,7 @@ TEST_CASE( "active_techniques_preserve_target_conditions_and_attack_costs",
     dude.setpos( get_map(), dude_pos );
     ccb::domains::character::set_all_skills( dude,  5 );
     item weapon( itype_sword_wood );
-    weapon.add_technique( test_tech_condition_stun );
+    ccb::domains::items::add_technique( weapon,  test_tech_condition_stun );
     dude.set_wielded_item( weapon );
     monster &target = spawn_test_monster( "mon_feral_human_pipe", dude_pos + tripoint::east );
     dude.set_moves( 1000 );
@@ -430,8 +431,8 @@ TEST_CASE( "active_techniques_preserve_buffs_and_area_requirements",
     item weapon( itype_sword_metal_fencing );
     const matec_id timing( niten_timing_attack );
     const matec_id wide( WIDE );
-    weapon.add_technique( timing );
-    weapon.add_technique( wide );
+    ccb::domains::items::add_technique( weapon,  timing );
+    ccb::domains::items::add_technique( weapon,  wide );
     dude.set_wielded_item( weapon );
     const std::vector<matec_id> before_buff = ccb::domains::character::active_techniques( dude );
     CHECK( std::find( before_buff.begin(), before_buff.end(), timing ) == before_buff.end() );
@@ -461,7 +462,7 @@ TEST_CASE( "active_reach_techniques_validate_range_and_obstructions",
     ccb::domains::character::set_all_skills( dude,  5 );
     item spear( itype_spear_steel );
     const matec_id jab( tec_sojutsu_jab );
-    spear.add_technique( jab );
+    ccb::domains::items::add_technique( spear,  jab );
     dude.set_wielded_item( spear );
     monster &target = spawn_test_monster( "mon_zombie", dude_pos + tripoint_rel_ms( 2, 0, 0 ) );
     dude.set_moves( 1000 );

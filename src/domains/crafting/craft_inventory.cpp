@@ -110,6 +110,9 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_pickaxe( "pickaxe" );
 static const itype_id itype_shovel( "shovel" );
@@ -142,7 +145,7 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
                 break;
             }
 
-            charges_to_store -= cont->get_remaining_capacity_for_liquid( prod, true );
+            charges_to_store -= ccb::domains::items::get_remaining_capacity_for_liquid( *(cont),  prod, true );
         }
 
         // also check if we're currently in a vehicle that has the necessary storage
@@ -175,9 +178,9 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
 
 static bool is_container_eligible_for_crafting( const item &cont, bool allow_bucket )
 {
-    if( cont.is_watertight_container() && cont.num_item_stacks() <= 1 && ( allow_bucket ||
-            !cont.will_spill() ) ) {
-        return !cont.is_container_full( allow_bucket );
+    if( ccb::domains::items::is_watertight_container( cont ) && ccb::domains::items::num_item_stacks( cont ) <= 1 && ( allow_bucket ||
+            !ccb::domains::items::will_spill( cont ) ) ) {
+        return !ccb::domains::items::is_container_full( cont,  allow_bucket );
     }
     return false;
 }
@@ -326,15 +329,15 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
         if( craft_reservation::contains_reserved( *it ) ) {
             return is_worn( *it ) ? VisitResponse::NEXT : VisitResponse::SKIP;
         }
-        if( !it->empty_container() ) {
+        if( !ccb::domains::items::empty_container( *(it) ) ) {
             // is the non-empty container used for BOIL?
-            if( !it->is_watertight_container() || it->get_quality( qual_BOIL, false ) <= 0 ) {
-                item tmp = item( it->typeId(), it->birthday() );
+            if( !ccb::domains::items::is_watertight_container( *(it) ) || ccb::domains::items::get_quality( *(it),  qual_BOIL, false ) <= 0 ) {
+                item tmp = item( it->typeId(), ccb::domains::items::birthday( *(it) ) );
                 tmp.is_favorite = it->is_favorite;
                 inventory_.crafting_cache.crafting_inventory->add_item_copy( tmp );
             }
             return VisitResponse::NEXT;
-        } else if( it->is_watertight_container() ) {
+        } else if( ccb::domains::items::is_watertight_container( *(it) ) ) {
             const int count = it->count_by_charges() ? it->charges : 1;
             tmp_liq_list[it->typeId()] += count;
         }
@@ -374,7 +377,7 @@ book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Cha
 
     auto collect = [&]( const item & it ) {
         if( seen.insert( it.typeId() ).second ) {
-            result += it.get_book_proficiency_bonuses();
+            result += ccb::domains::items::get_book_proficiency_bonuses( it );
         }
     };
 

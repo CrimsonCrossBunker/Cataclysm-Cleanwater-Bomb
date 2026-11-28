@@ -25,6 +25,7 @@
 #include "type_id.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const efftype_id effect_cold( "cold" );
 static const efftype_id effect_hot( "hot" );
@@ -430,7 +431,7 @@ TEST_CASE( "player_morale_plant", "[player_morale]" )
 
         WHEN( "wearing a legpouch" ) {
             item legpouch( itype_legpouch, calendar::turn_zero );
-            legpouch.set_side( side::LEFT );
+            ccb::domains::items::set_side( legpouch,  side::LEFT );
 
             m.on_item_wear( legpouch );
             THEN( "half of the roots are suffering" ) {

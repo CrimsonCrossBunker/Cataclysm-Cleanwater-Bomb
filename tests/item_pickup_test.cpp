@@ -21,6 +21,7 @@
 #include "rng.h"
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_backpack_hiking( "backpack_hiking" );
 static const itype_id itype_debug_modular_m4_carbine( "debug_modular_m4_carbine" );
@@ -166,9 +167,9 @@ TEST_CASE( "pickup_m4_with_a_rope_in_a_hiking_backpack", "[pickup][container]" )
     // Ensure that rope and backpack are containers, both capable of holding the M4
     REQUIRE( rope_map.is_container() );
     REQUIRE( backpack_map.is_container() );
-    REQUIRE( rope_map.can_contain( m4a1 ).success() );
-    REQUIRE( backpack_map.can_contain( m4a1 ).success() );
-    REQUIRE( backpack_map.can_contain( rope_map ).success() );
+    REQUIRE( ccb::domains::items::can_contain( rope_map,  m4a1 ).success() );
+    REQUIRE( ccb::domains::items::can_contain( backpack_map,  m4a1 ).success() );
+    REQUIRE( ccb::domains::items::can_contain( backpack_map,  rope_map ).success() );
 
     // Give the M4 a serial number (and the rope too, it's also a deadly weapon)
     std::string m4_uid = random_string( 10 );

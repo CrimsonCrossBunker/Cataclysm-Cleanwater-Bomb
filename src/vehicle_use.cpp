@@ -96,6 +96,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -313,7 +316,7 @@ void vehicle::connect( map *here, const tripoint_bub_ms &source_pos,
     }
 
     item cord( itype_power_cord );
-    if( !cord.link_to( prev_vp, sel_vp, link_state::vehicle_port ).success() ) {
+    if( !ccb::domains::items::link_to( cord,  prev_vp, sel_vp, link_state::vehicle_port ).success() ) {
         debugmsg( "Failed to connect the %s, it tried to make an invalid connection!", cord.tname() );
     }
 }
@@ -662,7 +665,7 @@ void vehicle::reload_seeds( map *here, const tripoint_bub_ms &pos )
             } else {
                 used_seed = player_character.use_amount( seed_id, actual_amount );
             }
-            used_seed.front().set_age( 0_turns );
+            ccb::domains::items::set_age( used_seed.front(),  0_turns );
             //place seeds into the planter
             put_into_vehicle_or_drop( player_character, item_drop_reason::deliberate, used_seed,
                                       here, pos );
@@ -955,7 +958,7 @@ void vehicle::operate_reaper( map &here )
             // A spilling bucket invokes placement callbacks inside add_item;
             // leave such custom yields on the ground for an explicit pickup.
             if( part( index ).info().has_flag( VPFLAG_CARGO ) &&
-                !product->is_bucket_nonempty() && product->volume() <= max_pickup_volume &&
+                !ccb::domains::items::is_bucket_nonempty( *(product) ) && product->volume() <= max_pickup_volume &&
                 add_item( here, part( index ), *product ) ) {
                 product.remove_item();
             }
@@ -1007,7 +1010,7 @@ void vehicle::operate_planter( map &here )
         if( planted.count_by_charges() ) {
             planted.charges = 1;
         }
-        planted.set_age( 0_turns );
+        ccb::domains::items::set_age( planted,  0_turns );
         // Debit cargo before placement, damage or event callbacks can reenter.
         if( seed->count_by_charges() && seed->charges > 1 ) {
             --seed->charges;
@@ -1106,7 +1109,7 @@ void vehicle::operate_scoop( map &here )
             }
             if( one_in( chance_to_damage_item ) && that_item_there->damage() < that_item_there->max_damage() ) {
                 //The scoop will not destroy the item, but it may damage it a bit.
-                that_item_there->inc_damage();
+                ccb::domains::items::inc_damage( *(that_item_there) );
                 //The scoop gets a lot louder when breaking an item.
                 if( &here == &reality_bubble() ) { // TODO: Make sound handling map aware.
                     sounds::sound( position, rng( 10,
@@ -1568,7 +1571,7 @@ void vpart_position::form_inventory( map &here, temp_crafting_inventory &inv,
             if( craft_reservation::contains_reserved( it ) ) {
                 continue;
             }
-            if( it.empty_container() && it.is_watertight_container() ) {
+            if( ccb::domains::items::empty_container( it ) && ccb::domains::items::is_watertight_container( it ) ) {
                 const int count = it.count_by_charges() ? it.charges : 1;
                 inv.update_liq_container_count( it.typeId(), count );
             }
@@ -1613,7 +1616,7 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
 {
     using state_t = multimag_pocket_state;
     std::map<std::string, state_t> out;
-    if( !tool.uses_firing_requirements() ) {
+    if( !ccb::domains::items::uses_firing_requirements( tool ) ) {
         return out;
     }
     // TODO(multimag): this reads the base itype firing_requirements and raw
@@ -1632,7 +1635,7 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
     std::map<int, int> tank_claimed_by_vpart;
 
     for( const pocket_consumption_entry &pce : *entries ) {
-        item_pocket *pkt = tool.pocket_by_id( pce.pocket );
+        item_pocket *pkt = ccb::domains::items::pocket_by_id( tool,  pce.pocket );
         if( pkt == nullptr ) {
             continue;
         }
@@ -1646,7 +1649,7 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
             continue;
         }
 
-        if( tool.pocket_accepts_battery( pkt ) ) {
+        if( ccb::domains::items::pocket_accepts_battery( tool,  pkt ) ) {
             const int batt_total = static_cast<int>(
                                        std::min<int64_t>( veh.battery_left( here ), INT_MAX ) );
             const int batt_avail = std::max( 0, batt_total - battery_claimed );
@@ -1659,15 +1662,15 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
                     continue;
                 }
                 item mag( mag_type );
-                mag.clear_items();
-                const int cap = mag.ammo_capacity( ammo_battery );
+                ccb::domains::items::clear_items( mag );
+                const int cap = ccb::domains::items::ammo_capacity( mag,  ammo_battery );
                 const int set_qty = std::min( batt_avail, cap );
                 mag.ammo_set( itype_battery, set_qty );
                 if( pkt->insert_item( mag ).success() ) {
                     battery_claimed += set_qty;
                     state_t st;
                     st.kind = state_t::source_kind::BATTERY;
-                    st.initial_qty = tool.ammo_remaining_in_pocket( pce.pocket );
+                    st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
                     out.emplace( pce.pocket, st );
                 }
             } else if( pdat->type == pocket_type::MAGAZINE ) {
@@ -1681,7 +1684,7 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
                         battery_claimed += set_qty;
                         state_t st;
                         st.kind = state_t::source_kind::BATTERY;
-                        st.initial_qty = tool.ammo_remaining_in_pocket( pce.pocket );
+                        st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
                         out.emplace( pce.pocket, st );
                     }
                 }
@@ -1749,7 +1752,7 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
                     // Otherwise a low tank would bind the pocket and starve a
                     // sibling tank that could feed the gun. Use effective_qty
                     // so gunmod ammo_to_fire / energy_drain modifiers count.
-                    if( avail < tool.effective_qty( pce ) ) {
+                    if( avail < ccb::domains::items::effective_qty( tool,  pce ) ) {
                         continue;
                     }
                     const int set_qty = std::min( avail, ar.second );
@@ -1759,7 +1762,7 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
                         inserted = pkt->insert_item( ammo_it ).success();
                     } else {
                         item mag( synth_mag_type );
-                        mag.clear_items();
+                        ccb::domains::items::clear_items( mag );
                         mag.ammo_set( tank_ammo, set_qty );
                         inserted = pkt->insert_item( mag ).success();
                     }
@@ -1768,7 +1771,7 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
                         state_t st;
                         st.kind = state_t::source_kind::TANK;
                         st.vpart_index = vp_idx;
-                        st.initial_qty = tool.ammo_remaining_in_pocket( pce.pocket );
+                        st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
                         out.emplace( pce.pocket, st );
                         placed = true;
                         break;
@@ -1787,13 +1790,13 @@ void vehicle::drain_back_multimag( vehicle &veh, map &here, const item &tool,
                                    const std::map<std::string, multimag_pocket_state> &bindings )
 {
     using state_t = multimag_pocket_state;
-    if( !tool.uses_firing_requirements() ) {
+    if( !ccb::domains::items::uses_firing_requirements( tool ) ) {
         return;
     }
     for( const std::pair<const std::string, state_t> &b : bindings ) {
         const std::string &pocket_id = b.first;
         const state_t &st = b.second;
-        const int after = tool.ammo_remaining_in_pocket( pocket_id );
+        const int after = ccb::domains::items::ammo_remaining_in_pocket( tool,  pocket_id );
         const int delta = st.initial_qty - after;
         if( delta <= 0 ) {
             continue;
@@ -1827,9 +1830,9 @@ int vehicle::run_legacy_charge_tool_uses( map &here, const itype_id &tool_type, 
     if( do_uses <= 0 ) {
         return 0;
     }
-    const int got_uses = tool.consume_tool_uses( do_uses, here,
+    const int got_uses = ccb::domains::items::consume_tool_uses( tool,  do_uses, here,
         tripoint_bub_ms::zero, nullptr );
-    const int consumed = ammo_in_tool - tool.ammo_remaining_linked( here, nullptr );
+    const int consumed = ammo_in_tool - ccb::domains::items::ammo_remaining_linked( tool,  here, nullptr );
     if( consumed > 0 ) {
         discharge_battery( here, consumed );
     }
@@ -1859,7 +1862,7 @@ int vehicle::prepare_tool( map &here, item &tool ) const
 {
     tool.set_flag( json_flag_PSEUDO );
 
-    if( tool.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( tool ) ) {
         // const_cast is safe: prepare_multimag_pockets only mutates the tool
         // and re-reads vehicle state. It does not modify vehicle storage.
         const std::map<std::string, multimag_pocket_state> bindings =
@@ -1885,17 +1888,17 @@ int vehicle::prepare_tool( map &here, item &tool ) const
     if( tool.can_link_up() ) {
         mag_type = itype_pseudo_magazine;
     } else {
-        mag_type = tool.magazine_default();
+        mag_type = ccb::domains::items::magazine_default( tool );
     }
     item mag( mag_type );
-    mag.clear_items(); // no initial ammo
+    ccb::domains::items::clear_items( mag ); // no initial ammo
     if( !tool.put_in( mag, pocket_type::MAGAZINE_WELL ).success() ) {
         debugmsg( "inserting %s into %s's MAGAZINE_WELL pocket failed",
                   mag.typeId().str(), tool.typeId().str() );
         return 0;
     }
 
-    const int ammo_capacity = tool.ammo_capacity( ammo_itype_id->ammo->type );
+    const int ammo_capacity = ccb::domains::items::ammo_capacity( tool,  ammo_itype_id->ammo->type );
     const int ammo_count = std::min( ammo_amount, ammo_capacity );
 
     tool.ammo_set( ammo_itype_id, ammo_count );
@@ -1928,7 +1931,7 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
     if( is_multimag ) {
         tool.set_flag( json_flag_PSEUDO );
         mm_bindings = vehicle::prepare_multimag_pockets( veh, *here, tool );
-        if( tool.feasible_tool_uses( /*external_pool=*/0 ) < 1 ) {
+        if( ccb::domains::items::feasible_tool_uses( tool,  /*external_pool=*/0 ) < 1 ) {
             return false;
         }
     } else {
@@ -1936,7 +1939,7 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
         ammo_type_id = type_id;
         avail_ammo_amount = amount;
         ammo_in_tool = veh.prepare_tool( *here, tool );
-        if( tool.ammo_required() > avail_ammo_amount ) {
+        if( ccb::domains::items::ammo_required( tool ) > avail_ammo_amount ) {
             return false;
         }
     }
@@ -1965,7 +1968,7 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
     if( is_multimag ) {
         vehicle::drain_back_multimag( veh, *here, tool, mm_bindings );
     } else {
-        const int used_charges = ammo_in_tool - tool.ammo_remaining_linked( *here, nullptr );
+        const int used_charges = ammo_in_tool - ccb::domains::items::ammo_remaining_linked( tool,  *here, nullptr );
         if( used_charges > 0 ) {
             if( is_battery_tool ) {
                 // if tool has less battery charges than it started with - discharge from vehicle batteries
@@ -2320,7 +2323,7 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         if( !tool_type->firing_requirements.empty() ) {
             item tmp( tool_type, calendar::turn );
             prepare_tool( *here, tmp );
-            enabled = tmp.feasible_tool_uses( /*external_pool=*/0 ) >= 1;
+            enabled = ccb::domains::items::feasible_tool_uses( tmp,  /*external_pool=*/0 ) >= 1;
         } else {
             enabled = ammo_amount >= tool_item.typeId()->charges_to_use();
         }

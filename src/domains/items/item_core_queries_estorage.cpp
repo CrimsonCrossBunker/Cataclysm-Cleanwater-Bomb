@@ -103,6 +103,10 @@
 #include "weather_type.h"
 #include "weighted_list.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 
 static const ammotype ammo_money( "money" );
@@ -111,19 +115,19 @@ static const itype_id itype_cash_card( "cash_card" );
 static const itype_id itype_efile_photos( "efile_photos" );
 static const itype_id itype_efile_recipes( "efile_recipes" );
 
-bool item::can_revive() const
+bool ccb::domains::items::can_revive( const item &item_self )
 {
-    return is_corpse() && ( corpse->has_flag( mon_flag_REVIVES ) || has_var( "zombie_form" ) ) &&
-           damage() < max_damage() &&
-           !( has_flag( flag_FIELD_DRESS ) || has_flag( flag_FIELD_DRESS_FAILED ) ||
-              has_flag( flag_QUARTERED ) ||
-              has_flag( flag_SKINNED ) || has_flag( flag_PULPED ) ||
-              ( has_flag( flag_FROZEN ) && !corpse->has_flag( mon_flag_DORMANT ) ) );
+    return item_self.is_corpse() && ( item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_REVIVES ) || item_self.has_var( "zombie_form" ) ) &&
+           item_self.damage() < item_self.max_damage() &&
+           !( item_self.has_flag( flag_FIELD_DRESS ) || item_self.has_flag( flag_FIELD_DRESS_FAILED ) ||
+              item_self.has_flag( flag_QUARTERED ) ||
+              item_self.has_flag( flag_SKINNED ) || item_self.has_flag( flag_PULPED ) ||
+              ( item_self.has_flag( flag_FROZEN ) && !item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_DORMANT ) ) );
 }
 
-bool item::ready_to_revive( map &here, const tripoint_bub_ms &pos ) const
+bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here, const tripoint_bub_ms &pos )
 {
-    if( !can_revive() ) {
+    if( !ccb::domains::items::can_revive( item_self ) ) {
         return false;
     }
     if( here.veh_at( pos ) ) {
@@ -132,10 +136,10 @@ bool item::ready_to_revive( map &here, const tripoint_bub_ms &pos ) const
     if( !calendar::once_every( 1_seconds ) ) {
         return false;
     }
-    int age_in_hours = to_hours<int>( age() );
-    age_in_hours -= static_cast<int>( static_cast<float>( burnt ) / ( volume() / 250_ml ) );
-    if( damage_level() > 0 ) {
-        age_in_hours /= ( damage_level() + 1 );
+    int age_in_hours = to_hours<int>( ccb::domains::items::age( item_self ) );
+    age_in_hours -= static_cast<int>( static_cast<float>( item_self.burnt ) / ( item_self.volume() / 250_ml ) );
+    if( item_self.damage_level() > 0 ) {
+        age_in_hours /= ( item_self.damage_level() + 1 );
     }
     int rez_factor = 48 - age_in_hours;
 
@@ -143,10 +147,10 @@ bool item::ready_to_revive( map &here, const tripoint_bub_ms &pos ) const
     // easily be abused to keep corpses from rising as a strategy.
     bool butchery_block = calendar::turn - ( calendar::start_of_cataclysm +
         time_duration::from_turns<double>(
-            get_var( butcher_progress_time_var(), 0.0 ) ) ) < 30_minutes;
+            item_self.get_var( butcher_progress_time_var(), 0.0 ) ) ) < 30_minutes;
     if( age_in_hours > 6 && !butchery_block && ( rez_factor <= 0 || one_in( rez_factor ) ) ) {
         // If we're a special revival zombie, wait to get up until the player is nearby.
-        const bool isReviveSpecial = has_flag( flag_REVIVE_SPECIAL );
+        const bool isReviveSpecial = item_self.has_flag( flag_REVIVE_SPECIAL );
         if( isReviveSpecial ) {
             const int distance = rl_dist( pos, get_player_character().pos_bub() );
             if( distance > 3 ) {
@@ -162,12 +166,12 @@ bool item::ready_to_revive( map &here, const tripoint_bub_ms &pos ) const
     return false;
 }
 
-bool item::is_money() const
+bool ccb::domains::items::is_money( const item &item_self )
 {
-    return is_money( ammo_types() );
+    return ccb::domains::items::is_money( item_self,  item_self.ammo_types() );
 }
 
-bool item::is_money( const std::set<ammotype> &ammo ) const
+bool ccb::domains::items::is_money( const item & /*item_self*/,  const std::set<ammotype> &ammo )
 {
     return ammo.count( ammo_money );
 }
@@ -177,55 +181,55 @@ bool item::is_cash_card() const
     return typeId() == itype_cash_card;
 }
 
-bool item::is_estorage() const
+bool ccb::domains::items::is_estorage( const item &item_self )
 {
-    return contents.has_pocket_type( pocket_type::E_FILE_STORAGE );
+    return item_self.get_contents().has_pocket_type( pocket_type::E_FILE_STORAGE );
 }
 
-bool item::is_estorage_usable( const Character &who ) const
+bool ccb::domains::items::is_estorage_usable( const item &item_self,  const Character &who )
 {
-    return is_estorage() && is_browsed() && efile_activity_actor::edevice_has_use( this ) &&
-           ammo_sufficient( &who );
+    return ccb::domains::items::is_estorage( item_self ) && ccb::domains::items::is_browsed( item_self ) && efile_activity_actor::edevice_has_use( (&item_self) ) &&
+           ccb::domains::items::ammo_sufficient( item_self,  &who );
 }
 
-bool item::is_estorable() const
+bool ccb::domains::items::is_estorable( const item &item_self )
 {
-    return has_flag( flag_E_STORABLE ) || has_flag( flag_E_STORABLE_EXCLUSIVE ) || is_book();
+    return item_self.has_flag( flag_E_STORABLE ) || item_self.has_flag( flag_E_STORABLE_EXCLUSIVE ) || item_self.is_book();
 }
 
-bool item::is_estorable_exclusive() const
+bool ccb::domains::items::is_estorable_exclusive( const item &item_self )
 {
-    return has_flag( flag_E_STORABLE_EXCLUSIVE );
+    return item_self.has_flag( flag_E_STORABLE_EXCLUSIVE );
 }
 
-bool item::is_browsed() const
+bool ccb::domains::items::is_browsed( const item &item_self )
 {
-    return get_var( "browsed", "false" ) == "true";
+    return item_self.get_var( "browsed", "false" ) == "true";
 }
 
-void item::set_browsed( bool browsed )
+void ccb::domains::items::set_browsed( item &item_self,  bool browsed )
 {
     if( browsed ) {
-        set_var( "browsed", "true" );
+        item_self.set_var( "browsed", "true" );
     } else {
-        set_var( "browsed", "false" );
+        item_self.set_var( "browsed", "false" );
     }
 }
 
-bool item::is_ecopiable() const
+bool ccb::domains::items::is_ecopiable( const item &item_self )
 {
-    return has_flag( flag_E_COPIABLE ) || ( is_book() && !type->book->generic );
+    return item_self.has_flag( flag_E_COPIABLE ) || ( item_self.is_book() && !item_self.type->book->generic );
 }
 
-bool item::efiles_all_browsed() const
+bool ccb::domains::items::efiles_all_browsed( const item &item_self )
 {
-    if( is_browsed() ) {
+    if( ccb::domains::items::is_browsed( item_self ) ) {
         return true;
     }
-    std::vector<const item *> all_efiles = efiles();
+    std::vector<const item *> all_efiles = ccb::domains::items::efiles( item_self );
     if( !all_efiles.empty() ) {
         for( const item *i : all_efiles ) {
-            if( !i->is_browsed() ) {
+            if( !ccb::domains::items::is_browsed( *(i) ) ) {
                 return false;
             }
         }
@@ -233,37 +237,37 @@ bool item::efiles_all_browsed() const
     return true;
 }
 
-units::ememory item::ememory_size() const
+units::ememory ccb::domains::items::ememory_size( const item &item_self )
 {
-    units::ememory ememory_return = type->ememory_size;
-    if( typeId() == itype_efile_recipes ) {
-        if( is_broken_on_active() ) {
+    units::ememory ememory_return = item_self.type->ememory_size;
+    if( item_self.typeId() == itype_efile_recipes ) {
+        if( ccb::domains::items::is_broken_on_active( item_self ) ) {
             return 0_KB;
         }
         // Reading a cached count avoids parsing EIPC_RECIPES and validating
         // every recipe_id in stacks_with.
         int n;
-        if( has_var( "EIPC_RECIPES_count" ) ) {
-            n = static_cast<int>( get_var( "EIPC_RECIPES_count", 0.0 ) );
+        if( item_self.has_var( "EIPC_RECIPES_count" ) ) {
+            n = static_cast<int>( item_self.get_var( "EIPC_RECIPES_count", 0.0 ) );
         } else {
-            n = ccb::internal::item_core_split::count_valid_recipes( get_var( "EIPC_RECIPES" ) );
-            const_cast<item *>( this )->set_var( "EIPC_RECIPES_count", n );
+            n = ccb::internal::item_core_split::count_valid_recipes( item_self.get_var( "EIPC_RECIPES" ) );
+            const_cast<item *>( (&item_self) )->set_var( "EIPC_RECIPES_count", n );
         }
         ememory_return *= n;
-    } else if( typeId() == itype_efile_photos ) {
-        ememory_return *= total_photos();
+    } else if( item_self.typeId() == itype_efile_photos ) {
+        ememory_return *= ccb::domains::items::total_photos( item_self );
     }
     return ememory_return;
 }
 
-units::ememory item::occupied_ememory() const
+units::ememory ccb::domains::items::occupied_ememory( const item &item_self )
 {
-    return contents.occupied_ememory();
+    return item_self.get_contents().occupied_ememory();
 }
 
-units::ememory item::total_ememory() const
+units::ememory ccb::domains::items::total_ememory( const item &item_self )
 {
-    std::vector<const item_pocket *> pockets = contents.get_pockets( []( item_pocket const & pocket ) {
+    std::vector<const item_pocket *> pockets = item_self.get_contents().get_pockets( []( item_pocket const & pocket ) {
         return pocket.is_type( pocket_type::E_FILE_STORAGE );
     } );
     if( pockets.size() > 1 ) {
@@ -275,27 +279,12 @@ units::ememory item::total_ememory() const
     return pockets.back()->get_pocket_data()->ememory_max;
 }
 
-units::ememory item::remaining_ememory() const
+units::ememory ccb::domains::items::remaining_ememory( const item &item_self )
 {
-    return total_ememory() - occupied_ememory();
+    return ccb::domains::items::total_ememory( item_self ) - ccb::domains::items::occupied_ememory( item_self );
 }
 
-item *item::get_recipe_catalog()
-{
-    const std::function<bool( const item &i )> filter = []( const item & i ) {
-        cata::value_ptr<memory_card_info> recipe_gen = i.typeId()->memory_card_data;
-        if( recipe_gen ) {
-            return true;
-        }
-        return false;
-    };
-    if( filter( *this ) ) {
-        return this;
-    }
-    return get_contents().get_item_with( filter );
-}
-
-const item *item::get_recipe_catalog() const
+item *ccb::domains::items::get_recipe_catalog( item &item_self )
 {
     const std::function<bool( const item &i )> filter = []( const item & i ) {
         cata::value_ptr<memory_card_info> recipe_gen = i.typeId()->memory_card_data;
@@ -304,60 +293,75 @@ const item *item::get_recipe_catalog() const
         }
         return false;
     };
-    if( filter( *this ) ) {
-        return this;
+    if( filter( item_self ) ) {
+        return (&item_self);
     }
-    return get_contents().get_item_with( filter );
+    return item_self.get_contents().get_item_with( filter );
 }
 
-item *item::get_photo_gallery()
+const item *ccb::domains::items::get_recipe_catalog( const item &item_self )
+{
+    const std::function<bool( const item &i )> filter = []( const item & i ) {
+        cata::value_ptr<memory_card_info> recipe_gen = i.typeId()->memory_card_data;
+        if( recipe_gen ) {
+            return true;
+        }
+        return false;
+    };
+    if( filter( item_self ) ) {
+        return (&item_self);
+    }
+    return item_self.get_contents().get_item_with( filter );
+}
+
+item *ccb::domains::items::get_photo_gallery( item &item_self )
 {
     const std::function<bool( const item &i )> filter = []( const item & i ) {
         return i.typeId() == itype_efile_photos;
     };
-    return get_contents().get_item_with( filter );
+    return item_self.get_contents().get_item_with( filter );
 }
 
-const item *item::get_photo_gallery() const
+const item *ccb::domains::items::get_photo_gallery( const item &item_self )
 {
     const std::function<bool( const item &i )> filter = []( const item & i ) {
         return i.typeId() == itype_efile_photos;
     };
-    return get_contents().get_item_with( filter );
+    return item_self.get_contents().get_item_with( filter );
 }
 
-int item::total_photos() const
+int ccb::domains::items::total_photos( const item &item_self )
 {
     // Reading a cached count avoids reparsing the JSON blob in stacks_with.
-    const auto count_for = [this]( const std::string & var_name ) -> int {
+    const auto count_for = [&item_self]( const std::string & var_name ) -> int {
         const std::string count_var = var_name + "_count";
-        if( has_var( count_var ) )
+        if( item_self.has_var( count_var ) )
         {
-            return static_cast<int>( get_var( count_var, 0.0 ) );
+            return static_cast<int>( item_self.get_var( count_var, 0.0 ) );
         }
         std::vector<item::extended_photo_def> v;
-        read_extended_photos( v, var_name, true );
+        ccb::domains::items::read_extended_photos( item_self,  v, var_name, true );
         const int n = static_cast<int>( v.size() );
-        const_cast<item *>( this )->set_var( count_var, n );
+        const_cast<item *>( (&item_self) )->set_var( count_var, n );
         return n;
     };
     return count_for( "CAMERA_EXTENDED_PHOTOS" ) + count_for( "CAMERA_MONSTER_PHOTOS" );
 }
 
-bool item::is_software() const
+bool ccb::domains::items::is_software( const item &item_self )
 {
-    return type->category_force == item_category_software;
+    return item_self.type->category_force == item_category_software;
 }
 
-bool item::made_of_any_food_components( bool deep_search ) const
+bool ccb::domains::items::made_of_any_food_components( const item &item_self,  bool deep_search )
 {
-    if( components.empty() ) {
+    if( item_self.components.empty() ) {
         return false;
     }
 
-    for( const std::pair<itype_id, std::vector<item>> pair : components ) {
+    for( const std::pair<itype_id, std::vector<item>> pair : item_self.components ) {
         for( const item &it : pair.second ) {
-            if( it.is_food() || ( deep_search && it.made_of_any_food_components( deep_search ) ) ) {
+            if( it.is_food() || ( deep_search && ccb::domains::items::made_of_any_food_components( it,  deep_search ) ) ) {
                 return true;
             }
         }
@@ -370,20 +374,20 @@ bool item::count_by_charges() const
     return type->count_by_charges();
 }
 
-bool item::is_stackable() const
+bool ccb::domains::items::is_stackable( const item &item_self )
 {
-    return type->stackable_;
+    return item_self.type->is_stackable();
 }
 
-void item::compress_charges_or_liquid( int &compcount )
+void ccb::domains::items::compress_charges_or_liquid( item &item_self,  int &compcount )
 {
-    if( count_by_charges() || made_of( phase_id::LIQUID ) ) {
-        charges = compcount;
+    if( item_self.count_by_charges() || item_self.made_of( phase_id::LIQUID ) ) {
+        item_self.charges = compcount;
         compcount = 1;
-    } else if( !craft_has_charges() && charges > 0 ) {
+    } else if( !ccb::domains::items::craft_has_charges( item_self ) && item_self.charges > 0 ) {
         // tools that can be unloaded should be created unloaded,
         // tools that can't be unloaded will keep their default charges.
-        charges = 0;
+        item_self.charges = 0;
     }
 }
 
@@ -392,46 +396,46 @@ int item::count() const
     return count_by_charges() ? charges : 1;
 }
 
-bool item::craft_has_charges() const
+bool ccb::domains::items::craft_has_charges( const item &item_self )
 {
-    return count_by_charges() || ammo_types().empty();
+    return item_self.count_by_charges() || item_self.ammo_types().empty();
 }
 
-bool item::is_two_handed( const Character &guy ) const
+bool ccb::domains::items::is_two_handed( const item &item_self,  const Character &guy )
 {
-    if( has_flag( flag_ALWAYS_TWOHAND ) ) {
+    if( item_self.has_flag( flag_ALWAYS_TWOHAND ) ) {
         return true;
     }
     ///\EFFECT_STR determines which weapons can be wielded with one hand
-    return ( ( weight() / 113_gram ) > ccb::domains::character::get_arm_str( guy ) * 4 );
+    return ( ( item_self.weight() / 113_gram ) > ccb::domains::character::get_arm_str( guy ) * 4 );
 }
 
 const std::map<material_id, int> &item::made_of() const
 {
     if( is_corpse() ) {
-        return corpse->mat;
+        return runtime_state_.corpse_ptr()->mat;
     }
     return type->materials;
 }
 
-std::vector<const material_type *> item::made_of_types() const
+std::vector<const material_type *> ccb::domains::items::made_of_types( const item &item_self )
 {
     std::vector<const material_type *> material_types_composed_of;
-    if( is_corpse() ) {
-        for( const auto &mat_id : made_of() ) {
+    if( item_self.is_corpse() ) {
+        for( const auto &mat_id : item_self.made_of() ) {
             material_types_composed_of.push_back( &mat_id.first.obj() );
         }
     } else {
-        for( const auto &mat_id : type->materials ) {
+        for( const auto &mat_id : item_self.type->materials ) {
             material_types_composed_of.push_back( &mat_id.first.obj() );
         }
     }
     return material_types_composed_of;
 }
 
-bool item::made_of_any( const std::set<material_id> &mat_idents ) const
+bool ccb::domains::items::made_of_any( const item &item_self,  const std::set<material_id> &mat_idents )
 {
-    const std::map<material_id, int> &mats = made_of();
+    const std::map<material_id, int> &mats = item_self.made_of();
     if( mats.empty() ) {
         return false;
     }
@@ -442,9 +446,9 @@ bool item::made_of_any( const std::set<material_id> &mat_idents ) const
     } );
 }
 
-bool item::only_made_of( const std::set<material_id> &mat_idents ) const
+bool ccb::domains::items::only_made_of( const item &item_self,  const std::set<material_id> &mat_idents )
 {
-    const std::map<material_id, int> &mats = made_of();
+    const std::map<material_id, int> &mats = item_self.made_of();
     if( mats.empty() ) {
         return false;
     }
@@ -470,7 +474,7 @@ bool item::made_of( phase_id phase ) const
     if( is_null() ) {
         return false;
     }
-    return current_phase == phase;
+    return runtime_state_.current_phase == phase;
 }
 
 bool item::made_of_from_type( phase_id phase ) const
@@ -481,36 +485,36 @@ bool item::made_of_from_type( phase_id phase ) const
     return type->phase == phase;
 }
 
-bool item::conductive() const
+bool ccb::domains::items::conductive( const item &item_self )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return false;
     }
 
-    if( has_flag( flag_CONDUCTIVE ) ) {
+    if( item_self.has_flag( flag_CONDUCTIVE ) ) {
         return true;
     }
 
-    if( has_flag( flag_NONCONDUCTIVE ) ) {
+    if( item_self.has_flag( flag_NONCONDUCTIVE ) ) {
         return false;
     }
 
     // If any material has electricity resistance equal to or lower than flesh (1) we are conductive.
-    const std::vector<const material_type *> &mats = made_of_types();
+    const std::vector<const material_type *> &mats = ccb::domains::items::made_of_types( item_self );
     return std::any_of( mats.begin(), mats.end(), []( const material_type * mt ) {
         return mt->is_conductive();
     } );
 }
 
-void item::select_itype_variant()
+void ccb::domains::items::select_itype_variant( item &item_self )
 {
     // Empty/null items are also reconstruction placeholders. An empty choice
     // must not consume gameplay RNG merely because a replica is deserialized.
-    if( type->variants.empty() ) {
+    if( item_self.type->variants.empty() ) {
         return;
     }
     weighted_int_list<std::string> variants;
-    for( const itype_variant_data &iv : type->variants ) {
+    for( const itype_variant_data &iv : item_self.type->variants ) {
         variants.add( iv.id, iv.weight );
     }
 
@@ -520,17 +524,17 @@ void item::select_itype_variant()
         return;
     }
 
-    set_itype_variant( *selected );
+    ccb::domains::items::set_itype_variant( item_self,  *selected );
 }
 
-bool item::can_have_itype_variant() const
+bool ccb::domains::items::can_have_itype_variant( const item &item_self )
 {
-    return !type->variants.empty();
+    return !item_self.type->variants.empty();
 }
 
-bool item::possible_itype_variant( const std::string &test ) const
+bool ccb::domains::items::possible_itype_variant( const item &item_self,  const std::string &test )
 {
-    if( !can_have_itype_variant() ) {
+    if( !ccb::domains::items::can_have_itype_variant( item_self ) ) {
         return false;
     }
 
@@ -538,19 +542,19 @@ bool item::possible_itype_variant( const std::string &test ) const
         return variant.id == test;
     };
 
-    return std::find_if( type->variants.begin(), type->variants.end(),
-                         variant_looking_for ) != type->variants.end();
+    return std::find_if( item_self.type->variants.begin(), item_self.type->variants.end(),
+                         variant_looking_for ) != item_self.type->variants.end();
 }
 
-bool item::has_itype_variant( bool check_option ) const
+bool ccb::domains::items::has_itype_variant( const item &item_self,  bool check_option )
 {
-    if( _itype_variant == nullptr ) {
+    if( item_self.runtime_state()._itype_variant == nullptr ) {
         return false;
     } else if( !check_option ) {
         return true;
     }
 
-    switch( type->variant_kind ) {
+    switch( item_self.type->variant_kind ) {
         case itype_variant_kind::gun:
             return get_option<bool>( "SHOW_GUN_VARIANTS" );
         case itype_variant_kind::drug:
@@ -561,51 +565,51 @@ bool item::has_itype_variant( bool check_option ) const
     return false;
 }
 
-const itype_variant_data &item::itype_variant() const
+const itype_variant_data &ccb::domains::items::itype_variant( const item &item_self )
 {
-    return *_itype_variant;
+    return *item_self.runtime_state()._itype_variant;
 }
 
-void item::set_itype_variant( const std::string &variant )
+void ccb::domains::items::set_itype_variant( item &item_self,  const std::string &variant )
 {
-    if( variant.empty() || type->variants.empty() ) {
+    if( variant.empty() || item_self.type->variants.empty() ) {
         return;
     }
 
     if( variant == "<any>" ) {
-        select_itype_variant();
+        ccb::domains::items::select_itype_variant( item_self );
         return;
     }
 
-    for( const itype_variant_data &option : type->variants ) {
+    for( const itype_variant_data &option : item_self.type->variants ) {
         if( option.id == variant ) {
-            _itype_variant = &option;
+            item_self.runtime_state()._itype_variant = &option;
             if( option.expand_snippets ) {
-                set_var( "description", SNIPPET.expand( variant_description() ) );
+                item_self.set_var( "description", SNIPPET.expand( ccb::domains::items::variant_description( item_self ) ) );
             }
             return;
         }
     }
 
-    debugmsg( "item '%s' has no variant '%s'!", typeId().str(), variant );
+    debugmsg( "item '%s' has no variant '%s'!", item_self.typeId().str(), variant );
 }
 
-std::string item::variant_description() const
+std::string ccb::domains::items::variant_description( const item &item_self )
 {
-    if( !has_itype_variant() ) {
+    if( !ccb::domains::items::has_itype_variant( item_self ) ) {
         return "";
     }
 
     // append the description instead of fully overwriting it
-    if( itype_variant().append ) {
-        return string_format( pgettext( "variant description", "%s  %s" ), type->description.translated(),
-                              itype_variant().alt_description.translated() );
+    if( ccb::domains::items::itype_variant( item_self ).append ) {
+        return string_format( pgettext( "variant description", "%s  %s" ), item_self.type->description.translated(),
+                              ccb::domains::items::itype_variant( item_self ).alt_description.translated() );
     } else {
-        return itype_variant().alt_description.translated();
+        return ccb::domains::items::itype_variant( item_self ).alt_description.translated();
     }
 }
 
-void item::clear_itype_variant()
+void ccb::domains::items::clear_itype_variant( item &item_self )
 {
-    _itype_variant = nullptr;
+    item_self.runtime_state()._itype_variant = nullptr;
 }

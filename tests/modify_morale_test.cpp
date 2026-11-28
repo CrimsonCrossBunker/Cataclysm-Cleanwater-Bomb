@@ -15,6 +15,9 @@
 #include "point.h"
 #include "type_id.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_apple( "apple" );
 static const itype_id itype_aspirin( "aspirin" );
@@ -138,7 +141,7 @@ TEST_CASE( "dining_with_table_and_chair", "[food][modify_morale][table][chair]" 
 
     // Morale bonus only applies to unspoiled food that is not junk
     item_location bread = dummy.i_add( item( itype_sourdough_bread ) );
-    REQUIRE( bread->is_fresh() );
+    REQUIRE( ccb::domains::items::is_fresh( *(bread) ) );
     REQUIRE_FALSE( bread->has_flag( flag_ALLERGEN_JUNK ) );
 
     // Much of the below code is to support the "Rigid Table Manners" trait, notoriously prone to
@@ -325,7 +328,7 @@ TEST_CASE( "cannibalism", "[food][modify_morale][cannibal]" )
     // CCB: keep the original morale thresholds for cannibalism, psychopathy,
     // and spirituality.
     item_location human = dummy.i_add( item( itype_bone_human ) );
-    REQUIRE( human->has_vitamin( vitamin_human_flesh_vitamin ) );
+    REQUIRE( ccb::domains::items::has_vitamin( *(human),  vitamin_human_flesh_vitamin ) );
 
     GIVEN( "character is not a cannibal or sapiovore" ) {
         REQUIRE_FALSE( dummy.has_trait( trait_CANNIBAL ) );
@@ -539,7 +542,7 @@ TEST_CASE( "food_allergies_and_intolerances", "[food][modify_morale][allergy]" )
         REQUIRE( dummy.has_trait( trait_LACTOSE ) );
 
         THEN( "they get a morale penalty for drinking milk" ) {
-            item_location milk_container = dummy.i_add( item( itype_milk ).in_container( itype_jug_plastic,
+            item_location milk_container = dummy.i_add( ccb::domains::items::in_container( item( itype_milk ),  itype_jug_plastic,
                                            1 ) );
             item &milk = milk_container->only_item();
             REQUIRE( milk.has_flag( flag_ALLERGEN_MILK ) );
@@ -616,8 +619,8 @@ TEST_CASE( "saprophage_character", "[food][modify_morale][saprophage]" )
         AND_GIVEN( "some rotten chewable food" ) {
             item_location toastem = dummy.i_add( item( itype_toastem ) );
             // food rot > 1.0 is rotten
-            toastem->set_relative_rot( 1.5 );
-            REQUIRE( toastem->rotten() );
+            ccb::domains::items::set_relative_rot( *(toastem),  1.5 );
+            REQUIRE( ccb::domains::items::rotten( *(toastem) ) );
 
             THEN( "they enjoy it" ) {
                 ccb::domains::character::modify_morale( dummy,  *toastem );
@@ -628,8 +631,8 @@ TEST_CASE( "saprophage_character", "[food][modify_morale][saprophage]" )
         AND_GIVEN( "some fresh chewable food" ) {
             item_location toastem = dummy.i_add( item( itype_toastem ) );
             // food rot < 0.1 is fresh
-            toastem->set_relative_rot( 0.0 );
-            REQUIRE( toastem->is_fresh() );
+            ccb::domains::items::set_relative_rot( *(toastem),  0.0 );
+            REQUIRE( ccb::domains::items::is_fresh( *(toastem) ) );
 
             THEN( "they get a morale penalty due to indigestion" ) {
                 ccb::domains::character::modify_morale( dummy,  *toastem );

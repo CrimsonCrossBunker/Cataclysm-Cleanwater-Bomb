@@ -1,4 +1,8 @@
 #include "map_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_HEW_printout_data_amigara( "HEW_printout_data_amigara" );
@@ -103,12 +107,12 @@ static bool process_map_items( map &here, item_stack &items, safe_reference<item
                                item *parent, const tripoint_bub_ms &location, float insulation,
                                temperature_flag flag, float spoil_multiplier, bool watertight_container )
 {
-    if( item_ref->process( here, nullptr, location, insulation, flag, spoil_multiplier,
+    if( ccb::domains::items::process( *(item_ref),  here, nullptr, location, insulation, flag, spoil_multiplier,
                            watertight_container, false ) ) {
         // Item is to be destroyed so erase it from the map stack
         // unless it was already destroyed by processing.
         if( item_ref ) {
-            item_ref->spill_contents( &here, location );
+            ccb::domains::items::spill_contents( *(item_ref),  &here, location );
             if( parent != nullptr ) {
                 parent->remove_item( *item_ref );
             } else {
@@ -149,7 +153,7 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
         bool washing_machine_finished = false;
         for( item &n : cur_veh.get_items( vp ) ) {
             const time_duration washing_time = 90_minutes;
-            const time_duration time_left = washing_time - n.age();
+            const time_duration time_left = washing_time - ccb::domains::items::age( n );
             if( time_left <= 0_turns ) {
                 n.unset_flag( flag_FILTHY );
                 washing_machine_finished = true;
@@ -174,7 +178,7 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
         bool autoclave_finished = false;
         for( item &n : cur_veh.get_items( vp ) ) {
             const time_duration cycle_time = 90_minutes;
-            const time_duration time_left = cycle_time - n.age();
+            const time_duration time_left = cycle_time - ccb::domains::items::age( n );
             if( time_left <= 0_turns ) {
                 if( !n.has_flag( flag_NO_PACKED ) ) {
                     n.unset_flag( flag_NO_STERILE );
@@ -207,7 +211,7 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
         }
         for( item &n : cur_veh.get_items( vp ) ) {
             const time_duration cycle_time = 60_minutes;
-            const time_duration time_left = cycle_time - n.age();
+            const time_duration time_left = cycle_time - ccb::domains::items::age( n );
             if( ( n.typeId() == itype_mws_weather_data_incomplete ) &&
                 ( ( current_weather( cur_veh.pos_abs() ).str() == "portal_storm" ) ||
                   ( current_weather( cur_veh.pos_abs() ).str() == "early_portal_storm" ) ||
@@ -401,11 +405,11 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
 
                 // TODO: BATTERIES this should be rewritten when vehicle power and items both use energy quantities
                 int chargeable = {};
-                if( n.is_vehicle_battery() ) {
+                if( ccb::domains::items::is_vehicle_battery( n ) ) {
                     chargeable = std::ceil( units::to_kilojoule<double>( n.type->battery->max_capacity -
-                        n.energy_remaining( nullptr ) ) );
-                } else if( n.ammo_capacity( ammo_battery ) ) {
-                    chargeable = n.ammo_capacity( ammo_battery ) - n.ammo_remaining( );
+                        ccb::domains::items::energy_remaining( n,  nullptr ) ) );
+                } else if( ccb::domains::items::ammo_capacity( n,  ammo_battery ) ) {
+                    chargeable = ccb::domains::items::ammo_capacity( n,  ammo_battery ) - n.ammo_remaining( );
                 }
 
                 if( !is_running && chargeable > 0 ) {
@@ -431,8 +435,8 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
                         dischargeable -= needed_for_full_charge;
                     }
 
-                    if( n.is_vehicle_battery() ) {
-                        n.mod_energy( units::from_kilojoule( static_cast<std::int64_t>( charged ) ) );
+                    if( ccb::domains::items::is_vehicle_battery( n ) ) {
+                        ccb::domains::items::mod_energy( n,  units::from_kilojoule( static_cast<std::int64_t>( charged ) ) );
                     } else {
                         n.ammo_set( itype_battery, n.ammo_remaining( ) + charged );
                     }
@@ -588,8 +592,8 @@ std::vector<item_reference> map::item_network_connections( vehicle *power_grid )
                 continue;
             }
 
-            if( active_item_ref.item_ref->has_link_data() &&
-                active_item_ref.item_ref->link().t_veh.get() == power_grid ) {
+            if( ccb::domains::items::has_link_data( *(active_item_ref.item_ref) ) &&
+                ccb::domains::items::link( *(active_item_ref.item_ref) ).t_veh.get() == power_grid ) {
                 result.emplace_back( active_item_ref );
             }
         }
@@ -657,7 +661,7 @@ void map::process_items_in_vehicle( vehicle &cur_veh, submap &current_submap )
         vehicle_stack items = cur_veh.get_items( pt );
         float it_insulation = 1.0f;
         temperature_flag flag = temperature_flag::NORMAL;
-        if( target.has_temperature() || target.is_food_container() ) {
+        if( ccb::domains::items::has_temperature( target ) || ccb::domains::items::is_food_container( target ) ) {
             const vpart_info &pti = pt.info();
             if( engine_heater_is_on ) {
                 flag = temperature_flag::HEATER;

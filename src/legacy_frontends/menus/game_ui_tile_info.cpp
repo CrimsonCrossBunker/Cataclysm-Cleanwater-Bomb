@@ -108,6 +108,9 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_pockets_ops.h"
 #if !defined(TUI)
     #include "legacy_frontends/curses/cursesport.h"
 #endif
@@ -407,7 +410,7 @@ void game_tile_info_ui::print_furniture_info( const tripoint_bub_ms &lp,
         const iteminfo_query quality_query( quality_part );
         // Render info into info_vec
         std::vector<iteminfo> info_vec;
-        pseudo.qualities_info( info_vec, &quality_query, 1, false );
+        ccb::domains::items::qualities_info( pseudo,  info_vec, &quality_query, 1, false );
         // Get a newline-separated string of quality info, then parse and print each line
         std::string quality_string = format_item_info( info_vec, {} );
         size_t strpos = 0;
@@ -544,9 +547,9 @@ static void add_visible_items_recursive( std::map<std::string, std::pair<int, nc
         &item_names, const item &it )
 {
     ++item_names[it.tname()].first;
-    item_names[it.tname()].second = it.color_in_inventory();
+    item_names[it.tname()].second = ccb::domains::items::color_in_inventory( it );
 
-    for( const item *content : it.all_known_contents() ) {
+    for( const item *content : ccb::domains::items::all_known_contents( it ) ) {
         add_visible_items_recursive( item_names, *content );
     }
 }
@@ -2116,7 +2119,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
             options.reserve( item_list.size() );
             for( size_t i = 0; i < item_list.size(); ++i ) {
                 const auto &elem = item_list[i];
-                const int iprice = elem->second.back()->price( false );
+                const int iprice = ccb::domains::items::price( *(elem->second.back()),  false );
                 const std::string label = string_format( "%d x %s (%s)",
                     static_cast<int>( elem->second.size() ),
                     elem->first, format_money( iprice ) );
@@ -2136,7 +2139,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
             const int idx = *chosen;
             auto &cur_items = item_list[static_cast<size_t>( idx )]->second;
             auto &cur_item = cur_items.back();
-            const int iprice = cur_item->price( false );
+            const int iprice = ccb::domains::items::price( *(cur_item),  false );
             if( iprice > money ) {
                 const std::string msg = _( "You can't afford that item." );
                 ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_cant_afford", msg );
@@ -2257,7 +2260,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
         auto &cur_item  = cur_items.back();
 
         std::vector<iteminfo> cur_item_info;
-        cur_item->info( true, cur_item_info );
+        ccb::domains::items::info( *(cur_item),  true, cur_item_info );
 
         item_info_data data( cur_item->display_name(), "", cur_item_info, {}, item_info_scroll_pos );
         data.without_getch = true;
@@ -2282,7 +2285,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
         } else if( action == "SCROLL_ITEM_INFO_DOWN" ) {
             item_info_scroll_pos += item_info_scroll_delta;
         } else if( action == "CONFIRM" ) {
-            const int iprice = cur_item->price( false );
+            const int iprice = ccb::domains::items::price( *(cur_item),  false );
 
             if( iprice > money ) {
                 const std::string msg = _( "You can't afford that item." );

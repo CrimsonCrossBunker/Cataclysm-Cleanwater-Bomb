@@ -52,6 +52,9 @@
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
 static const itype_id itype_large_repairkit( "large_repairkit" );
@@ -77,8 +80,8 @@ item preview_change( const item &gun, const item &mod, bool installing )
     item preview( gun );
     if( installing ) {
         preview.put_in( mod, pocket_type::MOD );
-    } else if( item *installed = preview.gunmod_find( mod.typeId() ) ) {
-        preview.gun_set_mode( gun_mode_DEFAULT );
+    } else if( item *installed = ccb::domains::items::gunmod_find( preview,  mod.typeId() ) ) {
+        ccb::domains::items::gun_set_mode( preview,  gun_mode_DEFAULT );
         preview.remove_item( *installed );
     }
     preview.on_contents_changed();
@@ -87,10 +90,10 @@ item preview_change( const item &gun, const item &mod, bool installing )
 
 std::vector<slot_preview> preview_slots( const item &gun, const item &preview )
 {
-    const auto current = gun.get_mod_locations();
-    const auto proposed = preview.get_mod_locations();
-    const auto current_mods = gun.gunmods();
-    const auto proposed_mods = preview.gunmods();
+    const auto current = ccb::domains::items::get_mod_locations( gun );
+    const auto proposed = ccb::domains::items::get_mod_locations( preview );
+    const auto current_mods = ccb::domains::items::gunmods( gun );
+    const auto proposed_mods = ccb::domains::items::gunmods( preview );
     std::set<gunmod_location> locations;
     for( const auto &entry : current ) {
         locations.insert( entry.first );
@@ -117,18 +120,18 @@ std::vector<slot_preview> preview_slots( const item &gun, const item &preview )
 
 std::string removal_denial( const item &gun, const item &mod )
 {
-    if( mod.is_irremovable() ) {
+    if( ccb::domains::items::is_irremovable( mod ) ) {
         return _( "This modification cannot be removed." );
     }
     const std::string &location = mod.type->gunmod->location.str();
     if( ( location == "magazine" || location == "mechanism" ||
           location == "loading port" || location == "bore" ) &&
-        ( gun.ammo_remaining() > 0 || gun.magazine_current() ) ) {
+        ( gun.ammo_remaining() > 0 || ccb::domains::items::magazine_current( gun ) ) ) {
         return _( "Unload the gun and remove its magazine first." );
     }
     for( const auto &added : mod.type->gunmod->add_mod ) {
         const int freed = mod.type->gunmod->location == added.first ? 1 : 0;
-        if( added.second > 0 && gun.get_free_mod_locations( added.first ) + freed < added.second ) {
+        if( added.second > 0 && ccb::domains::items::get_free_mod_locations( gun,  added.first ) + freed < added.second ) {
             return string_format( _( "Remove modifications using the %s slots first." ),
                                   added.first.name() );
         }
@@ -139,7 +142,7 @@ std::string removal_denial( const item &gun, const item &mod )
 std::string installation_denial( const Character &who, const item_location &gun,
                                  const item &mod )
 {
-    const auto compatible = gun->is_gunmod_compatible( mod );
+    const auto compatible = ccb::domains::items::is_gunmod_compatible( *(gun),  mod );
     if( !compatible.success() ) {
         return compatible.str();
     }
@@ -291,7 +294,7 @@ std::vector<row> available_rows( Character &who, const item_location &gun, const
         if( state.slot_filter && !( location->type->gunmod->location == *state.slot_filter ) ) {
             continue;
         }
-        const bool compatible = gun->is_gunmod_compatible( *location ).success();
+        const bool compatible = ccb::domains::items::is_gunmod_compatible( *(gun),  *location ).success();
         const std::string denial = installation_denial( who, gun, *location );
         if( ( state.availability_filter == 1 && !denial.empty() ) ||
             ( state.availability_filter == 2 && denial.empty() ) ) {
@@ -323,7 +326,7 @@ std::vector<row> slot_rows( item_location gun, const item &preview,
         rows.push_back( { title, item_location::nowhere, slot.location,
                           slot.preview_used > slot.preview_capacity ? c_light_red :
                           ( changed ? c_light_blue : c_white ), {} } );
-        for( const item *mod : gun->gunmods() ) {
+        for( const item *mod : ccb::domains::items::gunmods( *(gun) ) ) {
             const auto supplied = mod->type->gunmod->add_mod.find( slot.location );
             if( supplied != mod->type->gunmod->add_mod.end() && supplied->second > 0 ) {
                 rows.push_back( { string_format( _( "    Capacity from %1$s: +%2$d" ),
@@ -331,13 +334,13 @@ std::vector<row> slot_rows( item_location gun, const item &preview,
                                   slot.location, c_dark_gray, {} } );
             }
         }
-        for( item *mod : gun->gunmods() ) {
+        for( item *mod : ccb::domains::items::gunmods( *(gun) ) ) {
             if( !( mod->type->gunmod->location == slot.location ) ) {
                 continue;
             }
             const bool removing = !installing && selected == mod;
             rows.push_back( { std::string( removing ? "  - " : "    " ) + mod->tname() +
-                              ( mod->is_irremovable() ? _( " [permanent]" ) : "" ),
+                              ( ccb::domains::items::is_irremovable( *(mod) ) ? _( " [permanent]" ) : "" ),
                               item_location( gun, mod ), slot.location, removing ? c_light_red : c_light_gray, {} } );
         }
         if( selected && installing && selected->type->gunmod->location == slot.location ) {
@@ -377,26 +380,26 @@ std::vector<std::string> statistics( const Character &who, const item &gun,
     add( _( "Length" ), convert_length_cm_in( gun.length() ),
          convert_length_cm_in( preview.length() ),
          get_option<std::string>( "DISTANCE_UNITS" ) == "metric" ? _( " cm" ) : _( " in." ) );
-    add( _( "Dispersion (without ammunition)" ), gun.gun_dispersion( false ) / 100.0,
-         preview.gun_dispersion( false ) / 100.0, _( " MOA" ) );
-    add( _( "Sight dispersion" ), gun.sight_dispersion( who ).second / 100.0,
-         preview.sight_dispersion( who ).second / 100.0, _( " MOA" ) );
-    add( _( "Firing noise" ), gun.gun_noise().volume, preview.gun_noise().volume, "" );
-    add( _( "Range (without ammunition)" ), gun.gun_range( false ), preview.gun_range( false ), "" );
+    add( _( "Dispersion (without ammunition)" ), ccb::domains::items::gun_dispersion( gun,  false ) / 100.0,
+         ccb::domains::items::gun_dispersion( preview,  false ) / 100.0, _( " MOA" ) );
+    add( _( "Sight dispersion" ), ccb::domains::items::sight_dispersion( gun,  who ).second / 100.0,
+         ccb::domains::items::sight_dispersion( preview,  who ).second / 100.0, _( " MOA" ) );
+    add( _( "Firing noise" ), ccb::domains::items::gun_noise( gun ).volume, ccb::domains::items::gun_noise( preview ).volume, "" );
+    add( _( "Range (without ammunition)" ), ccb::domains::items::gun_range( gun,  false ), ccb::domains::items::gun_range( preview,  false ), "" );
     if( gun.ammo_current() == preview.ammo_current() && gun.ammo_remaining() > 0 &&
         gun.ammo_types() == preview.ammo_types() ) {
-        add( _( "Damage (loaded ammunition)" ), gun.gun_damage().total_damage(),
-             preview.gun_damage().total_damage(), "" );
-        add( _( "Recoil (unsupported)" ), gun.gun_recoil( who ) / 100.0,
-             preview.gun_recoil( who ) / 100.0, _( " MOA" ) );
+        add( _( "Damage (loaded ammunition)" ), ccb::domains::items::gun_damage( gun ).total_damage(),
+             ccb::domains::items::gun_damage( preview ).total_damage(), "" );
+        add( _( "Recoil (unsupported)" ), ccb::domains::items::gun_recoil( gun,  who ) / 100.0,
+             ccb::domains::items::gun_recoil( preview,  who ) / 100.0, _( " MOA" ) );
     } else {
         lines.emplace_back( _( "Loaded damage and recoil require matching ammunition." ) );
     }
     if( gun.ammo_types() != preview.ammo_types() ) {
         lines.emplace_back( _( "Ammunition compatibility changes; check ammunition before firing." ) );
     }
-    const auto current_modes = gun.gun_all_modes();
-    const auto proposed_modes = preview.gun_all_modes();
+    const auto current_modes = ccb::domains::items::gun_all_modes( gun );
+    const auto proposed_modes = ccb::domains::items::gun_all_modes( preview );
     for( const auto &mode : proposed_modes ) {
         if( !current_modes.count( mode.first ) ) {
             lines.push_back( string_format( _( "New firing mode: %s" ), mode.second.tname() ) );
@@ -443,7 +446,7 @@ std::vector<std::string> requirements( const Character &who, const item_location
                                             who.enumerate_unmet_requirements( *mod, *gun ) ) );
         }
         for( const auto &required : mod->type->min_skills ) {
-            const skill_id skill = required.first.str() == "weapon" ? gun->gun_skill() : required.first;
+            const skill_id skill = required.first.str() == "weapon" ? ccb::domains::items::gun_skill( *(gun) ) : required.first;
             lines.push_back( string_format( _( "%1$s: %2$.1f / %3$d required" ), skill->name(),
                                             ccb::domains::character::get_greater_skill_or_knowledge_level( who,  skill ), required.second ) );
         }
@@ -451,7 +454,7 @@ std::vector<std::string> requirements( const Character &who, const item_location
         if( !who.is_wielding( *gun ) ) {
             lines.emplace_back( _( "The gun must be wielded; handling time is additional." ) );
         }
-        if( mod->is_irremovable() ) {
+        if( ccb::domains::items::is_irremovable( *(mod) ) ) {
             lines.emplace_back( _( "Warning: this installation is permanent." ) );
         }
     }
@@ -597,7 +600,7 @@ void show( Character &who, item_location gun, bool resume )
             denial.clear();
             preview.emplace( *gun );
             const bool compatible = display_mod && ( !installing ||
-                gun->is_gunmod_compatible( *display_mod ).success() );
+                ccb::domains::items::is_gunmod_compatible( *(gun),  *display_mod ).success() );
             if( display_mod ) {
                 denial = installing ? installation_denial( who, gun, *display_mod ) :
                          removal_denial( *gun, *display_mod );
@@ -703,7 +706,7 @@ void show( Character &who, item_location gun, bool resume )
                 text += line + "\n";
             }
             if( selected ) {
-                text += "\n" + selected->info( true );
+                text += "\n" + ccb::domains::items::info( *(selected),  true );
             }
             scrollable_text( []() {
                 return catacurses::newwin( TERMY, TERMX, point::zero );

@@ -116,6 +116,7 @@
 #include "weather.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/items/item_firearm_ops.h"
 
 
 
@@ -305,7 +306,7 @@ std::optional<int> mp3_iuse::use( Character *p, item &it, map *, const tripoint_
         return std::nullopt;
     }
     if( activate ) {
-        if( !it.ammo_sufficient( p ) ) {
+        if( !ccb::domains::items::ammo_sufficient( it,  p ) ) {
             p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it.tname() );
         } else if( p->cache_has_item_with( "active_MP3_ON", &item::is_active, []( const item & q ) {
         return q.type->has_tick( "MP3_ON" );

@@ -109,6 +109,8 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_brick_oven_pseudo( "brick_oven_pseudo" );
 static const itype_id itype_butchery_tree_pseudo( "butchery_tree_pseudo" );
@@ -324,7 +326,7 @@ std::vector < provider_candidate > filter_available_for_binding(
     std::vector < provider_candidate > admitted, const item &craft )
 {
     const craft_reservation_index &idx = get_craft_reservations();
-    const int64_t owner = craft.peek_reservation_owner_token();
+    const int64_t owner = ccb::domains::items::peek_reservation_owner_token( craft );
     // Every crafting inventory hides a whole top-level item for one claimed descendant,
     // so a root holding another craft's provider is unavailable in full.
     std::set < int64_t > claimed_roots;
@@ -362,8 +364,8 @@ bool charged_pool_feasible_without(
     const std::vector < craft_reservation::binding > &selected )
 {
     craft_reservation::note_search_expansion();
-    const std::vector < std::vector < step_tool_alloc>> &allocs = craft.get_step_tool_allocs();
-    const int idx = craft.get_current_step();
+    const std::vector < std::vector < step_tool_alloc>> &allocs = ccb::domains::items::get_step_tool_allocs( craft );
+    const int idx = ccb::domains::items::get_current_step( craft );
     if( idx < 0 || idx >= static_cast < int >( allocs.size() ) ) {
         return true;
     }
@@ -435,7 +437,7 @@ bool charged_pool_feasible_without(
                 // however many tools reach it.
                 const vehicle *pool = linked_power_source( here, *cand.it );
                 if( pool != nullptr && counted_pools.insert( pool ).second ) {
-                    charges += cand.it->ammo_remaining_linked( here ) - cand.it->ammo_remaining();
+                    charges += ccb::domains::items::ammo_remaining_linked( *(cand.it),  here ) - cand.it->ammo_remaining();
                 }
             }
         }
@@ -501,7 +503,7 @@ std::vector < craft_reservation::binding > step_binding_requests(
 
     // The allocation names which alternative of an OR group is in play, and a
     // recipe-root tool reaches a step only as an allocation.
-    const std::vector < std::vector < step_tool_alloc>> &allocs = craft.get_step_tool_allocs();
+    const std::vector < std::vector < step_tool_alloc>> &allocs = ccb::domains::items::get_step_tool_allocs( craft );
     if( idx >= static_cast < int >( allocs.size() ) ) {
         return reqs;
     }

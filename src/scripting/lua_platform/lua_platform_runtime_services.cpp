@@ -1,5 +1,6 @@
 #include "lua_platform_runtime.h"
 #include "lua_platform_runtime_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -191,7 +192,7 @@ struct use_context_data {
         }
         cata::lua_platform::retire_item_handle_identity( used_item );
         used_item.convert( itype_id( target.value() ), used_item_location.carrier() );
-        used_item.active = active_state.value_or( false ) || used_item.has_temperature();
+        used_item.active = active_state.value_or( false ) || ccb::domains::items::has_temperature( used_item );
     }
 
     void set_charges( std::int64_t value ) const {

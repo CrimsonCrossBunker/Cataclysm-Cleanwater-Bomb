@@ -1,3 +1,5 @@
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <avatar.h>
 #include <cata_scope_helpers.h>
@@ -803,9 +805,9 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     item cable( itype_power_cord, calendar::turn );
     REQUIRE( cable.can_link_up() );
     const tripoint_abs_ms linked_target = source_position + tripoint( 71, 29, 0 );
-    cable.link().target = link_state::vehicle_port;
-    cable.link().t_abs_pos = linked_target;
-    cable.link().s_bub_pos = tripoint_bub_ms( 3, 5, 0 );
+    ccb::domains::items::link( cable ).target = link_state::vehicle_port;
+    ccb::domains::items::link( cable ).t_abs_pos = linked_target;
+    ccb::domains::items::link( cable ).s_bub_pos = tripoint_bub_ms( 3, 5, 0 );
     source_submap->get_items( cable_position ).insert( std::move( cable ) );
 
     std::ostringstream teleporter_json;
@@ -907,8 +909,8 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
         const item *native_cable = find_world_copy_cable(
                                        native->revert, cable_position );
         REQUIRE( native_cable != nullptr );
-        const tripoint_abs_ms native_link_target = native_cable->link().t_abs_pos;
-        const tripoint_bub_ms native_link_source = native_cable->link().s_bub_pos;
+        const tripoint_abs_ms native_link_target = ccb::domains::items::link( *(native_cable) ).t_abs_pos;
+        const tripoint_bub_ms native_link_source = ccb::domains::items::link( *(native_cable) ).s_bub_pos;
         const double native_relocation_turn =
             native_cable->get_var( "eoc_cable_relocation_turn", 0.0 );
         CHECK( native_link_target == linked_target + ( destination_position - source_position ) );
@@ -1032,8 +1034,8 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                     const item *platform_cable = find_world_copy_cable(
                                                      native->revert, cable_position );
                     REQUIRE( platform_cable != nullptr );
-                    CHECK( platform_cable->link().t_abs_pos == native_link_target );
-                    CHECK( platform_cable->link().s_bub_pos == native_link_source );
+                    CHECK( ccb::domains::items::link( *(platform_cable) ).t_abs_pos == native_link_target );
+                    CHECK( ccb::domains::items::link( *(platform_cable) ).s_bub_pos == native_link_source );
                     CHECK( platform_cable->get_var( "eoc_cable_relocation_turn", 0.0 ) ==
                            native_relocation_turn );
                 }
@@ -1614,7 +1616,7 @@ TEST_CASE( "lua_platform_world_spawn_item_matches_native_direct_item_initializat
 
     item native_flyer( itype_flyer_evac, calendar::turn );
     REQUIRE( native_flyer.has_flag( flag_PRESERVE_SPAWN_LOC ) );
-    native_flyer.preserve_location( position );
+    ccb::domains::items::preserve_location( native_flyer,  position );
     item &native_flyer_added = here.add_item_or_charges(
                                    local, std::move( native_flyer ) );
     const std::int64_t native_flyer_uid = native_flyer_added.uid().get_value();

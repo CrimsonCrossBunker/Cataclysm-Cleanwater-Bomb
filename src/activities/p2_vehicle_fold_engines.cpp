@@ -27,6 +27,7 @@
 #include "vehicle_control.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const bionic_id bio_remote( "bio_remote" );
 static const itype_id itype_animal( "animal" );
@@ -79,7 +80,7 @@ static void finish_folded_item_drop( Character &who, item_location result )
     const item_source source = capture_item_source( who, result );
     const int range = std::max( 1, rl_dist( who.pos_abs(), result.pos_abs() ) );
     here.update_lum( result, false );
-    const bool consumed = result->on_drop( position, here, &who );
+    const bool consumed = ccb::domains::items::on_drop( *(result),  position, here, &who );
     if( !context || !lifetime || !result ) {
         return;
     }

@@ -62,6 +62,7 @@
 #include "type_id.h"
 
 #include "sling.h"
+#include "domains/items/item_firearm_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -251,7 +252,7 @@ void client_request_firearm( const tripoint_bub_ms &target, const std::string &a
     out.member( "bionic", view.bionic );
     view.pending_request = view.next_request++;
     out.member( "request", view.pending_request );
-    out.member( "mode", weapon->gun_get_mode_id() );
+    out.member( "mode", ccb::domains::items::gun_get_mode_id( *(weapon) ) );
     if( burst_rounds != 0 ) {
         out.member( "burst_rounds", burst_rounds );
     }

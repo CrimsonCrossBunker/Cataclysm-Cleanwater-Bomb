@@ -1,6 +1,8 @@
 #include "npc_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_lsd( "lsd" );
 static const itype_id itype_thorazine( "thorazine" );
@@ -369,18 +371,18 @@ static std::list<item> npc_pickup_from_stack( npc &who, T &items )
             // Keep remainders on the ground and recheck ownership at execution time.
             int quantity = who.has_item_whitelist() && who.item_whitelisted( it ) ?
                            ( it.count_by_charges() ? it.charges : 1 ) : who.autonomous_pickup_quantity( it );
-            if( quantity <= 0 || it.is_dangerous() || who.autonomous_target_reserved( it ) ||
+            if( quantity <= 0 || ccb::domains::items::is_dangerous( it ) || who.autonomous_target_reserved( it ) ||
                 !it.is_owned_by( who, true ) || craft_reservation::contains_reserved( it ) ||
                 craft_reservation::contains_live_craft( it ) ||
-                ( !it.made_of_from_type( phase_id::SOLID ) && !it.is_frozen_liquid() ) ) {
+                ( !it.made_of_from_type( phase_id::SOLID ) && !ccb::domains::items::is_frozen_liquid( it ) ) ) {
                 ++iter;
                 continue;
             }
             item part( it );
             if( part.count_by_charges() ) {
                 quantity = std::min( { quantity,
-                                       part.charges_per_volume( ccb::domains::character::free_space( who ) ),
-                                       part.charges_per_weight( who.weight_capacity() - who.weight_carried() ) } );
+                                       ccb::domains::items::charges_per_volume( part,  ccb::domains::character::free_space( who ) ),
+                                       ccb::domains::items::charges_per_weight( part,  who.weight_capacity() - who.weight_carried() ) } );
                 if( quantity <= 0 ) {
                     ++iter;
                     continue;
@@ -421,9 +423,9 @@ bool npc::can_take_that( const item &it )
     if( is_player_ally() && it.count_by_charges() ) {
         const int quantity = has_item_whitelist() && item_whitelisted( it ) ? it.charges :
                              autonomous_pickup_quantity( it );
-        const int fitting = std::min( { quantity, it.charges_per_volume( ccb::domains::character::free_space( *this ) ),
-                                        it.charges_per_weight( weight_capacity() - weight_carried() ) } );
-        if( fitting <= 0 || ( it.made_of_from_type( phase_id::LIQUID ) && !it.is_frozen_liquid() ) ) {
+        const int fitting = std::min( { quantity, ccb::domains::items::charges_per_volume( it,  ccb::domains::character::free_space( *this ) ),
+                                        ccb::domains::items::charges_per_weight( it,  weight_capacity() - weight_carried() ) } );
+        if( fitting <= 0 || ( it.made_of_from_type( phase_id::LIQUID ) && !ccb::domains::items::is_frozen_liquid( it ) ) ) {
             return false;
         }
         item part( it );

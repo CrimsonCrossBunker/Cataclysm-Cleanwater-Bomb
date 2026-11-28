@@ -144,6 +144,9 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_docile( "docile" );
@@ -177,7 +180,7 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
         _( "Set friendly robots to combat mode" )
     };
     if( isComputer ) {
-        if( !it->ammo_sufficient( p ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
             p->add_msg_if_player( _( "The %s's batteries are dead." ), it->tname() );
             return std::nullopt;
         }
@@ -200,7 +203,7 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             return std::nullopt;
         }
 
-        if( !it->activation_success() ) {
+        if( !ccb::domains::items::activation_success( *(it) ) ) {
             p->add_msg_if_player( m_bad,
                                   _( "The screen of the %s remains blank." ), it->tname() );
             return std::nullopt;
@@ -214,7 +217,7 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
         choice = ccb::legacy_frontends::menus::choose_item_menu(
                      "iuse::robotcontrol_computer", _( "Welcome to hackPRO!" ), options, true );
     } else {
-        if( !it->ammo_sufficient( p ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
             p->add_msg_if_player( _( "The %s lacks charge to function." ), it->tname() );
             return std::nullopt;
         }
@@ -327,11 +330,11 @@ std::optional<int> iuse::capture_monster_veh( Character *p, item *it, const trip
     return 0;
 }
 
-bool item::release_monster( const tripoint_bub_ms &target, const int radius )
+bool ccb::domains::items::release_monster( item &item_self,  const tripoint_bub_ms &target, const int radius )
 {
     shared_ptr_fast<monster> new_monster = make_shared_fast<monster>();
     try {
-        ::deserialize_from_string( *new_monster, get_var( "contained_json", "" ) );
+        ::deserialize_from_string( *new_monster, item_self.get_var( "contained_json", "" ) );
     } catch( const std::exception &e ) {
         debugmsg( _( "Error restoring monster: %s" ), e.what() );
         return false;
@@ -339,16 +342,16 @@ bool item::release_monster( const tripoint_bub_ms &target, const int radius )
     if( !g->place_critter_around( new_monster, target, radius ) ) {
         return false;
     }
-    erase_var( "contained_name" );
-    erase_var( "contained_json" );
-    erase_var( "name" );
-    erase_var( "weight" );
+    item_self.erase_var( "contained_name" );
+    item_self.erase_var( "contained_json" );
+    item_self.erase_var( "name" );
+    item_self.erase_var( "weight" );
     return true;
 }
 
 // didn't want to drag the monster:: definition into item.h, so just reacquire the monster
 // at target
-int item::contain_monster( const tripoint_bub_ms &target )
+int ccb::domains::items::contain_monster( item &item_self,  const tripoint_bub_ms &target )
 {
     const monster *const mon_ptr = get_creature_tracker().creature_at<monster>( target );
     if( !mon_ptr ) {
@@ -356,12 +359,12 @@ int item::contain_monster( const tripoint_bub_ms &target )
     }
     const monster &f = *mon_ptr;
 
-    set_var( "contained_json", ::serialize( f ) );
-    set_var( "contained_name", f.type->nname() );
-    set_var( "name", string_format( _( "%s holding %s" ), type->nname( 1 ),
+    item_self.set_var( "contained_json", ::serialize( f ) );
+    item_self.set_var( "contained_name", f.type->nname() );
+    item_self.set_var( "name", string_format( _( "%s holding %s" ), item_self.type->nname( 1 ),
                                     f.type->nname() ) );
     // Need to add the weight of the empty container because item::weight uses the "weight" variable directly.
-    set_var( "weight", static_cast<double>( to_milligram( type->weight + f.get_weight() ) ) );
+    item_self.set_var( "weight", static_cast<double>( to_milligram( item_self.type->weight + f.get_weight() ) ) );
     g->remove_zombie( f );
     return 0;
 }
@@ -378,13 +381,13 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
         // Remember contained_name for messages after release_monster erases it
         const std::string contained_name = it->get_var( "contained_name", "" );
 
-        if( it->release_monster( pos ) ) {
+        if( ccb::domains::items::release_monster( *(it),  pos ) ) {
             p->invalidate_weight_carried_cache();
             // It's been activated somewhere where there isn't a player or monster, good.
             return 0;
         }
         if( it->has_flag( flag_PLACE_RANDOMLY ) ) {
-            if( it->release_monster( p->pos_bub(), 1 ) ) {
+            if( ccb::domains::items::release_monster( *(it),  p->pos_bub(), 1 ) ) {
                 return 0;
             }
             p->add_msg_if_player( _( "There is no place to put the %s." ), contained_name );
@@ -395,7 +398,7 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             if( !pos_ ) {
                 return std::nullopt;
             }
-            if( it->release_monster( *pos_ ) ) {
+            if( ccb::domains::items::release_monster( *(it),  *pos_ ) ) {
                 p->add_msg_if_player( _( "You release the %s." ), contained_name );
                 p->invalidate_weight_carried_cache();
                 return 0;
@@ -404,11 +407,11 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             return std::nullopt;
         }
     } else {
-        if( !it->has_property( "creature_size_capacity" ) ) {
+        if( !ccb::domains::items::has_property( *(it),  "creature_size_capacity" ) ) {
             debugmsg( "%s has no creature_size_capacity.", it->tname() );
             return std::nullopt;
         }
-        const std::string capacity = it->get_property_string( "creature_size_capacity" );
+        const std::string capacity = ccb::domains::items::get_property_string( *(it),  "creature_size_capacity" );
         if( Creature::size_map.count( capacity ) == 0 ) {
             debugmsg( "%s has invalid creature_size_capacity %s.",
                       it->tname(), capacity.c_str() );
@@ -447,7 +450,7 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
                 p->add_msg_if_player( _( "You capture the %1$s in your %2$s." ),
                                       f.type->nname(), it->tname() );
                 p->invalidate_weight_carried_cache();
-                return it->contain_monster( target );
+                return ccb::domains::items::contain_monster( *(it),  target );
             } else {
                 p->add_msg_if_player( m_bad, _( "The %1$s avoids your attempts to put it in the %2$s." ),
                                       f.type->nname(), it->type->nname( 1 ) );

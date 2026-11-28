@@ -1,3 +1,4 @@
+#include "item_reload.h"
 #if CATA_ENABLE_LUA_PLATFORM
 
 #include "lua_platform_npc_services.h"
@@ -111,7 +112,7 @@ void collect_stolen_item_subtree_for_retirement(
 void collect_stolen_item_identities(
     item &entry, npc &owner, std::vector<item *> &items )
 {
-    if( entry.is_old_owner( owner ) ) {
+    if( ccb::domains::items::is_old_owner( entry,  owner ) ) {
         // The native talk function removes a matching item before it visits
         // its contents.  The complete subtree moves with it and all handles
         // into the old inventory tree must become stale.

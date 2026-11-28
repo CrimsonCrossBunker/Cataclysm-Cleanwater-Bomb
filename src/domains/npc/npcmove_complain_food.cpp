@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const bionic_id bio_radscrubber( "bio_radscrubber" );
 static const efftype_id effect_bite( "bite" );
@@ -388,10 +389,10 @@ bool npc::wear_warmest_item()
     item *best = nullptr;
     int best_warmth = 0;
     has_item_with( [this, &best, &best_warmth]( const item & candidate ) {
-        if( !is_worn( candidate ) && candidate.get_warmth() > best_warmth &&
+        if( !is_worn( candidate ) && ccb::domains::items::get_warmth( candidate ) > best_warmth &&
             can_wear( candidate ).success() ) {
             best = const_cast<item *>( &candidate );
-            best_warmth = candidate.get_warmth();
+            best_warmth = ccb::domains::items::get_warmth( candidate );
         }
         return false;
     } );
@@ -452,7 +453,7 @@ bool npc::adjust_worn()
 bool outfit::adjust_worn( npc &guy )
 {
     const auto covers_broken = [&guy]( const item & it, side s ) {
-        const body_part_set covered = it.get_covered_body_parts( s );
+        const body_part_set covered = ccb::domains::items::get_covered_body_parts( it,  s );
         for( const std::pair<const bodypart_str_id, bodypart> &elem : guy.get_body() ) {
             if( elem.second.get_hp_cur() <= 0 && covered.test( elem.first ) ) {
                 return true;
@@ -466,8 +467,8 @@ bool outfit::adjust_worn( npc &guy )
             continue;
         }
 
-        if( !covers_broken( elem, elem.get_side() ) ) {
-            const bool needs_change = covers_broken( elem, opposite_side( elem.get_side() ) );
+        if( !covers_broken( elem, ccb::domains::items::get_side( elem ) ) ) {
+            const bool needs_change = covers_broken( elem, opposite_side( ccb::domains::items::get_side( elem ) ) );
             //create an item_location for takeoff() to handle.
             item_location loc_for_takeoff = item_location( guy, &elem );
             // Try to change side (if it makes sense), or take off.

@@ -12,6 +12,7 @@
 #include "monster.h"
 #include "monster_oracle.h"
 #include "type_id.h"
+#include "domains/items/item_combat_ops.h"
 
 namespace behavior
 {
@@ -59,7 +60,7 @@ status_t monster_oracle_t::items_available( std::string_view ) const
         if( absorb_material.empty() && !no_absorb_material.empty() ) {
             bool found = false;
             for( item &it : here.i_at( subject->pos_bub() ) ) {
-                for( const material_type *mat_type : it.made_of_types() ) {
+                for( const material_type *mat_type : ccb::domains::items::made_of_types( it ) ) {
                     if( !( std::find( no_absorb_material.begin(), no_absorb_material.end(),
                                       mat_type->id ) != no_absorb_material.end() ) ) {
                         //we found something that wasn't on the blacklist
@@ -76,7 +77,7 @@ status_t monster_oracle_t::items_available( std::string_view ) const
         // Case 3: there is a whitelist but no blacklist, so only allow the whitelisted ones
         if( !absorb_material.empty() && no_absorb_material.empty() ) {
             for( item &it : here.i_at( subject->pos_bub() ) ) {
-                for( const material_type *mat_type : it.made_of_types() ) {
+                for( const material_type *mat_type : ccb::domains::items::made_of_types( it ) ) {
                     if( std::find( absorb_material.begin(), absorb_material.end(),
                                    mat_type->id ) != absorb_material.end() ) {
                         return status_t::running;
@@ -87,7 +88,7 @@ status_t monster_oracle_t::items_available( std::string_view ) const
         // case 4: no whitelist specified (it is approved for everything) but a blacklist specified
         if( !absorb_material.empty() && !no_absorb_material.empty() ) {
             for( item &it : here.i_at( subject->pos_bub() ) ) {
-                for( const material_type *mat_type : it.made_of_types() ) {
+                for( const material_type *mat_type : ccb::domains::items::made_of_types( it ) ) {
                     if( !( std::find( no_absorb_material.begin(), no_absorb_material.end(),
                                       mat_type->id ) != no_absorb_material.end() ) ) {
                         //we found something that wasn't on the blacklist, so now check the whitelist

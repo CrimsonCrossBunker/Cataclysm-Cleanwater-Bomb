@@ -82,6 +82,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 class translation;
 
@@ -1704,8 +1706,8 @@ void spell_effect::revive( const spell &sp, Creature &caster, const tripoint_bub
     const species_id spec( sp.effect_data() );
     for( const tripoint_bub_ms &aoe : area ) {
         for( item &corpse : here.i_at( aoe ) ) {
-            const mtype *mt = corpse.get_mtype();
-            if( !( corpse.is_corpse() && corpse.can_revive() && corpse.active &&
+            const mtype *mt = ccb::domains::items::get_mtype( corpse );
+            if( !( corpse.is_corpse() && ccb::domains::items::can_revive( corpse ) && corpse.active &&
                    mt->has_flag( mon_flag_REVIVES ) && !mt->has_flag( mon_flag_DORMANT ) && mt->in_species( spec ) &&
                    !mt->has_flag( mon_flag_NO_NECRO ) ) ) {
                 continue;
@@ -1727,8 +1729,8 @@ void spell_effect::revive_dormant( const spell &sp, Creature &caster,
     const species_id spec( sp.effect_data() );
     for( const tripoint_bub_ms &aoe : area ) {
         for( item &corpse : here.i_at( aoe ) ) {
-            const mtype *mt = corpse.get_mtype();
-            if( !( corpse.is_corpse() && corpse.can_revive() && corpse.active &&
+            const mtype *mt = ccb::domains::items::get_mtype( corpse );
+            if( !( corpse.is_corpse() && ccb::domains::items::can_revive( corpse ) && corpse.active &&
                    mt->has_flag( mon_flag_REVIVES ) && mt->has_flag( mon_flag_DORMANT ) && mt->in_species( spec ) ) ) {
                 continue;
             }

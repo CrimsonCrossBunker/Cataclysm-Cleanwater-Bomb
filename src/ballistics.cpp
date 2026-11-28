@@ -48,6 +48,8 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "legacy_frontends/tileset_bridge.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
@@ -98,7 +100,10 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
         add_msg_if_player_sees( pt, _( "The %s shatters!" ), drop_item.tname() );
 
         // copies the drop item to spill the contents
-        item( drop_item ).spill_contents( here, pt );
+        {
+            item tmp_drop( drop_item );
+            ccb::domains::items::spill_contents( tmp_drop, here, pt );
+        }
 
         // TODO: Non-glass breaking
         // TODO: Wine glass breaking vs. entire sheet of glass breaking
@@ -127,7 +132,10 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
                                 drop_item.tname() );
 
         // copies the drop item to spill the contents
-        item( drop_item ).spill_contents( here, pt );
+        {
+            item tmp_drop( drop_item );
+            ccb::domains::items::spill_contents( tmp_drop, here, pt );
+        }
 
         // TODO: Sound
         return;
@@ -137,7 +145,8 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
     const bool recovered = recovery_chance == 100 ||
                            ( recovery_chance > 0 && x_in_y( recovery_chance, 100 ) );
     if( !recovered ) {
-        item( drop_item ).spill_contents( here, pt );
+        item tmp_drop( drop_item );
+        ccb::domains::items::spill_contents( tmp_drop, here, pt );
     }
 
     // Copy the item
@@ -185,7 +194,7 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
         }
         if( recovered && effects.count( ammo_effect_ACT_ON_RANGED_HIT ) ) {
             // Don't drop if it exploded
-            do_drop = !dropped_item.activate_thrown( attack.end_point );
+            do_drop = !ccb::domains::items::activate_thrown( dropped_item,  attack.end_point );
         }
 
         map &here = get_map();

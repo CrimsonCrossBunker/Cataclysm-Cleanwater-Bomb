@@ -25,6 +25,8 @@
 #include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace furniture_reload
 {
@@ -115,7 +117,7 @@ int remaining_capacity( map &here, const tripoint_bub_ms &tile, const item &ammo
     if( !accepts( furniture, ammo ) ) {
         return 0;
     }
-    int remaining = reload_tool( here, tile ).ammo_capacity( ammo.ammo_type() );
+    int remaining = ccb::domains::items::ammo_capacity( reload_tool( here, tile ),  ammo.ammo_type() );
     for( const item &loaded : here.i_at( tile ) ) {
         if( loaded.charges <= 0 || !accepts( furniture, loaded ) ) {
             continue;
@@ -212,7 +214,7 @@ bool execute( Character &who, map &here, const command &choice,
     const int cost = ccb::domains::character::item_handling_cost( who,  portion );
     map_stack contents = here.i_at( tile );
     const bool merged = std::any_of( contents.begin(), contents.end(), [&]( item & loaded ) {
-        return loaded.merge_charges( portion );
+        return ccb::domains::items::merge_charges( loaded,  portion );
     } );
     if( !merged && here.add_item_unprocessed( tile, std::move( portion ), true ).is_null() ) {
         return false;

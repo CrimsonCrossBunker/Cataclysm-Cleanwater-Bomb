@@ -99,6 +99,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const damage_type_id damage_bash( "bash" );
@@ -145,7 +146,7 @@ static void melee_train( Character &you, int lo, int hi, int training_level, con
         if( !dt.melee_only ) {
             continue;
         }
-        int dmg = weap.damage_melee( dt.id );
+        int dmg = ccb::domains::items::damage_melee( weap,  dt.id );
         if( weap.is_null() && dt.id == damage_bash ) {
             dmg++;
         }
@@ -340,7 +341,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
     item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
 
     int move_cost = char_self.attack_speed( cur_weap );
-    if( cur_weap.attack_time( char_self ) > move_cost * 20 ) {
+    if( ccb::domains::items::attack_time( cur_weap,  char_self ) > move_cost * 20 ) {
         add_msg( m_bad, _( "This weapon is too unwieldy to attack with!" ) );
         return false;
     }
@@ -500,7 +501,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
         // lacks the room to build up momentum on a slash.
         // In the case of a pike, the mass of the pole behind the wielder
         // should they choose to employ it up close will unbalance them.
-        if( cur_weap.reach_range( char_self ).first > 1 && !char_self.body_state().reach_attacking &&
+        if( ccb::domains::items::reach_range( cur_weap,  char_self ).first > 1 && !char_self.body_state().reach_attacking &&
             cur_weap.has_flag( flag_POLEARM ) ) {
             d.mult_damage( 0.7 );
         }

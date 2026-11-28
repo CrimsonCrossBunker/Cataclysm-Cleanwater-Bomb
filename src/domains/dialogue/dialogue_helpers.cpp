@@ -1,4 +1,6 @@
 #include "dialogue_internal.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 
@@ -132,7 +134,7 @@ bool item_search_data::check( const Character *guy, const item_location &loc,
         }
         match = false;
         for( item_category_id category : category_evaluated ) {
-            if( category == loc->get_category_shallow().id ) {
+            if( category == ccb::domains::items::get_category_shallow( *(loc) ).id ) {
                 match = true;
             }
         }
@@ -192,12 +194,12 @@ bool item_search_data::check( const Character *guy, const item_location &loc,
         }
     }
 
-    if( uses_energy.has_value() && loc->uses_energy() != uses_energy.value() ) {
+    if( uses_energy.has_value() && ccb::domains::items::uses_energy( *(loc) ) != uses_energy.value() ) {
         return false;
     }
 
-    if( is_chargeable.has_value() && ( ( is_chargeable.value() && !loc->is_chargeable() ) ||
-                                       ( !is_chargeable.value() && ( loc->is_chargeable() || !loc->uses_energy() ) ) ) ) {
+    if( is_chargeable.has_value() && ( ( is_chargeable.value() && !ccb::domains::items::is_chargeable( *(loc) ) ) ||
+                                       ( !is_chargeable.value() && ( ccb::domains::items::is_chargeable( *(loc) ) || !ccb::domains::items::uses_energy( *(loc) ) ) ) ) ) {
         return false;
     }
 
@@ -462,10 +464,10 @@ std::unique_ptr < talker > get_talker( dialogue const &d, std::optional < str_or
 void translate_linked_items( visitable &items, const tripoint_rel_ms &offset )
 {
     items.visit_items( [&]( item * it, item * ) {
-        if( it->has_link_data() && !it->has_no_links() &&
-            it->link().t_abs_pos != tripoint_abs_ms::invalid ) {
-            it->link().t_abs_pos += offset;
-            it->link().s_bub_pos = tripoint_bub_ms::invalid;
+        if( ccb::domains::items::has_link_data( *(it) ) && !ccb::domains::items::has_no_links( *(it) ) &&
+            ccb::domains::items::link( *(it) ).t_abs_pos != tripoint_abs_ms::invalid ) {
+            ccb::domains::items::link( *(it) ).t_abs_pos += offset;
+            ccb::domains::items::link( *(it) ).s_bub_pos = tripoint_bub_ms::invalid;
             it->set_var( EOC_CABLE_RELOCATION_TURN_VAR, -1 );
         }
         return VisitResponse::NEXT;

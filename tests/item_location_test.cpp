@@ -38,6 +38,7 @@
 #include "type_id.h"
 #include "visitable.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_backpack( "backpack" );
 static const itype_id itype_jeans( "jeans" );
@@ -116,7 +117,7 @@ TEST_CASE( "item_in_container", "[item][item_location]" )
     REQUIRE( backpack_loc.where() == item_location::type::character );
     REQUIRE( jeans_loc.where() == item_location::type::container );
     const int obtain_cost_calculation = ccb::domains::character::item_handling_cost( dummy,  *jeans_loc, true,
-                                        backpack_loc->obtain_cost( *jeans_loc ) );
+                                        ccb::domains::items::obtain_cost( *(backpack_loc),  *jeans_loc ) );
     CHECK( obtain_cost_calculation == jeans_loc.obtain_cost( dummy ) );
 
     CHECK( jeans_loc.parent_item() == backpack_loc );
@@ -208,7 +209,7 @@ TEST_CASE( "nested_item_uid_survives_parent_serialization", "[item][item_uid][sa
 {
     item original( itype_backpack );
     original.put_in( item( itype_tshirt ), pocket_type::CONTAINER );
-    const item *original_child = original.all_items_container_top().front();
+    const item *original_child = ccb::domains::items::all_items_container_top( original ).front();
     REQUIRE( original_child != nullptr );
     const int64_t original_child_uid = original_child->uid().get_value();
 
@@ -221,7 +222,7 @@ TEST_CASE( "nested_item_uid_survives_parent_serialization", "[item][item_uid][sa
     JsonObject jo = jv;
     loaded.deserialize( jo );
 
-    const std::list<item *> loaded_children = loaded.all_items_container_top();
+    const std::list<item *> loaded_children = ccb::domains::items::all_items_container_top( loaded );
     REQUIRE( loaded_children.size() == 1 );
     CHECK( loaded_children.front()->uid().get_value() == original_child_uid );
 }
@@ -280,7 +281,7 @@ TEST_CASE( "item_location_in_container_survives_restack", "[item][item_location]
 
     // Find the tshirt inside the backpack
     item *tshirt_ptr = nullptr;
-    for( item *it : placed_backpack.all_items_container_top() ) {
+    for( item *it : ccb::domains::items::all_items_container_top( placed_backpack ) ) {
         if( it->typeId() == itype_tshirt ) {
             tshirt_ptr = it;
             break;
@@ -297,7 +298,7 @@ TEST_CASE( "item_location_in_container_survives_restack", "[item][item_location]
     std::string json_str = serialize_item_location( tshirt_loc );
 
     // Trigger restack (merges the two jeans, changing indices)
-    for( item_pocket *pkt : placed_backpack.get_standard_pockets() ) {
+    for( item_pocket *pkt : ccb::domains::items::get_standard_pockets( placed_backpack ) ) {
         pkt->restack();
     }
 
@@ -327,7 +328,7 @@ TEST_CASE( "item_location_in_container_survives_removal", "[item][item_location]
     // Find items
     item *tshirt_ptr = nullptr;
     item *jeans_ptr = nullptr;
-    for( item *it : placed_backpack.all_items_container_top() ) {
+    for( item *it : ccb::domains::items::all_items_container_top( placed_backpack ) ) {
         if( it->typeId() == itype_tshirt ) {
             tshirt_ptr = it;
         } else if( it->typeId() == itype_jeans ) {
@@ -370,7 +371,7 @@ TEST_CASE( "item_location_in_container_uid_miss_becomes_nowhere",
     item &placed_backpack = m.i_at( pos ).only_item();
 
     item *tshirt_ptr = nullptr;
-    for( item *it : placed_backpack.all_items_container_top() ) {
+    for( item *it : ccb::domains::items::all_items_container_top( placed_backpack ) ) {
         if( it->typeId() == itype_tshirt ) {
             tshirt_ptr = it;
             break;
@@ -695,7 +696,7 @@ TEST_CASE( "item_location_in_container_deserialize_without_uid_falls_back_to_ind
     // Find the actual index of the tshirt in the container
     int tshirt_idx = -1;
     int idx = 0;
-    for( const item *it : placed_backpack.all_items_container_top() ) {
+    for( const item *it : ccb::domains::items::all_items_container_top( placed_backpack ) ) {
         if( it->typeId() == itype_tshirt ) {
             tshirt_idx = idx;
             break;

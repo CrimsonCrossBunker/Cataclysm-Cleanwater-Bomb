@@ -120,6 +120,11 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag
@@ -180,7 +185,7 @@ bool repair_item_actor::can_use_tool( const Character &p, const item &tool, bool
         }
         return false;
     }
-    if( !tool.ammo_sufficient( &p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( tool,  &p ) ) {
         if( print_msg ) {
             p.add_msg_if_player( m_info, _( "Your tool does not have enough charges to do that." ) );
         }
@@ -213,7 +218,7 @@ std::set<itype_id> repair_item_actor::get_valid_repair_materials( const item &fi
 {
     std::set<itype_id> valid_entries;
     for( const auto &mat : materials ) {
-        if( fix.can_repair_with( mat ) ) {
+        if( ccb::domains::items::can_repair_with( fix,  mat ) ) {
             const std::set<itype_id> &components = mat.obj().repaired_with();
             // Certain (different!) materials are repaired with the same components (steel, iron, hard steel use scrap metal).
             // The set deduplicates the components so a repeated id is added only once.
@@ -256,13 +261,13 @@ bool repair_item_actor::handle_components( Character &pl, const item &fix,
     // Round up if checking, but roll if actually consuming
     // TODO: should 250_ml be part of the cost_scaling?
     const int items_needed = std::max<int>( 1, just_check ?
-                                            std::ceil( fix.base_volume() * cost_scaling / 250_ml ) :
-                                            roll_remainder( fix.base_volume() * cost_scaling / 250_ml ) );
+                                            std::ceil( ccb::domains::items::base_volume( fix ) * cost_scaling / 250_ml ) :
+                                            roll_remainder( ccb::domains::items::base_volume( fix ) * cost_scaling / 250_ml ) );
 
     std::function<bool( const item & )> filter;
     if( fix.is_filthy() ) {
         filter = []( const item & component ) {
-            return component.allow_crafting_component();
+            return ccb::domains::items::allow_crafting_component( component );
         };
     } else {
         filter = is_crafting_component;
@@ -389,7 +394,7 @@ bool repair_item_actor::can_repair_target( Character &pl, const item &fix, bool 
         }
         return false;
     }
-    if( fix.is_firearm() ) {
+    if( ccb::domains::items::is_firearm( fix ) ) {
         if( print_msg ) {
             pl.add_msg_if_player( m_info, _( "That requires gunsmithing tools." ) );
         }
@@ -420,7 +425,7 @@ bool repair_item_actor::can_repair_target( Character &pl, const item &fix, bool 
         return true;
     }
 
-    const bool resizing_matters = fix.get_sizing( pl ) != item::sizing::ignore;
+    const bool resizing_matters = ccb::domains::items::get_sizing( fix,  pl ) != item::sizing::ignore;
     const bool small = pl.get_size() == creature_size::tiny;
     const bool can_resize = small != fix.has_flag( flag_UNDERSIZE );
     if( can_be_refitted && resizing_matters && can_resize ) {
@@ -513,7 +518,7 @@ repair_item_actor::repair_type repair_item_actor::default_action( const Characte
 
     const bool is_undersized = fix.has_flag( flag_UNDERSIZE );
     const bool is_oversized = fix.has_flag( flag_OVERSIZE );
-    const bool resizing_matters = fix.get_sizing( who ) != item::sizing::ignore;
+    const bool resizing_matters = ccb::domains::items::get_sizing( fix,  who ) != item::sizing::ignore;
 
     const bool too_big_while_smol = smol && !is_undersized && !is_oversized;
     if( too_big_while_smol && can_be_refitted && resizing_matters ) {
@@ -536,9 +541,9 @@ static bool damage_item( Character &pl, item_location &fix )
 {
     map &here = get_map();
 
-    const std::string startdurability = fix->durability_indicator( true );
-    const bool destroyed = fix->inc_damage();
-    const std::string resultdurability = fix->durability_indicator( true );
+    const std::string startdurability = ccb::domains::items::durability_indicator( *(fix),  true );
+    const bool destroyed = ccb::domains::items::inc_damage( *(fix) );
+    const std::string resultdurability = ccb::domains::items::durability_indicator( *(fix),  true );
     pl.add_msg_if_player( m_bad, _( "You damage your %s!  ( %s-> %s)" ), fix->tname( 1, false ),
                           startdurability, resultdurability );
     if( destroyed ) {
@@ -644,12 +649,12 @@ repair_item_actor::attempt_hint repair_item_actor::repair( Character &pl, item &
 
     if( action == RT_REPAIR ) {
         if( roll == SUCCESS ) {
-            const std::string startdurability = fix->durability_indicator( true );
+            const std::string startdurability = ccb::domains::items::durability_indicator( *(fix),  true );
 
-            fix->mod_damage( -itype::damage_scale );
+            ccb::domains::items::mod_damage( *(fix),  -itype::damage_scale );
 
-            const std::string resultdurability = fix->durability_indicator( true );
-            if( fix->repairable_levels() ) {
+            const std::string resultdurability = ccb::domains::items::durability_indicator( *(fix),  true );
+            if( ccb::domains::items::repairable_levels( *(fix) ) ) {
                 pl.add_msg_if_player( m_good, _( "You repair your %s!  ( %s-> %s)" ),
                                       fix->tname( 1, false ), startdurability, resultdurability );
             } else {

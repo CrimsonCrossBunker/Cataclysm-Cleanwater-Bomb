@@ -86,6 +86,9 @@
 #include "vpart_range.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const itype_id itype_apparatus( "apparatus" );
@@ -189,7 +192,7 @@ item ccb::domains::character::reduce_charges( Character &char_self,  item *it, i
     if( it->charges <= quantity ) {
         return char_self.i_rem( it );
     }
-    it->mod_charges( -quantity );
+    ccb::domains::items::mod_charges( *(it),  -quantity );
     item result( *it );
     result.charges = quantity;
     return result;
@@ -524,7 +527,7 @@ item ccb::domains::character::find_firestarter_with_charges( const Character &ch
                     return true;
                 }
             }
-        } else if( it.ammo_sufficient( (&char_self), quantity ) ) {
+        } else if( ccb::domains::items::ammo_sufficient( it,  (&char_self), quantity ) ) {
             ret = it;
             return true;
         }
@@ -621,7 +624,7 @@ item &ccb::domains::character::best_item_with_quality( Character &char_self,  co
 {
     int max_lvl_found = INT_MIN;
     std::vector<item *> items = char_self.items_with( [qid, &max_lvl_found]( const item & it ) {
-        int qlvl = it.get_quality_nonrecursive( qid );
+        int qlvl = ccb::domains::items::get_quality_nonrecursive( it,  qid );
         if( qlvl > max_lvl_found ) {
             max_lvl_found = qlvl;
             return true;
@@ -638,7 +641,7 @@ const item &ccb::domains::character::best_item_with_quality( const Character &ch
 {
     int max_lvl_found = INT_MIN;
     std::vector<const item *> items = char_self.items_with( [qid, &max_lvl_found]( const item & it ) {
-        int qlvl = it.get_quality_nonrecursive( qid );
+        int qlvl = ccb::domains::items::get_quality_nonrecursive( it,  qid );
         if( qlvl > max_lvl_found ) {
             max_lvl_found = qlvl;
             return true;

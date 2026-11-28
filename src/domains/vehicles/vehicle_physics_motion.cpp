@@ -111,6 +111,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/items/item_crafting_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -666,13 +667,13 @@ float vehicle::steering_effectiveness( map &here ) const
         // Damage linearly degrades capacity.
         float part_steer_capacity = 1.0f - vp.damage_percent();
         // TODO: Wheel faults modify steering in a json way, and not this hardcoded check
-        if( vp.get_base().has_fault( fault_punctured_tires ) ) {
+        if( ccb::domains::items::has_fault( vp.get_base(),  fault_punctured_tires ) ) {
             part_steer_capacity *= 0.5f;
         }
-        if( vp.get_base().has_fault( fault_flat_tire_riding_on_rims ) ) {
+        if( ccb::domains::items::has_fault( vp.get_base(),  fault_flat_tire_riding_on_rims ) ) {
             part_steer_capacity *= 0.1f;
         }
-        if( vp.get_base().has_fault( fault_tire_treads ) ) {
+        if( ccb::domains::items::has_fault( vp.get_base(),  fault_tire_treads ) ) {
             part_steer_capacity *= 0.9f;
         }
         if( !vp.is_available() ) {

@@ -29,6 +29,7 @@
 #include "subbodypart.h"
 #include "talker.h"
 #include "units.h"
+#include "domains/items/item_armor_ops.h"
 
 static const damage_type_id damage_all( "all" );
 static const damage_type_id damage_non_physical( "non_physical" );
@@ -761,9 +762,9 @@ int accumulate_to_bash_damage( int so_far, const std::pair<damage_type_id, int> 
 resistances::resistances( const item &armor, bool to_self, int roll, const bodypart_id &bp )
 {
     // Armors protect, but all items can resist
-    if( to_self || armor.is_armor() || armor.is_pet_armor() ) {
+    if( to_self || armor.is_armor() || ccb::domains::items::is_pet_armor( armor ) ) {
         for( const damage_type &dam : damage_type::get_all() ) {
-            set_resist( dam.id, armor.resist( dam.id, to_self, bp, roll ) );
+            set_resist( dam.id, ccb::domains::items::resist( armor,  dam.id, to_self, bp, roll ) );
         }
     }
 }
@@ -773,7 +774,7 @@ resistances::resistances( const item &armor, bool to_self, int roll, const sub_b
     // Armors protect, but all items can resist
     if( to_self || armor.is_armor() ) {
         for( const damage_type &dam : damage_type::get_all() ) {
-            set_resist( dam.id, armor.resist( dam.id, to_self, bp, roll ) );
+            set_resist( dam.id, ccb::domains::items::resist( armor,  dam.id, to_self, bp, roll ) );
         }
     }
 }

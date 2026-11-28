@@ -59,6 +59,10 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 // Legacy: positional index lookup, used only for serializing idx (kept for old-save compat
 // from before #85905) and vehicle base items. Once legacy save support is dropped, this can
@@ -118,14 +122,28 @@ class item_location::impl
         class nowhere;
 
         impl() = default;
-        explicit impl( item *i ) : what( i->get_safe_reference() ) {}
-        // Legacy: idx-only constructor for old-save compat (#85905)
-        explicit impl( int idx ) : idx( idx ), needs_unpacking( true ) {}
-        impl( int idx, int64_t uid ) : idx( idx ), uid_hint( uid ), needs_unpacking( true ) {}
+        impl( ccb::sim::items::ItemRef ref, item *i ) :
+            what( i ? i->get_safe_reference() : safe_reference<item>() ),
+            ref_( std::move( ref ) ) {
+            if( i && i->uid().is_valid() ) {
+                ref_.item_uid = i->uid().get_value();
+            }
+        }
+        impl( int idx, ccb::sim::items::ItemRef ref ) :
+            idx( idx ), ref_( std::move( ref ) ), needs_unpacking( true ) {}
 
         virtual ~impl() = default;
 
         virtual type where() const = 0;
+        virtual ccb::sim::items::ItemRef to_ref() const {
+            ccb::sim::items::ItemRef result = ref_;
+            if( const item *t = what.get() ) {
+                if( t->uid().is_valid() ) {
+                    result.item_uid = t->uid().get_value();
+                }
+            }
+            return result;
+        }
         virtual type where_recursive() const {
             return where();
         }
@@ -172,15 +190,18 @@ class item_location::impl
         void ensure_unpacked() const {
             if( needs_unpacking ) {
                 item *i = nullptr;
-                if( uid_hint > 0 ) {
-                    i = unpack_by_uid( uid_hint );
+                if( ref_.item_uid > 0 ) {
+                    i = unpack_by_uid( ref_.item_uid );
                 }
-                if( !i && uid_hint == 0 ) {
+                if( !i && ref_.item_uid == 0 ) {
                     // Legacy save or vehicle base item: use index
                     i = unpack( idx );
                 }
                 if( i ) {
                     what = i->get_safe_reference();
+                    if( i->uid().is_valid() ) {
+                        ref_.item_uid = i->uid().get_value();
+                    }
                 } else {
                     debugmsg( "item_location lost its target item during a save/load cycle" );
                 }
@@ -189,7 +210,7 @@ class item_location::impl
         }
         mutable safe_reference<item> what;
         mutable int idx = -1; // legacy, see #85905
-        mutable int64_t uid_hint = 0;
+        mutable ccb::sim::items::ItemRef ref_;
         mutable bool needs_unpacking = false;
 
     public:
@@ -275,10 +296,18 @@ class item_location::impl::item_on_map : public item_location::impl
     private:
         map_cursor cur;
 
+        static ccb::sim::items::ItemRef make_map_ref( const map_cursor &c, const int64_t uid ) {
+            const tripoint_abs_ms p = c.pos_abs();
+            return ccb::sim::items::ItemRef::on_map( { p.x(), p.y(), p.z() }, uid );
+        }
+
     public:
-        item_on_map( const map_cursor &cur, item *which ) : impl( which ), cur( cur ) {}
-        item_on_map( const map_cursor &cur, int idx ) : impl( idx ), cur( cur ) {}
-        item_on_map( const map_cursor &cur, int idx, int64_t uid ) : impl( idx, uid ), cur( cur ) {}
+        item_on_map( const map_cursor &cur, item *which ) :
+            impl( make_map_ref( cur, 0 ), which ), cur( cur ) {}
+        item_on_map( const map_cursor &cur, int idx ) :
+            impl( idx, make_map_ref( cur, 0 ) ), cur( cur ) {}
+        item_on_map( const map_cursor &cur, int idx, int64_t uid ) :
+            impl( idx, make_map_ref( cur, uid ) ), cur( cur ) {}
 
         void serialize( JsonOut &js ) const override {
             if( !target() ) {
@@ -423,14 +452,18 @@ class item_location::impl::item_on_person : public item_location::impl
         }
 
     public:
-        item_on_person( Character &who, item *which ) : impl( which ) {
+        item_on_person( Character &who, item *which ) :
+            impl( ccb::sim::items::ItemRef::on_character( who.getID().get_value(), 0 ), which ) {
             who_id = who.getID();
             this->who = &who;
         }
 
-        item_on_person( character_id who_id, int idx ) : impl( idx ), who_id( who_id ), who( nullptr ) {}
+        item_on_person( character_id who_id, int idx ) :
+            impl( idx, ccb::sim::items::ItemRef::on_character( who_id.get_value(), 0 ) ),
+            who_id( who_id ), who( nullptr ) {}
         item_on_person( character_id who_id, int idx, int64_t uid ) :
-            impl( idx, uid ), who_id( who_id ), who( nullptr ) {}
+            impl( idx, ccb::sim::items::ItemRef::on_character( who_id.get_value(), uid ) ),
+            who_id( who_id ), who( nullptr ) {}
 
         void serialize( JsonOut &js ) const override {
             if( !ensure_who_unpacked() ) {
@@ -607,11 +640,24 @@ class item_location::impl::item_on_vehicle : public item_location::impl
     private:
         vehicle_cursor cur;
 
+        static ccb::sim::items::ItemRef make_vehicle_ref( const vehicle_cursor &c,
+                const int64_t uid, const bool is_base ) {
+            return ccb::sim::items::ItemRef::on_vehicle(
+                       c.veh.uid().get_value(),
+                       c.veh.part( c.part ).get_base().uid().get_value(),
+                       c.part,
+                       uid,
+                       is_base );
+        }
+
     public:
-        item_on_vehicle( const vehicle_cursor &cur, item *which ) : impl( which ), cur( cur ) {}
-        item_on_vehicle( const vehicle_cursor &cur, int idx ) : impl( idx ), cur( cur ) {}
+        item_on_vehicle( const vehicle_cursor &cur, item *which ) :
+            impl( make_vehicle_ref( cur, 0, which == &cur.veh.part( cur.part ).base ), which ),
+            cur( cur ) {}
+        item_on_vehicle( const vehicle_cursor &cur, int idx ) :
+            impl( idx, make_vehicle_ref( cur, 0, idx < 0 ) ), cur( cur ) {}
         item_on_vehicle( const vehicle_cursor &cur, int idx, int64_t uid ) :
-            impl( idx, uid ), cur( cur ) {}
+            impl( idx, make_vehicle_ref( cur, uid, idx < 0 ) ), cur( cur ) {}
 
         void serialize( JsonOut &js ) const override {
             const std::vector<wrapped_vehicle> &vehicles = get_map().get_vehicles();
@@ -717,7 +763,7 @@ class item_location::impl::item_on_vehicle : public item_location::impl
                 return item_location();
             }
             vehicle_part &vp = cur.veh.part( cur.part );
-            obj.preserve_location( cur.veh.pos_abs() );
+            ccb::domains::items::preserve_location( obj,  cur.veh.pos_abs() );
             auto split = vp.items.insert( obj );
             cur.veh.invalidate_mass();
             return item_location( cur, &( *split ) );
@@ -783,7 +829,7 @@ class item_location::impl::item_in_container : public item_location::impl
                 return -1;
             }
             int idx = 0;
-            for( const item *it : container->all_items_container_top() ) {
+            for( const item *it : ccb::domains::items::all_items_container_top( *(container) ) ) {
                 if( target() == it ) {
                     return idx;
                 }
@@ -798,20 +844,32 @@ class item_location::impl::item_in_container : public item_location::impl
 
         item_pocket *parent_pocket() const override {
             if( container_pkt == nullptr ) {
-                std::vector<item_pocket *> const pkts = parent_item()->get_standard_pockets();
+                std::vector<item_pocket *> const pkts = ccb::domains::items::get_standard_pockets( *(parent_item()) );
                 if( pkts.size() == 1 ) {
                     container_pkt = pkts.front();
                 } else {
-                    container_pkt = parent_item()->contained_where( *target() );
+                    container_pkt = ccb::domains::items::contained_where( *(parent_item()),  *target() );
                 }
             }
             return container_pkt;
         }
 
         item_in_container( const item_location &container, item *which ) :
-            impl( which ), container( container ) {}
+            impl( ccb::sim::items::ItemRef::in_container( container.to_ref().item_uid, 0 ), which ),
+            container( container ) {}
         item_in_container( const item_location &container, int idx, int64_t uid ) :
-            impl( idx, uid ), container( container ) {}
+            impl( idx, ccb::sim::items::ItemRef::in_container( container.to_ref().item_uid, uid ) ),
+            container( container ) {}
+
+        ccb::sim::items::ItemRef to_ref() const override {
+            ccb::sim::items::ItemRef result = item_location::impl::to_ref();
+            if( auto *co = std::get_if<ccb::sim::items::ContainerOwner>( &result.owner ) ) {
+                if( co->parent_item_uid <= 0 ) {
+                    co->parent_item_uid = container.to_ref().item_uid;
+                }
+            }
+            return result;
+        }
 
         void serialize( JsonOut &js ) const override {
             if( !target() ) {
@@ -837,7 +895,7 @@ class item_location::impl::item_in_container : public item_location::impl
             if( !container ) {
                 return nullptr;
             }
-            std::list<const item *> all_items = container->all_items_container_top();
+            std::list<const item *> all_items = ccb::domains::items::all_items_container_top( *(container) );
             if( idx < 0 || static_cast<size_t>( idx ) >= all_items.size() ) {
                 return nullptr;
             }
@@ -853,7 +911,7 @@ class item_location::impl::item_in_container : public item_location::impl
             if( !container || uid <= 0 ) {
                 return nullptr;
             }
-            for( const item *it : container->all_items_container_top() ) {
+            for( const item *it : ccb::domains::items::all_items_container_top( *(container) ) ) {
                 if( it->uid().get_value() == uid ) {
                     return const_cast<item *>( it );
                 }
@@ -908,7 +966,7 @@ class item_location::impl::item_in_container : public item_location::impl
                 // it's liable to end up back in the same pocket, where shenanigans ensue
                 return item_location( container, target() );
             }
-            if( target()->made_of( phase_id::LIQUID ) && container->num_item_stacks() == 1 ) {
+            if( target()->made_of( phase_id::LIQUID ) && ccb::domains::items::num_item_stacks( *(container) ) == 1 ) {
                 item_location inv =
                     ch.i_add( *container, should_stack, nullptr, &*container, false );
                 if( inv == item_location::nowhere ) {
@@ -1158,7 +1216,7 @@ bool item_location::has_parent() const
 
 bool item_location::is_efile() const
 {
-    return parent_item() && parent_item()->is_estorage();
+    return parent_item() && ccb::domains::items::is_estorage( *(parent_item()) );
 }
 
 bool item_location::is_invisible_installed_gunmod() const
@@ -1213,7 +1271,7 @@ ret_val<void> item_location::parents_can_contain_recursive( item *it ) const
     item_location current_location = *this;
     //item_location class cannot return current pocket so use first pocket for innermost container
     //Only used for weight and volume multipliers
-    const item_pocket *current_pocket = get_item()->get_standard_pockets().front();
+    const item_pocket *current_pocket = ccb::domains::items::get_standard_pockets( *(get_item()) ).front();
     const pocket_data *current_pocket_data = current_pocket->get_pocket_data();
 
     int recursion_depth = DFS_nesting( it );
@@ -1266,7 +1324,7 @@ ret_val<int> item_location::max_charges_by_parent_recursive( const item &it ) co
     item_location current_location = *this;
     //item_location class cannot return current pocket so use first pocket for innermost container
     //Only used for weight and volume multipliers
-    const item_pocket *current_pocket = get_item()->get_standard_pockets().front();
+    const item_pocket *current_pocket = ccb::domains::items::get_standard_pockets( *(get_item()) ).front();
     const pocket_data *current_pocket_data = current_pocket->get_pocket_data();
 
     //Repeat until top-most container reached
@@ -1300,11 +1358,11 @@ ret_val<int> item_location::max_charges_by_parent_recursive( const item &it ) co
         current_location = current_location.parent_item();
     }
 
-    int charges_weight = it.charges_per_weight( max_weight, true );
+    int charges_weight = ccb::domains::items::charges_per_weight( it,  max_weight, true );
     if( charges_weight == 0 ) {
         return ret_val<int>::make_failure( 0, _( "item is too heavy for a parent pocket" ) );
     }
-    int charges_volume = it.charges_per_volume( max_volume, true );
+    int charges_volume = ccb::domains::items::charges_per_volume( it,  max_volume, true );
     if( charges_volume == 0 ) {
         return ret_val<int>::make_failure( 0, _( "item is too big for a parent pocket" ) );
     }
@@ -1324,12 +1382,17 @@ bool item_location::eventually_contains( item_location loc ) const
 
 void item_location::overflow( map &here )
 {
-    get_item()->overflow( here, pos_bub( here ), *this );
+    ccb::domains::items::overflow( *(get_item()),  here, pos_bub( here ), *this );
 }
 
 item_location::type item_location::where() const
 {
     return ptr->where();
+}
+
+ccb::sim::items::ItemRef item_location::to_ref() const
+{
+    return ptr->to_ref();
 }
 
 item_location::type item_location::where_recursive() const
@@ -1492,7 +1555,7 @@ bool item_location::protected_from_liquids() const
         item_location parent = parent_item();
 
         // parent can protect the item against water
-        if( parent->is_watertight_container() && !parent->will_spill() ) {
+        if( ccb::domains::items::is_watertight_container( *(parent) ) && !ccb::domains::items::will_spill( *(parent) ) ) {
             return true;
         }
 
@@ -1530,19 +1593,19 @@ bool item_location::can_reload_with( const item_location &ammo, bool now ) const
             }
         }
     }
-    return reloadable->can_reload_with( *ammo, now );
+    return ccb::domains::items::can_reload_with( *(reloadable),  *ammo, now );
 }
 
 int item_location::get_quality( const std::string &quality, bool strict_boiling ) const
 {
     const item_location tool = *this;
     quality_id qualityid( quality );
-    return tool->get_quality_nonrecursive( qualityid, strict_boiling );
+    return ccb::domains::items::get_quality_nonrecursive( *(tool),  qualityid, strict_boiling );
 }
 
 void item_location::favorite_settings_menu()
 {
-    ( *this )->favorite_settings_menu( *this );
+    ccb::domains::items::favorite_settings_menu( *(( *this )),  *this );
 }
 
 // Hint-driven uid resolution with bounded fallback.  No world-wide scan.

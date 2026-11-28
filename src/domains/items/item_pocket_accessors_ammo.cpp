@@ -1,4 +1,8 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -24,7 +28,7 @@ units::ememory item_pocket::occupied_ememory() const
 {
     units::ememory total = 0_KB;
     for( const item &it : contents ) {
-        total += it.ememory_size();
+        total += ccb::domains::items::ememory_size( it );
     }
     return total;
 }
@@ -36,7 +40,7 @@ std::list<item *> item_pocket::all_items_ptr( pocket_type pk_type )
     }
     std::list<item *> all_items_top_level{ all_items_top() };
     for( item *it : all_items_top_level ) {
-        std::list<item *> all_items_internal{ it->all_items_ptr( pk_type ) };
+        std::list<item *> all_items_internal{ ccb::domains::items::all_items_ptr( *(it),  pk_type ) };
         all_items_top_level.insert( all_items_top_level.end(), all_items_internal.begin(),
                                     all_items_internal.end() );
     }
@@ -50,7 +54,7 @@ std::list<const item *> item_pocket::all_items_ptr( pocket_type pk_type ) const
     }
     std::list<const item *> all_items_top_level{ all_items_top() };
     for( const item *it : all_items_top_level ) {
-        std::list<const item *> all_items_internal{ it->all_items_ptr( pk_type ) };
+        std::list<const item *> all_items_internal{ ccb::domains::items::all_items_ptr( *(it),  pk_type ) };
         all_items_top_level.insert( all_items_top_level.end(), all_items_internal.begin(),
                                     all_items_internal.end() );
     }
@@ -380,7 +384,7 @@ bool item_pocket::will_explode_in_a_fire() const
         return false;
     }
     return std::any_of( contents.begin(), contents.end(), []( const item & it ) {
-        return it.will_explode_in_fire();
+        return ccb::domains::items::will_explode_in_fire( it );
     } );
 }
 
@@ -440,7 +444,7 @@ std::string item_pocket::translated_sealed_prefix() const
 bool item_pocket::detonate( const tripoint_bub_ms &pos, std::vector<item> &drops )
 {
     const auto new_end = std::remove_if( contents.begin(), contents.end(), [&pos, &drops]( item & it ) {
-        return it.detonate( pos, drops );
+        return ccb::domains::items::detonate( it,  pos, drops );
     } );
     if( new_end != contents.end() ) {
         contents.erase( new_end, contents.end() );
@@ -454,7 +458,7 @@ bool item_pocket::detonate( const tripoint_bub_ms &pos, std::vector<item> &drops
 void item_pocket::remove_all_ammo( Character &guy )
 {
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( iter->is_irremovable() ) {
+        if( ccb::domains::items::is_irremovable( *(iter) ) ) {
             iter++;
             continue;
         }
@@ -466,7 +470,7 @@ void item_pocket::remove_all_ammo( Character &guy )
 void item_pocket::remove_all_mods( Character &guy )
 {
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( iter->is_toolmod() ) {
+        if( ccb::domains::items::is_toolmod( *(iter) ) ) {
             guy.i_add_or_drop( *iter );
             iter = contents.erase( iter );
         } else {
@@ -481,9 +485,9 @@ void item_pocket::set_item_defaults()
     for( item &contained_item : contents ) {
         /* for guns and other items defined to have a magazine but don't use "ammo" */
         if( contained_item.is_magazine() ) {
-            if( const std::optional<ammotype> at = item::ammotype_of( contained_item.ammo_default() ) ) {
+            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( contained_item.ammo_default() ) ) {
                 contained_item.ammo_set( contained_item.ammo_default(),
-                                         contained_item.ammo_capacity( *at ) / 2 );
+                                         ccb::domains::items::ammo_capacity( contained_item,  *at ) / 2 );
             }
         } else { //Contents are batteries or food
             contained_item.charges =

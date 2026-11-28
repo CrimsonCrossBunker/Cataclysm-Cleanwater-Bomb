@@ -47,6 +47,13 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const flag_id json_flag_HINT_THE_LOCATION( "HINT_THE_LOCATION" );
 static const flag_id json_flag_LOCATION_PRECISE_CLOSEST_CITY( "LOCATION_PRECISE_CLOSEST_CITY" );
@@ -107,13 +114,13 @@ std::string faults_suffix( item const &it, unsigned int /* quantity */,
 std::string dirt_symbol( item const &it, unsigned int /* quantity */,
                          segment_bitset const &/* segments */ )
 {
-    return it.dirt_symbol();
+    return ccb::domains::items::dirt_symbol( it );
 }
 
 std::string overheat_symbol( item const &it, unsigned int /* quantity */,
                              segment_bitset const &/* segments */ )
 {
-    return it.overheat_symbol();
+    return ccb::domains::items::overheat_symbol( it );
 }
 
 std::string pre_asterisk( item const &it, unsigned int /* quantity */,
@@ -133,7 +140,7 @@ std::string durability( item const &it, unsigned int /* quantity */,
     if( !it.is_null() &&
         ( it.damage() != 0 || ( it.degradation() > 0 && it.degradation() >= it.max_damage() / 5 ) ||
           ( show_bars && it.is_armor() ) ) ) {
-        return it.durability_indicator();
+        return ccb::domains::items::durability_indicator( it );
     }
     return {};
 }
@@ -141,7 +148,7 @@ std::string durability( item const &it, unsigned int /* quantity */,
 std::string wheel_diameter( item const &it, unsigned int /* quantity */,
                             segment_bitset const &/* segments */ )
 {
-    if( it.is_wheel() && it.type->wheel->diameter > 0 ) {
+    if( ccb::domains::items::is_wheel( it ) && it.type->wheel->diameter > 0 ) {
         return string_format( pgettext( "vehicle adjective", "%d\" " ), it.type->wheel->diameter );
     }
     return {};
@@ -165,7 +172,7 @@ std::string custom_item_prefix( item const &it, unsigned int /* quantity */,
                                 segment_bitset const &/* segments */ )
 {
     std::string prefix;
-    for( const flag_id &f : it.get_prefix_flags() ) {
+    for( const flag_id &f : ccb::domains::items::get_prefix_flags( it ) ) {
         prefix += f->item_prefix().translated();
     }
     return prefix;
@@ -175,7 +182,7 @@ std::string custom_item_suffix( item const &it, unsigned int /* quantity */,
                                 segment_bitset const &/* segments */ )
 {
     std::string suffix;
-    for( const flag_id &f : it.get_suffix_flags() ) {
+    for( const flag_id &f : ccb::domains::items::get_suffix_flags( it ) ) {
         suffix.insert( 0, f->item_suffix().translated() );
     }
     return suffix;
@@ -184,7 +191,7 @@ std::string custom_item_suffix( item const &it, unsigned int /* quantity */,
 std::string label( item const &it, unsigned int quantity, segment_bitset const &segments )
 {
     if( !it.is_craft() ) {
-        return it.label( quantity, segments[tname::segments::VARIANT],
+        return ccb::domains::items::label( it,  quantity, segments[tname::segments::VARIANT],
                          ( segments & tname::tname_conditional ) == tname::tname_conditional,
                          segments[tname::segments::CORPSE] );
     }
@@ -195,13 +202,13 @@ std::string mods( item const &it, unsigned int /* quantity */,
                   segment_bitset const &/* segments */ )
 {
     int amt = 0;
-    if( it.is_armor() && it.has_clothing_mod() ) {
+    if( it.is_armor() && ccb::domains::items::has_clothing_mod( it ) ) {
         amt++;
     }
-    if( ( ( it.is_gun() || it.is_tool() || it.is_magazine() ) && !it.is_power_armor() ) ||
+    if( ( ( it.is_gun() || it.is_tool() || it.is_magazine() ) && !ccb::domains::items::is_power_armor( it ) ) ||
         it.get_contents().has_additional_pockets() ) {
 
-        for( const item *mod : it.is_gun() ? it.gunmods() : it.toolmods() ) {
+        for( const item *mod : it.is_gun() ? ccb::domains::items::gunmods( it ) : ccb::domains::items::toolmods( it ) ) {
             if( !it.type->gun || !it.type->gun->built_in_mods.count( mod->typeId() ) ||
                 !it.type->gun->default_mods.count( mod->typeId() ) ) {
                 amt++;
@@ -222,24 +229,24 @@ std::string craft( item const &it, unsigned int /* quantity */,
         std::string maintext;
         if( it.typeId() == itype_disassembly ) {
             maintext = string_format( _( "in progress disassembly of %s" ),
-                                      it.get_making().result_name() );
+                                      ccb::domains::items::get_making( it ).result_name() );
         } else {
-            maintext = string_format( _( "in progress %s" ), it.get_making().result_name() );
+            maintext = string_format( _( "in progress %s" ), ccb::domains::items::get_making( it ).result_name() );
         }
         if( it.charges > 1 ) {
             maintext += string_format( " (%d)", it.charges );
         }
         int effective_counter = it.item_counter;
-        const time_point pstart = it.get_passive_started_at();
-        const time_point saved_ready = it.get_saved_ready_at();
+        const time_point pstart = ccb::domains::items::get_passive_started_at( it );
+        const time_point saved_ready = ccb::domains::items::get_saved_ready_at( it );
         const time_point ready = saved_ready != calendar::before_time_starts
-                                 ? saved_ready : it.get_ready_at();
-        const int start_counter = it.get_passive_start_counter();
-        const int end_counter = it.get_passive_end_counter();
+                                 ? saved_ready : ccb::domains::items::get_ready_at( it );
+        const int start_counter = ccb::domains::items::get_passive_start_counter( it );
+        const int end_counter = ccb::domains::items::get_passive_end_counter( it );
         if( pstart != calendar::before_time_starts && ready > pstart && end_counter > start_counter ) {
             // Freeze projection at pause time so a stalled craft does not
             // keep ticking up.
-            const time_point pause_start = it.get_pause_started_at();
+            const time_point pause_start = ccb::domains::items::get_pause_started_at( it );
             const time_point eff_now = pause_start != calendar::before_time_starts
                                        ? pause_start : calendar::turn;
             const time_duration step_dur = ready - pstart;
@@ -266,7 +273,7 @@ std::string craft( item const &it, unsigned int /* quantity */,
 std::string wbl_mark( item const &it, unsigned int /* quantity */,
                       segment_bitset const &/* segments */ )
 {
-    std::vector<const item_pocket *> pkts = it.get_container_pockets();
+    std::vector<const item_pocket *> pkts = ccb::domains::items::get_container_pockets( it );
     bool wl = false;
     bool bl = false;
     bool player_wbl = false;
@@ -287,7 +294,7 @@ std::string contents( item const &it, unsigned int /* quantity */,
                       segment_bitset const &segments )
 {
     item_contents const &contents = it.get_contents();
-    if( item::aggregate_t aggi = it.aggregated_contents();
+    if( item::aggregate_t aggi = ccb::domains::items::aggregated_contents( it );
         segments[tname::segments::CONTENTS_FULL] && aggi ) {
 
         const item &contents_item = *aggi.header;
@@ -307,7 +314,7 @@ std::string contents( item const &it, unsigned int /* quantity */,
         std::string const contents_tname = contents_item.tname( aggi_count, abrev );
         std::string const ctnc = abrev[tname::segments::CATEGORY]
                                  ? contents_tname
-                                 : colorize( contents_tname, contents_item.color_in_inventory() );
+                                 : colorize( contents_tname, ccb::domains::items::color_in_inventory( contents_item ) );
 
         // Don't append an item count for single items, or items that are ammo-exclusive
         // (eg: quivers), as they format their own counts.
@@ -412,16 +419,16 @@ std::string food_status( item const &it, unsigned int /* quantity */,
                          segment_bitset const &/* segments */ )
 {
     std::string tagtext;
-    if( it.goes_bad() || it.is_food() ) {
+    if( ccb::domains::items::goes_bad( it ) || it.is_food() ) {
         if( it.has_own_flag( flag_DIRTY ) ) {
             tagtext += _( " (dirty)" );
-        } else if( it.rotten() ) {
+        } else if( ccb::domains::items::rotten( it ) ) {
             tagtext += _( " (rotten)" );
         } else if( it.has_flag( flag_MUSHY ) ) {
             tagtext += _( " (mushy)" );
-        } else if( it.is_going_bad() ) {
+        } else if( ccb::domains::items::is_going_bad( it ) ) {
             tagtext += _( " (old)" );
-        } else if( it.is_fresh() ) {
+        } else if( ccb::domains::items::is_fresh( it ) ) {
             tagtext += _( " (fresh)" );
         }
     }
@@ -431,7 +438,7 @@ std::string food_status( item const &it, unsigned int /* quantity */,
 std::string food_irradiated( item const &it, unsigned int /* quantity */,
                              segment_bitset const &/* segments */ )
 {
-    if( it.goes_bad() ) {
+    if( ccb::domains::items::goes_bad( it ) ) {
         if( it.has_own_flag( flag_IRRADIATED ) ) {
             return _( " (irradiated)" );
         }
@@ -443,7 +450,7 @@ std::string temperature( item const &it, unsigned int /* quantity */,
                          segment_bitset const &/* segments */ )
 {
     std::string ret;
-    if( it.has_temperature() ) {
+    if( ccb::domains::items::has_temperature( it ) ) {
         if( it.has_flag( flag_HOT ) ) {
             ret = _( " (hot)" );
         }
@@ -462,7 +469,7 @@ std::string temperature( item const &it, unsigned int /* quantity */,
 std::string clothing_size( item const &it, unsigned int /* quantity */,
                            segment_bitset const &/* segments */ )
 {
-    const item::sizing sizing_level = it.get_sizing( get_avatar() );
+    const item::sizing sizing_level = ccb::domains::items::get_sizing( it,  get_avatar() );
 
     if( sizing_level == item::sizing::human_sized_small_char ) {
         return _( " (too big)" );
@@ -547,7 +554,7 @@ std::string vars( item const &it, unsigned int /* quantity */,
         }
     }
 
-    if( it.already_used_by_player( get_avatar() ) ) {
+    if( ccb::domains::items::already_used_by_player( it,  get_avatar() ) ) {
         ret += _( " (used)" );
     }
     if( it.has_flag( flag_IS_UPS ) && it.get_var( "cable" ) == "plugged_in" ) {
@@ -585,7 +592,7 @@ std::string segment_broken( item const &it, unsigned int /* quantity */,
 std::string cbm_status( item const &it, unsigned int /* quantity */,
                         segment_bitset const &/* segments */ )
 {
-    if( it.is_bionic() && !it.has_flag( flag_NO_PACKED ) ) {
+    if( ccb::domains::items::is_bionic( it ) && !it.has_flag( flag_NO_PACKED ) ) {
         if( !it.has_flag( flag_NO_STERILE ) ) {
             return _( " (sterile)" );
         }
@@ -615,7 +622,7 @@ std::string wetness( item const &it, unsigned int /* quantity */,
 std::string active( item const &it, unsigned int /* quantity */,
                     segment_bitset const &/* segments */ )
 {
-    if( it.active && ( !it.has_temperature() || it.type->countdown_interval > 0_seconds ) &&
+    if( it.active && ( !ccb::domains::items::has_temperature( it ) || it.type->countdown_interval > 0_seconds ) &&
         !string_ends_with( it.typeId().str(), "_on" ) ) {
         // Usually the items whose ids end in "_on" have the "active" or "on" string already contained
         // in their name, also food is active while it rots.
@@ -643,9 +650,9 @@ std::string activity_occupany( item const &it, unsigned int /* quantity */,
 std::string sealed( item const &it, unsigned int /* quantity */,
                     segment_bitset const &/* segments */ )
 {
-    if( it.all_pockets_sealed() ) {
+    if( ccb::domains::items::all_pockets_sealed( it ) ) {
         return _( " (sealed)" );
-    } else if( it.any_pockets_sealed() ) {
+    } else if( ccb::domains::items::any_pockets_sealed( it ) ) {
         return _( " (part sealed)" );
     }
     return {};
@@ -664,7 +671,7 @@ std::string weapon_mods( item const &it, unsigned int /* quantity */,
                          segment_bitset const &/* segments */ )
 {
     std::string modtext;
-    if( it.gunmod_find( itype_barrel_small ) != nullptr ) {
+    if( ccb::domains::items::gunmod_find( it,  itype_barrel_small ) != nullptr ) {
         modtext += _( "sawn-off " );
     }
     if( it.is_gun() && it.has_flag( flag_REMOVED_STOCK ) ) {
@@ -689,18 +696,18 @@ std::string category( item const &it, unsigned int quantity,
                       segment_bitset const &segments )
 {
     nc_color const &color = segments[tname::segments::FOOD_PERISHABLE] && it.is_food()
-                            ? it.color_in_inventory( &get_avatar() )
+                            ? ccb::domains::items::color_in_inventory( it,  &get_avatar() )
                             : c_magenta;
-    return colorize( it.get_category_of_contents().name_noun( quantity ), color );
+    return colorize( ccb::domains::items::get_category_of_contents( it ).name_noun( quantity ), color );
 }
 
 std::string ememory( item const &it, unsigned int /* quantity */,
                      segment_bitset const &/* segments */ )
 {
-    if( it.is_estorage() && !it.is_broken() ) {
-        if( it.is_browsed() ) {
-            units::ememory remain_mem = it.remaining_ememory();
-            units::ememory total_mem = it.total_ememory();
+    if( ccb::domains::items::is_estorage( it ) && !it.is_broken() ) {
+        if( ccb::domains::items::is_browsed( it ) ) {
+            units::ememory remain_mem = ccb::domains::items::remaining_ememory( it );
+            units::ememory total_mem = ccb::domains::items::total_ememory( it );
             double ratio = static_cast<double>( remain_mem.value() ) / static_cast<double>( total_mem.value() );
             nc_color ememory_color;
             if( ratio > 0.66f ) {

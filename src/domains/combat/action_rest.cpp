@@ -119,6 +119,7 @@
 #include "mp_melee.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 enum class direction : unsigned int;
 
@@ -304,7 +305,7 @@ void action_sleep()
     // List all active items, bionics or mutations so player can deactivate them
     std::vector<std::string> active;
     for( item_location &it : player_character.all_items_loc() ) {
-        if( it->has_flag( flag_LITCIG ) || ( it->active && it->ammo_sufficient( &player_character ) &&
+        if( it->has_flag( flag_LITCIG ) || ( it->active && ccb::domains::items::ammo_sufficient( *(it),  &player_character ) &&
                                              it->is_tool() && !it->has_flag( flag_SLEEP_IGNORE ) ) ) {
             active.push_back( it->tname() );
         }

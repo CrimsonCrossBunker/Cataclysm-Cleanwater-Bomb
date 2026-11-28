@@ -38,6 +38,10 @@
 #include "visitable.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
@@ -58,7 +62,7 @@ static void find_ammo_helper( T &src, const item &obj, bool empty, Output out, b
         }
 
         // Frozen liquids can't be loaded
-        if( node->is_frozen_liquid() ) {
+        if( ccb::domains::items::is_frozen_liquid( *(node) ) ) {
             return VisitResponse::SKIP;
         }
 
@@ -68,7 +72,7 @@ static void find_ammo_helper( T &src, const item &obj, bool empty, Output out, b
         }
 
         // Do not steal magazines from other items
-        if( parent != nullptr && node == parent->magazine_current() ) {
+        if( parent != nullptr && node == ccb::domains::items::magazine_current( *(parent) ) ) {
             return VisitResponse::SKIP;
         }
 
@@ -77,7 +81,7 @@ static void find_ammo_helper( T &src, const item &obj, bool empty, Output out, b
             return VisitResponse::SKIP;
         }
 
-        if( node->has_flag( flag_SPEEDLOADER ) && obj.magazine_integral() ) {
+        if( node->has_flag( flag_SPEEDLOADER ) && ccb::domains::items::magazine_integral( obj ) ) {
             // Can't reload with empty speedloaders
             if( !node->ammo_remaining( ) ) {
                 return VisitResponse::SKIP;
@@ -85,7 +89,7 @@ static void find_ammo_helper( T &src, const item &obj, bool empty, Output out, b
             // All speedloaders are accepted.
             // Ammo check is done somewhere else
             // Ammo check should probably happen here...
-            if( obj.can_reload_with( *node, now ) ) {
+            if( ccb::domains::items::can_reload_with( obj,  *node, now ) ) {
                 if( parent != nullptr ) {
                     out = item_location( item_location( src, parent ), node );
                 } else {
@@ -95,7 +99,7 @@ static void find_ammo_helper( T &src, const item &obj, bool empty, Output out, b
             return VisitResponse::SKIP;
         }
 
-        if( obj.can_reload_with( *node, now ) ) {
+        if( ccb::domains::items::can_reload_with( obj,  *node, now ) ) {
             if( parent != nullptr ) {
                 out = item_location( item_location( src, parent ), node );
             } else {
@@ -123,7 +127,7 @@ std::vector<item_location> ccb::domains::character::find_ammo( const Character &
 
     std::vector<item_location> res = ccb::domains::character::cache_get_items_with( char_self,  "is_ammo",
     &item::is_ammo, [&obj, now]( const item_location & it ) {
-        return obj.can_reload_with( *it, now );
+        return ccb::domains::items::can_reload_with( obj,  *it, now );
     } );
 
     std::vector<item_location> mag_locs = ccb::domains::character::cache_get_items_with( char_self,  "is_magazine",
@@ -131,16 +135,16 @@ std::vector<item_location> ccb::domains::character::find_ammo( const Character &
         if( &obj == &*it ) {
             return false;
         }
-        if( it.parent_item() && &*it == it.parent_item()->magazine_current() ) {
+        if( it.parent_item() && &*it == ccb::domains::items::magazine_current( *(it.parent_item()) ) ) {
             return false;
         }
         if( !it->ammo_remaining() && !empty ) {
             return false;
         }
-        if( it->has_flag( flag_SPEEDLOADER ) && ( !it->ammo_remaining() || !obj.magazine_integral() ) ) {
+        if( it->has_flag( flag_SPEEDLOADER ) && ( !it->ammo_remaining() || !ccb::domains::items::magazine_integral( obj ) ) ) {
             return false;
         }
-        return obj.can_reload_with( *it, now );
+        return ccb::domains::items::can_reload_with( obj,  *it, now );
     } );
 
     res.insert( res.end(), mag_locs.begin(), mag_locs.end() );
@@ -171,7 +175,7 @@ std::pair<int, int> ccb::domains::character::gunmod_installation_odds( const Cha
 
     for( const auto &e : mod.type->min_skills ) {
         // gain an additional chance for every level above the minimum requirement
-        skill_id sk = e.first.str() == "weapon" ? gun->gun_skill() : e.first;
+        skill_id sk = e.first.str() == "weapon" ? ccb::domains::items::gun_skill( *(gun) ) : e.first;
         chances += std::max( ccb::domains::character::get_greater_skill_or_knowledge_level( char_self,  sk )  - e.second, 0.0f );
     }
     // cap success from skill alone to 1 in 5 (~83% chance)
@@ -193,7 +197,7 @@ std::pair<int, int> ccb::domains::character::gunmod_installation_odds( const Cha
 
 void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item &mod, const std::optional<itype_id> &selected_tool )
 {
-    if( !gun.is_gunmod_compatible( mod ).success() ) {
+    if( !ccb::domains::items::is_gunmod_compatible( gun,  mod ).success() ) {
         debugmsg( "Tried to add incompatible gunmod" );
         return;
     }
@@ -236,7 +240,7 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
         char_self.mod_moves( -ccb::domains::character::item_handling_cost( char_self,  mod ) );
         char_self.i_rem( &mod );
         stowed_mod.on_contents_changed();
-        stowed_mod->on_pickup( char_self );
+        ccb::domains::items::on_pickup( *(stowed_mod),  char_self );
         craft_relocated( stowed_mod );
         char_self.calc_encumbrance();
         selected_mod = stowed_mod;
@@ -262,12 +266,12 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
     std::string tool;
     int qty = 0;
 
-    if( moved_mod.is_irremovable() ) {
+    if( ccb::domains::items::is_irremovable( moved_mod ) ) {
         if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
                 "character_guns::gunmod_add",
                 string_format( _( "Permanently install your %1$s in your %2$s?" ),
-                               colorize( moved_mod.tname(), moved_mod.color_in_inventory() ),
-                               colorize( wielded_gun->tname(), wielded_gun->color_in_inventory() ) ) ) ) {
+                               colorize( moved_mod.tname(), ccb::domains::items::color_in_inventory( moved_mod ) ),
+                               colorize( wielded_gun->tname(), ccb::domains::items::color_in_inventory( *(wielded_gun) ) ) ) ) ) {
             char_self.add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }
@@ -338,7 +342,7 @@ bool ccb::domains::character::gunmod_remove( Character &char_self,  item_locatio
         return false;
     }
     item &gun = *gun_loc.get_item();
-    std::vector<item *> mods = gun.gunmods();
+    std::vector<item *> mods = ccb::domains::items::gunmods( gun );
     size_t gunmod_idx = mods.size();
     for( size_t i = 0; i < mods.size(); i++ ) {
         if( mods[i] == &mod ) {
@@ -384,8 +388,8 @@ bool ccb::domains::character::has_magazine_for_ammo( const Character &char_self,
     }
     return char_self.cache_has_item_with( "is_gun", &item::is_gun, [&at]( const item & it ) {
         return !it.has_flag( flag_NO_RELOAD ) &&
-               ( ( it.magazine_integral() && it.ammo_types().count( at ) ) ||
-                 ( it.magazine_current() != nullptr && it.magazine_current()->ammo_types().count( at ) ) );
+               ( ( ccb::domains::items::magazine_integral( it ) && it.ammo_types().count( at ) ) ||
+                 ( ccb::domains::items::magazine_current( it ) != nullptr && ccb::domains::items::magazine_current( it )->ammo_types().count( at ) ) );
     } );
 }
 

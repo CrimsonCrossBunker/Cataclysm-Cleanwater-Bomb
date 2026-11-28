@@ -1,4 +1,5 @@
 #include <coordinates.h>
+#include "item_reload.h"
 extern "C" {
 #include <lua.h>
 }
@@ -230,7 +231,7 @@ void add_declarative_platform_dialogue_repeat_responses(
             const std::vector<const item *> items = actor->const_items_with(
             [category_id, include_containers]( const item & candidate ) {
                 if( include_containers ) {
-                    return candidate.get_category_of_contents().get_id() == category_id;
+                    return ccb::domains::items::get_category_of_contents( candidate ).get_id() == category_id;
                 }
                 return candidate.type && candidate.type->category_force == category_id;
             } );

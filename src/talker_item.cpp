@@ -14,6 +14,10 @@
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "units.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -104,13 +108,13 @@ units::energy talker_item_const::power_cur() const
 
 units::energy talker_item_const::power_max() const
 {
-    return 1_mJ * me_it_const->get_item()->ammo_capacity( ammo_battery );
+    return 1_mJ * ccb::domains::items::ammo_capacity( *(me_it_const->get_item()),  ammo_battery );
 }
 
 int talker_item_const::get_artifact_resonance() const
 {
     int ret = 0;
-    for( enchant_cache &this_ench : me_it_const->get_item()->get_proc_enchantments() ) {
+    for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments( *(me_it_const->get_item()) ) ) {
         ret += this_ench.get_value_add( enchant_vals::mod::ARTIFACT_RESONANCE );
     }
     return ret;
@@ -123,12 +127,12 @@ int talker_item_const::get_count() const
 
 int talker_item_const::coverage_at( bodypart_id &id ) const
 {
-    return me_it_const->get_item()->get_coverage( id );
+    return ccb::domains::items::get_coverage( *(me_it_const->get_item()),  id );
 }
 
 int talker_item_const::encumbrance_at( bodypart_id &id ) const
 {
-    return me_it_const->get_item()->get_encumber( get_player_character(), id );
+    return ccb::domains::items::get_encumber( *(me_it_const->get_item()),  get_player_character(), id );
 }
 
 int talker_item_const::get_volume() const
@@ -161,7 +165,7 @@ void talker_item::remove_value( const std::string &var_name )
 void talker_item::set_power_cur( units::energy value )
 {
     me_it->get_item()->ammo_set( itype_battery, clamp( static_cast<int>( value.value() ), 0,
-                                 me_it->get_item()->ammo_capacity( ammo_battery ) ) );
+                                 ccb::domains::items::ammo_capacity( *(me_it->get_item()),  ammo_battery ) ) );
 }
 
 void talker_item::set_all_parts_hp_cur( int set )
@@ -181,21 +185,21 @@ void talker_item::die( map * )
 
 void talker_item::set_fault( const fault_id &fault_id, bool force, const Character *holder )
 {
-    me_it->get_item()->set_fault( fault_id, force, holder );
+    ccb::domains::items::set_fault( *(me_it->get_item()),  fault_id, force, holder );
 }
 
 void talker_item::set_random_fault_of_type( const std::string &fault_type, bool force,
         const Character *holder )
 {
-    me_it->get_item()->set_random_fault_of_type( fault_type, force, holder );
+    ccb::domains::items::set_random_fault_of_type( *(me_it->get_item()),  fault_type, force, holder );
 }
 
 int talker_item_const::get_price() const
 {
-    return me_it_const->get_item()->price( false );
+    return ccb::domains::items::price( *(me_it_const->get_item()),  false );
 }
 
 int talker_item_const::get_price_postapoc() const
 {
-    return me_it_const->get_item()->price( true );
+    return ccb::domains::items::price( *(me_it_const->get_item()),  true );
 }

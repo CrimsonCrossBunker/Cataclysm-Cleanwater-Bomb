@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -235,9 +236,9 @@ sol::table item_ammo_sufficient(
         return make_game_error_result( state, *error );
     }
     const bool sufficient = method ?
-                            resolved_item->ammo_sufficient(
+                            ccb::domains::items::ammo_sufficient( *(resolved_item), 
                                 carrier, *method, quantity ) :
-                            resolved_item->ammo_sufficient(
+                            ccb::domains::items::ammo_sufficient( *(resolved_item), 
                                 carrier, quantity );
     return make_game_value_result(
                state, sol::make_object( state, sufficient ) );
@@ -265,7 +266,7 @@ sol::table item_has_ammo(
     }
     return make_game_value_result(
                state, sol::make_object(
-                   state, resolved.value->ammo_sufficient( character ) ) );
+                   state, ccb::domains::items::ammo_sufficient( *(resolved.value),  character ) ) );
 }
 
 sol::table set_item_flag(

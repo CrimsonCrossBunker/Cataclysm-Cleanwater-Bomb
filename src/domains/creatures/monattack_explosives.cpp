@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_countdown( "countdown" );
 static const itype_id itype_bot_c4_hack( "bot_c4_hack" );
@@ -132,7 +133,7 @@ bool mattack::kamikaze( monster *z )
             item i_explodes( act_bomb_type, calendar::turn );
             i_explodes.active = true;
             i_explodes.countdown_point = calendar::turn_zero;
-            i_explodes.process( here, nullptr, z->pos_bub() );
+            ccb::domains::items::process( i_explodes,  here, nullptr, z->pos_bub() );
             return false;
         }
         return false;

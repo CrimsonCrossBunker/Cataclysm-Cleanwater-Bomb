@@ -32,6 +32,7 @@
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 namespace
 {
@@ -101,7 +102,7 @@ void dispense_furniture_liquid( player_activity &activity, Character &who,
     const tripoint_abs_ms position = source.position;
     const itype_id type = batch->typeId();
     const int amount = std::min( batch->charges, std::max( 1,
-        batch->charges_per_volume( units::from_liter( 4.0F / 6.0F ) ) ) );
+        ccb::domains::items::charges_per_volume( *(batch),  units::from_liter( 4.0F / 6.0F ) ) ) );
     item portion( *batch );
     portion.charges = amount;
     int unpoured;

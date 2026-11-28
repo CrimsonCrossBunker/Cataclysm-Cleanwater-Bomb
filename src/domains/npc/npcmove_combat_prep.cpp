@@ -3,6 +3,9 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const bionic_id bio_ads( "bio_ads" );
 static const bionic_id bio_blade( "bio_blade" );
@@ -38,7 +41,7 @@ const std::vector<bionic_id> weapon_cbms = { {
 // helpers and may misclassify multimag weapons.
 static bool wants_to_reload( const npc &guy, const item &candidate )
 {
-    if( !candidate.is_reloadable() ) {
+    if( !ccb::domains::items::is_reloadable( candidate ) ) {
         if( !candidate.is_magazine() || !candidate.is_gun() ) {
             add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s considered reloading %s, but decided it was silly.",
                            guy.identity().name, candidate.tname() );
@@ -56,7 +59,7 @@ static bool wants_to_reload( const npc &guy, const item &candidate )
         return false;
     }
 
-    const int required = candidate.ammo_required();
+    const int required = ccb::domains::items::ammo_required( candidate );
     // TODO: Add bandolier check here, once they can be reloaded
     if( required < 1 && !candidate.is_magazine() ) {
         add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s couldn't find requirements to reload %s.", guy.identity().name,
@@ -163,7 +166,7 @@ item::reload_option npc::select_ammo( const item_location &base, bool, bool empt
         for( item::reload_option &opt : ammo_list ) {
             if( opt.ammo->is_ammo() && opt.target->ammo_remaining() == 0 &&
                 ( opt.target->is_magazine() || opt.target->has_flag( flag_RELOAD_ONE ) ) ) {
-                opt.qty( std::min( opt.qty(), std::max( 1, base->ammo_required() ) ) );
+                opt.qty( std::min( opt.qty(), std::max( 1, ccb::domains::items::ammo_required( *(base) ) ) ) );
             }
         }
     }
@@ -336,7 +339,7 @@ bool npc::recharge_cbm()
 void outfit::activate_combat_items( npc &guy )
 {
     for( item &candidate : worn ) {
-        if( candidate.has_flag( flag_COMBAT_TOGGLEABLE ) && candidate.is_transformable() &&
+        if( candidate.has_flag( flag_COMBAT_TOGGLEABLE ) && ccb::domains::items::is_transformable( candidate ) &&
             !candidate.active ) {
 
             const iuse_actor *transform = candidate.type->get_use( "transform" )->get_actor_ptr();
@@ -365,7 +368,7 @@ void npc::activate_combat_items()
 void outfit::deactivate_combat_items( npc &guy )
 {
     for( item &candidate : worn ) {
-        if( candidate.has_flag( flag_COMBAT_TOGGLEABLE ) && candidate.is_transformable() &&
+        if( candidate.has_flag( flag_COMBAT_TOGGLEABLE ) && ccb::domains::items::is_transformable( candidate ) &&
             candidate.active ) {
             const iuse_actor *transform = candidate.type->get_use( "transform" )->get_actor_ptr();
             if( transform != nullptr &&
@@ -421,7 +424,7 @@ int npc::confident_shoot_range( const item &it, int recoil ) const
         return res;
     }
 
-    for( const auto &m : it.gun_all_modes() ) {
+    for( const auto &m : ccb::domains::items::gun_all_modes( it ) ) {
         res = std::max( res, confident_gun_mode_range( m.second, recoil ) );
     }
     return res;
@@ -436,7 +439,7 @@ int npc::confident_gun_mode_range( const gun_mode &gun, int at_recoil ) const
     // An unloaded gun can still engage after using ammunition actually available to this NPC.
     std::optional<item> prepared;
     const item *weapon = gun.target;
-    if( !weapon->ammo_sufficient( this ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(weapon),  this ) ) {
         const item_location ammo = find_usable_ammo(
                                        form_loc_recursive( const_cast<npc &>( *this ), *gun.target ) );
         if( !ammo ) {
@@ -454,7 +457,7 @@ int npc::confident_gun_mode_range( const gun_mode &gun, int at_recoil ) const
     add_msg_debug( debugmode::DF_NPC, "%s: Even Chance Dist / Max Dispersion: %.1f / %.1f",
                    gun.tname(), even_chance_range, max_dispersion );
     return std::clamp( static_cast<int>( confident_range ), 1,
-                       std::max( 1, weapon->gun_range( this ) ) );
+                       std::max( 1, ccb::domains::items::gun_range( *(weapon),  this ) ) );
 }
 
 int npc::confident_throw_range( const item &thrown, Creature *target ) const
@@ -484,7 +487,7 @@ bool npc::wont_hit_friend( const tripoint_bub_ms &tar, const item &it, bool thro
 
     units::angle target_angle = coord_to_angle( pos_bub(), tar );
     double dispersion = throwing ? ccb::domains::character::throwing_dispersion( *this,  it, nullptr ) : ccb::domains::character::total_gun_dispersion( *this,  it,
-        ccb::domains::character::recoil_total( *this ), it.ammo_data()->ammo->shot_spread ).max();
+        ccb::domains::character::recoil_total( *this ), ccb::domains::items::ammo_data( it )->ammo->shot_spread ).max();
     units::angle safe_angle = units::from_arcmin( dispersion );
 
     for( const auto &fr : ai_cache.friends ) {
@@ -521,9 +524,9 @@ bool npc::enough_time_to_reload( const item &gun ) const
 {
     const map &here = get_map();
 
-    const std::optional<ammotype> at = item::ammotype_of( gun.ammo_default() );
+    const std::optional<ammotype> at = ccb::domains::items::ammotype_of( gun.ammo_default() );
     int rltime = ccb::domains::character::item_reload_cost( *this,  gun, item( gun.ammo_default() ),
-                                   at ? gun.ammo_capacity( *at ) : 0 );
+                                   at ? ccb::domains::items::ammo_capacity( gun,  *at ) : 0 );
     const float turns_til_reloaded = static_cast<float>( rltime ) / get_speed();
 
     const Creature *target = current_target();
@@ -541,7 +544,7 @@ bool npc::enough_time_to_reload( const item &gun ) const
         const item_location weapon = foe.get_wielded_item();
         // TODO: Allow reloading if the player has a low accuracy gun
         if( sees( here, foe ) && weapon && weapon->is_gun() && rltime > 200 &&
-            weapon->gun_range( true ) > distance + turns_til_reloaded / target_speed ) {
+            ccb::domains::items::gun_range( *(weapon),  true ) > distance + turns_til_reloaded / target_speed ) {
             // Don't take longer than 2 turns if player has a gun
             add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s is shy about reloading with &s standing right there.",
                            identity_.name, foe.identity().name );
@@ -600,7 +603,7 @@ void npc::do_reload( const item_location &it )
     // TODO: Consider printing this info to player too
     const std::string ammo_name = usable_ammo->tname();
     autonomous_announce( "reload", _( "I'm reloading." ), !is_safe() );
-    if( !target.reload( *this, std::move( usable_ammo ), qty, reload_opt.pocket_index ) ) {
+    if( !ccb::domains::items::reload( target,  *this, std::move( usable_ammo ), qty, reload_opt.pocket_index ) ) {
         debugmsg( "do_reload failed: item %s could not be reloaded with %ld charge(s) of %s",
                   it->tname(), qty, ammo_name );
         return;

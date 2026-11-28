@@ -15,6 +15,7 @@
 #include "options_helpers.h"
 #include "point.h"
 #include "type_id.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const furn_str_id furn_f_plant_seedling( "f_plant_seedling" );
@@ -25,7 +26,7 @@ TEST_CASE( "sealed_plant_keeps_its_seed_at_any_item_spawn_rate", "[mapgen][plant
     const std::string spawn_rate = GENERATE( "0.00", "0.50", "1.00", "5.00" );
     const override_option spawn_rate_override( "ITEM_SPAWNRATE", spawn_rate );
     item_category_spawn_rates &rates = item_category_spawn_rates::get_item_category_spawn_rates();
-    const item_category_id category = item( itype_seed_rose ).get_category_shallow().id;
+    const item_category_id category = ccb::domains::items::get_category_shallow( item( itype_seed_rose ) ).id;
     const float previous_rate = rates.get_spawn_rate( category );
     const on_out_of_scope restore_rate( [&rates, &category, previous_rate]() {
         rates.set_spawn_rate( category, previous_rate );

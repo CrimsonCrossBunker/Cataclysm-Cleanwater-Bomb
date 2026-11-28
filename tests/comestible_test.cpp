@@ -30,6 +30,9 @@
 #include "value_ptr.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const flag_id json_flag_COOKED( "COOKED" );
 static const flag_id json_flag_NUTRIENT_OVERRIDE( "NUTRIENT_OVERRIDE" );
@@ -262,7 +265,7 @@ TEST_CASE( "recipe_permutations", "[recipe]" )
         const recipe &recipe_obj = recipe_pair.first.obj();
         item temp( recipe_obj.result() );
         const bool is_food = temp.is_food();
-        const bool should_make_sense = temp.made_of_any_food_components();
+        const bool should_make_sense = ccb::domains::items::made_of_any_food_components( temp );
         const bool has_override = temp.has_flag( json_flag_NUTRIENT_OVERRIDE );
         if( is_food && should_make_sense && !has_override ) {
             // Collection of kcal values of all ingredient permutations
@@ -332,7 +335,7 @@ TEST_CASE( "red_meat_preservation_data_contract", "[comestible][food][curing]" )
     cured_meat.components.add( source_meat );
     CHECK( cured_meat.get_comestible()->quench == -15 );
     CHECK( ccb::domains::character::compute_effective_nutrients( u,  cured_meat ).kcal() == raw_meat_kcal );
-    REQUIRE( cured_meat.is_smokable() );
+    REQUIRE( ccb::domains::items::is_smokable( cured_meat ) );
     CHECK( cured_meat.get_comestible()->smoking_result == itype_dehydrated_cured_meat );
 
     item dehydrated_cured_meat( itype_dehydrated_cured_meat );
@@ -347,20 +350,20 @@ TEST_CASE( "red_meat_preservation_data_contract", "[comestible][food][curing]" )
 
     item cooked_cured_meat( itype_cooked_cured_meat );
     cooked_cured_meat.components.add( washed_cured_meat );
-    cooked_cured_meat.set_flag_recursive( json_flag_COOKED );
+    ccb::domains::items::set_flag_recursive( cooked_cured_meat,  json_flag_COOKED );
     CHECK_FALSE( cooked_cured_meat.has_flag( json_flag_NUTRIENT_OVERRIDE ) );
-    CHECK( cooked_cured_meat.get_shelf_life() == 3_days );
+    CHECK( ccb::domains::items::get_shelf_life( cooked_cured_meat ) == 3_days );
     CHECK( cooked_cured_meat.get_comestible()->get_fun() == 6 );
     CHECK( ccb::domains::character::compute_effective_nutrients( u,  cooked_cured_meat ).kcal() == 402 );
 
     const item vacuum_packed_meat( itype_meat_salted );
     CHECK_FALSE( vacuum_packed_meat.has_flag( json_flag_NUTRIENT_OVERRIDE ) );
-    CHECK( vacuum_packed_meat.get_shelf_life() == 42_days );
+    CHECK( ccb::domains::items::get_shelf_life( vacuum_packed_meat ) == 42_days );
     CHECK( vacuum_packed_meat.get_comestible()->quench == 0 );
 
-    CHECK( item( itype_meat_smoked ).get_shelf_life() == 28_days );
-    CHECK( item( itype_poultry_smoked ).get_shelf_life() == 42_days );
-    CHECK( item( itype_meat_mutant_tainted_smoked ).get_shelf_life() == 42_days );
+    CHECK( ccb::domains::items::get_shelf_life( item( itype_meat_smoked ) ) == 28_days );
+    CHECK( ccb::domains::items::get_shelf_life( item( itype_poultry_smoked ) ) == 42_days );
+    CHECK( ccb::domains::items::get_shelf_life( item( itype_meat_mutant_tainted_smoked ) ) == 42_days );
     CHECK( item( itype_dry_meat ).get_comestible()->get_fun() == -2 );
     CHECK( item( itype_dry_poultry ).get_comestible()->get_fun() == 0 );
 }

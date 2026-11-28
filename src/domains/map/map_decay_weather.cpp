@@ -1,4 +1,7 @@
 #include "map_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
@@ -21,7 +24,7 @@ void map::handle_decayed_corpse( const item &it, const tripoint_abs_ms &pnt )
         debugmsg( "Tried to decay a non-corpse item %s. Aborted", it.tname() );
         return;
     }
-    const mtype *dead_monster = it.get_corpse_mon();
+    const mtype *dead_monster = ccb::domains::items::get_corpse_mon( it );
     if( !dead_monster ) {
         debugmsg( "Corpse at abs_ms %s has no associated monster?!", pnt.to_string() );
         return;
@@ -54,8 +57,8 @@ void map::handle_decayed_corpse( const item &it, const tripoint_abs_ms &pnt )
         }
         anything_left = roll > 0;
         for( int i = 0; i < roll; i++ ) {
-            if( harvest.has_temperature() ) {
-                harvest.set_item_temperature( get_weather().get_area_temperature( project_to<coords::omt>
+            if( ccb::domains::items::has_temperature( harvest ) ) {
+                ccb::domains::items::set_item_temperature( harvest,  get_weather().get_area_temperature( project_to<coords::omt>
                     ( pnt ) ) );
             }
             add_item_or_charges( get_bub( pnt ), harvest, false );
@@ -94,7 +97,7 @@ void map::rotten_item_spawn( const item &item, const tripoint_bub_ms &pnt )
         }
         if( get_player_view().sees( *this,  pnt ) ) {
             if( item.is_seed() ) {
-                add_msg( m_warning, _( "Something has crawled out of the %s plants!" ), item.get_plant_name() );
+                add_msg( m_warning, _( "Something has crawled out of the %s plants!" ), ccb::domains::items::get_plant_name( item ) );
             } else {
                 add_msg( m_warning, _( "Something has crawled out of the %s!" ), item.tname() );
             }
@@ -117,7 +120,7 @@ void map::fill_funnels( const tripoint_bub_ms &p, const time_point &since )
     units::volume maxvolume = 0_ml;
     auto biggest_container = items.end();
     for( auto candidate = items.begin(); candidate != items.end(); ++candidate ) {
-        if( candidate->is_funnel_container( maxvolume ) ) {
+        if( ccb::domains::items::is_funnel_container( *(candidate),  maxvolume ) ) {
             biggest_container = candidate;
         }
     }

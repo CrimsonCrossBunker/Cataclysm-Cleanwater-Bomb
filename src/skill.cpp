@@ -16,6 +16,7 @@
 #include "options.h"
 #include "recipe.h"
 #include "rng.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const skill_id skill_archery( "archery" );
 static const skill_id skill_bashing( "bashing" );
@@ -653,7 +654,7 @@ int SkillLevelMap::get_skill_level( const skill_id &ident ) const
 
 int SkillLevelMap::get_skill_level( const skill_id &ident, const item &context ) const
 {
-    const skill_id id = context.is_null() ? ident : context.contextualize_skill( ident );
+    const skill_id id = context.is_null() ? ident : ccb::domains::items::contextualize_skill( context,  ident );
     return get_skill_level( id );
 }
 
@@ -664,7 +665,7 @@ float SkillLevelMap::get_progress_level( const skill_id &ident ) const
 
 float SkillLevelMap::get_progress_level( const skill_id &ident, const item &context ) const
 {
-    const skill_id id = context.is_null() ? ident : context.contextualize_skill( ident );
+    const skill_id id = context.is_null() ? ident : ccb::domains::items::contextualize_skill( context,  ident );
     return get_progress_level( id );
 }
 
@@ -675,7 +676,7 @@ int SkillLevelMap::get_knowledge_level( const skill_id &ident ) const
 
 int SkillLevelMap::get_knowledge_level( const skill_id &ident, const item &context ) const
 {
-    const skill_id id = context.is_null() ? ident : context.contextualize_skill( ident );
+    const skill_id id = context.is_null() ? ident : ccb::domains::items::contextualize_skill( context,  ident );
     return get_knowledge_level( id );
 }
 
@@ -687,7 +688,7 @@ float SkillLevelMap::get_knowledge_progress_level( const skill_id &ident ) const
 float SkillLevelMap::get_knowledge_progress_level( const skill_id &ident,
         const item &context ) const
 {
-    const skill_id id = context.is_null() ? ident : context.contextualize_skill( ident );
+    const skill_id id = context.is_null() ? ident : ccb::domains::items::contextualize_skill( context,  ident );
     return get_progress_level( id );
 }
 

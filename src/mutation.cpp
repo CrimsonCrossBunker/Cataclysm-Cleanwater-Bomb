@@ -62,6 +62,9 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_mutation_internal_damage( "mutation_internal_damage" );
 
@@ -484,7 +487,7 @@ bool reflex_activation_data::is_trigger_true( Character &guy ) const
 
 bool mutation_branch::conflicts_with_item( const item &it ) const
 {
-    if( allow_soft_gear && it.is_soft() ) {
+    if( allow_soft_gear && ccb::domains::items::is_soft( it ) ) {
         return false;
     }
 
@@ -495,13 +498,13 @@ bool mutation_branch::conflicts_with_item( const item &it ) const
     }
 
     for( const bodypart_str_id &bp : restricts_gear ) {
-        if( it.covers( bp.id() ) && ( it.is_bp_rigid( bp.id() ) || !allow_soft_gear ) ) {
+        if( ccb::domains::items::covers( it,  bp.id() ) && ( ccb::domains::items::is_bp_rigid( it,  bp.id() ) || !allow_soft_gear ) ) {
             return true;
         }
     }
 
     for( const sub_bodypart_str_id &bp : restricts_gear_subparts ) {
-        if( it.covers( bp.id() ) && ( it.is_bp_rigid( bp.id() ) || !allow_soft_gear ) ) {
+        if( ccb::domains::items::covers( it,  bp.id() ) && ( ccb::domains::items::is_bp_rigid( it,  bp.id() ) || !allow_soft_gear ) ) {
             return true;
         }
     }
@@ -512,13 +515,13 @@ bool mutation_branch::conflicts_with_item( const item &it ) const
 bool mutation_branch::conflicts_with_item_rigid( const item &it ) const
 {
     for( const bodypart_str_id &bp : remove_rigid ) {
-        if( it.covers( bp.id() ) && it.is_bp_rigid( bp.id() ) ) {
+        if( ccb::domains::items::covers( it,  bp.id() ) && ccb::domains::items::is_bp_rigid( it,  bp.id() ) ) {
             return true;
         }
     }
 
     for( const sub_bodypart_str_id &bp : remove_rigid_subparts ) {
-        if( it.covers( bp.id() ) && it.is_bp_rigid( bp.id() ) ) {
+        if( ccb::domains::items::covers( it,  bp.id() ) && ccb::domains::items::is_bp_rigid( it,  bp.id() ) ) {
             return true;
         }
     }
@@ -532,8 +535,8 @@ bool mutation_branch::conflicts_with_item_rigid( const item &it ) const
         }
 
         item tmparmor = item( integrated );
-        for( const sub_bodypart_id &sbp : tmparmor.get_covered_sub_body_parts() ) {
-            if( tmparmor.is_bp_rigid( sbp ) && it.covers( sbp ) && it.is_bp_rigid( sbp ) ) {
+        for( const sub_bodypart_id &sbp : ccb::domains::items::get_covered_sub_body_parts( tmparmor ) ) {
+            if( ccb::domains::items::is_bp_rigid( tmparmor,  sbp ) && ccb::domains::items::covers( it,  sbp ) && ccb::domains::items::is_bp_rigid( it,  sbp ) ) {
                 return true;
             }
         }
@@ -635,7 +638,7 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
             return false;
         }
         // if an item gives an enchantment it shouldn't break or be shoved off
-        for( const enchant_cache &ench : armor.get_proc_enchantments() ) {
+        for( const enchant_cache &ench : ccb::domains::items::get_proc_enchantments( armor ) ) {
             for( const trait_id &inner_mut : ench.get_mutations() ) {
                 if( mut == inner_mut ) {
                     return false;
@@ -656,7 +659,7 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
                                    _( "Your %s is destroyed!" ),
                                    _( "<npcname>'s %s is destroyed!" ),
                                    armor.tname() );
-            armor.spill_contents( char_self.pos_bub() );
+            ccb::domains::items::spill_contents( armor,  char_self.pos_bub() );
         } else {
             char_self.add_msg_player_or_npc( m_bad,
                                    _( "Your %s is pushed off!" ),

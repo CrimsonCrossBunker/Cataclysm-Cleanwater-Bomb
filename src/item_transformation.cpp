@@ -14,6 +14,10 @@
 #include "rng.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const flag_id json_flag_BOMB( "BOMB" );
 static const flag_id json_flag_RADIO_ACTIVATION( "RADIO_ACTIVATION" );
@@ -59,7 +63,7 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
             it.convert( item_group::item_from( target_group ).typeId(), carrier );
         } else {
             it.convert( target );
-            it.set_itype_variant( variant_type );
+            ccb::domains::items::set_itype_variant( it,  variant_type );
         }
         if( ammo_qty >= 0 || !random_ammo_qty.empty() ) {
             int qty;
@@ -76,9 +80,9 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
             } else if( !it.ammo_current().is_null() ) {
                 it.ammo_set( it.ammo_current(), qty );
             } else if( it.has_flag( json_flag_RADIO_ACTIVATION ) && it.has_flag( json_flag_BOMB ) ) {
-                it.set_countdown( 1 );
+                ccb::domains::items::set_countdown( it,  1 );
             } else {
-                it.set_countdown( qty );
+                ccb::domains::items::set_countdown( it,  qty );
             }
         }
 
@@ -86,7 +90,7 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
             it.countdown_point = calendar::turn + target_timer;
         }
 
-        it.active = it.has_temperature() || it.has_flag( json_flag_SPAWN_ACTIVE )  ||
+        it.active = ccb::domains::items::has_temperature( it ) || it.has_flag( json_flag_SPAWN_ACTIVE )  ||
                     target_timer > 0_seconds;
 
     } else {
@@ -94,7 +98,7 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
         it.convert( container, carrier );
         int count = std::max( ammo_qty, 1 );
 
-        content.set_itype_variant( variant_type );
+        ccb::domains::items::set_itype_variant( content,  variant_type );
 
         if( !target_group.is_empty() ) {
             content.convert( item_group::item_from( target_group ).typeId(), carrier );
@@ -111,7 +115,7 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
             content.countdown_point = calendar::turn + target_timer;
         }
 
-        content.active = content.has_temperature() || content.has_flag( json_flag_SPAWN_ACTIVE ) ||
+        content.active = ccb::domains::items::has_temperature( content ) || content.has_flag( json_flag_SPAWN_ACTIVE ) ||
                          target_timer > 0_seconds;
 
         for( int i = 0; i < count; i++ ) {
@@ -121,7 +125,7 @@ void item_transformation::transform( Character *carrier, item &it, bool dont_tak
         }
 
         if( sealed ) {
-            it.seal();
+            ccb::domains::items::seal( it );
         }
     }
 

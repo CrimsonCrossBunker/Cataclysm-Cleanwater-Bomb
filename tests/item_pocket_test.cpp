@@ -55,6 +55,12 @@
 #include "value_ptr.h"
 #include "weather.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ammotype ammo_45( "45" );
 static const ammotype ammo_test_9mm( "test_9mm" );
@@ -278,30 +284,30 @@ TEST_CASE( "max_item_length", "[pocket][max_item_length]" )
 
     GIVEN( "a 1-liter box without a defined max_item_length" ) {
         item box( itype_test_box );
-        REQUIRE( box.get_volume_capacity() == 1_liter );
+        REQUIRE( ccb::domains::items::get_volume_capacity( box ) == 1_liter );
 
         THEN( "it can hold an item 14 cm in length" ) {
             item rod_14( itype_test_rod_14cm );
             REQUIRE( rod_14.length() == 14_cm );
 
-            REQUIRE( box.is_container_empty() );
+            REQUIRE( ccb::domains::items::is_container_empty( box ) );
             box.put_in( rod_14, pocket_type::CONTAINER );
             // Item went into the box
-            CHECK_FALSE( box.is_container_empty() );
+            CHECK_FALSE( ccb::domains::items::is_container_empty( box ) );
         }
 
         THEN( "it cannot hold an item 15 cm in length" ) {
             item rod_15( itype_test_rod_15cm );
             REQUIRE( rod_15.length() == 15_cm );
 
-            REQUIRE( box.is_container_empty() );
+            REQUIRE( ccb::domains::items::is_container_empty( box ) );
             std::string dmsg = capture_debugmsg_during( [&box, &rod_15]() {
                 ret_val<void> result = box.put_in( rod_15, pocket_type::CONTAINER );
                 CHECK_FALSE( result.success() );
             } );
             CHECK_THAT( dmsg, Catch::Matchers::EndsWith( "item is too long" ) );
             // Box should still be empty
-            CHECK( box.is_container_empty() );
+            CHECK( ccb::domains::items::is_container_empty( box ) );
         }
     }
 }
@@ -366,15 +372,15 @@ TEST_CASE( "max_item_volume", "[pocket][max_item_volume]" )
             expect_can_contain( pocket_jug, gas );
         }
         THEN( "it can contain solid items that fit through the opening" ) {
-            REQUIRE_FALSE( screwdriver.is_soft() );
+            REQUIRE_FALSE( ccb::domains::items::is_soft( screwdriver ) );
             expect_can_contain( pocket_jug, screwdriver );
         }
         THEN( "it can contain soft items larger than the opening" ) {
-            REQUIRE( rag.is_soft() );
+            REQUIRE( ccb::domains::items::is_soft( rag ) );
             expect_can_contain( pocket_jug, rag );
         }
         THEN( "it cannot contain solid items larger than the opening" ) {
-            REQUIRE_FALSE( rock.is_soft() );
+            REQUIRE_FALSE( ccb::domains::items::is_soft( rock ) );
             expect_cannot_contain( pocket_jug, rock, "item is too big",
                                    item_pocket::contain_code::ERR_TOO_BIG );
         }
@@ -1216,7 +1222,7 @@ TEST_CASE( "sealed_containers", "[pocket][seal]" )
         item can( itype_test_can_drink );
 
         // Ensure it has exactly one contained pocket, and get that pocket for testing
-        std::vector<item_pocket *> can_pockets = can.get_container_pockets();
+        std::vector<item_pocket *> can_pockets = ccb::domains::items::get_container_pockets( can );
         REQUIRE( !can_pockets.empty() );
         REQUIRE( can_pockets.size() == 1 );
         item_pocket &pocket = *can_pockets.front();
@@ -1266,7 +1272,7 @@ TEST_CASE( "sealed_containers", "[pocket][seal]" )
         item jug( itype_test_jug_plastic );
 
         // Ensure it has exactly one contained pocket, and get that pocket for testing
-        std::vector<item_pocket *>jug_pockets = jug.get_container_pockets();
+        std::vector<item_pocket *>jug_pockets = ccb::domains::items::get_container_pockets( jug );
         REQUIRE( !jug_pockets.empty() );
         REQUIRE( jug_pockets.size() == 1 );
         item_pocket &pocket = *jug_pockets.front();
@@ -1413,7 +1419,7 @@ TEST_CASE( "pocket_exact_escrow_does_not_extract_nested_or_foreign_items",
     pocket_data data( pocket_type::CONTAINER );
     item_pocket pocket( &data );
     item bag( itype_backpack );
-    bag.force_insert_item( item( itype_test_rock ), pocket_type::CONTAINER );
+    ccb::domains::items::force_insert_item( bag,  item( itype_test_rock ), pocket_type::CONTAINER );
     pocket.add( bag );
     const auto original = pocket.all_items_top();
     REQUIRE( original.size() == 1 );
@@ -1433,7 +1439,7 @@ TEST_CASE( "pocket_exact_escrow_does_not_extract_nested_or_foreign_items",
 TEST_CASE( "pocket_exact_escrow_preserves_seal_and_charge_stack", "[pocket][transaction]" )
 {
     item can( itype_test_can_drink );
-    const auto pockets = can.get_container_pockets();
+    const auto pockets = ccb::domains::items::get_container_pockets( can );
     REQUIRE_FALSE( pockets.empty() );
     item_pocket &pocket = *pockets.front();
     REQUIRE( pocket.insert_item( item( itype_water ) ).success() );
@@ -1525,13 +1531,13 @@ TEST_CASE( "when_one_pocket_is_better_than_another", "[pocket][better]" )
 static bool has_best_pocket( item &container, const item &thing )
 {
     item_location loc;
-    return container.best_pocket( thing, loc ).second != nullptr;
+    return ccb::domains::items::best_pocket( container,  thing, loc ).second != nullptr;
 }
 
 /** Returns the only pocket for an item. */
 static item_pocket *get_only_pocket( item &container )
 {
-    std::vector<item_pocket *> pockets = container.get_container_pockets();
+    std::vector<item_pocket *> pockets = ccb::domains::items::get_container_pockets( container );
     REQUIRE( pockets.size() == 1 );
     return pockets[0];
 }
@@ -1547,7 +1553,7 @@ TEST_CASE( "best_pocket_in_item_contents", "[pocket][item][best]" )
         REQUIRE( skin.is_container() );
         // Prerequisite: It can contain water
         item liquid( itype_test_liquid );
-        REQUIRE( skin.can_contain( liquid ).success() );
+        REQUIRE( ccb::domains::items::can_contain( skin,  liquid ).success() );
 
         // Has a best pocket for liquid
         CHECK( has_best_pocket( skin, liquid ) );
@@ -1561,13 +1567,13 @@ TEST_CASE( "best_pocket_in_item_contents", "[pocket][item][best]" )
         // It can contain small and large tools
         item screwdriver( itype_test_screwdriver );
         item halligan( itype_test_halligan );
-        REQUIRE( util_belt.can_contain( screwdriver ).success() );
-        REQUIRE( util_belt.can_contain( halligan ).success() );
+        REQUIRE( ccb::domains::items::can_contain( util_belt,  screwdriver ).success() );
+        REQUIRE( ccb::domains::items::can_contain( util_belt,  halligan ).success() );
         // It can contain liquid and gas
         item liquid( itype_test_liquid );
         item gas( itype_test_gas, calendar::turn_zero, item::default_charges_tag{} );
-        REQUIRE( util_belt.can_contain( liquid ).success() );
-        REQUIRE( util_belt.can_contain( gas ).success() );
+        REQUIRE( ccb::domains::items::can_contain( util_belt,  liquid ).success() );
+        REQUIRE( ccb::domains::items::can_contain( util_belt,  gas ).success() );
 
         // Utility belt has best_pocket for all these things
         CHECK( has_best_pocket( util_belt, screwdriver ) );
@@ -1582,10 +1588,10 @@ TEST_CASE( "best_pocket_in_item_contents", "[pocket][item][best]" )
     SECTION( "non-container pockets cannot be best_pocket" ) {
         // Gun that accepts magazines
         item glock( itype_test_glock );
-        REQUIRE( glock.has_pocket_type( pocket_type::MAGAZINE_WELL ) );
+        REQUIRE( ccb::domains::items::has_pocket_type( glock,  pocket_type::MAGAZINE_WELL ) );
         // Empty magazine
         item glockmag( itype_test_glockmag, calendar::turn, 0 );
-        REQUIRE( glockmag.has_pocket_type( pocket_type::MAGAZINE ) );
+        REQUIRE( ccb::domains::items::has_pocket_type( glockmag,  pocket_type::MAGAZINE ) );
         REQUIRE( glockmag.ammo_remaining( ) == 0 );
         // A single 9mm bullet
         item glockammo( itype_test_9mm_ammo, calendar::turn, 1 );
@@ -1593,8 +1599,8 @@ TEST_CASE( "best_pocket_in_item_contents", "[pocket][item][best]" )
         REQUIRE( glockammo.charges == 1 );
 
         // Although gun can contain magazine, and magazine can contain bullet...
-        REQUIRE( glock.can_contain( glockmag ).success() );
-        REQUIRE( glockmag.can_contain( glockammo ).success() );
+        REQUIRE( ccb::domains::items::can_contain( glock,  glockmag ).success() );
+        REQUIRE( ccb::domains::items::can_contain( glockmag,  glockammo ).success() );
         // Gun is not best_pocket for magazine, and magazine is not best_pocket for bullet.
         CHECK_FALSE( has_best_pocket( glock, glockmag ) );
         CHECK_FALSE( has_best_pocket( glockmag, glockammo ) );
@@ -1607,13 +1613,13 @@ TEST_CASE( "best_pocket_in_item_contents", "[pocket][item][best]" )
         item can( itype_test_can_drink );
         REQUIRE( can.is_container() );
         item liquid( itype_test_liquid );
-        REQUIRE( can.can_contain( liquid ).success() );
+        REQUIRE( ccb::domains::items::can_contain( can,  liquid ).success() );
 
         // Before being sealed, it can be best pocket for liquid
         CHECK( has_best_pocket( can, liquid ) );
         // Fill with liquid, seal it, and ensure success
         can.put_in( liquid, pocket_type::CONTAINER );
-        REQUIRE( can.seal() ); // This must succeed, or next assertion is meaningless
+        REQUIRE( ccb::domains::items::seal( can ) ); // This must succeed, or next assertion is meaningless
         // Now sealed, the can cannot be best_pocket for liquid
         CHECK_FALSE( has_best_pocket( can, liquid ) );
     }
@@ -1762,7 +1768,7 @@ TEST_CASE( "pocket_automatic_insertion_container_round_trip", "[pocket][favorite
     CHECK( has_best_pocket( restored, rock ) );
 
     REQUIRE( other_backpack.put_in( rock, pocket_type::CONTAINER ).success() );
-    CHECK_FALSE( other_backpack.is_container_empty() );
+    CHECK_FALSE( ccb::domains::items::is_container_empty( other_backpack ) );
 }
 
 TEST_CASE( "pocket_default_disabling_only_affects_player_inventory", "[pocket][favorite][item]" )
@@ -1810,8 +1816,8 @@ TEST_CASE( "stacked_pickup_respects_default_pocket_disabling", "[pocket][favorit
     REQUIRE( ccb::domains::character::can_stash_partial( player,  ammo ) );
     REQUIRE( ccb::domains::character::i_add_or_fill( player,  ammo, true, nullptr, nullptr, false, false, false ).success() );
     CHECK( ammo.charges == 0 );
-    CHECK( ( **disabled_pack ).is_container_empty() );
-    REQUIRE_FALSE( ( **enabled_pack ).is_container_empty() );
+    CHECK( ccb::domains::items::is_container_empty( ( **disabled_pack ) ) );
+    REQUIRE_FALSE( ccb::domains::items::is_container_empty( ( **enabled_pack ) ) );
     CHECK( ( **enabled_pack ).only_item().charges == 10 );
 }
 
@@ -1828,7 +1834,7 @@ TEST_CASE( "pocket_charge_filling_only_applies_default_to_player", "[pocket][fav
 
     SECTION( "player_default_disabled" ) {
         CHECK( pocket->fill_with( ammo, player, 10, false, false ) == 0 );
-        CHECK( backpack.is_container_empty() );
+        CHECK( ccb::domains::items::is_container_empty( backpack ) );
     }
     SECTION( "player_explicitly_enabled" ) {
         pocket->settings.set_disabled( false );
@@ -1844,7 +1850,7 @@ TEST_CASE( "pocket_charge_filling_only_applies_default_to_player", "[pocket][fav
     SECTION( "npc_respects_explicit_disabling" ) {
         pocket->settings.set_disabled( true );
         CHECK( pocket->fill_with( ammo, follower, 10, false, false ) == 0 );
-        CHECK( backpack.is_container_empty() );
+        CHECK( ccb::domains::items::is_container_empty( backpack ) );
     }
 }
 
@@ -1920,7 +1926,7 @@ TEST_CASE( "pocket_default_disabling_preserves_generated_contents", "[pocket][fa
     const override_option default_insertion( "AUTO_INSERT_POCKETS_DISABLED", "true" );
     item liquid( itype_test_liquid );
     liquid.charges = 5;
-    const item filled = liquid.in_container( itype_test_waterskin, 5 );
+    const item filled = ccb::domains::items::in_container( liquid,  itype_test_waterskin, 5 );
     CHECK( filled.typeId() == itype_test_waterskin );
     const std::list<const item *> contents = filled.all_items_top();
     REQUIRE( contents.size() == 1 );
@@ -1935,13 +1941,13 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_items", "[pocket][favorite][item]
     item test_item( itype_test_rock );
 
     item test_item_same_category( itype_test_rag );
-    REQUIRE( test_item.get_category_shallow().id ==
-             test_item_same_category.get_category_shallow().id );
+    REQUIRE( ccb::domains::items::get_category_shallow( test_item ).id ==
+             ccb::domains::items::get_category_shallow( test_item_same_category ).id );
     REQUIRE_FALSE( test_item.typeId() == test_item_same_category.typeId() );
 
     item test_item_different_category( itype_test_apple );
-    REQUIRE_FALSE( test_item.get_category_shallow().id ==
-                   test_item_different_category.get_category_shallow().id );
+    REQUIRE_FALSE( ccb::domains::items::get_category_shallow( test_item ).id ==
+                   ccb::domains::items::get_category_shallow( test_item_different_category ).id );
     REQUIRE_FALSE( test_item.typeId() == test_item_different_category.typeId() );
 
     // Default settings allow all items
@@ -1959,7 +1965,7 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_items", "[pocket][favorite][item]
     SECTION( "blacklists" ) {
         WHEN( "item category blacklisted" ) {
             item_pocket::favorite_settings settings;
-            settings.blacklist_category( test_item.get_category_shallow().id );
+            settings.blacklist_category( ccb::domains::items::get_category_shallow( test_item ).id );
             THEN( "that category blocked" ) {
                 REQUIRE_FALSE( settings.accepts_item( test_item ) );
                 REQUIRE_FALSE( settings.accepts_item( test_item_same_category ) );
@@ -1981,7 +1987,7 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_items", "[pocket][favorite][item]
     SECTION( "whitelists" ) {
         WHEN( "item category whitelisted" ) {
             item_pocket::favorite_settings settings;
-            settings.whitelist_category( test_item.get_category_shallow().id );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( test_item ).id );
             THEN( "other categories blocked" ) {
                 REQUIRE( settings.accepts_item( test_item ) );
                 REQUIRE( settings.accepts_item( test_item_same_category ) );
@@ -2023,27 +2029,27 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_items", "[pocket][favorite][item]
 
         WHEN( "same category first whitelisted then blacklisted" ) {
             item_pocket::favorite_settings settings;
-            settings.whitelist_category( test_item.get_category_shallow().id );
-            REQUIRE( settings.get_category_whitelist().count( test_item.get_category_shallow().id ) );
-            settings.blacklist_category( test_item.get_category_shallow().id );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( test_item ).id );
+            REQUIRE( settings.get_category_whitelist().count( ccb::domains::items::get_category_shallow( test_item ).id ) );
+            settings.blacklist_category( ccb::domains::items::get_category_shallow( test_item ).id );
             THEN( "category should be removed from the whitelist" ) {
-                REQUIRE_FALSE( settings.get_category_whitelist().count( test_item.get_category_shallow().id ) );
+                REQUIRE_FALSE( settings.get_category_whitelist().count( ccb::domains::items::get_category_shallow( test_item ).id ) );
             }
         }
 
         WHEN( "same category first blacklisted then whitelisted" ) {
             item_pocket::favorite_settings settings;
-            settings.blacklist_category( test_item.get_category_shallow().id );
-            REQUIRE( settings.get_category_blacklist().count( test_item.get_category_shallow().id ) );
-            settings.whitelist_category( test_item.get_category_shallow().id );
+            settings.blacklist_category( ccb::domains::items::get_category_shallow( test_item ).id );
+            REQUIRE( settings.get_category_blacklist().count( ccb::domains::items::get_category_shallow( test_item ).id ) );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( test_item ).id );
             THEN( "category should be removed from the blacklist" ) {
-                REQUIRE_FALSE( settings.get_category_blacklist().count( test_item.get_category_shallow().id ) );
+                REQUIRE_FALSE( settings.get_category_blacklist().count( ccb::domains::items::get_category_shallow( test_item ).id ) );
             }
         }
 
         WHEN( "category whitelisted but item blacklisted" ) {
             item_pocket::favorite_settings settings;
-            settings.whitelist_category( test_item.get_category_shallow().id );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( test_item ).id );
             settings.blacklist_item( test_item.typeId() );
             THEN( "item blacklist override category allownace" ) {
                 REQUIRE_FALSE( settings.accepts_item( test_item ) );
@@ -2055,7 +2061,7 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_items", "[pocket][favorite][item]
 
         WHEN( "category whitelisted and item whitelisted" ) {
             item_pocket::favorite_settings settings;
-            settings.whitelist_category( test_item.get_category_shallow().id );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( test_item ).id );
             settings.whitelist_item( test_item.typeId() );
             THEN( "either category or item must match" ) {
                 REQUIRE( settings.accepts_item( test_item ) );
@@ -2066,7 +2072,7 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_items", "[pocket][favorite][item]
 
         WHEN( "category blacklisted but item whitelisted" ) {
             item_pocket::favorite_settings settings;
-            settings.blacklist_category( test_item.get_category_shallow().id );
+            settings.blacklist_category( ccb::domains::items::get_category_shallow( test_item ).id );
             settings.whitelist_item( test_item.typeId() );
             THEN( "item allowance override category restrictions" ) {
                 REQUIRE( settings.accepts_item( test_item ) );
@@ -2078,7 +2084,7 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_items", "[pocket][favorite][item]
 
         WHEN( "category blacklisted and item blacklisted" ) {
             item_pocket::favorite_settings settings;
-            settings.blacklist_category( test_item.get_category_shallow().id );
+            settings.blacklist_category( ccb::domains::items::get_category_shallow( test_item ).id );
             settings.blacklist_item( test_item.typeId() );
             THEN( "both category and item are blocked" ) {
                 REQUIRE_FALSE( settings.accepts_item( test_item ) );
@@ -2113,14 +2119,14 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_containers", "[pocket][favorite][
             }
         }
         WHEN( "item container category is whitelisted" ) {
-            settings.whitelist_category( item_plastic_bag.get_category_shallow().id );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( item_plastic_bag ).id );
 
             THEN( "item container should be accepted" ) {
                 REQUIRE( settings.accepts_item( item_plastic_bag ) );
             }
         }
         WHEN( "item container category is blacklisted" ) {
-            settings.blacklist_category( item_plastic_bag.get_category_shallow().id );
+            settings.blacklist_category( ccb::domains::items::get_category_shallow( item_plastic_bag ).id );
 
             THEN( "item container should not be accepted" ) {
                 REQUIRE_FALSE( settings.accepts_item( item_plastic_bag ) );
@@ -2138,8 +2144,8 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_containers", "[pocket][favorite][
         item item_paper = item( itype_paper );
         item item_pencil = item( itype_pencil );
 
-        item_plastic_bag.force_insert_item( item_paper, pocket_container );
-        item_plastic_bag.force_insert_item( item_pencil, pocket_container );
+        ccb::domains::items::force_insert_item( item_plastic_bag,  item_paper, pocket_container );
+        ccb::domains::items::force_insert_item( item_plastic_bag,  item_pencil, pocket_container );
 
         WHEN( "all items in container are whitelisted" ) {
             settings.whitelist_item( item_paper.typeId() );
@@ -2172,15 +2178,15 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_containers", "[pocket][favorite][
             }
         }
         WHEN( "all item categories in container are whitelisted" ) {
-            settings.whitelist_category( item_paper.get_category_shallow().id );
-            settings.whitelist_category( item_pencil.get_category_shallow().id );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( item_paper ).id );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( item_pencil ).id );
 
             THEN( "container should be accepted" ) {
                 REQUIRE( settings.accepts_item( item_plastic_bag ) );
                 REQUIRE_FALSE( settings.accepts_item( item( itype_bag_plastic ) ) );
             }
             WHEN( "item container category is blacklisted" ) {
-                settings.blacklist_category( item_plastic_bag.get_category_shallow().id );
+                settings.blacklist_category( ccb::domains::items::get_category_shallow( item_plastic_bag ).id );
 
                 THEN( "item container should not be accepted" ) {
                     REQUIRE_FALSE( settings.accepts_item( item_plastic_bag ) );
@@ -2188,13 +2194,13 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_containers", "[pocket][favorite][
             }
         }
         WHEN( "only some item categories in container are whitelisted" ) {
-            settings.whitelist_category( item_paper.get_category_shallow().id );
+            settings.whitelist_category( ccb::domains::items::get_category_shallow( item_paper ).id );
 
             THEN( "container should not be accepted" ) {
                 REQUIRE_FALSE( settings.accepts_item( item_plastic_bag ) );
             }
             WHEN( "item container category is whitelisted" ) {
-                settings.whitelist_category( item_plastic_bag.get_category_shallow().id );
+                settings.whitelist_category( ccb::domains::items::get_category_shallow( item_plastic_bag ).id );
 
                 THEN( "item container should be accepted" ) {
                     REQUIRE( settings.accepts_item( item_plastic_bag ) );
@@ -2211,7 +2217,7 @@ TEST_CASE( "pocket_favorites_allow_or_restrict_containers", "[pocket][favorite][
     GIVEN( "item container contains liquid" ) {
         item item_clean_water = item( itype_water_clean );
         item item_bottled_water = item( itype_bottle_plastic );
-        REQUIRE( item_bottled_water.fill_with( item_clean_water ) > 0 );
+        REQUIRE( ccb::domains::items::fill_with( item_bottled_water,  item_clean_water ) > 0 );
 
         WHEN( "liquid item is whitelisted" ) {
             settings.whitelist_item( item_clean_water.typeId() );
@@ -2414,7 +2420,7 @@ TEST_CASE( "guns_and_gunmods", "[pocket][gunmod]" )
     item m4a1( itype_debug_modular_m4_carbine );
     item strap( itype_shoulder_strap );
     // Guns cannot "contain" gunmods, but gunmods can be inserted into guns
-    CHECK_FALSE( m4a1.can_contain( strap ).success() );
+    CHECK_FALSE( ccb::domains::items::can_contain( m4a1,  strap ).success() );
     CHECK( m4a1.put_in( strap, pocket_type::MOD ).success() );
 }
 
@@ -2423,7 +2429,7 @@ TEST_CASE( "usb_drives_and_software", "[pocket][software]" )
     item usb( itype_usb_drive );
     item software( itype_software_math );
     // USB drives aren't containers, and cannot "contain" software, but software can be inserted
-    CHECK_FALSE( usb.can_contain( software ).success() );
+    CHECK_FALSE( ccb::domains::items::can_contain( usb,  software ).success() );
     CHECK( usb.put_in( software, pocket_type::E_FILE_STORAGE ).success() );
 }
 
@@ -2485,7 +2491,7 @@ static void test_pickup_autoinsert_results( Character &u, bool wear, const item_
         }
         item *top_it = wear ? &u.inventory_state().worn.front() : &*u.get_wielded_item();
         // top-level container still contains nested container
-        CHECK( !!top_it->contained_where( *nested.get_item() ) );
+        CHECK( !!ccb::domains::items::contained_where( *(top_it),  *nested.get_item() ) );
     }
 }
 
@@ -2548,7 +2554,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, 60, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, 60, false, false, true );
             THEN( "pickup none" ) {
                 test_pickup_autoinsert_results( u, wear, {}, 4, 60, 0 );
             }
@@ -2565,7 +2571,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, 60, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, 60, false, false, true );
             for( item_pocket *&pkts : pack->get_contents().get_container_pockets() ) {
                 pkts->settings.set_disabled( true );
             }
@@ -2583,7 +2589,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, soft_nested ? 59 : 44, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, soft_nested ? 59 : 44, false, false, true );
             item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
             THEN( ( soft_nested ? "pickup none, nested empty" : "pickup all, nested filled" ) ) {
                 if( soft_nested ) {
@@ -2609,7 +2615,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, soft_nested ? 59 : 44, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, soft_nested ? 59 : 44, false, false, true );
             item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
             for( item_pocket *&pkts : pack->get_contents().get_container_pockets() ) {
                 pkts->settings.set_disabled( true );
@@ -2634,7 +2640,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, soft_nested ? 59 : 44, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, soft_nested ? 59 : 44, false, false, true );
             item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
             for( item_pocket *&pkts : pack->get_contents().get_container_pockets() ) {
                 pkts->settings.set_disabled( true );
@@ -2660,7 +2666,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, soft_nested ? 59 : 44, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, soft_nested ? 59 : 44, false, false, true );
             item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
             for( item_pocket *&pkts : c->get_contents().get_container_pockets() ) {
                 pkts->settings.set_disabled( true );
@@ -2684,7 +2690,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, soft_nested ? 59 : 44, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, soft_nested ? 59 : 44, false, false, true );
             item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
             for( item_pocket *&pkts : c->get_contents().get_container_pockets() ) {
                 pkts->settings.whitelist_item( obj1->typeId() );
@@ -2715,7 +2721,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, soft_nested ? 59 : 44, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, soft_nested ? 59 : 44, false, false, true );
             item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
             for( item_pocket *&pkts : c->get_contents().get_container_pockets() ) {
                 pkts->settings.whitelist_item( obj1->typeId() );
@@ -2839,7 +2845,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, soft_nested ? 59 : 44, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, soft_nested ? 59 : 44, false, false, true );
             item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
             for( item_pocket *&pkts : c->get_contents().get_container_pockets() ) {
                 pkts->settings.set_priority( 50 );
@@ -2875,7 +2881,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
             }
         }
         WHEN( "no space available in backpack" ) {
-            pack->fill_with( soft_obj, soft_nested ? 59 : 44, false, false, true );
+            ccb::domains::items::fill_with( *(pack),  soft_obj, soft_nested ? 59 : 44, false, false, true );
             item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
             for( item_pocket *&pkts : c->get_contents().get_container_pockets() ) {
                 pkts->settings.set_priority( 50 );
@@ -2946,10 +2952,10 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
     GIVEN( "character wearing a multipocket liquid container" ) {
         item_location suit( u, & **u.wear_item( cont_suit, false ) );
         REQUIRE( !!suit );
-        REQUIRE( suit->is_container_empty() );
+        REQUIRE( ccb::domains::items::is_container_empty( *(suit) ) );
 
         WHEN( "unloading liquid from a full container into worn container" ) {
-            jug_w_water->fill_with( water );
+            ccb::domains::items::fill_with( *(jug_w_water),  water );
             REQUIRE( jug_w_water->all_items_top().size() == 1 );
             REQUIRE( jug_w_water->all_items_top().front()->charges == 15 );
             struct liquid_dest_opt liquid_target;
@@ -2975,8 +2981,8 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
         }
 
         WHEN( "unloading liquid from a full container into partly filled worn container" ) {
-            suit->fill_with( water, 4 );
-            jug_w_water->fill_with( water );
+            ccb::domains::items::fill_with( *(suit),  water, 4 );
+            ccb::domains::items::fill_with( *(jug_w_water),  water );
             REQUIRE( suit->only_item().charges == 4 );
             REQUIRE( jug_w_water->all_items_top().size() == 1 );
             REQUIRE( jug_w_water->all_items_top().front()->charges == 15 );
@@ -3003,7 +3009,7 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
         }
 
         WHEN( "unloading liquid from an almost empty container into worn container" ) {
-            jug_w_water->fill_with( water, 2 );
+            ccb::domains::items::fill_with( *(jug_w_water),  water, 2 );
             REQUIRE( jug_w_water->all_items_top().size() == 1 );
             REQUIRE( jug_w_water->all_items_top().front()->charges == 2 );
             struct liquid_dest_opt liquid_target;
@@ -3018,15 +3024,15 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             jug_w_water->remove_item( jug_w_water->only_item() );
             THEN( "liquid fills one of the worn container's pockets, none left over" ) {
                 CHECK( u.get_moves() == 0 );
-                CHECK( jug_w_water->is_container_empty() );
+                CHECK( ccb::domains::items::is_container_empty( *(jug_w_water) ) );
                 CHECK( suit->all_items_top().size() == 1 );
                 CHECK( suit->all_items_top().front()->charges == 2 );
             }
         }
 
         WHEN( "unloading liquid from an almost empty container into partly filled worn container" ) {
-            suit->fill_with( water, 5 );
-            jug_w_water->fill_with( water, 2 );
+            ccb::domains::items::fill_with( *(suit),  water, 5 );
+            ccb::domains::items::fill_with( *(jug_w_water),  water, 2 );
             REQUIRE( suit->only_item().charges == 5 );
             REQUIRE( jug_w_water->all_items_top().size() == 1 );
             REQUIRE( jug_w_water->all_items_top().front()->charges == 2 );
@@ -3042,7 +3048,7 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             jug_w_water->remove_item( jug_w_water->only_item() );
             THEN( "liquid fills one of the worn container's pockets, none left over" ) {
                 CHECK( u.get_moves() == 0 );
-                CHECK( jug_w_water->is_container_empty() );
+                CHECK( ccb::domains::items::is_container_empty( *(jug_w_water) ) );
                 CHECK( suit->all_items_top().size() == 2 );
                 int total = 0;
                 for( item *&it : suit->all_items_top() ) {
@@ -3055,8 +3061,8 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
         }
 
         WHEN( "unloading liquid from worn container into empty container" ) {
-            REQUIRE( jug_w_water->is_container_empty() );
-            suit->fill_with( water );
+            REQUIRE( ccb::domains::items::is_container_empty( *(jug_w_water) ) );
+            ccb::domains::items::fill_with( *(suit),  water );
             REQUIRE( suit->all_items_top().size() == 2 );
             struct liquid_dest_opt liquid_target;
             liquid_target.pos = suit.pos_bub( m );
@@ -3074,13 +3080,13 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
                 CHECK( u.get_moves() == 0 );
                 CHECK( !jug_w_water->only_item().is_null() );
                 CHECK( jug_w_water->only_item().charges == 12 );
-                CHECK( suit->is_container_empty() );
+                CHECK( ccb::domains::items::is_container_empty( *(suit) ) );
             }
         }
 
         WHEN( "unloading liquid from worn container into partly filled container" ) {
-            suit->fill_with( water );
-            jug_w_water->fill_with( water, 8 );
+            ccb::domains::items::fill_with( *(suit),  water );
+            ccb::domains::items::fill_with( *(jug_w_water),  water, 8 );
             REQUIRE( suit->all_items_top().size() == 2 );
             REQUIRE( jug_w_water->only_item().charges == 8 );
             struct liquid_dest_opt liquid_target;
@@ -3115,7 +3121,7 @@ static bool test_wallet_filled( Item_spawn_data *wallet_group )
     for( const item &it : dummy ) {
         if( it.typeId() == wallet_t ) {
             wallets++;
-            CHECK( !it.empty_container() );
+            CHECK( !ccb::domains::items::empty_container( it ) );
         }
     }
     return wallets == 1;
@@ -3164,7 +3170,7 @@ TEST_CASE( "best_pocket_for_pocket-holster_mix", "[pocket][item]" )
         REQUIRE( tb->typeId() == tool_belt.typeId() );
 
         WHEN( "attaching flashlight to tool belt" ) {
-            REQUIRE( tb->can_holster( *fl ) );
+            REQUIRE( ccb::domains::items::can_holster( *(tb),  *fl ) );
             const holster_actor *ptr = dynamic_cast<const holster_actor *>
                                        ( tb->type->get_use( "holster" )->get_actor_ptr() );
             REQUIRE( !!ptr );
@@ -3173,7 +3179,7 @@ TEST_CASE( "best_pocket_for_pocket-holster_mix", "[pocket][item]" )
             THEN( "flashlight stored in smallest available holster" ) {
                 bool found = false;
                 const std::list<std::string> valid_pkts = { "P4", "P5", "P6" };
-                for( const item_pocket *pkt : tb->get_container_pockets() ) {
+                for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *(tb) ) ) {
                     if( !pkt->empty() && pkt->front().typeId() == flashlight.typeId() ) {
                         CAPTURE( pkt->get_pocket_data()->pocket_name.translated() );
                         CHECK( !found ); // we shouldn't find this item in multiple pockets
@@ -3192,12 +3198,12 @@ TEST_CASE( "best_pocket_for_pocket-holster_mix", "[pocket][item]" )
         }
 
         WHEN( "attaching flashlight to tool belt, whitelisted pocket 1" ) {
-            for( item_pocket *pkt : tb->get_container_pockets() ) {
+            for( item_pocket *pkt : ccb::domains::items::get_container_pockets( *(tb) ) ) {
                 if( pkt->get_pocket_data()->pocket_name.translated() == "P1" ) {
                     pkt->settings.whitelist_item( flashlight.typeId() );
                 }
             }
-            REQUIRE( tb->can_holster( *fl ) );
+            REQUIRE( ccb::domains::items::can_holster( *(tb),  *fl ) );
             const holster_actor *ptr = dynamic_cast<const holster_actor *>
                                        ( tb->type->get_use( "holster" )->get_actor_ptr() );
             REQUIRE( !!ptr );
@@ -3206,7 +3212,7 @@ TEST_CASE( "best_pocket_for_pocket-holster_mix", "[pocket][item]" )
             THEN( "flashlight stored in pocket 1" ) {
                 bool found = false;
                 const std::list<std::string> valid_pkts = { "P1" };
-                for( const item_pocket *pkt : tb->get_container_pockets() ) {
+                for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *(tb) ) ) {
                     if( !pkt->empty() && pkt->front().typeId() == flashlight.typeId() ) {
                         CAPTURE( pkt->get_pocket_data()->pocket_name.translated() );
                         CHECK( !found ); // we shouldn't find this item in multiple pockets
@@ -3225,12 +3231,12 @@ TEST_CASE( "best_pocket_for_pocket-holster_mix", "[pocket][item]" )
         }
 
         WHEN( "attaching flashlight to tool belt, whitelisted pocket 2" ) {
-            for( item_pocket *pkt : tb->get_container_pockets() ) {
+            for( item_pocket *pkt : ccb::domains::items::get_container_pockets( *(tb) ) ) {
                 if( pkt->get_pocket_data()->pocket_name.translated() == "P2" ) {
                     pkt->settings.whitelist_item( flashlight.typeId() );
                 }
             }
-            REQUIRE( tb->can_holster( *fl ) );
+            REQUIRE( ccb::domains::items::can_holster( *(tb),  *fl ) );
             const holster_actor *ptr = dynamic_cast<const holster_actor *>
                                        ( tb->type->get_use( "holster" )->get_actor_ptr() );
             REQUIRE( !!ptr );
@@ -3239,7 +3245,7 @@ TEST_CASE( "best_pocket_for_pocket-holster_mix", "[pocket][item]" )
             THEN( "flashlight stored in pocket 2" ) {
                 bool found = false;
                 const std::list<std::string> valid_pkts = { "P2" };
-                for( const item_pocket *pkt : tb->get_container_pockets() ) {
+                for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *(tb) ) ) {
                     if( !pkt->empty() && pkt->front().typeId() == flashlight.typeId() ) {
                         CAPTURE( pkt->get_pocket_data()->pocket_name.translated() );
                         CHECK( !found ); // we shouldn't find this item in multiple pockets
@@ -3258,12 +3264,12 @@ TEST_CASE( "best_pocket_for_pocket-holster_mix", "[pocket][item]" )
         }
 
         WHEN( "attaching flashlight to tool belt, whitelisted pocket 5" ) {
-            for( item_pocket *pkt : tb->get_container_pockets() ) {
+            for( item_pocket *pkt : ccb::domains::items::get_container_pockets( *(tb) ) ) {
                 if( pkt->get_pocket_data()->pocket_name.translated() == "P5" ) {
                     pkt->settings.whitelist_item( flashlight.typeId() );
                 }
             }
-            REQUIRE( tb->can_holster( *fl ) );
+            REQUIRE( ccb::domains::items::can_holster( *(tb),  *fl ) );
             const holster_actor *ptr = dynamic_cast<const holster_actor *>
                                        ( tb->type->get_use( "holster" )->get_actor_ptr() );
             REQUIRE( !!ptr );
@@ -3272,7 +3278,7 @@ TEST_CASE( "best_pocket_for_pocket-holster_mix", "[pocket][item]" )
             THEN( "flashlight stored in pocket 5" ) {
                 bool found = false;
                 const std::list<std::string> valid_pkts = { "P5" };
-                for( const item_pocket *pkt : tb->get_container_pockets() ) {
+                for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *(tb) ) ) {
                     if( !pkt->empty() && pkt->front().typeId() == flashlight.typeId() ) {
                         CAPTURE( pkt->get_pocket_data()->pocket_name.translated() );
                         CHECK( !found ); // we shouldn't find this item in multiple pockets
@@ -3299,11 +3305,11 @@ TEST_CASE( "item_cannot_contain_contents_it_already_has", "[item][pocket]" )
     item water( itype_water );
 
     water.charges = 1;
-    bottle.fill_with( water, 1 );
-    REQUIRE( !bottle.is_container_empty() );
+    ccb::domains::items::fill_with( bottle,  water, 1 );
+    REQUIRE( !ccb::domains::items::is_container_empty( bottle ) );
     REQUIRE( bottle.only_item().typeId() == water.typeId() );
     backpack.put_in( bottle, pocket_type::CONTAINER );
-    REQUIRE( !backpack.is_container_empty() );
+    REQUIRE( !ccb::domains::items::is_container_empty( backpack ) );
     REQUIRE( backpack.only_item().typeId() == bottle.typeId() );
 
     const tripoint_bub_ms ipos = get_player_character().pos_bub();
@@ -3326,8 +3332,8 @@ TEST_CASE( "item_cannot_contain_contents_it_already_has", "[item][pocket]" )
         }
     }
     CHECK( in_top );
-    CHECK( bottle_loc->can_contain( water_item ).success() );
-    CHECK( !bottle_loc->can_contain( water_item, false, false, true, false, bottle_loc ).success() );
+    CHECK( ccb::domains::items::can_contain( *(bottle_loc),  water_item ).success() );
+    CHECK( !ccb::domains::items::can_contain( *(bottle_loc),  water_item, false, false, true, false, bottle_loc ).success() );
 
     // Check backpack containing bottle containing water
     in_top = false;
@@ -3337,8 +3343,8 @@ TEST_CASE( "item_cannot_contain_contents_it_already_has", "[item][pocket]" )
         }
     }
     CHECK( !in_top );
-    CHECK( backpack_loc->can_contain( water_item ).success() );
-    CHECK( !backpack_loc->can_contain( water_item, false, false, true, false, bottle_loc ).success() );
+    CHECK( ccb::domains::items::can_contain( *(backpack_loc),  water_item ).success() );
+    CHECK( !ccb::domains::items::can_contain( *(backpack_loc),  water_item, false, false, true, false, bottle_loc ).success() );
 }
 
 TEST_CASE( "Sawed_off_fits_in_large_holster", "[item][pocket]" )
@@ -3350,7 +3356,7 @@ TEST_CASE( "Sawed_off_fits_in_large_holster", "[item][pocket]" )
     double_barrel.put_in( item( itype_stock_none, calendar::turn ), pocket_type::MOD );
     double_barrel.put_in( item( itype_barrel_small, calendar::turn ), pocket_type::MOD );
 
-    CHECK( large_holster.can_contain( double_barrel ).success() );
+    CHECK( ccb::domains::items::can_contain( large_holster,  double_barrel ).success() );
 
 }
 
@@ -3363,7 +3369,7 @@ TEST_CASE( "bag_with_restrictions_and_nested_bag_does_not_fit_too_large_items", 
     item mini_backpack( itype_test_mini_backpack );
 
     mini_backpack.put_in( backpack, pocket_type::CONTAINER );
-    REQUIRE( !mini_backpack.is_container_empty() );
+    REQUIRE( !ccb::domains::items::is_container_empty( mini_backpack ) );
     REQUIRE( mini_backpack.only_item().typeId() == backpack.typeId() );
 
     // need to set a setting on the pocket for this to work since that's when nesting starts trying weird stuff
@@ -3371,8 +3377,8 @@ TEST_CASE( "bag_with_restrictions_and_nested_bag_does_not_fit_too_large_items", 
 
     // check if the game thinks the mini bag can contain the second bag (it can't)
     // but that the bag could otherwise fit if not in the parent pocket
-    CHECK( backpack.can_contain( backpack_two ).success() );
-    CHECK( !mini_backpack.can_contain( backpack_two ).success() );
+    CHECK( ccb::domains::items::can_contain( backpack,  backpack_two ).success() );
+    CHECK( !ccb::domains::items::can_contain( mini_backpack,  backpack_two ).success() );
 
 }
 
@@ -3384,16 +3390,16 @@ TEST_CASE( "pocket_leak" )
     map &here = get_map();
     item backpack( itype_test_backpack );
     item water( itype_water );
-    water.set_item_temperature( water.get_freeze_point() );
-    REQUIRE( water.is_frozen_liquid() );
+    ccb::domains::items::set_item_temperature( water,  ccb::domains::items::get_freeze_point( water ) );
+    REQUIRE( ccb::domains::items::is_frozen_liquid( water ) );
     REQUIRE( backpack.put_in( water, pocket_type::CONTAINER ).success() );
 
     WHEN( "single container" ) {
         auto backpack_iter = *u.wear_item( backpack );
         item &bkit = *backpack_iter;
         item &waterit = bkit.only_item();
-        waterit.set_item_temperature( water.get_freeze_point() + units::from_celsius_delta( 10 ) );
-        REQUIRE( !waterit.is_frozen_liquid() );
+        ccb::domains::items::set_item_temperature( waterit,  ccb::domains::items::get_freeze_point( water ) + units::from_celsius_delta( 10 ) );
+        REQUIRE( !ccb::domains::items::is_frozen_liquid( waterit ) );
         REQUIRE( here.i_at( u.pos_bub() ).empty() );
         u.process_turn();
         CHECK( here.i_at( u.pos_bub() ).begin()->typeId() == water.typeId() );
@@ -3404,14 +3410,14 @@ TEST_CASE( "pocket_leak" )
         bool const top_watertight = GENERATE( true, false );
         CAPTURE( top_watertight );
         item top( top_watertight ? itype_55gal_drum : itype_test_backpack );
-        REQUIRE( top.is_watertight_container() == top_watertight );
+        REQUIRE( ccb::domains::items::is_watertight_container( top ) == top_watertight );
         REQUIRE( top.put_in( backpack, pocket_type::CONTAINER ).success() );
         u.wield( top );
         item &topit = *u.get_wielded_item();
         item &bkit = topit.only_item();
         item &wit = bkit.only_item();
-        wit.set_item_temperature( water.get_freeze_point() + units::from_celsius_delta( 10 ) );
-        REQUIRE( !wit.is_frozen_liquid() );
+        ccb::domains::items::set_item_temperature( wit,  ccb::domains::items::get_freeze_point( water ) + units::from_celsius_delta( 10 ) );
+        REQUIRE( !ccb::domains::items::is_frozen_liquid( wit ) );
         REQUIRE( here.i_at( u.pos_bub() ).empty() );
         u.process_turn();
         if( top_watertight ) {
@@ -3432,14 +3438,14 @@ namespace
 {
 void check_whitelist( item const &it, bool should, itype_id const &id )
 {
-    REQUIRE( it.get_container_pockets().size() == 1 );
+    REQUIRE( ccb::domains::items::get_container_pockets( it ).size() == 1 );
     if( should ) {
-        REQUIRE( !it.get_container_pockets().front()->settings.get_item_whitelist().empty() );
-        CHECK( *it.get_container_pockets().front()->settings.get_item_whitelist().begin() ==
+        REQUIRE( !ccb::domains::items::get_container_pockets( it ).front()->settings.get_item_whitelist().empty() );
+        CHECK( *ccb::domains::items::get_container_pockets( it ).front()->settings.get_item_whitelist().begin() ==
                id );
     } else {
-        REQUIRE( it.empty_container() );
-        CHECK( it.get_container_pockets().front()->settings.get_item_whitelist().empty() );
+        REQUIRE( ccb::domains::items::empty_container( it ) );
+        CHECK( ccb::domains::items::get_container_pockets( it ).front()->settings.get_item_whitelist().empty() );
     }
 }
 } // namespace
@@ -3473,16 +3479,16 @@ TEST_CASE( "auto_whitelist", "[item][pocket][item_spawn]" )
     bool const edited = GENERATE( false, true );
     CAPTURE( edited );
     if( edited ) {
-        spawned_in_def_container->get_container_pockets().front()->settings.set_was_edited();
-        spawned_w_modifier->get_container_pockets().front()->settings.set_was_edited();
-        spawned_w_custom_container->get_container_pockets().front()->settings.set_was_edited();
+        ccb::domains::items::get_container_pockets( *(spawned_in_def_container) ).front()->settings.set_was_edited();
+        ccb::domains::items::get_container_pockets( *(spawned_w_modifier) ).front()->settings.set_was_edited();
+        ccb::domains::items::get_container_pockets( *(spawned_w_custom_container) ).front()->settings.set_was_edited();
     }
 
     SECTION( "container emptied by avatar" ) {
         avatar &u = get_avatar();
         itype_id const id = spawned_in_def_container->get_contents().first_item().typeId();
         unload_activity_actor::unload( u, spawned_in_def_container );
-        REQUIRE( spawned_in_def_container->empty_container() );
+        REQUIRE( ccb::domains::items::empty_container( *(spawned_in_def_container) ) );
         check_whitelist( *spawned_in_def_container, edited, id );
     }
 
@@ -3493,12 +3499,12 @@ TEST_CASE( "auto_whitelist", "[item][pocket][item_spawn]" )
         restore_on_out_of_scope restore_temp(
             get_weather().forced_temperature );
         get_weather().forced_temperature = units::from_celsius( 21 );
-        spawned_w_modifier->only_item().set_relative_rot( 10 );
-        REQUIRE( spawned_w_modifier->only_item().has_rotten_away() );
-        spawned_w_modifier->only_item().set_last_temp_check( calendar::turn_zero );
+        ccb::domains::items::set_relative_rot( spawned_w_modifier->only_item(),  10 );
+        REQUIRE( ccb::domains::items::has_rotten_away( spawned_w_modifier->only_item() ) );
+        ccb::domains::items::set_last_temp_check( spawned_w_modifier->only_item(),  calendar::turn_zero );
         calendar::turn += 15_minutes;
         get_map().process_items();
-        REQUIRE( spawned_w_modifier->empty_container() );
+        REQUIRE( ccb::domains::items::empty_container( *(spawned_w_modifier) ) );
         check_whitelist( *spawned_w_modifier, edited, id );
     }
 }
@@ -3571,7 +3577,7 @@ TEST_CASE( "removing_mod_preserves_contents_of_removed_pocket",
     REQUIRE( magazine != nullptr );
     const int64_t magazine_uid = magazine->uid().get_value();
 
-    item *mod = gun.gunmods().front();
+    item *mod = ccb::domains::items::gunmods( gun ).front();
     gun.remove_item( *mod );
 
     const std::list<item *> preserved = gun.all_items_top( pocket_type::MIGRATION );
@@ -3602,8 +3608,8 @@ TEST_CASE( "unload_from_spillable_container", "[item][pocket]" )
         // with a message stating that it would spill.
         REQUIRE( backpack->put_in( item( itype_steel_pan ), pocket_type::CONTAINER ).success() );
         item *steelpan = backpack->all_items_top().front();
-        REQUIRE( steelpan->put_in( pill.in_its_container( 1 ), pocket_type::CONTAINER ).success() );
-        REQUIRE( steelpan->put_in( pill.in_its_container( 4 ), pocket_type::CONTAINER ).success() );
+        REQUIRE( steelpan->put_in( ccb::domains::items::in_its_container( pill,  1 ), pocket_type::CONTAINER ).success() );
+        REQUIRE( steelpan->put_in( ccb::domains::items::in_its_container( pill,  4 ), pocket_type::CONTAINER ).success() );
         WHEN( "unload the pillbottle that only has one pill" ) {
             item *bottle1 = steelpan->all_items_top().front();
             item_location steelpan_loc( backpack_loc, steelpan );

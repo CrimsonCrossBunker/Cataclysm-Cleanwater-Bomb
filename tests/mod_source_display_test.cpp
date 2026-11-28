@@ -24,6 +24,7 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/items/item_display_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -50,13 +51,13 @@ TEST_CASE( "mod_source_display_follows_option_without_debug_mode", "[mod_source]
         const std::string origin = get_origin( rock.type->src );
         std::vector<iteminfo> info;
         const iteminfo_query source_query( { iteminfo_parts::BASE_MOD_SRC } );
-        rock.basic_info( info, &source_query, 1, false );
+        ccb::domains::items::basic_info( rock,  info, &source_query, 1, false );
         CHECK( ( format_item_info( info, {} ).find( origin ) != std::string::npos ) == enabled );
 
         // Comparisons and other callers requesting only weight must not gain an origin line.
         info.clear();
         const iteminfo_query weight_query( { iteminfo_parts::BASE_WEIGHT } );
-        rock.basic_info( info, &weight_query, 1, false );
+        ccb::domains::items::basic_info( rock,  info, &weight_query, 1, false );
         CHECK( format_item_info( info, {} ).find( origin ) == std::string::npos );
     }
 

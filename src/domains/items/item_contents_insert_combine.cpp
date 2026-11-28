@@ -1,4 +1,6 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -104,7 +106,7 @@ void item_contents::read_mods( item_contents &read_input )
                 }
             }
             for( item &it : pocket.edit_contents() ) {
-                if( it.is_gunmod() || it.is_toolmod() ) {
+                if( it.is_gunmod() || ccb::domains::items::is_toolmod( it ) ) {
                     insert_item( std::move( it ), pocket_type::MOD );
                 } else {
                     debugmsg( "Non-mod %s in MOD pocket!", it.tname() );
@@ -225,7 +227,7 @@ void item_contents::combine( item_contents &&read_input, const bool convert,
                 continue;
             }
             item magazine( magazine_type );
-            magazine.ammo_unset();
+            ccb::domains::items::ammo_unset( magazine );
             // Check the loaded magazine fits before moving any saved contents.
             const ret_val<item *> staged = magazine.get_contents().insert_item( ammo,
                 pocket_type::MAGAZINE );
@@ -445,7 +447,7 @@ std::pair<item_location, item_pocket *> item_contents::best_pocket( const item &
             continue;
         }
         if( !pocket.is_type( pocket_type::CONTAINER ) &&
-            !( pocket.is_type( pocket_type::E_FILE_STORAGE ) && it.is_estorable_exclusive() ) ) {
+            !( pocket.is_type( pocket_type::E_FILE_STORAGE ) && ccb::domains::items::is_estorable_exclusive( it ) ) ) {
             // best pocket is for picking stuff up.
             // containers are the only pockets that are available for such...
             // unless it's an e-device spawning with contents; we can do this here because

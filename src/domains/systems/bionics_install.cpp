@@ -100,6 +100,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 static const efftype_id effect_assisted( "assisted" );
@@ -265,7 +266,7 @@ ret_val<void> ccb::domains::character::is_installable( const Character &char_sel
                                 _( "/!\\ CBM is not sterile. /!\\ Please use autoclave to sterilize." ) :
                                 _( "CBM is not sterile." );
         return ret_val<void>::make_failure( msg );
-    } else if( it->has_fault( fault_bionic_salvaged ) ) {
+    } else if( ccb::domains::items::has_fault( *(it),  fault_bionic_salvaged ) ) {
         return ret_val<void>::make_failure( _( "CBM already deployed.  Please reset to factory state." ) );
     } else if( char_self.has_bionic( bid ) && !bid->dupes_allowed ) {
         return ret_val<void>::make_failure( _( "CBM is already installed." ) );
@@ -276,7 +277,7 @@ ret_val<void> ccb::domains::character::is_installable( const Character &char_sel
         return ret_val<void>::make_failure( _( "CBM not compatible with patient's body." ) );
     } else if( bid->upgraded_bionic &&
                !char_self.has_bionic( bid->upgraded_bionic ) &&
-               it->is_upgrade() ) {
+               ccb::domains::items::is_upgrade( *(it) ) ) {
         return ret_val<void>::make_failure( _( "No base version installed." ) );
     } else if( bid->required_bionic &&
                !char_self.has_bionic( bid->required_bionic ) ) {
@@ -648,7 +649,7 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
         item cbm( bid->itype() );
         cbm.set_flag( flag_NO_STERILE );
         cbm.set_flag( flag_NO_PACKED );
-        cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
+        ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
         get_map().add_item( patient_pos, cbm );
     }
 }

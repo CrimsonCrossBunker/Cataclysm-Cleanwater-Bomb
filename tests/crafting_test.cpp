@@ -87,6 +87,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 
@@ -515,11 +519,11 @@ static void give_tools( const std::vector<item> &tools, const bool plug_in )
 
     std::vector<item> boil;
     for( const item &gear : tools ) {
-        if( gear.get_quality( qual_BOIL, false ) == 0 ) {
+        if( ccb::domains::items::get_quality( gear,  qual_BOIL, false ) == 0 ) {
             item_location added_tool = player_character.i_add( gear );
             REQUIRE( added_tool );
             if( plug_in && added_tool->can_link_up() ) {
-                REQUIRE( added_tool->link_to( get_map().veh_at( player_character.pos_bub() + tripoint::north ),
+                REQUIRE( ccb::domains::items::link_to( *(added_tool),  get_map().veh_at( player_character.pos_bub() + tripoint::north ),
                                               link_state::automatic ).success() );
             }
         } else {
@@ -660,7 +664,7 @@ static int craft_until_step( const recipe_id &rid, int target_step )
     int guard = 0;
     while( player_character.mind().activity.id() == ACT_CRAFT ) {
         item_location craft = player_character.get_wielded_item();
-        if( craft && craft->is_craft() && craft->get_current_step() >= target_step ) {
+        if( craft && craft->is_craft() && ccb::domains::items::get_current_step( *(craft) ) >= target_step ) {
             break;
         }
         REQUIRE( ++guard < 100000 );
@@ -668,7 +672,7 @@ static int craft_until_step( const recipe_id &rid, int target_step )
         player_character.mind().activity.do_turn( player_character );
     }
     item_location craft = player_character.get_wielded_item();
-    return ( craft && craft->is_craft() ) ? craft->get_current_step() : -1;
+    return ( craft && craft->is_craft() ) ? ccb::domains::items::get_current_step( *(craft) ) : -1;
 }
 
 static int test_craft_for_prof( const recipe_id &rid, const proficiency_id &prof,
@@ -917,7 +921,7 @@ TEST_CASE( "UPS_shows_as_a_crafting_component", "[crafting][ups]" )
     clear_character( dummy );
     dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
     item_location ups = dummy.i_add( item( itype_UPS_ON ) );
-    item ups_mag( ups->magazine_default() );
+    item ups_mag( ccb::domains::items::magazine_default( *(ups) ) );
     ups_mag.ammo_set( ups_mag.ammo_default(), 259 );
     ret_val<void> result = ups->put_in( ups_mag, pocket_type::MAGAZINE_WELL );
     INFO( result.c_str() );
@@ -952,7 +956,7 @@ TEST_CASE( "UPS_modded_tools", "[crafting][ups]" )
         REQUIRE( dummy.has_item( *ups_loc ) );
     }
 
-    item ups_mag( ups_loc->magazine_default() );
+    item ups_mag( ccb::domains::items::magazine_default( *(ups_loc) ) );
     ups_mag.ammo_set( ups_mag.ammo_default(), ammo_count );
     ret_val<void> result = ups_loc->put_in( ups_mag, pocket_type::MAGAZINE_WELL );
     REQUIRE( result.success() );
@@ -988,7 +992,7 @@ TEST_CASE( "UPS_modded_tools_dedup_one_pool_across_two_tools", "[crafting][ups]"
     // One UPS with N charges, carried.
     constexpr int ups_charges = 259;
     item_location ups_loc = dummy.i_add( item( itype_UPS_ON ) );
-    item ups_mag( ups_loc->magazine_default() );
+    item ups_mag( ccb::domains::items::magazine_default( *(ups_loc) ) );
     ups_mag.ammo_set( ups_mag.ammo_default(), ups_charges );
     REQUIRE( ups_loc->put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
     REQUIRE( units::to_kilojoule( ccb::domains::character::available_ups( dummy ) ) == ups_charges );
@@ -1124,7 +1128,7 @@ TEST_CASE( "tools_use_charge_to_craft", "[crafting][charge]" )
             tools.push_back( plastic_molding );
 
             item ups( itype_UPS_off );
-            item ups_mag( ups.magazine_default() );
+            item ups_mag( ccb::domains::items::magazine_default( ups ) );
             ups_mag.ammo_set( ups_mag.ammo_default(), 10 );
             ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL );
             tools.push_back( ups );
@@ -1220,21 +1224,21 @@ TEST_CASE( "craft_continue_preserves_per_step_tool_buckets", "[crafting][charge]
         REQUIRE( craft.is_craft() );
 
         // Mark the Solder step partly debited, then force a continuation rebuild.
-        craft.set_current_step( 1 );
-        std::vector<std::vector<step_tool_alloc>> allocs = craft.get_step_tool_allocs();
+        ccb::domains::items::set_current_step( craft,  1 );
+        std::vector<std::vector<step_tool_alloc>> allocs = ccb::domains::items::get_step_tool_allocs( craft );
         REQUIRE( allocs.size() == 3 );
         REQUIRE_FALSE( allocs[1].empty() );
         allocs[1][0].consumed_buckets = 7;
-        craft.set_step_tool_allocs( allocs );
-        craft.set_tools_to_continue( false );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocs );
+        ccb::domains::items::set_tools_to_continue( craft,  false );
 
         REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
-        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = ccb::domains::items::get_step_tool_allocs( craft );
         CHECK( rebuilt.size() == 3 );
         REQUIRE_FALSE( rebuilt[1].empty() );
         CHECK( rebuilt[1][0].consumed_buckets == 7 );
-        CHECK( craft.has_tools_to_continue() );
+        CHECK( ccb::domains::items::has_tools_to_continue( craft ) );
     }
 
     SECTION( "cleared prior allocations rebuild every step" ) {
@@ -1248,17 +1252,17 @@ TEST_CASE( "craft_continue_preserves_per_step_tool_buckets", "[crafting][charge]
 
         // Simulate a save whose allocations were scrubbed by load validation:
         // resume must rebuild all steps, not just the current one.
-        craft.set_current_step( 0 );
-        craft.set_step_tool_allocs( {} );
-        craft.set_tools_to_continue( false );
+        ccb::domains::items::set_current_step( craft,  0 );
+        ccb::domains::items::set_step_tool_allocs( craft,  {} );
+        ccb::domains::items::set_tools_to_continue( craft,  false );
 
         REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
-        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = ccb::domains::items::get_step_tool_allocs( craft );
         REQUIRE( rebuilt.size() == 3 );
         // The charged Solder step (1) is reallocated even though step 0 is current.
         CHECK_FALSE( rebuilt[1].empty() );
-        CHECK( craft.has_tools_to_continue() );
+        CHECK( ccb::domains::items::has_tools_to_continue( craft ) );
     }
 
     SECTION( "stepless recipe keeps its implicit-step buckets" ) {
@@ -1270,21 +1274,21 @@ TEST_CASE( "craft_continue_preserves_per_step_tool_buckets", "[crafting][charge]
         item &craft = *craft_loc;
         REQUIRE( craft.is_craft() );
 
-        std::vector<std::vector<step_tool_alloc>> allocs = craft.get_step_tool_allocs();
+        std::vector<std::vector<step_tool_alloc>> allocs = ccb::domains::items::get_step_tool_allocs( craft );
         REQUIRE( allocs.size() == 1 );
         REQUIRE_FALSE( allocs[0].empty() );
         allocs[0][0].consumed_buckets = 7;
-        craft.set_step_tool_allocs( allocs );
-        craft.set_tools_to_continue( false );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocs );
+        ccb::domains::items::set_tools_to_continue( craft,  false );
 
         REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
-        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = ccb::domains::items::get_step_tool_allocs( craft );
         REQUIRE( rebuilt.size() == 1 );
         REQUIRE_FALSE( rebuilt[0].empty() );
         // Without carrying buckets, a stepless resume would re-debit from zero.
         CHECK( rebuilt[0][0].consumed_buckets == 7 );
-        CHECK( craft.has_tools_to_continue() );
+        CHECK( ccb::domains::items::has_tools_to_continue( craft ) );
     }
 }
 
@@ -1303,7 +1307,7 @@ TEST_CASE( "craft_continue_matches_duplicate_step_tool_allocs_positionally",
     item &craft = *craft_loc;
     REQUIRE( craft.is_craft() );
 
-    std::vector<std::vector<step_tool_alloc>> allocs = craft.get_step_tool_allocs();
+    std::vector<std::vector<step_tool_alloc>> allocs = ccb::domains::items::get_step_tool_allocs( craft );
     REQUIRE( allocs.size() == 1 );
     REQUIRE( allocs[0].size() == 2 );
 
@@ -1311,12 +1315,12 @@ TEST_CASE( "craft_continue_matches_duplicate_step_tool_allocs_positionally",
         // Two same-type allocations debited to different depths.
         allocs[0][0].consumed_buckets = 5;
         allocs[0][1].consumed_buckets = 12;
-        craft.set_step_tool_allocs( allocs );
-        craft.set_tools_to_continue( false );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocs );
+        ccb::domains::items::set_tools_to_continue( craft,  false );
 
         REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
-        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = ccb::domains::items::get_step_tool_allocs( craft );
         REQUIRE( rebuilt.size() == 1 );
         REQUIRE( rebuilt[0].size() == 2 );
         // Each allocation keeps its own depth instead of both inheriting the first's.
@@ -1330,12 +1334,12 @@ TEST_CASE( "craft_continue_matches_duplicate_step_tool_allocs_positionally",
         allocs[0][0].sel.comp.type = itype_2x4;
         allocs[0][0].consumed_buckets = 5;
         allocs[0][1].consumed_buckets = 12;
-        craft.set_step_tool_allocs( allocs );
-        craft.set_tools_to_continue( false );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocs );
+        ccb::domains::items::set_tools_to_continue( craft,  false );
 
         REQUIRE( ccb::domains::character::can_continue_craft( u,  craft ) );
 
-        const std::vector<std::vector<step_tool_alloc>> &rebuilt = craft.get_step_tool_allocs();
+        const std::vector<std::vector<step_tool_alloc>> &rebuilt = ccb::domains::items::get_step_tool_allocs( craft );
         REQUIRE( rebuilt.size() == 1 );
         REQUIRE( rebuilt[0].size() == 2 );
         // The depth carries forward instead of resetting to zero, so the resume
@@ -1406,7 +1410,7 @@ TEST_CASE( "craft_step_charge_shortfall_rewinds_turn_progress",
     int guard = 0;
     while( u.mind().activity.id() == ACT_CRAFT ) {
         item_location craft = u.get_wielded_item();
-        if( craft && craft->is_craft() && craft->get_current_step() >= 1 ) {
+        if( craft && craft->is_craft() && ccb::domains::items::get_current_step( *(craft) ) >= 1 ) {
             break;
         }
         REQUIRE( ++guard < 100000 );
@@ -1419,7 +1423,7 @@ TEST_CASE( "craft_step_charge_shortfall_rewinds_turn_progress",
     for( item *it : u.items_with( []( const item & i ) {
     return i.typeId() == itype_soldering_iron_portable;
     } ) ) {
-        it->ammo_consume( it->ammo_remaining(), u.pos_bub(), &u );
+        ccb::domains::items::ammo_consume( *(it),  it->ammo_remaining(), u.pos_bub(), &u );
     }
     u.invalidate_crafting_inventory();
 
@@ -1477,13 +1481,13 @@ TEST_CASE( "craft_terminal_verifier_cancels_on_missing_noncharged_tool",
         item_location craft = u.get_wielded_item();
         REQUIRE( craft );
         REQUIRE( craft->is_craft() );
-        const std::vector<std::vector<step_tool_alloc>> &allocs = craft->get_step_tool_allocs();
+        const std::vector<std::vector<step_tool_alloc>> &allocs = ccb::domains::items::get_step_tool_allocs( *(craft) );
         REQUIRE( allocs.size() == 1 );
         REQUIRE( allocs[0].size() == 2 );
         for( const step_tool_alloc &a : allocs[0] ) {
             REQUIRE( a.consumed_buckets == 20 );
         }
-        craft->set_tools_to_continue( true );
+        ccb::domains::items::set_tools_to_continue( *(craft),  true );
     }
 
     // Remove the hammer in the drift window; the terminal sweep at completion
@@ -1505,7 +1509,7 @@ TEST_CASE( "craft_terminal_verifier_cancels_on_missing_noncharged_tool",
     REQUIRE( after );
     REQUIRE( after->is_craft() );
     CHECK( after->item_counter < 10000000 );
-    CHECK_FALSE( after->has_tools_to_continue() );
+    CHECK_FALSE( ccb::domains::items::has_tools_to_continue( *(after) ) );
 }
 
 TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
@@ -1528,17 +1532,17 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = -1;
     alloc.step_count_units = 0;
-    std::vector<std::vector<step_tool_alloc>> allocs( craft.get_making().steps().size() );
+    std::vector<std::vector<step_tool_alloc>> allocs( ccb::domains::items::get_making( craft ).steps().size() );
     REQUIRE_FALSE( allocs.empty() );
     allocs[0].push_back( alloc );
-    craft.set_step_tool_allocs( allocs );
+    ccb::domains::items::set_step_tool_allocs( craft,  allocs );
 
     GIVEN( "the pinned non-charged tool is absent" ) {
         u.invalidate_crafting_inventory();
 
         THEN( "consuming the step's tools fails instead of running free" ) {
             CHECK_FALSE( ccb::domains::character::craft_consume_step_tools( u,  craft ) );
-            CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 0 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( craft )[0][0].consumed_buckets == 0 );
         }
     }
 
@@ -1548,7 +1552,7 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
 
         THEN( "the step trues up with no charge drain" ) {
             CHECK( ccb::domains::character::craft_consume_step_tools( u,  craft ) );
-            CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 20 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( craft )[0][0].consumed_buckets == 20 );
         }
     }
 
@@ -1557,15 +1561,15 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
         // before completion; the step-completion verifier must catch the
         // absence so the step does not finish on a missing tool.
         allocs[0][0].consumed_buckets = 20;
-        craft.set_step_tool_allocs( allocs );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocs );
         craft.item_counter = 0;
-        craft.set_tools_to_continue( true );
+        ccb::domains::items::set_tools_to_continue( craft,  true );
         u.invalidate_crafting_inventory();
 
         THEN( "the verifier fails and clears tools_to_continue" ) {
             CHECK_FALSE( ccb::domains::character::verify_step_tools( u,  craft, 0, u.pos_bub(), pickup_range,
                                               /*pin_to_map=*/false ) );
-            CHECK_FALSE( craft.has_tools_to_continue() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( craft ) );
         }
     }
 
@@ -1573,39 +1577,39 @@ TEST_CASE( "craft_step_consume_requires_selected_noncharged_tool",
         // Presence is sampled on bucket boundaries (matching charge-debit
         // semantics), so a tool removed mid-bucket is tolerated until the
         // next bucket boundary aborts the step.
-        const recipe &rec = craft.get_making();
+        const recipe &rec = ccb::domains::items::get_making( craft );
         const double budget = rec.step_budget_moves( u, 0, 1, {} );
         REQUIRE( budget > 0.0 );
         allocs[0][0].consumed_buckets = 5;
-        craft.set_step_tool_allocs( allocs );
-        craft.set_current_step( 0 );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocs );
+        ccb::domains::items::set_current_step( craft,  0 );
         // Place progress comfortably inside bucket 5 (fraction ~0.22) so the
         // step's target is also 5: no boundary to cross this turn.
-        craft.set_step_progress( budget * 0.22 );
+        ccb::domains::items::set_step_progress( craft,  budget * 0.22 );
         craft.item_counter = 2200000;
         u.invalidate_crafting_inventory();
 
         THEN( "the mid-bucket call does not abort" ) {
             CHECK( ccb::domains::character::craft_consume_step_tools( u,  craft ) );
-            CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 5 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( craft )[0][0].consumed_buckets == 5 );
         }
     }
 
     GIVEN( "the tool is gone when progress crosses into the next bucket" ) {
-        const recipe &rec = craft.get_making();
+        const recipe &rec = ccb::domains::items::get_making( craft );
         const double budget = rec.step_budget_moves( u, 0, 1, {} );
         REQUIRE( budget > 0.0 );
         allocs[0][0].consumed_buckets = 5;
-        craft.set_step_tool_allocs( allocs );
-        craft.set_current_step( 0 );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocs );
+        ccb::domains::items::set_current_step( craft,  0 );
         // Fraction ~0.30 puts the target at bucket 6, one past consumed_buckets.
-        craft.set_step_progress( budget * 0.30 );
+        ccb::domains::items::set_step_progress( craft,  budget * 0.30 );
         craft.item_counter = 3000000;
         u.invalidate_crafting_inventory();
 
         THEN( "the boundary crossing re-checks presence and aborts" ) {
             CHECK_FALSE( ccb::domains::character::craft_consume_step_tools( u,  craft ) );
-            CHECK( craft.get_step_tool_allocs()[0][0].consumed_buckets == 5 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( craft )[0][0].consumed_buckets == 5 );
         }
     }
 }
@@ -1646,7 +1650,7 @@ TEST_CASE( "tool_use", "[crafting][tool]" )
         tools.push_back( plastic_bottle );
         item jar( itype_jar_glass_sealed );
         // If it's not watertight the water will spill.
-        REQUIRE( jar.is_watertight_container() );
+        REQUIRE( ccb::domains::items::is_watertight_container( jar ) );
         jar.put_in( item( itype_water, calendar::turn_zero, 2 ), pocket_type::CONTAINER );
         tools.push_back( jar );
 
@@ -2144,8 +2148,8 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
     GIVEN( "crafting 1 makeshift funnel" ) {
         WHEN( "3 empty plastic bottles on the ground" ) {
             item plastic_bottle( itype_bottle_plastic );
-            REQUIRE( plastic_bottle.is_watertight_container() );
-            REQUIRE( plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2168,8 +2172,8 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
 
         WHEN( "3 empty plastic bottles in inventory" ) {
             item plastic_bottle( itype_bottle_plastic );
-            REQUIRE( plastic_bottle.is_watertight_container() );
-            REQUIRE( plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2191,13 +2195,13 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             item plastic_bottle( itype_bottle_plastic );
             plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                    pocket_type::CONTAINER );
-            REQUIRE( plastic_bottle.is_watertight_container() );
-            REQUIRE( !plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
             c.i_add_or_drop( plastic_bottle, 3 );
-            REQUIRE( !m.i_at( c.pos_bub() ).begin()->empty_container() );
+            REQUIRE( !ccb::domains::items::empty_container( *(m.i_at( c.pos_bub() ).begin()) ) );
             THEN( "player is prompted" ) {
                 REQUIRE( c.crafting_inventory().count_item( plastic_bottle.typeId() ) == 3 );
                 craft_command cmd( &*recipe_makeshift_funnel, 1, false, &c, c.pos_bub() );
@@ -2219,8 +2223,8 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             item plastic_bottle( itype_bottle_plastic );
             plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                    pocket_type::CONTAINER );
-            REQUIRE( plastic_bottle.is_watertight_container() );
-            REQUIRE( !plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2228,7 +2232,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
-            REQUIRE( !( *c.inventory_state().worn.front().all_items_top().begin() )->empty_container() );
+            REQUIRE( !ccb::domains::items::empty_container( *(( *c.inventory_state().worn.front().all_items_top().begin() )) ) );
             THEN( "player is prompted" ) {
                 craft_command cmd( &*recipe_makeshift_funnel, 1, false, &c, c.pos_bub() );
                 cmd.execute( true );
@@ -2244,9 +2248,9 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             item full_plastic_bottle( itype_bottle_plastic );
             full_plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                         pocket_type::CONTAINER );
-            REQUIRE( empty_plastic_bottle.is_watertight_container() );
-            REQUIRE( empty_plastic_bottle.empty_container() );
-            REQUIRE( !full_plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( empty_plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( empty_plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( full_plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2268,9 +2272,9 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             item full_plastic_bottle( itype_bottle_plastic );
             full_plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                         pocket_type::CONTAINER );
-            REQUIRE( empty_plastic_bottle.is_watertight_container() );
-            REQUIRE( empty_plastic_bottle.empty_container() );
-            REQUIRE( !full_plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( empty_plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( empty_plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( full_plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2299,9 +2303,9 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             item full_plastic_bottle( itype_bottle_plastic );
             full_plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                         pocket_type::CONTAINER );
-            REQUIRE( empty_plastic_bottle.is_watertight_container() );
-            REQUIRE( empty_plastic_bottle.empty_container() );
-            REQUIRE( !full_plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( empty_plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( empty_plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( full_plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2323,9 +2327,9 @@ TEST_CASE( "prompt_for_liquid_containers_-_crafting_1_makeshift_funnel", "[craft
             item full_plastic_bottle( itype_bottle_plastic );
             full_plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                         pocket_type::CONTAINER );
-            REQUIRE( empty_plastic_bottle.is_watertight_container() );
-            REQUIRE( empty_plastic_bottle.empty_container() );
-            REQUIRE( !full_plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( empty_plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( empty_plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( full_plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2359,8 +2363,8 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
     GIVEN( "crafting batch of 3 makeshift funnels" ) {
         WHEN( "10 empty plastic bottles on the ground" ) {
             item plastic_bottle( itype_bottle_plastic );
-            REQUIRE( plastic_bottle.is_watertight_container() );
-            REQUIRE( plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2376,8 +2380,8 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
 
         WHEN( "10 empty plastic bottles in inventory" ) {
             item plastic_bottle( itype_bottle_plastic );
-            REQUIRE( plastic_bottle.is_watertight_container() );
-            REQUIRE( plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2406,13 +2410,13 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             item plastic_bottle( itype_bottle_plastic );
             plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                    pocket_type::CONTAINER );
-            REQUIRE( plastic_bottle.is_watertight_container() );
-            REQUIRE( !plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
             c.i_add_or_drop( plastic_bottle, 10 );
-            REQUIRE( !m.i_at( c.pos_bub() ).begin()->empty_container() );
+            REQUIRE( !ccb::domains::items::empty_container( *(m.i_at( c.pos_bub() ).begin()) ) );
             THEN( "player is prompted" ) {
                 REQUIRE( c.crafting_inventory().count_item( plastic_bottle.typeId() ) == 10 );
                 craft_command cmd( &*recipe_makeshift_funnel, 3, false, &c, c.pos_bub() );
@@ -2427,8 +2431,8 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             item plastic_bottle( itype_bottle_plastic );
             plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                    pocket_type::CONTAINER );
-            REQUIRE( plastic_bottle.is_watertight_container() );
-            REQUIRE( !plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2443,7 +2447,7 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
             c.i_add( plastic_bottle );
-            REQUIRE( !( *c.inventory_state().worn.front().all_items_top().begin() )->empty_container() );
+            REQUIRE( !ccb::domains::items::empty_container( *(( *c.inventory_state().worn.front().all_items_top().begin() )) ) );
             THEN( "player is prompted" ) {
                 craft_command cmd( &*recipe_makeshift_funnel, 3, false, &c, c.pos_bub() );
                 cmd.execute( true );
@@ -2459,9 +2463,9 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             item full_plastic_bottle( itype_bottle_plastic );
             full_plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                         pocket_type::CONTAINER );
-            REQUIRE( empty_plastic_bottle.is_watertight_container() );
-            REQUIRE( empty_plastic_bottle.empty_container() );
-            REQUIRE( !full_plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( empty_plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( empty_plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( full_plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2483,9 +2487,9 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             item full_plastic_bottle( itype_bottle_plastic );
             full_plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                         pocket_type::CONTAINER );
-            REQUIRE( empty_plastic_bottle.is_watertight_container() );
-            REQUIRE( empty_plastic_bottle.empty_container() );
-            REQUIRE( !full_plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( empty_plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( empty_plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( full_plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2521,9 +2525,9 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             item full_plastic_bottle( itype_bottle_plastic );
             full_plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                         pocket_type::CONTAINER );
-            REQUIRE( empty_plastic_bottle.is_watertight_container() );
-            REQUIRE( empty_plastic_bottle.empty_container() );
-            REQUIRE( !full_plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( empty_plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( empty_plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( full_plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2545,9 +2549,9 @@ TEST_CASE( "prompt_for_liquid_containers_-_batch_crafting_3_makeshift_funnels", 
             item full_plastic_bottle( itype_bottle_plastic );
             full_plastic_bottle.put_in( item( itype_water, calendar::turn_zero, 2 ),
                                         pocket_type::CONTAINER );
-            REQUIRE( empty_plastic_bottle.is_watertight_container() );
-            REQUIRE( empty_plastic_bottle.empty_container() );
-            REQUIRE( !full_plastic_bottle.empty_container() );
+            REQUIRE( ccb::domains::items::is_watertight_container( empty_plastic_bottle ) );
+            REQUIRE( ccb::domains::items::empty_container( empty_plastic_bottle ) );
+            REQUIRE( !ccb::domains::items::empty_container( full_plastic_bottle ) );
             Character &c = get_player_character();
             clear_and_setup( c, m, pocketknife );
             REQUIRE( m.i_at( c.pos_bub() ).empty() );
@@ -2585,9 +2589,9 @@ TEST_CASE( "Unloading_non-empty_components", "[crafting]" )
     candle.ammo_set( candle.ammo_default(), -1 );
     cash_card.ammo_set( cash_card.ammo_default(), -1 );
     sewing_kit.ammo_set( sewing_kit.ammo_default(), -1 );
-    REQUIRE( !candle.is_container_empty() );
-    REQUIRE( !cash_card.is_container_empty() );
-    REQUIRE( !sewing_kit.is_container_empty() );
+    REQUIRE( !ccb::domains::items::is_container_empty( candle ) );
+    REQUIRE( !ccb::domains::items::is_container_empty( cash_card ) );
+    REQUIRE( !ccb::domains::items::is_container_empty( sewing_kit ) );
 
     // candle -> candle wax: not ok
     CHECK( craft_command::safe_to_unload_comp( candle ) == false );
@@ -2824,7 +2828,7 @@ TEST_CASE( "tools_with_charges_as_components", "[crafting]" )
         const item backpack( itype_debug_backpack );
         item_location pack_loc( c, & **c.wear_item( backpack, false ) );
         REQUIRE( !!pack_loc.get_item() );
-        REQUIRE( pack_loc->is_container_empty() );
+        REQUIRE( ccb::domains::items::is_container_empty( *(pack_loc) ) );
         c.i_add_or_drop( sew_kit );
         c.i_add_or_drop( thread );
         c.i_add_or_drop( sheet_cotton, cotton_sheets_in_recipe );
@@ -2879,8 +2883,8 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
 
         // Stay just outside the interactive three-hour spoilage warning while
         // still exercising inheritance from a nearly rotten component.
-        macaroni.set_rot( macaroni.get_shelf_life() - 4_hours );
-        REQUIRE( cheese.get_shelf_life() - cheese.get_rot() > 4_hours );
+        ccb::domains::items::set_rot( macaroni,  ccb::domains::items::get_shelf_life( macaroni ) - 4_hours );
+        REQUIRE( ccb::domains::items::get_shelf_life( cheese ) - ccb::domains::items::get_rot( cheese ) > 4_hours );
 
         tools.insert( tools.end(), 1, macaroni );
         tools.insert( tools.end(), 1, cheese );
@@ -2897,7 +2901,7 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
 
                 REQUIRE( mac_and_cheese->type->get_id() == recipe_macaroni_cooked->result() );
 
-                CHECK( mac_and_cheese->get_shelf_life() - mac_and_cheese->get_rot() == 4_hours );
+                CHECK( ccb::domains::items::get_shelf_life( *(mac_and_cheese) ) - ccb::domains::items::get_rot( *(mac_and_cheese) ) == 4_hours );
             }
         }
     }
@@ -2906,8 +2910,8 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
         item macaroni( itype_macaroni_raw, calendar::turn, 1 );
         item cheese( itype_cheese, calendar::turn, 1 );
 
-        REQUIRE( macaroni.get_rot() == 0_turns );
-        REQUIRE( cheese.get_rot() == 0_turns );
+        REQUIRE( ccb::domains::items::get_rot( macaroni ) == 0_turns );
+        REQUIRE( ccb::domains::items::get_rot( cheese ) == 0_turns );
 
         tools.insert( tools.end(), 1, macaroni );
         tools.insert( tools.end(), 1, cheese );
@@ -2924,7 +2928,7 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
 
                 REQUIRE( mac_and_cheese->type->get_id() == recipe_macaroni_cooked->result() );
 
-                CHECK( mac_and_cheese->get_rot() == 0_turns );
+                CHECK( ccb::domains::items::get_rot( *(mac_and_cheese) ) == 0_turns );
             }
         }
     }
@@ -2932,7 +2936,7 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
     GIVEN( "meat with 1 percent of its shelf life left" ) {
         item meat( itype_meat, calendar::turn, 1 );
 
-        meat.set_relative_rot( 0.01 );
+        ccb::domains::items::set_relative_rot( meat,  0.01 );
 
         tools.insert( tools.end(), 1, meat );
 
@@ -2946,7 +2950,7 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
                 // Dehydrating runs unattended, so the active loop parks the craft
                 // on wall-clock; resolve it past its deadline to finish it.
                 if( dehydrated_meat && dehydrated_meat->is_craft() ) {
-                    const time_point ready = dehydrated_meat->get_ready_at();
+                    const time_point ready = ccb::domains::items::get_ready_at( *(dehydrated_meat) );
                     REQUIRE( ready != calendar::before_time_starts );
                     craft_resolve_overdue_passive( *dehydrated_meat, ready, dehydrated_meat );
                     dehydrated_meat = player_character.get_wielded_item();
@@ -2954,7 +2958,7 @@ TEST_CASE( "recipes_inherit_rot_of_components_properly", "[crafting][rot]" )
 
                 REQUIRE( dehydrated_meat->type->get_id() == recipe_dry_meat->result() );
 
-                CHECK( dehydrated_meat->get_relative_rot() == 0.01 );
+                CHECK( ccb::domains::items::get_relative_rot( *(dehydrated_meat) ) == 0.01 );
             }
         }
     }
@@ -2980,7 +2984,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
     GIVEN( "weighted mode with a going-bad and a fresh component" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -2990,8 +2994,8 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         THEN( "the bad piece dominates the small batch" ) {
             const double expected = 0.95 * seed_mult * mg_per_a /
                                     ( seed_mult * mg_per_a + mg_per_b );
-            CHECK( craft.get_relative_rot() == approx_rot( expected ) );
-            CHECK( craft.get_relative_rot() > 0.5 );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == approx_rot( expected ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) > 0.5 );
         }
     }
 
@@ -2999,11 +3003,11 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item_components comps;
         for( int i = 0; i < 99; ++i ) {
             item comp( itype_test_rot_a, calendar::turn, 1 );
-            comp.set_relative_rot( 0.05 );
+            ccb::domains::items::set_relative_rot( comp,  0.05 );
             comps.add( comp );
         }
         item comp_bad( itype_test_rot_a, calendar::turn, 1 );
-        comp_bad.set_rot( comp_bad.get_shelf_life() - 72_minutes );
+        ccb::domains::items::set_rot( comp_bad,  ccb::domains::items::get_shelf_life( comp_bad ) - 72_minutes );
         comps.add( comp_bad );
         item craft( &*recipe_test_rot_result_rot_weighted, 1, comps,
                     std::vector<item_comp> {}, false );
@@ -3011,16 +3015,16 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         THEN( "the large batch dilutes the bad piece" ) {
             const double expected = ( 99 * 0.05 * mg_per_a + 0.95 * seed_mult * mg_per_a ) /
                                     ( ( 99 + seed_mult ) * mg_per_a );
-            CHECK( craft.get_relative_rot() == approx_rot( expected ) );
-            CHECK( craft.get_relative_rot() < 0.2 );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == approx_rot( expected ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) < 0.2 );
         }
     }
 
     GIVEN( "preserve blend mode with a going-bad and a stale component" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
-        comp_b.set_relative_rot( 0.4 );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
+        ccb::domains::items::set_relative_rot( comp_b,  0.4 );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3030,15 +3034,15 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         THEN( "the weighted blend with the bad-mass-fraction floor is inherited" ) {
             const double expected = ( 0.95 * seed_mult * mg_per_a + 0.4 * mg_per_b ) /
                                     ( seed_mult * mg_per_a + mg_per_b );
-            CHECK( craft.get_relative_rot() == approx_rot( expected ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == approx_rot( expected ) );
         }
     }
 
     GIVEN( "max mode with a going-bad and a stale component" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
-        comp_b.set_relative_rot( 0.5 );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
+        ccb::domains::items::set_relative_rot( comp_b,  0.5 );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3046,15 +3050,15 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
                     std::vector<item_comp> {}, false );
 
         THEN( "the most rotten component wins regardless of mass" ) {
-            CHECK( craft.get_relative_rot() == approx_rot( 0.95 ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == approx_rot( 0.95 ) );
         }
     }
 
     GIVEN( "shortest mode with a going-bad and a stale component" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
-        comp_b.set_relative_rot( 0.5 );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
+        ccb::domains::items::set_relative_rot( comp_b,  0.5 );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3062,14 +3066,14 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
                     std::vector<item_comp> {}, false );
 
         THEN( "the shortest remaining lifespan is inherited" ) {
-            CHECK( craft.get_relative_rot() == Approx( 1.0 - 72_minutes / 30_days ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == Approx( 1.0 - 72_minutes / 30_days ) );
         }
     }
 
     GIVEN( "fresh mode with a rotten component" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3077,15 +3081,15 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
                     std::vector<item_comp> {}, false );
 
         THEN( "the craft stays fresh" ) {
-            CHECK( craft.get_rot() == 0_turns );
+            CHECK( ccb::domains::items::get_rot( craft ) == 0_turns );
         }
     }
 
     GIVEN( "automatic mode with a raw result" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
-        comp_b.set_relative_rot( 0.5 );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
+        ccb::domains::items::set_relative_rot( comp_b,  0.5 );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3093,15 +3097,15 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
                     std::vector<item_comp> {}, false );
 
         THEN( "the most rotten component wins without dilution" ) {
-            CHECK( craft.get_relative_rot() == approx_rot( 0.95 ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == approx_rot( 0.95 ) );
         }
     }
 
     GIVEN( "automatic mode with a non-raw result" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
-        comp_b.set_relative_rot( 0.4 );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
+        ccb::domains::items::set_relative_rot( comp_b,  0.4 );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3111,15 +3115,15 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         THEN( "the weighted blend with the bad-mass-fraction floor is inherited" ) {
             const double expected = ( 0.95 * seed_mult * mg_per_a + 0.4 * mg_per_b ) /
                                     ( seed_mult * mg_per_a + mg_per_b );
-            CHECK( craft.get_relative_rot() == approx_rot( expected ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == approx_rot( expected ) );
         }
     }
 
     GIVEN( "automatic mode with a short shelf life result and a nearly rotten component" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
-        comp_b.set_relative_rot( 0.2 );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
+        ccb::domains::items::set_relative_rot( comp_b,  0.2 );
         item_components comps;
         comps.add( comp_a );
         comps.add( comp_b );
@@ -3129,7 +3133,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         THEN( "the shortest remaining lifespan is inherited" ) {
             // The component holds exactly 1.2 hours of remaining shelf life, the
             // result shelf life is 6 hours.
-            CHECK( craft.get_relative_rot() == Approx( 1.0 - 72_minutes / 6_hours ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == Approx( 1.0 - 72_minutes / 6_hours ) );
         }
     }
 
@@ -3137,11 +3141,11 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item_components comps;
         for( int i = 0; i < 20; ++i ) {
             item comp( itype_test_rot_b, calendar::turn, 1 );
-            comp.set_relative_rot( 0.91 );
+            ccb::domains::items::set_relative_rot( comp,  0.91 );
             comps.add( comp );
         }
         item comp_rotten( itype_test_rot_a, calendar::turn, 1 );
-        comp_rotten.set_relative_rot( 2.0 );
+        ccb::domains::items::set_relative_rot( comp_rotten,  2.0 );
         comps.add( comp_rotten );
         item craft( &*recipe_test_rot_result_rot_preserve_blend, 1, comps,
                     std::vector<item_comp> {}, false );
@@ -3149,7 +3153,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         THEN( "the bad-mass-fraction floor overtakes the weighted blend" ) {
             // 20 x 500 g at 0.91 plus 250 g at 2.0: the weighted blend is 0.9366,
             // the floor is 5 x 2.0 x ( 10250 g / 102500 g ) = 1.0.
-            CHECK( craft.get_relative_rot() == approx_rot( 1.0 ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == approx_rot( 1.0 ) );
         }
     }
 
@@ -3157,12 +3161,12 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         item_components comps;
         for( int i = 0; i < 10; ++i ) {
             item comp( itype_test_rot_b, calendar::turn, 1 );
-            comp.set_relative_rot( 0.91 );
+            ccb::domains::items::set_relative_rot( comp,  0.91 );
             comps.add( comp );
         }
         for( int i = 0; i < 10; ++i ) {
             item comp( itype_test_rot_a, calendar::turn, 1 );
-            comp.set_relative_rot( 2.0 );
+            ccb::domains::items::set_relative_rot( comp,  2.0 );
             comps.add( comp );
         }
         item craft( &*recipe_test_rot_result_rot_preserve_blend, 1, comps,
@@ -3171,7 +3175,7 @@ TEST_CASE( "craft_rot_inherit_modes", "[crafting][rot]" )
         THEN( "the floor stays below the weighted blend once the batch is mostly rotten" ) {
             const double expected = ( 10 * 0.91 * mg_per_b + 10 * 2.0 * mg_per_a ) /
                                     ( 10 * mg_per_b + 10 * mg_per_a );
-            CHECK( craft.get_relative_rot() == approx_rot( expected ) );
+            CHECK( ccb::domains::items::get_relative_rot( craft ) == approx_rot( expected ) );
         }
     }
 }
@@ -3190,8 +3194,8 @@ TEST_CASE( "cooking_mitigates_salvageable_component_rot", "[crafting][rot]" )
     GIVEN( "macaroni and cheese below the salvage threshold" ) {
         item macaroni( itype_macaroni_raw, calendar::turn, 1 );
         item cheese( itype_cheese, calendar::turn, 1 );
-        macaroni.set_relative_rot( 0.2 );
-        cheese.set_relative_rot( 0.2 );
+        ccb::domains::items::set_relative_rot( macaroni,  0.2 );
+        ccb::domains::items::set_relative_rot( cheese,  0.2 );
         tools.insert( tools.end(), 1, macaroni );
         tools.insert( tools.end(), 1, cheese );
         item &bottle = tools.emplace_back( itype_bottle_plastic );
@@ -3205,7 +3209,7 @@ TEST_CASE( "cooking_mitigates_salvageable_component_rot", "[crafting][rot]" )
             THEN( "the inherited rot is reduced" ) {
                 item_location mac_and_cheese = player_character.get_wielded_item();
                 REQUIRE( mac_and_cheese->type->get_id() == recipe_macaroni_cooked->result() );
-                CHECK( mac_and_cheese->get_relative_rot() == Approx( 0.2 * 0.85 ) );
+                CHECK( ccb::domains::items::get_relative_rot( *(mac_and_cheese) ) == Approx( 0.2 * 0.85 ) );
             }
         }
     }
@@ -3213,8 +3217,8 @@ TEST_CASE( "cooking_mitigates_salvageable_component_rot", "[crafting][rot]" )
     GIVEN( "components at the salvage threshold" ) {
         item macaroni( itype_macaroni_raw, calendar::turn, 1 );
         item cheese( itype_cheese, calendar::turn, 1 );
-        macaroni.set_relative_rot( 0.5 );
-        cheese.set_relative_rot( 0.5 );
+        ccb::domains::items::set_relative_rot( macaroni,  0.5 );
+        ccb::domains::items::set_relative_rot( cheese,  0.5 );
         tools.insert( tools.end(), 1, macaroni );
         tools.insert( tools.end(), 1, cheese );
         item &bottle = tools.emplace_back( itype_bottle_plastic );
@@ -3228,7 +3232,7 @@ TEST_CASE( "cooking_mitigates_salvageable_component_rot", "[crafting][rot]" )
             THEN( "the inherited rot is not reduced" ) {
                 item_location mac_and_cheese = player_character.get_wielded_item();
                 REQUIRE( mac_and_cheese->type->get_id() == recipe_macaroni_cooked->result() );
-                CHECK( mac_and_cheese->get_relative_rot() == Approx( 0.5 ) );
+                CHECK( ccb::domains::items::get_relative_rot( *(mac_and_cheese) ) == Approx( 0.5 ) );
             }
         }
     }
@@ -3244,7 +3248,7 @@ TEST_CASE( "craft_rot_inherit_end_to_end", "[crafting][rot]" )
     GIVEN( "a weighted mode recipe with a going-bad component" ) {
         item comp_a( itype_test_rot_a, calendar::turn, 1 );
         item comp_b( itype_test_rot_b, calendar::turn, 1 );
-        comp_a.set_rot( comp_a.get_shelf_life() - 72_minutes );
+        ccb::domains::items::set_rot( comp_a,  ccb::domains::items::get_shelf_life( comp_a ) - 72_minutes );
         tools.insert( tools.end(), 1, comp_a );
         tools.insert( tools.end(), 1, comp_b );
 
@@ -3258,7 +3262,7 @@ TEST_CASE( "craft_rot_inherit_end_to_end", "[crafting][rot]" )
                 constexpr double mg_per_a = 250000;
                 constexpr double mg_per_b = 500000;
                 constexpr double seed_mult = 10.0;
-                CHECK( result->get_relative_rot() == Approx( 0.95 * seed_mult * mg_per_a /
+                CHECK( ccb::domains::items::get_relative_rot( *(result) ) == Approx( 0.95 * seed_mult * mg_per_a /
                         ( seed_mult * mg_per_a + mg_per_b ) ).epsilon( 1e-5 ) );
             }
         }
@@ -3277,8 +3281,8 @@ TEST_CASE( "craft_rot_inherit_end_to_end", "[crafting][rot]" )
                 for( auto &component_group : craft.components ) {
                     if( component_group.first == itype_test_rot_a ) {
                         for( item &component : component_group.second ) {
-                            component.set_relative_rot( 1.5 );
-                            REQUIRE( component.rotten() );
+                            ccb::domains::items::set_relative_rot( component,  1.5 );
+                            REQUIRE( ccb::domains::items::rotten( component ) );
                             component_rotted = true;
                         }
                     }
@@ -3289,7 +3293,7 @@ TEST_CASE( "craft_rot_inherit_end_to_end", "[crafting][rot]" )
             THEN( "the result stays fresh" ) {
                 item_location result = player_character.get_wielded_item();
                 REQUIRE( result->type->get_id() == itype_test_rot_result );
-                CHECK( result->get_rot() == 0_turns );
+                CHECK( ccb::domains::items::get_rot( *(result) ) == 0_turns );
             }
         }
     }
@@ -3314,12 +3318,12 @@ TEST_CASE( "variant_crafting_recipes", "[crafting][slow]" )
             item_location apron = player_character.get_wielded_item();
 
             REQUIRE( apron->type->get_id() == apron_recipe->result() );
-            REQUIRE( apron->has_itype_variant() );
+            REQUIRE( ccb::domains::items::has_itype_variant( *(apron) ) );
 
-            if( variant_counts.count( apron->itype_variant().id ) == 0 ) {
-                variant_counts[apron->itype_variant().id] = 0;
+            if( variant_counts.count( ccb::domains::items::itype_variant( *(apron) ).id ) == 0 ) {
+                variant_counts[ccb::domains::items::itype_variant( *(apron) ).id] = 0;
             }
-            variant_counts[apron->itype_variant().id]++;
+            variant_counts[ccb::domains::items::itype_variant( *(apron) ).id]++;
         }
         int variants_captured = 0;
         for( const std::pair<std::string, int> var_count : variant_counts ) {
@@ -3343,9 +3347,9 @@ TEST_CASE( "variant_crafting_recipes", "[crafting][slow]" )
             item_location apron = player_character.get_wielded_item();
 
             REQUIRE( apron->type->get_id() == apron_recipe->result() );
-            REQUIRE( apron->has_itype_variant() );
+            REQUIRE( ccb::domains::items::has_itype_variant( *(apron) ) );
 
-            if( apron->itype_variant().id == "pink_apron_cotton" ) {
+            if( ccb::domains::items::itype_variant( *(apron) ).id == "pink_apron_cotton" ) {
                 specific_variant_count++;
             }
         }
@@ -3715,7 +3719,7 @@ TEST_CASE( "craft_liquid_warning_keeps_original_container_identity",
             for( size_t i = 0; i < containers.size(); ++i ) {
                 REQUIRE( containers[i] );
                 CHECK( containers[i]->uid().get_value() == ids[i] );
-                CHECK( containers[i]->empty_container() == !filled );
+                CHECK( ccb::domains::items::empty_container( *(containers[i]) ) == !filled );
             }
         }
     }
@@ -3765,12 +3769,12 @@ TEST_CASE( "craft_resume_choices_preserve_paid_tool_buckets", "[crafting][craft_
     avatar &crafter = get_avatar();
     item &craft = *crafter.get_wielded_item();
     const int charges = get_remaining_charges( itype_soldering_iron_portable );
-    const int paid = craft.get_step_tool_allocs().front().front().consumed_buckets;
+    const int paid = ccb::domains::items::get_step_tool_allocs( craft ).front().front().consumed_buckets;
     REQUIRE( paid > 0 );
-    craft.set_tools_to_continue( false );
+    ccb::domains::items::set_tools_to_continue( craft,  false );
     auto selected = craft_resume_selection::prepare( crafter, craft );
     REQUIRE( selected );
-    CHECK_FALSE( craft.has_tools_to_continue() );
+    CHECK_FALSE( ccb::domains::items::has_tools_to_continue( craft ) );
     CHECK( get_remaining_charges( itype_soldering_iron_portable ) == charges );
     std::ostringstream encoded;
     JsonOut out( encoded );
@@ -3782,8 +3786,8 @@ TEST_CASE( "craft_resume_choices_preserve_paid_tool_buckets", "[crafting][craft_
         auto accepted = craft_resume_selection::from_selection( crafter, craft, data );
         REQUIRE( accepted );
         REQUIRE( accepted->apply( crafter, craft ) );
-        CHECK( craft.has_tools_to_continue() );
-        CHECK( craft.get_step_tool_allocs().front().front().consumed_buckets == paid );
+        CHECK( ccb::domains::items::has_tools_to_continue( craft ) );
+        CHECK( ccb::domains::items::get_step_tool_allocs( craft ).front().front().consumed_buckets == paid );
         CHECK( get_remaining_charges( itype_soldering_iron_portable ) == charges );
         CHECK_FALSE( accepted->apply( crafter, craft ) );
         CHECK_FALSE( craft_resume_selection::from_selection( crafter, craft, data ) );
@@ -3792,7 +3796,7 @@ TEST_CASE( "craft_resume_choices_preserve_paid_tool_buckets", "[crafting][craft_
         ++craft.item_counter;
         CHECK_FALSE( craft_resume_selection::from_selection( crafter, craft, data ) );
         CHECK_FALSE( selected->apply( crafter, craft ) );
-        CHECK_FALSE( craft.has_tools_to_continue() );
+        CHECK_FALSE( ccb::domains::items::has_tools_to_continue( craft ) );
         CHECK( get_remaining_charges( itype_soldering_iron_portable ) == charges );
     }
 }
@@ -3805,15 +3809,15 @@ TEST_CASE( "craft_resume_keeps_future_tool_choices_when_the_tool_is_absent",
     setup_test_craft( id );
     avatar &crafter = get_avatar();
     item &craft = *crafter.get_wielded_item();
-    REQUIRE( craft.get_current_step() == 0 );
-    REQUIRE( craft.get_step_tool_allocs()[1].size() == 1 );
-    const step_tool_alloc future = craft.get_step_tool_allocs()[1].front();
+    REQUIRE( ccb::domains::items::get_current_step( craft ) == 0 );
+    REQUIRE( ccb::domains::items::get_step_tool_allocs( craft )[1].size() == 1 );
+    const step_tool_alloc future = ccb::domains::items::get_step_tool_allocs( craft )[1].front();
     const auto tools = crafter.items_with( []( const item & it ) {
         return it.typeId() == itype_soldering_iron_portable;
     } );
     REQUIRE( tools.size() == 1 );
     item_location( crafter, tools.front() ).remove_item();
-    craft.set_tools_to_continue( false );
+    ccb::domains::items::set_tools_to_continue( craft,  false );
     auto selected = craft_resume_selection::prepare( crafter, craft );
     REQUIRE( selected );
     std::ostringstream encoded;
@@ -3825,8 +3829,8 @@ TEST_CASE( "craft_resume_keeps_future_tool_choices_when_the_tool_is_absent",
     auto accepted = craft_resume_selection::from_selection( crafter, craft, data );
     REQUIRE( accepted );
     REQUIRE( accepted->apply( crafter, craft ) );
-    REQUIRE( craft.get_step_tool_allocs()[1].size() == 1 );
-    const step_tool_alloc &retained = craft.get_step_tool_allocs()[1].front();
+    REQUIRE( ccb::domains::items::get_step_tool_allocs( craft )[1].size() == 1 );
+    const step_tool_alloc &retained = ccb::domains::items::get_step_tool_allocs( craft )[1].front();
     CHECK( retained.sel.comp == future.sel.comp );
     CHECK( retained.sel.use_from == future.sel.use_from );
     CHECK( retained.consumed_buckets == future.consumed_buckets );
@@ -3845,13 +3849,13 @@ TEST_CASE( "craft_completion_waits_for_delivery_and_survives_save_reload_once",
         return false;
     };
     CHECK_FALSE( ccb::domains::character::advance_craft_completion( crafter,  craft, wait_for_destination ) );
-    REQUIRE( craft.get_craft_results().pending.size() == 1 );
-    CHECK( craft.get_craft_results().stage == craft_completion_stage::primary_results );
-    const int64_t result_id = craft.get_craft_results().pending.front().uid().get_value();
+    REQUIRE( ccb::domains::items::get_craft_results( craft ).pending.size() == 1 );
+    CHECK( ccb::domains::items::get_craft_results( craft ).stage == craft_completion_stage::primary_results );
+    const int64_t result_id = ccb::domains::items::get_craft_results( craft ).pending.front().uid().get_value();
     const std::string before_retry = capture_rng_state();
     CHECK_FALSE( ccb::domains::character::advance_craft_completion( crafter,  craft, wait_for_destination ) );
     CHECK( capture_rng_state() == before_retry );
-    CHECK( craft.get_craft_results().pending.front().uid().get_value() == result_id );
+    CHECK( ccb::domains::items::get_craft_results( craft ).pending.front().uid().get_value() == result_id );
     std::ostringstream encoded;
     JsonOut out( encoded );
     craft.serialize( out );
@@ -3859,8 +3863,8 @@ TEST_CASE( "craft_completion_waits_for_delivery_and_survives_save_reload_once",
     item restored;
     restored.deserialize( value.get_object() );
     REQUIRE( restored.is_craft() );
-    REQUIRE( restored.get_craft_results().pending.size() == 1 );
-    CHECK( restored.get_craft_results().pending.front().typeId() == itype_cudgel );
+    REQUIRE( ccb::domains::items::get_craft_results( restored ).pending.size() == 1 );
+    CHECK( ccb::domains::items::get_craft_results( restored ).pending.front().typeId() == itype_cudgel );
     int received = 0;
     const auto receive = [&]( std::vector<item> &items, bool ) {
         received += items.size();
@@ -3869,7 +3873,7 @@ TEST_CASE( "craft_completion_waits_for_delivery_and_survives_save_reload_once",
     };
     REQUIRE( ccb::domains::character::advance_craft_completion( crafter,  restored, receive ) );
     CHECK( received == 1 );
-    CHECK( restored.get_craft_results().stage == craft_completion_stage::done );
+    CHECK( ccb::domains::items::get_craft_results( restored ).stage == craft_completion_stage::done );
     const std::string completed_rng = capture_rng_state();
     REQUIRE( ccb::domains::character::advance_craft_completion( crafter,  restored, receive ) );
     CHECK( received == 1 );
@@ -3967,8 +3971,8 @@ TEST_CASE( "owned_craft_repairs_only_after_the_owners_choice",
     avatar &crafter = get_avatar();
     item_location workpiece = crafter.get_wielded_item();
     crafter.cancel_activity();
-    workpiece->set_tools_to_continue( false );
-    const int paid = workpiece->get_step_tool_allocs().front().front().consumed_buckets;
+    ccb::domains::items::set_tools_to_continue( *(workpiece),  false );
+    const int paid = ccb::domains::items::get_step_tool_allocs( *(workpiece) ).front().front().consumed_buckets;
     const int charges = get_remaining_charges( itype_soldering_iron_portable );
     crafter.assign_activity( craft_activity_actor( workpiece, false, &crafter ) );
     auto *actor = dynamic_cast<craft_activity_actor *>( crafter.mind().activity.actor.get() );
@@ -3977,7 +3981,7 @@ TEST_CASE( "owned_craft_repairs_only_after_the_owners_choice",
     crafter.set_moves( 100 );
     crafter.mind().activity.do_turn( crafter );
     CHECK( crafter.get_moves() == 100 );
-    CHECK_FALSE( workpiece->has_tools_to_continue() );
+    CHECK_FALSE( ccb::domains::items::has_tools_to_continue( *(workpiece) ) );
     const auto selection = craft_resume_selection::prepare( crafter, *workpiece );
     REQUIRE( selection );
     std::ostringstream wire;
@@ -3991,8 +3995,8 @@ TEST_CASE( "owned_craft_repairs_only_after_the_owners_choice",
     choice.allow_omitted_members();
     REQUIRE( actor->apply_owned_choice( crafter, choice ) );
     CHECK( actor->waiting_for().empty() );
-    CHECK( workpiece->has_tools_to_continue() );
-    CHECK( workpiece->get_step_tool_allocs().front().front().consumed_buckets == paid );
+    CHECK( ccb::domains::items::has_tools_to_continue( *(workpiece) ) );
+    CHECK( ccb::domains::items::get_step_tool_allocs( *(workpiece) ).front().front().consumed_buckets == paid );
     CHECK( get_remaining_charges( itype_soldering_iron_portable ) == charges );
     CHECK_FALSE( actor->apply_owned_choice( crafter, choice ) );
     crafter.cancel_activity();
@@ -4008,21 +4012,21 @@ TEST_CASE( "owned_craft_retains_partially_delivered_liquid_without_regenerating_
     item_location workpiece = crafter.get_wielded_item();
     crafter.cancel_activity();
     workpiece->item_counter = 10000000;
-    craft_result_state &completion = workpiece->get_craft_results();
+    craft_result_state &completion = ccb::domains::items::get_craft_results( *(workpiece) );
     completion.stage = craft_completion_stage::primary_results;
     completion.primary_had_results = true;
     completion.pending.emplace_back( itype_gasoline, calendar::turn, 20 );
     const int64_t liquid_id = completion.pending.front().uid().get_value();
     item &bottle = get_map().add_item_or_charges( crafter.pos_bub(), item( itype_bottle_plastic ) );
     item supply( itype_gasoline, calendar::turn, 10000 );
-    const int capacity = bottle.get_remaining_capacity_for_liquid( supply, true );
+    const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( bottle,  supply, true );
     REQUIRE( capacity > 5 );
-    REQUIRE( bottle.fill_with( supply, capacity - 5 ) == capacity - 5 );
+    REQUIRE( ccb::domains::items::fill_with( bottle,  supply, capacity - 5 ) == capacity - 5 );
     const std::string before = capture_rng_state();
     REQUIRE_FALSE( deliver_owned_craft( crafter, workpiece, {} ) );
     CHECK( capture_rng_state() == before );
     REQUIRE( workpiece );
-    CHECK( workpiece->get_craft_results().pending.front().uid().get_value() == liquid_id );
+    CHECK( ccb::domains::items::get_craft_results( *(workpiece) ).pending.front().uid().get_value() == liquid_id );
     unload_liquid_choice choice;
     choice.source = liquid_id;
     choice.kind = LD_ITEM;
@@ -4030,17 +4034,17 @@ TEST_CASE( "owned_craft_retains_partially_delivered_liquid_without_regenerating_
                                             &bottle ) );
     REQUIRE_FALSE( deliver_owned_craft( crafter, workpiece, { choice } ) );
     REQUIRE( workpiece );
-    CHECK( bottle.legacy_front().charges == capacity );
-    CHECK( workpiece->get_craft_results().pending.front().charges == 15 );
+    CHECK( ccb::domains::items::legacy_front( bottle ).charges == capacity );
+    CHECK( ccb::domains::items::get_craft_results( *(workpiece) ).pending.front().charges == 15 );
     const std::string after_partial = capture_rng_state();
     REQUIRE_FALSE( deliver_owned_craft( crafter, workpiece, { choice } ) );
-    CHECK( workpiece->get_craft_results().pending.front().charges == 15 );
+    CHECK( ccb::domains::items::get_craft_results( *(workpiece) ).pending.front().charges == 15 );
     CHECK( capture_rng_state() == after_partial );
     item &second = get_map().add_item_or_charges( crafter.pos_bub(), item( itype_bottle_plastic ) );
     choice.container = capture_item_source( crafter, item_location( map_cursor( crafter.pos_bub() ),
                                             &second ) );
     REQUIRE( deliver_owned_craft( crafter, workpiece, { choice } ) );
     CHECK_FALSE( workpiece );
-    CHECK( second.legacy_front().charges == 15 );
-    CHECK( bottle.legacy_front().charges == capacity );
+    CHECK( ccb::domains::items::legacy_front( second ).charges == 15 );
+    CHECK( ccb::domains::items::legacy_front( bottle ).charges == capacity );
 }

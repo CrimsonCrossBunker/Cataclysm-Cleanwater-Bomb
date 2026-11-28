@@ -96,6 +96,8 @@
 #include "weighted_list.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_amigara( "amigara" );
@@ -113,7 +115,7 @@ ccb::domains::character::evaluate_technique( const Character &char_self,  const 
                                bool manual_activation )
 {
     // this could be more robust but for now it should work fine
-    bool is_loaded = weap && weap->is_magazine_full();
+    bool is_loaded = weap && ccb::domains::items::is_magazine_full( *(weap) );
 
     if( tec_id->targets_position() ) {
         return std::nullopt;
@@ -372,7 +374,7 @@ bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  
 bool character_martial_arts::has_technique( const Character &guy, const matec_id &id,
         const item &weap ) const
 {
-    return weap.has_technique( id ) ||
+    return ccb::domains::items::has_technique( weap,  id ) ||
            style_selected->has_technique( guy, id );
 }
 
@@ -475,13 +477,13 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
     if( technique.needs_ammo ) {
         const itype_id current_ammo = cur_weapon.get_item()->ammo_current();
         // if the weapon needs ammo we now expend it
-        cur_weapon.get_item()->consume_one_shot( get_map(), pos, this );
+        ccb::domains::items::consume_one_shot( *(cur_weapon.get_item()),  get_map(), pos, this );
         // thing going off should be as loud as the ammo
         sounds::sound( pos, current_ammo->ammo->loudness, sounds::sound_t::combat, _( "Crack!" ),
                        true );
         const itype_id casing = *current_ammo->ammo->casing;
         if( cur_weapon.get_item()->has_flag( flag_RELOAD_EJECT ) ) {
-            cur_weapon.get_item()->force_insert_item( item( casing ).set_flag( flag_CASING ),
+            ccb::domains::items::force_insert_item( *(cur_weapon.get_item()),  item( casing ).set_flag( flag_CASING ),
                     pocket_type::MAGAZINE );
             cur_weapon.get_item()->on_contents_changed();
         }

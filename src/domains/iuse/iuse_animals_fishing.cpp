@@ -146,6 +146,9 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_cut( "cut" );
 static const efftype_id effect_docile( "docile" );
@@ -284,7 +287,7 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You try to cast your line, but something with your %s prevents it from reeling out." ),
                               it->tname() );
@@ -332,7 +335,7 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You fail to place your %s such that the holes in it are blocked!" ),
                               it->tname() );
@@ -340,7 +343,7 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
     }
 
     it->active = true;
-    it->set_age( 0_turns );
+    ccb::domains::items::set_age( *(it),  0_turns );
     here.add_item_or_charges( pnt, *it );
     p->i_rem( it );
     p->add_msg_if_player( m_info,
@@ -358,7 +361,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
         it->active = false;
         return 0;
     }
-    if( it->age() > 3_hours ) {
+    if( ccb::domains::items::age( *(it) ) > 3_hours ) {
         it->active = false;
 
         if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pos ) ) {
@@ -394,7 +397,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
         }
 
         if( fishes == 0 ) {
-            it->ammo_consume( it->ammo_remaining( ), pos, nullptr );
+            ccb::domains::items::ammo_consume( *(it),  it->ammo_remaining( ), pos, nullptr );
             player.practice( skill_survival, rng( 5, 15 ) );
 
             return 0;
@@ -430,13 +433,13 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
                     //but it's not as comfortable as if you just put fishes in the same tile with the trap.
                     //Also: corpses and comestibles do not rot in containers like this, but on the ground they will rot.
                     //we don't know when it was caught so use a random turn
-                    here.add_item_or_charges( pos, item::make_corpse( fish_mon, it->birthday() + rng( 0_turns,
+                    here.add_item_or_charges( pos, item::make_corpse( fish_mon, ccb::domains::items::birthday( *(it) ) + rng( 0_turns,
                             3_hours ) ) );
                     break; //this can happen only once
                 }
             }
         }
-        it->ammo_consume( bait_consumed, pos, nullptr );
+        ccb::domains::items::ammo_consume( *(it),  bait_consumed, pos, nullptr );
     }
     return 0;
 }
@@ -453,7 +456,7 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
     }
     p->add_msg_if_player( _( "You blow your dog whistle." ) );
 
-    bool success = it->activation_success();
+    bool success = ccb::domains::items::activation_success( *(it) );
 
     // Can the Character hear the dog whistle?
     auto hearing_check = [p, &here]( const Character & who ) -> bool {
@@ -519,7 +522,7 @@ std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
     }
     const std::string prompt_msg = string_format(
                                        _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
-                                       colorize( it->tname(), it->color_in_inventory() ) );
+                                       colorize( it->tname(), ccb::domains::items::color_in_inventory( *(it) ) ) );
     if( ccb::legacy_frontends::menus::confirm_item_yn( "iuse::seed_eat", prompt_msg ) ) {
         return 1; //This eats the seed object.
     }

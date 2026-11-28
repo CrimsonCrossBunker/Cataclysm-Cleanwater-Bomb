@@ -28,6 +28,8 @@
 #include "trap.h"
 #include "wound.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
@@ -115,7 +117,7 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    item *used_tool = it->get_usable_item( iuse_name_string );
+    item *used_tool = ccb::domains::items::get_usable_item( *(it),  iuse_name_string );
     if( used_tool == nullptr ) {
         debugmsg( "Lost tool used for healing" );
         act.set_to_null();
@@ -173,8 +175,8 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
                 it->use_charges( it->typeId(), charges_consumed, used, it.pos_bub( here ) ) ) {
                 it.remove_item();
             }
-        } else if( used_tool->is_tool() && used_tool->needs_charges_to_use() ) {
-            it->activation_consume( charges_consumed, it.pos_bub( here ), &who );
+        } else if( used_tool->is_tool() && ccb::domains::items::needs_charges_to_use( *(used_tool) ) ) {
+            ccb::domains::items::activation_consume( *(it),  charges_consumed, it.pos_bub( here ), &who );
         }
         if( it ) {
             it.on_contents_changed();

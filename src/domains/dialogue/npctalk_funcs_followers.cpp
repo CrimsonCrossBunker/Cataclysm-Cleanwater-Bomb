@@ -1,6 +1,7 @@
 #include "dialogue_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_allow_sleep( "allow_sleep" );
 static const efftype_id effect_asked_for_item( "asked_for_item" );
@@ -314,9 +315,9 @@ bool talk_function::drop_stolen_item( item &cur_item, npc &p, Character &player_
 {
     map &here = get_map();
     bool dropped = false;
-    if( cur_item.is_old_owner( p ) ) {
+    if( ccb::domains::items::is_old_owner( cur_item,  p ) ) {
         item to_drop = player_character.i_rem( &cur_item );
-        to_drop.remove_old_owner();
+        ccb::domains::items::remove_old_owner( to_drop );
         to_drop.set_owner( p );
         here.add_item_or_charges( player_character.pos_bub(), to_drop );
         dropped = true;

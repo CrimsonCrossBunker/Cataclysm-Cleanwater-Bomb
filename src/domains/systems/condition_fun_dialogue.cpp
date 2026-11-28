@@ -74,6 +74,7 @@
 #include "weather.h"
 #include "widget.h"
 #include "worldfactory.h"
+#include "domains/items/item_firearm_ops.h"
 
 
 static const efftype_id effect_currently_busy( "currently_busy" );
@@ -511,7 +512,7 @@ conditional_t::func f_has_ammo()
     return []( const_dialogue const & d ) {
         item_location const *it = d.const_actor( true )->get_const_item();
         if( it ) {
-            return ( *it )->ammo_sufficient( d.const_actor( false )->get_const_character() );
+            return ccb::domains::items::ammo_sufficient( *(( *it )),  d.const_actor( false )->get_const_character() );
         } else {
             debugmsg( "beta talker must be Item" );
             return false;

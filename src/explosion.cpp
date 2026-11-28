@@ -74,6 +74,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const ammo_effect_str_id ammo_effect_NULL_SOURCE( "NULL_SOURCE" );
 
@@ -950,9 +951,9 @@ void emp_blast( const tripoint_bub_ms &p )
                 }
                 item &electronic_item = *it.get_item();
                 if( get_option<bool>( "GAME_EMP" ) ) {
-                    electronic_item.set_fault( fault_emp_reboot );
+                    ccb::domains::items::set_fault( electronic_item,  fault_emp_reboot );
                 } else {
-                    electronic_item.set_random_fault_of_type( "shorted" );
+                    ccb::domains::items::set_random_fault_of_type( electronic_item,  "shorted" );
                 }
             }
         }
@@ -968,9 +969,9 @@ void emp_blast( const tripoint_bub_ms &p )
             item_location loc = item_location( map_cursor( p ), &it );
 
             if( get_option<bool>( "GAME_EMP" ) ) {
-                it.set_fault( fault_emp_reboot, true, nullptr );
+                ccb::domains::items::set_fault( it,  fault_emp_reboot, true, nullptr );
             } else {
-                it.set_random_fault_of_type( "shorted", true, nullptr );
+                ccb::domains::items::set_random_fault_of_type( it,  "shorted", true, nullptr );
             }
             //map::make_active adds the item to the active item processing list, so that it can reboot without further interaction
             here.make_active( loc );

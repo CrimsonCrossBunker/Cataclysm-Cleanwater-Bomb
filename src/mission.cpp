@@ -47,6 +47,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -223,7 +225,7 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
     std::unordered_set<itype_id> result;
     std::unordered_set<itype_id> software_targets;
     for( const itype_id &target : targets ) {
-        if( item( target ).is_software() ) {
+        if( ccb::domains::items::is_software( item( target ) ) ) {
             software_targets.insert( target );
         }
     }
@@ -253,7 +255,7 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
             }
             return VisitResponse::NEXT;
         } );
-        for( const item *soft : it.softwares() ) {
+        for( const item *soft : ccb::domains::items::softwares( it ) ) {
             if( software_targets.count( soft->typeId() ) != 0 ) {
                 result.insert( soft->typeId() );
             }
@@ -741,7 +743,7 @@ void mission::wrap_up( Character &player_character )
 
         case MGOAL_FIND_ITEM: {
             const item item_sought( type->item_id );
-            if( item_sought.is_software() ) {
+            if( ccb::domains::items::is_software( item_sought ) ) {
                 int consumed = 0;
                 while( consumed < item_count ) {
                     const bool consumed_item = ccb::domains::character::consume_software_container( player_character,  type->item_id );
@@ -871,10 +873,10 @@ bool mission::is_complete( const character_id &_npc_id,
             map &here = get_map();
             int found_quantity = 0;
             bool charges = item_sought.count_by_charges();
-            bool software = item_sought.is_software();
+            bool software = ccb::domains::items::is_software( item_sought );
             auto count_items = [this, &found_quantity, charges, software]( const item & i ) {
                 if( software ) {
-                    for( const item *soft : i.softwares() ) {
+                    for( const item *soft : ccb::domains::items::softwares( i ) ) {
                         if( soft->typeId() == type->item_id ) {
                             found_quantity ++;
                         }
@@ -1004,7 +1006,7 @@ void mission::get_all_item_group_matches( std::vector<item *> &items,
         }
 
         //recursively check item contents for target
-        if( itm->is_container() && !itm->is_container_empty() ) {
+        if( itm->is_container() && !ccb::domains::items::is_container_empty( *(itm) ) ) {
             std::list<item *> content_list = itm->all_items_top();
             std::vector<item *> content = std::vector<item *>();
 

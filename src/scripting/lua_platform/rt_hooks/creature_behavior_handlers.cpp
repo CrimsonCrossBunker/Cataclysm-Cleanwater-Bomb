@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -86,15 +87,15 @@ std::optional<bool> invoke_shopkeeper_whitelist_handler(
     sol::table item_value = owner->lua->create_table();
     item_value["id"] = cata::lua_platform::script_game_id(
                            "item", candidate.typeId().str() );
-    item_value["category_id"] = candidate.get_category_shallow().get_id().str();
+    item_value["category_id"] = ccb::domains::items::get_category_shallow( candidate ).get_id().str();
     item_value["comestible"] = candidate.is_comestible();
     item_value["food"] = candidate.is_food();
     item_value["medication"] = candidate.is_medication();
     item_value["base_enjoyment"] = candidate.is_comestible() ?
                                    candidate.get_comestible()->get_fun() : 0;
-    item_value["fresh"] = candidate.is_fresh();
-    item_value["going_bad"] = candidate.is_going_bad();
-    item_value["rotten"] = candidate.rotten();
+    item_value["fresh"] = ccb::domains::items::is_fresh( candidate );
+    item_value["going_bad"] = ccb::domains::items::is_going_bad( candidate );
+    item_value["rotten"] = ccb::domains::items::rotten( candidate );
     payload["item"] = std::move( item_value );
 
     sol::table shopkeeper_value = owner->lua->create_table();

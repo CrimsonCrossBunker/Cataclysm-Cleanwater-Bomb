@@ -54,6 +54,7 @@
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_magic_channeling( "magic_channeling" );
 static const json_character_flag json_flag_SILENT_SPELL( "SILENT_SPELL" );
@@ -217,7 +218,7 @@ bool spellcasting_activity_actor::valid_casting_item( const Character &who ) con
             return false;
         }
     }
-    return spell_item_casting->ammo_sufficient( &who );
+    return ccb::domains::items::ammo_sufficient( *(spell_item_casting),  &who );
 }
 
 void spellcasting_activity_actor::do_turn( player_activity &act, Character &who )
@@ -405,7 +406,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
                         spell_item_casting = item_location::nowhere;
                     }
                 } else if( it && !it->has_flag( flag_USE_PLAYER_ENERGY ) ) {
-                    it->consume_tool_uses( 1, get_map(), who.pos_bub(), &who );
+                    ccb::domains::items::consume_tool_uses( *(it),  1, get_map(), who.pos_bub(), &who );
                 }
             }
 

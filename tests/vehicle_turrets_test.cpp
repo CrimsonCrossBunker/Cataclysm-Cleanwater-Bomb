@@ -37,6 +37,8 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammo_effect_str_id ammo_effect_RECYCLED( "RECYCLED" );
 
@@ -103,13 +105,13 @@ TEST_CASE( "vehicle_mount_supports_naval_rifle_strength", "[vehicle][gun][turret
     turret_data turret = veh->turret_query( part );
     REQUIRE( turret );
     // Installation may remove the handheld tripod: the mount must suffice.
-    for( item *mod : turret.base()->gunmods() ) {
+    for( item *mod : ccb::domains::items::gunmods( *(turret.base()) ) ) {
         turret.base()->remove_item( *mod );
     }
-    REQUIRE( turret.base()->gunmods().empty() );
+    REQUIRE( ccb::domains::items::gunmods( *(turret.base()) ).empty() );
     std::vector<std::string> messages;
-    CHECK( turret.base()->get_min_str() == 0 );
-    CHECK( gunmode_checks_common( you, here, messages, turret.base()->gun_current_mode() ) );
+    CHECK( ccb::domains::items::get_min_str( *(turret.base()) ) == 0 );
+    CHECK( gunmode_checks_common( you, here, messages, ccb::domains::items::gun_current_mode( *(turret.base()) ) ) );
 
     REQUIRE( part.ammo_set( itype_id( "33naval_ball" ) ) > 0 );
     veh->set_owner( you );
@@ -127,7 +129,7 @@ TEST_CASE( "vehicle_mount_supports_naval_rifle_strength", "[vehicle][gun][turret
     CHECK( target.get_hp() < original_hp );
 
     const item removed = veh->part_to_item( here, part );
-    CHECK( removed.get_min_str() == 90 );
+    CHECK( ccb::domains::items::get_min_str( removed ) == 90 );
     CHECK_FALSE( ccb::domains::character::meets_stat_requirements( you,  removed ) );
     here.destroy_vehicle( veh );
 }
@@ -247,8 +249,8 @@ TEST_CASE( "mounted_flamethrowers_keep_detachable_fuel_tanks", "[vehicle][gun][t
     you.setpos( here, veh->bub_part_pos( here, veh->part( index ) ) );
     CHECK( turret.fire( you, &here, you.pos_bub() + point( 5, 0 ) ) > 0 );
     CHECK( turret.base()->ammo_remaining() < 1000 );
-    REQUIRE( turret.base()->magazine_current() );
-    turret.base()->remove_item( *turret.base()->magazine_current() );
+    REQUIRE( ccb::domains::items::magazine_current( *(turret.base()) ) );
+    turret.base()->remove_item( *ccb::domains::items::magazine_current( *(turret.base()) ) );
     CHECK_FALSE( turret.can_unload() );
     CHECK( turret.can_reload() );
     here.destroy_vehicle( veh );
@@ -302,7 +304,7 @@ TEST_CASE( "vehicle_turret", "[vehicle][gun][magazine]" )
                 bool filled_tank = false;
                 for( const vpart_reference &vpr : veh->get_all_parts() ) {
                     vehicle_part &vp = vpr.part();
-                    if( vp.is_tank() && vp.get_base().can_contain( item( ammo_itype ) ).success() ) {
+                    if( vp.is_tank() && ccb::domains::items::can_contain( vp.get_base(),  item( ammo_itype ) ).success() ) {
                         CHECK( vp.ammo_set( ammo_itype ) > 0 );
                         filled_tank = true;
                         break;
@@ -312,7 +314,7 @@ TEST_CASE( "vehicle_turret", "[vehicle][gun][magazine]" )
             } else {
                 CHECK( vp.ammo_set( ammo_itype ) > 0 );
             }
-            const bool default_ammo_is_RECYCLED = vp.get_base().ammo_effects().count(
+            const bool default_ammo_is_RECYCLED = ccb::domains::items::ammo_effects( vp.get_base() ).count(
                     ammo_effect_RECYCLED ) > 0;
             if( default_ammo_is_RECYCLED ) {
                 CAPTURE( default_ammo_is_RECYCLED );
@@ -446,11 +448,11 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         REQUIRE( shots_fired > 0 );
 
         // Player-loaded mag survives post_fire with rounds drawn down by per_use.
-        const int ammo_after = vp.get_base().ammo_remaining_in_pocket( "ammo" );
+        const int ammo_after = ccb::domains::items::ammo_remaining_in_pocket( vp.get_base(),  "ammo" );
         CHECK( ammo_after == mag_initial - shots_fired );
 
         // Vehicle-bound power well cleared back to empty so next prep starts fresh.
-        CHECK( vp.get_base().ammo_remaining_in_pocket( "power" ) == 0 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( vp.get_base(),  "power" ) == 0 );
 
         here.destroy_vehicle( veh );
         explosion_handler::process_explosions();
@@ -479,7 +481,7 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
         player_character.inventory_state().worn.wear_item( player_character, item( itype_backpack ),
                                          false, false );
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), 100 );
         REQUIRE( ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL ).success() );
         player_character.i_add( ups );
@@ -587,12 +589,12 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
 
         {
             item gun_with_mode( vp.get_base() );
-            while( gun_with_mode.gun_get_mode_id() != gun_mode_BURST ) {
-                gun_with_mode.gun_cycle_mode();
+            while( ccb::domains::items::gun_get_mode_id( gun_with_mode ) != gun_mode_BURST ) {
+                ccb::domains::items::gun_cycle_mode( gun_with_mode );
             }
             vp.set_base( std::move( gun_with_mode ) );
         }
-        REQUIRE( vp.get_base().gun_get_mode_id() == gun_mode_BURST );
+        REQUIRE( ccb::domains::items::gun_get_mode_id( vp.get_base() ) == gun_mode_BURST );
 
         turret_data qry = veh->turret_query( vp );
         REQUIRE( qry.query() == turret_data::status::ready );
@@ -639,8 +641,8 @@ TEST_CASE( "vehicle_turret_multimag", "[vehicle][turret][multimag]" )
 
         {
             item gun_with_mode( vp.get_base() );
-            while( gun_with_mode.gun_get_mode_id() != gun_mode_BURST ) {
-                gun_with_mode.gun_cycle_mode();
+            while( ccb::domains::items::gun_get_mode_id( gun_with_mode ) != gun_mode_BURST ) {
+                ccb::domains::items::gun_cycle_mode( gun_with_mode );
             }
             vp.set_base( std::move( gun_with_mode ) );
         }

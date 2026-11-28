@@ -98,6 +98,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const bionic_id bio_remote( "bio_remote" );
@@ -116,7 +117,7 @@ void npc::discharge_cbm_weapon( bool fired, bool stow_real_weapon )
     item *pseudo_gun = get_wielded_item().get_item();
     if( pseudo_gun != nullptr ) {
         if( fired ) {
-            ccb::domains::character::mod_power_level( *this,  -pseudo_gun->get_gun_bionic_drain() );
+            ccb::domains::character::mod_power_level( *this,  -ccb::domains::items::get_gun_bionic_drain( *(pseudo_gun) ) );
         }
     } else {
         debugmsg( "NPC tried to use a non-existent bionic gun with UID %d", body_state_.weapon_bionic_uid );
@@ -184,7 +185,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
     const item &weap = weapon ? *weapon : null_item_reference();
 
     int ammo_count = weap.ammo_remaining( this );
-    const units::energy ups_drain = weap.get_gun_ups_drain();
+    const units::energy ups_drain = ccb::domains::items::get_gun_ups_drain( weap );
     if( ups_drain > 0_kJ ) {
         ammo_count = units::from_kilojoule( static_cast<std::int64_t>( ammo_count ) ) / ups_drain;
     }
@@ -206,7 +207,7 @@ void npc::check_or_use_weapon_cbm( const bionic_id &cbm_id )
 
         const item cbm_weapon = bio.get_weapon();
         bool not_allowed = !rules.has_flag( ally_rule::use_guns ) ||
-                           ( rules.has_flag( ally_rule::use_silent ) && !cbm_weapon.is_silent() );
+                           ( rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( cbm_weapon ) );
         if( is_player_ally() && not_allowed ) {
             return;
         }
@@ -424,7 +425,7 @@ std::vector<item *> ccb::domains::character::get_bionic_fuels( Character &char_s
             continue;
         }
         for( const material_id &mat : bio->fuel_opts ) {
-            if( it->ammo_remaining( ) && it->first_ammo().made_of( mat ) ) {
+            if( it->ammo_remaining( ) && ccb::domains::items::first_ammo( *(it) ).made_of( mat ) ) {
                 // Ammo from magazines
                 stored_fuels.emplace_back( it.get_item() );
             } else {
@@ -450,11 +451,11 @@ std::vector<item *> cable_power_sources( Character &who, const flag_id &flag, li
     std::set<int64_t> connected;
     int legacy_connections = 0;
     for( const item_location &cable : ccb::domains::character::cache_get_items_with( who,  flag_CABLE_SPOOL ) ) {
-        if( !cable->has_link_data() || cable->link().source != supply ) {
+        if( !ccb::domains::items::has_link_data( *(cable) ) || ccb::domains::items::link( *(cable) ).source != supply ) {
             continue;
         }
-        const int64_t uid = cable->link().s_item_uid;
-        const bool complete = cable->link_has_states( supply, link_state::bio_cable );
+        const int64_t uid = ccb::domains::items::link( *(cable) ).s_item_uid;
+        const bool complete = ccb::domains::items::link_has_states( *(cable),  supply, link_state::bio_cable );
         if( uid > 0 ) {
             attached.insert( uid );
             if( complete ) {
@@ -503,9 +504,9 @@ std::vector<vehicle *> ccb::domains::character::get_cable_vehicle( const Charact
 
     const std::vector<item_location> cables = ccb::domains::character::cache_get_items_with( char_self,  flag_CABLE_SPOOL,
     []( const item_location & it ) {
-        return it->link_has_state( link_state::bio_cable ) &&
-               ( it->link_has_state( link_state::vehicle_battery ) ||
-                 it->link_has_state( link_state::vehicle_port ) );
+        return ccb::domains::items::link_has_state( *(it),  link_state::bio_cable ) &&
+               ( ccb::domains::items::link_has_state( *(it),  link_state::vehicle_battery ) ||
+                 ccb::domains::items::link_has_state( *(it),  link_state::vehicle_port ) );
     } );
     int n = cables.size();
     if( n == 0 ) {
@@ -515,10 +516,10 @@ std::vector<vehicle *> ccb::domains::character::get_cable_vehicle( const Charact
     map &here = get_map();
 
     for( const item_location &cable : cables ) {
-        if( cable->link().t_veh ) {
-            remote_vehicles.emplace_back( cable->link().t_veh.get() );
+        if( ccb::domains::items::link( *(cable) ).t_veh ) {
+            remote_vehicles.emplace_back( ccb::domains::items::link( *(cable) ).t_veh.get() );
         } else {
-            const optional_vpart_position vp = here.veh_at( cable->link().t_abs_pos );
+            const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( *(cable) ).t_abs_pos );
             if( vp ) {
                 remote_vehicles.emplace_back( &vp->vehicle() );
             }

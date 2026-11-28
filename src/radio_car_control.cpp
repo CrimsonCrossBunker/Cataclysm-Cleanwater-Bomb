@@ -25,6 +25,7 @@
 #include "sounds.h"
 #include "translations.h"
 #include "units.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -71,7 +72,7 @@ bool powered( const Character &who, const radio_car_binding &binding )
     } );
     return sources.size() == 1 && sources.front()->active && !sources.front()->is_broken() &&
            sources.front()->type->can_use( "RADIOCONTROL" ) &&
-           sources.front()->ammo_sufficient( &who, "RADIOCONTROL" );
+           ccb::domains::items::ammo_sufficient( *(sources.front()),  &who, "RADIOCONTROL" );
 }
 
 item_location car_at( map &here, const radio_car_binding &binding )

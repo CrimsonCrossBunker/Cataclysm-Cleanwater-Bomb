@@ -17,6 +17,7 @@
 #include "units.h"
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace arc_furnace
 {
@@ -53,7 +54,7 @@ time_duration time_remaining( const std::vector<item *> &batch )
 {
     time_duration remaining = 0_turns;
     for( const item *entry : batch ) {
-        remaining = std::max( remaining, firing_time - entry->age() );
+        remaining = std::max( remaining, firing_time - ccb::domains::items::age( *(entry) ) );
     }
     return remaining;
 }

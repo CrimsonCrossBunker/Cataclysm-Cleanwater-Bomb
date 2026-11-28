@@ -87,14 +87,17 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 
 int ccb::domains::character::count_softwares( Character &char_self,  const itype_id &id )
 {
     int count = 0;
     for( const item_location &it_loc : char_self.all_items_loc() ) {
-        if( it_loc->is_estorage() ) {
-            for( const item *soft : it_loc->softwares() ) {
+        if( ccb::domains::items::is_estorage( *(it_loc) ) ) {
+            for( const item *soft : ccb::domains::items::softwares( *(it_loc) ) ) {
                 if( soft->typeId() == id ) {
                     count++;
                 }
@@ -110,7 +113,7 @@ bool Character::has_software( const itype_id &software_id, int min_charges,
     map &here = get_map();
 
     for( const item_location &it_loc : const_cast<Character *>( this )->all_items_loc() ) {
-        if( !it_loc->is_estorage() ) {
+        if( !ccb::domains::items::is_estorage( *(it_loc) ) ) {
             continue;
         }
 
@@ -119,7 +122,7 @@ bool Character::has_software( const itype_id &software_id, int min_charges,
         }
 
         bool has_software = false;
-        for( const item *software : it_loc->softwares() ) {
+        for( const item *software : ccb::domains::items::softwares( *(it_loc) ) ) {
             if( software->typeId() == software_id ) {
                 has_software = true;
                 break;
@@ -135,7 +138,7 @@ bool Character::has_software( const itype_id &software_id, int min_charges,
         }
 
         if( it_loc->is_tool() ) {
-            const int device_charges = it_loc->ammo_remaining_linked( here, this );
+            const int device_charges = ccb::domains::items::ammo_remaining_linked( *(it_loc),  here, this );
             if( device_charges >= min_charges ) {
                 return true;
             }
@@ -147,12 +150,12 @@ bool Character::has_software( const itype_id &software_id, int min_charges,
 
 units::length ccb::domains::character::max_single_item_length( const Character &char_self )
 {
-    return std::max( char_self.inventory_state().weapon.max_containable_length(), char_self.inventory_state().worn.max_single_item_length() );
+    return std::max( ccb::domains::items::max_containable_length( char_self.inventory_state().weapon ), char_self.inventory_state().worn.max_single_item_length() );
 }
 
 units::volume ccb::domains::character::max_single_item_volume( const Character &char_self )
 {
-    return std::max( char_self.inventory_state().weapon.max_containable_volume(), char_self.inventory_state().worn.max_single_item_volume() );
+    return std::max( ccb::domains::items::max_containable_volume( char_self.inventory_state().weapon ), char_self.inventory_state().worn.max_single_item_volume() );
 }
 
 std::pair<item_location, item_pocket *> ccb::domains::character::best_pocket( Character &char_self,  const item &it, const item *avoid,
@@ -162,8 +165,8 @@ std::pair<item_location, item_pocket *> ccb::domains::character::best_pocket( Ch
     std::pair<item_location, item_pocket *> ret = std::make_pair( item_location(), nullptr );
     if( &char_self.inventory_state().weapon != &it && &char_self.inventory_state().weapon != avoid &&
         !( char_self.inventory_state().weapon.count_by_charges() && char_self.inventory_state().weapon.charges > 1 &&
-           char_self.inventory_state().weapon.is_container() && !char_self.inventory_state().weapon.container_type_pockets_empty() ) ) {
-        ret = char_self.inventory_state().weapon.best_pocket( it, weapon_loc, avoid, false, ignore_settings );
+           char_self.inventory_state().weapon.is_container() && !ccb::domains::items::container_type_pockets_empty( char_self.inventory_state().weapon ) ) ) {
+        ret = ccb::domains::items::best_pocket( char_self.inventory_state().weapon,  it, weapon_loc, avoid, false, ignore_settings );
     }
     char_self.inventory_state().worn.best_pocket( char_self, it, avoid, ret, ignore_settings );
     return ret;
@@ -261,7 +264,7 @@ item_location ccb::domains::character::try_add_impl( Character &char_self,  item
         ret->invlet = it.invlet;
     }
     if( !wielded ) {
-        ret->on_pickup( char_self );
+        ccb::domains::items::on_pickup( *(ret),  char_self );
     }
     if( !lifetime ) {
         return ret;
@@ -335,7 +338,7 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
         copies_remaining -= max_copies;
 
         for( item *it : newits ) {
-            it->on_pickup( *this );
+            ccb::domains::items::on_pickup( *(it),  *this );
         }
         pocket.first.on_contents_changed();
         pocket.second->on_contents_changed();
@@ -496,7 +499,8 @@ item Character::i_rem( const item *it )
 
 void ccb::domains::character::i_rem_keep_contents( Character &char_self,  const item *const it )
 {
-    char_self.i_rem( it ).spill_contents( char_self.pos_bub() );
+    item removed = char_self.i_rem( it );
+    ccb::domains::items::spill_contents( removed, char_self.pos_bub() );
 }
 
 bool Character::i_add_or_drop( item &it, int qty, const item *avoid,
@@ -504,7 +508,7 @@ bool Character::i_add_or_drop( item &it, int qty, const item *avoid,
 {
     bool retval = true;
     bool drop = it.made_of( phase_id::LIQUID );
-    bool add = it.is_gun() || !it.is_irremovable();
+    bool add = it.is_gun() || !ccb::domains::items::is_irremovable( it );
     inventory_.inv->assign_empty_invlet( it, *this );
     map &here = get_map();
     for( int i = 0; i < qty; ++i ) {

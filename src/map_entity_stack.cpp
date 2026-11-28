@@ -21,6 +21,8 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const trait_id trait_INATTENTIVE( "INATTENTIVE" );
 
@@ -189,7 +191,7 @@ nc_color map_entity_stack<T>::get_selected_color()
 template<>
 void map_entity_stack<item>::make_color_cache()
 {
-    entities[selected_index].cached_color = get_selected_entity()->color_in_inventory();
+    entities[selected_index].cached_color = ccb::domains::items::color_in_inventory( *(get_selected_entity()) );
 }
 
 template<>
@@ -241,7 +243,7 @@ std::string map_entity_stack<item>::get_category() const
 {
     const item *it = get_selected_entity();
     if( it ) {
-        return it->get_category_of_contents().name_header();
+        return ccb::domains::items::get_category_of_contents( *(it) ).name_header();
     }
 
     return std::string();
@@ -304,8 +306,8 @@ bool map_entity_stack<item>::compare( const map_entity_stack<item> &rhs,
         return compare_dist;
     }
 
-    const item_category &lhs_cat = get_selected_entity()->get_category_of_contents();
-    const item_category &rhs_cat = rhs.get_selected_entity()->get_category_of_contents();
+    const item_category &lhs_cat = ccb::domains::items::get_category_of_contents( *(get_selected_entity()) );
+    const item_category &rhs_cat = ccb::domains::items::get_category_of_contents( *(rhs.get_selected_entity()) );
 
     if( lhs_cat == rhs_cat ) {
         return compare_dist;

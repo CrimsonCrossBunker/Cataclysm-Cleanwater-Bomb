@@ -88,6 +88,9 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const fault_id fault_overheat_safety( "fault_overheat_safety" );
@@ -115,20 +118,20 @@ struct dps_comp_data {
 };
 } // namespace
 
-units::energy item::mod_energy( const units::energy &qty )
+units::energy ccb::domains::items::mod_energy( item &item_self,  const units::energy &qty )
 {
-    if( !is_vehicle_battery() ) {
+    if( !ccb::domains::items::is_vehicle_battery( item_self ) ) {
         debugmsg( "Tried to set energy of non-battery item" );
         return 0_J;
     }
 
-    units::energy val = energy_remaining( nullptr ) + qty;
+    units::energy val = ccb::domains::items::energy_remaining( item_self,  nullptr ) + qty;
     if( val < 0_J ) {
         return val;
-    } else if( val > type->battery->max_capacity ) {
-        energy = type->battery->max_capacity;
+    } else if( val > item_self.type->battery->max_capacity ) {
+        item_self.energy = item_self.type->battery->max_capacity;
     } else {
-        energy = val;
+        item_self.energy = val;
     }
     return 0_J;
 }
@@ -145,32 +148,32 @@ item &item::ammo_set( const itype_id &ammo, int qty )
     if( qty < 0 ) {
         // completely fill an integral or existing magazine
         //if( magazine_current() ) then we need capacity of the magazine instead of the item maybe?
-        if( magazine_integral() || magazine_current() ) {
-            qty = ammo_capacity( ammo_type );
+        if( ccb::domains::items::magazine_integral( *this ) || ccb::domains::items::magazine_current( *this ) ) {
+            qty = ccb::domains::items::ammo_capacity( *this,  ammo_type );
 
             // else try to add a magazine using default ammo count property if set
-        } else if( !magazine_default( true ).is_null() ) {
-            item mag( magazine_default( true ) );
+        } else if( !ccb::domains::items::magazine_default( *this,  true ).is_null() ) {
+            item mag( ccb::domains::items::magazine_default( *this,  true ) );
             if( mag.type->magazine->count > 0 ) {
                 qty = mag.type->magazine->count;
             } else {
-                qty = mag.ammo_capacity( ammo_type );
+                qty = ccb::domains::items::ammo_capacity( mag,  ammo_type );
             }
         }
     }
 
     if( qty <= 0 ) {
-        ammo_unset();
+        ccb::domains::items::ammo_unset( *this );
         return *this;
     }
 
     // handle reloadable tools and guns with no specific ammo type as special case
     if( ammo.is_null() && ammo_types().empty() ) {
-        if( magazine_integral() ) {
+        if( ccb::domains::items::magazine_integral( *this ) ) {
             if( is_tool() ) {
-                charges = std::min( qty, ammo_capacity( ammo_type ) );
+                charges = std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) );
             } else if( is_gun() ) {
-                const item temp_ammo( ammo_default(), calendar::turn, std::min( qty, ammo_capacity( ammo_type ) ) );
+                const item temp_ammo( ammo_default(), calendar::turn, std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) ) );
                 put_in( temp_ammo, pocket_type::MAGAZINE );
             }
         }
@@ -178,9 +181,9 @@ item &item::ammo_set( const itype_id &ammo, int qty )
     }
 
     // check ammo is valid for the item
-    std::set<itype_id> mags = magazine_compatible();
-    if( ammo_types().count( ammo_type ) == 0 && !( magazine_current() &&
-            magazine_current()->ammo_types().count( ammo_type ) ) &&
+    std::set<itype_id> mags = ccb::domains::items::magazine_compatible( *this );
+    if( ammo_types().count( ammo_type ) == 0 && !( ccb::domains::items::magazine_current( *this ) &&
+            ccb::domains::items::magazine_current( *this )->ammo_types().count( ammo_type ) ) &&
     !std::any_of( mags.begin(), mags.end(), [&ammo_type]( const itype_id & mag ) {
     return mag->magazine->type.count( ammo_type );
     } ) ) {
@@ -189,8 +192,8 @@ item &item::ammo_set( const itype_id &ammo, int qty )
     }
 
     if( is_magazine() ) {
-        ammo_unset();
-        item set_ammo( ammo, calendar::turn, std::min( qty, ammo_capacity( ammo_type ) ) );
+        ccb::domains::items::ammo_unset( *this );
+        item set_ammo( ammo, calendar::turn, std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) ) );
         if( has_flag( flag_NO_UNLOAD ) ) {
             set_ammo.set_flag( flag_NO_DROP );
             set_ammo.set_flag( flag_IRREMOVABLE );
@@ -198,8 +201,8 @@ item &item::ammo_set( const itype_id &ammo, int qty )
         put_in( set_ammo, pocket_type::MAGAZINE );
 
     } else {
-        if( !magazine_current() ) {
-            itype_id mag = magazine_default();
+        if( !ccb::domains::items::magazine_current( *this ) ) {
+            itype_id mag = ccb::domains::items::magazine_default( *this );
             if( !mag->magazine ) {
                 debugmsg( "Tried to set ammo of %s without suitable magazine for %s",
                           ammo.c_str(), typeId().c_str() );
@@ -208,7 +211,7 @@ item &item::ammo_set( const itype_id &ammo, int qty )
 
             item mag_item( mag );
             // if default magazine too small fetch instead closest available match
-            if( mag_item.ammo_capacity( ammo_type ) < qty ) {
+            if( ccb::domains::items::ammo_capacity( mag_item,  ammo_type ) < qty ) {
                 std::vector<item> opts;
                 for( const itype_id &mag_type : mags ) {
                     if( mag_type->magazine->type.count( ammo_type ) ) {
@@ -230,10 +233,10 @@ item &item::ammo_set( const itype_id &ammo, int qty )
                     return *this;
                 }
                 std::sort( opts.begin(), opts.end(), [&ammo_type]( const item & lhs, const item & rhs ) {
-                    return lhs.ammo_capacity( ammo_type ) < rhs.ammo_capacity( ammo_type );
+                    return ccb::domains::items::ammo_capacity( lhs,  ammo_type ) < ccb::domains::items::ammo_capacity( rhs,  ammo_type );
                 } );
                 auto iter = std::find_if( opts.begin(), opts.end(), [&qty, &ammo_type]( const item & mag ) {
-                    return mag.ammo_capacity( ammo_type ) >= qty;
+                    return ccb::domains::items::ammo_capacity( mag,  ammo_type ) >= qty;
                 } );
                 if( iter != opts.end() ) {
                     mag = iter->typeId();
@@ -243,7 +246,7 @@ item &item::ammo_set( const itype_id &ammo, int qty )
             }
             put_in( item( mag ), pocket_type::MAGAZINE_WELL );
         }
-        item *mag_cur = magazine_current();
+        item *mag_cur = ccb::domains::items::magazine_current( *this );
         if( mag_cur != nullptr ) {
             mag_cur->ammo_set( ammo, qty );
         }
@@ -251,25 +254,25 @@ item &item::ammo_set( const itype_id &ammo, int qty )
     return *this;
 }
 
-item &item::ammo_unset()
+item &ccb::domains::items::ammo_unset( item &item_self )
 {
-    if( !is_tool() && !is_gun() && !is_magazine() ) {
+    if( !item_self.is_tool() && !item_self.is_gun() && !item_self.is_magazine() ) {
         // do nothing
-    } else if( is_magazine() ) {
-        if( is_money() ) { // charges are set wrong on cash cards.
-            charges = 0;
+    } else if( item_self.is_magazine() ) {
+        if( ccb::domains::items::is_money( item_self ) ) { // charges are set wrong on cash cards.
+            item_self.charges = 0;
         }
-        contents.clear_magazines();
-    } else if( magazine_integral() ) {
-        charges = 0;
-        if( is_gun() ) {
-            contents.clear_magazines();
+        item_self.get_contents().clear_magazines();
+    } else if( ccb::domains::items::magazine_integral( item_self ) ) {
+        item_self.charges = 0;
+        if( item_self.is_gun() ) {
+            item_self.get_contents().clear_magazines();
         }
-    } else if( magazine_current() ) {
-        magazine_current()->ammo_unset();
+    } else if( ccb::domains::items::magazine_current( item_self ) ) {
+        ccb::domains::items::ammo_unset( *(ccb::domains::items::magazine_current( item_self )) );
     }
 
-    return *this;
+    return item_self;
 }
 
 /*
@@ -289,10 +292,10 @@ static constexpr std::array<double, 41> hits_by_accuracy = {
     9993, 9997, 9998, 9999, 10000 // 16 to 20
 };
 
-double item::effective_dps( const Character &guy, Creature &mon ) const
+double ccb::domains::items::effective_dps( const item &item_self,  const Character &guy, Creature &mon )
 {
     const float mon_dodge = mon.get_dodge();
-    float base_hit = guy.get_dex() / 4.0f + ccb::domains::character::get_hit_weapon( guy,  *this );
+    float base_hit = guy.get_dex() / 4.0f + ccb::domains::character::get_hit_weapon( guy,  item_self );
     base_hit *= std::max( 0.25f, 1.0f - ccb::domains::character::avg_encumb_of_limb_type( guy,  bp_type::torso ) /
                           100.0f );
     float mon_defense = mon_dodge + mon.size_melee_penalty() / 5.0f;
@@ -310,11 +313,11 @@ double item::effective_dps( const Character &guy, Creature &mon ) const
     const int rng_high_mean = std::max( std::min( static_cast<int>( base_hit - 1.5 * mon_dodge ),
         20 ), -20 ) + 20;
     double num_high_hits = hits_by_accuracy[ rng_high_mean ] * num_all_hits / hit_trials;
-    double double_crit_chance = ccb::domains::character::crit_chance( guy,  4, 0, *this );
-    double crit_chance = ccb::domains::character::crit_chance( guy,  0, 0, *this );
+    double double_crit_chance = ccb::domains::character::crit_chance( guy,  4, 0, item_self );
+    double crit_chance = ccb::domains::character::crit_chance( guy,  0, 0, item_self );
     double num_low_hits = std::max( 0.0, num_all_hits - num_high_hits );
 
-    double moves_per_attack = guy.attack_speed( *this );
+    double moves_per_attack = guy.attack_speed( item_self );
     // attacks that miss do no damage but take time
     double total_moves = ( hit_trials - num_all_hits ) * moves_per_attack;
     double total_damage = 0.0;
@@ -330,7 +333,7 @@ double item::effective_dps( const Character &guy, Creature &mon ) const
         Creature *temp_mon = &mon;
         double subtotal_damage = 0;
         damage_instance base_damage;
-        ccb::domains::character::roll_all_damage( guy,  crit, base_damage, true, *this, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( guy,  crit, base_damage, true, item_self, attack_vector_id::NULL_ID(),
                              sub_bodypart_str_id::NULL_ID(), &mon, bp );
         damage_instance dealt_damage = base_damage;
         dealt_damage = guy.modify_damage_dealt_with_enchantments( dealt_damage );
@@ -354,10 +357,10 @@ double item::effective_dps( const Character &guy, Creature &mon ) const
         subtotal_damage = damage_per_hit * num_strikes;
         double subtotal_moves = moves_per_attack * num_strikes;
 
-        if( has_technique( RAPID ) ) {
+        if( ccb::domains::items::has_technique( item_self,  RAPID ) ) {
             Creature *temp_rs_mon = &mon;
             damage_instance rs_base_damage;
-            ccb::domains::character::roll_all_damage( guy,  crit, rs_base_damage, true, *this, attack_vector_id::NULL_ID(),
+            ccb::domains::character::roll_all_damage( guy,  crit, rs_base_damage, true, item_self, attack_vector_id::NULL_ID(),
                                  sub_bodypart_str_id::NULL_ID(), &mon, bp );
             damage_instance dealt_rs_damage = rs_base_damage;
             for( damage_unit &dmg_unit : dealt_rs_damage.damage_units ) {
@@ -402,8 +405,8 @@ static const std::vector<std::pair<translation, dps_comp_data>> dps_comp_monster
     { to_translation( "Vs. Mixed" ), { mon_zombie_survivor_no_weakpoints, false, true } },
 };
 
-std::map<std::string, double> item::dps( const bool for_display, const bool for_calc,
-        const Character &guy ) const
+std::map<std::string, double> ccb::domains::items::dps( const item &item_self,  const bool for_display, const bool for_calc,
+        const Character &guy )
 {
     std::map<std::string, double> results;
     for( const std::pair<translation, dps_comp_data> &comp_mon : dps_comp_monsters ) {
@@ -412,31 +415,31 @@ std::map<std::string, double> item::dps( const bool for_display, const bool for_
             continue;
         }
         monster test_mon = monster( comp_mon.second.mon_id );
-        results[ comp_mon.first.translated() ] = effective_dps( guy, test_mon );
+        results[ comp_mon.first.translated() ] = ccb::domains::items::effective_dps( item_self,  guy, test_mon );
     }
     return results;
 }
 
-std::map<std::string, double> item::dps( const bool for_display, const bool for_calc ) const
+std::map<std::string, double> ccb::domains::items::dps( const item &item_self,  const bool for_display, const bool for_calc )
 {
-    return dps( for_display, for_calc, get_avatar() );
+    return ccb::domains::items::dps( item_self,  for_display, for_calc, get_avatar() );
 }
 
-double item::average_dps( const Character &guy ) const
+double ccb::domains::items::average_dps( const item &item_self,  const Character &guy )
 {
     double dmg_count = 0.0;
-    const std::map<std::string, double> &dps_data = dps( false, true, guy );
+    const std::map<std::string, double> &dps_data = ccb::domains::items::dps( item_self,  false, true, guy );
     for( const std::pair<const std::string, double> &dps_entry : dps_data ) {
         dmg_count += dps_entry.second;
     }
     return dmg_count / dps_data.size();
 }
 
-std::map<gunmod_location, int> item::get_mod_locations() const
+std::map<gunmod_location, int> ccb::domains::items::get_mod_locations( const item &item_self )
 {
-    std::map<gunmod_location, int> mod_locations = type->gun->valid_mod_locations;
+    std::map<gunmod_location, int> mod_locations = item_self.type->gun->valid_mod_locations;
 
-    for( const item *mod : gunmods() ) {
+    for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
         if( !mod->type->gunmod->add_mod.empty() ) {
             std::map<gunmod_location, int> add_locations = mod->type->gunmod->add_mod;
 
@@ -465,20 +468,20 @@ std::map<gunmod_location, int> item::get_mod_locations() const
     return mod_locations;
 }
 
-int item::get_free_mod_locations( const gunmod_location &location ) const
+int ccb::domains::items::get_free_mod_locations( const item &item_self,  const gunmod_location &location )
 {
-    if( !is_gun() ) {
+    if( !item_self.is_gun() ) {
         return 0;
     }
 
-    std::map<gunmod_location, int> mod_locations = get_mod_locations();
+    std::map<gunmod_location, int> mod_locations = ccb::domains::items::get_mod_locations( item_self );
 
     const auto loc = mod_locations.find( location );
     if( loc == mod_locations.end() ) {
         return 0;
     }
     int result = loc->second;
-    for( const item *elem : contents.all_items_top( pocket_type::MOD ) ) {
+    for( const item *elem : item_self.get_contents().all_items_top( pocket_type::MOD ) ) {
         const cata::value_ptr<islot_gunmod> &mod = elem->type->gunmod;
         if( mod && mod->location == location ) {
             result--;
@@ -487,30 +490,30 @@ int item::get_free_mod_locations( const gunmod_location &location ) const
     return result;
 }
 
-int item::on_wield_cost( const Character &you ) const
+int ccb::domains::items::on_wield_cost( const item &item_self,  const Character &you )
 {
     int mv = 0;
     // weapons with bayonet/bipod or other generic "unhandiness"
-    if( has_flag( flag_SLOW_WIELD ) && !is_gunmod() ) {
+    if( item_self.has_flag( flag_SLOW_WIELD ) && !item_self.is_gunmod() ) {
         float d = 32.0f; // arbitrary linear scaling factor
-        if( is_gun() ) {
-            d /= std::max( you.get_skill_level( gun_skill() ), 1.0f );
-        } else if( is_melee() ) {
-            d /= std::max( you.get_skill_level( melee_skill() ), 1.0f );
+        if( item_self.is_gun() ) {
+            d /= std::max( you.get_skill_level( ccb::domains::items::gun_skill( item_self ) ), 1.0f );
+        } else if( item_self.is_melee() ) {
+            d /= std::max( you.get_skill_level( ccb::domains::items::melee_skill( item_self ) ), 1.0f );
         }
 
-        int penalty = get_var( "volume", volume() / 250_ml ) * d;
+        int penalty = item_self.get_var( "volume", item_self.volume() / 250_ml ) * d;
         // arbitrary no more than 7 second of penalty
         mv += std::min( penalty, 700 );
     }
 
     // firearms with a folding stock or tool/melee without collapse/retract iuse
-    if( has_flag( flag_NEEDS_UNFOLD ) && !is_gunmod() ) {
+    if( item_self.has_flag( flag_NEEDS_UNFOLD ) && !item_self.is_gunmod() ) {
         int penalty = 50; // 200-300 for guns, 50-150 for melee, 50 as fallback
-        if( is_gun() ) {
-            penalty = std::max( 0, 300 - static_cast<int>( you.get_skill_level( gun_skill() ) * 10 ) );
-        } else if( is_melee() ) {
-            penalty = std::max( 0, 150 - static_cast<int>( you.get_skill_level( melee_skill() ) * 10 ) );
+        if( item_self.is_gun() ) {
+            penalty = std::max( 0, 300 - static_cast<int>( you.get_skill_level( ccb::domains::items::gun_skill( item_self ) ) * 10 ) );
+        } else if( item_self.is_melee() ) {
+            penalty = std::max( 0, 150 - static_cast<int>( you.get_skill_level( ccb::domains::items::melee_skill( item_self ) ) * 10 ) );
         }
 
         mv += penalty;
@@ -518,9 +521,9 @@ int item::on_wield_cost( const Character &you ) const
     return mv;
 }
 
-void item::on_wield( Character &you, bool combat )
+void ccb::domains::items::on_wield( item &item_self,  Character &you, bool combat )
 {
-    int wield_cost = on_wield_cost( you );
+    int wield_cost = ccb::domains::items::on_wield_cost( item_self,  you );
     you.mod_moves( -wield_cost );
 
     std::string msg;
@@ -529,9 +532,9 @@ void item::on_wield( Character &you, bool combat )
 
     // if game is loaded - don't want ownership assigned during char creation
     if( get_player_character().getID().is_valid() ) {
-        handle_pickup_ownership( you );
+        ccb::domains::items::handle_pickup_ownership( item_self,  you );
     }
-    you.add_msg_if_player( m_neutral, msg, tname() );
+    you.add_msg_if_player( m_neutral, msg, item_self.tname() );
 
     if( combat && !you.progression().martial_arts_data->selected_is_none() ) {
         you.progression().martial_arts_data->martialart_use_message( you );
@@ -540,15 +543,15 @@ void item::on_wield( Character &you, bool combat )
     // Update encumbrance and discomfort in case we were wearing it
     ccb::domains::character::flag_encumbrance( you );
     ccb::domains::character::calc_discomfort( you );
-    ccb::domains::character::on_item_acquire( you,  *this );
+    ccb::domains::character::on_item_acquire( you,  item_self );
 }
 
-std::string item::dirt_symbol() const
+std::string ccb::domains::items::dirt_symbol( const item &item_self )
 {
     // these symbols are unicode square characters of different heights, representing a rough
     // estimation of fouling in a gun. This appears instead of "faulty" since most guns will
     // have some level of fouling in them, and usually it is not a big deal.
-    switch( static_cast<int>( get_var( "dirt", 0 ) / 2000 ) ) {
+    switch( static_cast<int>( item_self.get_var( "dirt", 0 ) / 2000 ) ) {
         // *INDENT-OFF*
         case 1:  return "<color_white>\u2581</color>";
         case 2:  return "<color_light_gray>\u2583</color>";
@@ -560,23 +563,23 @@ std::string item::dirt_symbol() const
     }
 }
 
-std::string item::overheat_symbol() const
+std::string ccb::domains::items::overheat_symbol( const item &item_self )
 {
 
-    if( !is_gun() || type->gun->overheat_threshold <= 0.0 ) {
+    if( !item_self.is_gun() || item_self.type->gun->overheat_threshold <= 0.0 ) {
         return "";
     }
     double modifier = 0;
     float multiplier = 1.0f;
-    for( const item *mod : gunmods() ) {
+    for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
         modifier += mod->type->gunmod->overheat_threshold_modifier;
         multiplier *= mod->type->gunmod->overheat_threshold_multiplier;
     }
-    if( has_fault( fault_overheat_safety ) ) {
+    if( ccb::domains::items::has_fault( item_self,  fault_overheat_safety ) ) {
         return string_format( _( "<color_light_green>\u2588VNT </color>" ) );
     }
-    switch( std::min( 5, static_cast<int>( get_var( "gun_heat",
-            0 ) / std::max( type->gun->overheat_threshold * multiplier + modifier, 5.0 ) * 5.0 ) ) ) {
+    switch( std::min( 5, static_cast<int>( item_self.get_var( "gun_heat",
+            0 ) / std::max( item_self.type->gun->overheat_threshold * multiplier + modifier, 5.0 ) * 5.0 ) ) ) {
         case 1:
             return "";
         case 2:
@@ -592,17 +595,17 @@ std::string item::overheat_symbol() const
     }
 }
 
-units::length item::sawn_off_reduction() const
+units::length ccb::domains::items::sawn_off_reduction( const item &item_self )
 {
-    int barrel_percentage = type->gun->barrel_volume / ( type->volume / 100 );
-    return type->longest_side * barrel_percentage / 100;
+    int barrel_percentage = item_self.type->gun->barrel_volume / ( item_self.type->volume / 100 );
+    return item_self.type->longest_side * barrel_percentage / 100;
 }
 
-units::length item::barrel_length() const
+units::length ccb::domains::items::barrel_length( const item &item_self )
 {
-    if( is_gun() ) {
-        units::length l = type->gun->barrel_length;
-        for( const item *mod : mods() ) {
+    if( item_self.is_gun() ) {
+        units::length l = item_self.type->gun->barrel_length;
+        for( const item *mod : ccb::domains::items::mods( item_self ) ) {
             // if a gun has a barrel length specifying mod then use that length for sure
             if( !mod->is_gun() && mod->type->gunmod->barrel_length > 0_mm ) {
                 l = mod->type->gunmod->barrel_length;
@@ -611,8 +614,8 @@ units::length item::barrel_length() const
             }
         }
         // if we've sawn off the barrel reduce the damage
-        if( gunmod_find( itype_barrel_small ) ) {
-            l = l - sawn_off_reduction();
+        if( ccb::domains::items::gunmod_find( item_self,  itype_barrel_small ) ) {
+            l = l - ccb::domains::items::sawn_off_reduction( item_self );
         }
 
         return l;
@@ -621,42 +624,42 @@ units::length item::barrel_length() const
     }
 }
 
-int item::attack_time( const Character &you ) const
+int ccb::domains::items::attack_time( const item &item_self,  const Character &you )
 {
-    int ret = 65 + ( volume() / 62.5_ml + weight() / 60_gram ) / count();
-    ret = calculate_by_enchantment_wield( you, ret, enchant_vals::mod::ITEM_ATTACK_SPEED,
+    int ret = 65 + ( item_self.volume() / 62.5_ml + item_self.weight() / 60_gram ) / item_self.count();
+    ret = ccb::domains::items::calculate_by_enchantment_wield( item_self,  you, ret, enchant_vals::mod::ITEM_ATTACK_SPEED,
                                           true );
     return ret;
 }
 
-int item::damage_melee( const damage_type_id &dt ) const
+int ccb::domains::items::damage_melee( const item &item_self,  const damage_type_id &dt )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return 0;
     }
 
     // effectiveness is reduced by 10% per damage level
     int res = 0;
-    if( type->melee.damage_map.count( dt ) > 0 ) {
-        res = type->melee.damage_map.at( dt );
+    if( item_self.type->melee.damage_map.count( dt ) > 0 ) {
+        res = item_self.type->melee.damage_map.at( dt );
     }
-    res = damage_adjusted_melee_weapon_damage( res, dt );
+    res = ccb::domains::items::damage_adjusted_melee_weapon_damage( item_self,  res, dt );
 
     // apply type specific flags
     // FIXME: Hardcoded damage types
-    if( dt == damage_bash && has_flag( flag_REDUCED_BASHING ) ) {
+    if( dt == damage_bash && item_self.has_flag( flag_REDUCED_BASHING ) ) {
         res *= 0.5;
     }
-    if( dt->edged && has_flag( flag_DIAMOND ) ) {
+    if( dt->edged && item_self.has_flag( flag_DIAMOND ) ) {
         res *= 1.3;
     }
 
     // consider any attached bayonets
-    if( is_gun() ) {
+    if( item_self.is_gun() ) {
         std::vector<int> opts = { res };
-        for( const item *mod : gunmods() ) {
+        for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
             if( mod->type->gunmod->is_bayonet ) {
-                opts.push_back( mod->damage_melee( dt ) );
+                opts.push_back( ccb::domains::items::damage_melee( *(mod),  dt ) );
             }
         }
         return *std::max_element( opts.begin(), opts.end() );
@@ -666,12 +669,12 @@ int item::damage_melee( const damage_type_id &dt ) const
     return std::max( res, 0 );
 }
 
-damage_instance item::base_damage_melee() const
+damage_instance ccb::domains::items::base_damage_melee( const item &item_self )
 {
     // TODO: Caching
     damage_instance ret;
     for( const damage_type &dt : damage_type::get_all() ) {
-        int dam = damage_melee( dt.id );
+        int dam = ccb::domains::items::damage_melee( item_self,  dt.id );
         if( dam > 0 ) {
             ret.add_damage( dt.id, dam );
         }
@@ -680,8 +683,8 @@ damage_instance item::base_damage_melee() const
     return ret;
 }
 
-damage_instance item::base_damage_thrown() const
+damage_instance ccb::domains::items::base_damage_thrown( const item &item_self )
 {
     // TODO: Create a separate cache for individual items (for modifiers like diamond etc.)
-    return type->thrown_damage;
+    return item_self.type->thrown_damage;
 }

@@ -35,6 +35,10 @@
 #include "vpart_range.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -103,7 +107,7 @@ std::optional<heating_plan> plan_heating( Character &who, map &here, vehicle &ta
     if( fuel.is_null() || ( fuel->ammo->type == ammotype( "battery" ) && target.is_locked ) ) {
         return std::nullopt;
     }
-    const bool multiple = tool.has_pocket_type( pocket_type::CONTAINER );
+    const bool multiple = ccb::domains::items::has_pocket_type( tool,  pocket_type::CONTAINER );
     if( !multiple && choice.items.size() != 1 ) {
         return std::nullopt;
     }
@@ -116,7 +120,7 @@ std::optional<heating_plan> plan_heating( Character &who, map &here, vehicle &ta
         const item_location source = resolve_item_source( who, here, selected.first,
             multiple ? pickup_range : 1 );
         const int count = selected.second;
-        if( !source || !source->has_temperature() || source->has_own_flag( flag_HOT ) ||
+        if( !source || !ccb::domains::items::has_temperature( *(source) ) || source->has_own_flag( flag_HOT ) ||
             !source->is_owned_by( who, true ) || !seen.insert( source->uid().get_value() ).second ||
             count <= 0 || ( !multiple && count != 1 ) ||
             ( source->count_by_charges() ? count > source->charges : count != 1 ) ) {
@@ -136,7 +140,7 @@ std::optional<heating_plan> plan_heating( Character &who, map &here, vehicle &ta
             }
         }
         volume += source->volume( false, true, count );
-        if( multiple && volume > tool.max_containable_volume() ) {
+        if( multiple && volume > ccb::domains::items::max_containable_volume( tool ) ) {
             return std::nullopt;
         }
         const units::mass weight = source->count_by_charges() ?
@@ -151,10 +155,10 @@ std::optional<heating_plan> plan_heating( Character &who, map &here, vehicle &ta
     }
     auto required = heating_requirements_for_weight( frozen, other, volume );
     const int64_t cost = static_cast<int64_t>( required.ammo ) * type->charges_to_use();
-    const int startup = choice.method == "HOTPLATE" ? tool.ammo_required() : 0;
+    const int startup = choice.method == "HOTPLATE" ? ccb::domains::items::ammo_required( tool ) : 0;
     if( required.time < 0 || cost < 0 || cost > INT_MAX || cost > available ||
         ( starting && startup > available ) ||
-        ( multiple && volume > tool.max_containable_volume() ) ) {
+        ( multiple && volume > ccb::domains::items::max_containable_volume( tool ) ) ) {
         return std::nullopt;
     }
     required.time *= 1.0f - ccb::domains::character::get_num_crafting_helpers( who,  3 ) / 10.0f;
@@ -255,7 +259,7 @@ class vehicle_heating_activity_actor : public activity_actor
                 } else {
                     source.remove_item();
                 }
-                result.heat_up();
+                ccb::domains::items::heat_up( result );
                 if( result.made_of( phase_id::LIQUID ) ) {
                     pending.push_back( std::move( result ) );
                 } else {

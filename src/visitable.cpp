@@ -47,6 +47,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 
@@ -132,7 +136,7 @@ static int has_quality_internal( const T &self, const quality_id &qual, int leve
     int qty = 0;
 
     self.visit_items( [&qual, level, &limit, &qty, &measure, &count]( item * e, item * ) {
-        const int supplied = measure ? measure( *e ) : e->get_quality( qual );
+        const int supplied = measure ? measure( *e ) : ccb::domains::items::get_quality( *(e),  qual );
         if( supplied >= level ) {
             qty = sum_no_wrap( qty, count ? count( *e ) : static_cast<int>( e->count() ) );
             if( qty >= limit ) {
@@ -364,7 +368,7 @@ static int max_quality_internal( const T &self, const quality_id &qual )
 {
     int res = INT_MIN;
     self.visit_items( [&res, &qual]( item * e, item * ) {
-        res = std::max( res, e->get_quality( qual ) );
+        res = std::max( res, ccb::domains::items::get_quality( *(e),  qual ) );
         return VisitResponse::NEXT;
     } );
     return res;
@@ -494,7 +498,7 @@ static VisitResponse visit_internal( const std::function<VisitResponse( item *, 
             return VisitResponse::ABORT;
 
         case VisitResponse::NEXT:
-            if( m_node->visit_contents( func, m_node ) == VisitResponse::ABORT ) {
+            if( ccb::domains::items::visit_contents( *(m_node),  func, m_node ) == VisitResponse::ABORT ) {
                 return VisitResponse::ABORT;
             }
             [[fallthrough]];
@@ -507,10 +511,10 @@ static VisitResponse visit_internal( const std::function<VisitResponse( item *, 
     return VisitResponse::ABORT;
 }
 
-VisitResponse item::visit_contents( const std::function<VisitResponse( item *, item * )>
+VisitResponse ccb::domains::items::visit_contents( item &item_self,  const std::function<VisitResponse( item *, item * )>
                                     &func, item *parent )
 {
-    return contents.visit_contents( func, parent );
+    return item_self.get_contents().visit_contents( func, parent );
 }
 
 VisitResponse item_contents::visit_contents( const std::function<VisitResponse( item *, item * )>
@@ -743,7 +747,7 @@ std::list<item> item::remove_items_with( const std::function<bool( const item &e
 
     // updating pockets is only necessary when removing mods,
     // but no way to determine where something got removed here
-    update_modified_pockets();
+    ccb::domains::items::update_modified_pockets( *this );
 
     if( !res.empty() ) {
         on_contents_changed();
@@ -780,7 +784,7 @@ std::list<item> inventory::remove_items_with( const
                 }
 
             } else {
-                istack_iter->remove_internal( filter, count, res );
+                ccb::domains::items::remove_internal( *(istack_iter),  filter, count, res );
                 ++istack_iter;
             }
         }
@@ -878,13 +882,13 @@ std::list<item> outfit::remove_items_with( Character &guy,
     std::list<item> res;
     for( auto iter = worn.begin(); iter != worn.end(); ) {
         if( filter( *iter ) ) {
-            iter->on_takeoff( guy );
+            ccb::domains::items::on_takeoff( *(iter),  guy );
             res.splice( res.end(), worn, iter++ );
             if( --count == 0 ) {
                 return res;
             }
         } else {
-            iter->remove_internal( filter, count, res );
+            ccb::domains::items::remove_internal( *(iter),  filter, count, res );
             if( count == 0 ) {
                 return res;
             }
@@ -924,7 +928,7 @@ std::list<item> Character::remove_items_with( const
             res.push_back( remove_weapon() );
             count--;
         } else {
-            inventory_.weapon.remove_internal( filter, count, res );
+            ccb::domains::items::remove_internal( inventory_.weapon,  filter, count, res );
         }
     }
 
@@ -969,7 +973,7 @@ std::list<item> map_cursor::remove_items_with( const
                 break;
             }
         } else {
-            iter->remove_internal( filter, count, res );
+            ccb::domains::items::remove_internal( *(iter),  filter, count, res );
             if( count == 0 ) {
                 break;
             }
@@ -1024,7 +1028,7 @@ std::list<item> vehicle_cursor::remove_items_with( const
                 return res;
             }
         } else {
-            iter->remove_internal( filter, count, res );
+            ccb::domains::items::remove_internal( *(iter),  filter, count, res );
             if( count == 0 ) {
                 return res;
             }
@@ -1086,12 +1090,12 @@ static tool_stock_entry build_multimag_entry( const item &e )
         return out;
     }
     for( const pocket_consumption_entry &pce : *entries ) {
-        const item_pocket *pkt = e.pocket_by_id( pce.pocket );
+        const item_pocket *pkt = ccb::domains::items::pocket_by_id( e,  pce.pocket );
         if( pkt == nullptr || pce.qty < 1 ) {
             continue;
         }
-        if( e.pocket_accepts_battery( pkt ) ) {
-            out.battery.emplace_back( e.ammo_remaining_in_pocket( pce.pocket ), pce.qty );
+        if( ccb::domains::items::pocket_accepts_battery( e,  pkt ) ) {
+            out.battery.emplace_back( ccb::domains::items::ammo_remaining_in_pocket( e,  pce.pocket ), pce.qty );
         }
     }
     return out;
@@ -1110,9 +1114,9 @@ static void scan_tool_charges( const T &self, const itype_id &id,
             filter( *e ) && !e->is_broken() ) {
             if( id == itype_UPS && e->has_flag( flag_IS_UPS ) ) {
                 raw_ups_charges = sum_no_wrap( raw_ups_charges,
-                                               e->ammo_remaining_linked( here, nullptr ) );
+                                               ccb::domains::items::ammo_remaining_linked( *(e),  here, nullptr ) );
             } else if( id != itype_UPS ) {
-                if( e->uses_firing_requirements() ) {
+                if( ccb::domains::items::uses_firing_requirements( *(e) ) ) {
                     entries.push_back( build_multimag_entry( *e ) );
                 } else {
                     tool_stock_entry entry;
@@ -1120,7 +1124,7 @@ static void scan_tool_charges( const T &self, const itype_id &id,
                     if( e->count_by_charges() ) {
                         entry.local_charges = e->charges;
                     } else {
-                        entry.local_charges = e->ammo_remaining_linked( here, nullptr );
+                        entry.local_charges = ccb::domains::items::ammo_remaining_linked( *(e),  here, nullptr );
                         entry.uses_ups = e->has_flag( json_flag_USE_UPS );
                         entry.uses_bionic = e->has_flag( json_flag_USES_BIONIC_POWER );
                     }
@@ -1198,9 +1202,9 @@ static int apply_external_pools_multimag( const M &main,
         }
         // Cable to a linked vehicle battery is per-tool, not shared, so it
         // adds to this tool's budget without affecting the shared external.
-        const int cable_pool = e.src->available_cable_charges( here );
+        const int cable_pool = ccb::domains::items::available_cable_charges( *(e.src),  here );
         const int budget = sum_no_wrap( external_remaining, cable_pool );
-        const int uses = e.src->feasible_tool_uses( budget );
+        const int uses = ccb::domains::items::feasible_tool_uses( *(e.src),  budget );
         // Battery consumed for K uses is sum max(0, K * per_use - local) over
         // battery pockets. Drain cable first (matches firing-loop order), then
         // bill the remainder to the shared external pool.
@@ -1454,7 +1458,7 @@ int Character::amount_of( const itype_id &what, bool pseudo, int limit,
     if( what == itype_apparatus && pseudo ) {
         int qty = 0;
         visit_items( [&qty, &limit, &filter]( const item * e, item * ) {
-            if( e->get_quality( qual_SMOKE_PIPE ) >= 1 && filter( *e ) ) {
+            if( ccb::domains::items::get_quality( *(e),  qual_SMOKE_PIPE ) >= 1 && filter( *e ) ) {
                 qty = sum_no_wrap( qty, 1 );
             }
             return qty < limit ? VisitResponse::SKIP : VisitResponse::ABORT;

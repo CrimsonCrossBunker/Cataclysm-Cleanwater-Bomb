@@ -59,6 +59,7 @@
 #include "type_id.h"
 #include "world_identity.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -121,7 +122,7 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
                             worn_item = item( tid );
                             const std::string var = wo.get_string( "v", "" );
                             if( !var.empty() ) {
-                                worn_item.set_itype_variant( var );
+                                ccb::domains::items::set_itype_variant( worn_item,  var );
                             }
                         }
                         mp_log( std::string( "[cdda-mp] host_worn: parse fallback: " )

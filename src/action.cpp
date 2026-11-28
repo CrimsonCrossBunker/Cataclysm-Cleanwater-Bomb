@@ -47,6 +47,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_swim_fins( "swim_fins" );
 
@@ -600,12 +601,12 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
 
     static const std::string salvage_string = "salvage";
     const auto salvage_filter = []( const item & it ) {
-        return it.get_usable_item( salvage_string ) != nullptr;
+        return ccb::domains::items::get_usable_item( it,  salvage_string ) != nullptr;
     };
     const std::vector<item *> salvage_tools = player_character.items_with( salvage_filter );
     const iuse_actor *salvage_iuse = nullptr;
     if( !salvage_tools.empty() ) {
-        item *usable = salvage_tools.front()->get_usable_item( salvage_string );
+        item *usable = ccb::domains::items::get_usable_item( *(salvage_tools.front()),  salvage_string );
         salvage_iuse = usable->get_use( salvage_string )->get_actor_ptr();
     }
 

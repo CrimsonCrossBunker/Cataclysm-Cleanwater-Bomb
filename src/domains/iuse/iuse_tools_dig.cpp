@@ -144,6 +144,8 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_JACKHAMMER( "ACT_JACKHAMMER" );
 static const activity_id ACT_PICKAXE( "ACT_PICKAXE" );
@@ -227,7 +229,7 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
     // The iexamine function for crate supplies a hammer object.
     // So this stops the player (A)ctivating a Hammer with a Crowbar in their backpack
     // then managing to open a door.
-    const int pry_level = it->get_quality( qual_PRY );
+    const int pry_level = ccb::domains::items::get_quality( *(it),  qual_PRY );
 
     if( pry_level < prying->prying_level ) {
         // This doesn't really make it clear to the player
@@ -401,7 +403,7 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
         debugmsg( "Misconfigured call to dig_tool, invalid character or item pointer" );
         return std::nullopt;
     }
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {

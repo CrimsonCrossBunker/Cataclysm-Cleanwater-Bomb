@@ -34,6 +34,9 @@
 #include "vpart_range.h"
 #include "weather.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -250,9 +253,9 @@ void vehicle_liquid_transfer_turn( player_activity &act, Character &who, const i
     }
     item portion = *liquid;
     portion.charges = std::min( liquid->charges,
-                                std::max( 1, liquid->charges_per_volume( 250_ml ) ) );
-    if( portion.has_temperature() && units::to_joule_per_gram( portion.specific_energy ) < 0 ) {
-        portion.set_item_temperature( std::max( get_weather().get_temperature( who.pos_bub() ),
+                                std::max( 1, ccb::domains::items::charges_per_volume( *(liquid),  250_ml ) ) );
+    if( ccb::domains::items::has_temperature( portion ) && units::to_joule_per_gram( portion.specific_energy ) < 0 ) {
+        ccb::domains::items::set_item_temperature( portion,  std::max( get_weather().get_temperature( who.pos_bub() ),
                                                 temperatures::cold ) );
     }
 

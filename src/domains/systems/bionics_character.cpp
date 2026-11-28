@@ -100,6 +100,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const json_character_flag json_flag_BIONIC_GUN( "BIONIC_GUN" );
 static const json_character_flag json_flag_BIONIC_POWER_SOURCE( "BIONIC_POWER_SOURCE" );
@@ -509,7 +510,7 @@ int bionic::get_quality( const quality_id &quality ) const
         return INT_MIN;
     }
 
-    return weapon.get_quality( quality );
+    return ccb::domains::items::get_quality( weapon,  quality );
 }
 
 bool bionic::has_weapon() const

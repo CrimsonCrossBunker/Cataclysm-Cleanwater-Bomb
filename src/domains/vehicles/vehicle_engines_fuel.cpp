@@ -116,6 +116,9 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -309,7 +312,7 @@ int64_t vehicle::fuel_left( map &here, const itype_id &ftype,
         if( part.ammo_current() != ftype ||
             // don't count frozen liquid
             ( !part.base.empty() && part.is_tank() &&
-              part.base.legacy_front().made_of( phase_id::SOLID ) ) || !filter( part ) ||
+              ccb::domains::items::legacy_front( part.base ).made_of( phase_id::SOLID ) ) || !filter( part ) ||
             part.has_flag( vp_flag::carried_flag ) ) {
             continue;
         }
@@ -471,7 +474,7 @@ int vehicle::consumption_per_hour( const itype_id &ftype, units::energy fuel_per
     }
 
     units::energy energy_per_h = fuel_per_s * 3600;
-    units::energy energy_per_liter = fuel.get_base_material().get_fuel_data().energy;
+    units::energy energy_per_liter = ccb::domains::items::get_base_material( fuel ).get_fuel_data().energy;
 
     return -1000 * energy_per_h / energy_per_liter;
 }
@@ -566,7 +569,7 @@ void vehicle::consume_fuel( map &here, int load, bool idling )
         // Only a fraction of a charge can carry over.  Unserved demand after
         // running out of fuel must not be collected when the engine is refilled.
         // Clamp old saved remainders too, before consuming the new fuel supply.
-        const units::energy minimum_remainder = std::min( 0_J, 1_J - item( ft ).fuel_energy() );
+        const units::energy minimum_remainder = std::min( 0_J, 1_J - ccb::domains::items::fuel_energy( item( ft ) ) );
         units::energy remainder = std::max( fuel_remainder[ ft ], minimum_remainder );
         to_consume -= remainder;
 
@@ -643,12 +646,12 @@ void vehicle::consume_fuel( map &here, int load, bool idling )
         for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( *(driver) ) ) {
             if( ccb::domains::character::has_active_bionic( *(driver),  bid ) ) { // active power gen
                 // more pedaling = more power
-                ccb::domains::character::mod_power_level( *(driver),  muscle.fuel_energy() *
+                ccb::domains::character::mod_power_level( *(driver),  ccb::domains::items::fuel_energy( muscle ) *
                                          bid->fuel_efficiency *
                                          load / 1000 );
                 mod += eff_load / 5;
             } else { // passive power gen
-                ccb::domains::character::mod_power_level( *(driver),  muscle.fuel_energy() *
+                ccb::domains::character::mod_power_level( *(driver),  ccb::domains::items::fuel_energy( muscle ) *
                                          bid->passive_fuel_efficiency *
                                          load / 1000 );
                 mod += eff_load / 10;

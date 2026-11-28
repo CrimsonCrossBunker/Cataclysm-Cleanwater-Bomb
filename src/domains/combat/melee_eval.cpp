@@ -97,6 +97,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const character_modifier_id
@@ -116,7 +118,7 @@ using ccb::internal::combat_split::stumble;
 
 int Character::attack_speed( const item &weap ) const
 {
-    const int base_move_cost = weap.attack_time( *this ) / 2;
+    const int base_move_cost = ccb::domains::items::attack_time( weap,  *this ) / 2;
     const float melee_skill = ccb::domains::character::has_active_bionic( *this,  bionic_id( bio_cqb ) ) ? BIO_CQB_LEVEL :
                               get_skill_level( skill_melee );
     /** @EFFECT_MELEE increases melee attack speed */
@@ -177,13 +179,13 @@ double ccb::domains::character::evaluate_weapon( const Character &char_self,  co
     int pretend_ammo = 0;
     if( pretend_have_ammo && maybe_weapon.is_gun() ) {
         const itype_id ammo_id = maybe_weapon.ammo_default().is_null()
-                                 ? item( maybe_weapon.magazine_default() ).ammo_default()
+                                 ? item( ccb::domains::items::magazine_default( maybe_weapon ) ).ammo_default()
                                  : maybe_weapon.ammo_default();
-        if( const std::optional<ammotype> type_of_ammo = item::ammotype_of( ammo_id ) ) {
-            if( maybe_weapon.magazine_integral() ) {
-                pretend_ammo = maybe_weapon.ammo_capacity( *type_of_ammo );
+        if( const std::optional<ammotype> type_of_ammo = ccb::domains::items::ammotype_of( ammo_id ) ) {
+            if( ccb::domains::items::magazine_integral( maybe_weapon ) ) {
+                pretend_ammo = ccb::domains::items::ammo_capacity( maybe_weapon,  *type_of_ammo );
             } else {
-                pretend_ammo = item( maybe_weapon.magazine_default() ).ammo_capacity( *type_of_ammo );
+                pretend_ammo = ccb::domains::items::ammo_capacity( item( ccb::domains::items::magazine_default( maybe_weapon ) ),  *type_of_ammo );
             }
         }
     }
@@ -202,13 +204,13 @@ double ccb::domains::character::evaluate_weapon_internal( const Character &char_
     // Needed because evaluation includes electricity via linked cables.
     const map &here = get_map();
 
-    bool allowed = can_use_gun && maybe_weapon.is_gun() && ( !use_silent || maybe_weapon.is_silent() );
+    bool allowed = can_use_gun && maybe_weapon.is_gun() && ( !use_silent || ccb::domains::items::is_silent( maybe_weapon ) );
     // According to unmodified evaluation score, NPCs almost always prioritize wielding guns if they have one.
     // This is relatively reasonable, as players can issue commands to NPCs when we do not want them to use ranged weapons.
     // Conversely, we cannot directly issue commands when we want NPCs to prioritize ranged weapons.
     // Note that the scoring method here is different from the 'weapon_value' used elsewhere.
     double val_gun = allowed ? ccb::domains::character::gun_value( char_self,  maybe_weapon,
-                                          std::max( maybe_weapon.shots_remaining( here, (&char_self) ), pretend_ammo )
+                                          std::max( ccb::domains::items::shots_remaining( maybe_weapon,  here, (&char_self) ), pretend_ammo )
                                         ) : 0;
     add_msg_debug( debugmode::DF_NPC_ITEMAI,
                    "%s %s valued at <color_light_cyan>%1.2f as a ranged weapon to wield</color>.",
@@ -229,9 +231,9 @@ double ccb::domains::character::evaluate_weapon_internal( const Character &char_
 double ccb::domains::character::melee_value( const Character &char_self,  const item &weap )
 {
     // start with average effective dps against a range of enemies
-    double my_value = weap.average_dps( char_self );
+    double my_value = ccb::domains::items::average_dps( weap,  char_self );
 
-    float reach = weap.reach_range( char_self ).first;
+    float reach = ccb::domains::items::reach_range( weap,  char_self ).first;
     // value reach weapons more
     if( reach > 1.0f ) {
         my_value *= 1.0f + 0.5f * ( std::sqrt( reach ) - 1.0f );

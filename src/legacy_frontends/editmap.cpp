@@ -68,6 +68,8 @@
 #include "uistate.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 // NOLINTNEXTLINE(cata-static-int_id-constants)
 static const ter_id undefined_ter_id( -1 );
@@ -592,7 +594,7 @@ void editmap_ui::draw_main_ui_overlay()
                     const maptile &tile = tmpmap.maptile_at( tmp_p );
                     if( tmpmap.sees_some_items( tmp_p, tripoint_omt_ms( ( player_location - origin_p ).raw() ) ) ) {
                         const item &itm = tile.get_uppermost_item();
-                        const mtype *const mon = itm.get_mtype();
+                        const mtype *const mon = ccb::domains::items::get_mtype( itm );
                         g->draw_item_override( map_p, itm.typeId(), mon ? mon->id : mtype_id::NULL_ID(),
                                                tile.get_item_count() > 1 );
                     } else {
@@ -1065,7 +1067,7 @@ void editmap_ui::edit_items()
             imenu.addentry( imenu_sep, false, 0, pgettext( "item manipulation debug menu entry",
                     "-[ general ]-" ) );
             imenu.addentry( imenu_bday, true, -1, pgettext( "item manipulation debug menu entry", "bday: %d" ),
-                            to_turn<int>( it.birthday() ) );
+                            to_turn<int>( ccb::domains::items::birthday( it ) ) );
             imenu.addentry( imenu_damage, true, -1, pgettext( "item manipulation debug menu entry",
                     "damage: %d" ), it.damage() );
             imenu.addentry( imenu_degradation, true, -1, pgettext( "item manipulation debug menu entry",
@@ -1098,7 +1100,7 @@ void editmap_ui::edit_items()
                     std::string strval;
                     switch( imenu.ret ) {
                         case imenu_bday:
-                            intval = to_turn<int>( it.birthday() );
+                            intval = to_turn<int>( ccb::domains::items::birthday( it ) );
                             break;
                         case imenu_damage:
                             intval = it.damage();
@@ -1130,9 +1132,9 @@ void editmap_ui::edit_items()
                     if( confirmed ) {
                         switch( imenu.ret ) {
                             case imenu_bday:
-                                it.set_birthday( time_point::from_turn( retval ) );
+                                ccb::domains::items::set_birthday( it,  time_point::from_turn( retval ) );
                                 // NOLINTNEXTLINE(cata-translate-string-literal)
-                                imenu.entries[imenu_bday].txt = string_format( "bday: %d", to_turn<int>( it.birthday() ) );
+                                imenu.entries[imenu_bday].txt = string_format( "bday: %d", to_turn<int>( ccb::domains::items::birthday( it ) ) );
                                 break;
                             case imenu_damage:
                                 it.set_damage( retval );
@@ -1155,7 +1157,7 @@ void editmap_ui::edit_items()
                                 break;
                             case imenu_tags:
                                 const auto tags = debug_menu::string_to_iterable<std::vector<std::string>>( strval, " " );
-                                it.unset_flags();
+                                ccb::domains::items::unset_flags( it );
                                 for( const auto &t : tags ) {
                                     it.set_flag( flag_id( t ) );
                                 }

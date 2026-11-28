@@ -28,6 +28,8 @@
 #include "submap.h"
 #include "trap.h"
 #include "type_id.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_rock( "rock" );
 static const itype_id itype_steel_chunk( "steel_chunk" );
@@ -504,13 +506,13 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
             // entries, so a stackable field change is reflected after load.
             auto &items_here = m->itm[p.x()][p.y()];
             for( auto outer = items_here.begin(); outer != items_here.end(); ++outer ) {
-                if( !outer->is_stackable() ) {
+                if( !ccb::domains::items::is_stackable( *(outer) ) ) {
                     continue;
                 }
                 auto inner = outer;
                 ++inner;
                 while( inner != items_here.end() ) {
-                    if( outer->merge_charges( *inner ) ) {
+                    if( ccb::domains::items::merge_charges( *(outer),  *inner ) ) {
                         inner = items_here.erase( inner );
                     } else {
                         ++inner;

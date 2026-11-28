@@ -132,6 +132,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_thermal_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -255,7 +256,7 @@ bool game::start_game()
     // Set spawn location for starting items (maps need it to be readable)
     const tripoint_abs_ms player_pos = u.pos_abs();
     u.visit_items( [&player_pos]( item * it, item * ) {
-        it->preserve_location( player_pos );
+        ccb::domains::items::preserve_location( *(it),  player_pos );
         return VisitResponse::NEXT;
     } );
     map &here = m;

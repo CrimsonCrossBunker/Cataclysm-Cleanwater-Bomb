@@ -1,4 +1,5 @@
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include <character.h>
@@ -183,12 +184,12 @@ TEST_CASE( "lua_platform_drop_stolen_items_matches_native_item_return",
         if( !flat_location ) {
             return added;
         }
-        flat_location->set_old_owner( owner );
+        ccb::domains::items::set_old_owner( *(flat_location),  owner );
         added.flat = flat_location.get_item();
 
         item container( itype_backpack, calendar::turn_zero );
         item nested( itype_bandages, calendar::turn_zero );
-        nested.set_old_owner( owner );
+        ccb::domains::items::set_old_owner( nested,  owner );
         if( !container.put_in( nested, pocket_type::CONTAINER ).success() ) {
             return stolen_inventory{};
         }

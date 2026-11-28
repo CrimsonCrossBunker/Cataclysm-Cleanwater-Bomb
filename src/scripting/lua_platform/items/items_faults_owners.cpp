@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -157,7 +158,7 @@ sol::table activate_item(
             world_generation, character, entry, error ) ) {
         return make_game_error_result( state, *error );
     }
-    if( entry->get_usable_item( method ) == nullptr ) {
+    if( ccb::domains::items::get_usable_item( *(entry),  method ) == nullptr ) {
         sol::table value = state.create_table();
         value["accepted"] = false;
         value["destroyed"] = false;
@@ -175,7 +176,7 @@ sol::table activate_item(
     }
     const tripoint_bub_ms target = here.get_bub( *options.target );
 
-    item *actually_used = entry->get_usable_item( method );
+    item *actually_used = ccb::domains::items::get_usable_item( *(entry),  method );
     const int before_charges = actually_used->charges;
     const int before_damage = actually_used->damage();
     const bool before_active = actually_used->is_active();
@@ -187,7 +188,7 @@ sol::table activate_item(
             runtime_generation, world_generation );
     const native_handle_result<item> actually_used_after_handle =
         actually_used_handle.resolve_item( runtime_generation, world_generation );
-    item *actually_used_after = after ? after.value->get_usable_item( method ) : nullptr;
+    item *actually_used_after = after ? ccb::domains::items::get_usable_item( *(after.value),  method ) : nullptr;
     const bool changed = destroyed || !after || !actually_used_after_handle ||
                          ( actually_used_after != nullptr &&
                            ( before_charges != actually_used_after->charges ||
@@ -241,11 +242,11 @@ sol::table set_item_fault(
         return make_game_error_result( state, *holder_error );
     }
     const fault_id native( fault.value() );
-    const bool before = entry.has_fault( native );
-    const bool accepted = entry.set_fault(
+    const bool before = ccb::domains::items::has_fault( entry,  native );
+    const bool accepted = ccb::domains::items::set_fault( entry, 
                               native, options.force,
                               options.message ? holder : nullptr, true );
-    const bool after = entry.has_fault( native );
+    const bool after = ccb::domains::items::has_fault( entry,  native );
     sol::table value = state.create_table();
     value["fault"] = fault;
     value["accepted"] = accepted;
@@ -289,7 +290,7 @@ sol::table set_random_item_fault(
         return make_game_error_result( state, *holder_error );
     }
     const std::vector<std::string> before = item_fault_names( entry );
-    entry.set_random_fault_of_type(
+    ccb::domains::items::set_random_fault_of_type( entry, 
         fault_type, options.force,
         options.message ? holder : nullptr, true );
     const std::vector<std::string> after = item_fault_names( entry );
@@ -324,7 +325,7 @@ sol::table item_has_technique(
     }
     return make_game_value_result(
                state, sol::make_object(
-                   state, resolved.value->has_technique(
+                   state, ccb::domains::items::has_technique( *(resolved.value), 
                        matec_id( technique.value() ) ) ) );
 }
 
@@ -348,14 +349,14 @@ sol::table set_item_technique(
     const matec_id native( technique.value() );
     sol::table value = state.create_table();
     value["before"] =
-        resolved.value->has_technique( native );
+        ccb::domains::items::has_technique( *(resolved.value),  native );
     if( enabled ) {
-        resolved.value->add_technique( native );
+        ccb::domains::items::add_technique( *(resolved.value),  native );
     } else {
-        resolved.value->remove_technique( native );
+        ccb::domains::items::remove_technique( *(resolved.value),  native );
     }
     value["after"] =
-        resolved.value->has_technique( native );
+        ccb::domains::items::has_technique( *(resolved.value),  native );
     return make_game_value_result(
                state, sol::make_object(
                    state, std::move( value ) ) );
@@ -392,7 +393,7 @@ sol::table set_item_owner(
     const faction_id old_before = entry.get_old_owner();
     if( remember_previous && !before.is_null() &&
         before != owner->get_faction()->id ) {
-        entry.set_old_owner( before );
+        ccb::domains::items::set_old_owner( entry,  before );
     }
     entry.set_owner( *owner );
     sol::table value = state.create_table();
@@ -435,9 +436,9 @@ sol::table clear_item_owner(
     const faction_id before = entry.get_owner();
     const faction_id old_before = entry.get_old_owner();
     if( remember_previous && !before.is_null() ) {
-        entry.set_old_owner( before );
+        ccb::domains::items::set_old_owner( entry,  before );
     }
-    entry.remove_owner();
+    ccb::domains::items::remove_owner( entry );
     sol::table value = state.create_table();
     value["changed"] = !before.is_null() ||
                        old_before != entry.get_old_owner();
@@ -473,7 +474,7 @@ sol::table clear_item_old_owner(
     }
     const faction_id before =
         resolved.value->get_old_owner();
-    resolved.value->remove_old_owner();
+    ccb::domains::items::remove_old_owner( *(resolved.value) );
     sol::table value = state.create_table();
     value["changed"] = !before.is_null();
     if( before.is_null() ) {

@@ -109,6 +109,9 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_water_faucet( "water_faucet" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -119,14 +122,14 @@ static void empty_buckets( Character &p )
 {
     // First grab (remove) all items that are non-empty buckets and not wielded
     auto buckets = p.remove_items_with( [&p]( const item & it ) {
-        return it.is_bucket_nonempty() && ( !p.get_wielded_item() || &it != &*p.get_wielded_item() );
+        return ccb::domains::items::is_bucket_nonempty( it ) && ( !p.get_wielded_item() || &it != &*p.get_wielded_item() );
     }, INT_MAX );
     for( item &it : buckets ) {
         for( const item *in : it.all_items_top() ) {
             drop_or_handle( *in, p );
         }
 
-        it.clear_items();
+        ccb::domains::items::clear_items( it );
         drop_or_handle( it, p );
     }
 }
@@ -316,7 +319,7 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
             }
             item snapshot = *location;
             if( by_charges && quantity < snapshot.charges ) {
-                snapshot.mod_charges( quantity - snapshot.charges );
+                ccb::domains::items::mod_charges( snapshot,  quantity - snapshot.charges );
             }
             sources.push_back( { location, snapshot, quantity, by_charges, false, nullptr,
                                  itype_id() } );
@@ -514,7 +517,7 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
     if( by_charges && ret.size() > 1 ) {
         for( auto outer = std::begin( ret ); outer != std::end( ret ); ++outer ) {
             for( auto inner = std::next( outer ); inner != std::end( ret ); ) {
-                if( outer->merge_charges( *inner ) ) {
+                if( ccb::domains::items::merge_charges( *(outer),  *inner ) ) {
                     inner = ret.erase( inner );
                 } else {
                     ++inner;
@@ -524,11 +527,11 @@ std::list < item > Character::consume_items( map &m, const comp_selection < item
     }
     for( item &it : ret ) {
         // leave battery/liquids/gases in their containers, spill out solids
-        if( !it.contains_no_solids() ) {
-            it.spill_contents( *this );
+        if( !ccb::domains::items::contains_no_solids( it ) ) {
+            ccb::domains::items::spill_contents( it,  *this );
         }
         // todo: make a proper solution that overflows with the proper item_location
-        it.overflow( m, pos_bub( m ) );
+        ccb::domains::items::overflow( it,  m, pos_bub( m ) );
     }
     empty_buckets( *this );
     return ret;
@@ -555,8 +558,8 @@ bool ccb::domains::character::consume_software_container( Character &char_self, 
         if( !it.get_item() ) {
             continue;
         }
-        if( it.get_item()->is_estorage() ) {
-            for( const item *soft : it.get_item()->softwares() ) {
+        if( ccb::domains::items::is_estorage( *(it.get_item()) ) ) {
+            for( const item *soft : ccb::domains::items::softwares( *(it.get_item()) ) ) {
                 if( soft->typeId() == software_id ) {
                     it.remove_item();
                     return true;

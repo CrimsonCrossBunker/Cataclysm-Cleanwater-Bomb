@@ -56,6 +56,7 @@
 #include "weather_type.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 #if defined(SDL_SOUND)
     #include "sound_backend.h"
@@ -1395,7 +1396,7 @@ void sfx::generate_gun_sound( const Character &source_arg, const item &firing, i
         heard_volume = 30;
     }
 
-    ammotype ammo_type = firing.loaded_ammo().ammo_type();
+    ammotype ammo_type = ccb::domains::items::loaded_ammo( firing ).ammo_type();
     itype_id weapon_id = firing.typeId();
     units::angle angle = 0_degrees;
     int distance = 0;
@@ -1409,11 +1410,11 @@ void sfx::generate_gun_sound( const Character &source_arg, const item &firing, i
     if( player_character.pos_bub() == source ) {
         selected_sound = "";
 
-        const auto mods = firing.gunmods();
+        const auto mods = ccb::domains::items::gunmods( firing );
         if( std::any_of( mods.begin(), mods.end(),
         []( const item * e ) {
         return e->type->gunmod->loudness_multiplier < 1.0f;
-    } ) && firing.gun_skill().str() != "archery" ) {
+    } ) && ccb::domains::items::gun_skill( firing ).str() != "archery" ) {
             selected_sound = "_suppressed";
         }
     } else {
@@ -1460,7 +1461,7 @@ void sfx::generate_melee_sound( const item &weapon, const tripoint_bub_ms &sourc
     const npc *np = get_creature_tracker().creature_at<npc>( source );
     const bool from_npc = np != nullptr;
     const int weapon_volume = weapon.is_null() ? 0 : weapon.volume() / 250_ml;
-    const skill_id weapon_skill = weapon.is_null() ? skill_unarmed : weapon.melee_skill();
+    const skill_id weapon_skill = weapon.is_null() ? skill_unarmed : ccb::domains::items::melee_skill( weapon );
     std::string skill_variant;
     if( weapon_skill == skill_bashing ) {
         skill_variant = weapon_volume > 8 ? "big_bash" : "small_bash";

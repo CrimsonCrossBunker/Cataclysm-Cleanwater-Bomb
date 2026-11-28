@@ -22,6 +22,9 @@
 #include "vpart_position.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 
@@ -77,17 +80,17 @@ struct weldrig_hack {
         if( pseudo.can_link_up() ) {
             mag_type = itype_pseudo_magazine;
         } else {
-            mag_type = pseudo.magazine_default();
+            mag_type = ccb::domains::items::magazine_default( pseudo );
         }
         item mag( mag_type );
-        mag.clear_items();
+        ccb::domains::items::clear_items( mag );
         if( !pseudo.put_in( mag, pocket_type::MAGAZINE_WELL ).success() ) {
             debugmsg( "inserting %s into %s's MAGAZINE_WELL pocket failed",
                       mag.typeId().str(), pseudo.typeId().str() );
             return null_item_reference();
         }
         pseudo.ammo_set( itype_battery, part->vehicle().drain( here, itype_battery,
-                pseudo.ammo_capacity( ammo_battery ),
+                ccb::domains::items::ammo_capacity( pseudo,  ammo_battery ),
                 return_true<vehicle_part &>, false ) );
         return pseudo;
     }
@@ -162,7 +165,7 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    item *used_tool = main_tool->get_usable_item( iuse_name );
+    item *used_tool = ccb::domains::items::get_usable_item( *(main_tool),  iuse_name );
     if( used_tool == nullptr ) {
         debugmsg( "Lost tool used for long repair" );
         act.set_to_null();
@@ -200,10 +203,10 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
             const tripoint_bub_ms tool_pos = ( ploc && ploc->where() == item_location::type::map )
                                              ? ploc->pos_bub( here )
                                              : who.pos_bub( here );
-            used_tool->consume_tool_uses( 1, here, tool_pos, &who );
+            ccb::domains::items::consume_tool_uses( *(used_tool),  1, here, tool_pos, &who );
         }
 
-        if( !used_tool->ammo_sufficient( &who ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *(used_tool),  &who ) ) {
             who.add_msg_if_player( _( "Your %1$s ran out of charges." ), used_tool->tname() );
             act.set_to_null();
             return;

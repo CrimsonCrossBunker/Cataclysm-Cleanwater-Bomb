@@ -96,6 +96,7 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_narcosis( "narcosis" );
 static const efftype_id effect_operating( "operating" );
@@ -536,7 +537,7 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
                 dependent_cbm.set_flag( flag_FILTHY );
                 dependent_cbm.set_flag( flag_NO_STERILE );
                 dependent_cbm.set_flag( flag_NO_PACKED );
-                dependent_cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
+                ccb::domains::items::set_fault( dependent_cbm,  fault_bionic_salvaged, false, nullptr, true );
                 get_map().add_item(
                     char_self.pos_bub(), dependent_cbm );
             } else {
@@ -547,7 +548,7 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
                 dependent_cbm.set_flag( flag_FILTHY );
                 dependent_cbm.set_flag( flag_NO_STERILE );
                 dependent_cbm.set_flag( flag_NO_PACKED );
-                dependent_cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
+                ccb::domains::items::set_fault( dependent_cbm,  fault_bionic_salvaged, false, nullptr, true );
                 get_map().add_item(
                     char_self.pos_bub(), dependent_cbm );
             }
@@ -574,7 +575,7 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
             cbm.set_flag( flag_FILTHY );
             cbm.set_flag( flag_NO_STERILE );
             cbm.set_flag( flag_NO_PACKED );
-            cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
+            ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
             get_map().add_item( char_self.pos_bub(), cbm );
         } else {
             item cbm( itype_burnt_out_bionic );
@@ -584,7 +585,7 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
             cbm.set_flag( flag_FILTHY );
             cbm.set_flag( flag_NO_STERILE );
             cbm.set_flag( flag_NO_PACKED );
-            cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
+            ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
             get_map().add_item( char_self.pos_bub(), cbm );
         }
     } else {
@@ -668,7 +669,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
             cbm.set_flag( flag_FILTHY );
             cbm.set_flag( flag_NO_STERILE );
             cbm.set_flag( flag_NO_PACKED );
-            cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
+            ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
             here.add_item( patient.pos_bub(), cbm );
         } else {
             item cbm( itype_burnt_out_bionic );
@@ -678,7 +679,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
             cbm.set_flag( flag_FILTHY );
             cbm.set_flag( flag_NO_STERILE );
             cbm.set_flag( flag_NO_PACKED );
-            cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
+            ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
             here.add_item( patient.pos_bub(), cbm );
         }
     } else {

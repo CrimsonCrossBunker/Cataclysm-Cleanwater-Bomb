@@ -34,6 +34,9 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_acetaminophen( "acetaminophen" );
 static const itype_id itype_aspirin( "aspirin" );
@@ -307,7 +310,7 @@ item &inventory::add_item( item newit, bool keep_invlet, bool assign_invlet, boo
         for( auto &elem : items ) {
             std::list<item>::iterator it_ref = elem.begin();
             if( it_ref->stacks_with( newit ) ) {
-                if( it_ref->merge_charges( newit ) ) {
+                if( ccb::domains::items::merge_charges( *(it_ref),  newit ) ) {
                     return *it_ref;
                 }
                 if( it_ref->invlet == '\0' ) {
@@ -383,7 +386,7 @@ void inventory::add_items_bulk( std::vector<item> items_in, bool keep_invlet,
                 if( !front_it->stacks_with( newit ) ) {
                     continue;
                 }
-                if( front_it->merge_charges( newit ) ) {
+                if( ccb::domains::items::merge_charges( *(front_it),  newit ) ) {
                     merged = true;
                     break;
                 }
@@ -455,7 +458,7 @@ book_proficiency_bonuses inventory::get_book_proficiency_bonuses() const
 {
     book_proficiency_bonuses ret;
     for( const std::list<item> &it : this->items ) {
-        ret += it.front().get_book_proficiency_bonuses();
+        ret += ccb::domains::items::get_book_proficiency_bonuses( it.front() );
     }
     return ret;
 }
@@ -495,7 +498,7 @@ void inventory::restack( Character &p )
         for( invstack::iterator other = iter; other != items.end(); ++other ) {
             if( iter != other && iter->front().stacks_with( other->front() ) ) {
                 if( other->front().count_by_charges() ) {
-                    if( !iter->front().merge_charges( other->front() ) ) {
+                    if( !ccb::domains::items::merge_charges( iter->front(),  other->front() ) ) {
                         continue;
                     }
                 } else {
@@ -820,12 +823,12 @@ void inventory::rust_iron_items()
                         14 * std::cbrt(
                             0.5 * std::max(
                                 0.05, static_cast<double>(
-                                    elem_stack_iter.base_volume().value() ) / 250 ) ) ) ) &&
+                                    ccb::domains::items::base_volume( elem_stack_iter ).value() ) / 250 ) ) ) ) &&
                 //                       ^season length   ^14/5*0.75/pi (from volume of sphere)
                 //Freshwater without oxygen rusts slower than air
                 here.liquid_from( player_character.pos_bub() ).typeId() == itype_salt_water ) {
                 // rusting never completely destroys an item, so no need to handle return value
-                elem_stack_iter.inc_damage();
+                ccb::domains::items::inc_damage( elem_stack_iter );
                 add_msg( m_bad, _( "Your %s is damaged by rust." ), elem_stack_iter.tname() );
             }
         }
@@ -1063,11 +1066,11 @@ const itype_bin &inventory::get_binned_items() const
     inventory *this_nonconst = const_cast<inventory *>( this );
     this_nonconst->visit_items( [ this ]( item * e, item * ) {
         binned_items[ e->typeId() ].push_back( e );
-        for( const item *it : e->softwares() ) {
+        for( const item *it : ccb::domains::items::softwares( *(e) ) ) {
             binned_items[it->typeId()].push_back( it );
         }
         // list stored ebooks
-        if( e->is_estorage() && !e->is_broken_on_active() ) {
+        if( ccb::domains::items::is_estorage( *(e) ) && !ccb::domains::items::is_broken_on_active( *(e) ) ) {
             for( const item *book : e->get_contents().ebooks() ) {
                 binned_items[ book->typeId() ].push_back( book );
             }

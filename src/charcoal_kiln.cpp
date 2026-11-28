@@ -22,6 +22,8 @@
 #include "translations.h"
 #include "units.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace charcoal_kiln
 {
@@ -70,7 +72,7 @@ int prepared_charges( Character &who, map &here, const tripoint_bub_ms &pos,
             who.add_msg_if_player( _( "Remove it before firing the kiln again." ) );
             return 0;
         }
-        if( !it.made_of_any( feedstock ) ) {
+        if( !ccb::domains::items::made_of_any( it,  feedstock ) ) {
             who.add_msg_if_player( m_bad, _( "This kiln contains %s, which can't be made into charcoal!" ),
                                    it.tname( 1, false ) );
             return 0;
@@ -164,7 +166,7 @@ bool inspect( Character &who, map &here, const tripoint_bub_ms &pos )
     time_duration remaining = 0_turns;
     for( item &it : here.i_at( pos ) ) {
         if( it.typeId() == unfinished_charcoal ) {
-            remaining = std::max( remaining, firing_time - it.age() );
+            remaining = std::max( remaining, firing_time - ccb::domains::items::age( it ) );
             inputs.push_back( &it );
             volume += it.volume();
         }

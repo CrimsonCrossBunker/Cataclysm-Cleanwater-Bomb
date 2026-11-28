@@ -70,6 +70,8 @@
 #include "itype.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -268,9 +270,9 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     std::string host_worn_sig;
     for( const item *it : host_worn_items ) {
         host_worn_sig += it->typeId().str();
-        if( it->has_itype_variant() ) {
+        if( ccb::domains::items::has_itype_variant( *(it) ) ) {
             host_worn_sig += '[';
-            host_worn_sig += it->itype_variant().id;
+            host_worn_sig += ccb::domains::items::itype_variant( *(it) ).id;
             host_worn_sig += ']';
         }
         host_worn_sig += ',';
@@ -349,7 +351,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
             for( const vpart_reference &vpr : v->get_all_parts() ) {
                 const vehicle_part &vp = vpr.part();
                 const item &base = vp.get_base();
-                const item *contents = vp.is_tank() && !base.empty() ? &base.legacy_front() : nullptr;
+                const item *contents = vp.is_tank() && !base.empty() ? &ccb::domains::items::legacy_front( base ) : nullptr;
                 const int64_t liquid_uid = contents ? contents->uid().get_value() : 0;
                 part_identities.push_back( { base.uid().get_value(), liquid_uid,
                                              contents &&contents->made_of( phase_id::LIQUID ) } );

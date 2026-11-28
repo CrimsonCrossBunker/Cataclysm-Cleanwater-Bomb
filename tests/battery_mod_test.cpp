@@ -20,6 +20,8 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 // In JSON, "battery" is both an "ammunition_type" (ammo_types.json) and an "AMMO" (ammo.json)
 static const ammotype ammo_battery( "battery" );
@@ -73,7 +75,7 @@ TEST_CASE( "battery_tool_mod_test", "[battery][mod]" )
 
     SECTION( "battery mod properties" ) {
         // Is a toolmod, and nothing else
-        CHECK( med_mod.is_toolmod() );
+        CHECK( ccb::domains::items::is_toolmod( med_mod ) );
         CHECK_FALSE( med_mod.is_gun() );
         CHECK_FALSE( med_mod.is_tool() );
         CHECK_FALSE( med_mod.is_magazine() );
@@ -87,34 +89,34 @@ TEST_CASE( "battery_tool_mod_test", "[battery][mod]" )
         CHECK( med_mod.ammo_types().empty() );
 
         // No tool mods
-        CHECK( med_mod.toolmods().empty() );
+        CHECK( ccb::domains::items::toolmods( med_mod ).empty() );
 
         // Mods are not directly compatible with magazines, nor reloadable
-        CHECK( med_mod.magazine_compatible().empty() );
-        CHECK_FALSE( med_mod.is_reloadable() );
-        CHECK_FALSE( med_mod.can_reload_with( item( itype_battery ), true ) );
+        CHECK( ccb::domains::items::magazine_compatible( med_mod ).empty() );
+        CHECK_FALSE( ccb::domains::items::is_reloadable( med_mod ) );
+        CHECK_FALSE( ccb::domains::items::can_reload_with( med_mod,  item( itype_battery ), true ) );
 
         // Mod magazine is not integral
-        CHECK_FALSE( med_mod.magazine_integral() );
+        CHECK_FALSE( ccb::domains::items::magazine_integral( med_mod ) );
     }
 
     GIVEN( "tool compatible with light batteries" ) {
         item flashlight( itype_diving_flashlight_small_hipower );
-        REQUIRE( flashlight.is_reloadable() );
-        REQUIRE( flashlight.can_reload_with( item( itype_light_battery_cell ), true ) );
+        REQUIRE( ccb::domains::items::is_reloadable( flashlight ) );
+        REQUIRE( ccb::domains::items::can_reload_with( flashlight,  item( itype_light_battery_cell ), true ) );
 
         // Flashlight must be free of battery or existing mods
-        REQUIRE_FALSE( flashlight.magazine_current() );
-        REQUIRE( flashlight.toolmods().empty() );
+        REQUIRE_FALSE( ccb::domains::items::magazine_current( flashlight ) );
+        REQUIRE( ccb::domains::items::toolmods( flashlight ).empty() );
         // Needs a MOD pocket to allow modding
-        REQUIRE( flashlight.has_pocket_type( pocket_type::MOD ) );
+        REQUIRE( ccb::domains::items::has_pocket_type( flashlight,  pocket_type::MOD ) );
 
         WHEN( "medium battery mod is installed" ) {
             med_mod.set_flag( json_flag_IRREMOVABLE );
             flashlight.put_in( med_mod, pocket_type::MOD );
 
             THEN( "tool modification is successful" ) {
-                CHECK_FALSE( flashlight.toolmods().empty() );
+                CHECK_FALSE( ccb::domains::items::toolmods( flashlight ).empty() );
                 CHECK_FALSE( flashlight.get_contents().magazine_flag_restrictions().empty() );
 
                 CHECK( flashlight.tname() == "high-power mini diving flashlight (off)+1" );
@@ -128,20 +130,20 @@ TEST_CASE( "battery_tool_mod_test", "[battery][mod]" )
             }
 
             THEN( "medium batteries can be installed" ) {
-                CHECK( flashlight.is_reloadable() );
-                CHECK( flashlight.can_reload_with( item( itype_medium_battery_cell ), true ) );
-                CHECK( flashlight.has_pocket_type( pocket_type::MAGAZINE_WELL ) );
+                CHECK( ccb::domains::items::is_reloadable( flashlight ) );
+                CHECK( ccb::domains::items::can_reload_with( flashlight,  item( itype_medium_battery_cell ), true ) );
+                CHECK( ccb::domains::items::has_pocket_type( flashlight,  pocket_type::MAGAZINE_WELL ) );
             }
 
             THEN( "medium battery is now the default" ) {
-                itype_id mag_default = flashlight.magazine_default( false );
+                itype_id mag_default = ccb::domains::items::magazine_default( flashlight,  false );
                 CHECK_FALSE( mag_default.is_null() );
                 CHECK( mag_default.str() == "medium_battery_cell" );
             }
 
             THEN( "light batteries no longer fit" ) {
-                CHECK_FALSE( flashlight.can_reload_with( item( itype_light_battery_cell ), true ) );
-                CHECK_FALSE( flashlight.magazine_compatible().count( itype_id( itype_light_battery_cell ) ) );
+                CHECK_FALSE( ccb::domains::items::can_reload_with( flashlight,  item( itype_light_battery_cell ), true ) );
+                CHECK_FALSE( ccb::domains::items::magazine_compatible( flashlight ).count( itype_id( itype_light_battery_cell ) ) );
             }
 
             WHEN( "medium battery is installed" ) {
@@ -153,7 +155,7 @@ TEST_CASE( "battery_tool_mod_test", "[battery][mod]" )
                 }
 
                 THEN( "the flashlight has a battery" ) {
-                    CHECK( flashlight.magazine_current() );
+                    CHECK( ccb::domains::items::magazine_current( flashlight ) );
                 }
 
                 THEN( "tool contents are no longer empty" ) {
@@ -164,7 +166,7 @@ TEST_CASE( "battery_tool_mod_test", "[battery][mod]" )
             WHEN( "charged medium battery is installed" ) {
                 item med_battery( itype_medium_battery_cell );
 
-                const int bat_charges = med_battery.ammo_capacity( ammo_battery );
+                const int bat_charges = ccb::domains::items::ammo_capacity( med_battery,  ammo_battery );
                 med_battery.ammo_set( med_battery.ammo_default(), bat_charges );
                 REQUIRE( med_battery.ammo_remaining( ) == bat_charges );
                 flashlight.put_in( med_battery, pocket_type::MAGAZINE_WELL );
@@ -184,14 +186,14 @@ TEST_CASE( "battery_tool_mod_test", "[battery][mod]" )
 
                     // Regression tests for #42764 / #42854
                     THEN( "mod remains installed" ) {
-                        CHECK_FALSE( flashlight.toolmods().empty() );
+                        CHECK_FALSE( ccb::domains::items::toolmods( flashlight ).empty() );
                         CHECK_FALSE( flashlight.get_contents().magazine_flag_restrictions().empty() );
                     }
                     THEN( "battery remains installed" ) {
-                        CHECK( flashlight.magazine_current() );
+                        CHECK( ccb::domains::items::magazine_current( flashlight ) );
                     }
                     THEN( "medium battery remains the default" ) {
-                        itype_id mag_default = flashlight.magazine_default( false );
+                        itype_id mag_default = ccb::domains::items::magazine_default( flashlight,  false );
                         CHECK_FALSE( mag_default.is_null() );
                         CHECK( mag_default.str() == "medium_battery_cell" );
                     }
@@ -240,7 +242,7 @@ TEST_CASE( "battery_and_tool_properties", "[battery][tool][properties]" )
         }
 
         SECTION( "has capacity to hold battery ammo type" ) {
-            CHECK( bat_cell.ammo_capacity( ammo_battery ) > 0 );
+            CHECK( ccb::domains::items::ammo_capacity( bat_cell,  ammo_battery ) > 0 );
         }
 
         SECTION( "has battery ammo as default" ) {
@@ -259,7 +261,7 @@ TEST_CASE( "battery_and_tool_properties", "[battery][tool][properties]" )
 
         SECTION( "is not a magazine" ) {
             CHECK_FALSE( flashlight.is_magazine() );
-            CHECK_FALSE( flashlight.magazine_integral() );
+            CHECK_FALSE( ccb::domains::items::magazine_integral( flashlight ) );
         }
 
         SECTION( "is not ammo" ) {
@@ -269,21 +271,21 @@ TEST_CASE( "battery_and_tool_properties", "[battery][tool][properties]" )
         }
 
         SECTION( "is reloadable with a magazine" ) {
-            CHECK( flashlight.is_reloadable() );
-            CHECK( flashlight.can_reload_with( item( itype_light_battery_cell ), true ) );
+            CHECK( ccb::domains::items::is_reloadable( flashlight ) );
+            CHECK( ccb::domains::items::can_reload_with( flashlight,  item( itype_light_battery_cell ), true ) );
         }
 
         SECTION( "has compatible magazines" ) {
-            CHECK( flashlight.can_contain( *itype_light_battery_cell ).success() );
+            CHECK( ccb::domains::items::can_contain( flashlight,  *itype_light_battery_cell ).success() );
         }
 
         SECTION( "Does not fit medium or large magazines" ) {
-            CHECK_FALSE( flashlight.can_contain( *itype_medium_battery_cell ).success() );
-            CHECK_FALSE( flashlight.can_contain( *itype_heavy_plus_battery_cell ).success() );
+            CHECK_FALSE( ccb::domains::items::can_contain( flashlight,  *itype_medium_battery_cell ).success() );
+            CHECK_FALSE( ccb::domains::items::can_contain( flashlight,  *itype_heavy_plus_battery_cell ).success() );
         }
 
         SECTION( "has a default magazine" ) {
-            itype_id mag_default = flashlight.magazine_default( false );
+            itype_id mag_default = ccb::domains::items::magazine_default( flashlight,  false );
             CHECK_FALSE( mag_default.is_null() );
             CHECK( mag_default.str() == "light_battery_cell" );
         }
@@ -299,7 +301,7 @@ TEST_CASE( "battery_and_tool_properties", "[battery][tool][properties]" )
         }
 
         SECTION( "requires some ammo (charge) to use" ) {
-            CHECK( flashlight.ammo_required() > 0 );
+            CHECK( ccb::domains::items::ammo_required( flashlight ) > 0 );
         }
 
         SECTION( "is not counted by charges" ) {
@@ -313,15 +315,15 @@ TEST_CASE( "installing_battery_in_tool", "[battery][tool][install]" )
     item bat_cell( itype_light_battery_cell );
     item flashlight( itype_diving_flashlight_small_hipower );
 
-    const int bat_charges = bat_cell.ammo_capacity( ammo_battery );
+    const int bat_charges = ccb::domains::items::ammo_capacity( bat_cell,  ammo_battery );
     REQUIRE( bat_charges > 0 );
 
     SECTION( "flashlight with no battery installed" ) {
-        REQUIRE( !flashlight.magazine_current() );
+        REQUIRE( !ccb::domains::items::magazine_current( flashlight ) );
 
         CHECK( flashlight.ammo_remaining( ) == 0 );
-        CHECK( flashlight.ammo_capacity( ammo_battery ) == 0 );
-        CHECK( flashlight.remaining_ammo_capacity() == 0 );
+        CHECK( ccb::domains::items::ammo_capacity( flashlight,  ammo_battery ) == 0 );
+        CHECK( ccb::domains::items::remaining_ammo_capacity( flashlight ) == 0 );
     }
 
     SECTION( "dead battery installed in flashlight" ) {
@@ -330,10 +332,10 @@ TEST_CASE( "installing_battery_in_tool", "[battery][tool][install]" )
         REQUIRE( bat_cell.ammo_remaining( ) == 0 );
 
         // Put battery in flashlight
-        REQUIRE( flashlight.has_pocket_type( pocket_type::MAGAZINE_WELL ) );
+        REQUIRE( ccb::domains::items::has_pocket_type( flashlight,  pocket_type::MAGAZINE_WELL ) );
         ret_val<void> result = flashlight.put_in( bat_cell, pocket_type::MAGAZINE_WELL );
         CHECK( result.success() );
-        CHECK( flashlight.magazine_current() );
+        CHECK( ccb::domains::items::magazine_current( flashlight ) );
 
         // No remaining ammo
         CHECK( flashlight.ammo_remaining( ) == 0 );
@@ -345,10 +347,10 @@ TEST_CASE( "installing_battery_in_tool", "[battery][tool][install]" )
         REQUIRE( bat_cell.ammo_remaining( ) == bat_charges );
 
         // Put battery in flashlight
-        REQUIRE( flashlight.has_pocket_type( pocket_type::MAGAZINE_WELL ) );
+        REQUIRE( ccb::domains::items::has_pocket_type( flashlight,  pocket_type::MAGAZINE_WELL ) );
         ret_val<void> result = flashlight.put_in( bat_cell, pocket_type::MAGAZINE_WELL );
         CHECK( result.success() );
-        CHECK( flashlight.magazine_current() );
+        CHECK( ccb::domains::items::magazine_current( flashlight ) );
 
         // Flashlight has a full charge
         CHECK( flashlight.ammo_remaining( ) == bat_charges );
@@ -358,13 +360,13 @@ TEST_CASE( "installing_battery_in_tool", "[battery][tool][install]" )
         item med_bat_cell( itype_medium_battery_cell );
 
         // Should fail to install the magazine
-        REQUIRE( flashlight.has_pocket_type( pocket_type::MAGAZINE_WELL ) );
+        REQUIRE( ccb::domains::items::has_pocket_type( flashlight,  pocket_type::MAGAZINE_WELL ) );
         std::string dmsg = capture_debugmsg_during( [&flashlight, &med_bat_cell]() {
             ret_val<void> result = flashlight.put_in( med_bat_cell, pocket_type::MAGAZINE_WELL );
             CHECK_FALSE( result.success() );
         } );
         CHECK_THAT( dmsg,
                     Catch::Matchers::EndsWith( "holster does not accept this item type or form factor" ) );
-        CHECK_FALSE( flashlight.magazine_current() );
+        CHECK_FALSE( ccb::domains::items::magazine_current( flashlight ) );
     }
 }

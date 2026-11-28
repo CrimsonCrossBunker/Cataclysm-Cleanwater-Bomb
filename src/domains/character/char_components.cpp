@@ -19,11 +19,13 @@
 #include "recipe_dictionary.h"
 #include "skill.h"
 #include "temp_crafting_inventory.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 consumption_event::consumption_event( const item &food ) : time( calendar::turn )
 {
     type_id = food.typeId();
-    component_hash = food.make_component_hash();
+    component_hash = ccb::domains::items::make_component_hash( food );
 }
 
 namespace ccb::domains::character
@@ -114,7 +116,7 @@ CharacterMind &CharacterMind::operator=( CharacterMind && ) noexcept( list_is_no
 
 bool CharacterHasMissionItemFilter::operator()( const item &it ) const
 {
-    return it.mission_id == mission_id || it.has_any_with( [&]( const item & sub ) {
+    return it.mission_id == mission_id || ccb::domains::items::has_any_with( it,  [&]( const item & sub ) {
         return sub.mission_id == mission_id;
     }, pocket_type::E_FILE_STORAGE );
 }

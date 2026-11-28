@@ -28,6 +28,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class recipe;
 
@@ -46,7 +48,7 @@ TEST_CASE( "ebook_storage_survives_item_save_reload", "[reading][ereader][save]"
     CAPTURE( device_type.str() );
     item device( device_type );
     REQUIRE( device.put_in( item( itype_manual_electronics ), pocket_type::E_FILE_STORAGE ).success() );
-    device.set_browsed( true );
+    ccb::domains::items::set_browsed( device,  true );
 
     for( int cycle = 0; cycle < 3; ++cycle ) {
         CAPTURE( cycle );
@@ -55,7 +57,7 @@ TEST_CASE( "ebook_storage_survives_item_save_reload", "[reading][ereader][save]"
         deserialize_from_string( loaded, saved );
         REQUIRE( loaded.get_contents().ebooks().size() == 1 );
         CHECK( loaded.get_contents().ebooks().front()->typeId() == itype_manual_electronics );
-        CHECK( loaded.is_browsed() );
+        CHECK( ccb::domains::items::is_browsed( loaded ) );
         device = std::move( loaded );
     }
 }
@@ -85,7 +87,7 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
     REQUIRE( device->put_in( item( itype_manual_electronics ),
                              pocket_type::E_FILE_STORAGE ).success() );
     you.identify( *device->get_contents().ebooks().front() );
-    const auto recipes = device->get_contents().ebooks().front()->get_available_recipes( you );
+    const auto recipes = ccb::domains::items::get_available_recipes( *(device->get_contents().ebooks().front()),  you );
     REQUIRE_FALSE( recipes.empty() );
     const recipe *expected_recipe = recipes.front().first;
 
@@ -94,7 +96,7 @@ TEST_CASE( "integrated_ar_books_remain_readable_and_supply_recipes_after_reload"
         device = find_ar();
         REQUIRE( device );
         REQUIRE( device->get_contents().ebooks().size() == 1 );
-        REQUIRE( device->is_estorage_usable( you ) );
+        REQUIRE( ccb::domains::items::is_estorage_usable( *(device),  you ) );
         item_location book( device, device->get_contents().ebooks().front() );
         CHECK( you.has_identified( book->typeId() ) );
         you.invalidate_crafting_inventory();
@@ -141,7 +143,7 @@ TEST_CASE( "scanning_via_integrated_ar_item_action_persists_the_actual_books",
     you.mind().activity.start_or_resume( you, false );
     process_activity( you, true );
     REQUIRE( reader->get_contents().ebooks().size() == 1 );
-    const auto recipes = reader->get_contents().ebooks().front()->get_available_recipes( you );
+    const auto recipes = ccb::domains::items::get_available_recipes( *(reader->get_contents().ebooks().front()),  you );
     REQUIRE_FALSE( recipes.empty() );
     const recipe *expected_recipe = recipes.front().first;
     you.invalidate_crafting_inventory();

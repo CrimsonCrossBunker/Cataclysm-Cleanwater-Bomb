@@ -1,4 +1,6 @@
 #include "mon_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const activity_id ACT_RELOAD( "ACT_RELOAD" );
 static const ammo_effect_str_id ammo_effect_DRAW_AS_LINE( "DRAW_AS_LINE" );
@@ -353,8 +355,8 @@ bool mattack::resurrect( monster *z )
             special_item_type::corpse ) ) {
         const tripoint_bub_ms &p = location.pos_bub( here );
         item &i = *location;
-        const mtype *mt = i.get_mtype();
-        if( !( i.can_revive() && i.active && mt->has_flag( mon_flag_REVIVES ) &&
+        const mtype *mt = ccb::domains::items::get_mtype( i );
+        if( !( ccb::domains::items::can_revive( i ) && i.active && mt->has_flag( mon_flag_REVIVES ) &&
                mt->in_species( species_ZOMBIE ) && !mt->has_flag( mon_flag_NO_NECRO ) ) ) {
             continue;
         }

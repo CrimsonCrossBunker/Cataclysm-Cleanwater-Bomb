@@ -27,12 +27,14 @@
 #include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 // Materialised the way form_from_map materialises it, ammo included.
 item furniture_pseudo_item( map &m, const tripoint_bub_ms &p, const furn_id &f )
 {
     item pseudo( f->crafting_pseudo_item, calendar::turn );
-    if( !pseudo.has_pocket_type( pocket_type::MAGAZINE ) ) {
+    if( !ccb::domains::items::has_pocket_type( pseudo,  pocket_type::MAGAZINE ) ) {
         return pseudo;
     }
     const furn_t &fo = f.obj();
@@ -42,7 +44,7 @@ item furniture_pseudo_item( map &m, const tripoint_bub_ms &p, const furn_id &f )
                            ? count_charges_in_list( &ammo->ammo->type, m.i_at( p ), ammo_id )
                            : count_charges_in_list( ammo, m.i_at( p ) );
         if( amount > 0 ) {
-            pseudo.force_insert_item( item( ammo_id, calendar::turn, amount ),
+            ccb::domains::items::force_insert_item( pseudo,  item( ammo_id, calendar::turn, amount ),
                                       pocket_type::MAGAZINE );
         }
     }
@@ -122,13 +124,13 @@ static bool provider_is_exclusive( const provider_candidate &cand )
 // times over as there are tools plugged into it.
 const vehicle *linked_power_source( map &here, const item &it )
 {
-    if( !it.has_link_data() ) {
+    if( !ccb::domains::items::has_link_data( it ) ) {
         return nullptr;
     }
-    if( it.link().t_veh ) {
-        return it.link().t_veh.get();
+    if( ccb::domains::items::link( it ).t_veh ) {
+        return ccb::domains::items::link( it ).t_veh.get();
     }
-    const optional_vpart_position vp = here.veh_at( it.link().t_abs_pos );
+    const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( it ).t_abs_pos );
     return vp ? &vp->vehicle() : nullptr;
 }
 
@@ -551,8 +553,8 @@ uint64_t pool_fingerprint( const std::vector<candidate_class> &classes,
         if( cand.it != nullptr ) {
             pool[ { cand.carried, cand.it->typeId() }] += cand.it->ammo_remaining();
             if( linked_power_source( here, *cand.it ) != nullptr ) {
-                linked_pools[cand.it->link().t_abs_pos] =
-                    cand.it->ammo_remaining_linked( here ) - cand.it->ammo_remaining();
+                linked_pools[ccb::domains::items::link( *(cand.it) ).t_abs_pos] =
+                    ccb::domains::items::ammo_remaining_linked( *(cand.it),  here ) - cand.it->ammo_remaining();
             }
             if( cand.carried ) {
                 carried_types.insert( cand.it->typeId() );

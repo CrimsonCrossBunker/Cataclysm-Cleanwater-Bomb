@@ -149,6 +149,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_earphones( "earphones" );
 static const efftype_id effect_music( "music" );
@@ -264,7 +266,7 @@ void iuse::make_music( Character *p, const tripoint_bub_ms &source, int volume, 
 
 std::optional<int> iuse::mp3_on( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         if( p ) {
             p->add_msg_if_player( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
         }
@@ -328,7 +330,7 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
     if( p->has_trait( trait_ILLITERATE ) ) {
         p->add_msg_if_player( m_info, _( "You can't make sense of the text." ) );
         return std::nullopt;
-    } else if( it->typeId() != itype_arcade_machine && !it->ammo_sufficient( p ) ) {
+    } else if( it->typeId() != itype_arcade_machine && !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
     } else {
@@ -338,7 +340,7 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
             return n.is_player_ally() && p->sees( here,  n ) &&
                    ccb::domains::character::can_hear( n,  p->pos_bub(), ccb::domains::character::get_shout_volume( *(p) ) ) &&
             n.has_item_with( [&it]( const item & i ) {
-                return i.typeId() == it->typeId() && i.ammo_sufficient( nullptr );
+                return i.typeId() == it->typeId() && ccb::domains::items::ammo_sufficient( i,  nullptr );
             } );
         } );
 
@@ -405,7 +407,7 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
                 // this vector may be empty, so a nullptr would be passed
                 std::vector<item_location> nit = ccb::domains::character::cache_get_items_with( *(n),  it->typeId(), [](
                 const item_location & i ) {
-                    return i->ammo_sufficient( nullptr );
+                    return ccb::domains::items::ammo_sufficient( *(i),  nullptr );
                 } );
                 portable_game_activity_actor portable_game_act( 15_minutes, nit.front(), entertain_players,
                         winner );
@@ -463,7 +465,7 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
     if( p->has_trait( trait_ILLITERATE ) ) {
         p->add_msg_if_player( m_info, _( "You don't know what you're looking at." ) );
         return std::nullopt;
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s fails to display anything." ), it->tname() );
         return std::nullopt;
 
@@ -532,14 +534,14 @@ std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
         p->add_msg_if_player( m_info, _( "It might be waterproof, but your lungs aren't." ) );
         return std::nullopt;
     }
-    if( it->uses_energy() && !it->ammo_sufficient( p ) ) {
+    if( ccb::domains::items::uses_energy( *(it) ) && !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
     }
     if( p->get_sleepiness() >= sleepiness_levels::DEAD_TIRED ) {
         p->add_msg_if_player( m_info, _( "*Your* batteries are dead." ) );
         return std::nullopt;
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to activate your %s, but nothing happens." ),
                               it->tname() );
         return std::nullopt;
@@ -559,11 +561,11 @@ std::optional<int> iuse::vibe( Character *p, item *it, const tripoint_bub_ms & )
 
 std::optional<int> iuse::talking_doll( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
     }
-    if( it->activation_success() ) {
+    if( ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_neutral, _( "You press a button on the doll to make it talk." ) );
         const SpeechBubble speech = get_speech( it->typeId().str() );
 

@@ -161,6 +161,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
@@ -322,8 +324,8 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         std::vector < std::pair < fault_id, bool>> opts;
         std::vector<std::string> labels;
-        for( const auto &f : obj->faults_potential() ) {
-            opts.emplace_back( f, obj->has_fault( f ) );
+        for( const auto &f : ccb::domains::items::faults_potential( *(obj) ) ) {
+            opts.emplace_back( f, ccb::domains::items::has_fault( *(obj),  f ) );
             labels.push_back( string_format(
                                   opts.back().second ? pgettext( "fault", "Mend: %s" ) : pgettext( "fault", "Set: %s" ),
                                   f.obj().name() ) );
@@ -353,9 +355,9 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
             }
 #endif
             if( opts[chosen].second ) {
-                obj->remove_fault( opts[chosen].first );
+                ccb::domains::items::remove_fault( *(obj),  opts[chosen].first );
             } else {
-                obj->set_fault( opts[chosen].first, true, nullptr, true );
+                ccb::domains::items::set_fault( *(obj),  opts[chosen].first, true, nullptr, true );
             }
         }
         return;
@@ -384,7 +386,7 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
         if( interactive ) {
             add_msg( m_info, _( "No repair method is currently available for the %s." ), obj->tname() );
             if( obj->damage() > obj->degradation() ) {
-                const std::set < itype_id > &rep = obj->repaired_with();
+                const std::set < itype_id > &rep = ccb::domains::items::repaired_with( *(obj) );
                 if( rep.empty() ) {
                     add_msg( m_info, _( "It is damaged, but cannot be repaired." ) );
                 } else {
@@ -423,9 +425,9 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
                 auto comps = reqs.get_folded_components_list( (&char_self), fold_width, col, inv,
                     is_crafting_component );
 
-                std::string descr = word_rewrap( obj.get_item()->get_fault_description( opt.fault ), 80 ) + "\n\n";
+                std::string descr = word_rewrap( ccb::domains::items::get_fault_description( *(obj.get_item()),  opt.fault ), 80 ) + "\n\n";
                 for( const fault_id &fid : fix.faults_removed ) {
-                    if( obj->has_fault( fid ) ) {
+                    if( ccb::domains::items::has_fault( *(obj),  fid ) ) {
                         descr += string_format( _( "Removes fault: <color_green>%s</color>\n" ), fid->name() );
                     } else {
                         descr += string_format( _( "Removes fault: <color_light_gray>%s</color>\n" ), fid->name() );
@@ -651,7 +653,7 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
     if( tool.value() == CRUSH_HAMMER && one_in( 1 + who.get_dex() / 4 ) ) {
         const item &hammer = ccb::domains::character::best_item_with_quality( who,  qual_HAMMER );
         who.add_msg_if_player( colorize( _( "You swing your %s wildly!" ), c_red ), hammer.tname() );
-        const int smashskill = ccb::domains::character::get_arm_str( who ) + hammer.damage_melee( damage_bash );
+        const int smashskill = ccb::domains::character::get_arm_str( who ) + ccb::domains::items::damage_melee( hammer,  damage_bash );
         get_map().bash( loc.pos_bub( get_map() ), smashskill );
     }
     // Bashing may destroy the source or its container.

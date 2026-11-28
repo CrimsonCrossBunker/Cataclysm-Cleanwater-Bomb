@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -83,50 +84,50 @@ static sol::table item_classification(
 {
     sol::table result = lua.create_table();
     result["null"] = entry.is_null();
-    result["money"] = entry.is_money();
+    result["money"] = ccb::domains::items::is_money( entry );
     result["gun"] = entry.is_gun();
-    result["firearm"] = entry.is_firearm();
+    result["firearm"] = ccb::domains::items::is_firearm( entry );
     result["gunmod"] = entry.is_gunmod();
-    result["bionic"] = entry.is_bionic();
-    result["ammo_belt"] = entry.is_ammo_belt();
-    result["holster"] = entry.is_holster();
+    result["bionic"] = ccb::domains::items::is_bionic( entry );
+    result["ammo_belt"] = ccb::domains::items::is_ammo_belt( entry );
+    result["holster"] = ccb::domains::items::is_holster( entry );
     result["ammo"] = entry.is_ammo();
     result["magazine"] = entry.is_magazine();
     result["comestible"] = entry.is_comestible();
     result["food"] = entry.is_food();
     result["medication"] = entry.is_medication();
     result["brewable"] = entry.is_brewable();
-    result["food_container"] = entry.is_food_container();
-    result["ammo_container"] = entry.is_ammo_container();
+    result["food_container"] = ccb::domains::items::is_food_container( entry );
+    result["ammo_container"] = ccb::domains::items::is_ammo_container( entry );
     result["corpse"] = entry.is_corpse();
     result["armor"] = entry.is_armor();
     result["book"] = entry.is_book();
-    result["map"] = entry.is_map();
+    result["map"] = ccb::domains::items::is_map( entry );
     result["container"] = entry.is_container();
     result["watertight_container"] =
-        entry.is_watertight_container();
+        ccb::domains::items::is_watertight_container( entry );
     result["container_empty"] =
-        entry.is_container_empty();
-    result["engine"] = entry.is_engine();
-    result["wheel"] = entry.is_wheel();
-    result["fuel"] = entry.is_fuel();
-    result["toolmod"] = entry.is_toolmod();
-    result["irremovable"] = entry.is_irremovable();
-    result["salvageable"] = entry.is_salvageable();
+        ccb::domains::items::is_container_empty( entry );
+    result["engine"] = ccb::domains::items::is_engine( entry );
+    result["wheel"] = ccb::domains::items::is_wheel( entry );
+    result["fuel"] = ccb::domains::items::is_fuel( entry );
+    result["toolmod"] = ccb::domains::items::is_toolmod( entry );
+    result["irremovable"] = ccb::domains::items::is_irremovable( entry );
+    result["salvageable"] = ccb::domains::items::is_salvageable( entry );
     result["craft"] = entry.is_craft();
     result["emissive"] = entry.is_emissive();
-    result["deployable"] = entry.is_deployable();
+    result["deployable"] = ccb::domains::items::is_deployable( entry );
     result["tool"] = entry.is_tool();
-    result["transformable"] = entry.is_transformable();
+    result["transformable"] = ccb::domains::items::is_transformable( entry );
     result["relic"] = entry.is_relic();
     result["seed"] = entry.is_seed();
-    result["dangerous"] = entry.is_dangerous();
-    result["tainted"] = entry.is_tainted();
-    result["soft"] = entry.is_soft();
-    result["reloadable"] = entry.is_reloadable();
-    result["sided"] = entry.is_sided();
-    result["power_armor"] = entry.is_power_armor();
-    result["upgrade"] = entry.is_upgrade();
+    result["dangerous"] = ccb::domains::items::is_dangerous( entry );
+    result["tainted"] = ccb::domains::items::is_tainted( entry );
+    result["soft"] = ccb::domains::items::is_soft( entry );
+    result["reloadable"] = ccb::domains::items::is_reloadable( entry );
+    result["sided"] = ccb::domains::items::is_sided( entry );
+    result["power_armor"] = ccb::domains::items::is_power_armor( entry );
+    result["upgrade"] = ccb::domains::items::is_upgrade( entry );
     return result;
 }
 
@@ -147,7 +148,7 @@ sol::table snapshot_item(
                                 entry.type->description.translated( 1 ) );
 
     const item_category &category =
-        entry.get_category_shallow();
+        ccb::domains::items::get_category_shallow( entry );
     sol::table category_value = lua.create_table();
     category_value["id"] = category.get_id().str();
     category_value["name"] = category.name_header();
@@ -156,9 +157,9 @@ sol::table snapshot_item(
     result["charges"] = entry.charges;
     result["count_by_charges"] =
         entry.count_by_charges();
-    result["stackable"] = entry.is_stackable();
+    result["stackable"] = ccb::domains::items::is_stackable( entry );
     result["infinite_charges"] =
-        entry.has_infinite_charges();
+        ccb::domains::items::has_infinite_charges( entry );
     result["active"] = entry.is_active();
     result["favorite"] = entry.is_favorite;
     result["weight"] = mass_value( entry.weight() );
@@ -166,19 +167,19 @@ sol::table snapshot_item(
         mass_value( entry.weight( false ) );
     result["volume"] = volume_value( entry.volume() );
     result["price_pre_cataclysm"] =
-        money_value( entry.price( false ) );
+        money_value( ccb::domains::items::price( entry,  false ) );
     result["price_post_cataclysm"] =
-        money_value( entry.price( true ) );
+        money_value( ccb::domains::items::price( entry,  true ) );
     result["birthday"] =
-        script_time_point::from_native( entry.birthday() );
+        script_time_point::from_native( ccb::domains::items::birthday( entry ) );
     result["rot"] =
-        script_time_duration::from_native( entry.get_rot() );
-    result["relative_rot"] = entry.get_relative_rot();
-    result["goes_bad"] = entry.goes_bad();
-    result["fresh"] = entry.is_fresh();
-    result["going_bad"] = entry.is_going_bad();
-    result["rotten"] = entry.rotten();
-    result["conductive"] = entry.conductive();
+        script_time_duration::from_native( ccb::domains::items::get_rot( entry ) );
+    result["relative_rot"] = ccb::domains::items::get_relative_rot( entry );
+    result["goes_bad"] = ccb::domains::items::goes_bad( entry );
+    result["fresh"] = ccb::domains::items::is_fresh( entry );
+    result["going_bad"] = ccb::domains::items::is_going_bad( entry );
+    result["rotten"] = ccb::domains::items::rotten( entry );
+    result["conductive"] = ccb::domains::items::conductive( entry );
     result["irradiation"] = entry.irradiation;
 
     if( entry.get_comestible() ) {
@@ -186,7 +187,7 @@ sol::table snapshot_item(
             default_character_compute_effective_nutrients( entry );
         sol::table nutrition = lua.create_table();
         nutrition["calories"] = effective.kcal();
-        nutrition["fun"] = entry.get_comestible_fun();
+        nutrition["fun"] = ccb::domains::items::get_comestible_fun( entry );
         sol::table vitamins = lua.create_table();
         for( const auto &vitamin : effective.vitamins() ) {
             vitamins[vitamin.first.str()] = vitamin.second;
@@ -201,8 +202,8 @@ sol::table snapshot_item(
     condition["damage"] = entry.damage();
     condition["degradation"] = entry.degradation();
     condition["burnt"] = entry.burnt;
-    if( entry.base_volume() > 0_ml ) {
-        const int volume_units = entry.base_volume() / 250_ml;
+    if( ccb::domains::items::base_volume( entry ) > 0_ml ) {
+        const int volume_units = ccb::domains::items::base_volume( entry ) / 250_ml;
         const int threshold = std::max( volume_units * 3, 1 );
         condition["burnt_percent"] =
             static_cast<double>( entry.burnt ) * 100.0 /
@@ -213,27 +214,27 @@ sol::table snapshot_item(
     condition["damage_level"] = entry.damage_level();
     condition["max_damage"] = entry.max_damage();
     condition["relative_health"] =
-        entry.get_relative_health();
+        ccb::domains::items::get_relative_health( entry );
     result["condition"] = std::move( condition );
 
     sol::table resources = lua.create_table();
     resources["ammo_remaining"] =
         entry.ammo_remaining();
     resources["ammo_capacity_remaining"] =
-        entry.remaining_ammo_capacity();
+        ccb::domains::items::remaining_ammo_capacity( entry );
     resources["ammo_required"] =
-        entry.ammo_required();
+        ccb::domains::items::ammo_required( entry );
     resources["chargeable"] =
-        entry.is_chargeable();
+        ccb::domains::items::is_chargeable( entry );
     const itype_id current_ammo = entry.ammo_current();
     if( !current_ammo.is_null() ) {
         resources["ammo"] = script_game_id(
                                 "item", current_ammo.str() );
     }
-    resources["uses_energy"] = entry.uses_energy();
-    if( entry.uses_energy() ) {
+    resources["uses_energy"] = ccb::domains::items::uses_energy( entry );
+    if( ccb::domains::items::uses_energy( entry ) ) {
         resources["energy"] = energy_value(
-                                  entry.energy_remaining(
+                                  ccb::domains::items::energy_remaining( entry, 
                                       nullptr, true ) );
     }
     result["resources"] = std::move( resources );
@@ -241,7 +242,7 @@ sol::table snapshot_item(
     result["classification"] =
         item_classification( lua, entry );
     result["contents_count"] =
-        entry.num_item_stacks();
+        ccb::domains::items::num_item_stacks( entry );
     result["pocket_count"] =
         entry.get_contents().size();
     result["relation_limit"] = relation_limit;
@@ -283,7 +284,7 @@ sol::table snapshot_item(
                            "fault", relation_limit );
 
     const std::set<matec_id> entry_techniques =
-        entry.get_techniques();
+        ccb::domains::items::get_techniques( entry );
     std::vector<std::string> techniques;
     techniques.reserve( entry_techniques.size() );
     for( const matec_id &technique : entry_techniques ) {
@@ -300,7 +301,7 @@ sol::table snapshot_item(
         owner_value["id"] =
             script_game_id( "faction", owner.str() );
         owner_value["name"] =
-            bounded_item_text( entry.get_owner_name() );
+            bounded_item_text( ccb::domains::items::get_owner_name( entry ) );
         result["owner"] = std::move( owner_value );
     }
     const faction_id old_owner = entry.get_old_owner();
@@ -309,7 +310,7 @@ sol::table snapshot_item(
         owner_value["id"] =
             script_game_id( "faction", old_owner.str() );
         owner_value["name"] =
-            bounded_item_text( entry.get_old_owner_name() );
+            bounded_item_text( ccb::domains::items::get_old_owner_name( entry ) );
         result["old_owner"] = std::move( owner_value );
     }
     return result;

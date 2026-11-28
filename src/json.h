@@ -42,6 +42,13 @@ class TextJsonIn;
 class TextJsonObject;
 class TextJsonValue;
 class item;
+#ifndef CATA_ITEM_SAME_FOR_RLE_DECLARED
+#define CATA_ITEM_SAME_FOR_RLE_DECLARED
+namespace ccb::domains::items
+{
+bool same_for_rle( const item &item_self, const item &rhs );
+} // namespace ccb::domains::items
+#endif
 
 // Traits class to distinguish sequences which are string like from others
 template< class, class = void >
@@ -940,7 +947,7 @@ class JsonOut
             int run_l = 1;
             for( auto it = container.begin(); it != container.end(); ++it ) {
                 const auto nxt = std::next( it );
-                if( nxt == container.end() || !it->same_for_rle( *nxt ) ) {
+                if( nxt == container.end() || !ccb::domains::items::same_for_rle( *it, *nxt ) ) {
                     if( run_l == 1 ) {
                         write( *it );
                     } else {

@@ -75,6 +75,7 @@
 #include "weather.h"
 #include "widget.h"
 #include "worldfactory.h"
+#include "domains/items/item_crafting_ops.h"
 
 
 namespace conditional_fun
@@ -719,7 +720,7 @@ conditional_t::func f_is_rotten()
     return []( const_dialogue const & d ) {
         item_location const *it = d.const_actor( true )->get_const_item();
         if( it ) {
-            return ( *it )->get_relative_rot() > 1;
+            return ccb::domains::items::get_relative_rot( *(( *it )) ) > 1;
         } else {
             debugmsg( "beta talker must be Item" );
             return false;

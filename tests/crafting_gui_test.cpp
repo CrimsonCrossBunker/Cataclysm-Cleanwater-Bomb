@@ -35,6 +35,7 @@
 #include "type_id.h"
 #include "uistate.h"
 #include "weather_type.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_billet_wood( "billet_wood" );
@@ -146,10 +147,10 @@ TEST_CASE( "recipe_availability_would_use_rotten", "[crafting][gui]" )
     Character &guy = setup_character();
     guy.set_skill_level( skill_cooking, 3 );
     item rotten_fat1( itype_fat );
-    rotten_fat1.set_rot( 1000_hours ); // force rotten
+    ccb::domains::items::set_rot( rotten_fat1,  1000_hours ); // force rotten
     guy.i_add( rotten_fat1 );
     item rotten_fat2( itype_fat );
-    rotten_fat2.set_rot( 1000_hours );
+    ccb::domains::items::set_rot( rotten_fat2,  1000_hours );
     guy.i_add( rotten_fat2 );
     guy.i_add( item( itype_knife_hunting ) );
     guy.invalidate_crafting_inventory();
@@ -168,7 +169,7 @@ TEST_CASE( "recipe_availability_would_use_favorite", "[crafting][gui]" )
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
     item fav_2x4( itype_2x4 );
-    fav_2x4.set_favorite( true );
+    ccb::domains::items::set_favorite( fav_2x4,  true );
     guy.i_add( fav_2x4 );
     guy.invalidate_crafting_inventory();
 
@@ -596,10 +597,10 @@ TEST_CASE( "recipe_info_would_use_rotten", "[crafting][gui]" )
     Character &guy = setup_character();
     guy.set_skill_level( skill_cooking, 3 );
     item rotten_fat1( itype_fat );
-    rotten_fat1.set_rot( 1000_hours );
+    ccb::domains::items::set_rot( rotten_fat1,  1000_hours );
     guy.i_add( rotten_fat1 );
     item rotten_fat2( itype_fat );
-    rotten_fat2.set_rot( 1000_hours );
+    ccb::domains::items::set_rot( rotten_fat2,  1000_hours );
     guy.i_add( rotten_fat2 );
     guy.i_add( item( itype_knife_hunting ) );
     guy.invalidate_crafting_inventory();
@@ -622,7 +623,7 @@ TEST_CASE( "recipe_info_would_use_favorite", "[crafting][gui]" )
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
     item fav_2x4( itype_2x4 );
-    fav_2x4.set_favorite( true );
+    ccb::domains::items::set_favorite( fav_2x4,  true );
     guy.i_add( fav_2x4 );
     guy.invalidate_crafting_inventory();
 
@@ -1257,7 +1258,7 @@ TEST_CASE( "crafting_component_snapshot_preserves_counts_and_colors", "[crafting
     item wood( itype_2x4 );
     SECTION( "ordinary component" ) {}
     SECTION( "favorite component" ) {
-        wood.set_favorite( true );
+        ccb::domains::items::set_favorite( wood,  true );
     }
     guy.i_add( wood );
     guy.invalidate_crafting_inventory();

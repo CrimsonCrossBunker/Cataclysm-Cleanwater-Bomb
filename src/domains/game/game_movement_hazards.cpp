@@ -122,6 +122,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_jointservo( "bio_jointservo" );
 static const damage_type_id damage_bash( "bash" );
@@ -515,9 +517,9 @@ void game::on_move_effects( Character &who )
         const item muscle( fuel_type_muscle );
         for( const bionic_id &bid : ccb::domains::character::get_bionic_fueled_with_muscle( who ) ) {
             if( ccb::domains::character::has_active_bionic( who,  bid ) ) {// active power gen
-                ccb::domains::character::mod_power_level( who,  muscle.fuel_energy() * bid->fuel_efficiency );
+                ccb::domains::character::mod_power_level( who,  ccb::domains::items::fuel_energy( muscle ) * bid->fuel_efficiency );
             } else {// passive power gen
-                ccb::domains::character::mod_power_level( who,  muscle.fuel_energy() * bid->passive_fuel_efficiency );
+                ccb::domains::character::mod_power_level( who,  ccb::domains::items::fuel_energy( muscle ) * bid->passive_fuel_efficiency );
             }
         }
         if( !lifetime ) {
@@ -591,10 +593,10 @@ void game::water_affect_items( Character &ch ) const
             // TODO: Maybe different types of wet faults? But I can't think of any.
             // This just means it's still too wet to use.
             // TODO2: add fault types to electronics, remove `force` argument from here
-            loc->set_random_fault_of_type( "wet", true );
+            ccb::domains::items::set_random_fault_of_type( *(loc),  "wet", true );
             // An electronic item in water is also shorted.
             if( loc->has_flag( flag_ELECTRONIC ) ) {
-                loc->set_random_fault_of_type( "shorted", true );
+                ccb::domains::items::set_random_fault_of_type( *(loc),  "shorted", true );
             }
         } else if( loc->has_flag( flag_WATER_BREAK_ACTIVE ) && !loc->is_broken()
                    && !loc.protected_from_liquids() ) {

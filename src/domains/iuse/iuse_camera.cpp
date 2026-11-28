@@ -145,6 +145,9 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_blind( "blind" );
 static const efftype_id effect_ridden( "ridden" );
@@ -486,10 +489,10 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
         return std::nullopt;
     }
 
-    bool room_for_photo = it->remaining_ememory() >= itype_efile_photos->ememory_size;
+    bool room_for_photo = ccb::domains::items::remaining_ememory( *(it) ) >= itype_efile_photos->ememory_size;
 
     //find photo gallery file, add if doesn't exist
-    item *edevice_photos = it->get_photo_gallery();
+    item *edevice_photos = ccb::domains::items::get_photo_gallery( *(it) );
 
     const bool has_photos = edevice_photos != nullptr;
     const std::string view_label = has_photos ? _( "View photos" ) : _( "No photos in memory" );
@@ -516,7 +519,7 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
             if( room_for_photo ) {
                 item new_photos( itype_efile_photos );
                 it->get_contents().insert_item( new_photos, pocket_type::E_FILE_STORAGE );
-                edevice_photos = it->get_photo_gallery();
+                edevice_photos = ccb::domains::items::get_photo_gallery( *(it) );
             } else {
                 p->add_msg_if_player( _( "Your camera cannot hold any more photos." ) );
                 return std::nullopt;
@@ -536,7 +539,7 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
         std::vector<tripoint_bub_ms> trajectory = line_to( p->pos_bub(), aim_point, 0, 0 );
         trajectory.push_back( aim_point );
 
-        if( !it->activation_success() ) {
+        if( !ccb::domains::items::activation_success( *(it) ) ) {
             p->add_msg_if_player( _( "You press the trigger on you %s, but nothing happens." ), it->tname() );
             return std::nullopt;
         }
@@ -621,9 +624,9 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
                 photo.quality = photo_quality;
 
                 try {
-                    edevice_photos->read_extended_photos( extended_photos, "CAMERA_EXTENDED_PHOTOS", false );
+                    ccb::domains::items::read_extended_photos( *(edevice_photos),  extended_photos, "CAMERA_EXTENDED_PHOTOS", false );
                     extended_photos.push_back( photo );
-                    edevice_photos->write_extended_photos( extended_photos, "CAMERA_EXTENDED_PHOTOS" );
+                    ccb::domains::items::write_extended_photos( *(edevice_photos),  extended_photos, "CAMERA_EXTENDED_PHOTOS" );
                 } catch( const JsonError &e ) {
                     debugmsg( "Error when adding new photo (loaded photos = %i): %s", extended_photos.size(),
                               e.c_str() );

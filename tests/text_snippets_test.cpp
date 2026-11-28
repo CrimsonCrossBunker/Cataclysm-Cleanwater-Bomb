@@ -13,6 +13,8 @@
 #include "player_helpers.h"
 #include "text_snippets.h"
 #include "translation.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 TEST_CASE( "random_snippet_with_small_seed", "[text_snippets][rng]" )
 {
@@ -64,14 +66,14 @@ TEST_CASE( "first_read_of_artisan_sketches_sets_the_dialogue_flag", "[text_snipp
         const snippet_id id( "artisan_prototypes_" + std::to_string( index ) );
         REQUIRE( SNIPPET.has_snippet_with_id( id ) );
         item sketches( itype_id( "blacksmith_prototypes" ) );
-        sketches.set_snippet( id );
+        ccb::domains::items::set_snippet( sketches,  id );
         reader.set_value( key, "unseen" );
         CHECK_FALSE( reader.has_seen_snippet( id ) );
-        sketches.info( true );
+        ccb::domains::items::info( sketches,  true );
         CHECK( reader.has_seen_snippet( id ) );
         CHECK( reader.get_value( key ).str() == "yes" );
         reader.set_value( key, "already read" );
-        sketches.info( true );
+        ccb::domains::items::info( sketches,  true );
         CHECK( reader.get_value( key ).str() == "already read" );
     }
     reader.remove_value( key );

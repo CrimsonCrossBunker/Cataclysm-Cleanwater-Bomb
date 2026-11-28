@@ -147,6 +147,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_datura( "datura" );
 static const efftype_id effect_dermatik( "dermatik" );
@@ -323,7 +325,7 @@ std::optional<int> iuse::smoking( Character *p, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::ecig( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to inhale from your %s, but something blocks the flow." ),
                               it->tname() );
         return std::nullopt;
@@ -502,7 +504,7 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
         p->metabolism().stomach.mod_quench( 20 ); //acidproof people can drink acids like diluted water.
         p->mod_daily_health( it->get_comestible()->healthy * multiplier,
                              it->get_comestible()->healthy * multiplier );
-        p->add_morale( morale_food_bad, it->get_comestible_fun() * multiplier, 60, 1_hours, 30_minutes,
+        p->add_morale( morale_food_bad, ccb::domains::items::get_comestible_fun( *(it) ) * multiplier, 60, 1_hours, 30_minutes,
                        false, it->type );
     } else if( it->has_flag( flag_ACID ) || it->has_flag( flag_CORROSIVE ) ) {
         p->add_msg_if_player( m_bad, _( "Blech, that burns your throat!" ) );
@@ -619,7 +621,7 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
 
     p->mod_pain( 3 );
 
-    item syringe( itype_syringe, it->birthday() );
+    item syringe( itype_syringe, ccb::domains::items::birthday( *(it) ) );
     p->i_add( syringe );
     ccb::domains::character::vitamins_mod( *(p),  default_character_compute_effective_nutrients( *it ).vitamins() );
     get_event_bus().send<event_type::administers_mutagen>( p->getID(),

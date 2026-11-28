@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -363,7 +364,7 @@ sol::table collect_enchantment_character_inputs( runtime &owner,
     const std::string & id ) {
         const Character *character = actor.get_const_character();
         const item_location weapon = character ? character->get_wielded_item() : item_location();
-        return weapon ? weapon->damage_melee( damage_type_id( id ) ) : 0;
+        return weapon ? ccb::domains::items::damage_melee( *(weapon),  damage_type_id( id ) ) : 0;
     } );
     collect_requested( "encumbrance", requested.encumbrance, 0, []( const const_talker & actor,
     const std::string & id ) {

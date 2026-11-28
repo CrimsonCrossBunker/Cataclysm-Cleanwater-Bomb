@@ -21,6 +21,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace
 {
@@ -203,12 +205,12 @@ bool pet_slot::accepts( const item &candidate, const monster &pet,
     if( !bodytypes.empty() && bodytypes.count( pet.type->bodytype ) == 0 ) {
         return reject( "item slot does not support this creature body type" );
     }
-    if( pet_armor && ( candidate.get_pet_armor_bodytype() != pet.type->bodytype ||
-                       pet.get_volume() < candidate.get_pet_armor_min_vol() ||
-                       pet.get_volume() > candidate.get_pet_armor_max_vol() ) ) {
+    if( pet_armor && ( ccb::domains::items::get_pet_armor_bodytype( candidate ) != pet.type->bodytype ||
+                       pet.get_volume() < ccb::domains::items::get_pet_armor_min_vol( candidate ) ||
+                       pet.get_volume() > ccb::domains::items::get_pet_armor_max_vol( candidate ) ) ) {
         return reject( "armor does not fit this creature's body type or volume" );
     }
-    if( min_storage > 0_ml && candidate.get_volume_capacity() < min_storage ) {
+    if( min_storage > 0_ml && ccb::domains::items::get_volume_capacity( candidate ) < min_storage ) {
         return reject( "container capacity is below the slot minimum" );
     }
     return true;

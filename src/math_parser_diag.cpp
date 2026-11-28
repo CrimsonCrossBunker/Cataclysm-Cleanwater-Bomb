@@ -64,6 +64,9 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "worldfactory.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 class event_statistic;
 class vehicle;
@@ -542,9 +545,9 @@ double gun_damage_eval( const_dialogue const & d, char scope,
     }
     std::string const &dt_str = params[0].str( d );
     if( dt_str == "ALL" ) {
-        return ( *it )->gun_damage( true ).total_damage();
+        return ccb::domains::items::gun_damage( *(( *it )),  true ).total_damage();
     }
-    return ( *it )->gun_damage( true ).type_damage( damage_type_id( dt_str ) );
+    return ccb::domains::items::gun_damage( *(( *it )),  true ).type_damage( damage_type_id( dt_str ) );
 }
 
 double has_trait_eval( const_dialogue const & d, char scope, std::vector<diag_value> const & params,
@@ -813,14 +816,14 @@ double item_burnt_eval( const_dialogue const & d, char scope,
         throw math::runtime_error( R"(Unknown format type "%s" for item_burnt)", format );
     }
     const item &obj = **it;
-    if( obj.base_volume() <= 0_ml ) {
+    if( ccb::domains::items::base_volume( obj ) <= 0_ml ) {
         return -1;
     }
     if( format == "raw" ) {
         return static_cast<double>( obj.burnt );
     }
     // format is guaranteed to be "raw" or "percent" (validated above)
-    const int vol_units = obj.base_volume() / 250_ml;
+    const int vol_units = ccb::domains::items::base_volume( obj ) / 250_ml;
     const int threshold = std::max( vol_units * 3, 1 );
     return static_cast<double>( obj.burnt ) * 100.0 / static_cast<double>( threshold );
 }
@@ -839,13 +842,13 @@ void item_burnt_ass( double val, dialogue & d, char scope,
         throw math::runtime_error( R"(Unknown format type "%s" for item_burnt)", format );
     }
     item &obj = **it;
-    if( obj.base_volume() <= 0_ml ) {
+    if( ccb::domains::items::base_volume( obj ) <= 0_ml ) {
         throw math::runtime_error( "Zero volume items cannot use item_burnt() assignment" );
     } else {
         if( format == "raw" ) {
             obj.burnt = static_cast<int>( val );
         } else if( format == "percent" ) {
-            const int vol_units = obj.base_volume() / 250_ml;
+            const int vol_units = ccb::domains::items::base_volume( obj ) / 250_ml;
             const int threshold = std::max( vol_units * 3, 1 );
             obj.burnt = static_cast<int>( std::round( val * threshold / 100.0 ) );
         }
@@ -891,10 +894,10 @@ double melee_damage_eval( const_dialogue const & d, char scope,
     if( dt_str == "ALL" ) {
         std::vector<damage_type> const &dts = damage_type::get_all();
         return std::accumulate( dts.cbegin(), dts.cend(), 0, [&it]( int a, damage_type const & dt ) {
-            return a + ( *it )->damage_melee( dt.id );
+            return a + ccb::domains::items::damage_melee( *(( *it )),  dt.id );
         } );
     }
-    return ( *it )->damage_melee( damage_type_id( dt_str ) );
+    return ccb::domains::items::damage_melee( *(( *it )),  damage_type_id( dt_str ) );
 }
 
 double mod_order_eval( const_dialogue const & d, char /* scope */,
@@ -1604,17 +1607,17 @@ double item_rot_eval( const_dialogue const & d, char scope,
         throw math::runtime_error( R"(Unknown format type "%s" for item_rot)", format );
     }
     const item &obj = **it;
-    if( obj.goes_bad() ) {
+    if( ccb::domains::items::goes_bad( obj ) ) {
         if( format == "raw" ) {
             diag_value unit_val = kwargs.kwarg_or( "unit" );
-            time_duration rotting = obj.get_rot();
+            time_duration rotting = ccb::domains::items::get_rot( obj );
             if( rotting < 0_turns ) {
                 rotting = 0_turns;
             }
             double turns = to_turns<double>( rotting );
             return _time_in_unit( turns, unit_val.str( d ) );
         } else {
-            return obj.get_relative_rot();
+            return ccb::domains::items::get_relative_rot( obj );
         }
     } else {
         return -1;
@@ -1629,7 +1632,7 @@ void item_rot_ass( double val, dialogue & d, char scope, std::vector<diag_value>
         throw math::runtime_error( "subject of item_rot() assignment must be an item" );
     }
     item &obj = **it;
-    if( !obj.goes_bad() ) {
+    if( !ccb::domains::items::goes_bad( obj ) ) {
         throw math::runtime_error( "Try setting rot val for item that don't have a rot mechanism" );
     } else {
         diag_value format_value = kwargs.kwarg_or( "format", "relative" );
@@ -1651,9 +1654,9 @@ void item_rot_ass( double val, dialogue & d, char scope, std::vector<diag_value>
                 }
                 turns = val * to_turns<double>( iter->second );
             }
-            obj.set_rot( time_duration::from_turns<double>( turns ) );
+            ccb::domains::items::set_rot( obj,  time_duration::from_turns<double>( turns ) );
         } else if( format == "relative" ) {
-            obj.set_relative_rot( val );
+            ccb::domains::items::set_relative_rot( obj,  val );
         }
     }
 }

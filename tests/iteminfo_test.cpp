@@ -35,6 +35,12 @@
 #include "value_ptr.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const bodypart_str_id body_part_test_alt_arm_l( "test_alt_arm_l" );
 
@@ -199,7 +205,7 @@ static std::string item_info_str( const item &it, const std::vector<iteminfo_par
 
     std::vector<iteminfo> info_v;
     const iteminfo_query query_v( part_flags );
-    it.info( info_v, &query_v, 1 );
+    ccb::domains::items::info( it,  info_v, &query_v, 1 );
     return format_item_info( info_v, {} );
 }
 
@@ -441,8 +447,8 @@ TEST_CASE( "item_price_and_barter_value", "[iteminfo][price]" )
 
     SECTION( "item with different price and barter value" ) {
         item pipe( itype_test_pipe );
-        REQUIRE( pipe.price( false ) == 7500 );
-        REQUIRE( pipe.price( true ) == 300 );
+        REQUIRE( ccb::domains::items::price( pipe,  false ) == 7500 );
+        REQUIRE( ccb::domains::items::price( pipe,  true ) == 300 );
 
         CHECK( item_info_str( pipe, price_barter ) ==
                "--\n"
@@ -470,7 +476,7 @@ TEST_CASE( "item_rigidity", "[iteminfo][rigidity]" )
 
     SECTION( "items with rigid pockets have a single encumbrance value" ) {
         item briefcase( itype_test_briefcase );
-        REQUIRE( briefcase.all_pockets_rigid() );
+        REQUIRE( ccb::domains::items::all_pockets_rigid( briefcase ) );
         CHECK( item_info_str( briefcase, encumbrance ) ==
                "--\n"
                "<color_c_white>Encumbrance</color>"
@@ -484,10 +490,10 @@ TEST_CASE( "item_rigidity", "[iteminfo][rigidity]" )
         item condom( itype_test_condom );
 
         SECTION( "rigidity indicator" ) {
-            REQUIRE_FALSE( waterskin.all_pockets_rigid() );
-            REQUIRE_FALSE( backpack.all_pockets_rigid() );
-            REQUIRE_FALSE( quiver.all_pockets_rigid() );
-            REQUIRE_FALSE( condom.all_pockets_rigid() );
+            REQUIRE_FALSE( ccb::domains::items::all_pockets_rigid( waterskin ) );
+            REQUIRE_FALSE( ccb::domains::items::all_pockets_rigid( backpack ) );
+            REQUIRE_FALSE( ccb::domains::items::all_pockets_rigid( quiver ) );
+            REQUIRE_FALSE( ccb::domains::items::all_pockets_rigid( condom ) );
 
             CHECK( item_info_str( waterskin, rigidity ) ==
                    "--\n"
@@ -624,10 +630,10 @@ TEST_CASE( "weapon_attack_ratings_and_moves", "[iteminfo][weapon]" )
         // Those calculations are outside the scope of these tests, but we can at least ensure
         // they have expected values before checking the item info string.
         // If one of these fails, it suggests attack_time() changed:
-        REQUIRE( rock.attack_time( player_character ) == 79 );
-        REQUIRE( halligan.attack_time( player_character ) == 145 );
-        REQUIRE( mr_pointy.attack_time( player_character ) == 100 );
-        REQUIRE( arrow.attack_time( player_character ) == 65 );
+        REQUIRE( ccb::domains::items::attack_time( rock,  player_character ) == 79 );
+        REQUIRE( ccb::domains::items::attack_time( halligan,  player_character ) == 145 );
+        REQUIRE( ccb::domains::items::attack_time( mr_pointy,  player_character ) == 100 );
+        REQUIRE( ccb::domains::items::attack_time( arrow,  player_character ) == 65 );
 
         std::vector<iteminfo_parts> moves = { iteminfo_parts::BASE_MOVES };
 
@@ -803,10 +809,10 @@ static std::vector<bodypart_id> bodyparts_to_check()
 static void verify_item_coverage( const item &i, const std::map<bodypart_id, int> &expected )
 {
     CAPTURE( i.typeId() );
-    REQUIRE( i.get_covered_body_parts().any() );
+    REQUIRE( ccb::domains::items::get_covered_body_parts( i ).any() );
     for( const bodypart_id &bp : bodyparts_to_check() ) {
         CAPTURE( bp.id() );
-        REQUIRE( i.get_coverage( bp ) == expected.at( bp ) );
+        REQUIRE( ccb::domains::items::get_coverage( i,  bp ) == expected.at( bp ) );
     }
 }
 
@@ -814,7 +820,7 @@ static void verify_item_warmth_by_bodypart( const item &i )
 {
     CAPTURE( i.typeId() );
     std::vector<std::pair<bodypart_id, int>> warmth_by_bodypart;
-    i.get_warmth_by_bodypart( warmth_by_bodypart );
+    ccb::domains::items::get_warmth_by_bodypart( i,  warmth_by_bodypart );
     for( const bodypart_id &bp : bodyparts_to_check() ) {
         CAPTURE( bp.id() );
         const auto found = std::find_if( warmth_by_bodypart.begin(), warmth_by_bodypart.end(),
@@ -822,7 +828,7 @@ static void verify_item_warmth_by_bodypart( const item &i )
             return entry.first == bp;
         } );
         const int warmth = found == warmth_by_bodypart.end() ? 0 : found->second;
-        CHECK( warmth == i.get_warmth( bp ) );
+        CHECK( warmth == ccb::domains::items::get_warmth( i,  bp ) );
     }
 }
 
@@ -830,10 +836,10 @@ static void verify_item_encumbrance( const item &i, item::encumber_flags flags, 
                                      const std::map<bodypart_id, int> &expected )
 {
     CAPTURE( i.typeId() );
-    REQUIRE( i.get_avg_encumber( get_player_character(), flags ) == average );
+    REQUIRE( ccb::domains::items::get_avg_encumber( i,  get_player_character(), flags ) == average );
     for( const bodypart_id &bp : bodyparts_to_check() ) {
         CAPTURE( bp.id() );
-        REQUIRE( i.get_encumber( get_player_character(), bp, flags ) == expected.at( bp ) );
+        REQUIRE( ccb::domains::items::get_encumber( i,  get_player_character(), bp, flags ) == expected.at( bp ) );
     }
 }
 
@@ -841,10 +847,10 @@ TEST_CASE( "warmth_by_bodypart_matches_single_bodypart_queries", "[iteminfo][arm
 {
     item splint( itype_arm_splint );
 
-    REQUIRE( splint.set_side( side::LEFT ) );
+    REQUIRE( ccb::domains::items::set_side( splint,  side::LEFT ) );
     verify_item_warmth_by_bodypart( splint );
 
-    REQUIRE( splint.set_side( side::RIGHT ) );
+    REQUIRE( ccb::domains::items::set_side( splint,  side::RIGHT ) );
     verify_item_warmth_by_bodypart( splint );
 }
 
@@ -891,8 +897,8 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
         std::vector<iteminfo_parts> cov_warm_shirt = {
             iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH
         };
-        int shirt_cov = longshirt.get_avg_coverage();
-        int shirt_warmth = longshirt.get_warmth();
+        int shirt_cov = ccb::domains::items::get_avg_coverage( longshirt );
+        int shirt_warmth = ccb::domains::items::get_warmth( longshirt );
         REQUIRE( shirt_cov > 0 );
         REQUIRE( shirt_warmth > 0 );
         CHECK( item_info_str( longshirt, cov_warm_shirt )
@@ -944,7 +950,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                "  <color_c_yellow>3</color>: The <color_c_cyan>arms</color>. The <color_c_cyan>torso</color>.\n" );
 
         item swat_armor( itype_test_swat_armor );
-        REQUIRE( swat_armor.get_covered_body_parts().any() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( swat_armor ).any() );
 
         CHECK( item_info_str( swat_armor, { iteminfo_parts::ARMOR_BODYPARTS } ) ==
                "--\n"
@@ -954,8 +960,8 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                " The <color_c_cyan>torso</color>.\n" );
 
         std::vector<iteminfo_parts> cov_warm_swat = { iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH };
-        int swat_armor_cov = swat_armor.get_avg_coverage();
-        int swat_armor_warmth = swat_armor.get_warmth();
+        int swat_armor_cov = ccb::domains::items::get_avg_coverage( swat_armor );
+        int swat_armor_warmth = ccb::domains::items::get_warmth( swat_armor );
         REQUIRE( swat_armor_cov > 0 );
         REQUIRE( swat_armor_warmth > 0 );
         CHECK( item_info_str( swat_armor, cov_warm_swat )
@@ -1029,7 +1035,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
 
         // Test copy-from
         item faux_fur_pants( itype_test_pants_faux_fur );
-        REQUIRE( faux_fur_pants.get_covered_body_parts().any() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( faux_fur_pants ).any() );
 
         CHECK( item_info_str( faux_fur_pants, { iteminfo_parts::ARMOR_BODYPARTS } ) ==
                "--\n"
@@ -1037,8 +1043,8 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                " The <color_c_cyan>legs</color>.\n" );
 
         std::vector<iteminfo_parts> cov_warm_pants = { iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH };
-        REQUIRE( faux_fur_pants.get_avg_coverage() == 95 );
-        REQUIRE( faux_fur_pants.get_warmth() == 70 );
+        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_pants ) == 95 );
+        REQUIRE( ccb::domains::items::get_warmth( faux_fur_pants ) == 70 );
         CHECK( item_info_str( faux_fur_pants, cov_warm_pants )
                ==
                "--\n"
@@ -1096,7 +1102,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
         );
 
         item faux_fur_suit( itype_test_portion_faux_fur_pants_suit );
-        REQUIRE( faux_fur_suit.get_covered_body_parts().any() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( faux_fur_suit ).any() );
 
         CHECK( item_info_str( faux_fur_suit, { iteminfo_parts::ARMOR_BODYPARTS } ) ==
                "--\n"
@@ -1109,8 +1115,8 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
         std::vector<iteminfo_parts> cov_warm_suit = {
             iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH
         };
-        REQUIRE( faux_fur_suit.get_avg_coverage() == 75 );
-        REQUIRE( faux_fur_suit.get_warmth() == 5 );
+        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_suit ) == 75 );
+        REQUIRE( ccb::domains::items::get_warmth( faux_fur_suit ) == 5 );
         verify_item_warmth_by_bodypart( faux_fur_suit );
         CHECK( item_info_str( faux_fur_suit, cov_warm_suit )
                ==
@@ -1121,7 +1127,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                "<color_c_white>Warmth</color>"
                "  <color_c_yellow>5</color>: The <color_c_cyan>arms</color>. The <color_c_cyan>head</color>. The <color_c_cyan>legs</color>. The <color_c_cyan>torso</color>.\n" );
 
-        REQUIRE( faux_fur_suit.get_avg_coverage() == 75 );
+        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_suit ) == 75 );
         verify_item_coverage(
         faux_fur_suit, {
             { bodypart_id( "torso" ), 100 },
@@ -1187,7 +1193,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                " The <color_c_cyan>torso</color>.\n" );
         // test complex materials armors
         item super_tank_top( itype_test_complex_tanktop );
-        REQUIRE( super_tank_top.get_covered_body_parts().any() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( super_tank_top ).any() );
 
         CHECK( item_info_str( super_tank_top, { iteminfo_parts::ARMOR_BODYPARTS } ) ==
                "--\n"
@@ -1195,8 +1201,8 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                " The <color_c_cyan>torso</color>.\n" );
 
         std::vector<iteminfo_parts> cov_warm_super_tank = { iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH };
-        REQUIRE( super_tank_top.get_avg_coverage() == 100 );
-        REQUIRE( super_tank_top.get_warmth() == 20 );
+        REQUIRE( ccb::domains::items::get_avg_coverage( super_tank_top ) == 100 );
+        REQUIRE( ccb::domains::items::get_warmth( super_tank_top ) == 20 );
         verify_item_warmth_by_bodypart( super_tank_top );
         CHECK( item_info_str( super_tank_top, cov_warm_super_tank )
                ==
@@ -1247,7 +1253,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
     SECTION( "armor with no coverage omits irrelevant info" ) {
         // Ear plugs with no coverage, and no other info to display
         item ear_plugs( itype_test_ear_plugs );
-        REQUIRE_FALSE( ear_plugs.get_covered_body_parts().any() );
+        REQUIRE_FALSE( ccb::domains::items::get_covered_body_parts( ear_plugs ).any() );
 
         CHECK( item_info_str( ear_plugs, { iteminfo_parts::ARMOR_BODYPARTS,
                                            iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH,
@@ -1267,7 +1273,7 @@ TEST_CASE( "armor_rigidity", "[iteminfo][armor][coverage]" )
 
     // test complex materials armors
     item super_tank_top( itype_test_complex_tanktop );
-    REQUIRE( super_tank_top.get_covered_body_parts().any() );
+    REQUIRE( ccb::domains::items::get_covered_body_parts( super_tank_top ).any() );
 
     CHECK( item_info_str( super_tank_top, { iteminfo_parts::ARMOR_RIGIDITY } ) ==
            "--\n"
@@ -1318,13 +1324,13 @@ static void expected_armor_values( const item &armor, float bash, float cut, flo
                                    float acid = 0.0f, float fire = 0.0f, float env = 0.0f )
 {
     CAPTURE( armor.typeId().str() );
-    REQUIRE( armor.resist( damage_bash ) == Approx( bash ) );
-    REQUIRE( armor.resist( damage_cut ) == Approx( cut ) );
-    REQUIRE( armor.resist( damage_stab ) == Approx( stab ) );
-    REQUIRE( armor.resist( damage_bullet ) == Approx( bullet ) );
-    REQUIRE( armor.resist( damage_acid ) == Approx( acid ) );
-    REQUIRE( armor.resist( damage_heat ) == Approx( fire ) );
-    REQUIRE( armor.get_env_resist() == Approx( env ) );
+    REQUIRE( ccb::domains::items::resist( armor,  damage_bash ) == Approx( bash ) );
+    REQUIRE( ccb::domains::items::resist( armor,  damage_cut ) == Approx( cut ) );
+    REQUIRE( ccb::domains::items::resist( armor,  damage_stab ) == Approx( stab ) );
+    REQUIRE( ccb::domains::items::resist( armor,  damage_bullet ) == Approx( bullet ) );
+    REQUIRE( ccb::domains::items::resist( armor,  damage_acid ) == Approx( acid ) );
+    REQUIRE( ccb::domains::items::resist( armor,  damage_heat ) == Approx( fire ) );
+    REQUIRE( ccb::domains::items::get_env_resist( armor ) == Approx( env ) );
 }
 
 TEST_CASE( "armor_stats", "[armor][protection]" )
@@ -1345,12 +1351,12 @@ TEST_CASE( "helmet_with_pockets_stats", "[iteminfo][armor][protection]" )
     item hh( itype_hat_hard );
     THEN( "base stats" ) {
         //resistance stats
-        CHECK( hh.resist( damage_bash, false, bp_head ) == Approx( 8.f ) );
-        CHECK( hh.resist( damage_bash, false, bp_eyes ) == Approx( 0.f ) );
-        CHECK( hh.resist( damage_bash, false, eye_r ) == Approx( 0.f ) );
+        CHECK( ccb::domains::items::resist( hh,  damage_bash, false, bp_head ) == Approx( 8.f ) );
+        CHECK( ccb::domains::items::resist( hh,  damage_bash, false, bp_eyes ) == Approx( 0.f ) );
+        CHECK( ccb::domains::items::resist( hh,  damage_bash, false, eye_r ) == Approx( 0.f ) );
         //warmth stats: 5 (hat's warmth) * 0.4 (hat's body part coverage)
-        CHECK( hh.get_warmth( bp_head ) == 2 );
-        CHECK( hh.get_warmth( bp_eyes ) == 0 );
+        CHECK( ccb::domains::items::get_warmth( hh,  bp_head ) == 2 );
+        CHECK( ccb::domains::items::get_warmth( hh,  bp_eyes ) == 0 );
         verify_item_warmth_by_bodypart( hh );
     }
 
@@ -1359,34 +1365,34 @@ TEST_CASE( "helmet_with_pockets_stats", "[iteminfo][armor][protection]" )
         item face_shield( itype_face_shield );
         REQUIRE( hh.put_in( face_shield, pocket_type::CONTAINER ).success() );
         THEN( "eyes should be protected" ) {
-            CHECK( hh.resist( damage_bash, false, bp_head ) == Approx( 8.f ) );
-            CHECK( hh.resist( damage_bash, false, bp_eyes ) == Approx( 6.f ) );
-            CHECK( hh.resist( damage_bash, false, eye_r ) == Approx( 6.f ) );
+            CHECK( ccb::domains::items::resist( hh,  damage_bash, false, bp_head ) == Approx( 8.f ) );
+            CHECK( ccb::domains::items::resist( hh,  damage_bash, false, bp_eyes ) == Approx( 6.f ) );
+            CHECK( ccb::domains::items::resist( hh,  damage_bash, false, eye_r ) == Approx( 6.f ) );
         }
         THEN( "warmth should not change" ) {
-            CHECK( hh.get_warmth( bp_head ) == 2 );
-            CHECK( hh.get_warmth( bp_eyes ) == 0 );
+            CHECK( ccb::domains::items::get_warmth( hh,  bp_head ) == 2 );
+            CHECK( ccb::domains::items::get_warmth( hh,  bp_eyes ) == 0 );
             verify_item_warmth_by_bodypart( hh );
         }
         THEN( "breathbility should be 0" ) {
-            CHECK( hh.breathability( bp_eyes ) == 0 );
+            CHECK( ccb::domains::items::breathability( hh,  bp_eyes ) == 0 );
         }
     }
     WHEN( "adding nape protector to the helmet" ) {
         item nape_protector( itype_nape_protector );
         REQUIRE( hh.put_in( nape_protector, pocket_type::CONTAINER ).success() );
         THEN( "head's warmth is increased" ) {
-            CHECK( nape_protector.get_warmth( bp_head ) == 2 );
+            CHECK( ccb::domains::items::get_warmth( nape_protector,  bp_head ) == 2 );
             //2 (base warmth) + 4 (nape's warmth) * 0.4 (nape's body part coverage)
-            CHECK( hh.get_warmth( bp_head ) == 4 );
+            CHECK( ccb::domains::items::get_warmth( hh,  bp_head ) == 4 );
             verify_item_warmth_by_bodypart( hh );
         }
         WHEN( "adding ear muffs to the helmet" ) {
             item ear_muffs( itype_attachable_ear_muffs );
             REQUIRE( hh.put_in( ear_muffs, pocket_type::CONTAINER ).success() );
             THEN( "head's warmth should be increased even more" ) {
-                CHECK( ear_muffs.get_warmth( bp_head ) == 2 );
-                CHECK( hh.get_warmth( bp_head ) == 6 );
+                CHECK( ccb::domains::items::get_warmth( ear_muffs,  bp_head ) == 2 );
+                CHECK( ccb::domains::items::get_warmth( hh,  bp_head ) == 6 );
                 verify_item_warmth_by_bodypart( hh );
             }
         }
@@ -1402,14 +1408,14 @@ TEST_CASE( "vest_with_plate_stats", "[iteminfo][armor][protection]" )
     item vest = item( itype_ballistic_vest_esapi );
     //nylon: 1 (mat resist) * 1 (thickness)
     //kevlar: 1.5 * 4.4
-    CHECK( vest.resist( damage_bash, false, bp_torso ) == Approx( 7.6f ) );
+    CHECK( ccb::domains::items::resist( vest,  damage_bash, false, bp_torso ) == Approx( 7.6f ) );
 
     WHEN( "inserting plate" ) {
         CHECK( vest.put_in( item( itype_test_plate ), pocket_type::CONTAINER ).success() );
 
         THEN( "resist should be increased" ) {
             //previous + 1 * 25
-            CHECK( vest.resist( damage_bash, false, bp_torso ) == Approx( 32.6f ) );
+            CHECK( ccb::domains::items::resist( vest,  damage_bash, false, bp_torso ) == Approx( 32.6f ) );
         }
     }
 
@@ -1456,7 +1462,7 @@ TEST_CASE( "armor_protection", "[iteminfo][armor][protection]" )
         // 0/0/0 acid/fire/env
         item longshirt( itype_test_longshirt );
         expected_armor_values( longshirt, 0.2f, 0.2f, 0.16f, 0.2f );
-        REQUIRE( longshirt.get_covered_body_parts().any() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( longshirt ).any() );
 
         // Protection info displayed on two lines
         CHECK( item_info_str( longshirt, protection ) ==
@@ -1474,7 +1480,7 @@ TEST_CASE( "armor_protection", "[iteminfo][armor][protection]" )
         // 2/2/1 bash/cut/bullet x 2 thickness
         // 9/1/20 acid/fire/env
         item hazmat( itype_test_hazmat_suit );
-        REQUIRE( hazmat.get_covered_body_parts().any() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( hazmat ).any() );
         expected_armor_values( hazmat, 4, 4, 3.2, 2, 9, 1, 20 );
 
         const std::string bp_header_string = "<color_c_white>Protection for</color>:";
@@ -1521,7 +1527,7 @@ TEST_CASE( "armor_protection", "[iteminfo][armor][protection]" )
         // Zentai suit, material:lycra_resist_override_stab, thickness:1
         // 2/2/2/50 bash/cut/bullet/stab x 1 thickness
         item zentai( itype_test_zentai_resist_stab_cut );
-        REQUIRE( zentai.get_covered_body_parts().any() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( zentai ).any() );
         expected_armor_values( zentai, 2, 2, 50, 2, 9, 2, 10 );
 
         // Protection info displayed on two lines
@@ -1567,7 +1573,7 @@ TEST_CASE( "armor_protection", "[iteminfo][armor][protection]" )
 
     SECTION( "complex protection from physical and environmental damage" ) {
         item super_tanktop( itype_test_complex_tanktop );
-        REQUIRE( super_tanktop.get_covered_body_parts().any() );
+        REQUIRE( ccb::domains::items::get_covered_body_parts( super_tanktop ).any() );
         // these values are averaged values but test that assumed armor portion is working at all
         expected_armor_values( super_tanktop, 15.33333f, 15.33333f, 12.26667f, 10.66667f );
 
@@ -1884,14 +1890,14 @@ TEST_CASE( "gun_or_other_ranged_weapon_attributes", "[iteminfo][weapon][gun]" )
         // expect magazine_compatible().empty() if magazine_integral()
 
         // Compound bow has integral magazine, not compatible ones
-        REQUIRE( compbow.magazine_integral() );
-        REQUIRE( compbow.magazine_compatible().empty() );
+        REQUIRE( ccb::domains::items::magazine_integral( compbow ) );
+        REQUIRE( ccb::domains::items::magazine_compatible( compbow ).empty() );
         // No compatible magazine info should be shown
         CHECK( item_info_str( compbow, allowed_mags ).empty() );
 
         // Glock has compatible magazines, not integral
-        REQUIRE_FALSE( glock.magazine_integral() );
-        REQUIRE_FALSE( glock.magazine_compatible().empty() );
+        REQUIRE_FALSE( ccb::domains::items::magazine_integral( glock ) );
+        REQUIRE_FALSE( ccb::domains::items::magazine_compatible( glock ).empty() );
         // Should show compatible magazines
         CHECK( item_info_str( glock, allowed_mags ) ==
                "--\n"
@@ -1899,8 +1905,8 @@ TEST_CASE( "gun_or_other_ranged_weapon_attributes", "[iteminfo][weapon][gun]" )
                "<color_c_white>Types</color>: Test Glock extended magazine and Test Glock magazine\n" );
 
         // Rag does not have integral or compatible magazines
-        REQUIRE_FALSE( rag.magazine_integral() );
-        REQUIRE( rag.magazine_compatible().empty() );
+        REQUIRE_FALSE( ccb::domains::items::magazine_integral( rag ) );
+        REQUIRE( ccb::domains::items::magazine_compatible( rag ).empty() );
         // No magazine info should be shown
         CHECK( item_info_str( rag, allowed_mags ).empty() );
     }
@@ -1986,7 +1992,7 @@ TEST_CASE( "multimag_gun_info_with_battery_only_loaded", "[iteminfo][gun][multim
     clear_avatar();
 
     item gun( itype_test_multimag_gun_integral_ammo );
-    REQUIRE( gun.uses_firing_requirements() );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( gun ) );
 
     item battery( itype_heavy_battery_cell );
     battery.ammo_set( itype_battery, 100 );
@@ -2139,8 +2145,8 @@ TEST_CASE( "ammunition", "[iteminfo][ammo]" )
         // no items in the game have this property anymore
         //REQUIRE( batt_dispose.is_battery() );
 
-        REQUIRE( batt_dispose.ammo_data() );
-        REQUIRE( batt_dispose.ammo_data()->nname( 1 ) == "battery" );
+        REQUIRE( ccb::domains::items::ammo_data( batt_dispose ) );
+        REQUIRE( ccb::domains::items::ammo_data( batt_dispose )->nname( 1 ) == "battery" );
 
         // No ammo info should be displayed
         CHECK( item_info_str( batt_dispose, ammo ).empty() );
@@ -2155,13 +2161,13 @@ TEST_CASE( "ammo_recovery_info_requires_recoverable_ammo", "[iteminfo][ammo]" )
     };
 
     const item battery( itype_test_battery_disposable );
-    REQUIRE( battery.ammo_data() );
-    REQUIRE( battery.ammo_data()->ammo->recovery_chance == 0 );
+    REQUIRE( ccb::domains::items::ammo_data( battery ) );
+    REQUIRE( ccb::domains::items::ammo_data( battery )->ammo->recovery_chance == 0 );
     CHECK( item_info_str( battery, parts ).empty() );
 
     const item rock( itype_test_rock );
-    REQUIRE( rock.ammo_data() );
-    REQUIRE( rock.ammo_data()->ammo->recovery_chance > 0 );
+    REQUIRE( ccb::domains::items::ammo_data( rock ) );
+    REQUIRE( ccb::domains::items::ammo_data( rock )->ammo->recovery_chance > 0 );
     CHECK( item_info_str( rock, parts ).find( "chance of remaining intact once fired" ) !=
            std::string::npos );
 }
@@ -2215,7 +2221,7 @@ TEST_CASE( "food_freshness_and_lifetime", "[iteminfo][food]" )
     REQUIRE_FALSE( ccb::domains::character::can_estimate_rot( player_character ) );
 
     item nuts( itype_test_pine_nuts );
-    REQUIRE( nuts.goes_bad() );
+    REQUIRE( ccb::domains::items::goes_bad( nuts ) );
 
     // TODO:
     // - flags FREEZERBURN, MUSHY, NO_PARASITES
@@ -2223,7 +2229,7 @@ TEST_CASE( "food_freshness_and_lifetime", "[iteminfo][food]" )
     // - with can_estimate_rot() == true
 
     SECTION( "food is fresh" ) {
-        REQUIRE( nuts.is_fresh() );
+        REQUIRE( ccb::domains::items::is_fresh( nuts ) );
         CHECK( item_info_str( nuts, { iteminfo_parts::FOOD_ROT } ) ==
                "--\n"
                "* This item is <color_c_yellow>perishable</color>, and at room temperature has"
@@ -2232,8 +2238,8 @@ TEST_CASE( "food_freshness_and_lifetime", "[iteminfo][food]" )
     }
 
     SECTION( "food is old" ) {
-        nuts.mod_rot( nuts.type->comestible->spoils );
-        REQUIRE( nuts.is_going_bad() );
+        ccb::domains::items::mod_rot( nuts,  nuts.type->comestible->spoils );
+        REQUIRE( ccb::domains::items::is_going_bad( nuts ) );
         CHECK( item_info_str( nuts, { iteminfo_parts::FOOD_ROT } ) ==
                "--\n"
                "* This item is <color_c_yellow>perishable</color>, and at room temperature has"
@@ -2415,7 +2421,7 @@ TEST_CASE( "food_that_is_made_of_human_flesh", "[iteminfo][food][cannibal]" )
     std::vector<iteminfo_parts> cannibal = { iteminfo_parts::FOOD_CANNIBALISM };
 
     item thumb( itype_test_thumb );
-    REQUIRE( thumb.has_vitamin( vitamin_human_flesh_vitamin ) );
+    REQUIRE( ccb::domains::items::has_vitamin( thumb,  vitamin_human_flesh_vitamin ) );
 
     GIVEN( "character is not a cannibal" ) {
         REQUIRE_FALSE( player_character.has_trait( trait_CANNIBAL ) );
@@ -2454,13 +2460,13 @@ TEST_CASE( "item_conductivity", "[iteminfo][conductivity]" )
 
     SECTION( "non-conductive items" ) {
         item plank( itype_test_2x4 );
-        REQUIRE_FALSE( plank.conductive() );
+        REQUIRE_FALSE( ccb::domains::items::conductive( plank ) );
         CHECK( item_info_str( plank, conductivity ) ==
                "--\n"
                "* This item <color_c_green>does not conduct</color> electricity.\n" );
 
         item axe( itype_test_fire_ax );
-        REQUIRE_FALSE( axe.conductive() );
+        REQUIRE_FALSE( ccb::domains::items::conductive( axe ) );
         CHECK( item_info_str( axe, conductivity ) ==
                "--\n"
                "* This item <color_c_green>does not conduct</color> electricity.\n" );
@@ -2469,21 +2475,21 @@ TEST_CASE( "item_conductivity", "[iteminfo][conductivity]" )
     SECTION( "conductive items" ) {
         // Pipe is made of conductive material (steel)
         item pipe( itype_test_pipe );
-        REQUIRE( pipe.conductive() );
+        REQUIRE( ccb::domains::items::conductive( pipe ) );
         CHECK( item_info_str( pipe, conductivity ) ==
                "--\n"
                "* This item <color_c_red>conducts</color> electricity.\n" );
 
         // Halligan bar is made of conductive material (steel)
         item halligan( itype_test_halligan );
-        REQUIRE( halligan.conductive() );
+        REQUIRE( ccb::domains::items::conductive( halligan ) );
         CHECK( item_info_str( halligan, conductivity ) ==
                "--\n"
                "* This item <color_c_red>conducts</color> electricity.\n" );
 
         // Balloon is made of non-conductive rubber, but has CONDUCTIVE flag
         item balloon( itype_test_balloon );
-        REQUIRE( balloon.conductive() );
+        REQUIRE( ccb::domains::items::conductive( balloon ) );
         CHECK( item_info_str( balloon, conductivity ) ==
                "--\n"
                "* This item effectively <color_c_red>conducts</color>"
@@ -2663,16 +2669,16 @@ TEST_CASE( "tool_info", "[iteminfo][tool]" )
 
         // Rag has no magazine capacity
         item rag( itype_test_rag );
-        REQUIRE_FALSE( rag.magazine_integral() );
-        REQUIRE( rag.magazine_compatible().empty() );
+        REQUIRE_FALSE( ccb::domains::items::magazine_integral( rag ) );
+        REQUIRE( ccb::domains::items::magazine_compatible( rag ).empty() );
 
         CHECK( item_info_str( rag, magazine_compat ).empty() );
 
         // Acetylene torch is a tool with compatible magazines
         // Other tools with "Compatible magazine": electric hair trimmer, circular saw
         item oxy_torch( itype_oxy_torch );
-        REQUIRE_FALSE( oxy_torch.magazine_integral() );
-        REQUIRE_FALSE( oxy_torch.magazine_compatible().empty() );
+        REQUIRE_FALSE( ccb::domains::items::magazine_integral( oxy_torch ) );
+        REQUIRE_FALSE( ccb::domains::items::magazine_compatible( oxy_torch ).empty() );
 
         CHECK( item_info_str( oxy_torch, magazine_compat ) ==
                "--\n"
@@ -2711,10 +2717,10 @@ TEST_CASE( "bionic_info", "[iteminfo][bionic]" )
     item nostril( itype_bio_nostril );
     item test_purifier( itype_test_bio_purifier );
 
-    REQUIRE( burner.is_bionic() );
-    REQUIRE( power.is_bionic() );
-    REQUIRE( nostril.is_bionic() );
-    REQUIRE( test_purifier.is_bionic() );
+    REQUIRE( ccb::domains::items::is_bionic( burner ) );
+    REQUIRE( ccb::domains::items::is_bionic( power ) );
+    REQUIRE( ccb::domains::items::is_bionic( nostril ) );
+    REQUIRE( ccb::domains::items::is_bionic( test_purifier ) );
 
     CHECK( item_info_str( burner, {} ) ==
            "--\n"
@@ -3174,7 +3180,7 @@ TEST_CASE( "final_info", "[iteminfo][final]" )
         std::vector<iteminfo_parts> brew_products = { iteminfo_parts::DESCRIPTION_BREWABLE_PRODUCTS };
 
         item wine_must( itype_test_brew_wine );
-        REQUIRE( wine_must.brewing_time() == 12_hours );
+        REQUIRE( ccb::domains::items::brewing_time( wine_must ) == 12_hours );
 
         // TODO: DESCRIPTION_ACTIVATABLE_TRANSFORMATION (sourdough?)
 
@@ -3221,7 +3227,7 @@ TEST_CASE( "item_debug_info", "[iteminfo][debug][!mayfail][.]" )
         item nuts( itype_test_pine_nuts );
         calendar::turn += 8_hours;
         // Quick-check a couple expected values for debug info
-        REQUIRE( nuts.age() == 8_hours );
+        REQUIRE( ccb::domains::items::age( nuts ) == 8_hours );
         REQUIRE( nuts.charges == 4 );
 
         // Debug info may be enabled with an iteminfo_parts flag
@@ -3231,7 +3237,7 @@ TEST_CASE( "item_debug_info", "[iteminfo][debug][!mayfail][.]" )
         // Invoke item::debug_info directly, so we can pass debug = true
         // (instead of relying on item::info to use the debug_mode global setting)
         std::vector<iteminfo> info_vec;
-        nuts.debug_info( info_vec, &debug_query, 1, true );
+        ccb::domains::items::debug_info( nuts,  info_vec, &debug_query, 1, true );
 
         // FIXME: "last rot" and "last temp" are expected to be 0, but may have values (ex. 43200)
         // Need to figure out what processing to do before this check to make them predictable

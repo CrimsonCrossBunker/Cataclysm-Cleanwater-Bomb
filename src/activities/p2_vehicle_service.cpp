@@ -23,6 +23,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "item_factory.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );
@@ -46,7 +47,7 @@ static void restore_vehicle_service_part( vehicle_part &part )
     item restored_base( part.get_base() );
     restored_base.faults.clear();
     restored_base.set_degradation( 0 );
-    restored_base.force_set_damage( 0 );
+    ccb::domains::items::force_set_damage( restored_base,  0 );
     part.set_base( std::move( restored_base ) );
 }
 

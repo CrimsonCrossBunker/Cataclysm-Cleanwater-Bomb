@@ -76,6 +76,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "worldfactory.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace
 {
@@ -721,7 +722,7 @@ std::string handle_debug_action( const JsonObject &params )
             }
             if( it.made_of( phase_id::LIQUID ) ) {
                 if( in_container ) {
-                    it = it.in_its_container();
+                    it = ccb::domains::items::in_its_container( it );
                 } else {
                     here.add_item_or_charges( you.pos_bub(), std::move( it ) );
                     continue;

@@ -108,6 +108,13 @@
 #include "weather_type.h"
 #include "weighted_list.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
+#include "item_reload.h"
 
 
 static const itype_id itype_corpse( "corpse" );
@@ -127,27 +134,29 @@ static const itype *nullitem()
 
 const int item::INFINITE_CHARGES = INT_MAX;
 
-item::item() : bday( calendar::start_of_cataclysm )
+item::item()
 {
+    runtime_state_.bday = calendar::start_of_cataclysm;
     type = nullitem();
     charges = 0;
     contents = item_contents( type->pockets );
-    select_itype_variant();
+    ccb::domains::items::select_itype_variant( *this );
 }
 
-item::item( const itype *type, time_point turn, int qty ) : type( type ), bday( turn ),
+item::item( const itype *type, time_point turn, int qty ) : type( type ),
     uid_( generate_next_item_uid() )
 {
+    runtime_state_.bday = turn;
     contents = item_contents( type->pockets );
     if( type->countdown_interval > 0_seconds ) {
         countdown_point = calendar::turn + type->countdown_interval;
     }
-    item_vars = type->item_variables;
-    has_item_vars_ = !item_vars.empty();
+    tags_state_.item_vars = type->item_variables;
+    tags_state_.has_item_vars_ = !tags_state_.item_vars.empty();
 
-    update_prefix_suffix_flags();
+    ccb::domains::items::update_prefix_suffix_flags( *this );
     if( has_flag( flag_CORPSE ) ) {
-        corpse = &type->source_monster.obj();
+        runtime_state_.ensure_corpse_data().corpse = &type->source_monster.obj();
         if( !type->source_monster.is_null() && !type->source_monster->zombify_into.is_empty() &&
             get_option<bool>( "ZOMBIFY_INTO_ENABLED" ) ) {
             set_var( "zombie_form", type->source_monster->zombify_into.c_str() );
@@ -169,7 +178,7 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ), bday( 
     }
 
     if( has_flag( flag_ENERGY_SHIELD ) ) {
-        const islot_armor *sh = find_armor_data();
+        const islot_armor *sh = ccb::domains::items::find_armor_data( *this );
         set_var( "MAX_ENERGY_SHIELD_HP", sh->max_energy_shield_hp );
         set_var( "ENERGY_SHIELD_HP", sh->max_energy_shield_hp );
     }
@@ -200,7 +209,7 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ), bday( 
         }
     }
 
-    select_itype_variant();
+    ccb::domains::items::select_itype_variant( *this );
     if( type->gun ) {
         for( const itype_id &mod : type->gun->built_in_mods ) {
             item it( mod, turn, qty );
@@ -217,9 +226,9 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ), bday( 
                     pocket_type::MAGAZINE );
         }
 
-    } else if( has_temperature() ) {
+    } else if( ccb::domains::items::has_temperature( *this ) ) {
         active = true;
-        last_temp_check = bday;
+        runtime_state_.last_temp_check = runtime_state_.bday;
 
     } else if( type->tool ) {
         if( ammo_remaining( ) && !ammo_types().empty() ) {
@@ -227,7 +236,7 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ), bday( 
         }
     }
 
-    if( ( type->gun || type->tool ) && !magazine_integral() ) {
+    if( ( type->gun || type->tool ) && !ccb::domains::items::magazine_integral( *this ) ) {
         set_var( "magazine_converted", 1 );
     }
 
@@ -239,12 +248,12 @@ item::item( const itype *type, time_point turn, int qty ) : type( type ), bday( 
         set_var( "description", SNIPPET.expand( type->description.translated() ) );
     }
 
-    if( has_itype_variant() && itype_variant().expand_snippets ) {
-        set_var( "description", SNIPPET.expand( variant_description() ) );
+    if( ccb::domains::items::has_itype_variant( *this ) && ccb::domains::items::itype_variant( *this ).expand_snippets ) {
+        set_var( "description", SNIPPET.expand( ccb::domains::items::variant_description( *this ) ) );
     }
 
-    if( current_phase == phase_id::PNULL ) {
-        current_phase = type->phase;
+    if( runtime_state_.current_phase == phase_id::PNULL ) {
+        runtime_state_.current_phase = type->phase;
     }
     // item always has any relic properties from itype.
     if( type->relic_data ) {
@@ -276,19 +285,19 @@ item::item( const recipe *rec, int qty, item_components items, std::vector<item_
             bool should_add_faults )
     : item( itype_craft, calendar::turn )
 {
-    craft_data_ = cata::make_value<craft_data>();
-    craft_data_->making = rec;
-    craft_data_->disassembly = false;
-    craft_data_->batch_size = qty;
+    runtime_state_.craft_data_ = cata::make_value<craft_data>();
+    runtime_state_.craft_data_->making = rec;
+    runtime_state_.craft_data_->disassembly = false;
+    runtime_state_.craft_data_->batch_size = qty;
     components = std::move( items );
-    craft_data_->comps_used = std::move( selections );
+    runtime_state_.craft_data_->comps_used = std::move( selections );
 
     const bool fresh_rot = rec && rec->get_rot_inherit() == rot_inherit_mode::FRESH;
-    if( has_temperature() && !fresh_rot ) {
+    if( ccb::domains::items::has_temperature( *this ) && !fresh_rot ) {
         active = true;
-        last_temp_check = bday;
-        if( goes_bad() ) {
-            inherit_rot_from_components( *this );
+        runtime_state_.last_temp_check = runtime_state_.bday;
+        if( ccb::domains::items::goes_bad( *this ) ) {
+            ccb::domains::items::inherit_rot_from_components( *this,  *this );
         }
     }
 
@@ -315,19 +324,19 @@ item::item( const recipe *rec, int qty, item_components items, std::vector<item_
 item::item( const recipe *rec, int qty, item &component )
     : item( itype_disassembly, calendar::turn )
 {
-    craft_data_ = cata::make_value<craft_data>();
-    craft_data_->making = rec;
-    craft_data_->disassembly = true;
-    craft_data_->batch_size = qty;
+    runtime_state_.craft_data_ = cata::make_value<craft_data>();
+    runtime_state_.craft_data_->making = rec;
+    runtime_state_.craft_data_->disassembly = true;
+    runtime_state_.craft_data_->batch_size = qty;
     item_components items;
     items.add( component );
     components = items;
 
-    if( has_temperature() ) {
+    if( ccb::domains::items::has_temperature( *this ) ) {
         active = true;
-        last_temp_check = bday;
-        if( goes_bad() ) {
-            inherit_rot_from_components( *this );
+        runtime_state_.last_temp_check = runtime_state_.bday;
+        if( ccb::domains::items::goes_bad( *this ) ) {
+            ccb::domains::items::inherit_rot_from_components( *this,  *this );
         }
     }
 
@@ -383,9 +392,9 @@ item item::make_corpse( const mtype_id &mt, time_point turn, const std::string &
     itype_id corpse_type = mt == mtype_id::NULL_ID() ? itype_corpse_generic_human : itype_corpse;
 
     item result( corpse_type, turn );
-    result.corpse = &mt.obj();
+    result.runtime_state_.ensure_corpse_data().corpse = &mt.obj();
 
-    if( result.corpse->has_flag( mon_flag_REVIVES ) ) {
+    if( result.runtime_state_.corpse_ptr()->has_flag( mon_flag_REVIVES ) ) {
         if( one_in( 20 ) ) {
             result.set_flag( flag_REVIVE_SPECIAL );
         }
@@ -398,7 +407,7 @@ item item::make_corpse( const mtype_id &mt, time_point turn, const std::string &
 
     // This is unconditional because the const itemructor above sets result.name to
     // "human corpse".
-    result.corpse_name = name;
+    result.runtime_state_.ensure_corpse_data().corpse_name = name;
 
     return result;
 }
@@ -406,11 +415,11 @@ item item::make_corpse( const mtype_id &mt, time_point turn, const std::string &
 item &item::convert( const itype_id &new_type, Character *carrier )
 {
     // Carry over relative rot similar to crafting
-    const double rel_rot = get_relative_rot();
+    const double rel_rot = ccb::domains::items::get_relative_rot( *this );
     const bool was_counted_by_charges = count_by_charges();
     type = find_type( new_type );
-    set_relative_rot( rel_rot );
-    requires_tags_processing = true; // new type may have "active" flags
+    ccb::domains::items::set_relative_rot( *this,  rel_rot );
+    tags_state_.requires_tags_processing = true; // new type may have "active" flags
     item temp( *this );
     temp.contents = item_contents( type->pockets );
     for( const item *it : contents.mods() ) {
@@ -418,10 +427,10 @@ item &item::convert( const itype_id &new_type, Character *carrier )
             debugmsg( "failed to insert mod" );
         }
     }
-    temp.update_modified_pockets();
+    ccb::domains::items::update_modified_pockets( temp );
     temp.contents.combine( contents, true );
     contents = temp.contents;
-    current_phase = new_type->phase;
+    runtime_state_.current_phase = new_type->phase;
     if( was_counted_by_charges != count_by_charges() ) {
         charges = new_type->charges_default();
     }
@@ -435,9 +444,9 @@ item &item::convert( const itype_id &new_type, Character *carrier )
     }
 
     item_counter = 0;
-    update_link_traits();
-    update_inherited_flags();
-    update_prefix_suffix_flags();
+    ccb::domains::items::update_link_traits( *this );
+    ccb::domains::items::update_inherited_flags( *this );
+    ccb::domains::items::update_prefix_suffix_flags( *this );
     return *this;
 }
 
@@ -472,9 +481,9 @@ item &item::activate()
     return *this;
 }
 
-bool item::activate_thrown( const tripoint_bub_ms &pos )
+bool ccb::domains::items::activate_thrown( item &item_self,  const tripoint_bub_ms &pos )
 {
-    return type->invoke( nullptr, *this, pos ).value_or( 0 );
+    return item_self.type->invoke( nullptr, item_self, pos ).value_or( 0 );
 }
 
 item item::split( int qty )
@@ -482,7 +491,7 @@ item item::split( int qty )
     if( !count_by_charges() || qty <= 0 || qty >= charges ) {
         return item();
     }
-    if( is_container() && !container_type_pockets_empty() ) {
+    if( is_container() && !ccb::domains::items::container_type_pockets_empty( *this ) ) {
         debugmsg( "tried to split stackable container with contents: %s", tname() );
         return item();
     }
@@ -498,48 +507,99 @@ bool item::is_null() const
     return ( type == nullptr || type == nullitem() || typeId().is_null() );
 }
 
-bool item::is_frozen_liquid() const
+bool ccb::domains::items::is_frozen_liquid( const item &item_self )
 {
-    return made_of( phase_id::SOLID ) && made_of_from_type( phase_id::LIQUID );
+    return item_self.made_of( phase_id::SOLID ) && item_self.made_of_from_type( phase_id::LIQUID );
 }
 
-int item::charges_per_volume( const units::volume &vol, bool suppress_warning ) const
+int ccb::domains::items::charges_per_volume( const item &item_self,  const units::volume &vol, bool suppress_warning )
 {
     int64_t ret;
-    if( count_by_charges() ) {
-        if( type->volume == 0_ml ) {
+    if( item_self.count_by_charges() ) {
+        if( item_self.type->volume == 0_ml ) {
             if( !suppress_warning ) {
-                debugmsg( "Item '%s' with zero volume", tname() );
+                debugmsg( "Item '%s' with zero volume", item_self.tname() );
             }
-            return INFINITE_CHARGES;
+            return item::INFINITE_CHARGES;
         }
         // Type cast to prevent integer overflow with large volume containers like the cargo
         // dimension
-        ret = vol * static_cast<int64_t>( type->stack_size ) / type->volume;
+        ret = vol * static_cast<int64_t>( item_self.type->stack_size ) / item_self.type->volume;
     } else {
-        units::volume my_volume = volume();
+        units::volume my_volume = item_self.volume();
         if( my_volume == 0_ml ) {
             if( !suppress_warning ) {
-                debugmsg( "Item '%s' with zero volume", tname() );
+                debugmsg( "Item '%s' with zero volume", item_self.tname() );
             }
-            return INFINITE_CHARGES;
+            return item::INFINITE_CHARGES;
         }
         ret = vol / my_volume;
     }
-    return std::min( ret, static_cast<int64_t>( INFINITE_CHARGES ) );
+    return std::min( ret, static_cast<int64_t>( item::INFINITE_CHARGES ) );
 }
 
-int item::charges_per_weight( const units::mass &m, bool suppress_warning ) const
+int ccb::domains::items::charges_per_weight( const item &item_self,  const units::mass &m, bool suppress_warning )
 {
     int64_t ret;
-    units::mass my_weight = count_by_charges() ? type->weight : weight();
+    units::mass my_weight = item_self.count_by_charges() ? item_self.type->weight : item_self.weight();
     if( my_weight == 0_gram ) {
         if( !suppress_warning ) {
-            debugmsg( "Item '%s' with zero weight", tname() );
+            debugmsg( "Item '%s' with zero weight", item_self.tname() );
         }
-        ret = INFINITE_CHARGES;
+        ret = item::INFINITE_CHARGES;
     } else {
         ret = m / my_weight;
     }
-    return std::min( ret, static_cast<int64_t>( INFINITE_CHARGES ) );
+    return std::min( ret, static_cast<int64_t>( item::INFINITE_CHARGES ) );
 }
+
+bool is_crafting_component( const item &component )
+{
+    return ( ccb::domains::items::allow_crafting_component( component ) ||
+             component.count_by_charges() ) && !component.is_filthy();
+}
+
+namespace ccb::domains::items
+{
+
+bool is_fresh( const item &item_self )
+{
+    return goes_bad( item_self ) && get_relative_rot( item_self ) < 0.1;
+}
+
+bool is_going_bad( const item &item_self )
+{
+    return get_relative_rot( item_self ) > 0.9;
+}
+
+bool rotten( const item &item_self )
+{
+    return get_relative_rot( item_self ) > 1.0;
+}
+
+time_duration get_rot( const item &item_self )
+{
+    return item_self.runtime_state().rot;
+}
+
+void mod_rot( item &item_self, const time_duration &val )
+{
+    item_self.runtime_state().rot += val;
+}
+
+void set_old_owner( item &item_self, const faction_id &temp_owner )
+{
+    item_self.runtime_state().old_owner = temp_owner;
+}
+
+void remove_old_owner( const item &item_self )
+{
+    item_self.runtime_state().old_owner = faction_id::NULL_ID();
+}
+
+void remove_owner( const item &item_self )
+{
+    item_self.runtime_state().owner = faction_id::NULL_ID();
+}
+
+} // namespace ccb::domains::items

@@ -25,6 +25,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const bionic_id bio_batteries( "bio_batteries" );
 // Change to some other weapon CBM if bio_blade is ever removed
@@ -408,7 +410,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         // Add fuel. Now it turns on and generates power.
         item gasoline = item( fuel_type_gasoline );
         gasoline.charges = 2;
-        CHECK( gasoline_tank->can_reload_with( gasoline, true ) );
+        CHECK( ccb::domains::items::can_reload_with( *(gasoline_tank),  gasoline, true ) );
         gasoline_tank->put_in( gasoline, pocket_type::CONTAINER );
         REQUIRE( gasoline_tank->only_item().charges == 2 );
         CHECK( dummy.activate_bionic( bio ) );
@@ -419,7 +421,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
 
         ccb::domains::character::suffer( dummy );
         CHECK( units::to_joule( dummy.get_power_level() ) == 17100 );
-        CHECK( gasoline_tank->empty_container() );
+        CHECK( ccb::domains::items::empty_container( *(gasoline_tank) ) );
 
         // Run out of fuel
         ccb::domains::character::suffer( dummy );
@@ -442,7 +444,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
 
         // Add empty battery. Still won't work
         item battery = item( itype_light_battery_cell );
-        CHECK( bat_compartment->can_reload_with( battery, true ) );
+        CHECK( ccb::domains::items::can_reload_with( *(bat_compartment),  battery, true ) );
         bat_compartment->put_in( battery, pocket_type::MAGAZINE_WELL );
         REQUIRE( bat_compartment->ammo_remaining( ) == 0 );
         CHECK( ccb::domains::character::get_bionic_fuels( dummy,  bio.id ).empty() );
@@ -454,7 +456,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         REQUIRE( !ccb::domains::character::has_power( dummy ) );
 
         // Add fuel. Now it turns on and generates power.
-        bat_compartment->magazine_current()->ammo_set( battery.ammo_default(), 2 );
+        ccb::domains::items::magazine_current( *(bat_compartment) )->ammo_set( battery.ammo_default(), 2 );
         REQUIRE( bat_compartment->ammo_remaining( ) == 2 );
         CHECK( dummy.activate_bionic( bio ) );
         CHECK_FALSE( ccb::domains::character::get_bionic_fuels( dummy,  bio.id ).empty() );
@@ -487,8 +489,8 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
         item_location ups = dummy.i_add( item( itype_UPS_ON ) );
         item_location cable = dummy.i_add( item( itype_jumper_cable ) );
-        cable->link().source = link_state::ups;
-        cable->link().target = link_state::bio_cable;
+        ccb::domains::items::link( *(cable) ).source = link_state::ups;
+        ccb::domains::items::link( *(cable) ).target = link_state::bio_cable;
         ups->set_var( "cable", "plugged_in" );
         cable->active = true;
 
@@ -502,7 +504,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         REQUIRE( !ccb::domains::character::has_power( dummy ) );
 
         // Put empty battery into ups. Still does not work.
-        item ups_mag( ups->magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( *(ups) ) );
         ups->put_in( ups_mag, pocket_type::MAGAZINE_WELL );
         REQUIRE( ups->ammo_remaining( ) == 0 );
         CHECK( ccb::domains::character::get_bionic_fuels( dummy,  bio.id ).empty() );
@@ -511,7 +513,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         REQUIRE( !ccb::domains::character::has_power( dummy ) );
 
         // Fill the battery. Works now.
-        ups->magazine_current()->ammo_set( ups_mag.ammo_default(), 2 );
+        ccb::domains::items::magazine_current( *(ups) )->ammo_set( ups_mag.ammo_default(), 2 );
         REQUIRE( ups->ammo_remaining( ) == 2 );
         CHECK( dummy.activate_bionic( bio ) );
         CHECK_FALSE( ccb::domains::character::get_cable_ups( dummy ).empty() );
@@ -556,7 +558,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
 
         ccb::domains::character::suffer( dummy );
         CHECK( units::to_joule( dummy.get_power_level() ) == 125000 );
-        CHECK( woodshed->empty_container() );
+        CHECK( ccb::domains::items::empty_container( *(woodshed) ) );
 
         // Run out of fuel
         ccb::domains::character::suffer( dummy );
@@ -620,7 +622,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
         // Add fuel. Now it turns on and generates power.
         item gasoline = item( fuel_type_gasoline );
         gasoline.charges = 2;
-        CHECK( gasoline_tank->can_reload_with( gasoline, true ) );
+        CHECK( ccb::domains::items::can_reload_with( *(gasoline_tank),  gasoline, true ) );
         gasoline_tank->put_in( gasoline, pocket_type::CONTAINER );
         REQUIRE( gasoline_tank->only_item().charges == 2 );
         CHECK( dummy.activate_bionic( bio ) );
@@ -631,7 +633,7 @@ TEST_CASE( "fueled_bionics", "[bionics] [item]" )
 
         ccb::domains::character::suffer( dummy );
         CHECK( units::to_joule( dummy.get_power_level() ) == 17100 );
-        CHECK( gasoline_tank->empty_container() );
+        CHECK( ccb::domains::items::empty_container( *(gasoline_tank) ) );
 
         // Run out of fuel. Bionic stays on and can be deactivated manually.
         ccb::domains::character::suffer( dummy );

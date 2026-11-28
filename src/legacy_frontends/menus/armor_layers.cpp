@@ -45,6 +45,10 @@
 #include "units.h"
 #include "units_utility.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const flag_id json_flag_HIDDEN( "HIDDEN" );
 
@@ -119,7 +123,7 @@ mid_pane_status draw_mid_pane( const catacurses::window &w_sort_middle,
     if( !penalties.body_parts_with_stacking_penalty.empty() ) {
         std::string layer_description = [&]() -> std::string {
             std::string outstring;
-            for( layer_level layer : worn_item_it->get_layer() )
+            for( layer_level layer : ccb::domains::items::get_layer( *(worn_item_it) ) )
             {
                 switch( layer ) {
                     case layer_level::PERSONAL:
@@ -245,26 +249,26 @@ std::vector<std::string> clothing_properties(
     bodypart_id used_bp = bp;
 
     // catch all for items that aren't armor
-    if( !worn_item.find_armor_data() ) {
+    if( !ccb::domains::items::find_armor_data( worn_item ) ) {
         props.push_back( string_format( "<color_c_red>%s</color>",
                                         _( "Item provides no protection" ) ) );
         return props;
     }
     if( bp == bodypart_str_id::NULL_ID() ) {
         // if the armor has no protection data
-        if( worn_item.find_armor_data()->sub_data.empty() ) {
+        if( ccb::domains::items::find_armor_data( worn_item )->sub_data.empty() ) {
             props.push_back( string_format( "<color_c_red>%s</color>",
                                             _( "Item provides no protection" ) ) );
             return props;
         }
 
         // if there is only one data entry for the armor
-        if( worn_item.find_armor_data()->sub_data.size() > 1 ) {
+        if( ccb::domains::items::find_armor_data( worn_item )->sub_data.size() > 1 ) {
             props.push_back( string_format( "<color_c_red>%s</color>",
                                             _( "Armor is nonuniform.  Specify a limb to get armor data" ) ) );
             return props;
         } else {
-            used_bp = *worn_item.get_covered_body_parts().begin();
+            used_bp = *ccb::domains::items::get_covered_body_parts( worn_item ).begin();
             props.reserve( 6 );
             props.push_back( string_format( "<color_c_blue>%s</color>",
                                             _( "Each limb is uniform" ) ) );
@@ -275,24 +279,24 @@ std::vector<std::string> clothing_properties(
 
     props.push_back( string_format( "<color_c_green>[%s]</color>", _( "Properties" ) ) );
 
-    int coverage = worn_item.get_coverage( used_bp );
+    int coverage = ccb::domains::items::get_coverage( worn_item,  used_bp );
     add_folded_name_and_value( props, _( "Coverage:" ), string_format( "%3d", coverage ),
                                width );
-    coverage = worn_item.get_coverage( used_bp, item::cover_type::COVER_MELEE );
+    coverage = ccb::domains::items::get_coverage( worn_item,  used_bp, item::cover_type::COVER_MELEE );
     add_folded_name_and_value( props, _( "Coverage (Melee):" ), string_format( "%3d",
             coverage ), width );
-    coverage = worn_item.get_coverage( used_bp, item::cover_type::COVER_RANGED );
+    coverage = ccb::domains::items::get_coverage( worn_item,  used_bp, item::cover_type::COVER_RANGED );
     add_folded_name_and_value( props, _( "Coverage (Ranged):" ), string_format( "%3d",
             coverage ), width );
-    coverage = worn_item.get_coverage( used_bp, item::cover_type::COVER_VITALS );
+    coverage = ccb::domains::items::get_coverage( worn_item,  used_bp, item::cover_type::COVER_VITALS );
     add_folded_name_and_value( props, _( "Coverage (Vitals):" ), string_format( "%3d",
             coverage ), width );
 
-    const int encumbrance = worn_item.get_encumber( c, used_bp );
+    const int encumbrance = ccb::domains::items::get_encumber( worn_item,  c, used_bp );
     add_folded_name_and_value( props, _( "Encumbrance:" ), string_format( "%3d", encumbrance ),
                                width );
     add_folded_name_and_value( props, _( "Warmth:" ), string_format( "%3d",
-            worn_item.get_warmth( used_bp ) ), width );
+            ccb::domains::items::get_warmth( worn_item,  used_bp ) ), width );
     return props;
 }
 
@@ -350,15 +354,15 @@ std::vector<std::string> clothing_protection( const item &worn_item, const int w
     std::vector<std::string> prot;
     bodypart_id used_bp = bp;
 
-    if( !worn_item.find_armor_data() ) {
+    if( !ccb::domains::items::find_armor_data( worn_item ) ) {
         return prot;
     }
 
     // if bp is null its gonna be impossible to really get good info
     if( bp == bodypart_str_id::NULL_ID() ) {
         // if we have exactly one entry for armor we can use that data
-        if( worn_item.find_armor_data()->sub_data.size() == 1 ) {
-            used_bp = *worn_item.get_covered_body_parts().begin();
+        if( ccb::domains::items::find_armor_data( worn_item )->sub_data.size() == 1 ) {
+            used_bp = *ccb::domains::items::get_covered_body_parts( worn_item ).begin();
         } else {
             return prot;
         }
@@ -373,7 +377,7 @@ std::vector<std::string> clothing_protection( const item &worn_item, const int w
 
     int percent_best = 100;
     int percent_worst = 0;
-    const armor_portion_data *portion = worn_item.portion_for_bodypart( used_bp );
+    const armor_portion_data *portion = ccb::domains::items::portion_for_bodypart( worn_item,  used_bp );
     // if there isn't a portion this is probably pet armor
     if( portion ) {
         percent_best = portion->best_protection_chance;
@@ -402,9 +406,9 @@ std::vector<std::string> clothing_protection( const item &worn_item, const int w
         }
     }
     add_folded_name_and_value( prot, _( "Environmental:" ),
-                               string_format( "%3d", worn_item.get_env_resist() ), width );
+                               string_format( "%3d", ccb::domains::items::get_env_resist( worn_item ) ), width );
     add_folded_name_and_value( prot, _( "Breathability:" ),
-                               string_format( "%3d", worn_item.breathability( used_bp ) ), width );
+                               string_format( "%3d", ccb::domains::items::breathability( worn_item,  used_bp ) ), width );
     return prot;
 }
 
@@ -454,7 +458,7 @@ std::vector<std::string> clothing_flags_description( const item &worn_item, cons
 item_penalties outfit::get_item_penalties( std::list<item>::const_iterator worn_item_it,
         const Character &c, const bodypart_id &_bp )
 {
-    std::vector<layer_level> layer = worn_item_it->get_layer();
+    std::vector<layer_level> layer = ccb::domains::items::get_layer( *(worn_item_it) );
 
     std::vector<bodypart_id> body_parts_with_stacking_penalty;
     std::vector<bodypart_id> body_parts_with_out_of_order_penalty;
@@ -464,7 +468,7 @@ item_penalties outfit::get_item_penalties( std::list<item>::const_iterator worn_
         if( bp != _bp && _bp != bodypart_str_id::NULL_ID() ) {
             continue;
         }
-        if( !worn_item_it->covers( bp ) ) {
+        if( !ccb::domains::items::covers( *(worn_item_it),  bp ) ) {
             continue;
         }
 
@@ -472,11 +476,11 @@ item_penalties outfit::get_item_penalties( std::list<item>::const_iterator worn_
 
         // if no subparts do the old way
         if( bp->sub_parts.empty() ) {
-            std::vector<layer_level> layer = worn_item_it->get_layer( bp );
+            std::vector<layer_level> layer = ccb::domains::items::get_layer( *(worn_item_it),  bp );
             bool first_integrated = true;
             const int num_items = std::count_if( worn.begin(), worn.end(),
             [layer, bp, &first_integrated]( const item & i ) {
-                if( i.has_layer( layer, bp ) && i.covers( bp ) && !i.has_flag( flag_SEMITANGIBLE ) ) {
+                if( ccb::domains::items::has_layer( i,  layer, bp ) && ccb::domains::items::covers( i,  bp ) && !i.has_flag( flag_SEMITANGIBLE ) ) {
                     if( i.has_flag( flag_INTEGRATED ) ) {
                         if( first_integrated ) {
                             first_integrated = false;
@@ -492,21 +496,21 @@ item_penalties outfit::get_item_penalties( std::list<item>::const_iterator worn_
                 body_parts_with_stacking_penalty.push_back( bp );
             }
             for( auto it = worn.begin(); it != worn_item_it; ++it ) {
-                if( it->get_layer( bp ) > layer && it->covers( bp ) ) {
+                if( ccb::domains::items::get_layer( *(it),  bp ) > layer && ccb::domains::items::covers( *(it),  bp ) ) {
                     bad_items_within.insert( it->type_name() );
                 }
             }
         } else {
             for( const sub_bodypart_str_id &sbp : bp->sub_parts ) {
-                if( !worn_item_it->covers( sbp ) ) {
+                if( !ccb::domains::items::covers( *(worn_item_it),  sbp ) ) {
                     continue;
                 }
-                std::vector<layer_level> layer = worn_item_it->get_layer( sbp );
+                std::vector<layer_level> layer = ccb::domains::items::get_layer( *(worn_item_it),  sbp );
                 bool first_integrated = true;
                 const int num_items = std::count_if( worn.begin(), worn.end(),
                 [layer, bp, sbp, &first_integrated]( const item & i ) {
-                    if( i.has_layer( layer, sbp ) && i.covers( bp ) && !i.has_flag( flag_SEMITANGIBLE ) &&
-                        i.covers( sbp ) ) {
+                    if( ccb::domains::items::has_layer( i,  layer, sbp ) && ccb::domains::items::covers( i,  bp ) && !i.has_flag( flag_SEMITANGIBLE ) &&
+                        ccb::domains::items::covers( i,  sbp ) ) {
                         if( i.has_flag( flag_INTEGRATED ) ) {
                             if( first_integrated ) {
                                 first_integrated = false;
@@ -522,8 +526,8 @@ item_penalties outfit::get_item_penalties( std::list<item>::const_iterator worn_
                     body_parts_with_stacking_penalty.push_back( bp );
                 }
                 for( auto it = worn.begin(); it != worn_item_it; ++it ) {
-                    if( it->covers( sbp ) ) {
-                        if( it->get_highest_layer( sbp ) > worn_item_it->get_highest_layer( sbp ) ) {
+                    if( ccb::domains::items::covers( *(it),  sbp ) ) {
+                        if( ccb::domains::items::get_highest_layer( *(it),  sbp ) > ccb::domains::items::get_highest_layer( *(worn_item_it),  sbp ) ) {
                             bad_items_within.insert( it->type_name() );
                         }
                     }
@@ -564,9 +568,9 @@ std::vector<layering_item_info> outfit::items_cover_bp( const Character &c, cons
 {
     std::vector<layering_item_info> s;
     for( auto elem_it = worn.begin(); elem_it != worn.end(); ++elem_it ) {
-        if( elem_it->covers( bp ) ) {
+        if( ccb::domains::items::covers( *(elem_it),  bp ) ) {
             s.push_back( { get_item_penalties( elem_it, c, bp ),
-                           elem_it->get_encumber( c, bp ),
+                           ccb::domains::items::get_encumber( *(elem_it),  c, bp ),
                            elem_it->tname()
                          } );
         }
@@ -719,7 +723,7 @@ void outfit::sort_armor( Character &guy )
         } else {
             // bp_*
             for( auto it = worn.begin(); it != worn.end(); ++it ) {
-                if( it->covers( bp ) ) {
+                if( ccb::domains::items::covers( *(it),  bp ) ) {
                     tmp_worn.push_back( it );
                 }
             }
@@ -784,7 +788,7 @@ void outfit::sort_armor( Character &guy )
 
             std::string worn_armor_name = tmp_worn[itemindex]->tname();
             // Get storage capacity in user's preferred units
-            units::volume worn_armor_capacity = tmp_worn[itemindex]->get_volume_capacity();
+            units::volume worn_armor_capacity = ccb::domains::items::get_volume_capacity( *(tmp_worn[itemindex]) );
             double worn_armor_storage = convert_volume( units::to_milliliter( worn_armor_capacity ) );
             std::string storage_string = string_format( "%.2f", worn_armor_storage );
             const int current_character_allowance = worn_armor_storage > 0 ? utf8_width( storage_string ) : 0;
@@ -1033,11 +1037,11 @@ void outfit::sort_armor( Character &guy )
             }
         } else if( action == "CHANGE_SIDE" ) {
             mid_pane.offset = 0;
-            if( leftListIndex < leftListSize && tmp_worn[leftListIndex]->is_sided() ) {
+            if( leftListIndex < leftListSize && ccb::domains::items::is_sided( *(tmp_worn[leftListIndex]) ) ) {
                 if( player_character.capabilities().requires_prompts &&
                     query_yn( _( "Swap side for %s?" ),
                               colorize( tmp_worn[leftListIndex]->tname(),
-                                        tmp_worn[leftListIndex]->color_in_inventory() ) ) ) {
+                                        ccb::domains::items::color_in_inventory( *(tmp_worn[leftListIndex]) ) ) ) ) {
                     ccb::domains::character::change_side( guy,  *tmp_worn[leftListIndex] );
                 }
             }
@@ -1054,7 +1058,7 @@ void outfit::sort_armor( Character &guy )
             worn.sort(
             []( const item & l, const item & r ) {
                 if( l.has_flag( flag_INTEGRATED ) == r.has_flag( flag_INTEGRATED ) ) {
-                    return l.get_layer() < r.get_layer();
+                    return ccb::domains::items::get_layer( l ) < ccb::domains::items::get_layer( r );
                 } else {
                     return l.has_flag( flag_INTEGRATED );
                 }
@@ -1076,7 +1080,7 @@ void outfit::sort_armor( Character &guy )
                         guy.wear( obtained );
                     if( new_equip_it ) {
                         const bodypart_id &bp = armor_cat[tabindex];
-                        if( tabindex == num_of_parts || ( **new_equip_it ).covers( bp ) ) {
+                        if( tabindex == num_of_parts || ccb::domains::items::covers( ( **new_equip_it ),  bp ) ) {
                             // Set ourselves up to be pointing at the new item
                             // TODO: This doesn't work yet because we don't save our
                             // state through other activities, but that's a thing
@@ -1084,7 +1088,7 @@ void outfit::sort_armor( Character &guy )
                             leftListIndex =
                                 std::count_if( worn.begin(), *new_equip_it,
                             [&]( const item & i ) {
-                                return tabindex == num_of_parts || i.covers( bp );
+                                return tabindex == num_of_parts || ccb::domains::items::covers( i,  bp );
                             } );
                         }
                     } else if( guy.is_npc() ) {
@@ -1146,7 +1150,7 @@ void outfit::sort_armor( Character &guy )
         } else if( action == "TOGGLE_FAVORITE" ) {
             if( leftListIndex < leftListSize ) {
                 item &item_to_toggle = *tmp_worn[leftListIndex];
-                item_to_toggle.set_favorite( !item_to_toggle.is_favorite );
+                ccb::domains::items::set_favorite( item_to_toggle,  !item_to_toggle.is_favorite );
             }
         } else if( action == "ASSIGN_INVLETS" ) {
             // prompt first before doing this (yes, yes, more popups...)

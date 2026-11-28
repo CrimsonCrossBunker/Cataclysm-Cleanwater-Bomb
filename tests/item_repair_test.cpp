@@ -36,6 +36,7 @@
 #include "type_id.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const activity_id ACT_MEND_ITEM( "ACT_MEND_ITEM" );
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
@@ -204,8 +205,8 @@ TEST_CASE( "item_repair_fault_mending_remains_available", "[item][repair][repair
     item_location target = damaged_spear( you );
     supply_repair_materials( you );
     you.i_add( welding_kit() );
-    target->set_fault( fault_spearhead_bent_socket, true, nullptr, true );
-    REQUIRE( target->has_fault( fault_spearhead_bent_socket ) );
+    ccb::domains::items::set_fault( *(target),  fault_spearhead_bent_socket, true, nullptr, true );
+    REQUIRE( ccb::domains::items::has_fault( *(target),  fault_spearhead_bent_socket ) );
     ccb::domains::character::mend_item( you,  item_location( target ), false );
     CHECK( you.mind().activity.id() == ACT_MEND_ITEM );
 }
@@ -290,7 +291,7 @@ TEST_CASE( "item_repair_restores_faultless_combat_wear_to_full", "[item][repair]
 static void finish_mending( Character &you, const item_location &target,
                             const fault_id &fault, const fault_fix_id &fix )
 {
-    REQUIRE( target->has_fault( fault ) );
+    REQUIRE( ccb::domains::items::has_fault( *(target),  fault ) );
     you.assign_activity( mend_item_activity_actor( fix->time, target, fault, fix ) );
     you.mind().activity.actor->finish( you.mind().activity, you );
     REQUIRE( you.mind().activity.is_null() );
@@ -311,8 +312,8 @@ TEST_CASE( "item_mending_restores_residual_wear_after_the_last_fault",
         CAPTURE( damage );
         // Reduced fault rates and blocked faults leave more wear than faults.
         // Reuse one weapon through repeated cycles, without a separate repair kit.
-        target->force_set_damage( damage );
-        REQUIRE( target->set_fault( fault_spearhead_bent_socket, false, nullptr, true ) );
+        ccb::domains::items::force_set_damage( *(target),  damage );
+        REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_bent_socket, false, nullptr, true ) );
         finish_mending( you, target, fault_spearhead_bent_socket,
                         fault_fix_mend_spearhead_straighten );
         CHECK( target->faults.empty() );
@@ -329,18 +330,18 @@ TEST_CASE( "item_mending_restores_residual_wear_only_after_all_mechanical_faults
     set_time_to_day();
     Character &you = get_player_character();
     item_location target = damaged_spear( you );
-    target->force_set_damage( 3250 );
-    REQUIRE( target->set_fault( fault_spearhead_bent_socket, false, nullptr, true ) );
-    REQUIRE( target->set_fault( fault_spearhead_chipping, false, nullptr, true ) );
-    REQUIRE( target->set_fault( fault_spearhead_warped, false, nullptr, true ) );
+    ccb::domains::items::force_set_damage( *(target),  3250 );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_bent_socket, false, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_chipping, false, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_warped, false, nullptr, true ) );
     get_map().add_item_or_charges( you.pos_bub(), item( itype_metal_honing_rod ) );
     you.invalidate_crafting_inventory();
 
     finish_mending( you, target, fault_spearhead_bent_socket,
                     fault_fix_mend_spearhead_straighten );
     CHECK( target->damage() == 2250 );
-    CHECK( target->has_fault( fault_spearhead_chipping ) );
-    CHECK( target->has_fault( fault_spearhead_warped ) );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault_spearhead_chipping ) );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault_spearhead_warped ) );
     finish_mending( you, target, fault_spearhead_chipping, fault_fix_mend_spearhead_grind );
     CHECK( target->faults.empty() );
     CHECK( target->damage() == 0 );
@@ -354,11 +355,11 @@ TEST_CASE( "item_mending_preserves_requirements_for_full_repair",
     set_time_to_day();
     Character &you = get_player_character();
     item_location target = damaged_spear( you );
-    REQUIRE( target->set_fault( fault_spearhead_chipping, false, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_spearhead_chipping, false, nullptr, true ) );
 
     finish_mending( you, target, fault_spearhead_chipping, fault_fix_mend_spearhead_grind );
     CHECK( target->damage() == 2000 );
-    CHECK( target->has_fault( fault_spearhead_chipping ) );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault_spearhead_chipping ) );
     get_map().add_item_or_charges( you.pos_bub(), item( itype_metal_honing_rod ) );
     you.invalidate_crafting_inventory();
     finish_mending( you, target, fault_spearhead_chipping, fault_fix_mend_spearhead_grind );
@@ -376,16 +377,16 @@ TEST_CASE( "item_mending_does_not_bypass_irreparable_faults",
     item knife( itype_knife_combat );
     REQUIRE( you.wield( knife ) );
     item_location target = you.get_wielded_item();
-    target->force_set_damage( 3250 );
-    REQUIRE( target->set_fault( fault_blade_cracked, false, nullptr, true ) );
+    ccb::domains::items::force_set_damage( *(target),  3250 );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_blade_cracked, false, nullptr, true ) );
     REQUIRE( fault_blade_cracked->get_fixes().empty() );
-    REQUIRE( target->set_fault( fault_blade_rolled_edge, false, nullptr, true ) );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_blade_rolled_edge, false, nullptr, true ) );
     get_map().add_item_or_charges( you.pos_bub(), item( itype_metal_honing_rod ) );
     you.invalidate_crafting_inventory();
 
     finish_mending( you, target, fault_blade_rolled_edge, fault_fix_mend_blade_grind );
-    CHECK_FALSE( target->has_fault( fault_blade_rolled_edge ) );
-    CHECK( target->has_fault( fault_blade_cracked ) );
+    CHECK_FALSE( ccb::domains::items::has_fault( *(target),  fault_blade_rolled_edge ) );
+    CHECK( ccb::domains::items::has_fault( *(target),  fault_blade_cracked ) );
     CHECK( target->degradation() == fault_blade_cracked->degradation_mod() );
     CHECK( target->damage() == 2250 );
 }
@@ -400,8 +401,8 @@ TEST_CASE( "item_mending_a_gun_malfunction_does_not_restore_durability",
     item gun( itype_glock_19 );
     REQUIRE( you.wield( gun ) );
     item_location target = you.get_wielded_item();
-    target->force_set_damage( 2000 );
-    REQUIRE( target->set_fault( fault_fail_to_feed, true, nullptr, true ) );
+    ccb::domains::items::force_set_damage( *(target),  2000 );
+    REQUIRE( ccb::domains::items::set_fault( *(target),  fault_fail_to_feed, true, nullptr, true ) );
 
     finish_mending( you, target, fault_fail_to_feed,
                     fault_fix_mend_fault_fail_to_feed_manual_feed );

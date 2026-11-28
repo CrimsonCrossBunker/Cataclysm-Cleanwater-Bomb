@@ -25,6 +25,8 @@
 #include "vehicle.h"
 #include "vertical_movement.h"
 #include "vpart_position.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -260,31 +262,31 @@ TEST_CASE( "vehicle_deck_cables_reconnect_and_disconnect_at_the_selected_port",
     here.add_vehicle_to_cache( &veh );
     item lower_cord( itype_id( "extension_cable" ) );
     item upper_cord( itype_id( "extension_cable" ) );
-    REQUIRE( lower_cord.link_to( here.veh_at( veh.bub_part_pos( here, lower ) ),
+    REQUIRE( ccb::domains::items::link_to( lower_cord,  here.veh_at( veh.bub_part_pos( here, lower ) ),
                                  link_state::vehicle_port ).success() );
-    REQUIRE( upper_cord.link_to( here.veh_at( veh.bub_part_pos( here, upper ) ),
+    REQUIRE( ccb::domains::items::link_to( upper_cord,  here.veh_at( veh.bub_part_pos( here, upper ) ),
                                  link_state::vehicle_port ).success() );
-    CHECK( upper_cord.link().t_mount == tripoint_rel_ms::above );
+    CHECK( ccb::domains::items::link( upper_cord ).t_mount == tripoint_rel_ms::above );
 
     std::ostringstream buffer;
     JsonOut out( buffer );
-    upper_cord.link().serialize( out );
+    ccb::domains::items::link( upper_cord ).serialize( out );
     item loaded_cord( itype_id( "extension_cable" ) );
-    loaded_cord.link().deserialize( json_loader::from_string( buffer.str() ).get_object() );
-    CHECK( loaded_cord.link().t_mount == tripoint_rel_ms::above );
-    CHECK_FALSE( loaded_cord.link().t_veh );
-    lower_cord.process( here, nullptr, veh.bub_part_pos( here, lower ) );
-    loaded_cord.process( here, nullptr, veh.bub_part_pos( here, upper ) );
-    CHECK( loaded_cord.link().t_veh.get() == &veh );
+    ccb::domains::items::link( loaded_cord ).deserialize( json_loader::from_string( buffer.str() ).get_object() );
+    CHECK( ccb::domains::items::link( loaded_cord ).t_mount == tripoint_rel_ms::above );
+    CHECK_FALSE( ccb::domains::items::link( loaded_cord ).t_veh );
+    ccb::domains::items::process( lower_cord,  here, nullptr, veh.bub_part_pos( here, lower ) );
+    ccb::domains::items::process( loaded_cord,  here, nullptr, veh.bub_part_pos( here, upper ) );
+    CHECK( ccb::domains::items::link( loaded_cord ).t_veh.get() == &veh );
     CHECK( veh.part( upper ).has_flag( vp_flag::linked_flag ) );
     CHECK( veh.part( lower ).has_flag( vp_flag::linked_flag ) );
 
     veh.unlink_cables( here, tripoint_rel_ms::above, get_avatar(), true, false, false );
     CHECK_FALSE( veh.part( upper ).has_flag( vp_flag::linked_flag ) );
     CHECK( veh.part( lower ).has_flag( vp_flag::linked_flag ) );
-    loaded_cord.process( here, nullptr, veh.bub_part_pos( here, upper ) );
-    CHECK( loaded_cord.has_no_links() );
-    CHECK_FALSE( lower_cord.has_no_links() );
+    ccb::domains::items::process( loaded_cord,  here, nullptr, veh.bub_part_pos( here, upper ) );
+    CHECK( ccb::domains::items::has_no_links( loaded_cord ) );
+    CHECK_FALSE( ccb::domains::items::has_no_links( lower_cord ) );
 }
 
 TEST_CASE( "vehicle_deck_power_connections_install_on_the_selected_deck",
@@ -304,7 +306,7 @@ TEST_CASE( "vehicle_deck_power_connections_install_on_the_selected_deck",
     here.add_vehicle_to_cache( &veh );
     here.add_vehicle_to_cache( other );
     item cord( itype_id( "test_power_cord" ) );
-    REQUIRE( cord.link_to( here.veh_at( veh.bub_part_pos( here, upper ) ),
+    REQUIRE( ccb::domains::items::link_to( cord,  here.veh_at( veh.bub_part_pos( here, upper ) ),
                            here.veh_at( other->bub_part_pos( here, port ) ),
                            link_state::vehicle_port ).success() );
     const int cable = veh.part_with_feature( tripoint_rel_ms::above, "POWER_TRANSFER", false );
@@ -315,8 +317,8 @@ TEST_CASE( "vehicle_deck_power_connections_install_on_the_selected_deck",
     CHECK( &remote->vehicle() == other );
     CHECK( remote->part().target.first == veh.abs_part_pos( upper ) );
     const item detached = other->part_to_item( here, remote->part() );
-    CHECK( detached.link().t_mount == tripoint_rel_ms::above );
-    CHECK( detached.link().t_veh.get() == &veh );
+    CHECK( ccb::domains::items::link( detached ).t_mount == tripoint_rel_ms::above );
+    CHECK( ccb::domains::items::link( detached ).t_veh.get() == &veh );
 }
 
 TEST_CASE( "vehicle_deck_cable_loads_legacy_mount_as_deck_zero", "[vehicle][decks][save]" )

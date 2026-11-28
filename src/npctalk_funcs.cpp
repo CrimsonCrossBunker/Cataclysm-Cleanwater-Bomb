@@ -8,6 +8,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const std::string vehicle_part_service_status = "vehicle_part_service_status";
 
@@ -420,7 +421,7 @@ static void bionic_remove_common( npc &p, Character &patient )
             bionic_types.push_back( bio_itype );
             if( item::type_is_defined( bio_itype ) ) {
                 item tmp = item( bio_itype, calendar::turn_zero );
-                bionic_names.push_back( tmp.tname() + " - " + format_money( 5000 + ( tmp.price( true ) / 4 ) ) );
+                bionic_names.push_back( tmp.tname() + " - " + format_money( 5000 + ( ccb::domains::items::price( tmp,  true ) / 4 ) ) );
             } else {
                 bionic_names.push_back( bio.id.str() + " - " + format_money( 5000 ) );
             }
@@ -446,7 +447,7 @@ static void bionic_remove_common( npc &p, Character &patient )
 
     signed int price;
     if( item::type_is_defined( bionic_types[bionic_index] ) ) {
-        price = 5000 + ( item( bionic_types[bionic_index], calendar::turn_zero ).price( true ) / 4 );
+        price = 5000 + ( ccb::domains::items::price( item( bionic_types[bionic_index], calendar::turn_zero ),  true ) / 4 );
     } else {
         price = 5000;
     }

@@ -110,6 +110,7 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
@@ -139,7 +140,7 @@ static bool env_qualities_satisfied_for_step( const recipe_step &step, const ite
     // A reserved provider is invisible to every inventory query including its owner's,
     // so bound groups are validated through their bindings instead.
     std::set < int > bound_groups;
-    for( const craft_reservation::binding &b : craft.get_reservations() ) {
+    for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         if( b.established() && b.req == craft_reservation::requirement_kind::quality ) {
             bound_groups.insert( b.group_index );
         }
@@ -179,10 +180,10 @@ void end_live_wait_for( const item_location &loc )
 void craft_actualize_fail( item &craft, time_point now,
                            const item_location &loc )
 {
-    if( craft.get_fail_at() == calendar::before_time_starts ) {
+    if( ccb::domains::items::get_fail_at( craft ) == calendar::before_time_starts ) {
         return;
     }
-    if( now < craft.get_fail_at() ) {
+    if( now < ccb::domains::items::get_fail_at( craft ) ) {
         return;
     }
     release_step_resources( craft );
@@ -194,12 +195,12 @@ void craft_actualize_fail( item &craft, time_point now,
 
 void finalize_passive_craft( item &craft, const item_location &loc )
 {
-    Character *crafter = resolve_crafter( craft.get_crafter_id() );
+    Character *crafter = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
     if( crafter == nullptr ) {
         debugmsg( "crafter %d gone before terminal unattended step finalized; "
                   "destroying craft for recipe %s",
-                  craft.get_crafter_id().get_value(),
-                  craft.get_making().ident().str() );
+                  ccb::domains::items::get_crafter_id( craft ).get_value(),
+                  ccb::domains::items::get_making( craft ).ident().str() );
         release_step_resources( craft );
         get_item_wakeups().cancel_all( craft.uid().get_value() );
         item_location mut_loc = loc;
@@ -220,16 +221,16 @@ void finalize_passive_craft( item &craft, const item_location &loc )
 // so a paused step keeps re-checking until its requirements return.
 void craft_enter_env_pause( item &craft, time_point now, const item_location &loc )
 {
-    if( craft.get_pause_started_at() == calendar::before_time_starts ) {
-        craft.set_pause_started_at( now );
-        craft.set_saved_ready_at( craft.get_ready_at() );
-        craft.set_saved_alarm_at( craft.get_alarm_at() );
-        craft.set_saved_fail_at( craft.get_fail_at() );
-        craft.set_alarm_at( calendar::before_time_starts );
-        craft.set_fail_at( calendar::before_time_starts );
+    if( ccb::domains::items::get_pause_started_at( craft ) == calendar::before_time_starts ) {
+        ccb::domains::items::set_pause_started_at( craft,  now );
+        ccb::domains::items::set_saved_ready_at( craft,  ccb::domains::items::get_ready_at( craft ) );
+        ccb::domains::items::set_saved_alarm_at( craft,  ccb::domains::items::get_alarm_at( craft ) );
+        ccb::domains::items::set_saved_fail_at( craft,  ccb::domains::items::get_fail_at( craft ) );
+        ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_fail_at( craft,  calendar::before_time_starts );
     }
-    craft.set_ready_at( now + 1_minutes );
-    craft.set_env_check_at( calendar::before_time_starts );
+    ccb::domains::items::set_ready_at( craft,  now + 1_minutes );
+    ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
     get_item_wakeups().rebuild_for_item( loc );
 }
 
@@ -238,8 +239,8 @@ void craft_enter_env_pause( item &craft, time_point now, const item_location &lo
 env_check_result craft_check_env_step( item &craft, time_point now,
                                        const item_location &loc )
 {
-    const recipe &rec = craft.get_making();
-    const int step_idx = craft.get_current_step();
+    const recipe &rec = ccb::domains::items::get_making( craft );
+    const int step_idx = ccb::domains::items::get_current_step( craft );
     if( step_idx < 0 || step_idx >= static_cast < int >( rec.steps().size() ) ) {
         return env_check_result::ok;
     }
@@ -250,39 +251,39 @@ env_check_result craft_check_env_step( item &craft, time_point now,
         return env_check_result::paused;
     }
 
-    if( craft.get_pause_started_at() != calendar::before_time_starts ) {
-        const time_duration paused_for = now - craft.get_pause_started_at();
+    if( ccb::domains::items::get_pause_started_at( craft ) != calendar::before_time_starts ) {
+        const time_duration paused_for = now - ccb::domains::items::get_pause_started_at( craft );
         // Restored fail_at is always in the future: pause entry is gated by
         // the top-of-handler fail guard, so saved_fail_at > pause_started_at.
-        craft.set_ready_at( craft.get_saved_ready_at() + paused_for );
-        if( craft.get_saved_alarm_at() != calendar::before_time_starts ) {
-            craft.set_alarm_at( craft.get_saved_alarm_at() + paused_for );
+        ccb::domains::items::set_ready_at( craft,  ccb::domains::items::get_saved_ready_at( craft ) + paused_for );
+        if( ccb::domains::items::get_saved_alarm_at( craft ) != calendar::before_time_starts ) {
+            ccb::domains::items::set_alarm_at( craft,  ccb::domains::items::get_saved_alarm_at( craft ) + paused_for );
         }
-        if( craft.get_saved_fail_at() != calendar::before_time_starts ) {
-            craft.set_fail_at( craft.get_saved_fail_at() + paused_for );
+        if( ccb::domains::items::get_saved_fail_at( craft ) != calendar::before_time_starts ) {
+            ccb::domains::items::set_fail_at( craft,  ccb::domains::items::get_saved_fail_at( craft ) + paused_for );
         }
         // Slide the step entry with the deadline so paused wall-clock is not
         // counted as progress when the passive debit derives its fraction from
         // now - passive_started_at over the (slid) step duration.
-        if( craft.get_passive_started_at() != calendar::before_time_starts ) {
-            craft.set_passive_started_at( craft.get_passive_started_at() + paused_for );
+        if( ccb::domains::items::get_passive_started_at( craft ) != calendar::before_time_starts ) {
+            ccb::domains::items::set_passive_started_at( craft,  ccb::domains::items::get_passive_started_at( craft ) + paused_for );
         }
-        craft.set_pause_started_at( calendar::before_time_starts );
-        craft.set_saved_ready_at( calendar::before_time_starts );
-        craft.set_saved_alarm_at( calendar::before_time_starts );
-        craft.set_saved_fail_at( calendar::before_time_starts );
+        ccb::domains::items::set_pause_started_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_saved_ready_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_saved_alarm_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_saved_fail_at( craft,  calendar::before_time_starts );
         // Already-due alarm fires inline, not one queue tick late.
-        if( craft.get_alarm_at() != calendar::before_time_starts &&
-            now >= craft.get_alarm_at() ) {
+        if( ccb::domains::items::get_alarm_at( craft ) != calendar::before_time_starts &&
+            now >= ccb::domains::items::get_alarm_at( craft ) ) {
             craft_actualize_alarm( craft, now, loc );
         }
         // Re-arm env_check cursor, clamped to ready_at so a near-end-of-step
         // restore does not arm a poll past completion.
         if( step_wants_env_poll( craft, step, step_idx ) ) {
             const time_point next = now + 1_minutes;
-            craft.set_env_check_at( std::min( next, craft.get_ready_at() ) );
+            ccb::domains::items::set_env_check_at( craft,  std::min( next, ccb::domains::items::get_ready_at( craft ) ) );
         } else {
-            craft.set_env_check_at( calendar::before_time_starts );
+            ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
         }
         get_item_wakeups().rebuild_for_item( loc );
         return env_check_result::restored;
@@ -293,9 +294,9 @@ env_check_result craft_check_env_step( item &craft, time_point now,
     // after step completion.
     if( step_wants_env_poll( craft, step, step_idx ) ) {
         const time_point next = now + 1_minutes;
-        craft.set_env_check_at( std::min( next, craft.get_ready_at() ) );
+        ccb::domains::items::set_env_check_at( craft,  std::min( next, ccb::domains::items::get_ready_at( craft ) ) );
     } else {
-        craft.set_env_check_at( calendar::before_time_starts );
+        ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
     }
     get_item_wakeups().rebuild_for_item( loc );
     return env_check_result::ok;
@@ -306,21 +307,21 @@ void craft_actualize_env( item &craft, time_point now, const item_location &loc 
     if( !craft.is_craft() ) {
         return;
     }
-    if( craft.get_passive_started_at() == calendar::before_time_starts ) {
+    if( ccb::domains::items::get_passive_started_at( craft ) == calendar::before_time_starts ) {
         // No unattended step in flight; clear the cursor and bail.
-        craft.set_env_check_at( calendar::before_time_starts );
+        ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
         get_item_wakeups().rebuild_for_item( loc );
         return;
     }
     // Overdue for failure: fail_check will handle it on its tick; do not
     // pause a craft that is past its grace period.
-    if( craft.get_fail_at() != calendar::before_time_starts &&
-        now >= craft.get_fail_at() ) {
+    if( ccb::domains::items::get_fail_at( craft ) != calendar::before_time_starts &&
+        now >= ccb::domains::items::get_fail_at( craft ) ) {
         return;
     }
     // The environment check can clear a tool pause before tools are rechecked.
     // Warn only when the shortage first pauses this craft.
-    const bool was_paused = craft.get_pause_started_at() != calendar::before_time_starts;
+    const bool was_paused = ccb::domains::items::get_pause_started_at( craft ) != calendar::before_time_starts;
     // Also on the restore branch, so a craft paused for a lost provider recovers itself.
     const acquire_outcome reservation_result = reserve_step_resources( craft, loc, now );
     if( reservation_result != acquire_outcome::ok ) {
@@ -339,7 +340,7 @@ void craft_actualize_env( item &craft, time_point now, const item_location &loc 
             return;
         }
     }
-    craft.set_reservation_pause_reason( 0 );
+    ccb::domains::items::set_reservation_pause_reason( craft,  0 );
     craft_refresh_reservation_lease( craft, now, loc );
 }
 
@@ -350,9 +351,9 @@ void fire_step_complete_distraction( const std::string &interrupt_msg,
                                      const item_location &loc )
 {
     avatar &u = get_avatar();
-    if( loc && loc->is_craft() && loc->get_craft_results().owner_selects_destination &&
-        loc->get_crafter_id() != u.getID() ) {
-        if( Character *owner = ccb::internal::crafting_split::resolve_crafter( loc->get_crafter_id() ) ) {
+    if( loc && loc->is_craft() && ccb::domains::items::get_craft_results( *(loc) ).owner_selects_destination &&
+        ccb::domains::items::get_crafter_id( *(loc) ) != u.getID() ) {
+        if( Character *owner = ccb::internal::crafting_split::resolve_crafter( ccb::domains::items::get_crafter_id( *(loc) ) ) ) {
             const bool already_working = !owner->mind().activity.targets.empty() &&
                                          owner->mind().activity.targets.back() == loc;
             if( !already_working ) {
@@ -390,10 +391,10 @@ std::vector<desired_wakeup> craft_enumerate_scheduled_wakeups(
     if( !craft.is_craft() ) {
         return result;
     }
-    const time_point ready_at = craft.get_ready_at();
-    const time_point alarm_at = craft.get_alarm_at();
-    const time_point fail_at = craft.get_fail_at();
-    const time_point env_check_at = craft.get_env_check_at();
+    const time_point ready_at = ccb::domains::items::get_ready_at( craft );
+    const time_point alarm_at = ccb::domains::items::get_alarm_at( craft );
+    const time_point fail_at = ccb::domains::items::get_fail_at( craft );
+    const time_point env_check_at = ccb::domains::items::get_env_check_at( craft );
     if( ready_at != calendar::before_time_starts ) {
         result.push_back( desired_wakeup{ item_wakeup_kind::ready_check, ready_at } );
     }

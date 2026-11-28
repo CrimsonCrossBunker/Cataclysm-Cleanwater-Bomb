@@ -25,6 +25,7 @@
 #include "point.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "domains/items/item_armor_ops.h"
 
 static const efftype_id effect_cold( "cold" );
 static const efftype_id effect_hot( "hot" );
@@ -695,7 +696,7 @@ void player_morale::on_worn_item_washed( const item &it )
         bp_data.filthy -= 1;
     };
 
-    const body_part_set covered( it.get_covered_body_parts() );
+    const body_part_set covered( ccb::domains::items::get_covered_body_parts( it ) );
 
     if( covered.any() ) {
         for( const bodypart_id &bp : get_player_character().get_all_body_parts() ) {
@@ -740,7 +741,7 @@ void player_morale::set_worn( const item &it, bool worn )
         }
     };
 
-    const body_part_set covered( it.get_covered_body_parts() );
+    const body_part_set covered( ccb::domains::items::get_covered_body_parts( it ) );
 
     if( covered.any() ) {
         for( const bodypart_id &bp : get_player_character().get_all_body_parts() ) {

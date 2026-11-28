@@ -37,6 +37,9 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "weather.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_almond_milk( "almond_milk" );
 static const itype_id itype_bag_plastic( "bag_plastic" );
@@ -286,13 +289,13 @@ TEST_CASE( "active_item_cache_does_not_duplicate_items_after_index_invalidation"
 {
     active_item_cache cache;
     item survivor( itype_disinfectant );
-    REQUIRE( survivor.needs_processing() );
+    REQUIRE( ccb::domains::items::needs_processing( survivor ) );
     REQUIRE( cache.add( survivor, point_rel_ms::zero ) );
 
     // Removing an expired item invalidates the lookup index.
     // The surviving item is still in the cache, so adding it again must rebuild the index instead of creating a duplicate.
     // Repeat for more than one processing interval so duplicates would also be visible in get_for_processing().
-    const int invalidations = survivor.processing_speed() + 1;
+    const int invalidations = ccb::domains::items::processing_speed( survivor ) + 1;
     for( int i = 0; i < invalidations; ++i ) {
         auto temporary = std::make_unique<item>( itype_disinfectant );
         cache.add( *temporary, point_rel_ms::zero );
@@ -319,9 +322,9 @@ TEST_CASE( "inactive_container_with_active_contents", "[active_item][map]" )
     tripoint_abs_sm const test_loc_sm = project_to<coords::sm>( here.get_abs( test_loc ) );
 
     item bottle_plastic( itype_bottle_plastic );
-    REQUIRE( !bottle_plastic.needs_processing() );
+    REQUIRE( !ccb::domains::items::needs_processing( bottle_plastic ) );
     item disinfectant( itype_disinfectant );
-    REQUIRE( disinfectant.needs_processing() );
+    REQUIRE( ccb::domains::items::needs_processing( disinfectant ) );
 
     ret_val<void> const ret =
         bottle_plastic.put_in( disinfectant, pocket_type::CONTAINER );
@@ -377,11 +380,11 @@ TEST_CASE( "milk_rotting", "[active_item][map]" )
         REQUIRE( ret.success() );
 
         bp = &here.add_item( test_loc, bottle_plastic );
-        REQUIRE( bp->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(bp) ) == 1 );
         if( sealed ) {
             bp->get_contents().seal_all_pockets();
         }
-        REQUIRE( bp->any_pockets_sealed() == sealed );
+        REQUIRE( ccb::domains::items::any_pockets_sealed( *(bp) ) == sealed );
     } else {
         here.add_item( test_loc, almond_milk );
     }
@@ -391,11 +394,11 @@ TEST_CASE( "milk_rotting", "[active_item][map]" )
 
     time_point const dest = calendar::turn + almond_milk.get_comestible()->spoils * 2;
     while( calendar::turn < dest ) {
-        calendar::turn += time_duration::from_seconds( almond_milk.processing_speed() ) + 1_seconds;
+        calendar::turn += time_duration::from_seconds( ccb::domains::items::processing_speed( almond_milk ) ) + 1_seconds;
         here.process_items();
     }
     if( in_container ) {
-        CHECK( bp->num_item_stacks() == static_cast<size_t>( sealed ) );
+        CHECK( ccb::domains::items::num_item_stacks( *(bp) ) == static_cast<size_t>( sealed ) );
     } else {
         CHECK( here.i_at( test_loc ).empty() == !sealed );
     }
@@ -418,26 +421,26 @@ TEST_CASE( "active_monster_drops", "[active_item][map]" )
 
     item bag_plastic( itype_bag_plastic );
     item cookie( itype_cookies );
-    REQUIRE( cookie.needs_processing() );
+    REQUIRE( ccb::domains::items::needs_processing( cookie ) );
     if( cookie_rotten_before_death ) {
-        cookie.set_relative_rot( 10 );
-        REQUIRE( cookie.has_rotten_away() );
+        ccb::domains::items::set_relative_rot( cookie,  10 );
+        REQUIRE( ccb::domains::items::has_rotten_away( cookie ) );
     }
     REQUIRE( bag_plastic.put_in( cookie, pocket_type::CONTAINER ).success() );
 
     monster &zombo = spawn_test_monster( "mon_zombie", start_loc, true );
     zombo.no_extra_death_drops = true;
     zombo.inv.emplace_back( bag_plastic );
-    calendar::turn += time_duration::from_seconds( cookie.processing_speed() + 1 );
+    calendar::turn += time_duration::from_seconds( ccb::domains::items::processing_speed( cookie ) + 1 );
     zombo.die( &here, nullptr );
     REQUIRE( here.i_at( start_loc ).size() == 1 );
     item &dropped_bag = here.i_at( start_loc ).begin()->only_item();
 
     if( !cookie_rotten_before_death ) {
         item &dropped_cookie = dropped_bag.only_item();
-        dropped_cookie.set_relative_rot( 10 );
-        REQUIRE( dropped_cookie.has_rotten_away() );
-        calendar::turn += time_duration::from_seconds( cookie.processing_speed() + 1 );
+        ccb::domains::items::set_relative_rot( dropped_cookie,  10 );
+        REQUIRE( ccb::domains::items::has_rotten_away( dropped_cookie ) );
+        calendar::turn += time_duration::from_seconds( ccb::domains::items::processing_speed( cookie ) + 1 );
         here.process_items(); // only corpse is scheduled here
         here.process_items(); // only cookie is scheduled here
     }

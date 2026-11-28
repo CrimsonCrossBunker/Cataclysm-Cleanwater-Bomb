@@ -136,6 +136,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_iso_material_disc_ammo( "iso_material_disc_ammo" );
 static const itype_id itype_iso_material_disc_basic( "iso_material_disc_basic" );
@@ -160,7 +161,7 @@ void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
 {
     // Select an item to which it is possible to apply a diamond coating
     item_location loc = g->inv_map_splice( []( const item & e ) {
-        return e.has_edged_damage() &&
+        return ccb::domains::items::has_edged_damage( e ) &&
                !e.has_flag( flag_DIAMOND ) && !e.has_flag( flag_NO_CVD ) &&
                ( e.made_of( material_steel ) || e.made_of( material_ch_steel ) ||
                  e.made_of( material_hc_steel ) || e.made_of( material_lc_steel ) ||
@@ -235,14 +236,14 @@ void iexamine::iso_recycler( Character &, const tripoint_bub_ms &examp )
     &cur ]( item * it, item * ) {
 
         if( it->is_ammo() ) {
-            const damage_instance &dam = it->ammo_data()->ammo->damage;
+            const damage_instance &dam = ccb::domains::items::ammo_data( *(it) )->ammo->damage;
             dam.total_damage() > 12 ? ammo_mass += it->weight() * 0.6 : ammo_mass += it->weight() * 0.05;
             recyclables.emplace_back( cur, it );
         } else if( it->is_gun() || it->is_magazine() ) {
             //Recycling contained ammo
-            if( it->has_ammo() ) {
-                const item &ammo = it->first_ammo();
-                const damage_instance &dam = ammo.ammo_data()->ammo->damage;
+            if( ccb::domains::items::has_ammo( *(it) ) ) {
+                const item &ammo = ccb::domains::items::first_ammo( *(it) );
+                const damage_instance &dam = ccb::domains::items::ammo_data( ammo )->ammo->damage;
                 dam.total_damage() > 12 ? ammo_mass += ammo.weight() * 0.6 : ammo_mass += ammo.weight() * 0.05;
 
             }

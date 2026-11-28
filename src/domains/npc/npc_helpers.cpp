@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const flag_id json_flag_MARLOSS( "MARLOSS" );
 static const trait_id trait_SAPROPHAGE( "SAPROPHAGE" );
@@ -183,7 +185,7 @@ float rate_food( const Character &who, const item &it, int want_nutr,
         return 0.0f;
     }
 
-    double relative_rot = it.get_relative_rot();
+    double relative_rot = ccb::domains::items::get_relative_rot( it );
     float weight = 0.0f;
 
     if( relative_rot >= 1.0f ) {
@@ -201,9 +203,9 @@ float rate_food( const Character &who, const item &it, int want_nutr,
     // TODO: I feel like we should exclude *really* un-fun foods (flour, hot sauce, etc)
     //       rather than discount them. Eating cooked liver is fine, eating raw flour... :/
     //       Likewise, *fun* foods should be boosted in attractiveness.
-    if( it.get_comestible_fun() < 0 ) {
+    if( ccb::domains::items::get_comestible_fun( it ) < 0 ) {
         // This helps to avoid eating stuff like flour
-        weight /= ( -it.get_comestible_fun() ) + 1;
+        weight /= ( -ccb::domains::items::get_comestible_fun( it ) ) + 1;
     }
 
     // NPCs will avoid unhealthy foods.

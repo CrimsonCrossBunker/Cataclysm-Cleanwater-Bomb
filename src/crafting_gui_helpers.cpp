@@ -44,6 +44,9 @@
 #include "uistate.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_display_ops.h"
 
 crafting_component_groups build_component_display( const recipe &rec, const Character &crafter,
         const temp_crafting_inventory &inv, int batch_size )
@@ -836,10 +839,10 @@ static void result_item_details( item &dummy_item, int quantity_per_batch,
     const iteminfo_query *q = query ? query : &iteminfo_query::all;
     if( uses_charges ) {
         dummy_item.charges *= total_quantity;
-        dummy_item.info( temp_info, q, 1 );
+        ccb::domains::items::info( dummy_item,  temp_info, q, 1 );
         dummy_item.charges /= total_quantity;
     } else {
-        dummy_item.info( temp_info, q, total_quantity );
+        ccb::domains::items::info( dummy_item,  temp_info, q, total_quantity );
     }
     details_info.insert( std::end( details_info ), std::begin( temp_info ), std::end( temp_info ) );
 }
@@ -865,10 +868,10 @@ item get_recipe_result_item( const recipe &rec, Character &crafter )
 {
     item dummy_result = item( rec.result(), calendar::turn, item::default_charges_tag{} );
     if( !rec.variant().empty() ) {
-        dummy_result.set_itype_variant( rec.variant() );
+        ccb::domains::items::set_itype_variant( dummy_result,  rec.variant() );
     }
     if( dummy_result.has_flag( flag_VARSIZE ) && !dummy_result.has_flag( flag_FIT ) ) {
-        item::sizing general_fit = dummy_result.get_sizing( crafter );
+        item::sizing general_fit = ccb::domains::items::get_sizing( dummy_result,  crafter );
         if( general_fit == item::sizing::small_sized_small_char ||
             general_fit == item::sizing::human_sized_human_char ||
             general_fit == item::sizing::big_sized_big_char ||

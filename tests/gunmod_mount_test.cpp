@@ -25,6 +25,8 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const item_group_id Item_spawn_data_m27iar( "m27iar" );
 
@@ -46,13 +48,13 @@ static const itype_id itype_wooden_grip( "wooden_grip" );
 static void remove_and_reinstall_gunmod( item_location gun, const itype_id &mod_type )
 {
     avatar &you = get_avatar();
-    item *installed = gun->gunmod_find( mod_type );
+    item *installed = ccb::domains::items::gunmod_find( *(gun),  mod_type );
     REQUIRE( installed );
-    REQUIRE_FALSE( installed->is_irremovable() );
+    REQUIRE_FALSE( ccb::domains::items::is_irremovable( *(installed) ) );
     const units::mass before_weight = gun->weight();
     REQUIRE( ccb::domains::character::gunmod_remove( you,  gun, *installed ) );
     process_activity( you, true );
-    REQUIRE_FALSE( gun->gunmod_find( mod_type ) );
+    REQUIRE_FALSE( ccb::domains::items::gunmod_find( *(gun),  mod_type ) );
 
     item_location detached;
     for( const item_location &loc : you.all_items_loc() ) {
@@ -62,7 +64,7 @@ static void remove_and_reinstall_gunmod( item_location gun, const itype_id &mod_
         }
     }
     REQUIRE( detached );
-    const ret_val<void> compatible = gun->is_gunmod_compatible( *detached );
+    const ret_val<void> compatible = ccb::domains::items::is_gunmod_compatible( *(gun),  *detached );
     INFO( compatible.str() );
     REQUIRE( compatible.success() );
     you.mind().activity = player_activity( gunmod_add_activity_actor( 100, "" ) );
@@ -70,12 +72,12 @@ static void remove_and_reinstall_gunmod( item_location gun, const itype_id &mod_
     you.mind().activity.values = { 0, 100, 0, 0 };
     you.mind().activity.start_or_resume( you, false );
     process_activity( you, true );
-    REQUIRE( gun->gunmod_find( mod_type ) );
+    REQUIRE( ccb::domains::items::gunmod_find( *(gun),  mod_type ) );
     CHECK( gun->weight() == before_weight );
 
     item loaded;
     deserialize_from_string( loaded, serialize( *gun ) );
-    CHECK( loaded.gunmod_find( mod_type ) );
+    CHECK( ccb::domains::items::gunmod_find( loaded,  mod_type ) );
     CHECK( loaded.weight() == before_weight );
 }
 
@@ -111,21 +113,21 @@ TEST_CASE( "spawned_m27_keeps_its_bipod_and_foregrip_after_reinstallation",
     prepare_gunmod_owner();
     item_location gun = get_avatar().i_add( item_group::item_from( Item_spawn_data_m27iar ) );
     REQUIRE( gun );
-    REQUIRE( gun->gunmod_find( itype_bipod ) );
-    REQUIRE( gun->gunmod_find( itype_grip ) );
+    REQUIRE( ccb::domains::items::gunmod_find( *(gun),  itype_bipod ) );
+    REQUIRE( ccb::domains::items::gunmod_find( *(gun),  itype_grip ) );
     remove_and_reinstall_gunmod( gun, removed );
-    CHECK( gun->gunmod_find( itype_bipod ) );
-    CHECK( gun->gunmod_find( itype_grip ) );
-    CHECK_FALSE( gun->is_gunmod_compatible( item( itype_wooden_grip ) ).success() );
-    CHECK_FALSE( gun->is_gunmod_compatible( item( itype_bipod ) ).success() );
+    CHECK( ccb::domains::items::gunmod_find( *(gun),  itype_bipod ) );
+    CHECK( ccb::domains::items::gunmod_find( *(gun),  itype_grip ) );
+    CHECK_FALSE( ccb::domains::items::is_gunmod_compatible( *(gun),  item( itype_wooden_grip ) ).success() );
+    CHECK_FALSE( ccb::domains::items::is_gunmod_compatible( *(gun),  item( itype_bipod ) ).success() );
 }
 
 TEST_CASE( "bipod_mount_preserves_pump_rail_clearance", "[item][gunmod][gunmod_mount]" )
 {
     item gun( itype_remington_870 );
-    REQUIRE( gun.get_free_mod_locations( gunmod_location( "bipod" ) ) == 1 );
+    REQUIRE( ccb::domains::items::get_free_mod_locations( gun,  gunmod_location( "bipod" ) ) == 1 );
     gun.set_flag( flag_PUMP_RAIL );
-    CHECK_FALSE( gun.is_gunmod_compatible( item( itype_bipod ) ).success() );
+    CHECK_FALSE( ccb::domains::items::is_gunmod_compatible( gun,  item( itype_bipod ) ).success() );
 }
 
 TEST_CASE( "detachable_default_gunmods_fit_their_mounts", "[item][gunmod][gunmod_mount]" )
@@ -135,13 +137,13 @@ TEST_CASE( "detachable_default_gunmods_fit_their_mounts", "[item][gunmod][gunmod
             continue;
         }
         item gun( type->get_id() );
-        for( const item *mod : gun.gunmods() ) {
-            if( mod->is_irremovable() ) {
+        for( const item *mod : ccb::domains::items::gunmods( gun ) ) {
+            if( ccb::domains::items::is_irremovable( *(mod) ) ) {
                 continue;
             }
             const gunmod_location &location = mod->type->gunmod->location;
             CAPTURE( type->get_id().str(), mod->typeId().str(), location.str() );
-            CHECK( gun.get_free_mod_locations( location ) >= 0 );
+            CHECK( ccb::domains::items::get_free_mod_locations( gun,  location ) >= 0 );
         }
     }
 }

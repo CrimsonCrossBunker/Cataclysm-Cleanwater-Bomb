@@ -1,4 +1,5 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -489,7 +490,7 @@ std::vector<const item *> item_contents::softwares() const
     for( const item_pocket &pocket : contents ) {
         if( pocket.is_type( pocket_type::E_FILE_STORAGE ) ) {
             for( const item *it : pocket.all_items_top() ) {
-                if( it->is_software() ) {
+                if( ccb::domains::items::is_software( *(it) ) ) {
                     softwares.insert( softwares.end(), it );
                 }
             }

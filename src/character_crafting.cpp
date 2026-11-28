@@ -23,6 +23,9 @@
 #include "visitable.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 bool Character::has_recipe( const recipe *r ) const
 {
@@ -132,7 +135,7 @@ recipe_subset ccb::domains::character::get_recipes_from_books( const Character &
     crafting_inv.visit_items(
     [&]( item * candidate, item * ) {
         for( std::pair<const recipe *, int> recipe_entry :
-             candidate->get_available_recipes( char_self ) ) {
+             ccb::domains::items::get_available_recipes( *(candidate),  char_self ) ) {
             res.include( recipe_entry.first, recipe_entry.second );
         }
         return VisitResponse::NEXT;
@@ -149,14 +152,14 @@ recipe_subset ccb::domains::character::get_recipes_from_ebooks( const Character 
 
     crafting_inv.visit_items(
     [&]( item * ereader, item * ) {
-        if( !ereader->is_estorage() || !ereader->ammo_sufficient( (&char_self) ) ||
-            ereader->is_broken_on_active() ) {
+        if( !ccb::domains::items::is_estorage( *(ereader) ) || !ccb::domains::items::ammo_sufficient( *(ereader),  (&char_self) ) ||
+            ccb::domains::items::is_broken_on_active( *(ereader) ) ) {
             return VisitResponse::NEXT;
         }
 
         for( const item *it : ereader->get_contents().ebooks() ) {
             for( std::pair<const recipe *, int> recipe_entry :
-                 it->get_available_recipes( char_self ) ) {
+                 ccb::domains::items::get_available_recipes( *(it),  char_self ) ) {
                 res.include( recipe_entry.first, recipe_entry.second );
             }
         }

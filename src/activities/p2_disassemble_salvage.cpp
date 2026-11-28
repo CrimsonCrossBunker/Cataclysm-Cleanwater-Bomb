@@ -31,6 +31,9 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const activity_id ACT_MEND_ITEM( "ACT_MEND_ITEM" );
 static const item_category_id item_category_veh_parts( "veh_parts" );
@@ -54,7 +57,7 @@ bool disassemble_activity_actor::owns_work( Character &who )
         if( target && pending.empty() ) {
             // Old saves kept later originals on player_activity, outside the actor.
             for( const item_location &location : who.mind().activity.targets ) {
-                if( accessible_disassembly( who, location ) && location->is_disassemblable() ) {
+                if( accessible_disassembly( who, location ) && ccb::domains::items::is_disassemblable( *(location) ) ) {
                     disassembly_selection selected = capture_disassembly( who, location,
                         who.mind().activity.get_value( 0 ) ? location->count() : 1 );
                     selected.allow_favorite = selected.allow_worn = selected.allow_theft = true;
@@ -88,7 +91,7 @@ void disassemble_activity_actor::queue_recursive( Character &who )
     // the initial consent to newly arrived favorite, worn or foreign-owned items.
     for( item &value : get_map().i_at( who.pos_bub() ) ) {
         item_location location( map_cursor( who.pos_abs() ), &value );
-        if( !value.is_disassemblable() || value.typeId() == itype_disassembly ||
+        if( !ccb::domains::items::is_disassemblable( value ) || value.typeId() == itype_disassembly ||
             !accessible_disassembly( who, location ) ||
             !ccb::domains::character::can_disassemble( who,  value, who.crafting_inventory() ).success() ) {
             continue;
@@ -113,7 +116,7 @@ void disassemble_activity_actor::start( player_activity &act, Character &who )
     // through player_activity. Bind them once to the same typed queue.
     if( pending.empty() && !target ) {
         for( const item_location &location : act.targets ) {
-            if( accessible_disassembly( who, location ) && location->is_disassemblable() ) {
+            if( accessible_disassembly( who, location ) && ccb::domains::items::is_disassemblable( *(location) ) ) {
                 disassembly_selection selected = capture_disassembly( who, location, std::max( 1, act.position ) );
                 selected.allow_favorite = selected.allow_worn = selected.allow_theft = true;
                 pending.push_back( std::move( selected ) );
@@ -138,7 +141,7 @@ std::optional<disassembly_selection> disassemble_activity_actor::pending_prepara
             return std::nullopt;
         }
         disassembly_selection selected = capture_disassembly( who, target,
-            target->get_making_batch_size() );
+            ccb::domains::items::get_making_batch_size( *(target) ) );
         selected.allow_favorite = selected.allow_worn = selected.allow_theft = true;
         return selected;
     }
@@ -176,7 +179,7 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
             return false;
         }
     }
-    const recipe &rec = original->typeId() == itype_disassembly ? original->get_making() :
+    const recipe &rec = original->typeId() == itype_disassembly ? ccb::domains::items::get_making( *(original) ) :
                         recipe_dictionary::get_uncraft( original->typeId() );
     const int64_t duration = rec.time_to_craft_moves( who, {}, recipe_time_flag::ignore_proficiencies );
     if( duration < 0 || ( duration > 0 && selected->quantity > INT_MAX / duration ) ) {
@@ -275,7 +278,7 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     if( !accessible_disassembly( who, target ) || target->typeId() != itype_disassembly ||
-        ( !expected_recipe.is_null() && target->get_making().ident() != expected_recipe ) ) {
+        ( !expected_recipe.is_null() && ccb::domains::items::get_making( *(target) ).ident() != expected_recipe ) ) {
         who.cancel_activity();
         return;
     }
@@ -307,7 +310,7 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
         const std::uint64_t generation = act.identity_generation();
         const auto tools = preparation ? preparation->tools : std::vector<comp_selection<tool_comp>>();
         item_location completed = target;
-        const recipe &rec = craft.get_making();
+        const recipe &rec = ccb::domains::items::get_making( craft );
         // Native completion is independent of the queue and successor activity.
         auto liquids = ccb::domains::character::complete_disassemble( who,  completed, rec, &tools );
         if( !lifetime || !context || act.identity_generation() != generation || act.actor.get() != this ) {
@@ -430,7 +433,7 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
                    item_repair::resolve_target( who, get_map(), selected->target ) : item_location();
     }
     act.set_to_null();
-    if( selected && ( !location || !mended_fault.is_valid() || !location->has_fault( mended_fault ) ||
+    if( selected && ( !location || !mended_fault.is_valid() || !ccb::domains::items::has_fault( *(location),  mended_fault ) ||
                       !mending_method.is_valid() || !mended_fault->get_fixes().count( mending_method ) ) ) {
         who.add_msg_if_player( m_info, _( "The item or fault you were mending is no longer available." ) );
         return;
@@ -486,7 +489,7 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
     if( selected ) {
         location = item_repair::resolve_target( who, *context, selected->target );
         if( !location || location.get_item() != retained_target.get() ||
-            !location->has_fault( selected->fault ) ) {
+            !ccb::domains::items::has_fault( *(location),  selected->fault ) ) {
             return;
         }
     }
@@ -494,13 +497,13 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
     int num_faults_removed = 0;
     bool repaired_mechanical_damage = false;
     for( const ::fault_id &id : fix.faults_removed ) {
-        if( target.remove_fault( id ) ) {
+        if( ccb::domains::items::remove_fault( target,  id ) ) {
             num_faults_removed++;
             repaired_mechanical_damage |= id->type() == "mechanical_damage";
         }
     }
     for( const ::fault_id &id : fix.faults_added ) {
-        target.set_fault( id, true, nullptr, true );
+        ccb::domains::items::set_fault( target,  id, true, nullptr, true );
     }
     for( const auto& [var_name, var_value] : fix.set_variables ) {
         target.set_var( var_name, var_value );
@@ -511,10 +514,10 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
         target.set_var( var_name, std::round( var_oldvalue * var_value_multiplier ) );
     }
 
-    const std::string start_durability = target.durability_indicator( true );
+    const std::string start_durability = ccb::domains::items::durability_indicator( target,  true );
 
     if( fix.mod_damage ) {
-        target.mod_damage( fix.mod_damage * num_faults_removed );
+        ccb::domains::items::mod_damage( target,  fix.mod_damage * num_faults_removed );
     }
     if( fix.mod_degradation ) {
         target.set_degradation( target.degradation() + ( fix.mod_degradation * num_faults_removed ) );
@@ -525,11 +528,11 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
     // mechanical fault is repaired, do not leave that wear for a second repair
     // tool.  Vehicle parts retain their separate damage/degradation repairs.
     if( repaired_mechanical_damage && fix.mod_damage < 0 &&
-        target.get_category_shallow().get_id() != item_category_veh_parts &&
+        ccb::domains::items::get_category_shallow( target ).get_id() != item_category_veh_parts &&
     std::none_of( target.faults.begin(), target.faults.end(), []( const fault_id & id ) {
     return id->type() == "mechanical_damage";
     } ) ) {
-        target.mod_damage( -std::max( 0, target.damage() - target.degradation() ) );
+        ccb::domains::items::mod_damage( target,  -std::max( 0, target.damage() - target.degradation() ) );
     }
 
     if( selected ) {
@@ -550,7 +553,7 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
     }
 
     who.add_msg_if_player( m_good, fix.success_msg.translated(), target.tname( 1, false ),
-                           start_durability, target.durability_indicator( true ) );
+                           start_durability, ccb::domains::items::durability_indicator( target,  true ) );
 }
 
 void mend_item_activity_actor::serialize( JsonOut &jsout ) const
@@ -598,7 +601,7 @@ item_location longsalvage_activity_actor::resolve_tool( Character &who ) const
     }
     item_location source = resolve_item_source( who, get_map(), tool );
     if( !source || !source.held_by( who ) || source->typeId() != tool_type || source->is_broken() ||
-        !source->get_usable_item( "salvage" ) || !source->ammo_sufficient( &who, "salvage" ) ) {
+        !ccb::domains::items::get_usable_item( *(source),  "salvage" ) || !ccb::domains::items::ammo_sufficient( *(source),  &who, "salvage" ) ) {
         return {};
     }
     return source;

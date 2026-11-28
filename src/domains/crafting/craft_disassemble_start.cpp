@@ -112,6 +112,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 
@@ -124,7 +125,7 @@ using ccb::internal::crafting_split::strip_disassembly_contents;
 ret_val < void > ccb::domains::character::can_disassemble( const Character &char_self,  const item &obj,
         const temp_crafting_inventory &inv )
 {
-    if( !obj.is_disassemblable() ) {
+    if( !ccb::domains::items::is_disassemblable( obj ) ) {
         return ret_val < void >::make_failure( _( "You cannot disassemble this." ) );
     }
 
@@ -137,7 +138,7 @@ ret_val < void > ccb::domains::character::can_disassemble( const Character &char
     }
 
     // refuse to disassemble rotten items
-    if( obj.goes_bad() && obj.rotten() ) {
+    if( ccb::domains::items::goes_bad( obj ) && ccb::domains::items::rotten( obj ) ) {
         return ret_val < void >::make_failure( _( "It's too rotten to salvage anything." ) );
     }
 
@@ -203,7 +204,7 @@ ret_val < void > ccb::domains::character::can_disassemble( const Character &char
 item_location ccb::domains::character::create_in_progress_disassembly( Character &char_self,  item_location target,
         const disassembly_preparation *preparation, std::vector < item_location > *liquids )
 {
-    if( !accessible_disassembly( char_self, target ) || !target->is_disassemblable() ) {
+    if( !accessible_disassembly( char_self, target ) || !ccb::domains::items::is_disassemblable( *(target) ) ) {
         return {};
     }
     const character_action_guard lifetime( char_self );
@@ -215,7 +216,7 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
         return lifetime && context && char_self.mind().activity.identity_generation() == generation && char_self.pos_abs() == origin;
     };
     const bool resume = target->typeId() == itype_disassembly;
-    const int quantity = resume ? target->get_making_batch_size() : std::max( 1, char_self.mind().activity.position );
+    const int quantity = resume ? ccb::domains::items::get_making_batch_size( *(target) ) : std::max( 1, char_self.mind().activity.position );
     if( quantity <= 0 || ( !resume && quantity > target->count() ) ) {
         return {};
     }
@@ -344,7 +345,7 @@ void ccb::domains::character::disassemble_all( Character &char_self,  bool one_p
 {
     std::vector < item_location > originals;
     for( item &value : get_map().i_at( char_self.pos_bub() ) ) {
-        if( value.is_disassemblable() ) {
+        if( ccb::domains::items::is_disassemblable( value ) ) {
             originals.emplace_back( map_cursor( char_self.pos_abs() ), &value );
         }
     }

@@ -1,4 +1,9 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -7,8 +12,8 @@ static int charges_per_volume_recursive( const units::volume &max_item_volume,
 {
     int min_charges = item::INFINITE_CHARGES;
 
-    if( !it.is_soft() ) {
-        return it.charges_per_volume( max_item_volume );
+    if( !ccb::domains::items::is_soft( it ) ) {
+        return ccb::domains::items::charges_per_volume( it,  max_item_volume );
     }
 
     for( const item *content : it.all_items_top() ) {
@@ -29,7 +34,7 @@ ret_val<item_pocket::contain_code> item_pocket::is_compatible( const item &it ) 
     }
 
     if( data->type == pocket_type::MOD ) {
-        if( it.is_toolmod() || it.is_gunmod() ) {
+        if( ccb::domains::items::is_toolmod( it ) || it.is_gunmod() ) {
             return ret_val<item_pocket::contain_code>::make_success();
         } else {
             return ret_val<item_pocket::contain_code>::make_failure(
@@ -43,7 +48,7 @@ ret_val<item_pocket::contain_code> item_pocket::is_compatible( const item &it ) 
         return ret_val<item_pocket::contain_code>::make_success();
     }
     if( data->type == pocket_type::E_FILE_STORAGE ) {
-        if( it.is_estorable() ) {
+        if( ccb::domains::items::is_estorable( it ) ) {
             return ret_val<item_pocket::contain_code>::make_success();
         } else {
             return ret_val<item_pocket::contain_code>::make_failure(
@@ -69,7 +74,7 @@ ret_val<item_pocket::contain_code> item_pocket::is_compatible( const item &it ) 
         !data->material_restriction.empty() ) {
         if( data->item_id_restriction.count( it.typeId() ) == 0 &&
             !it.has_any_flag( data->get_flag_restrictions() ) &&
-            !data->material_restriction.count( it.get_base_material().id ) ) {
+            !data->material_restriction.count( ccb::domains::items::get_base_material( it ).id ) ) {
             return ret_val<item_pocket::contain_code>::make_failure( contain_code::ERR_FLAG,
                     _( "holster does not accept this item type or form factor" ) );
         }
@@ -109,7 +114,7 @@ ret_val<item_pocket::contain_code> item_pocket::is_compatible( const item &it ) 
     // soft items also avoid the size limit
     // count_by_charges items check volume of single charge
     if( !it.made_of( phase_id::LIQUID ) && !it.made_of( phase_id::GAS ) &&
-        !it.is_frozen_liquid() && data->max_item_volume &&
+        !ccb::domains::items::is_frozen_liquid( it ) && data->max_item_volume &&
         !charges_per_volume_recursive( *data->max_item_volume, it ) ) {
         return ret_val<item_pocket::contain_code>::make_failure(
                    contain_code::ERR_TOO_BIG, _( "item is too big" ) );
@@ -168,24 +173,24 @@ ret_val<item_pocket::contain_code> item_pocket::_can_contain( const item &it,
     }
 
     if( it.made_of( phase_id::LIQUID ) ) {
-        if( size() != 0 && !contents.front().can_combine( it ) && data->watertight ) {
+        if( size() != 0 && !ccb::domains::items::can_combine( contents.front(),  it ) && data->watertight ) {
             return ret_val<item_pocket::contain_code>::make_failure(
                        contain_code::ERR_LIQUID, _( "can't mix liquid with contained item" ) );
         }
-    } else if( size() == 1 && !it.is_frozen_liquid() &&
+    } else if( size() == 1 && !ccb::domains::items::is_frozen_liquid( it ) &&
                contents.front().made_of( phase_id::LIQUID ) && data->watertight ) {
         return ret_val<item_pocket::contain_code>::make_failure(
                    contain_code::ERR_LIQUID, _( "can't put non liquid into pocket with liquid" ) );
     }
 
-    if( it.is_frozen_liquid() ) {
-        if( size() != 0 && !contents.front().can_combine( it ) && data->watertight ) {
+    if( ccb::domains::items::is_frozen_liquid( it ) ) {
+        if( size() != 0 && !ccb::domains::items::can_combine( contents.front(),  it ) && data->watertight ) {
             return ret_val<item_pocket::contain_code>::make_failure(
                        contain_code::ERR_LIQUID,
                        _( "can't mix frozen liquid with contained item in the watertight container" ) );
         }
     } else if( data->watertight ) {
-        if( size() == 1 && contents.front().is_frozen_liquid() && !contents.front().can_combine( it ) ) {
+        if( size() == 1 && ccb::domains::items::is_frozen_liquid( contents.front() ) && !ccb::domains::items::can_combine( contents.front(),  it ) ) {
             return ret_val<item_pocket::contain_code>::make_failure(
                        contain_code::ERR_LIQUID,
                        _( "can't mix item with contained frozen liquid in the watertight container" ) );
@@ -193,7 +198,7 @@ ret_val<item_pocket::contain_code> item_pocket::_can_contain( const item &it,
     }
 
     if( it.made_of( phase_id::GAS ) ) {
-        if( size() != 0 && !contents.front().can_combine( it ) ) {
+        if( size() != 0 && !ccb::domains::items::can_combine( contents.front(),  it ) ) {
             return ret_val<item_pocket::contain_code>::make_failure(
                        contain_code::ERR_GAS, _( "can't mix gas with contained item" ) );
         }
@@ -228,7 +233,7 @@ ret_val<item_pocket::contain_code> item_pocket::_can_contain( const item &it,
 
     if( data->ablative ) {
         if( !contents.empty() ) {
-            if( contents.front().can_combine( it ) ) {
+            if( ccb::domains::items::can_combine( contents.front(),  it ) ) {
                 // Only items with charges can succeed here.
                 return ret_val<item_pocket::contain_code>::make_success();
             } else {
@@ -237,9 +242,9 @@ ret_val<item_pocket::contain_code> item_pocket::_can_contain( const item &it,
             }
         }
 
-        if( it.is_rigid() ) {
-            for( const sub_bodypart_id &sbp : it.get_covered_sub_body_parts() ) {
-                if( it.is_bp_rigid( sbp ) && std::count( no_rigid.begin(), no_rigid.end(), sbp ) != 0 ) {
+        if( ccb::domains::items::is_rigid( it ) ) {
+            for( const sub_bodypart_id &sbp : ccb::domains::items::get_covered_sub_body_parts( it ) ) {
+                if( ccb::domains::items::is_bp_rigid( it,  sbp ) && std::count( no_rigid.begin(), no_rigid.end(), sbp ) != 0 ) {
                     return ret_val<item_pocket::contain_code>::make_failure(
                                contain_code::ERR_NO_SPACE,
                                _( "ablative pocket is being worn with hard armor can't support hard plate" ) );
@@ -251,7 +256,7 @@ ret_val<item_pocket::contain_code> item_pocket::_can_contain( const item &it,
     }
 
     if( data->holster && !contents.empty() ) {
-        if( contents.front().can_combine( it ) ) {
+        if( ccb::domains::items::can_combine( contents.front(),  it ) ) {
             // Only items with charges can succeed here.
             return ret_val<item_pocket::contain_code>::make_success();
         } else {
@@ -343,8 +348,8 @@ bool item_pocket::can_reload_with( const item &ammo, const bool now ) const
         // The ammo in it needs to be compatible,
         // and the opcket needs to have enough space (except casings)
         return allows_speedloader( ammo.typeId() ) &&
-               is_compatible( ammo.loaded_ammo() ).success() &&
-               ( remaining_ammo_capacity( ammo.loaded_ammo().ammo_type() ) >= ammo.ammo_remaining( ) );
+               is_compatible( ccb::domains::items::loaded_ammo( ammo ) ).success() &&
+               ( remaining_ammo_capacity( ccb::domains::items::loaded_ammo( ammo ).ammo_type() ) >= ammo.ammo_remaining( ) );
     }
 
     if( ammo.has_flag( flag_SPEEDLOADER_CLIP ) ) {
@@ -352,9 +357,9 @@ bool item_pocket::can_reload_with( const item &ammo, const bool now ) const
         // The ammo in it needs to be compatible,
         // and the pocket don't needs have enough space (except casings(if any))
         return allows_speedloader( ammo.typeId() ) &&
-               is_compatible( ammo.loaded_ammo() ).success() &&
-               ( remaining_ammo_capacity( ammo.loaded_ammo().ammo_type() ) + ammo_capacity(
-                     ammo.loaded_ammo().ammo_type() ) > ammo_capacity( ammo.loaded_ammo().ammo_type() ) );
+               is_compatible( ccb::domains::items::loaded_ammo( ammo ) ).success() &&
+               ( remaining_ammo_capacity( ccb::domains::items::loaded_ammo( ammo ).ammo_type() ) + ammo_capacity(
+                     ccb::domains::items::loaded_ammo( ammo ).ammo_type() ) > ammo_capacity( ccb::domains::items::loaded_ammo( ammo ).ammo_type() ) );
     }
 
     if( !is_compatible( ammo ).success() ) {
@@ -404,12 +409,12 @@ bool item_pocket::can_reload_with( const item &ammo, const bool now ) const
             // Reloading with another identical mag with identical contents is also pointless so it is not allowed
             // Pocket can't know what ammo are compatible with the item so that is checked elsewhere
 
-            return !front().is_magazine_full() && !( front().typeId() == ammo.typeId() &&
-                    front().same_contents( ammo ) );
+            return !ccb::domains::items::is_magazine_full( front() ) && !( front().typeId() == ammo.typeId() &&
+                    ccb::domains::items::same_contents( front(),  ammo ) );
         } else if( is_type( pocket_type::CONTAINER ) ) {
             // Reloading is possible if liquid combines with old liquid
 
-            if( front().can_combine( ammo ) ) {
+            if( ccb::domains::items::can_combine( front(),  ammo ) ) {
                 return true;
             }
         }

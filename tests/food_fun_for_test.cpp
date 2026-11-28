@@ -16,6 +16,8 @@
 #include "value_ptr.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const bionic_id bio_taste_blocker( "bio_taste_blocker" );
 
@@ -64,7 +66,7 @@ TEST_CASE( "fun_for_food_eaten_while_sick", "[fun_for][food][sick]" )
     item toastem( itype_toastem );
     REQUIRE( toastem.is_comestible() );
     // Base fun value for toast-em
-    int toastem_fun = toastem.get_comestible_fun();
+    int toastem_fun = ccb::domains::items::get_comestible_fun( toastem );
 
     WHEN( "character has a cold" ) {
         dummy.add_effect( effect_common_cold, 1_days );
@@ -97,8 +99,8 @@ TEST_CASE( "fun_for_rotten_food", "[fun_for][food][rotten]" )
         item nuts( itype_pine_nuts );
         REQUIRE( nuts.is_comestible() );
         // food rot > 1.0 is rotten
-        nuts.set_relative_rot( 1.5 );
-        REQUIRE( nuts.rotten() );
+        ccb::domains::items::set_relative_rot( nuts,  1.5 );
+        REQUIRE( ccb::domains::items::rotten( nuts ) );
 
         WHEN( "character has normal tastes" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_SAPROPHAGE ) );
@@ -141,7 +143,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
         item cola( itype_cola );
         REQUIRE( cola.is_comestible() );
         REQUIRE( cola.has_flag( flag_EATEN_COLD ) );
-        int cola_fun = cola.get_comestible_fun();
+        int cola_fun = ccb::domains::items::get_comestible_fun( cola );
 
         WHEN( "it is cold" ) {
             cola.set_flag( flag_COLD );
@@ -165,7 +167,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
     GIVEN( "food that tastes bad, but better when cold" ) {
         item rehydration( itype_rehydration_drink );
         REQUIRE( rehydration.is_comestible() );
-        int rehydration_fun = rehydration.get_comestible_fun();
+        int rehydration_fun = ccb::domains::items::get_comestible_fun( rehydration );
 
         REQUIRE( rehydration_fun < 0 );
         REQUIRE( rehydration.has_flag( flag_EATEN_COLD ) );
@@ -193,7 +195,7 @@ TEST_CASE( "fun_for_cold_food", "[fun_for][food][cold]" )
     GIVEN( "food that tastes good, but no better when cold" ) {
         item coffee( itype_coffee );
         REQUIRE( coffee.is_comestible() );
-        int coffee_fun = coffee.get_comestible_fun();
+        int coffee_fun = ccb::domains::items::get_comestible_fun( coffee );
 
         REQUIRE( coffee_fun > 0 );
         REQUIRE_FALSE( coffee.has_flag( flag_EATEN_COLD ) );
@@ -232,7 +234,7 @@ TEST_CASE( "fun_for_melted_food", "[fun_for][food][melted]" )
         item icecream( itype_icecream );
         REQUIRE( icecream.is_comestible() );
         REQUIRE( icecream.has_flag( flag_MELTS ) );
-        int icecream_fun = icecream.get_comestible_fun();
+        int icecream_fun = ccb::domains::items::get_comestible_fun( icecream );
 
         WHEN( "it is not frozen" ) {
             REQUIRE_FALSE( icecream.has_flag( flag_FROZEN ) );
@@ -326,7 +328,7 @@ TEST_CASE( "fun_for_gourmand", "[fun_for][food][gourmand]" )
     GIVEN( "food that tastes good" ) {
         item toastem( itype_toastem );
         REQUIRE( toastem.is_comestible() );
-        int toastem_fun = toastem.get_comestible_fun();
+        int toastem_fun = ccb::domains::items::get_comestible_fun( toastem );
         REQUIRE( toastem_fun > 0 );
 
         WHEN( "character is not a gourmand" ) {
@@ -351,7 +353,7 @@ TEST_CASE( "fun_for_gourmand", "[fun_for][food][gourmand]" )
     GIVEN( "food that tastes bad" ) {
         item garlic( itype_garlic );
         REQUIRE( garlic.is_comestible() );
-        int garlic_fun = garlic.get_comestible_fun();
+        int garlic_fun = ccb::domains::items::get_comestible_fun( garlic );
         // At fun == -1, Gourmand trait has no effect
         REQUIRE( garlic_fun < -1 );
 
@@ -387,7 +389,7 @@ TEST_CASE( "fun_for_food_eaten_too_often", "[fun_for][food][monotony]" )
     REQUIRE( toastem.count() == 2 );
 
     // Base fun value and monotony penalty for toast-em
-    int toastem_fun = toastem.get_comestible_fun();
+    int toastem_fun = ccb::domains::items::get_comestible_fun( toastem );
     int toastem_penalty = toastem.get_comestible()->monotony_penalty;
 
     REQUIRE( toastem_fun > 0 );
@@ -434,7 +436,7 @@ TEST_CASE( "fun_for_bionic_bio_taste_blocker", "[fun_for][food][bionic]" )
     GIVEN( "food that tastes bad" ) {
         item garlic( itype_garlic );
         REQUIRE( garlic.is_comestible() );
-        int garlic_fun = garlic.get_comestible_fun();
+        int garlic_fun = ccb::domains::items::get_comestible_fun( garlic );
         REQUIRE( garlic_fun < 0 );
 
         AND_GIVEN( "character has a taste modifier CBM" ) {

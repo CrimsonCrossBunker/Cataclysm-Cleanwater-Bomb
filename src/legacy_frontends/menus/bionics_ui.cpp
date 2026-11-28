@@ -47,6 +47,7 @@
 #include "units.h"
 #include "vehicle.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_battery( "battery" );
 
@@ -228,7 +229,7 @@ static void draw_bionics_titlebar( const catacurses::window &window, Character *
         for( const item *fuel_source : ccb::domains::character::get_bionic_fuels( *(p),  bio.id ) ) {
             const item *fuel;
             if( fuel_source->ammo_remaining( ) ) {
-                fuel = &fuel_source->first_ammo();
+                fuel = &ccb::domains::items::first_ammo( *(fuel_source) );
             } else {
                 fuel = *fuel_source->all_items_top().begin();
             }
@@ -238,7 +239,7 @@ static void draw_bionics_titlebar( const catacurses::window &window, Character *
     }
     for( const item *ups : ccb::domains::character::get_cable_ups( *(p) ) ) {
         found_fuel = true;
-        const item *fuel = &ups->first_ammo();
+        const item *fuel = &ccb::domains::items::first_ammo( *(ups) );
         fuel_string += fuel->tname() + ": " + colorize( std::to_string( fuel->charges ), c_green ) + " ";
     }
     for( vehicle *veh : ccb::domains::character::get_cable_vehicle( *(p) ) ) {
@@ -321,9 +322,9 @@ static std::string build_bionic_poweronly_string( const bionic &bio, Character *
     const bionic_data &bio_data = bio.id.obj();
     std::vector<std::string> properties;
 
-    if( bio_data.has_flag( json_flag_BIONIC_GUN ) && bio.get_weapon().get_gun_bionic_drain() > 0_kJ ) {
+    if( bio_data.has_flag( json_flag_BIONIC_GUN ) && ccb::domains::items::get_gun_bionic_drain( bio.get_weapon() ) > 0_kJ ) {
         properties.push_back( string_format( _( "%s act" ),
-                                             units::display( bio.get_weapon().get_gun_bionic_drain() ) ) );
+                                             units::display( ccb::domains::items::get_gun_bionic_drain( bio.get_weapon() ) ) ) );
     } else if( bio_data.power_activate > 0_kJ ) {
         properties.push_back( string_format( _( "%s act" ),
                                              units::display( bio_data.power_activate ) ) );
@@ -1011,7 +1012,7 @@ static void show_bionics_menu( Character &actor )
                                 const auto current = actor.find_bionic_by_uid( uid );
                                 // Target selection and native hooks may invalidate tmp.
                                 if( close_ui && ( !current || !( *current )->has_weapon() ||
-                                                  ( *current )->get_weapon().shots_remaining( here, &actor ) > 0 ) ) {
+                                                  ccb::domains::items::shots_remaining( ( *current )->get_weapon(),  here, &actor ) > 0 ) ) {
                                     break;
                                 }
                             }

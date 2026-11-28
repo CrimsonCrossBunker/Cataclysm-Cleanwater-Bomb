@@ -26,6 +26,7 @@
 #include "type_id.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_cut( "cut" );
 
@@ -113,7 +114,7 @@ static double weapon_dps_trials( avatar &attacker, monster &defender, item &weap
 static void check_actual_dps( avatar &attacker, monster &defender, item &weapon )
 {
     clear_character( attacker );
-    double expect_dps = weapon.effective_dps( attacker, defender );
+    double expect_dps = ccb::domains::items::effective_dps( weapon,  attacker, defender );
     double actual_dps = weapon_dps_trials( attacker, defender, weapon );
     CHECK( actual_dps == Approx( expect_dps ).epsilon( 0.2f ) );
 }
@@ -157,23 +158,23 @@ TEST_CASE( "effective_damage_per_second", "[effective][dps]" )
     SECTION( "against a debug monster with no armor or dodge" ) {
         monster mummy( pseudo_debug_mon );
 
-        CHECK( clumsy_sword.effective_dps( dummy, mummy ) == Approx( 25.0f ).epsilon( 0.15f ) );
-        CHECK( good_sword.effective_dps( dummy, mummy ) == Approx( 38.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, mummy ) == Approx( 25.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, mummy ) == Approx( 38.0f ).epsilon( 0.15f ) );
     }
 
     SECTION( "against an agile target" ) {
         monster smoker( mon_zombie_smoker_no_weakpoints );
         REQUIRE( smoker.get_dodge() >= 4 );
 
-        CHECK( clumsy_sword.effective_dps( dummy, smoker ) == Approx( 11.0f ).epsilon( 0.15f ) );
-        CHECK( good_sword.effective_dps( dummy, smoker ) == Approx( 25.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, smoker ) == Approx( 11.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, smoker ) == Approx( 25.0f ).epsilon( 0.15f ) );
     }
 
     SECTION( "against an armored target" ) {
         monster soldier( mon_zombie_soldier_no_weakpoints );
 
-        CHECK( clumsy_sword.effective_dps( dummy, soldier ) == Approx( 8.0f ).epsilon( 0.15f ) );
-        CHECK( good_sword.effective_dps( dummy, soldier ) == Approx( 15.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, soldier ) == Approx( 8.0f ).epsilon( 0.15f ) );
+        CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, soldier ) == Approx( 15.0f ).epsilon( 0.15f ) );
     }
 
     SECTION( "effect of STR and DEX on damage per second" ) {
@@ -183,27 +184,27 @@ TEST_CASE( "effective_damage_per_second", "[effective][dps]" )
             dummy.set_str_base( 6 );
             dummy.set_dex_base( 6 );
 
-            CHECK( clumsy_sword.effective_dps( dummy, mummy ) == Approx( 20.0f ).epsilon( 0.15f ) );
-            CHECK( normal_sword.effective_dps( dummy, mummy ) == Approx( 26.0f ).epsilon( 0.15f ) );
-            CHECK( good_sword.effective_dps( dummy, mummy ) == Approx( 33.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, mummy ) == Approx( 20.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( normal_sword,  dummy, mummy ) == Approx( 26.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, mummy ) == Approx( 33.0f ).epsilon( 0.15f ) );
         }
 
         SECTION( "STR 8, DEX 10" ) {
             dummy.set_str_base( 8 );
             dummy.set_dex_base( 10 );
 
-            CHECK( clumsy_sword.effective_dps( dummy, mummy ) == Approx( 25.0f ).epsilon( 0.15f ) );
-            CHECK( normal_sword.effective_dps( dummy, mummy ) == Approx( 32.0f ).epsilon( 0.15f ) );
-            CHECK( good_sword.effective_dps( dummy, mummy ) == Approx( 38.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, mummy ) == Approx( 25.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( normal_sword,  dummy, mummy ) == Approx( 32.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, mummy ) == Approx( 38.0f ).epsilon( 0.15f ) );
         }
 
         SECTION( "STR 10, DEX 10" ) {
             dummy.set_str_base( 10 );
             dummy.set_dex_base( 10 );
 
-            CHECK( clumsy_sword.effective_dps( dummy, mummy ) == Approx( 27.0f ).epsilon( 0.15f ) );
-            CHECK( normal_sword.effective_dps( dummy, mummy ) == Approx( 34.0f ).epsilon( 0.15f ) );
-            CHECK( good_sword.effective_dps( dummy, mummy ) == Approx( 41.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( clumsy_sword,  dummy, mummy ) == Approx( 27.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( normal_sword,  dummy, mummy ) == Approx( 34.0f ).epsilon( 0.15f ) );
+            CHECK( ccb::domains::items::effective_dps( good_sword,  dummy, mummy ) == Approx( 41.0f ).epsilon( 0.15f ) );
         }
     }
 }
@@ -313,7 +314,7 @@ TEST_CASE( "cutting_critical_bonus_respects_armor_and_stat_boundaries", "[melee]
     avatar &attacker = get_avatar();
     make_experienced_tester( attacker );
     const item weapon( itype_katana );
-    const float raw_damage = weapon.damage_melee( damage_cut );
+    const float raw_damage = ccb::domains::items::damage_melee( weapon,  damage_cut );
     REQUIRE( raw_damage > 0 );
 
     for( const std::pair<int, int> &stats : std::vector<std::pair<int, int>> {

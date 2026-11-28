@@ -24,6 +24,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -110,7 +111,7 @@ bool can_light_fireplace_with_bionic( const Character &who )
 bool has_fireplace_quencher( Character &who, map &here, const tripoint_bub_ms &tile )
 {
     const auto can_bash = []( const item & it ) {
-        return !it.has_flag( flag_PSEUDO ) && it.damage_melee( damage_bash ) > 0;
+        return !it.has_flag( flag_PSEUDO ) && ccb::domains::items::damage_melee( it,  damage_bash ) > 0;
     };
     for( item *candidate : who.items_with( can_bash ) ) {
         const item_location tool = locate_item_with_parents( item_location( who, candidate ) );
@@ -230,7 +231,7 @@ bool execute_fireplace_selection( Character &who, map &here, const fireplace_sel
         return false;
     }
     if( lifetime && context && tool && *spent > 0 ) {
-        tool->activation_consume( *spent, tool.pos_bub( here ), &who );
+        ccb::domains::items::activation_consume( *(tool),  *spent, tool.pos_bub( here ), &who );
     }
     if( changed_tiles ) {
         for( const auto *supply : {

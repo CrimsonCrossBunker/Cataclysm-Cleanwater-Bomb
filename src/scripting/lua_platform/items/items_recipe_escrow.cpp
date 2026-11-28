@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -197,7 +198,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
             };
         }
         if( request.quantity < available && resolved.value->is_container() &&
-            !resolved.value->container_type_pockets_empty() ) {
+            !ccb::domains::items::container_type_pockets_empty( *(resolved.value) ) ) {
             return game_handle_error{
                 "unsupported_item",
                 "recipe_work cannot escrow a partial container stack with contents"

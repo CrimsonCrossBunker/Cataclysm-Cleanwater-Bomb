@@ -117,6 +117,10 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const skill_id skill_fabrication( "fabrication" );
 
@@ -347,11 +351,11 @@ int salvage_actor::time_to_cut_up( const item &it ) const
 bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) const
 {
     // There must be some historical significance to these items.
-    if( !it.is_salvageable() ) {
+    if( !ccb::domains::items::is_salvageable( it ) ) {
         if( p ) {
             add_msg( m_info, _( "Can't salvage anything from %s." ), it.tname() );
         }
-        if( it.is_disassemblable() ) {
+        if( ccb::domains::items::is_disassemblable( it ) ) {
             if( p ) {
                 add_msg( m_info, _( "Try disassembling the %s instead." ), it.tname() );
             }
@@ -450,7 +454,7 @@ for( const auto &type : x.made_of() )
 
         // Discard invalid component
         // Non-salvageable items are discarded even if made of appropriate material
-        if( !curr.made_of_any( mat_set ) || !curr.is_salvageable() )
+        if( !ccb::domains::items::made_of_any( curr,  mat_set ) || !ccb::domains::items::is_salvageable( curr ) )
     {
         return;
     }
@@ -536,7 +540,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
     item original( *cut );
     const auto unchanged = [&]() {
         return lifetime && context && tool && cutter.typeId() == cutter_type && !cutter.is_broken() &&
-               cutter.ammo_sufficient( &p, "salvage" ) && p.pos_abs() == origin &&
+               ccb::domains::items::ammo_sufficient( cutter,  &p, "salvage" ) && p.pos_abs() == origin &&
                p.mind().activity.identity_generation() == generation && cut &&
                resolve_item_source( p, here, source ) == cut && cut->count() == original.count() &&
                cut->stacks_with( original, true, false, false, 0, 999, true );
@@ -615,7 +619,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
         }
         if( cut_type == item_location::type::character &&
             !product->made_of( phase_id::LIQUID ) && ccb::domains::character::can_pickWeight( p,  *product, false ) &&
-            p.can_pickVolume( *product ) && ( product->is_gun() || !product->is_irremovable() ) ) {
+            p.can_pickVolume( *product ) && ( product->is_gun() || !ccb::domains::items::is_irremovable( *(product) ) ) ) {
             ccb::domains::character::transfer_item_to_inventory( p,  product, item( *product ) );
             if( !lifetime || !context || p.pos_abs() != origin ||
                 p.mind().activity.identity_generation() != generation ) {
@@ -626,7 +630,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
             }
         }
         if( cut_type != item_location::type::character ) {
-            if( const auto cargo = here.veh_at( position ).cargo(); cargo && !product->is_bucket_nonempty() ) {
+            if( const auto cargo = here.veh_at( position ).cargo(); cargo && !ccb::domains::items::is_bucket_nonempty( *(product) ) ) {
                 if( cargo->vehicle().add_item( here, cargo->part(), *product ) ) {
                     product.remove_item();
                     continue;

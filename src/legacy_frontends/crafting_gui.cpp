@@ -74,6 +74,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const json_character_flag json_flag_HYPEROPIC( "HYPEROPIC" );
@@ -1145,8 +1146,8 @@ void crafting_ui_impl::draw_recipe_info_panel()
                 } else if( recp.result() ) {
                     if( !recp.variant().empty() ) {
                         item temp_result( recp.result() );
-                        temp_result.set_itype_variant( recp.variant() );
-                        desc = temp_result.variant_description();
+                        ccb::domains::items::set_itype_variant( temp_result,  recp.variant() );
+                        desc = ccb::domains::items::variant_description( temp_result );
                     }
                     if( desc.empty() ) {
                         desc = item::find_type( recp.result() )->description.translated();

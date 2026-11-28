@@ -52,6 +52,11 @@
 #include "veh_utils.h"
 #include "character_id.h"
 #include "npc.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 class activity_actor;
 
@@ -541,7 +546,7 @@ static void check_folded_item_to_parts_damage_transfer( const folded_item_damage
     CHECK( player_folded_veh.get_var( "avg_part_damage", 0.0 ) == preset.item_damage_first_fold );
 
     // add some more damage to the item
-    player_folded_veh.mod_damage( 300 );
+    ccb::domains::items::mod_damage( player_folded_veh,  300 );
 
     // unfold and check extra damage gets distributed into vehicleparts
     complete_activity( u, vehicle_unfolding_activity_actor( player_folded_veh ) );
@@ -597,7 +602,7 @@ static void connect_power_line( const tripoint_bub_ms &src_pos, const tripoint_b
     }
 
     item cord( itm );
-    cord.link_to( target_vp, source_vp, link_state::vehicle_port );
+    ccb::domains::items::link_to( cord,  target_vp, source_vp, link_state::vehicle_port );
 }
 
 TEST_CASE( "power_cable_stretch_disconnect" )
@@ -631,7 +636,7 @@ TEST_CASE( "power_cable_stretch_disconnect" )
         REQUIRE( app2.part_count() == 2 );
 
         REQUIRE( app1.part( 1 ).get_base().type->maximum_charges() == 3 );
-        REQUIRE( app1.part( 1 ).get_base().max_link_length() == 3 );
+        REQUIRE( ccb::domains::items::max_link_length( app1.part( 1 ).get_base() ) == 3 );
 
         const int max_dist = app1.part( 1 ).get_base().type->maximum_charges();
 
@@ -674,7 +679,7 @@ TEST_CASE( "power_cable_stretch_disconnect" )
         REQUIRE( app2.part_count() == 2 );
 
         REQUIRE( app1.part( 1 ).get_base().type->maximum_charges() == 10 );
-        REQUIRE( app1.part( 1 ).get_base().max_link_length() == 10 );
+        REQUIRE( ccb::domains::items::max_link_length( app1.part( 1 ).get_base() ) == 10 );
 
         const int max_dist = app1.part( 1 ).get_base().type->maximum_charges();
 
@@ -1219,7 +1224,7 @@ TEST_CASE( "vehicle_wheels_gib_the_crushed_corpse", "[vehicle][map][smash_items]
     REQUIRE( veh != nullptr );
     vehicle_part *wheel = setup_squish_test_return_wheel( here, test_point, veh );
     const item corpse = item::make_corpse( mon_zombie, calendar::turn );
-    REQUIRE( corpse.can_revive() );
+    REQUIRE( ccb::domains::items::can_revive( corpse ) );
     REQUIRE( vehicle::hit_probability( corpse, wheel ) > 0.0 );
     here.add_item_or_charges( test_point, corpse );
 
@@ -1235,9 +1240,9 @@ TEST_CASE( "vehicle_wheels_gib_the_crushed_corpse", "[vehicle][map][smash_items]
     if( following_item ) {
         here.add_item_or_charges( test_point, *following_item );
     }
-    REQUIRE( here.i_at( test_point ).begin()->get_corpse_mon() == corpse.get_corpse_mon() );
+    REQUIRE( ccb::domains::items::get_corpse_mon( *(here.i_at( test_point ).begin()) ) == ccb::domains::items::get_corpse_mon( corpse ) );
 
-    const float material_factor = corpse.chip_resistance( true );
+    const float material_factor = ccb::domains::items::chip_resistance( corpse,  true );
     REQUIRE( material_factor > 0 );
     const int power = static_cast<int>( std::ceil( material_factor ) );
     here.smash_items( test_point, power, "test wheel", wheel, veh );
@@ -1245,12 +1250,12 @@ TEST_CASE( "vehicle_wheels_gib_the_crushed_corpse", "[vehicle][map][smash_items]
     int gibbed_corpses = 0;
     int following_items = 0;
     for( const item &ground_item : here.i_at( test_point ) ) {
-        if( ground_item.is_corpse() && ground_item.get_corpse_mon() == corpse.get_corpse_mon() ) {
+        if( ground_item.is_corpse() && ccb::domains::items::get_corpse_mon( ground_item ) == ccb::domains::items::get_corpse_mon( corpse ) ) {
             ++gibbed_corpses;
             CHECK( ground_item.has_flag( json_flag_GIBBED ) );
-            CHECK_FALSE( ground_item.can_revive() );
+            CHECK_FALSE( ccb::domains::items::can_revive( ground_item ) );
         } else if( following_item && ground_item.typeId() == following_item->typeId() &&
-                   ground_item.get_corpse_mon() == following_item->get_corpse_mon() ) {
+                   ccb::domains::items::get_corpse_mon( ground_item ) == ccb::domains::items::get_corpse_mon( *(following_item) ) ) {
             ++following_items;
             CHECK( ground_item.damage() == following_item->damage() );
         }
@@ -1519,17 +1524,17 @@ TEST_CASE( "vehicle_handle_repair_removes_damage_faults_once", "[vehicle][repair
         const fault_id damage_fault = GENERATE( fault_steel_pipe_bent, fault_steel_pipe_bent_heavy );
         item base = part.get_base();
         base.set_degradation( wear );
-        base.force_set_damage( 1000 );
-        REQUIRE( base.set_fault( damage_fault, true, nullptr, true ) );
+        ccb::domains::items::force_set_damage( base,  1000 );
+        REQUIRE( ccb::domains::items::set_fault( base,  damage_fault, true, nullptr, true ) );
         // A dedicated fault must survive a structural repair, even on an unusual part.
-        REQUIRE( base.set_fault( fault_engine_immobiliser, true, nullptr, true ) );
+        REQUIRE( ccb::domains::items::set_fault( base,  fault_engine_immobiliser, true, nullptr, true ) );
         part.set_base( std::move( base ) );
         REQUIRE( part.is_repairable() );
 
         REQUIRE( veh_utils::repair_part( here, *veh, part, you ) );
 
-        CHECK_FALSE( part.get_base().has_fault_of_type( "mechanical_damage" ) );
-        CHECK( part.get_base().has_fault( fault_engine_immobiliser ) );
+        CHECK_FALSE( ccb::domains::items::has_fault_of_type( part.get_base(),  "mechanical_damage" ) );
+        CHECK( ccb::domains::items::has_fault( part.get_base(),  fault_engine_immobiliser ) );
         CHECK( part.get_base().degradation() == wear );
         CHECK( part.get_base().damage() == wear );
         CHECK_FALSE( part.is_repairable() );

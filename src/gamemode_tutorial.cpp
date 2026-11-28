@@ -1,5 +1,6 @@
 #include "gamemode_tutorial.h" // IWYU pragma: associated
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -36,6 +37,8 @@
 #include "weather.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const furn_str_id furn_f_rack( "f_rack" );
 
@@ -330,14 +333,14 @@ void tutorial_game::post_action( action_id act )
 
         case ACTION_WEAR: {
             item it( player_character.inventory_state().last_item, calendar::turn_zero );
-            if( it.is_holster() ) {
+            if( ccb::domains::items::is_holster( it ) ) {
                 add_message( tut_lesson::LESSON_HOLSTERS_ACTIVATE );
-            } else if( it.has_pocket_type( pocket_type::CONTAINER ) ) {
+            } else if( ccb::domains::items::has_pocket_type( it,  pocket_type::CONTAINER ) ) {
                 add_message( tut_lesson::LESSON_WORE_STORAGE );
             } else if( it.is_armor() ) {
-                if( it.get_env_resist() >= 2 ) {
+                if( ccb::domains::items::get_env_resist( it ) >= 2 ) {
                     add_message( tut_lesson::LESSON_WORE_MASK );
-                } else if( it.get_avg_coverage() >= 2 || it.get_thickness() >= 2 ) {
+                } else if( ccb::domains::items::get_avg_coverage( it ) >= 2 || ccb::domains::items::get_thickness( it ) >= 2 ) {
                     add_message( tut_lesson::LESSON_WORE_ARMOR );
                 }
 
@@ -347,20 +350,24 @@ void tutorial_game::post_action( action_id act )
 
         case ACTION_PICKUP: {
             item it( player_character.inventory_state().last_item, calendar::turn_zero );
-            if( it.is_armor() ) {
-                add_message( tut_lesson::LESSON_GOT_ARMOR );
-            } else if( it.is_gun() ) {
-                add_message( tut_lesson::LESSON_GOT_GUN );
-            } else if( it.is_ammo() ) {
-                add_message( tut_lesson::LESSON_GOT_AMMO );
-            } else if( it.is_tool() ) {
-                add_message( tut_lesson::LESSON_GOT_TOOL );
-            } else if( it.is_food() ) {
-                add_message( tut_lesson::LESSON_GOT_FOOD );
-            } else if( it.is_melee() ) {
-                add_message( tut_lesson::LESSON_GOT_WEAPON );
+            struct tutorial_item_rule {
+                bool ( *matches )( const item & );
+                tut_lesson lesson;
+            };
+            static constexpr std::array<tutorial_item_rule, 6> pickup_lessons = { {
+                { []( const item & cand ) { return cand.is_armor(); }, tut_lesson::LESSON_GOT_ARMOR },
+                { []( const item & cand ) { return cand.is_gun(); }, tut_lesson::LESSON_GOT_GUN },
+                { []( const item & cand ) { return cand.is_ammo(); }, tut_lesson::LESSON_GOT_AMMO },
+                { []( const item & cand ) { return cand.is_tool(); }, tut_lesson::LESSON_GOT_TOOL },
+                { []( const item & cand ) { return cand.is_food(); }, tut_lesson::LESSON_GOT_FOOD },
+                { []( const item & cand ) { return cand.is_melee(); }, tut_lesson::LESSON_GOT_WEAPON },
+            } };
+            for( const tutorial_item_rule &rule : pickup_lessons ) {
+                if( rule.matches( it ) ) {
+                    add_message( rule.lesson );
+                    break;
+                }
             }
-
         }
         break;
 

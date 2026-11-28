@@ -10,6 +10,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_combat_ops.h"
 
 int vehicle_part_base_price( const vehicle &veh, const bool post_cataclysm )
 {
@@ -17,7 +18,7 @@ int vehicle_part_base_price( const vehicle &veh, const bool post_cataclysm )
     for( const vpart_reference &reference : veh.get_all_parts() ) {
         const vehicle_part &part = reference.part();
         if( !part.removed ) {
-            result += part.get_base().price_no_contents( post_cataclysm );
+            result += ccb::domains::items::price_no_contents( part.get_base(),  post_cataclysm );
         }
     }
     return result;
@@ -62,8 +63,8 @@ int vehicle_tank_fuel_price_postapoc( const vehicle &veh )
         if( engine_fuels.count( fuel_id ) == 0 ) {
             continue;
         }
-        result += item( fuel_id, calendar::turn_zero,
-                        part.ammo_remaining() ).price_no_contents( true );
+        result += ccb::domains::items::price_no_contents( item( fuel_id, calendar::turn_zero,
+                        part.ammo_remaining() ),  true );
     }
     return result;
 }

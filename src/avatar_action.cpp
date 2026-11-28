@@ -102,6 +102,10 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_amigara( "amigara" );
 static const efftype_id effect_berserk( "berserk" );
@@ -436,7 +440,7 @@ void avatar_action::autoattack( avatar &you, map &m )
         return;
     }
     const item_location weapon = you.get_wielded_item();
-    int reach = weapon ? weapon->reach_range( you ).first : std::max( 1,
+    int reach = weapon ? ccb::domains::items::reach_range( *(weapon),  you ).first : std::max( 1,
         static_cast<int>( you.calculate_by_enchantment( 1, enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
     std::vector<Creature *> critters = ccb::domains::character::get_targetable_creatures( you,  reach, true );
     critters.erase( std::remove_if( critters.begin(), critters.end(), [&you,
@@ -628,7 +632,7 @@ void avatar_action::active_technique( avatar &you, map &m )
 bool avatar_action::mounted_charge_available( const avatar &you )
 {
     const item_location weapon = you.get_wielded_item();
-    if( !weapon || !weapon->has_technique( tec_mounted_charge ) ||
+    if( !weapon || !ccb::domains::items::has_technique( *(weapon),  tec_mounted_charge ) ||
         !weapon->type->mounted_charge || !weapon->type->mounted_charge->valid() ||
         !you.body_state().mounted_creature ||
         !you.active_technique_availability( tec_mounted_charge ).success() ) {
@@ -678,12 +682,12 @@ bool avatar_action::can_fire_weapon( avatar &you, const map &m, const item &weap
     std::vector<std::string> messages;
     bool selected_mode_is_empty = false;
 
-    for( const std::pair<const gun_mode_id, gun_mode> &mode_map : weapon.gun_all_modes() ) {
+    for( const std::pair<const gun_mode_id, gun_mode> &mode_map : ccb::domains::items::gun_all_modes( weapon ) ) {
         bool check_common = gunmode_checks_common( you, m, messages, mode_map.second );
         bool check_weapon = gunmode_checks_weapon( you, m, messages, mode_map.second );
-        if( mode_map.first == weapon.gun_get_mode_id() ) {
+        if( mode_map.first == ccb::domains::items::gun_get_mode_id( weapon ) ) {
             selected_mode_is_empty = check_common &&
-                                     !mode_map.second->ammo_sufficient( &you ) &&
+                                     !ccb::domains::items::ammo_sufficient( *(mode_map.second),  &you ) &&
                                      !mode_map.second->has_flag( flag_RELOAD_AND_SHOOT ) &&
                                      !mode_map.second->ammo_remaining();
         }
@@ -722,8 +726,8 @@ void avatar_action::fire_wielded_weapon( avatar &you, bool sweeping )
         return;
     } else if( !weapon->is_gun() ) {
         return;
-    } else if( !weapon->uses_firing_requirements() && weapon->has_ammo_data() &&
-               !weapon->ammo_types().count( weapon->loaded_ammo().ammo_type() ) ) {
+    } else if( !ccb::domains::items::uses_firing_requirements( *(weapon) ) && ccb::domains::items::has_ammo_data( *(weapon) ) &&
+               !weapon->ammo_types().count( ccb::domains::items::loaded_ammo( *(weapon) ).ammo_type() ) ) {
         // Multimag guns enforce per-pocket ammo at load time; this gate is for
         // single-mag guns whose accepted ammo can shift via gunmod conversion.
         add_msg( m_info, _( "The %s can't be fired while loaded with incompatible ammunition %s" ),
@@ -798,7 +802,7 @@ void avatar_action::eat( avatar &you, item_location &loc )
 
 void avatar_action::eat_or_use( avatar &you, item_location loc )
 {
-    if( loc && loc->is_medical_tool() ) {
+    if( loc && ccb::domains::items::is_medical_tool( *(loc) ) ) {
         avatar_action::use_item( you, loc, "heal" );
     } else {
         avatar_action::eat( you, loc );
@@ -975,13 +979,13 @@ void avatar_action::plthrow( avatar &you, item_location loc,
         // confirmed so that previewing/canceling the target UI doesn't consume moves.
         you.mod_moves( -loc.obtain_cost( you ) );
         if( orig->count_by_charges() && orig->charges > 1 ) {
-            orig->mod_charges( -1 );
+            ccb::domains::items::mod_charges( *(orig),  -1 );
             thrown.charges = 1;
         } else {
             loc.remove_item();
         }
     } else if( weapon->count_by_charges() && weapon->charges > 1 ) {
-        weapon->mod_charges( -1 );
+        ccb::domains::items::mod_charges( *(weapon),  -1 );
         thrown.charges = 1;
     } else {
         if( in_mech ) {
@@ -1045,7 +1049,7 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
 
     if( loc->is_gun() && !loc->is_gunmod() && method.empty() ) {
         bool manage = true;
-        if( loc->type->has_use() || loc->has_relic_activation() ) {
+        if( loc->type->has_use() || ccb::domains::items::has_relic_activation( *(loc) ) ) {
             const std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options = {
                 { 0, "manage", _( "Manage gun modifications" ), true, 'm' },
                 { 1, "activate", _( "Activate item" ), true, 'a' }
@@ -1099,10 +1103,10 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
                 "avatar_action::use_item_wet",
                 _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) ) {
             loc->deactivate();
-            loc.get_item()->set_random_fault_of_type( "wet", true );
+            ccb::domains::items::set_random_fault_of_type( *(loc.get_item()),  "wet", true );
             // An electronic item in water is also shorted.
             if( loc->has_flag( flag_ELECTRONIC ) ) {
-                loc.get_item()->set_random_fault_of_type( "shorted", true );
+                ccb::domains::items::set_random_fault_of_type( *(loc.get_item()),  "shorted", true );
             }
         } else {
             return;
@@ -1115,7 +1119,7 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     if( loc->has_flag( flag_ALLOWS_REMOTE_USE ) || you.is_worn( *loc ) ) {
         use_in_place = true;
         // Activate holster on map only if hands are free.
-    } else if( you.can_wield( *loc ).success() && loc->is_holster() && !loc.held_by( you ) ) {
+    } else if( you.can_wield( *loc ).success() && ccb::domains::items::is_holster( *(loc) ) && !loc.held_by( you ) ) {
         use_in_place = true;
         // Adjustment because in player::wield_contents this amount is refunded.
         you.mod_moves( -loc.obtain_cost( you ) );

@@ -25,6 +25,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
@@ -47,7 +48,7 @@ static int transfer_sorted_item( Character &who, item_location source,
                                  const tripoint_bub_ms &destination, bool vehicle_only,
                                  bool *drop_callback = nullptr )
 {
-    if( !source || source->count() <= 0 || source->is_bucket_nonempty() ) {
+    if( !source || source->count() <= 0 || ccb::domains::items::is_bucket_nonempty( *(source) ) ) {
         return 0;
     }
     map &here = get_map();

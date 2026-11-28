@@ -119,6 +119,9 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_fire( "fire" );
 
@@ -141,7 +144,7 @@ static ret_val<void> transform_fits_parent_pocket( const Character &p, const ite
     units::mass it_weight = it.weight();
     units::volume it_volume = it.volume();
     units::length it_length = it.length();
-    const std::vector<const item_pocket *> innermost = loc->get_item()->get_standard_pockets();
+    const std::vector<const item_pocket *> innermost = ccb::domains::items::get_standard_pockets( *(loc->get_item()) );
     const item_pocket *current_pocket = innermost.empty() ? nullptr : innermost.front();
     const pocket_data *current_pocket_data = current_pocket ? current_pocket->get_pocket_data()
         : nullptr;
@@ -309,7 +312,7 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *,
         }
     }
 
-    if( !it.activation_success() ) {
+    if( !ccb::domains::items::activation_success( it ) ) {
         p->add_msg_if_player( m_bad,
                               damage_failure_msg, it.tname() );
         return std::nullopt;
@@ -493,10 +496,10 @@ void iuse_transform::info( const item &it, std::vector<iteminfo> &dump ) const
     }
     int amount = std::max( transform.ammo_qty, 1 );
     item dummy( transform.target, calendar::turn, transform.target->count_by_charges() ? amount : 1 );
-    dummy.set_itype_variant( transform.variant_type );
+    ccb::domains::items::set_itype_variant( dummy,  transform.variant_type );
     // If the variant is to be randomized, use default no-variant name
     if( transform.variant_type == "<any>" ) {
-        dummy.clear_itype_variant();
+        ccb::domains::items::clear_itype_variant( dummy );
     }
     if( it.has_flag( flag_FIT ) ) {
         dummy.set_flag( flag_FIT );
@@ -578,7 +581,7 @@ void delayed_transform_iuse::load( const JsonObject &obj, const std::string &src
 int delayed_transform_iuse::time_to_do( const item &it ) const
 {
     // TODO: change return type to time_duration
-    return transform_age - to_turns<int>( it.age() );
+    return transform_age - to_turns<int>( ccb::domains::items::age( it ) );
 }
 
 std::optional<int> delayed_transform_iuse::use( Character *p, item &it,

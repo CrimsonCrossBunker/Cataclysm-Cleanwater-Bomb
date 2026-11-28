@@ -132,6 +132,8 @@
 #include "weather_type.h"
 
 #include "domains/iexamine/iexamine_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
@@ -243,7 +245,7 @@ void iexamine::set_plant_effective_growth_time( item &seed, time_duration effect
     effective = std::max( 0_seconds, effective );
     set_plant_effective_growth_turns( seed, to_turns<int>( effective ) );
     if( growth_multiplier > 0.0f && crop_growth_speed > 0.0f ) {
-        seed.set_birthday( calendar::turn - effective / ( growth_multiplier * crop_growth_speed ) );
+        ccb::domains::items::set_birthday( seed,  calendar::turn - effective / ( growth_multiplier * crop_growth_speed ) );
     }
 }
 
@@ -272,7 +274,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
     const int current_water = get_plant_water( *seed );
     if( current_water >= max_water ) {
         you.add_msg_if_player( m_info, _( "The %s is already fully watered." ),
-                               seed->get_plant_name() );
+                               ccb::domains::items::get_plant_name( *(seed) ) );
         return;
     }
     const itype_id water_type = you.has_charges( itype_water_clean, 1,
@@ -300,7 +302,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
         here.get_bub( plot.position ) );
     const std::string stage = stage_idx >= 0 ?
                               seed_type->seed->get_growth_stages()[stage_idx].first.str() : "";
-    you.add_msg_if_player( m_good, _( "You pour some water on the %s." ), watered->get_plant_name() );
+    you.add_msg_if_player( m_good, _( "You pour some water on the %s." ), ccb::domains::items::get_plant_name( *(watered) ) );
     get_event_bus().send<event_type::character_waters_plant>(
         you.getID(), plot.position.raw(), seed_type, plot.furniture, irrigation::WATER_PER_POUR );
     if( !lifetime || !context || !plot.matches( here ) ) {
@@ -443,7 +445,7 @@ time_duration iexamine::get_plant_effective_growth_time( const item &seed, float
     if( seed.has_var( "seed_effective_growth_turns" ) ) {
         return time_duration::from_turns( get_plant_effective_growth_turns( seed ) );
     }
-    return seed.age() * growth_multiplier;
+    return ccb::domains::items::age( seed ) * growth_multiplier;
 }
 
 std::string iexamine::plant_age_description( const item &seed, float growth_multiplier )
@@ -457,7 +459,7 @@ std::string iexamine::plant_age_description( const item &seed, float growth_mult
                         growth_multiplier;
     } else {
         // Old saves: show real age as a fallback.
-        effective_age = seed.age();
+        effective_age = ccb::domains::items::age( seed );
     }
     return string_format( _( "Effective age: <color_cyan>%s</color>" ),
                           to_string( effective_age ) );

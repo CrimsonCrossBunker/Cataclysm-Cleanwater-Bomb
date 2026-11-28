@@ -111,6 +111,11 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -233,7 +238,7 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
         item *item_ptr = istack.stacks_with( itm );
         if( item_ptr ) {
             invalidate_mass();
-            if( !item_ptr->merge_charges( itm ) ) {
+            if( !ccb::domains::items::merge_charges( *(item_ptr),  itm ) ) {
                 return std::nullopt;
             } else {
                 if( itm.is_emissive() ) {
@@ -246,13 +251,13 @@ std::optional < vehicle_stack::iterator > vehicle::add_item( map &here, vehicle_
 
     item itm_copy = itm;
 
-    if( itm_copy.is_bucket_nonempty() ) {
+    if( ccb::domains::items::is_bucket_nonempty( itm_copy ) ) {
         // this is a vehicle, so there is only one pocket.
         // so if it will spill, spill all of it
-        itm_copy.spill_contents( &here, bub_part_pos( here, vp ) );
+        ccb::domains::items::spill_contents( itm_copy,  &here, bub_part_pos( here, vp ) );
     }
 
-    itm_copy.preserve_location( pos_abs() );
+    ccb::domains::items::preserve_location( itm_copy,  pos_abs() );
 
     const vehicle_stack::iterator new_pos = vp.items.insert( itm_copy );
     active_items.add( *new_pos, vp.mount_pos3() );
@@ -273,7 +278,7 @@ void vehicle::restore_cargo( map &here, vehicle_part &part, std::vector<item> co
     part.items.clear();
     for( item &it : contents ) {
         light_changed = light_changed || it.is_emissive();
-        it.preserve_location( pos_abs() );
+        ccb::domains::items::preserve_location( it,  pos_abs() );
         const auto restored = part.items.insert( std::move( it ) );
         active_items.add( *restored, part.mount );
     }
@@ -388,9 +393,9 @@ void vehicle::place_spawn_items( map &here )
                     if( rng_float( 0, 1 ) < spawn_rate ) {
                         item spawn( e.first );
                         if( !e.second.empty() ) {
-                            spawn.set_itype_variant( e.second );
+                            ccb::domains::items::set_itype_variant( spawn,  e.second );
                         }
-                        item added = spawn.in_its_container();
+                        item added = ccb::domains::items::in_its_container( spawn );
                         created.push_back( added );
                     }
                 }
@@ -404,24 +409,24 @@ void vehicle::place_spawn_items( map &here )
                 if( e.is_null() ) {
                     continue;
                 }
-                if( broken && e.mod_damage( rng( 1, e.max_damage() ) ) ) {
+                if( broken && ccb::domains::items::mod_damage( e,  rng( 1, e.max_damage() ) ) ) {
                     continue; // we destroyed the item
                 }
                 if( e.is_tool() || e.is_gun() || e.is_magazine() ) {
-                    const std::vector < itype_id > well_defaults = e.magazines_default();
+                    const std::vector < itype_id > well_defaults = ccb::domains::items::magazines_default( e );
                     const bool is_multi_well = well_defaults.size() > 1;
                     bool spawn_ammo = rng( 0, 99 ) < spawn.with_ammo;
-                    bool spawn_mag  = rng( 0, 99 ) < spawn.with_magazine && !e.magazine_integral();
+                    bool spawn_mag  = rng( 0, 99 ) < spawn.with_magazine && !ccb::domains::items::magazine_integral( e );
                     if( !is_multi_well ) {
                         spawn_ammo = spawn_ammo && e.ammo_remaining( ) == 0;
-                        spawn_mag = spawn_mag && !e.magazine_current();
+                        spawn_mag = spawn_mag && !ccb::domains::items::magazine_current( e );
                     }
 
                     if( is_multi_well ) {
                         // TODO(multimag): per-well chance keys for vehicle gun-mount initial load.
-                        e.dress_magazine_wells( spawn_mag, spawn_ammo );
+                        ccb::domains::items::dress_magazine_wells( e,  spawn_mag, spawn_ammo );
                     } else if( spawn_mag ) {
-                        item mag( e.magazine_default(), e.birthday() );
+                        item mag( ccb::domains::items::magazine_default( e ), ccb::domains::items::birthday( e ) );
                         if( spawn_ammo ) {
                             mag.ammo_set( mag.ammo_default() );
                         }
@@ -468,7 +473,7 @@ std::list < item * > vehicle::fuel_items_left()
 {
     std::list < item * > result;
     for( vehicle_part &p : parts ) {
-        if( p.is_fuel_store() && !p.ammo_current().is_null() && !p.base.is_container_empty() &&
+        if( p.is_fuel_store() && !p.ammo_current().is_null() && !ccb::domains::items::is_container_empty( p.base ) &&
             !p.has_flag( vp_flag::carried_flag ) ) {
             result.push_back( &p.base.only_item() );
         }

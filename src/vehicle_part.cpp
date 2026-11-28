@@ -37,6 +37,11 @@
 #include "vehicle_electronics.h"
 #include "vpart_range.h"
 #include "weather.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const ammotype ammo_plutonium( "plutonium" );
@@ -93,7 +98,7 @@ std::vector<item> vehicle_part::get_salvageable() const
         item newit( comp.type, calendar::turn );
         if( base.typeId() != comp.type && !newit.has_flag( flag_UNRECOVERABLE ) ) {
             int compcount = comp.count;
-            newit.compress_charges_or_liquid( compcount );
+            ccb::domains::items::compress_charges_or_liquid( newit,  compcount );
             for( ; compcount > 0; compcount-- ) {
                 tmp.push_back( newit );
             }
@@ -161,8 +166,8 @@ void vehicle_part::set_color( const RGBColor &bg, const RGBColor &fg )
         base.set_var( TINT_COLOR_BG_VAR_NAME, bg.to_hex() );
         base.set_var( TINT_COLOR_FG_VAR_NAME, fg.to_hex() );
     } else {
-        base.remove_var( TINT_COLOR_BG_VAR_NAME );
-        base.remove_var( TINT_COLOR_FG_VAR_NAME );
+        ccb::domains::items::remove_var( base,  TINT_COLOR_BG_VAR_NAME );
+        ccb::domains::items::remove_var( base,  TINT_COLOR_FG_VAR_NAME );
     }
 }
 
@@ -173,12 +178,12 @@ std::string vehicle_part::name( bool with_prefix ) const
         res += string_format( "(dam %d,deg %d)", base.damage_level( true ), base.degradation() );
     }
     if( with_prefix ) {
-        res += base.damage_indicator() + base.degradation_symbol() + " ";
+        res += ccb::domains::items::damage_indicator( base ) + ccb::domains::items::degradation_symbol( base ) + " ";
         if( !base.type->degrade_increments() ) {
             res += " "; // aligns names when printing degrading and non-degrading parts with prefixes
         }
     }
-    if( base.is_wheel() ) {
+    if( ccb::domains::items::is_wheel( base ) ) {
         res += string_format( _( "%d\" " ), base.type->wheel->diameter );
     }
     res += info().name();
@@ -254,7 +259,7 @@ int vehicle_part::damage_level() const
 
 bool vehicle_part::is_repairable() const
 {
-    return !is_broken() && base.repairable_levels() > 0 && info().is_repairable();
+    return !is_broken() && ccb::domains::items::repairable_levels( base ) > 0 && info().is_repairable();
 }
 
 double vehicle_part::health_percent() const
@@ -327,7 +332,7 @@ itype_id vehicle_part::ammo_current() const
     }
 
     if( is_tank() && !base.empty() ) {
-        return base.legacy_front().typeId();
+        return ccb::domains::items::legacy_front( base ).typeId();
     }
 
     if( is_fuel_store( false ) || is_turret() ) {
@@ -340,8 +345,8 @@ itype_id vehicle_part::ammo_current() const
 int vehicle_part::ammo_capacity( const ammotype &ammo ) const
 {
     if( is_tank() ) {
-        if( !base.empty() && base.legacy_front().ammo_type() == ammo ) {
-            return item_capacity( base.legacy_front().typeId() );
+        if( !base.empty() && ccb::domains::items::legacy_front( base ).ammo_type() == ammo ) {
+            return item_capacity( ccb::domains::items::legacy_front( base ).typeId() );
         }
         if( ammo.is_null() || !ammo.is_valid() ) {
             return 0;
@@ -352,7 +357,7 @@ int vehicle_part::ammo_capacity( const ammotype &ammo ) const
     }
 
     if( is_fuel_store( false ) || is_turret() ) {
-        return base.ammo_capacity( ammo );
+        return ccb::domains::items::ammo_capacity( base,  ammo );
     }
 
     return 0;
@@ -367,12 +372,12 @@ int vehicle_part::item_capacity( const itype_id &stuffing_id ) const
 
     int max_amount_volume = 0;
     int max_amount_weight = stuffing->weight == 0_gram ? INT_MAX :
-                            static_cast<int>( base.get_total_weight_capacity() / stuffing->weight );
+                            static_cast<int>( ccb::domains::items::get_total_weight_capacity( base ) / stuffing->weight );
 
     if( stuffing->count_by_charges() ) {
-        max_amount_volume = stuffing->charges_per_volume( base.get_volume_capacity() );
+        max_amount_volume = stuffing->charges_per_volume( ccb::domains::items::get_volume_capacity( base ) );
     } else {
-        max_amount_volume = base.get_volume_capacity() / stuffing->volume;
+        max_amount_volume = ccb::domains::items::get_volume_capacity( base ) / stuffing->volume;
     }
 
     return std::min( max_amount_volume, max_amount_weight );
@@ -381,7 +386,7 @@ int vehicle_part::item_capacity( const itype_id &stuffing_id ) const
 int vehicle_part::ammo_remaining( ) const
 {
     if( is_tank() ) {
-        return base.empty() ? 0 : base.legacy_front().charges;
+        return base.empty() ? 0 : ccb::domains::items::legacy_front( base ).charges;
     }
     if( is_fuel_store( false ) || is_turret() ) {
         return base.ammo_remaining( );
@@ -392,7 +397,7 @@ int vehicle_part::ammo_remaining( ) const
 
 int vehicle_part::remaining_ammo_capacity() const
 {
-    return base.remaining_ammo_capacity();
+    return ccb::domains::items::remaining_ammo_capacity( base );
 }
 
 int vehicle_part::ammo_set( const itype_id &ammo, int qty )
@@ -401,7 +406,7 @@ int vehicle_part::ammo_set( const itype_id &ammo, int qty )
     if( is_tank() && qty != 0 ) {
         const itype *ammo_itype = item::find_type( ammo );
         if( ammo_itype && ammo_itype->phase >= phase_id::LIQUID ) {
-            base.clear_items();
+            ccb::domains::items::clear_items( base );
             const int limit = item_capacity( ammo );
             // assuming "ammo" isn't really going into a magazine as this is a vehicle part
             const int amount = qty > 0 ? std::min( qty, limit ) : limit;
@@ -414,7 +419,7 @@ int vehicle_part::ammo_set( const itype_id &ammo, int qty )
         if( base.is_magazine() ) {
             return base.ammo_set( ammo, qty ).ammo_remaining( );
         }
-        itype_id mag_type = base.magazine_default();
+        itype_id mag_type = ccb::domains::items::magazine_default( base );
         if( mag_type ) {
             item mag( mag_type );
             mag.ammo_set( ammo, qty );
@@ -430,7 +435,7 @@ int vehicle_part::ammo_set( const itype_id &ammo, int qty )
             if( ammo_itype->ammo->type == ammo_plutonium ) {
                 for( item *fuel : base.all_items_top() ) {
                     if( fuel->ammo_type() == ammo_plutonium ) {
-                        fuel->mark_internal_plutonium_fuel();
+                        ccb::domains::items::mark_internal_plutonium_fuel( *(fuel) );
                     }
                 }
             }
@@ -444,9 +449,9 @@ int vehicle_part::ammo_set( const itype_id &ammo, int qty )
 void vehicle_part::ammo_unset()
 {
     if( is_tank() ) {
-        base.clear_items();
+        ccb::domains::items::clear_items( base );
     } else if( is_fuel_store() ) {
-        base.ammo_unset();
+        ccb::domains::items::ammo_unset( base );
     }
 }
 
@@ -454,14 +459,14 @@ int vehicle_part::ammo_consume( int qty, map *here, const tripoint_bub_ms &pos )
 {
     if( is_tank() && !base.empty() ) {
         const int res = std::min( ammo_remaining( ), qty );
-        item &liquid = base.legacy_front();
+        item &liquid = ccb::domains::items::legacy_front( base );
         liquid.charges -= res;
         if( liquid.charges == 0 ) {
-            base.clear_items();
+            ccb::domains::items::clear_items( base );
         }
         return res;
     }
-    return base.ammo_consume( qty, *here, pos, nullptr );
+    return ccb::domains::items::ammo_consume( base,  qty, *here, pos, nullptr );
 }
 
 units::energy vehicle_part::consume_energy( const itype_id &ftype, units::energy wanted_energy )
@@ -471,10 +476,10 @@ units::energy vehicle_part::consume_energy( const itype_id &ftype, units::energy
     }
 
     for( item *const fuel : base.all_items_top() ) {
-        if( fuel->typeId() != ftype || !fuel->is_fuel() ) {
+        if( fuel->typeId() != ftype || !ccb::domains::items::is_fuel( *(fuel) ) ) {
             continue;
         }
-        const units::energy energy_per_charge = fuel->fuel_energy();
+        const units::energy energy_per_charge = ccb::domains::items::fuel_energy( *(fuel) );
         const int charges_wanted = static_cast<int>( wanted_energy / energy_per_charge );
         const int charges_to_use = std::min( charges_wanted, fuel->charges );
         fuel->charges -= charges_to_use;
@@ -501,7 +506,7 @@ bool vehicle_part::can_reload( const item &obj ) const
     if( !obj.is_null() ) {
         const itype_id obj_type = obj.typeId();
         if( is_reactor() ) {
-            return base.can_reload_with( obj, true );
+            return ccb::domains::items::can_reload_with( base,  obj, true );
         }
 
         // forbid filling tanks with solids or non-material things
@@ -521,7 +526,7 @@ bool vehicle_part::can_reload( const item &obj ) const
             return false;
         }
         // don't fill magazines with inappropriate fuel
-        if( !is_tank() && !base.can_reload_with( obj, true ) ) {
+        if( !is_tank() && !ccb::domains::items::can_reload_with( base,  obj, true ) ) {
             return false;
         }
     }
@@ -535,7 +540,7 @@ bool vehicle_part::can_reload( const item &obj ) const
 
     if( is_tank() ) {
         if( !obj.is_null() && obj.made_of( phase_id::LIQUID ) ) {
-            return base.get_remaining_capacity_for_liquid( obj, true ) > 0;
+            return ccb::domains::items::get_remaining_capacity_for_liquid( base,  obj, true ) > 0;
         }
         return ammo_current().is_null() || ammo_remaining() < item_capacity( ammo_current() );
     }
@@ -568,7 +573,7 @@ void vehicle_part::process_contents( map &here, const tripoint_bub_ms &pos, cons
     } else if( enabled && info().has_flag( VPFLAG_HEATED_TANK ) ) {
         flag = temperature_flag::HEATER;
     }
-    base.process( here, nullptr, pos, 1, flag,
+    ccb::domains::items::process( base,  here, nullptr, pos, 1, flag,
                   std::min( 1.0f, info().cargo_spoil_multiplier / 100.0f ) );
 }
 
@@ -580,7 +585,7 @@ bool vehicle_part::fill_with( item &liquid, int qty )
 
     int charges_max = 0;
     if( is_tank() ) {
-        charges_max = base.get_remaining_capacity_for_liquid( liquid, true );
+        charges_max = ccb::domains::items::get_remaining_capacity_for_liquid( base,  liquid, true );
     } else if( cata::value_ptr<islot_ammo> a_val = item::find_type( ammo_current() )->ammo ) {
         charges_max = ammo_capacity( a_val->type ) - ammo_remaining( );
     } else {
@@ -592,7 +597,7 @@ bool vehicle_part::fill_with( item &liquid, int qty )
         return false;
     }
 
-    const int transferred = base.fill_with( liquid, qty, false, false, false,
+    const int transferred = ccb::domains::items::fill_with( base,  liquid, qty, false, false, false,
                                             /*into_bottom=*/false, /*allow_nested=*/false );
     liquid.charges -= transferred;
     return transferred > 0;
@@ -605,17 +610,17 @@ const std::set<fault_id> &vehicle_part::faults() const
 
 bool vehicle_part::has_fault_flag( const std::string &searched_flag ) const
 {
-    return base.has_fault_flag( searched_flag );
+    return ccb::domains::items::has_fault_flag( base,  searched_flag );
 }
 
 bool vehicle_part::has_fault( const fault_id &fault ) const
 {
-    return base.has_fault( fault );
+    return ccb::domains::items::has_fault( base,  fault );
 }
 
 std::set<fault_id> vehicle_part::faults_potential() const
 {
-    return base.faults_potential();
+    return ccb::domains::items::faults_potential( base );
 }
 
 bool vehicle_part::fault_set( const fault_id &f )
@@ -623,7 +628,7 @@ bool vehicle_part::fault_set( const fault_id &f )
     if( !faults_potential().count( f ) ) {
         return false;
     }
-    base.set_fault( f );
+    ccb::domains::items::set_fault( base,  f );
     return true;
 }
 
@@ -675,7 +680,7 @@ void vehicle_part::unload_furniture( map &here, const tripoint_bub_ms &to )
     if( here.has_furn( to ) ) {
         return;
     }
-    base.remove_var( "tied_down_furniture" );
+    ccb::domains::items::remove_var( base,  "tied_down_furniture" );
     here.furn_set( to, carried_furn );
 }
 
@@ -742,7 +747,7 @@ bool vehicle_part::is_fuel_store( bool skip_broke ) const
 
 bool vehicle_part::is_tank() const
 {
-    return base.is_watertight_container();
+    return ccb::domains::items::is_watertight_container( base );
 }
 
 bool vehicle_part::contains_liquid() const
@@ -805,7 +810,7 @@ void vehicle::set_hp( vehicle_part &pt, int qty, bool keep_degradation, int new_
         if( new_degradation >= 0 ) {
             pt.base.set_degradation( new_degradation );
         } else {
-            pt.base.rand_degradation();
+            ccb::domains::items::rand_degradation( pt.base );
         }
     } else if( new_degradation >= 0 ) {
         pt.base.set_degradation( new_degradation );
@@ -818,7 +823,7 @@ bool vehicle::mod_hp( vehicle_part &pt, int qty )
     if( dur <= 0 ) {
         return false;
     }
-    return pt.base.mod_damage( -qty * pt.base.max_damage() / dur );
+    return ccb::domains::items::mod_damage( pt.base,  -qty * pt.base.max_damage() / dur );
 }
 
 bool vehicle::can_enable( map &here, const vehicle_part &pt, bool alert ) const

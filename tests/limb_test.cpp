@@ -31,6 +31,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const bodypart_str_id body_part_test_alt_arm_l( "test_alt_arm_l" );
 static const bodypart_str_id body_part_test_bird_foot_l( "test_bird_foot_l" );
@@ -285,8 +286,8 @@ TEST_CASE( "Limb_armor_coverage", "[character][limb][armor]" )
     item wing_covers( itype_test_winglets );
     item bird_boots( itype_test_bird_boots );
 
-    REQUIRE( test_jumpsuit_cotton.covers( body_part_arm_l ) );
-    REQUIRE( test_jumpsuit_cotton.portion_for_bodypart( body_part_arm_l )->coverage == 95 );
+    REQUIRE( ccb::domains::items::covers( test_jumpsuit_cotton,  body_part_arm_l ) );
+    REQUIRE( ccb::domains::items::portion_for_bodypart( test_jumpsuit_cotton,  body_part_arm_l )->coverage == 95 );
 
     clear_character( dude, true );
     create_bird_char( dude );
@@ -296,26 +297,26 @@ TEST_CASE( "Limb_armor_coverage", "[character][limb][armor]" )
     REQUIRE( body_part_test_bird_wing_r->similar_bodypart.has_value() );
 
     // Explicitly-defined armor covers custom limbs
-    CHECK( wing_covers.covers( body_part_test_bird_wing_l ) );
-    CHECK( wing_covers.portion_for_bodypart( body_part_test_bird_wing_l )->coverage == 100 );
+    CHECK( ccb::domains::items::covers( wing_covers,  body_part_test_bird_wing_l ) );
+    CHECK( ccb::domains::items::portion_for_bodypart( wing_covers,  body_part_test_bird_wing_l )->coverage == 100 );
 
     // Armor covering a base BP covers derived bodyparts, but not non-derived ones
-    CHECK( test_shackles.covers( body_part_test_bird_wing_l ) );
-    CHECK( test_shackles.covers( body_part_test_bird_wing_r ) );
-    CHECK( test_shackles.portion_for_bodypart( body_part_test_bird_wing_l )->coverage == 100 );
-    CHECK( test_shackles.portion_for_bodypart( body_part_test_bird_wing_r )->coverage == 100 );
-    CHECK( !test_jumpsuit_cotton.covers( body_part_test_bird_wing_l ) );
+    CHECK( ccb::domains::items::covers( test_shackles,  body_part_test_bird_wing_l ) );
+    CHECK( ccb::domains::items::covers( test_shackles,  body_part_test_bird_wing_r ) );
+    CHECK( ccb::domains::items::portion_for_bodypart( test_shackles,  body_part_test_bird_wing_l )->coverage == 100 );
+    CHECK( ccb::domains::items::portion_for_bodypart( test_shackles,  body_part_test_bird_wing_r )->coverage == 100 );
+    CHECK( !ccb::domains::items::covers( test_jumpsuit_cotton,  body_part_test_bird_wing_l ) );
 
     // Sublimb substitution works the same
-    CHECK( bird_boots.covers( sub_body_part_sub_limb_test_bird_foot_l ) );
-    CHECK( bird_boots.covers( sub_body_part_sub_limb_test_bird_foot_r ) );
-    CHECK( bird_boots.portion_for_bodypart( sub_body_part_sub_limb_test_bird_foot_l )->coverage ==
+    CHECK( ccb::domains::items::covers( bird_boots,  sub_body_part_sub_limb_test_bird_foot_l ) );
+    CHECK( ccb::domains::items::covers( bird_boots,  sub_body_part_sub_limb_test_bird_foot_r ) );
+    CHECK( ccb::domains::items::portion_for_bodypart( bird_boots,  sub_body_part_sub_limb_test_bird_foot_l )->coverage ==
            100 );
-    CHECK( bird_boots.portion_for_bodypart( sub_body_part_sub_limb_test_bird_foot_r )->coverage ==
+    CHECK( ccb::domains::items::portion_for_bodypart( bird_boots,  sub_body_part_sub_limb_test_bird_foot_r )->coverage ==
            100 );
     // Backwards population of coverage works as well
-    CHECK( bird_boots.covers( body_part_test_bird_foot_l ) );
-    CHECK( bird_boots.covers( body_part_test_bird_foot_r ) );
+    CHECK( ccb::domains::items::covers( bird_boots,  body_part_test_bird_foot_l ) );
+    CHECK( ccb::domains::items::covers( bird_boots,  body_part_test_bird_foot_r ) );
 }
 
 TEST_CASE( "get_avg_coverage_filters_phantom_limbs", "[character][limb][armor]" )
@@ -324,19 +325,19 @@ TEST_CASE( "get_avg_coverage_filters_phantom_limbs", "[character][limb][armor]" 
 
     SECTION( "fixture wiring" ) {
         // Partial wing picked up via similar_bodypart with scaled coverage
-        REQUIRE( test_shackles.covers( body_part_test_partial_wing_l ) );
-        REQUIRE( test_shackles.portion_for_bodypart( body_part_test_partial_wing_l ) );
-        REQUIRE( test_shackles.portion_for_bodypart(
+        REQUIRE( ccb::domains::items::covers( test_shackles,  body_part_test_partial_wing_l ) );
+        REQUIRE( ccb::domains::items::portion_for_bodypart( test_shackles,  body_part_test_partial_wing_l ) );
+        REQUIRE( ccb::domains::items::portion_for_bodypart( test_shackles, 
                      body_part_test_partial_wing_l )->coverage == 25 );
     }
 
     SECTION( "default human sees only own body parts" ) {
         clear_avatar();
         // Default filters by player character (human) - only arm_l/r match
-        CHECK( test_shackles.get_avg_coverage() == 100 );
+        CHECK( ccb::domains::items::get_avg_coverage( test_shackles ) == 100 );
 
         item longshirt( itype_test_longshirt );
-        CHECK( longshirt.get_avg_coverage() == 90 );
+        CHECK( ccb::domains::items::get_avg_coverage( longshirt ) == 90 );
     }
 
     SECTION( "bird character with explicit body_part_set" ) {
@@ -346,7 +347,7 @@ TEST_CASE( "get_avg_coverage_filters_phantom_limbs", "[character][limb][armor]" 
         bird_parts.fill( dude.get_all_body_parts() );
 
         // Bird has arm_l/r(100) and test_bird_wing_l/r(100) from this item
-        CHECK( test_shackles.get_avg_coverage( bird_parts ) == 100 );
+        CHECK( ccb::domains::items::get_avg_coverage( test_shackles,  bird_parts ) == 100 );
     }
 
     SECTION( "alt-arm character" ) {
@@ -358,6 +359,6 @@ TEST_CASE( "get_avg_coverage_filters_phantom_limbs", "[character][limb][armor]" 
 
         item longshirt( itype_test_longshirt );
         // Default uses player character which now has alt arms
-        CHECK( longshirt.get_avg_coverage() == 90 );
+        CHECK( ccb::domains::items::get_avg_coverage( longshirt ) == 90 );
     }
 }

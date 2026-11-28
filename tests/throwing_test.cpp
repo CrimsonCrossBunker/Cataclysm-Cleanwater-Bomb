@@ -24,6 +24,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -90,7 +91,7 @@ TEST_CASE( "throw_cost_uses_half_attack_time_and_dexterity", "[throwing]" )
     avatar &you = get_avatar();
     reset_player( you, { 10, 8, 8, 8 }, { 30, 30, 0 } );
     const item rock( itype_test_throwing_stack, calendar::turn, 1 );
-    const int base_cost = rock.attack_time( you ) / 2;
+    const int base_cost = ccb::domains::items::attack_time( rock,  you ) / 2;
     const int skill_cost = base_cost / 2;
     CHECK( throw_cost( you, rock ) == base_cost + skill_cost - 8 );
 
@@ -123,7 +124,7 @@ TEST_CASE( "throwing_leverage_raises_weight_damage_cap", "[throwing]" )
     reset_player( you, { 10, 8, 8, 8 }, { 30, 30, 0 } );
     const item projectile( itype_test_throwing_stack, calendar::turn, 1 );
     const double base_cap = ccb::domains::character::thrown_item_adjusted_damage( you,  projectile );
-    const double base_damage = projectile.base_damage_thrown().type_damage( damage_bash );
+    const double base_damage = ccb::domains::items::base_damage_thrown( projectile ).type_damage( damage_bash );
     REQUIRE( base_cap > 0 );
     REQUIRE( base_cap < units::to_gram( projectile.weight() ) / 100.0 );
     CHECK( ccb::domains::character::thrown_item_total_damage_raw( you,  projectile ) == std::round( base_damage + base_cap ) );

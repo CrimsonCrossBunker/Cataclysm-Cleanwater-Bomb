@@ -3,6 +3,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_drunk( "drunk" );
 static const efftype_id effect_high( "high" );
@@ -337,9 +338,9 @@ void npc::decide_needs()
         elem = 20;
     }
     if( weapon && weapon->is_gun() ) {
-        units::energy energy_drain = weapon->get_gun_energy_drain();
+        units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( *(weapon) );
         if( energy_drain > 0_kJ ) {
-            units::energy energy_charges = weapon->energy_remaining( this );
+            units::energy energy_charges = ccb::domains::items::energy_remaining( *(weapon),  this );
             needrank[need_ammo] = static_cast<double>( energy_charges / energy_drain );
         } else {
             const ammotype ammo_type = weapon->ammo_type();

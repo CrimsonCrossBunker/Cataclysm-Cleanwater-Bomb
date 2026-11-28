@@ -68,6 +68,11 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 
@@ -927,7 +932,7 @@ static item wishitem_produce( const itype &type, std::string &flags, bool incont
 {
     item granted( &type, calendar::turn );
 
-    granted.unset_flags();
+    ccb::domains::items::unset_flags( granted );
     for( const auto &tag : debug_menu::string_to_iterable<std::vector<std::string>>( flags, " " ) ) {
         const flag_id flag( tag );
         if( flag.is_valid() ) {
@@ -936,11 +941,11 @@ static item wishitem_produce( const itype &type, std::string &flags, bool incont
     }
 
     if( incontainer ) {
-        granted = granted.in_its_container();
+        granted = ccb::domains::items::in_its_container( granted );
     }
     // If the item has an ammunition, this loads it to capacity, including magazines.
-    if( granted.all_magazine_well_pockets().size() > 1 ) {
-        granted.dress_magazine_wells( true, true );
+    if( ccb::domains::items::all_magazine_well_pockets( granted ).size() > 1 ) {
+        ccb::domains::items::dress_magazine_wells( granted,  true, true );
     } else if( !granted.ammo_default().is_null() ) {
         granted.ammo_set( granted.ammo_default(), -1 );
     }
@@ -1087,10 +1092,10 @@ class wish_item_callback: public uilist_callback
                 tmp = wishitem_produce( *standard_itype_ids[entnum], flags, false );
 
                 const itype_variant_data *variant = itype_variants[entnum];
-                if( variant != nullptr && tmp.has_itype_variant( false ) ) {
+                if( variant != nullptr && ccb::domains::items::has_itype_variant( tmp,  false ) ) {
                     // Set the variant type as shown in the selected list item.
                     std::string variant_id = variant->id;
-                    tmp.set_itype_variant( variant_id );
+                    ccb::domains::items::set_itype_variant( tmp,  variant_id );
                 }
 
                 if( !tmp.type->snippet_category.empty() ) {
@@ -1112,7 +1117,7 @@ class wish_item_callback: public uilist_callback
                                         standard_itype_ids[entnum]->get_id().c_str(),
                                         incontainer ? _( " (contained)" ) : "",
                                         flags.empty() ? "" : _( " (flagged)" ) );
-                info = tmp.get_info( true );
+                info = ccb::domains::items::get_info( tmp,  true );
             }
 
             ImGui::TableSetColumnIndex( 2 );
@@ -1174,7 +1179,7 @@ void debug_menu::wishitem( Character *you, const tripoint_bub_ms &pos )
                 opts.emplace_back( gun_variant_name, i, ivd );
             }
         }
-        option.clear_itype_variant();
+        ccb::domains::items::clear_itype_variant( option );
         opts.emplace_back( option.tname( 1, false ), i, nullptr );
     }
     std::sort( opts.begin(), opts.end(), localized_compare );
@@ -1233,9 +1238,9 @@ void debug_menu::wishitem( Character *you, const tripoint_bub_ms &pos )
         while( wmenu.ret >= 0 ) {
             item granted = wishitem_produce( *std::get<1>( opts[wmenu.ret] ), cb.flags, cb.incontainer );
             const itype_variant_data *variant = std::get<2>( opts[wmenu.ret] );
-            if( variant != nullptr && granted.has_itype_variant( false ) ) {
+            if( variant != nullptr && ccb::domains::items::has_itype_variant( granted,  false ) ) {
                 std::string variant_id = variant->id;
-                granted.set_itype_variant( variant_id );
+                ccb::domains::items::set_itype_variant( granted,  variant_id );
             }
             if( !granted.type->snippet_category.empty() && ( snippet_id( snipped_id_str ).is_valid() ||
                     snippet_id( snipped_id_str ) == snippet_id::NULL_ID() ) ) {
@@ -1255,7 +1260,7 @@ void debug_menu::wishitem( Character *you, const tripoint_bub_ms &pos )
             }
             if( !canceled ) {
                 if( granted.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
-                    granted.preserve_location( you->pos_abs() );
+                    ccb::domains::items::preserve_location( granted,  you->pos_abs() );
                 }
                 did_amount_prompt = true;
                 if( you != nullptr ) {

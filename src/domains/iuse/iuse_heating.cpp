@@ -147,6 +147,9 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const bionic_id bio_tools( "bio_tools" );
 static const itype_id itype_afs_atompot( "afs_atompot" );
@@ -189,7 +192,7 @@ std::optional<int> iuse::hotplate( Character *p, item *it, const tripoint_bub_ms
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         p->add_msg_if_player( m_info, _( "The %s's batteries are dead." ), it->tname() );
         return std::nullopt;
     }
@@ -350,7 +353,7 @@ heater find_heater( Character *p, item *it, bool force_use_it )
     } else if( it->has_quality( qual_HOTPLATE ) || force_use_it ) {
         if( it->ammo_remaining( ) >= it->type->charges_to_use() ) {
             p->add_msg_if_player( m_info, _( "You use %1$s to start heating." ), loc->tname() );
-        } else if( !it->has_no_links() ) {
+        } else if( !ccb::domains::items::has_no_links( *(it) ) ) {
             p->add_msg_if_player( m_info, _( "You use %1$s to start heating." ), loc->tname() );
         } else if( it->has_flag( flag_USE_UPS ) &&
                    units::to_kilojoule( ccb::domains::character::available_ups( *(p) ) ) >= it->type->charges_to_use() ) {
@@ -364,8 +367,8 @@ heater find_heater( Character *p, item *it, bool force_use_it )
             if( e.has_quality( qual_HOTPLATE, 2 ) && e.ammo_remaining( ) >= e.type->charges_to_use() ) {
                 return true;
             }
-            if( e.has_quality( qual_HOTPLATE, 2 ) && ( !e.has_no_links() ) ) {
-                if( e.link().t_veh->connected_battery_power_level( here ).first >= e.type->charges_to_use() ) {
+            if( e.has_quality( qual_HOTPLATE, 2 ) && ( !ccb::domains::items::has_no_links( e ) ) ) {
+                if( ccb::domains::items::link( e ).t_veh->connected_battery_power_level( here ).first >= e.type->charges_to_use() ) {
                     return true;
                 }
             }
@@ -400,8 +403,8 @@ heater find_heater( Character *p, item *it, bool force_use_it )
     }
 
     heating_effect = loc->type->charges_to_use();
-    if( !loc->has_no_links() ) {
-        available_heater = loc->link().t_veh->connected_battery_power_level( here ).first;
+    if( !ccb::domains::items::has_no_links( *(loc) ) ) {
+        available_heater = ccb::domains::items::link( *(loc) ).t_veh->connected_battery_power_level( here ).first;
     } else if( !loc->has_flag( flag_USE_UPS ) ) {
         available_heater = loc->ammo_remaining( );
     } else if( loc->has_flag( flag_USE_UPS ) ) {
@@ -422,12 +425,12 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
     const item *it = &tool;
     map &here = get_map();
     //Hotplate can only use it self as heat source
-    bool multiple = it->has_pocket_type( pocket_type::CONTAINER );
+    bool multiple = ccb::domains::items::has_pocket_type( *(it),  pocket_type::CONTAINER );
     drop_locations to_heat;
     units::volume available_volume = 0_ml;
     if( multiple == false ) {
         item_location loc = g->inv_map_splice( [&here]( const item_location & itm ) {
-            return itm->has_temperature() && !itm->has_own_flag( flag_HOT ) &&
+            return ccb::domains::items::has_temperature( *(itm) ) && !itm->has_own_flag( flag_HOT ) &&
                    ( !itm->made_of_from_type( phase_id::LIQUID ) ||
                      itm.where() == item_location::type::container ||
                      here.has_flag_furn( ter_furn_flag::TFLAG_LIQUIDCONT, itm.pos_bub( here ) ) );
@@ -437,9 +440,9 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
         }
         to_heat = {{loc, 1}};
     } else if( multiple == true ) {
-        available_volume = it->max_containable_volume();
+        available_volume = ccb::domains::items::max_containable_volume( *(it) );
         const auto filter = [liquid_items, solid_items]( const item_location & location ) {
-            return location->has_temperature() && !location->has_own_flag( flag_HOT ) &&
+            return ccb::domains::items::has_temperature( *(location) ) && !location->has_own_flag( flag_HOT ) &&
                    ( ( liquid_items && location->made_of_from_type( phase_id::LIQUID ) && location.has_parent() ) ||
                      ( solid_items && !location->made_of_from_type( phase_id::LIQUID ) ) );
         };
@@ -514,8 +517,8 @@ static bool heat_items( Character *p, item *it, bool liquid_items, bool solid_it
         add_msg( m_info, _( "Never mind." ) );
         return false;
     }
-    const bool multiple = it->has_pocket_type( pocket_type::CONTAINER );
-    const units::volume available_volume = it->max_containable_volume();
+    const bool multiple = ccb::domains::items::has_pocket_type( *(it),  pocket_type::CONTAINER );
+    const units::volume available_volume = ccb::domains::items::max_containable_volume( *(it) );
     const drop_locations to_heat = query_heating_targets( *p, *it, heater_data, liquid_items,
         solid_items );
     if( to_heat.empty() ) {
@@ -570,7 +573,7 @@ std::optional<int> iuse::heatpack( Character *p, item *it, const tripoint_bub_ms
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You fail to activate your %s." ), it->tname() );
         return std::nullopt;
     }
@@ -590,7 +593,7 @@ std::optional<int> iuse::heat_solid_items( Character *p, item *it, const tripoin
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    if( !it->container_type_pockets_empty() ) {
+    if( !ccb::domains::items::container_type_pockets_empty( *(it) ) ) {
         p->add_msg_if_player( _( "You need an empty container to heat items." ) );
         return std::nullopt;
     }
@@ -610,7 +613,7 @@ std::optional<int> iuse::heat_liquid_items( Character *p, item *it, const tripoi
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    if( !it->container_type_pockets_empty() ) {
+    if( !ccb::domains::items::container_type_pockets_empty( *(it) ) ) {
         p->add_msg_if_player( _( "You need an empty container to heat items." ) );
         return std::nullopt;
     }
@@ -630,7 +633,7 @@ std::optional<int> iuse::heat_all_items( Character *p, item *it, const tripoint_
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    if( !it->container_type_pockets_empty() ) {
+    if( !ccb::domains::items::container_type_pockets_empty( *(it) ) ) {
         p->add_msg_if_player( _( "You need an empty container to heat items." ) );
         return std::nullopt;
     }

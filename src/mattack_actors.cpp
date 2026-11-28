@@ -71,6 +71,7 @@
 #include "vpart_position.h"
 #include "weighted_list.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -1543,9 +1544,9 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
 {
     itype_id mig_gun_type = item_controller->migrate_id( gun_type );
     item gun( mig_gun_type );
-    gun.gun_set_mode( mode );
+    ccb::domains::items::gun_set_mode( gun,  mode );
     const bool throwing = fake_skills.count( skill_throw ) != 0;
-    const gun_mode firing_mode = gun.gun_current_mode();
+    const gun_mode firing_mode = ccb::domains::items::gun_current_mode( gun );
     const bool full_auto = !throwing && firing_mode.full_auto();
     std::string firing_turn_key;
     const double second = to_seconds<double>( calendar::turn - calendar::turn_zero );
@@ -1561,18 +1562,18 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
 
     itype_id ammo = item_controller->migrate_id( ammo_type );
     if( ammo.is_null() ) {
-        if( gun.magazine_integral() ) {
+        if( ccb::domains::items::magazine_integral( gun ) ) {
             ammo = gun.ammo_default();
         } else {
-            ammo = item( gun.magazine_default() ).ammo_default();
+            ammo = item( ccb::domains::items::magazine_default( gun ) ).ammo_default();
         }
     }
 
     if( !ammo.is_null() ) {
-        if( gun.magazine_integral() ) {
+        if( ccb::domains::items::magazine_integral( gun ) ) {
             gun.ammo_set( ammo, z.ammo[ammo_type] );
         } else {
-            item mag( gun.magazine_default() );
+            item mag( ccb::domains::items::magazine_default( gun ) );
             mag.ammo_set( ammo, z.ammo[ammo_type] );
             gun.put_in( mag, pocket_type::MAGAZINE_WELL );
         }
@@ -1584,9 +1585,9 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
     }
 
     add_msg_debug( debugmode::DF_MATTACK, "%d ammo (%s) remaining", z.ammo[ammo_type],
-                   gun.ammo_sort_name() );
+                   ccb::domains::items::ammo_sort_name( gun ) );
 
-    if( !gun.ammo_sufficient( nullptr ) ) {
+    if( !ccb::domains::items::ammo_sufficient( gun,  nullptr ) ) {
         if( !no_ammo_sound.empty() ) {
             sounds::sound( z.pos_bub(), 10, sounds::sound_t::combat, no_ammo_sound );
         }
@@ -1612,7 +1613,7 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
     add_msg_debug( debugmode::DF_MATTACK,
                    "Temp NPC:\nSTR %d, DEX %d, INT %d, PER %d\nGun skill (%s) %d",
                    tmp.get_str(), tmp.get_dex(), tmp.get_int(), tmp.get_per(),
-                   gun.gun_skill().c_str(), static_cast<int>( tmp.get_skill_level( throwing ? skill_throw :
+                   ccb::domains::items::gun_skill( gun ).c_str(), static_cast<int>( tmp.get_skill_level( throwing ? skill_throw :
                            skill_gun ) ) );
 
     if( throwing ) {
@@ -1622,7 +1623,7 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
         if( full_auto ) {
             z.set_value( firing_turn_key, second );
         }
-        const gun_mode active_mode = tmp.get_wielded_item()->gun_current_mode();
+        const gun_mode active_mode = ccb::domains::items::gun_current_mode( *(tmp.get_wielded_item()) );
         const int fired = tmp.fire_gun( get_map(), target, active_mode );
         z.ammo[ammo_type] -= fired;
         if( active_mode.fixed_burst() ) {

@@ -22,6 +22,9 @@
 #include "game_inventory.h"
 #include "legacy_frontends/menus/item_prompts.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const itype_id itype_battery( "battery" );
@@ -32,8 +35,8 @@ int heat_activity_actor::get_available_heater( Character &p, item_location &loc 
     const map &here = get_map();
 
     int available_heater = 0;
-    if( !loc->has_no_links() ) {
-        available_heater = loc->link().t_veh->connected_battery_power_level( here ).first;
+    if( !ccb::domains::items::has_no_links( *(loc) ) ) {
+        available_heater = ccb::domains::items::link( *(loc) ).t_veh->connected_battery_power_level( here ).first;
     } else if( !loc->has_flag( flag_USE_UPS ) ) {
         available_heater = loc->ammo_remaining( );
     } else if( loc->has_flag( flag_USE_UPS ) ) {
@@ -138,7 +141,7 @@ void heat_activity_actor::finish( player_activity &act, Character &p )
                 p.add_msg_if_player( _( "You can't find the heater any more." ) );
                 return;
             }
-            heat_source.loc->activation_consume( heating_cost.ammo, heat_source.loc.pos_bub( here ), &p );
+            ccb::domains::items::activation_consume( *(heat_source.loc),  heating_cost.ammo, heat_source.loc.pos_bub( here ), &p );
         }
     }
 
@@ -151,7 +154,7 @@ void heat_activity_actor::finish( player_activity &act, Character &p )
         if( cold_item->count_by_charges() ) {
             item copy( *cold_item );
             copy.charges = ait.second;
-            copy.heat_up();
+            ccb::domains::items::heat_up( copy );
             cold_item->charges -= ait.second;
             if( cold_item->charges <= 0 ) {
                 cold_item.remove_item();
@@ -162,7 +165,7 @@ void heat_activity_actor::finish( player_activity &act, Character &p )
                 p.i_add_or_drop( copy );
             }
         } else {
-            cold_item->heat_up();
+            ccb::domains::items::heat_up( *(cold_item) );
             if( cold_item.get_item()->made_of( phase_id::LIQUID ) ) {
                 liquid_handler::handle_all_liquid( *cold_item, pickup_range );
             } else {
@@ -237,7 +240,7 @@ bool fire_start_activity_actor::validate( Character &who )
     if( resolve_item_source( who, here, *owned_target->tool_source, pickup_range ) != fire_starter ) {
         return false;
     }
-    const item *tool = fire_starter->get_usable_item( "firestarter" );
+    const item *tool = ccb::domains::items::get_usable_item( *(fire_starter),  "firestarter" );
     const use_function *use = tool ? tool->get_use( "firestarter" ) : nullptr;
     const iuse_actor *fire = use ? use->get_actor_ptr() : nullptr;
     if( !fire || !fire->is_firestarter() ||
@@ -306,7 +309,7 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
         }
     }
 
-    const item *tool = fire_starter->get_usable_item( "firestarter" );
+    const item *tool = ccb::domains::items::get_usable_item( *(fire_starter),  "firestarter" );
     if( tool->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
         if( !tinder_source && !selected_tinder && who.capabilities().requires_prompts &&
             act.execution() != activity_execution::authoritative ) {
@@ -350,7 +353,7 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
         who.cancel_activity();
         return;
     }
-    tool = fire_starter->get_usable_item( "firestarter" );
+    tool = ccb::domains::items::get_usable_item( *(fire_starter),  "firestarter" );
     const iuse_actor *fire = tool->get_use( "firestarter" )->get_actor_ptr();
     const float light = fire->light_mod( &here, who.pos_bub( here ) );
     who.mod_moves( -who.get_moves() );
@@ -389,7 +392,7 @@ void fire_start_activity_actor::finish( player_activity &act, Character &who )
     }
     item_location tool = fire_starter;
     const int skill_gain = potential_skill_gain;
-    if( tool->get_usable_item( "firestarter" )->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
+    if( ccb::domains::items::get_usable_item( *(tool),  "firestarter" )->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
         act.set_to_null();
         return;
     }
@@ -397,7 +400,7 @@ void fire_start_activity_actor::finish( player_activity &act, Character &who )
     const auto context = here.get_context_reference();
     act.set_to_null();
     const uint64_t generation = act.identity_generation();
-    tool->activation_consume( 1, tool.pos_bub( here ), &who );
+    ccb::domains::items::activation_consume( *(tool),  1, tool.pos_bub( here ), &who );
     if( !lifetime || !context || who.mind().activity.identity_generation() != generation ) {
         return;
     }

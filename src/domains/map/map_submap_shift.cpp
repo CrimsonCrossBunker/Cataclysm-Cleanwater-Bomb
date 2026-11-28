@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
 static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
@@ -268,7 +269,7 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
         // spill out items too large, MIGRATION pockets etc from vehicle parts
         for( const vpart_reference &vp : veh->get_all_parts() ) {
             const item &base_const = vp.part().get_base();
-            const_cast<item &>( base_const ).overflow( *this, vp.pos_bub( *this ) );
+            ccb::domains::items::overflow( const_cast<item &>( base_const ),  *this, vp.pos_bub( *this ) );
         }
         veh->refresh( );
     }

@@ -30,6 +30,7 @@
 #include "type_id.h"
 #include "visitable.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
 
 static const itype_id itype_hammer( "hammer" );
 static const itype_id itype_leather( "leather" );
@@ -66,7 +67,7 @@ static std::string material_recipe_info( const itype_id &type )
 {
     std::vector<iteminfo> info;
     const iteminfo_query query( { iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES } );
-    item( type ).info( info, &query );
+    ccb::domains::items::info( item( type ),  info, &query );
     return format_item_info( info, {} );
 }
 

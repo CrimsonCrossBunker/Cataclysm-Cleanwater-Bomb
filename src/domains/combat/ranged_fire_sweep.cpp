@@ -101,6 +101,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammo_effect_str_id ammo_effect_SHOT( "SHOT" );
 static const ammotype ammo_120mm( "120mm" );
@@ -378,7 +379,7 @@ int ccb::domains::character::fire_gun_sweep( Character &char_self,  map &here, c
         return 0;
     }
     const tripoint_bub_ms origin = char_self.pos_bub( here );
-    const int range = mode->gun_range( (&char_self) );
+    const int range = ccb::domains::items::gun_range( *(mode),  (&char_self) );
     if( rl_dist( origin, sweep.start ) > range || rl_dist( origin, sweep.end ) > range ) {
         return 0;
     }
@@ -414,11 +415,11 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
         debugmsg( "%s tried to fire non-gun (%s).", char_self.get_name(), gun.tname() );
         return 0;
     }
-    if( gun.has_flag( flag_CHOKE ) && !gun.ammo_effects().count( ammo_effect_SHOT ) ) {
+    if( gun.has_flag( flag_CHOKE ) && !ccb::domains::items::ammo_effects( gun ).count( ammo_effect_SHOT ) ) {
         char_self.add_msg_if_player( _( "A shotgun equipped with choke cannot fire slugs." ) );
         return 0;
     }
-    if( gun.ammo_required() > 0 && !gun.ammo_remaining( ) && !ammo ) {
+    if( ccb::domains::items::ammo_required( gun ) > 0 && !gun.ammo_remaining( ) && !ammo ) {
         debugmsg( "%s is empty and has no ammo for reloading.", gun.tname() );
         return 0;
     }
@@ -430,16 +431,16 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
 
     // cap our maximum burst size by ammo and energy
     if( !gun.has_flag( flag_VEHICLE ) && !ammo ) {
-        shots = std::min( shots, gun.shots_remaining( here, (&char_self) ) );
-    } else if( gun.ammo_required() ) {
+        shots = std::min( shots, ccb::domains::items::shots_remaining( gun,  here, (&char_self) ) );
+    } else if( ccb::domains::items::ammo_required( gun ) ) {
         // This checks ammo only. Vehicle turret energy drain is handled elsewhere.
         const int ammo_left = ammo ? ammo.get_item()->count() : gun.ammo_remaining( );
-        shots = std::min( shots, ammo_left / gun.ammo_required() );
+        shots = std::min( shots, ammo_left / ccb::domains::items::ammo_required( gun ) );
     }
     // Multimag vehicle turrets: also cap by per-pocket feasibility so the
     // firing loop never overruns a vehicle-loaded battery pocket mid-burst.
-    if( gun.has_flag( flag_VEHICLE ) && gun.uses_firing_requirements() ) {
-        shots = std::min( shots, gun.shots_remaining( here, nullptr ) );
+    if( gun.has_flag( flag_VEHICLE ) && ccb::domains::items::uses_firing_requirements( gun ) ) {
+        shots = std::min( shots, ccb::domains::items::shots_remaining( gun,  here, nullptr ) );
     }
 
     if( shots <= 0 ) {
@@ -471,7 +472,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
     /** @EFFECT_SMG improves recoil control during automatic fire */
     /** @EFFECT_RIFLE improves recoil control during automatic fire */
     /** @EFFECT_SHOTGUN improves recoil control during automatic fire */
-    const skill_id gun_skill = gun.gun_skill();
+    const skill_id gun_skill = ccb::domains::items::gun_skill( gun );
     const float gun_skill_level = char_self.get_skill_level( gun_skill );
     const double absorb = std::min( gun_skill_level, static_cast<float>( MAX_SKILL ) ) /
                           static_cast<double>( MAX_SKILL * 2 );
@@ -511,10 +512,10 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
         // Special handling for weapons where we supply the ammo separately (i.e. ammo is populated)
         // instead of it being loaded into the weapon, reload right before firing.
         if( !!ammo && !gun.ammo_remaining( ) ) {
-            if( !gun.reload( char_self, ammo, 1 ) ) {
+            if( !ccb::domains::items::reload( gun,  char_self, ammo, 1 ) ) {
                 break;
             }
-            ccb::domains::character::burn_energy_arms( char_self,  - gun.get_min_str() * static_cast<int>( 0.006f *
+            ccb::domains::character::burn_energy_arms( char_self,  - ccb::domains::items::get_min_str( gun ) * static_cast<int>( 0.006f *
                     get_option<int>( "PLAYER_MAX_STAMINA_BASE" ) ) );
         }
 
@@ -543,7 +544,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
         wp_attack.sweeping = sweep_targets != nullptr;
         wp_attack.protect_friendlies = protect_friendlies;
         // get ammo_id in gun for event character_ranged_attacks_monster. If no ammo, use itype_id::NULL_ID()
-        itype_id projectile_use_ammo_id = gun.has_ammo_data() ? gun.ammo_data()->get_id() :
+        itype_id projectile_use_ammo_id = ccb::domains::items::has_ammo_data( gun ) ? ccb::domains::items::ammo_data( gun )->get_id() :
                                           itype_id::NULL_ID();
         projectile proj = make_gun_projectile( gun, char_self );
 
@@ -585,7 +586,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
             break;
         }
 
-        const int qty = gun.gun_recoil( char_self, bipod );
+        const int qty = ccb::domains::items::gun_recoil( gun,  char_self, bipod );
         const double recoil_scale = char_self.enchantment_cache->modify_value(
                                         enchant_vals::mod::RECOIL_MODIFIER, 5.0 );
         if( recoil_control ) {
@@ -598,7 +599,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
             const int added_recoil = recoil_scale * ( qty * ( 1.0 - absorb ) );
             add_msg_debug( debugmode::DF_RANGED, "final recoil of this shot: %d", added_recoil );
             // Simultaneous barrels impart their recoil only after all projectiles leave.
-            if( gun.gun_current_mode().flags.count( "VOLLEY" ) ) {
+            if( ccb::domains::items::gun_current_mode( gun ).flags.count( "VOLLEY" ) ) {
                 delay += added_recoil;
             } else {
                 char_self.body_state().recoil += added_recoil;
@@ -620,25 +621,25 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
             }
         }
 
-        if( gun.uses_firing_requirements() ) {
+        if( ccb::domains::items::uses_firing_requirements( gun ) ) {
             // Vehicle turret passes nullptr carrier so multimag_drain skips
             // player UPS/bionic. Vehicle is billed via drain_back_multimag
             // in turret_data::post_fire.
             Character *drain_carrier = gun.has_flag( flag_VEHICLE ) ? nullptr : (&char_self);
-            if( gun.consume_one_shot( here, char_self.pos_bub( here ), drain_carrier ) != 1 ) {
+            if( ccb::domains::items::consume_one_shot( gun,  here, char_self.pos_bub( here ), drain_carrier ) != 1 ) {
                 debugmsg( "Unexpected shortage of ammo whilst firing %s", gun.tname() );
                 break;
             }
         } else {
-            const int required = gun.ammo_required();
-            if( gun.ammo_consume( required, here, char_self.pos_bub( here ), (&char_self) ) != required ) {
+            const int required = ccb::domains::items::ammo_required( gun );
+            if( ccb::domains::items::ammo_consume( gun,  required, here, char_self.pos_bub( here ), (&char_self) ) != required ) {
                 debugmsg( "Unexpected shortage of ammo whilst firing %s", gun.tname() );
                 break;
             }
             // Vehicle turrets drain vehicle battery and do not care about this
             if( !gun.has_flag( flag_VEHICLE ) ) {
-                const units::energy energ_req = gun.get_gun_energy_drain();
-                const units::energy drained = gun.energy_consume( energ_req, &here, char_self.pos_bub( here ), (&char_self) );
+                const units::energy energ_req = ccb::domains::items::get_gun_energy_drain( gun );
+                const units::energy drained = ccb::domains::items::energy_consume( gun,  energ_req, &here, char_self.pos_bub( here ), (&char_self) );
                 if( drained < energ_req ) {
                     debugmsg( "Unexpected shortage of energy whilst firing %s. Required: %i J, drained: %i J",
                               gun.tname(), units::to_joule( energ_req ), units::to_joule( drained ) );
@@ -707,7 +708,7 @@ int ccb::domains::character::fire_gun_impl( Character &char_self,  map &here, co
 
     // apply shot counter to gun and its mods.
     gun.set_var( "shot_counter", gun.get_var( "shot_counter", 0 ) + curshot );
-    for( item *mod : gun.gunmods() ) {
+    for( item *mod : ccb::domains::items::gunmods( gun ) ) {
         mod->set_var( "shot_counter", mod->get_var( "shot_counter", 0 ) + curshot );
     }
 

@@ -101,6 +101,9 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BURST( "BURST" );
@@ -147,7 +150,7 @@ static float railgun_throw_multiplier( const Character &character, float base,
         result *= wielded->type->throw_correction.value().*multiplier;
     }
     if( wielded->is_gun() ) {
-        for( const item *mod : wielded->gunmods() ) {
+        for( const item *mod : ccb::domains::items::gunmods( *(wielded) ) ) {
             if( has_railgun_throw_multiplier &&
                 mod->has_flag( flag_RAILGUN_THROW_MULTIPLIER ) &&
                 mod->type->gunmod->throw_correction ) {
@@ -165,7 +168,7 @@ int throw_cost( const Character &c, const item &to_throw )
     // Differences:
     // Dex is more (2x) important for throwing speed
     // At 10 skill, the cost is down to 0.75%, not 0.66%
-    const int base_move_cost = to_throw.attack_time( c ) / 2;
+    const int base_move_cost = ccb::domains::items::attack_time( to_throw,  c ) / 2;
     // Throw leverage multiplier: scale the weight-based portion of attack_time
     const bool do_railgun = ccb::domains::character::is_fcl_railgun_throw( c,  to_throw );
     const float weight_mult = do_railgun ? 1.0f : ccb::domains::character::throw_weight_multiplier( c,  to_throw );
@@ -402,7 +405,7 @@ projectile ccb::domains::character::thrown_item_projectile( const Character &cha
 {
     // We'll be constructing a projectile
     projectile proj;
-    proj.impact = thrown.base_damage_thrown();
+    proj.impact = ccb::domains::items::base_damage_thrown( thrown );
     proj.speed = 10 + round( throwing_skill_adjusted( char_self ) );
     return proj;
 }
@@ -499,10 +502,10 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
                          rng( 0, units::to_milliliter( 2_liter - glass_vol ) ) < ccb::domains::character::get_arm_str( *this ) * 100;
 
     // Item will burst upon landing, destroying the item, and spilling its contents
-    const bool burst = thrown.has_property( "burst_when_filled" ) && thrown.is_container() &&
-                       thrown.get_property_int64_t( "burst_when_filled" ) <= static_cast<double>
-                       ( thrown.get_contents_volume( item_pocket::ok_all_containers ).value() ) /
-                       thrown.get_volume_capacity( item_pocket::ok_all_containers ).value() *
+    const bool burst = ccb::domains::items::has_property( thrown,  "burst_when_filled" ) && thrown.is_container() &&
+                       ccb::domains::items::get_property_int64_t( thrown,  "burst_when_filled" ) <= static_cast<double>
+                       ( ccb::domains::items::get_contents_volume( thrown,  item_pocket::ok_all_containers ).value() ) /
+                       ccb::domains::items::get_volume_capacity( thrown,  item_pocket::ok_all_containers ).value() *
                        100;
 
     // Add some flags to the projectile
@@ -635,7 +638,7 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
 void practice_archery_proficiency( Character &p, const item &relevant )
 {
     // Do nothing, we are not doing archery
-    if( relevant.gun_skill() != skill_archery ) {
+    if( ccb::domains::items::gun_skill( relevant ) != skill_archery ) {
         return;
     }
 
@@ -678,7 +681,7 @@ static void mod_stamina_archery( Character &you, const item &relevant )
 {
     // Set activity level to 10 * str_ratio, with 10 being max (EXTRA_EXERCISE)
     // This ratio should never be below 0 and above 1
-    const float str_ratio = static_cast<float>( relevant.get_min_str() ) / you.get_str();
+    const float str_ratio = static_cast<float>( ccb::domains::items::get_min_str( relevant ) ) / you.get_str();
     ccb::domains::character::set_activity_level( you,  10 * str_ratio );
 
     // Calculate stamina drain based on archery, athletics skill, and effective bow strength ratio
@@ -707,7 +710,7 @@ void do_aim( Character &you, const item &relevant, const Target_attributes &targ
         you.body_state().recoil = std::max( min_recoil, you.body_state().recoil - aim_amount );
 
         // Train archery proficiencies if we are doing archery
-        if( relevant.gun_skill() == skill_archery ) {
+        if( ccb::domains::items::gun_skill( relevant ) == skill_archery ) {
             practice_archery_proficiency( you, relevant );
 
             // Only drain stamina on initial draw

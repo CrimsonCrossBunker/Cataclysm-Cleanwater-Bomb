@@ -1,4 +1,7 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -10,7 +13,7 @@ static bool armor_encumb_header_info( const item &it, std::vector<iteminfo> &inf
 {
     std::string format;
     Character &player_character = get_player_character();
-    const bool sizing_matters = it.get_sizing( player_character ) != item::sizing::ignore;
+    const bool sizing_matters = ccb::domains::items::get_sizing( it,  player_character ) != item::sizing::ignore;
 
     if( it.has_flag( flag_FIT ) ) {
         format = _( " <info>(fits)</info>" );
@@ -18,7 +21,7 @@ static bool armor_encumb_header_info( const item &it, std::vector<iteminfo> &inf
         format = _( " <bad>(poor fit)</bad>" );
     }
     if( sizing_matters ) {
-        const item::sizing sizing_level = it.get_sizing( player_character );
+        const item::sizing sizing_level = ccb::domains::items::get_sizing( it,  player_character );
         //If we have the wrong size, we do not fit so alert the player
         if( sizing_level == item::sizing::human_sized_small_char ) {
             format = _( " <bad>(too big)</bad>" );
@@ -68,15 +71,15 @@ bool operator<( const armor_encumb_data &lhs, const armor_encumb_data &rhs )
 }
 } // namespace
 
-void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                       bool debug ) const
+void ccb::domains::items::armor_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                       bool debug )
 {
-    if( !is_armor() ) {
+    if( !item_self.is_armor() ) {
         return;
     }
 
     const std::string space = "  ";
-    body_part_set covered_parts = get_covered_body_parts();
+    body_part_set covered_parts = ccb::domains::items::get_covered_body_parts( item_self );
     bool covers_anything = covered_parts.any();
     const bool show_bodygraph = get_option<bool>( "ITEM_BODYGRAPH" ) &&
                                 parts->test( iteminfo_parts::ARMOR_BODYGRAPH );
@@ -91,7 +94,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
     if( parts->test( iteminfo_parts::ARMOR_BODYPARTS ) ) {
         insert_separation_line( info );
-        std::vector<sub_bodypart_id> covered = get_covered_sub_body_parts();
+        std::vector<sub_bodypart_id> covered = ccb::domains::items::get_covered_sub_body_parts( item_self );
         erase_if( covered, [&viewer_parts]( const sub_bodypart_id & sbp ) {
             return !viewer_parts.test( sbp->parent );
         } );
@@ -99,7 +102,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
         if( covered.empty() && covers_anything ) {
             // Viewer has none of the covered parts -- show unfiltered with annotation
-            covered = get_covered_sub_body_parts();
+            covered = ccb::domains::items::get_covered_sub_body_parts( item_self );
             std::set<translation, localized_comparator> to_print = body_part_type::consolidate( covered );
             for( const translation &entry : to_print ) {
                 coverage += string_format( _( " The <info>%s</info>." ), entry );
@@ -119,9 +122,9 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         info.emplace_back( "ARMOR", coverage );
     }
 
-    if( parts->test( iteminfo_parts::ARMOR_RIGIDITY ) && ( is_rigid() || is_ablative() ) ) {
+    if( parts->test( iteminfo_parts::ARMOR_RIGIDITY ) && ( ccb::domains::items::is_rigid( item_self ) || ccb::domains::items::is_ablative( item_self ) ) ) {
         // if the item has no armor data it doesn't cover that part
-        const islot_armor *armor = find_armor_data();
+        const islot_armor *armor = ccb::domains::items::find_armor_data( item_self );
         if( armor != nullptr ) {
             if( armor->rigid ) {
                 std::string coverage = _( "<bold>This armor is rigid</bold>." );
@@ -133,12 +136,12 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
                 // if ablative check if there are hard plates in locations
                 if( armor->ablative ) {
                     // if item has ablative armor we should check those too.
-                    for( const item_pocket *pocket : get_container_pockets() ) {
+                    for( const item_pocket *pocket : ccb::domains::items::get_container_pockets( item_self ) ) {
                         // if the pocket is ablative and not empty we should use its values
                         if( pocket->get_pocket_data()->ablative && !pocket->empty() ) {
                             // get the contained plate
                             const item &ablative_armor = pocket->front();
-                            for( const armor_portion_data &entry : ablative_armor.find_armor_data()->sub_data ) {
+                            for( const armor_portion_data &entry : ccb::domains::items::find_armor_data( ablative_armor )->sub_data ) {
                                 if( entry.rigid ) {
                                     for( const sub_bodypart_str_id &sbp : entry.sub_coverage ) {
                                         covered.emplace( sbp );
@@ -173,9 +176,9 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         }
     }
 
-    if( parts->test( iteminfo_parts::ARMOR_RIGIDITY ) && is_comfortable() ) {
+    if( parts->test( iteminfo_parts::ARMOR_RIGIDITY ) && ccb::domains::items::is_comfortable( item_self ) ) {
         // if the item has no armor data it doesn't cover that part
-        const islot_armor *armor = find_armor_data();
+        const islot_armor *armor = ccb::domains::items::find_armor_data( item_self );
         if( armor != nullptr ) {
             if( armor->comfortable ) {
                 std::string coverage = _( "<bold>This armor is comfortable</bold>." );
@@ -208,7 +211,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     if( parts->test( iteminfo_parts::ARMOR_COVERAGE ) && has_display_parts ) {
         std::map<int, std::vector<bodypart_id>> limb_groups;
         for( const bodypart_str_id &bp : display_parts ) {
-            const armor_portion_data *portion = portion_for_bodypart( bp );
+            const armor_portion_data *portion = ccb::domains::items::portion_for_bodypart( item_self,  bp );
             if( portion ) {
                 limb_groups[portion->coverage].emplace_back( bp );
             }
@@ -234,11 +237,11 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     if( parts->test( iteminfo_parts::ARMOR_ENCUMBRANCE ) && has_display_parts ) {
         std::map<armor_encumb_data, std::vector<bodypart_id>> limb_groups;
 
-        armor_encumb_header_info( *this, info );
+        armor_encumb_header_info( item_self, info );
         for( const bodypart_str_id &bp : display_parts ) {
-            armor_encumb_data encumbrance( get_encumber( viewer, bp, item::encumber_flags::assume_empty ),
-                                           get_encumber( viewer, bp ),
-                                           get_encumber( viewer, bp, item::encumber_flags::assume_full ) );
+            armor_encumb_data encumbrance( ccb::domains::items::get_encumber( item_self,  viewer, bp, item::encumber_flags::assume_empty ),
+                                           ccb::domains::items::get_encumber( item_self,  viewer, bp ),
+                                           ccb::domains::items::get_encumber( item_self,  viewer, bp, item::encumber_flags::assume_full ) );
 
             limb_groups[encumbrance].emplace_back( bp );
         }
@@ -282,7 +285,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     if( parts->test( iteminfo_parts::ARMOR_WARMTH ) && has_display_parts ) {
         std::map<int, std::vector<bodypart_id>> limb_groups;
         for( const bodypart_str_id &bp : display_parts ) {
-            limb_groups[get_warmth( bp )].emplace_back( bp );
+            limb_groups[ccb::domains::items::get_warmth( item_self,  bp )].emplace_back( bp );
         }
         // keep on one line if only 1 entry
         if( limb_groups.size() == 1 ) {
@@ -304,7 +307,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     if( parts->test( iteminfo_parts::ARMOR_BREATHABILITY ) && has_display_parts ) {
         std::map<int, std::vector<bodypart_id>> limb_groups;
         for( const bodypart_str_id &bp : display_parts ) {
-            const armor_portion_data *portion = portion_for_bodypart( bp );
+            const armor_portion_data *portion = ccb::domains::items::portion_for_bodypart( item_self,  bp );
             if( portion ) {
                 limb_groups[portion->breathability].emplace_back( bp );
             }
@@ -330,17 +333,17 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
     if( covers_anything ) {
 
-        if( is_power_armor() || type->get_id() == itype_rm13_armor ) {
-            item tmp = *this;
+        if( ccb::domains::items::is_power_armor( item_self ) || item_self.type->get_id() == itype_rm13_armor ) {
+            item tmp = item_self;
 
             //no need to clutter the ui with inactive versions when the armor is already active
-            if( !( active || ( type->tool && type->tool->power_draw > 0_W ) ) ) {
+            if( !( item_self.active || ( item_self.type->tool && item_self.type->tool->power_draw > 0_W ) ) ) {
                 bool print_prot = true;
                 if( parts->test( iteminfo_parts::ARMOR_PROTECTION ) ) {
-                    print_prot = !tmp.armor_full_protection_info( info, parts );
+                    print_prot = !ccb::domains::items::armor_full_protection_info( tmp,  info, parts );
                 }
                 if( print_prot ) {
-                    tmp.armor_protection_info( info, parts, batch, debug );
+                    ccb::domains::items::armor_protection_info( tmp,  info, parts, batch, debug );
                 }
                 armor_protect_dmg_info( tmp.damage(), info );
 
@@ -351,21 +354,21 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
             bool print_prot = true;
             if( parts->test( iteminfo_parts::ARMOR_PROTECTION ) ) {
-                print_prot = !tmp.armor_full_protection_info( info, parts );
+                print_prot = !ccb::domains::items::armor_full_protection_info( tmp,  info, parts );
             }
             if( print_prot ) {
-                tmp.armor_protection_info( info, parts, batch, debug );
+                ccb::domains::items::armor_protection_info( tmp,  info, parts, batch, debug );
             }
             armor_protect_dmg_info( tmp.damage(), info );
         } else {
             bool print_prot = true;
             if( parts->test( iteminfo_parts::ARMOR_PROTECTION ) ) {
-                print_prot = !armor_full_protection_info( info, parts );
+                print_prot = !ccb::domains::items::armor_full_protection_info( item_self,  info, parts );
             }
             if( print_prot ) {
-                armor_protection_info( info, parts, batch, debug );
+                ccb::domains::items::armor_protection_info( item_self,  info, parts, batch, debug );
             }
-            armor_protect_dmg_info( damage(), info );
+            armor_protect_dmg_info( item_self.damage(), info );
         }
     }
 
@@ -375,7 +378,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     if( show_bodygraph ) {
         insert_separation_line( info );
 
-        auto bg_cb = [this]( const bodygraph_part * bgp, const std::string & sym ) {
+        auto bg_cb = [&item_self]( const bodygraph_part * bgp, const std::string & sym ) {
             if( !bgp ) {
                 return sym;  // it's " "
             }
@@ -386,7 +389,7 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
             nc_color clr = c_dark_gray;
             int cov_val = 0;
             for( const sub_bodypart_id &sid : grp ) {
-                int tmp = get_coverage( sid );
+                int tmp = ccb::domains::items::get_coverage( item_self,  sid );
                 cov_val = tmp > cov_val ? tmp : cov_val;
             }
             if( cov_val <= 5 ) {
@@ -413,74 +416,74 @@ void item::armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     }
 }
 
-void item::animal_armor_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
-                              int /*batch*/, bool /*debug*/ ) const
+void ccb::domains::items::animal_armor_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
+                              int /*batch*/, bool /*debug*/ )
 {
-    if( !is_pet_armor() ) {
+    if( !ccb::domains::items::is_pet_armor( item_self ) ) {
         return;
     }
-    pet_armor_protection_info( info, parts );
+    ccb::domains::items::pet_armor_protection_info( item_self,  info, parts );
 }
 
-void item::armor_fit_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                           bool /*debug*/ ) const
+void ccb::domains::items::armor_fit_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
+                           bool /*debug*/ )
 {
-    if( !is_armor() ) {
+    if( !item_self.is_armor() ) {
         return;
     }
 
     Character &player_character = get_player_character();
-    const sizing sizing_level = get_sizing( player_character );
+    const item::sizing sizing_level = ccb::domains::items::get_sizing( item_self,  player_character );
 
     if( parts->test( iteminfo_parts::DESCRIPTION_FLAGS_FITS ) ) {
         switch( sizing_level ) {
-            case sizing::human_sized_human_char:
-                if( has_flag( flag_FIT ) ) {
+            case item::sizing::human_sized_human_char:
+                if( item_self.has_flag( flag_FIT ) ) {
                     info.emplace_back( "DESCRIPTION",
                                        _( "* This clothing <info>fits</info> you perfectly." ) );
                 }
                 break;
-            case sizing::big_sized_big_char:
-                if( has_flag( flag_FIT ) ) {
+            case item::sizing::big_sized_big_char:
+                if( item_self.has_flag( flag_FIT ) ) {
                     info.emplace_back( "DESCRIPTION", _( "* This clothing <info>fits</info> "
                                        "your large frame perfectly." ) );
                 }
                 break;
-            case sizing::small_sized_small_char:
-                if( has_flag( flag_FIT ) ) {
+            case item::sizing::small_sized_small_char:
+                if( item_self.has_flag( flag_FIT ) ) {
                     info.emplace_back( "DESCRIPTION", _( "* This clothing <info>fits</info> "
                                        "your small frame perfectly." ) );
                 }
                 break;
-            case sizing::big_sized_human_char:
+            case item::sizing::big_sized_human_char:
                 info.emplace_back( "DESCRIPTION", _( "* This clothing is <bad>oversized</bad> "
                                    "and does <bad>not fit</bad> you." ) );
                 break;
-            case sizing::big_sized_small_char:
+            case item::sizing::big_sized_small_char:
                 info.emplace_back( "DESCRIPTION",
                                    _( "* This clothing is hilariously <bad>oversized</bad> "
                                       "and does <bad>not fit</bad> your <info>abnormally "
                                       "small mutated anatomy</info>." ) );
                 break;
-            case sizing::human_sized_big_char:
+            case item::sizing::human_sized_big_char:
                 info.emplace_back( "DESCRIPTION",
                                    _( "* This clothing is <bad>normal sized</bad> and does "
                                       "<bad>not fit</info> your <info>abnormally large "
                                       "mutated anatomy</info>." ) );
                 break;
-            case sizing::human_sized_small_char:
+            case item::sizing::human_sized_small_char:
                 info.emplace_back( "DESCRIPTION",
                                    _( "* This clothing is <bad>normal sized</bad> and does "
                                       "<bad>not fit</bad> your <info>abnormally small "
                                       "mutated anatomy</info>." ) );
                 break;
-            case sizing::small_sized_big_char:
+            case item::sizing::small_sized_big_char:
                 info.emplace_back( "DESCRIPTION",
                                    _( "* This clothing is hilariously <bad>undersized</bad> "
                                       "and does <bad>not fit</bad> your <info>abnormally "
                                       "large mutated anatomy</info>." ) );
                 break;
-            case sizing::small_sized_human_char:
+            case item::sizing::small_sized_human_char:
                 info.emplace_back( "DESCRIPTION", _( "* This clothing is <bad>undersized</bad> "
                                    "and does <bad>not fit</bad> you." ) );
                 break;
@@ -490,22 +493,22 @@ void item::armor_fit_info( std::vector<iteminfo> &info, const iteminfo_query *pa
     }
 
     if( parts->test( iteminfo_parts::DESCRIPTION_FLAGS_VARSIZE ) ) {
-        if( has_flag( flag_VARSIZE ) ) {
+        if( item_self.has_flag( flag_VARSIZE ) ) {
             std::string resize_str;
-            if( has_flag( flag_FIT ) ) {
+            if( item_self.has_flag( flag_FIT ) ) {
                 switch( sizing_level ) {
-                    case sizing::small_sized_human_char:
+                    case item::sizing::small_sized_human_char:
                         resize_str = _( "<info>can be upsized</info>" );
                         break;
-                    case sizing::human_sized_small_char:
+                    case item::sizing::human_sized_small_char:
                         resize_str = _( "<info>can be downsized</info>" );
                         break;
-                    case sizing::big_sized_human_char:
-                    case sizing::big_sized_small_char:
+                    case item::sizing::big_sized_human_char:
+                    case item::sizing::big_sized_small_char:
                         resize_str = _( "<bad>can not be downsized</bad>" );
                         break;
-                    case sizing::small_sized_big_char:
-                    case sizing::human_sized_big_char:
+                    case item::sizing::small_sized_big_char:
+                    case item::sizing::human_sized_big_char:
                         resize_str = _( "<bad>can not be upsized</bad>" );
                         break;
                     default:
@@ -517,18 +520,18 @@ void item::armor_fit_info( std::vector<iteminfo> &info, const iteminfo_query *pa
                 }
             } else {
                 switch( sizing_level ) {
-                    case sizing::small_sized_human_char:
+                    case item::sizing::small_sized_human_char:
                         resize_str = _( " and <info>upsized</info>" );
                         break;
-                    case sizing::human_sized_small_char:
+                    case item::sizing::human_sized_small_char:
                         resize_str = _( " and <info>downsized</info>" );
                         break;
-                    case sizing::big_sized_human_char:
-                    case sizing::big_sized_small_char:
+                    case item::sizing::big_sized_human_char:
+                    case item::sizing::big_sized_small_char:
                         resize_str = _( " but <bad>not downsized</bad>" );
                         break;
-                    case sizing::small_sized_big_char:
-                    case sizing::human_sized_big_char:
+                    case item::sizing::small_sized_big_char:
+                    case item::sizing::human_sized_big_char:
                         resize_str = _( " but <bad>not upsized</bad>" );
                         break;
                     default:
@@ -544,16 +547,16 @@ void item::armor_fit_info( std::vector<iteminfo> &info, const iteminfo_query *pa
         }
     }
 
-    if( is_sided() && parts->test( iteminfo_parts::DESCRIPTION_FLAGS_SIDED ) ) {
+    if( ccb::domains::items::is_sided( item_self ) && parts->test( iteminfo_parts::DESCRIPTION_FLAGS_SIDED ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This item can be worn on <info>either side</info> of "
                               "the body." ) );
     }
-    if( is_power_armor() && parts->test( iteminfo_parts::DESCRIPTION_FLAGS_POWERARMOR ) ) {
+    if( ccb::domains::items::is_power_armor( item_self ) && parts->test( iteminfo_parts::DESCRIPTION_FLAGS_POWERARMOR ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This gear is a part of power armor." ) );
         if( parts->test( iteminfo_parts::DESCRIPTION_FLAGS_POWERARMOR_RADIATIONHINT ) ) {
-            if( covers( bodypart_id( "head" ) ) ) {
+            if( ccb::domains::items::covers( item_self,  bodypart_id( "head" ) ) ) {
                 info.emplace_back( "DESCRIPTION",
                                    _( "* When worn with a power armor suit, it will "
                                       "<good>fully protect</good> you from "
@@ -567,10 +570,10 @@ void item::armor_fit_info( std::vector<iteminfo> &info, const iteminfo_query *pa
         }
     }
 
-    if( typeId() == itype_rad_badge && parts->test( iteminfo_parts::DESCRIPTION_IRRADIATION ) ) {
+    if( item_self.typeId() == itype_rad_badge && parts->test( iteminfo_parts::DESCRIPTION_IRRADIATION ) ) {
         info.emplace_back( "DESCRIPTION",
                            string_format( _( "* The film strip on the badge is %s." ),
-                                          rad_badge_color( irradiation ).first ) );
+                                          rad_badge_color( item_self.irradiation ).first ) );
     }
 }
 

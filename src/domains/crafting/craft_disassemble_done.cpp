@@ -109,6 +109,10 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_disassembly( "disassembly" );
 static const itype_id itype_plut_cell( "plut_cell" );
@@ -124,7 +128,7 @@ void ccb::domains::character::complete_disassemble( Character &char_self,  item_
     if( !target || target->typeId() != itype_disassembly ) {
         return;
     }
-    const recipe &rec = target->get_making();
+    const recipe &rec = ccb::domains::items::get_making( *(target) );
     if( rec ) {
         ccb::domains::character::complete_disassemble( char_self,  target, rec );
     }
@@ -149,7 +153,7 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
     // state instead, including the recipe, progress and original components.
     const std::string original_workpiece = ::serialize( *target );
     const item_source source = capture_item_source( char_self, target );
-    const int quantity = target->get_making_batch_size();
+    const int quantity = ccb::domains::items::get_making_batch_size( *(target) );
     if( quantity <= 0 ) {
         return {};
     }
@@ -203,12 +207,12 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
                 }
                 compcount = static_cast < int >( total );
             }
-            newit.compress_charges_or_liquid( compcount );
+            ccb::domains::items::compress_charges_or_liquid( newit,  compcount );
 
             // If the recipe has a `FULL_MAGAZINE` flag, spawn any magazines full of ammo
             if( newit.is_magazine() && dis.has_flag( flag_FULL_MAGAZINE ) ) {
-                if( const std::optional < ammotype > at = item::ammotype_of( newit.ammo_default() ) ) {
-                    newit.ammo_set( newit.ammo_default(), newit.ammo_capacity( *at ) );
+                if( const std::optional < ammotype > at = ccb::domains::items::ammotype_of( newit.ammo_default() ) ) {
+                    newit.ammo_set( newit.ammo_default(), ccb::domains::items::ammo_capacity( newit,  *at ) );
                 }
             }
 
@@ -273,8 +277,8 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
             // use newit, the default constructed.
             item act_item = newit;
 
-            if( act_item.has_temperature() ) {
-                act_item.set_item_temperature( get_weather().get_temperature( loc ) );
+            if( ccb::domains::items::has_temperature( act_item ) ) {
+                ccb::domains::items::set_item_temperature( act_item,  get_weather().get_temperature( loc ) );
             }
 
             // Refitted clothing disassembles into refitted components (when applicable)
@@ -287,7 +291,7 @@ std::vector < item_location > ccb::domains::character::complete_disassemble( Cha
                 act_item.set_flag( flag_FILTHY );
             }
 
-            act_item.set_relative_rot( dis_item.get_relative_rot() );
+            ccb::domains::items::set_relative_rot( act_item,  ccb::domains::items::get_relative_rot( dis_item ) );
             act_item.set_owner( char_self );
 
             ret_val < item > removed = dis_item.components.remove( newit.typeId() );
@@ -431,7 +435,7 @@ void drop_or_handle( const item &newit, Character &p )
 void remove_ammo( item &dis_item, Character &p )
 {
     dis_item.remove_items_with( [&p]( const item & it ) {
-        if( it.is_irremovable() || !( it.is_gunmod() || it.is_toolmod() || ( it.is_magazine() &&
+        if( ccb::domains::items::is_irremovable( it ) || !( it.is_gunmod() || ccb::domains::items::is_toolmod( it ) || ( it.is_magazine() &&
                 !it.is_tool() ) ) ) {
             return false;
         }

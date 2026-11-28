@@ -36,6 +36,9 @@
 #include "visitable.h"
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammotype ammo_money( "money" );
 static const itype_id itype_cash_card( "cash_card" );
@@ -45,7 +48,7 @@ int ebooksave_activity_actor::total_pages(
 {
     int pages = 0;
     for( const item_location &book : books ) {
-        pages += item::pages_in_book( *book->type );
+        pages += ccb::domains::items::pages_in_book( *book->type );
     }
     return pages;
 }
@@ -63,7 +66,7 @@ int ebooksave_activity_actor::required_charges(
     const item_location &ereader )
 {
     const int charges = total_pages( books ) / pages_per_charge;
-    return charges * ereader->ammo_required();
+    return charges * ccb::domains::items::ammo_required( *(ereader) );
 }
 
 void ebooksave_activity_actor::start_scanning_next_book( player_activity &act )
@@ -78,7 +81,7 @@ void ebooksave_activity_actor::start_scanning_next_book( player_activity &act )
         return;
     }
     const item_location &current_book = books.back();
-    const int pages_in_current_book = item::pages_in_book( *current_book->type );
+    const int pages_in_current_book = ccb::domains::items::pages_in_book( *current_book->type );
     turns_left_on_current_book = to_turns<int>( pages_in_current_book * time_per_page );
     act.moves_left = to_moves<int>( required_time( books ) );
 }
@@ -97,7 +100,7 @@ void ebooksave_activity_actor::do_turn( player_activity &act, Character &who )
     // The device may have disappeared, or its item_location may have failed to
     // resolve after loading a save.  Do not dereference a lost (or legacy
     // index-mismatched) target.
-    if( !ereader || !ereader->is_estorage() ) {
+    if( !ereader || !ccb::domains::items::is_estorage( *(ereader) ) ) {
         who.add_msg_player_or_npc(
             _( "You no longer have the e-book reader!" ),
             _( "<npcname> no longer has the e-book reader!" ) );
@@ -107,7 +110,7 @@ void ebooksave_activity_actor::do_turn( player_activity &act, Character &who )
 
     // only consume charges every pages_per_charge pages
     if( calendar::once_every( pages_per_charge * time_per_page ) ) {
-        if( !ereader->ammo_sufficient( &who ) ) {
+        if( !ccb::domains::items::ammo_sufficient( *(ereader),  &who ) ) {
             add_msg_if_player_sees(
                 who,
                 _( "%1$s %2$s ran out of batteries." ),
@@ -117,7 +120,7 @@ void ebooksave_activity_actor::do_turn( player_activity &act, Character &who )
             return;
         }
 
-        ereader->consume_tool_uses( 1, get_map(), who.pos_bub(), &who );
+        ccb::domains::items::consume_tool_uses( *(ereader),  1, get_map(), who.pos_bub(), &who );
     }
 
     turns_left_on_current_book--;
@@ -140,7 +143,7 @@ void ebooksave_activity_actor::completed_scanning_current_book( player_activity 
         ereader->put_in( *scanned_book, pocket_type::E_FILE_STORAGE );
 
         if( who.capabilities().requires_prompts ) {
-            if( scanned_book->is_identifiable() && !who.has_identified( scanned_book->typeId() ) ) {
+            if( ccb::domains::items::is_identifiable( *(scanned_book) ) && !who.has_identified( scanned_book->typeId() ) ) {
                 who.identify( *scanned_book );
             }
         }
@@ -269,7 +272,7 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         // immediately convert bill to e-money
         int value = units::to_cent( cash_item->type->price );
         value *= 0.99;  // subtract fee
-        if( value > destination_cash_card->ammo_capacity( ammo_money ) -
+        if( value > ccb::domains::items::ammo_capacity( *(destination_cash_card),  ammo_money ) -
             destination_cash_card->ammo_remaining() ) {
             const std::string msg = _( "Destination card is full." );
             if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
@@ -312,7 +315,7 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
             }
             // should we check for max capacity here?
             if( cash_card_withdraw->ammo_remaining() >
-                destination_cash_card->ammo_capacity( ammo_money ) - destination_cash_card->ammo_remaining() ) {
+                ccb::domains::items::ammo_capacity( *(destination_cash_card),  ammo_money ) - destination_cash_card->ammo_remaining() ) {
                 add_msg( m_info,
                          _( "Your highest-value cash card is full; remove from inventory and try another cash card." ) );
                 act.set_to_null();
@@ -367,7 +370,7 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
             if( inserted == cash_amount ) {
                 break;
             }
-            int max_cap = cc->ammo_capacity( ammo_money ) - cc->ammo_remaining();
+            int max_cap = ccb::domains::items::ammo_capacity( *(cc),  ammo_money ) - cc->ammo_remaining();
             int to_insert = std::min( max_cap, remaining );
             // insert whatever there's room for + the old balance.
             cc->ammo_set( cc->ammo_default(), to_insert + cc->ammo_remaining() );

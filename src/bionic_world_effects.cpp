@@ -21,6 +21,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/items/item_combat_ops.h"
 
 bool bionic_resonance( Character &who, map &here )
 {
@@ -70,7 +71,7 @@ bool bionic_magnetic_attraction( Character &who, map &here )
         }
         map_stack stack = here.i_at( p );
         for( auto it = stack.begin(); it != stack.end(); ++it ) {
-            if( it->weight() < weight_cap && it->made_of_any( affected_materials ) ) {
+            if( it->weight() < weight_cap && ccb::domains::items::made_of_any( *(it),  affected_materials ) ) {
                 affected.emplace_back( *it, here.get_abs( p ) );
                 stack.erase( it );
                 break;

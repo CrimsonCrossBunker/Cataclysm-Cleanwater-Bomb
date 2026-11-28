@@ -120,6 +120,7 @@
 #include "zzip.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const efftype_id effect_gliding( "gliding" );
@@ -552,7 +553,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
                 _( "There is a sheer drop halfway down.  Climb your grappling hook down?" ) ) ) {
             rope_ladder = true;
             for( item &used_item : who.use_amount( itype_grapnel, 1 ) ) {
-                used_item.spill_contents( who );
+                ccb::domains::items::spill_contents( used_item,  who );
             }
         } else {
             return std::nullopt;
@@ -564,7 +565,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
                 _( "There is a sheer drop halfway down.  Climb your rope down?" ) ) ) {
             rope_ladder = true;
             for( item &used_item : who.use_amount( itype_rope_30, 1 ) ) {
-                used_item.spill_contents( who );
+                ccb::domains::items::spill_contents( used_item,  who );
             }
         } else {
             return std::nullopt;

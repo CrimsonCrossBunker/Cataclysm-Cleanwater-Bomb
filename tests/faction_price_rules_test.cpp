@@ -24,6 +24,9 @@
 #include "legacy_frontends/menus/trade_ui.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class Character;
 
@@ -64,8 +67,8 @@ TEST_CASE( "basic_price_check", "[npc][trade]" )
     }
 
     item m4( itype_debug_modular_m4_carbine );
-    item mag( m4.magazine_default() );
-    int const ammo_amount = mag.remaining_ammo_capacity();
+    item mag( ccb::domains::items::magazine_default( m4 ) );
+    int const ammo_amount = ccb::domains::items::remaining_ammo_capacity( mag );
     item ammo( mag.ammo_default(), calendar::turn, ammo_amount );
     item bomba( itype_test_bomba );
     REQUIRE( bomba.type->price_post != units::from_cent( 0 ) );
@@ -115,7 +118,7 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     clear_character( remote );
     const itype_id ammo( "9mm" );
     item pack( itype_debug_backpack );
-    pack.force_insert_item( item( ammo, calendar::turn, 80 ), pocket_type::CONTAINER );
+    ccb::domains::items::force_insert_item( pack,  item( ammo, calendar::turn, 80 ), pocket_type::CONTAINER );
     const auto worn = remote.wear_item( pack, false );
     REQUIRE( worn );
     item *other_stack = ( *worn )->get_contents().all_items_top().front();
@@ -264,7 +267,7 @@ TEST_CASE( "faction_price_rules", "[npc][factions][trade]" )
         item const battery( itype_battery );
         item tbd( itype_test_battery_disposable );
         int const battery_price = *guy.get_price_rules( battery )->price;
-        REQUIRE( battery.price( true ) != battery_price );
+        REQUIRE( ccb::domains::items::price( battery,  true ) != battery_price );
         trade_selector::entry_t tbd_entry{
             item_location{ map_cursor( tripoint_bub_ms::zero ), &tbd }, 1 };
 

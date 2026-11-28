@@ -63,6 +63,9 @@
 #include "value_ptr.h"
 #include "weather_gen.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_WAIT_WEATHER( "ACT_WAIT_WEATHER" );
 
@@ -280,13 +283,13 @@ void retroactively_fill_from_funnel( item &it, const trap &tr, const time_point 
     }
 
     // bday == last fill check
-    it.set_birthday( end );
+    ccb::domains::items::set_birthday( it,  end );
     weather_sum data = sum_conditions( start, end, pos );
 
     // Technically 0.0 division is OK, but it will be cleaner without it
     if( data.rain_amount > 0 ) {
         const int rain = roll_remainder( 1.0 / tr.funnel_turns_per_charge( data.rain_amount ) );
-        it.add_rain_to_container( rain );
+        ccb::domains::items::add_rain_to_container( it,  rain );
         // add_msg_debug( "Retroactively adding %d water from turn %d to %d", rain, startturn, endturn);
     }
 }
@@ -294,19 +297,19 @@ void retroactively_fill_from_funnel( item &it, const trap &tr, const time_point 
 /**
  * Add charge(s) of rain to given container, possibly contaminating it.
  */
-void item::add_rain_to_container( int charges )
+void ccb::domains::items::add_rain_to_container( item &item_self,  int charges )
 {
     if( charges <= 0 ) {
         return;
     }
     item ret( itype_water, calendar::turn );
-    const int capa = get_remaining_capacity_for_liquid( ret, true );
+    const int capa = ccb::domains::items::get_remaining_capacity_for_liquid( item_self,  ret, true );
     ret.charges = std::min( charges, capa );
-    if( contents.can_contain( ret ).success() ) {
+    if( item_self.get_contents().can_contain( ret ).success() ) {
         // This is easy. Just add 1 charge of the rain liquid to the container.
-        put_in( ret, pocket_type::CONTAINER );
+        item_self.put_in( ret, pocket_type::CONTAINER );
     } else {
-        item *found_liq = contents.get_item_with( [&]( const item & liquid ) {
+        item *found_liq = item_self.get_contents().get_item_with( [&]( const item & liquid ) {
             return liquid.typeId() == itype_water;
         } );
         if( found_liq == nullptr ) {
@@ -394,14 +397,14 @@ static void fill_funnels( double rain_depth_mm_per_hour, const trap &tr,
             auto container = items.end();
             for( auto candidate_container = items.begin(); candidate_container != items.end();
                  ++candidate_container ) {
-                if( candidate_container->is_funnel_container( maxcontains ) ) {
+                if( ccb::domains::items::is_funnel_container( *(candidate_container),  maxcontains ) ) {
                     container = candidate_container;
                 }
             }
 
             if( container != items.end() ) {
-                container->add_rain_to_container( 1 );
-                container->set_age( 0_turns );
+                ccb::domains::items::add_rain_to_container( *(container),  1 );
+                ccb::domains::items::set_age( *(container),  0_turns );
             }
         }
     }

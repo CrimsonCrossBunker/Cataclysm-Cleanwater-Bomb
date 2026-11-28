@@ -145,6 +145,9 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const crafting_category_id crafting_category_CC_FOOD( "CC_FOOD" );
 static const efftype_id effect_contacts( "contacts" );
@@ -263,16 +266,16 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
     };
     std::vector<cooker_opt> cooker_opts;
 
-    item *dish_it = it->get_item_with(
+    item *dish_it = ccb::domains::items::get_item_with( *(it), 
     []( const item & it ) {
-        return !( it.is_toolmod() || it.is_magazine() );
+        return !( ccb::domains::items::is_toolmod( it ) || it.is_magazine() );
     } );
 
     if( it->active ) {
         cooker_opts.push_back( { mc_stop, true, 's', _( "Stop cooking" ) } );
     } else {
         if( dish_it == nullptr ) {
-            if( it->ammo_remaining_linked( here, p ) < charges_to_start ) {
+            if( ccb::domains::items::ammo_remaining_linked( *(it),  here, p ) < charges_to_start ) {
                 p->add_msg_if_player( _( "Batteries are low." ) );
                 return 0;
             }
@@ -348,7 +351,7 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
     if( mc_take == choice ) {
         item &dish = *dish_it;
         if( dish.has_flag( flag_FROZEN ) ) {
-            dish.cold_up();  //don't know how to check if the dish is frozen liquid and prevent extraction of it into inventory...
+            ccb::domains::items::cold_up( dish );  //don't know how to check if the dish is frozen liquid and prevent extraction of it into inventory...
         }
         const std::string dish_name = dish.tname( dish.charges, false );
         const bool is_delicious = dish.has_flag( flag_HOT ) && dish.has_flag( flag_EATEN_HOT );
@@ -460,7 +463,7 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
             const int all_charges = charges_to_start + mealtime * units::to_watt(
                                         it->type->tool->power_draw ) / 1000 / 1000;
 
-            if( it->ammo_remaining_linked( here, p ) < all_charges ) {
+            if( ccb::domains::items::ammo_remaining_linked( *(it),  here, p ) < all_charges ) {
 
                 p->add_msg_if_player( m_warning,
                                       _( "The multi-cooker needs %d charges to cook this dish." ),
@@ -488,7 +491,7 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
                                   _( "The screen flashes blue symbols and scales as the multi-cooker begins to shake." ) );
 
             it->convert( itype_multi_cooker_filled, p ).active = true;
-            it->ammo_consume( charges_to_start - charge_buffer, pos, p );
+            ccb::domains::items::ammo_consume( *(it),  charges_to_start - charge_buffer, pos, p );
 
             p->practice( skill_cooking, meal->difficulty * 3 ); //little bonus
 
@@ -573,12 +576,12 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
     const int charge_buffer = 2;
 
     //stop action before power runs out and iuse deletes the cooker
-    if( it->ammo_remaining_linked( here, p ) < charge_buffer ) {
+    if( ccb::domains::items::ammo_remaining_linked( *(it),  here, p ) < charge_buffer ) {
         it->active = false;
         it->erase_var( "RECIPE" );
         it->convert( itype_multi_cooker, p );
         //drain the buffer amount given at activation
-        it->ammo_consume( charge_buffer, pos, p );
+        ccb::domains::items::ammo_consume( *(it),  charge_buffer, pos, p );
         p->add_msg_if_player( m_info,
                               _( "Batteries low, entering standby mode.  With a low buzzing sound the multi-cooker shuts down." ) );
         return 0;
@@ -603,16 +606,16 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
         //TODO: Allow variables to be cata_variant ids
         item meal( itype_id( it->get_var( "DISH" ) ), time_point( calendar::turn ), 1 );
         if( ( *recipe_id( it->get_var( "RECIPE" ) ) ).hot_result() ) {
-            meal.heat_up();
+            ccb::domains::items::heat_up( meal );
         } else {
-            meal.set_item_temperature( std::max( temperatures::cold,
+            ccb::domains::items::set_item_temperature( meal,  std::max( temperatures::cold,
                                                  get_weather().get_temperature( pos ) ) );
         }
 
         it->active = false;
         it->erase_var( "COOKTIME" );
         it->convert( itype_multi_cooker, p );
-        if( it->can_contain( meal ).success() ) {
+        if( ccb::domains::items::can_contain( *(it),  meal ).success() ) {
             it->put_in( meal, pocket_type::CONTAINER );
         } else {
             add_msg( m_info,

@@ -102,14 +102,18 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const item_category_id item_category_maps( "maps" );
 static const itype_id itype_disassembly( "disassembly" );
 
-bool item::is_bionic() const
+bool ccb::domains::items::is_bionic( const item &item_self )
 {
-    return !!type->bionic;
+    return !!item_self.type->bionic;
 }
 
 bool item::is_comestible() const
@@ -144,71 +148,71 @@ bool item::is_compostable() const
     return !!type->compostable;
 }
 
-bool item::is_food_container() const
+bool ccb::domains::items::is_food_container( const item &item_self )
 {
-    return ( !is_food() && has_item_with( []( const item & food ) {
+    return ( !item_self.is_food() && item_self.has_item_with( []( const item & food ) {
         return food.is_food();
     } ) ) ||
-    ( is_craft() && !craft_data_->disassembly &&
-      craft_data_->making->create_results().front().is_food_container() );
+    ( item_self.is_craft() && !item_self.runtime_state().craft_data_->disassembly &&
+      ccb::domains::items::is_food_container( item_self.runtime_state().craft_data_->making->create_results().front() ) );
 }
 
-bool item::has_temperature() const
+bool ccb::domains::items::has_temperature( const item &item_self )
 {
-    return ( is_comestible() && !has_flag( flag_NO_TEMP ) )  || is_corpse();
+    return ( item_self.is_comestible() && !item_self.has_flag( flag_NO_TEMP ) )  || item_self.is_corpse();
 }
 
 bool item::is_corpse() const
 {
-    return corpse != nullptr &&
+    return runtime_state_.corpse_ptr() != nullptr &&
            ( combined_hot_flags() & static_cast<uint64_t>( hot_flag_bit::CORPSE ) ) != 0;
 }
 
-const mtype *item::get_mtype() const
+const mtype *ccb::domains::items::get_mtype( const item &item_self )
 {
-    return corpse;
+    return item_self.runtime_state().corpse_ptr();
 }
 
-float item::get_specific_heat_liquid() const
+float ccb::domains::items::get_specific_heat_liquid( const item &item_self )
 {
-    if( is_comestible() ) {
-        return get_comestible()->specific_heat_liquid;
+    if( item_self.is_comestible() ) {
+        return item_self.get_comestible()->specific_heat_liquid;
     }
-    return made_of_types()[0]->specific_heat_liquid();
+    return ccb::domains::items::made_of_types( item_self )[0]->specific_heat_liquid();
 }
 
-float item::get_specific_heat_solid() const
+float ccb::domains::items::get_specific_heat_solid( const item &item_self )
 {
-    if( is_comestible() ) {
-        return get_comestible()->specific_heat_solid;
+    if( item_self.is_comestible() ) {
+        return item_self.get_comestible()->specific_heat_solid;
     }
-    return made_of_types()[0]->specific_heat_solid();
+    return ccb::domains::items::made_of_types( item_self )[0]->specific_heat_solid();
 }
 
-float item::get_latent_heat() const
+float ccb::domains::items::get_latent_heat( const item &item_self )
 {
-    if( is_comestible() ) {
-        return get_comestible()->latent_heat;
+    if( item_self.is_comestible() ) {
+        return item_self.get_comestible()->latent_heat;
     }
-    return made_of_types()[0]->latent_heat();
+    return ccb::domains::items::made_of_types( item_self )[0]->latent_heat();
 }
 
-units::temperature item::get_freeze_point() const
+units::temperature ccb::domains::items::get_freeze_point( const item &item_self )
 {
-    if( is_comestible() ) {
-        return units::from_celsius( get_comestible()->freeze_point );
+    if( item_self.is_comestible() ) {
+        return units::from_celsius( item_self.get_comestible()->freeze_point );
     }
-    return units::from_celsius( made_of_types()[0]->freeze_point() );
+    return units::from_celsius( ccb::domains::items::made_of_types( item_self )[0]->freeze_point() );
 }
 
-void item::set_mtype( const mtype *const m )
+void ccb::domains::items::set_mtype( item &item_self,  const mtype *const m )
 {
     // This is potentially dangerous, e.g. for corpse items, which *must* have a valid mtype pointer.
     if( m == nullptr ) {
-        debugmsg( "setting item::corpse of %s to NULL", tname() );
+        debugmsg( "setting item::corpse of %s to NULL", item_self.tname() );
         return;
     }
-    corpse = m;
+    item_self.runtime_state().ensure_corpse_data().corpse = m;
 }
 
 bool item::is_book() const
@@ -216,79 +220,79 @@ bool item::is_book() const
     return !!type->book;
 }
 
-std::string item::get_book_skill() const
+std::string ccb::domains::items::get_book_skill( const item &item_self )
 {
-    if( is_book() ) {
-        if( type->book->skill->ident() != skill_id::NULL_ID() ) {
-            return type->book->skill->name();
+    if( item_self.is_book() ) {
+        if( item_self.type->book->skill->ident() != skill_id::NULL_ID() ) {
+            return item_self.type->book->skill->name();
         }
     }
     return "";
 }
 
-bool item::is_map() const
+bool ccb::domains::items::is_map( const item &item_self )
 {
-    return get_category_shallow().get_id() == item_category_maps ||
-           type->use_methods.count( "reveal_map" );
+    return ccb::domains::items::get_category_shallow( item_self ).get_id() == item_category_maps ||
+           item_self.type->use_methods.count( "reveal_map" );
 }
 
-bool item::is_engine() const
+bool ccb::domains::items::is_engine( const item &item_self )
 {
-    return !!type->engine;
+    return !!item_self.type->engine;
 }
 
-bool item::is_wheel() const
+bool ccb::domains::items::is_wheel( const item &item_self )
 {
-    return !!type->wheel;
+    return !!item_self.type->wheel;
 }
 
-bool item::is_irremovable() const
+bool ccb::domains::items::is_irremovable( const item &item_self )
 {
-    return has_flag( flag_IRREMOVABLE );
+    return item_self.has_flag( flag_IRREMOVABLE );
 }
 
-bool item::is_identifiable() const
+bool ccb::domains::items::is_identifiable( const item &item_self )
 {
-    return is_book();
+    return item_self.is_book();
 }
 
-int item::wheel_area() const
+int ccb::domains::items::wheel_area( const item &item_self )
 {
-    return is_wheel() ? type->wheel->diameter * type->wheel->width : 0;
+    return ccb::domains::items::is_wheel( item_self ) ? item_self.type->wheel->diameter * item_self.type->wheel->width : 0;
 }
 
-bool item::is_salvageable() const
+bool ccb::domains::items::is_salvageable( const item &item_self )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return false;
     }
     // None of the materials are salvageable or they turn into the original item
-    const std::map<material_id, int> &mats = made_of();
-    if( std::none_of( mats.begin(), mats.end(), [this]( const std::pair<material_id, int> &m ) {
-    return m.first->salvaged_into().has_value() && m.first->salvaged_into().value() != type->get_id();
+    const std::map<material_id, int> &mats = item_self.made_of();
+    if( std::none_of( mats.begin(), mats.end(), [&item_self]( const std::pair<material_id, int> &m ) {
+    return m.first->salvaged_into().has_value() && m.first->salvaged_into().value() != item_self.type->get_id();
     } ) ) {
         return false;
     }
-    return !has_flag( flag_NO_SALVAGE );
+    return !item_self.has_flag( flag_NO_SALVAGE );
 }
 
-bool item::is_disassemblable() const
+bool ccb::domains::items::is_disassemblable( const item &item_self )
 {
-    return !ethereal && ( recipe_dictionary::get_uncraft( typeId() ) || typeId() == itype_disassembly );
+    return !item_self.ethereal && ( recipe_dictionary::get_uncraft( item_self.typeId() ) || item_self.typeId() == itype_disassembly );
 }
 
 bool item::is_craft() const
 {
-    return craft_data_ != nullptr;
+    return runtime_state_.craft_data_ != nullptr;
 }
 
 bool item::is_emissive() const
 {
-    if( light.luminance > 0 || type->light_emission > 0 ) {
+    if( runtime_state_.light.luminance > 0 || type->light_emission > 0 ) {
         return true;
     }
 
-    for( const item_pocket *pkt : get_container_and_mod_pockets() ) {
+    for( const item_pocket *pkt : ccb::domains::items::get_container_and_mod_pockets( *this ) ) {
         if( pkt->transparent() ) {
             for( const item *it : pkt->all_items_top() ) {
                 if( it->is_emissive() ) {
@@ -301,14 +305,14 @@ bool item::is_emissive() const
     return false;
 }
 
-bool item::is_deployable() const
+bool ccb::domains::items::is_deployable( const item &item_self )
 {
-    return type->can_use( "deploy_furn" ) || type->can_use( "deploy_appliance" );
+    return item_self.type->can_use( "deploy_furn" ) || item_self.type->can_use( "deploy_appliance" );
 }
 
-bool item::is_transformable() const
+bool ccb::domains::items::is_transformable( const item &item_self )
 {
-    return type->use_methods.find( "transform" ) != type->use_methods.end();
+    return item_self.type->use_methods.find( "transform" ) != item_self.type->use_methods.end();
 }
 
 bool item::is_relic() const
@@ -316,73 +320,73 @@ bool item::is_relic() const
     return !!relic_data;
 }
 
-bool item::is_same_relic( item const &rhs ) const
+bool ccb::domains::items::is_same_relic( const item &item_self,  item const &rhs )
 {
-    return ( !is_relic() && !rhs.is_relic() ) ||
-           ( is_relic() && rhs.is_relic() && *relic_data == *rhs.relic_data );
+    return ( !item_self.is_relic() && !rhs.is_relic() ) ||
+           ( item_self.is_relic() && rhs.is_relic() && *item_self.relic_data == *rhs.relic_data );
 }
 
-bool item::is_same_temperature( item const &rhs ) const
+bool ccb::domains::items::is_same_temperature( const item &item_self,  item const &rhs )
 {
     // Stackable items are treated as the same temperature regardless of
     // individual temperature flags, so they can stack and merge together.
-    if( is_stackable() && rhs.is_stackable() ) {
+    if( ccb::domains::items::is_stackable( item_self ) && ccb::domains::items::is_stackable( rhs ) ) {
         return true;
     }
-    return ( !has_temperature() && !rhs.has_temperature() ) ||
-           ( has_temperature() && rhs.has_temperature() &&
-             has_flag( flag_HOT ) == rhs.has_flag( flag_HOT ) &&
-             has_flag( flag_COLD ) == rhs.has_flag( flag_COLD ) &&
-             has_flag( flag_FROZEN ) == rhs.has_flag( flag_FROZEN ) &&
-             has_flag( flag_MELTS ) == rhs.has_flag( flag_MELTS ) );
+    return ( !ccb::domains::items::has_temperature( item_self ) && !ccb::domains::items::has_temperature( rhs ) ) ||
+           ( ccb::domains::items::has_temperature( item_self ) && ccb::domains::items::has_temperature( rhs ) &&
+             item_self.has_flag( flag_HOT ) == rhs.has_flag( flag_HOT ) &&
+             item_self.has_flag( flag_COLD ) == rhs.has_flag( flag_COLD ) &&
+             item_self.has_flag( flag_FROZEN ) == rhs.has_flag( flag_FROZEN ) &&
+             item_self.has_flag( flag_MELTS ) == rhs.has_flag( flag_MELTS ) );
 }
 
-bool item::has_relic_recharge() const
+bool ccb::domains::items::has_relic_recharge( const item &item_self )
 {
-    return is_relic() && relic_data->has_recharge();
+    return item_self.is_relic() && item_self.relic_data->has_recharge();
 }
 
-bool item::has_relic_activation() const
+bool ccb::domains::items::has_relic_activation( const item &item_self )
 {
-    return is_relic() && relic_data->has_activation();
+    return item_self.is_relic() && item_self.relic_data->has_activation();
 }
 
-bool item::can_use_relic( const Character &guy ) const
+bool ccb::domains::items::can_use_relic( const item &item_self,  const Character &guy )
 {
-    return is_relic() && relic_data->can_activate( *this, guy );
+    return item_self.is_relic() && item_self.relic_data->can_activate( item_self, guy );
 }
 
-std::vector<enchant_cache> item::get_proc_enchantments() const
+std::vector<enchant_cache> ccb::domains::items::get_proc_enchantments( const item &item_self )
 {
-    if( !is_relic() ) {
+    if( !item_self.is_relic() ) {
         return std::vector<enchant_cache> {};
     }
-    return relic_data->get_proc_enchantments();
+    return item_self.relic_data->get_proc_enchantments();
 }
 
-std::vector<enchantment> item::get_defined_enchantments() const
+std::vector<enchantment> ccb::domains::items::get_defined_enchantments( const item &item_self )
 {
-    if( !is_relic() || !type->relic_data ) {
+    if( !item_self.is_relic() || !item_self.type->relic_data ) {
         return std::vector<enchantment> {};
     }
 
-    return type->relic_data->get_defined_enchantments();
+    return item_self.type->relic_data->get_defined_enchantments();
 }
 
-double item::calculate_by_enchantment_wield( const Character &owner, double modify,
+double ccb::domains::items::calculate_by_enchantment_wield( const item &item_self,  const Character &owner, double modify,
         enchant_vals::mod value,
-        bool round_value ) const
+        bool round_value )
 {
     double add_value = 0.0;
     double mult_value = 1.0;
-    for( const enchant_cache &ench : get_proc_enchantments() ) {
+    for( const enchant_cache &ench : ccb::domains::items::get_proc_enchantments( item_self ) ) {
         if( ench.active_wield() ) {
             add_value += ench.get_value_add( value );
             mult_value += ench.get_value_multiply( value );
         }
     }
-    if( type->relic_data ) {
-        for( const enchantment &ench : type->relic_data->get_defined_enchantments() ) {
+    if( item_self.type->relic_data ) {
+        for( const enchantment &ench : item_self.type->relic_data->get_defined_enchantments() ) {
             if( ench.active_wield() ) {
                 add_value += ench.get_value_add( value, owner );
                 mult_value += ench.get_value_multiply( value, owner );
@@ -397,26 +401,26 @@ double item::calculate_by_enchantment_wield( const Character &owner, double modi
     return modify;
 }
 
-book_proficiency_bonuses item::get_book_proficiency_bonuses() const
+book_proficiency_bonuses ccb::domains::items::get_book_proficiency_bonuses( const item &item_self )
 {
     book_proficiency_bonuses ret;
 
-    if( is_estorage() ) {
-        for( const item *book : ebooks() ) {
-            ret += book->get_book_proficiency_bonuses();
+    if( ccb::domains::items::is_estorage( item_self ) ) {
+        for( const item *book : ccb::domains::items::ebooks( item_self ) ) {
+            ret += ccb::domains::items::get_book_proficiency_bonuses( *(book) );
         }
     }
 
-    if( !type->book ) {
+    if( !item_self.type->book ) {
         return ret;
     }
-    for( const book_proficiency_bonus &bonus : type->book->proficiencies ) {
+    for( const book_proficiency_bonus &bonus : item_self.type->book->proficiencies ) {
         ret.add( bonus );
     }
     return ret;
 }
 
-int item::pages_in_book( const itype &type )
+int ccb::domains::items::pages_in_book(  const itype &type )
 {
     if( !type.book ) {
         return 0;
@@ -425,65 +429,65 @@ int item::pages_in_book( const itype &type )
     return std::max( 1, static_cast<int>( units::to_gram( type.weight ) / 5 ) );
 }
 
-int item::get_chapters() const
+int ccb::domains::items::get_chapters( const item &item_self )
 {
-    if( !type->book ) {
+    if( !item_self.type->book ) {
         return 0;
     }
-    return type->book->chapters;
+    return item_self.type->book->chapters;
 }
 
-int item::get_remaining_chapters( const Character &u ) const
+int ccb::domains::items::get_remaining_chapters( const item &item_self,  const Character &u )
 {
-    const itype_id &type = typeId();
-    if( is_book() && type->book->generic ) {
+    const itype_id &type = item_self.typeId();
+    if( item_self.is_book() && type->book->generic ) {
         // NOLINTNEXTLINE(cata-translate-string-literal)
         const std::string var = string_format( "remaining-chapters-%d", u.getID().get_value() );
-        return get_var( var, get_chapters() );
+        return item_self.get_var( var, ccb::domains::items::get_chapters( item_self ) );
     }
     const std::map<itype_id, int> &book_chapters = u.progression().book_chapters;
     auto find_chapters = book_chapters.find( type );
     if( find_chapters == book_chapters.end() ) {
-        return get_chapters();
+        return ccb::domains::items::get_chapters( item_self );
     }
     return find_chapters->second;
 }
 
-void item::mark_chapter_as_read( Character &u )
+void ccb::domains::items::mark_chapter_as_read( item &item_self,  Character &u )
 {
     // books without chapters will always have remaining chapters == 0, so we don't need to store them
-    if( is_book() && get_chapters() == 0 ) {
+    if( item_self.is_book() && ccb::domains::items::get_chapters( item_self ) == 0 ) {
         return;
     }
-    if( is_book() && type->book->generic ) {
+    if( item_self.is_book() && item_self.type->book->generic ) {
         // NOLINTNEXTLINE(cata-translate-string-literal)
         const std::string var = string_format( "remaining-chapters-%d", u.getID().get_value() );
-        const int remain = std::max( 0, get_remaining_chapters( u ) - 1 );
-        set_var( var, remain );
+        const int remain = std::max( 0, ccb::domains::items::get_remaining_chapters( item_self,  u ) - 1 );
+        item_self.set_var( var, remain );
         return;
     }
-    u.progression().book_chapters[typeId()] = std::max( 0, get_remaining_chapters( u ) - 1 );
+    u.progression().book_chapters[item_self.typeId()] = std::max( 0, ccb::domains::items::get_remaining_chapters( item_self,  u ) - 1 );
 }
 
-std::set<recipe_id> item::get_saved_recipes() const
+std::set<recipe_id> ccb::domains::items::get_saved_recipes( const item &item_self )
 {
-    if( is_broken_on_active() ) {
+    if( ccb::domains::items::is_broken_on_active( item_self ) ) {
         return {};
     }
-    if( is_estorage() && efile_activity_actor::edevice_has_use( this ) ) {
-        const item *recipe_catalog = get_recipe_catalog();
+    if( ccb::domains::items::is_estorage( item_self ) && efile_activity_actor::edevice_has_use( (&item_self) ) ) {
+        const item *recipe_catalog = ccb::domains::items::get_recipe_catalog( item_self );
         if( recipe_catalog != nullptr ) {
-            return recipe_catalog->get_saved_recipes();
+            return ccb::domains::items::get_saved_recipes( *(recipe_catalog) );
         }
     }
     std::set<recipe_id> result;
-    for( const std::string &rid_str : string_split( get_var( "EIPC_RECIPES" ), ',' ) ) {
+    for( const std::string &rid_str : string_split( item_self.get_var( "EIPC_RECIPES" ), ',' ) ) {
         const recipe_id rid( rid_str );
         if( rid.is_empty() ) {
             continue;
         }
         if( !rid.is_valid() ) {
-            DebugLog( D_WARNING, D_GAME ) << type->get_id().str() <<
+            DebugLog( D_WARNING, D_GAME ) << item_self.type->get_id().str() <<
             " contained invalid recipe id '" << rid.str() << "'";
             continue;
         }
@@ -492,19 +496,19 @@ std::set<recipe_id> item::get_saved_recipes() const
     return result;
 }
 
-void item::set_saved_recipes( const std::set<recipe_id> &recipes )
+void ccb::domains::items::set_saved_recipes( item &item_self,  const std::set<recipe_id> &recipes )
 {
     const std::string csv = string_join( recipes, "," );
-    set_var( "EIPC_RECIPES", csv );
+    item_self.set_var( "EIPC_RECIPES", csv );
     // Compute from the persisted CSV so the cache reflects steady-state validity,
     // not transient state like is_broken_on_active().
-    set_var( "EIPC_RECIPES_count", ccb::internal::item_core_split::count_valid_recipes( csv ) );
+    item_self.set_var( "EIPC_RECIPES_count", ccb::internal::item_core_split::count_valid_recipes( csv ) );
 }
 
-void item::generate_recipes()
+void ccb::domains::items::generate_recipes( item &item_self )
 {
-    const memory_card_info *mmd = type->memory_card_data ? &*type->memory_card_data : nullptr;
-    std::set<recipe_id> saved_recipes = get_saved_recipes();
+    const memory_card_info *mmd = item_self.type->memory_card_data ? &*item_self.type->memory_card_data : nullptr;
+    std::set<recipe_id> saved_recipes = ccb::domains::items::get_saved_recipes( item_self );
     if( mmd != nullptr ) {
         std::set<recipe_id> candidates;
         for( const auto& [rid, r] : recipe_dict ) {
@@ -521,25 +525,25 @@ void item::generate_recipes()
             const recipe_id rid = random_entry_removed( candidates );
             saved_recipes.emplace( rid );
         }
-        set_saved_recipes( saved_recipes );
+        ccb::domains::items::set_saved_recipes( item_self,  saved_recipes );
     }
 }
-std::vector<std::pair<const recipe *, int>> item::get_available_recipes(
-    const Character &u ) const
+std::vector<std::pair<const recipe *, int>> ccb::domains::items::get_available_recipes( const item &item_self, 
+    const Character &u )
 {
     std::vector<std::pair<const recipe *, int>> recipe_entries;
-    if( is_book() ) {
-        if( !u.has_identified( typeId() ) ) {
+    if( item_self.is_book() ) {
+        if( !u.has_identified( item_self.typeId() ) ) {
             return {};
         }
 
-        for( const islot_book::recipe_with_description_t &elem : type->book->recipes ) {
+        for( const islot_book::recipe_with_description_t &elem : item_self.type->book->recipes ) {
             if( u.get_knowledge_level( elem.recipe->skill_used ) >= elem.skill_level ) {
                 recipe_entries.emplace_back( elem.recipe, elem.skill_level );
             }
         }
     } else {
-        for( const recipe_id &rid : get_saved_recipes() ) {
+        for( const recipe_id &rid : ccb::domains::items::get_saved_recipes( item_self ) ) {
             const recipe *r = &rid.obj();
             if( u.get_knowledge_level( r->skill_used ) >= r->difficulty ) {
                 recipe_entries.emplace_back( r, r->difficulty );
@@ -549,10 +553,10 @@ std::vector<std::pair<const recipe *, int>> item::get_available_recipes(
     return recipe_entries;
 }
 
-const material_type &item::get_random_material() const
+const material_type &ccb::domains::items::get_random_material( const item &item_self )
 {
     std::vector<material_id> matlist;
-    const std::map<material_id, int> &mats = made_of();
+    const std::map<material_id, int> &mats = item_self.made_of();
     matlist.reserve( mats.size() );
     for( const std::pair<const material_id, int> &mat : mats ) {
         matlist.emplace_back( mat.first );
@@ -560,55 +564,55 @@ const material_type &item::get_random_material() const
     return *random_entry( matlist, material_id::NULL_ID() );
 }
 
-const material_type &item::get_base_material() const
+const material_type &ccb::domains::items::get_base_material( const item &item_self )
 {
     // Monsters corpses are made out of what the monster is made of.
     // Corpses don't usally have specific itypes.
-    if( is_corpse() && get_corpse_mon() ) {
-        return get_corpse_mon()->mat.begin()->first.obj();
+    if( item_self.is_corpse() && ccb::domains::items::get_corpse_mon( item_self ) ) {
+        return ccb::domains::items::get_corpse_mon( item_self )->mat.begin()->first.obj();
     }
-    return type->get_base_material();
+    return item_self.type->get_base_material();
 }
 
-bool item::operator<( const item &other ) const
+bool operator<( const item &item_self, const item &other )
 {
-    const item_category &cat_a = get_category_of_contents();
-    const item_category &cat_b = other.get_category_of_contents();
+    const item_category &cat_a = ccb::domains::items::get_category_of_contents( item_self );
+    const item_category &cat_b = ccb::domains::items::get_category_of_contents( other );
     if( cat_a != cat_b ) {
         return cat_a < cat_b;
     } else {
 
-        if( this->typeId() == other.typeId() ) {
-            if( this->is_money() ) {
-                return this->charges > other.charges;
+        if( item_self.typeId() == other.typeId() ) {
+            if( ccb::domains::items::is_money( item_self ) ) {
+                return item_self.charges > other.charges;
             }
-            return this->charges < other.charges;
+            return item_self.charges < other.charges;
         } else {
-            std::string n1 = this->type->nname( 1 );
+            std::string n1 = item_self.type->nname( 1 );
             std::string n2 = other.type->nname( 1 );
             return localized_compare( n1, n2 );
         }
     }
 }
 
-std::vector<const item *> item::softwares() const
+std::vector<const item *> ccb::domains::items::softwares( const item &item_self )
 {
-    return contents.softwares();
+    return item_self.get_contents().softwares();
 }
 
-std::vector<const item *> item::ebooks() const
+std::vector<const item *> ccb::domains::items::ebooks( const item &item_self )
 {
-    return contents.ebooks();
+    return item_self.get_contents().ebooks();
 }
 
-std::vector< item *> item::efiles()
+std::vector< item *> ccb::domains::items::efiles( item &item_self )
 {
-    return contents.efiles();
+    return item_self.get_contents().efiles();
 }
 
-std::vector<const item *> item::efiles() const
+std::vector<const item *> ccb::domains::items::efiles( const item &item_self )
 {
-    return contents.efiles();
+    return item_self.get_contents().efiles();
 }
 
 const use_function *item::get_use( const std::string &use_name ) const
@@ -619,7 +623,7 @@ const use_function *item::get_use( const std::string &use_name ) const
         if( it == nullptr ) {
             return VisitResponse::SKIP;
         }
-        fun = it->get_use_internal( use_name );
+        fun = ccb::domains::items::get_use_internal( *(it),  use_name );
         if( fun != nullptr ) {
             return VisitResponse::ABORT;
         }
@@ -629,16 +633,16 @@ const use_function *item::get_use( const std::string &use_name ) const
     return fun;
 }
 
-const use_function *item::get_use_internal( const std::string &use_name ) const
+const use_function *ccb::domains::items::get_use_internal( const item &item_self,  const std::string &use_name )
 {
-    if( type != nullptr ) {
-        return type->get_use( use_name );
+    if( item_self.type != nullptr ) {
+        return item_self.type->get_use( use_name );
     }
     return nullptr;
 }
 
 template<typename Item>
-Item *item::get_usable_item_helper( Item &self, const std::string &use_name )
+static Item *get_usable_item_helper( Item &self, const std::string &use_name )
 {
     Item *ret = nullptr;
     self.visit_items(
@@ -646,7 +650,7 @@ Item *item::get_usable_item_helper( Item &self, const std::string &use_name )
         if( it == nullptr ) {
             return VisitResponse::SKIP;
         }
-        if( it->get_use_internal( use_name ) ) {
+        if( ccb::domains::items::get_use_internal( *(it),  use_name ) ) {
             ret = it;
             return VisitResponse::ABORT;
         }
@@ -656,14 +660,14 @@ Item *item::get_usable_item_helper( Item &self, const std::string &use_name )
     return ret;
 }
 
-const item *item::get_usable_item( const std::string &use_name ) const
+const item *ccb::domains::items::get_usable_item( const item &item_self,  const std::string &use_name )
 {
-    return get_usable_item_helper( *this, use_name );
+    return get_usable_item_helper( item_self, use_name );
 }
 
-item *item::get_usable_item( const std::string &use_name )
+item *ccb::domains::items::get_usable_item( item &item_self,  const std::string &use_name )
 {
-    return get_usable_item_helper( *this, use_name );
+    return get_usable_item_helper( item_self, use_name );
 }
 
 itype_id item::typeId() const

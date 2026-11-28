@@ -117,6 +117,8 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 static const itype_id itype_char_smoker( "char_smoker" );
@@ -418,7 +420,7 @@ std::optional<int> deploy_furn_actor::use( Character *p, item &it,
     }
 
     here->furn_set( suitable.value(), furn_type, false, false, true );
-    it.spill_contents( suitable.value() );
+    ccb::domains::items::spill_contents( it,  suitable.value() );
     if( it.count_by_charges() && it.count() > 1 ) {
         it.split( 1 );
     } else {
@@ -455,7 +457,7 @@ std::optional<int> deploy_appliance_actor::use( Character *p, item &it,
     }
 
     // TODO: Use map aware operation when available
-    it.spill_contents( suitable.value() );
+    ccb::domains::items::spill_contents( it,  suitable.value() );
     // TODO: Use map aware operation when available
     if( place_appliance( *here, suitable.value(),
                          vpart_appliance_from_item( appliance_base ), *p, it ) ) {
@@ -515,7 +517,7 @@ void reveal_map_actor::reveal_targets( const tripoint_abs_omt &center,
 std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
         const tripoint_bub_ms & ) const
 {
-    if( it.already_used_by_player( *p ) ) {
+    if( ccb::domains::items::already_used_by_player( it,  *p ) ) {
         p->add_msg_if_player( _( "There isn't anything new on the %s." ), it.tname() );
         return std::nullopt;
     } else if( p->fine_detail_vision_mod() > 4 && !it.has_flag( flag_CAN_USE_IN_DARK ) ) {
@@ -534,7 +536,7 @@ std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
             p->set_value( key, 1 );
             p->add_msg_if_player( m_good, _( "You add the chart to your North America atlas." ) );
         }
-        it.mark_as_used_by_player( *p );
+        ccb::domains::items::mark_as_used_by_player( it,  *p );
         return 0;
     }
 
@@ -565,7 +567,7 @@ std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
     } else if( !message.empty() ) {
         p->add_msg_if_player( m_good, "%s", message );
     }
-    it.mark_as_used_by_player( *p );
+    ccb::domains::items::mark_as_used_by_player( it,  *p );
 
     return 0;
 }

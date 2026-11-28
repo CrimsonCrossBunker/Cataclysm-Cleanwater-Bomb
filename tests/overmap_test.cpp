@@ -64,6 +64,7 @@
 #include "options_helpers.h"
 #include "overmap_debug.h"
 #include "overmap_noise.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const oter_str_id oter_cabin( "cabin" );
 static const oter_str_id oter_cabin_east( "cabin_east" );
@@ -391,7 +392,7 @@ static bool tally_items( std::unordered_map<itype_id, float> &global_item_count,
                 found = true;
                 item_count.emplace( i.typeId(), 0 ).first->second += i.count();
             }
-            for( const item *it : i.all_items_ptr() ) {
+            for( const item *it : ccb::domains::items::all_items_ptr( i ) ) {
                 iter = global_item_count.find( it->typeId() );
                 if( iter != global_item_count.end() ) {
                     found = true;
@@ -409,7 +410,7 @@ static bool tally_items( std::unordered_map<itype_id, float> &global_item_count,
                         found = true;
                         item_count.emplace( i.typeId(), 0 ).first->second += i.count();
                     }
-                    for( const item *it : i.all_items_ptr() ) {
+                    for( const item *it : ccb::domains::items::all_items_ptr( i ) ) {
                         iter = global_item_count.find( it->typeId() );
                         if( iter != global_item_count.end() ) {
                             found = true;

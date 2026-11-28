@@ -66,6 +66,12 @@
 #include "map.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const flag_id json_flag_COLD( "COLD" );
 static const flag_id json_flag_FILTHY( "FILTHY" );
@@ -151,7 +157,7 @@ TEST_CASE( "item_volume", "[item]" )
              0_ml, 1_ml, i.volume(), big_volume
          } ) {
         INFO( "checking batteries that fit in " << v );
-        const int charges_that_should_fit = i.charges_per_volume( v );
+        const int charges_that_should_fit = ccb::domains::items::charges_per_volume( i,  v );
         i.charges = charges_that_should_fit;
         CHECK( i.volume() <= v ); // this many charges should fit
         i.charges++;
@@ -161,35 +167,35 @@ TEST_CASE( "item_volume", "[item]" )
 
 TEST_CASE( "simple_item_layers", "[item]" )
 {
-    CHECK( item( itype_arm_warmers ).get_layer().front() == layer_level::SKINTIGHT );
-    CHECK( item( itype_10gal_hat ).get_layer().front() == layer_level::NORMAL );
+    CHECK( ccb::domains::items::get_layer( item( itype_arm_warmers ) ).front() == layer_level::SKINTIGHT );
+    CHECK( ccb::domains::items::get_layer( item( itype_10gal_hat ) ).front() == layer_level::NORMAL );
     // intentionally no waist layer check since it is obsoleted
-    CHECK( item( itype_armor_mc_lightplate ).get_layer().front() == layer_level::OUTER );
-    CHECK( item( itype_legrig ).get_layer().front() == layer_level::BELTED );
+    CHECK( ccb::domains::items::get_layer( item( itype_armor_mc_lightplate ) ).front() == layer_level::OUTER );
+    CHECK( ccb::domains::items::get_layer( item( itype_legrig ) ).front() == layer_level::BELTED );
 }
 
 TEST_CASE( "gun_layer", "[item]" )
 {
     item gun( itype_win70 );
     item mod( itype_shoulder_strap );
-    CHECK( gun.is_gunmod_compatible( mod ).success() );
+    CHECK( ccb::domains::items::is_gunmod_compatible( gun,  mod ).success() );
     gun.put_in( mod, pocket_type::MOD );
-    CHECK( gun.get_layer().front() == layer_level::BELTED );
-    CHECK( gun.get_category_of_contents().id == item_category_guns );
+    CHECK( ccb::domains::items::get_layer( gun ).front() == layer_level::BELTED );
+    CHECK( ccb::domains::items::get_category_of_contents( gun ).id == item_category_guns );
 }
 
 TEST_CASE( "gun_with_gunmod_price_sums_components", "[item][price][gunmod]" )
 {
     item gun( itype_glock_19 );
     item mod( itype_barrel_glock_short );
-    REQUIRE( gun.is_gunmod_compatible( mod ).success() );
-    const int gun_pre = gun.price_no_contents( false );
-    const int mod_pre = mod.price_no_contents( false );
-    const int gun_post = gun.price_no_contents( true );
-    const int mod_post = mod.price_no_contents( true );
+    REQUIRE( ccb::domains::items::is_gunmod_compatible( gun,  mod ).success() );
+    const int gun_pre = ccb::domains::items::price_no_contents( gun,  false );
+    const int mod_pre = ccb::domains::items::price_no_contents( mod,  false );
+    const int gun_post = ccb::domains::items::price_no_contents( gun,  true );
+    const int mod_post = ccb::domains::items::price_no_contents( mod,  true );
     gun.put_in( mod, pocket_type::MOD );
-    CHECK( gun.price( false ) == gun_pre + mod_pre );
-    CHECK( gun.price( true ) == gun_post + mod_post );
+    CHECK( ccb::domains::items::price( gun,  false ) == gun_pre + mod_pre );
+    CHECK( ccb::domains::items::price( gun,  true ) == gun_post + mod_post );
 }
 
 TEST_CASE( "stacking_cash_cards", "[item]" )
@@ -214,88 +220,88 @@ TEST_CASE( "stacking_over_time", "[item]" )
     GIVEN( "Two items with the same birthday" ) {
         REQUIRE( A.stacks_with( B ) );
         WHEN( "the items are aged different numbers of seconds" ) {
-            A.mod_rot( A.type->comestible->spoils - 1_turns );
-            B.mod_rot( B.type->comestible->spoils - 3_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 1_turns );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 3_turns );
             THEN( "they don't stack" ) {
                 CHECK( !A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged the same to the minute but different numbers of seconds" ) {
-            A.mod_rot( A.type->comestible->spoils - 5_minutes );
-            B.mod_rot( B.type->comestible->spoils - 5_minutes );
-            B.mod_rot( -5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 5_minutes );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 5_minutes );
+            ccb::domains::items::mod_rot( B,  -5_turns );
             THEN( "they stack" ) {
                 CHECK( A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged a few seconds different but different minutes" ) {
-            A.mod_rot( A.type->comestible->spoils - 5_minutes );
-            B.mod_rot( B.type->comestible->spoils - 5_minutes );
-            B.mod_rot( 5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 5_minutes );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 5_minutes );
+            ccb::domains::items::mod_rot( B,  5_turns );
             THEN( "they don't stack" ) {
                 CHECK( !A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged the same to the hour but different numbers of minutes" ) {
-            A.mod_rot( A.type->comestible->spoils - 5_hours );
-            B.mod_rot( B.type->comestible->spoils - 5_hours );
-            B.mod_rot( -5_minutes );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 5_hours );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 5_hours );
+            ccb::domains::items::mod_rot( B,  -5_minutes );
             THEN( "they stack" ) {
                 CHECK( A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged a few seconds different but different hours" ) {
-            A.mod_rot( A.type->comestible->spoils - 5_hours );
-            B.mod_rot( B.type->comestible->spoils - 5_hours );
-            B.mod_rot( 5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 5_hours );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 5_hours );
+            ccb::domains::items::mod_rot( B,  5_turns );
             THEN( "they don't stack" ) {
                 CHECK( !A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged the same to the day but different numbers of seconds" ) {
-            A.mod_rot( A.type->comestible->spoils - 3_days );
-            B.mod_rot( B.type->comestible->spoils - 3_days );
-            B.mod_rot( -5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 3_days );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 3_days );
+            ccb::domains::items::mod_rot( B,  -5_turns );
             THEN( "they stack" ) {
                 CHECK( A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged a few seconds different but different days" ) {
-            A.mod_rot( A.type->comestible->spoils - 3_days );
-            B.mod_rot( B.type->comestible->spoils - 3_days );
-            B.mod_rot( 5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 3_days );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 3_days );
+            ccb::domains::items::mod_rot( B,  5_turns );
             THEN( "they don't stack" ) {
                 CHECK( !A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged the same to the week but different numbers of seconds" ) {
-            A.mod_rot( A.type->comestible->spoils - 7_days );
-            B.mod_rot( B.type->comestible->spoils - 7_days );
-            B.mod_rot( -5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 7_days );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 7_days );
+            ccb::domains::items::mod_rot( B,  -5_turns );
             THEN( "they stack" ) {
                 CHECK( A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged a few seconds different but different weeks" ) {
-            A.mod_rot( A.type->comestible->spoils - 7_days );
-            B.mod_rot( B.type->comestible->spoils - 7_days );
-            B.mod_rot( 5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - 7_days );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - 7_days );
+            ccb::domains::items::mod_rot( B,  5_turns );
             THEN( "they don't stack" ) {
                 CHECK( !A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged the same to the season but different numbers of seconds" ) {
-            A.mod_rot( A.type->comestible->spoils - calendar::season_length() );
-            B.mod_rot( B.type->comestible->spoils - calendar::season_length() );
-            B.mod_rot( -5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - calendar::season_length() );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - calendar::season_length() );
+            ccb::domains::items::mod_rot( B,  -5_turns );
             THEN( "they stack" ) {
                 CHECK( A.stacks_with( B ) );
             }
         }
         WHEN( "the items are aged a few seconds different but different seasons" ) {
-            A.mod_rot( A.type->comestible->spoils - calendar::season_length() );
-            B.mod_rot( B.type->comestible->spoils - calendar::season_length() );
-            B.mod_rot( 5_turns );
+            ccb::domains::items::mod_rot( A,  A.type->comestible->spoils - calendar::season_length() );
+            ccb::domains::items::mod_rot( B,  B.type->comestible->spoils - calendar::season_length() );
+            ccb::domains::items::mod_rot( B,  5_turns );
             THEN( "they don't stack" ) {
                 CHECK( !A.stacks_with( B ) );
             }
@@ -310,9 +316,9 @@ TEST_CASE( "liquids_at_different_temperatures", "[item][temperature][stack][comb
     item liquid_filthy( itype_test_liquid );
 
     // heat_up/cold_up sets temperature of item and corresponding HOT/COLD flags
-    liquid_hot.heat_up(); // 60 C (333.15 K)
-    liquid_cold.cold_up(); // 3 C (276.15 K)
-    liquid_filthy.cold_up(); // 3 C (276.15 K)
+    ccb::domains::items::heat_up( liquid_hot ); // 60 C (333.15 K)
+    ccb::domains::items::cold_up( liquid_cold ); // 3 C (276.15 K)
+    ccb::domains::items::cold_up( liquid_filthy ); // 3 C (276.15 K)
     liquid_filthy.set_flag( json_flag_FILTHY );
 
     REQUIRE( units::to_kelvin( liquid_hot.temperature ) == Approx( 333.15 ) );
@@ -332,13 +338,13 @@ TEST_CASE( "liquids_at_different_temperatures", "[item][temperature][stack][comb
     }
 
     SECTION( "liquids at different temperature can be combined" ) {
-        CHECK( liquid_cold.can_combine( liquid_hot ) );
-        CHECK( liquid_hot.can_combine( liquid_cold ) );
+        CHECK( ccb::domains::items::can_combine( liquid_cold,  liquid_hot ) );
+        CHECK( ccb::domains::items::can_combine( liquid_hot,  liquid_cold ) );
     }
 
     SECTION( "liquids with different flags can not be combined" ) {
-        CHECK( !liquid_cold.can_combine( liquid_filthy ) );
-        CHECK( !liquid_filthy.can_combine( liquid_cold ) );
+        CHECK( !ccb::domains::items::can_combine( liquid_cold,  liquid_filthy ) );
+        CHECK( !ccb::domains::items::can_combine( liquid_filthy,  liquid_cold ) );
     }
 }
 
@@ -349,9 +355,9 @@ static void assert_minimum_length_to_volume_ratio( const item &target )
     }
     CAPTURE( target.type->get_id() );
     CAPTURE( target.volume() );
-    CAPTURE( target.base_volume() );
+    CAPTURE( ccb::domains::items::base_volume( target ) );
     CAPTURE( target.type->volume );
-    if( target.made_of( phase_id::LIQUID ) || target.is_soft() ) {
+    if( target.made_of( phase_id::LIQUID ) || ccb::domains::items::is_soft( target ) ) {
         CHECK( target.length() == 0_mm );
         return;
     }
@@ -364,7 +370,7 @@ static void assert_minimum_length_to_volume_ratio( const item &target )
         return;
     }
     // Minimum possible length is if the item is a sphere.
-    const float minimal_diameter = std::cbrt( ( 3.0 * units::to_milliliter( target.base_volume() ) ) /
+    const float minimal_diameter = std::cbrt( ( 3.0 * units::to_milliliter( ccb::domains::items::base_volume( target ) ) ) /
         ( 4.0 * M_PI ) );
     CHECK( units::to_millimeter( target.length() ) >= minimal_diameter * 10.0 );
 }
@@ -390,15 +396,15 @@ static void check_spawning_in_container( const itype_id &item_type )
 {
     item test_item( item_type );
     REQUIRE( test_item.type->default_container );
-    item container_item = test_item.in_its_container( 1 );
+    item container_item = ccb::domains::items::in_its_container( test_item,  1 );
     CHECK( container_item.typeId() == *test_item.type->default_container );
     if( container_item.is_container() ) {
         CHECK( container_item.has_item_with( [&test_item]( const item & it ) {
             return it.typeId() == test_item.typeId();
         } ) );
-    } else if( test_item.is_software() ) {
-        REQUIRE( container_item.is_estorage() );
-        const std::vector<const item *> softwares = container_item.softwares();
+    } else if( ccb::domains::items::is_software( test_item ) ) {
+        REQUIRE( ccb::domains::items::is_estorage( container_item ) );
+        const std::vector<const item *> softwares = ccb::domains::items::softwares( container_item );
         CHECK( !softwares.empty() );
         for( const item *itm : softwares ) {
             CHECK( itm->typeId() == test_item.typeId() );
@@ -440,7 +446,7 @@ static item make_photo_gallery( int n_photos )
         photo.description = "A test photo for stacking comparison.";
         photos.push_back( photo );
     }
-    gallery.write_extended_photos( photos, "CAMERA_EXTENDED_PHOTOS" );
+    ccb::domains::items::write_extended_photos( gallery,  photos, "CAMERA_EXTENDED_PHOTOS" );
     return gallery;
 }
 
@@ -450,14 +456,14 @@ TEST_CASE( "efile_photos_total_photos_count_cache", "[item][estorage]" )
         item gallery = make_photo_gallery( 5 );
         CHECK( gallery.has_var( "CAMERA_EXTENDED_PHOTOS_count" ) );
         CHECK( gallery.get_var( "CAMERA_EXTENDED_PHOTOS_count", 0 ) == 5 );
-        CHECK( gallery.total_photos() == 5 );
+        CHECK( ccb::domains::items::total_photos( gallery ) == 5 );
     }
 
     SECTION( "legacy save without cache var lazy-fills on first call" ) {
         item gallery = make_photo_gallery( 7 );
         gallery.erase_var( "CAMERA_EXTENDED_PHOTOS_count" );
         REQUIRE_FALSE( gallery.has_var( "CAMERA_EXTENDED_PHOTOS_count" ) );
-        CHECK( gallery.total_photos() == 7 );
+        CHECK( ccb::domains::items::total_photos( gallery ) == 7 );
         CHECK( gallery.has_var( "CAMERA_EXTENDED_PHOTOS_count" ) );
         CHECK( gallery.get_var( "CAMERA_EXTENDED_PHOTOS_count", 0 ) == 7 );
     }
@@ -485,7 +491,7 @@ TEST_CASE( "efile_photos_total_photos_count_cache", "[item][estorage]" )
     SECTION( "differing photo counts do not stack" ) {
         item a = make_photo_gallery( 3 );
         item b = make_photo_gallery( 5 );
-        REQUIRE( a.total_photos() != b.total_photos() );
+        REQUIRE( ccb::domains::items::total_photos( a ) != ccb::domains::items::total_photos( b ) );
         stacking_info info = a.stacks_with( b );
         CHECK_FALSE( static_cast<bool>( info ) );
         CHECK_FALSE( info.bits[tname::segments::VARS] );
@@ -506,10 +512,10 @@ TEST_CASE( "efile_photos_total_photos_count_cache", "[item][estorage]" )
         item drive( itype_usb_drive );
         const item g1 = make_photo_gallery( 2 );
         const item g2 = make_photo_gallery( 5 );
-        const units::ememory expected = g1.ememory_size() + g2.ememory_size();
+        const units::ememory expected = ccb::domains::items::ememory_size( g1 ) + ccb::domains::items::ememory_size( g2 );
         REQUIRE( drive.put_in( g1, pocket_type::E_FILE_STORAGE ).success() );
         REQUIRE( drive.put_in( g2, pocket_type::E_FILE_STORAGE ).success() );
-        const bool sum_matches = drive.occupied_ememory() == expected;
+        const bool sum_matches = ccb::domains::items::occupied_ememory( drive ) == expected;
         CHECK( sum_matches );
     }
 
@@ -517,8 +523,8 @@ TEST_CASE( "efile_photos_total_photos_count_cache", "[item][estorage]" )
         // Aggregated headers AND this bit; mixed pairs must drop it.
         item drive( itype_usb_drive );
         item rock( itype_test_rock );
-        REQUIRE( drive.is_estorage() );
-        REQUIRE_FALSE( rock.is_estorage() );
+        REQUIRE( ccb::domains::items::is_estorage( drive ) );
+        REQUIRE_FALSE( ccb::domains::items::is_estorage( rock ) );
         stacking_info info = drive.stacks_with( rock );
         CHECK_FALSE( info.bits[tname::segments::EMEMORY] );
     }
@@ -526,7 +532,7 @@ TEST_CASE( "efile_photos_total_photos_count_cache", "[item][estorage]" )
     SECTION( "non-estorage pair short-circuits EMEMORY bit to true" ) {
         item a( itype_test_rock );
         item b( itype_test_rock );
-        REQUIRE_FALSE( a.is_estorage() );
+        REQUIRE_FALSE( ccb::domains::items::is_estorage( a ) );
         stacking_info info = a.stacks_with( b );
         CHECK( info.bits[tname::segments::EMEMORY] );
     }
@@ -535,7 +541,7 @@ TEST_CASE( "efile_photos_total_photos_count_cache", "[item][estorage]" )
 static item make_recipe_book( const std::set<recipe_id> &recipes )
 {
     item book( itype_efile_recipes );
-    book.set_saved_recipes( recipes );
+    ccb::domains::items::set_saved_recipes( book,  recipes );
     return book;
 }
 
@@ -554,7 +560,7 @@ TEST_CASE( "efile_recipes_count_cache", "[item][estorage]" )
         item book = make_recipe_book( three );
         book.erase_var( "EIPC_RECIPES_count" );
         REQUIRE_FALSE( book.has_var( "EIPC_RECIPES_count" ) );
-        const bool nonzero = book.ememory_size().value() > 0;
+        const bool nonzero = ccb::domains::items::ememory_size( book ).value() > 0;
         REQUIRE( nonzero );
         CHECK( book.has_var( "EIPC_RECIPES_count" ) );
         CHECK( book.get_var( "EIPC_RECIPES_count", 0 ) == 3 );
@@ -563,15 +569,15 @@ TEST_CASE( "efile_recipes_count_cache", "[item][estorage]" )
     SECTION( "broken e-file reports zero ememory_size" ) {
         item book = make_recipe_book( two );
         book.set_flag( flag_ITEM_BROKEN );
-        REQUIRE( book.is_broken_on_active() );
-        CHECK( book.ememory_size().value() == 0 );
+        REQUIRE( ccb::domains::items::is_broken_on_active( book ) );
+        CHECK( ccb::domains::items::ememory_size( book ).value() == 0 );
     }
 
     SECTION( "lazy fill deduplicates malformed CSV" ) {
         item book( itype_efile_recipes );
         book.set_var( "EIPC_RECIPES", std::string( ",balclava,balclava," ) );
         REQUIRE_FALSE( book.has_var( "EIPC_RECIPES_count" ) );
-        const bool nonzero = book.ememory_size().value() > 0;
+        const bool nonzero = ccb::domains::items::ememory_size( book ).value() > 0;
         REQUIRE( nonzero );
         CHECK( book.get_var( "EIPC_RECIPES_count", 0 ) == 1 );
     }
@@ -579,12 +585,12 @@ TEST_CASE( "efile_recipes_count_cache", "[item][estorage]" )
     SECTION( "set_saved_recipes while broken caches steady-state count" ) {
         item book( itype_efile_recipes );
         book.set_flag( flag_ITEM_BROKEN );
-        REQUIRE( book.is_broken_on_active() );
-        book.set_saved_recipes( two );
+        REQUIRE( ccb::domains::items::is_broken_on_active( book ) );
+        ccb::domains::items::set_saved_recipes( book,  two );
         CHECK( book.get_var( "EIPC_RECIPES_count", 0 ) == 2 );
         book.unset_flag( flag_ITEM_BROKEN );
-        REQUIRE_FALSE( book.is_broken_on_active() );
-        const bool nonzero = book.ememory_size().value() > 0;
+        REQUIRE_FALSE( ccb::domains::items::is_broken_on_active( book ) );
+        const bool nonzero = ccb::domains::items::ememory_size( book ).value() > 0;
         CHECK( nonzero );
     }
 
@@ -1098,7 +1104,7 @@ TEST_CASE( "armor_entry_consolidate_check", "[item][armor]" )
 
     //check this item has a single armor entry, not 3 like is written in the json explicitly
 
-    CHECK( test_consolidate.find_armor_data()->sub_data.size() == 1 );
+    CHECK( ccb::domains::items::find_armor_data( test_consolidate )->sub_data.size() == 1 );
 }
 
 TEST_CASE( "module_inheritance", "[item][armor]" )
@@ -1112,7 +1118,7 @@ TEST_CASE( "module_inheritance", "[item][armor]" )
     item test_exo( itype_test_modular_exosuit );
     item test_module( itype_test_exo_lense_module );
 
-    test_exo.force_insert_item( test_module, pocket_type::CONTAINER );
+    ccb::domains::items::force_insert_item( test_exo,  test_module, pocket_type::CONTAINER );
 
     guy.inventory_state().worn.wear_item( guy, test_exo, false, false, false );
 
@@ -1170,11 +1176,11 @@ TEST_CASE( "rigid_armor_compliance", "[item][armor]" )
 
     REQUIRE( guy.wear( guy.used_weapon(), false ) );
 
-    CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
+    CHECK( ccb::domains::items::get_side( *(guy.inventory_state().worn.top_items_loc( guy ).front().get_item()) ) == side::LEFT );
 
     ccb::domains::character::change_side( guy,  *guy.inventory_state().worn.top_items_loc( guy ).front().get_item() );
 
-    CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::RIGHT );
+    CHECK( ccb::domains::items::get_side( *(guy.inventory_state().worn.top_items_loc( guy ).front().get_item()) ) == side::RIGHT );
 
     // check if you can't wear 3 rigid armors
     clear_avatar();
@@ -1205,9 +1211,9 @@ TEST_CASE( "one_per_layer_sided_armor_compliance", "[item][armor]" )
 
     item &worn_first_ring = *guy.inventory_state().worn.top_items_loc( guy ).front();
     REQUIRE( ccb::domains::character::change_side( guy,  worn_first_ring, false ) );
-    CHECK( worn_first_ring.get_side() == side::RIGHT );
+    CHECK( ccb::domains::items::get_side( worn_first_ring ) == side::RIGHT );
     REQUIRE( ccb::domains::character::change_side( guy,  worn_first_ring, false ) );
-    CHECK( worn_first_ring.get_side() == side::LEFT );
+    CHECK( ccb::domains::items::get_side( worn_first_ring ) == side::LEFT );
 
     item second_ring( itype_test_one_per_layer_ring_b );
     REQUIRE( guy.wield( second_ring ) );
@@ -1245,7 +1251,7 @@ TEST_CASE( "rigid_splint_compliance", "[item][armor]" )
     guy.set_part_hp_cur( bodypart_id( "arm_r" ), 0 );
     REQUIRE( guy.wear( guy.used_weapon(), false ) );
 
-    CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
+    CHECK( ccb::domains::items::get_side( *(guy.inventory_state().worn.top_items_loc( guy ).front().get_item()) ) == side::LEFT );
     // swap side to the broken arm side
     ccb::domains::character::change_side( guy,  *guy.inventory_state().worn.top_items_loc( guy ).front().get_item() );
     // should fail to wear
@@ -1259,7 +1265,7 @@ TEST_CASE( "rigid_splint_compliance", "[item][armor]" )
     guy.set_part_hp_cur( bodypart_id( "arm_r" ), 0 );
     REQUIRE( guy.wear( guy.used_weapon(), false ) );
 
-    CHECK( guy.inventory_state().worn.top_items_loc( guy ).front().get_item()->get_side() == side::LEFT );
+    CHECK( ccb::domains::items::get_side( *(guy.inventory_state().worn.top_items_loc( guy ).front().get_item()) ) == side::LEFT );
 
     // should be able to wear the arm is open
     REQUIRE( guy.wield( third_splint ) );
@@ -1272,47 +1278,47 @@ TEST_CASE( "item_single_type_contents", "[item]" )
     std::array<std::string, 2> const variants = { "test_rock_blue", "test_rock_green" };
     item walnut( itype_walnut );
     item bag( itype_bag_plastic );
-    REQUIRE( bag.get_category_of_contents().id == item_category_container );
+    REQUIRE( ccb::domains::items::get_category_of_contents( bag ).id == item_category_container );
     int const num = GENERATE( 1, 2 );
     bool ret = true;
     for( int i = 0; i < num; i++ ) {
-        rock.set_itype_variant( variants[i] );
+        ccb::domains::items::set_itype_variant( rock,  variants[i] );
         ret &= bag.put_in( rock, pocket_type::CONTAINER ).success();
     }
     REQUIRE( ret );
     CAPTURE( num, bag.display_name() );
-    CHECK( bag.get_category_of_contents() == *item_category_spare_parts );
-    REQUIRE( walnut.get_category_of_contents().id != rock.get_category_of_contents().id );
+    CHECK( ccb::domains::items::get_category_of_contents( bag ) == *item_category_spare_parts );
+    REQUIRE( ccb::domains::items::get_category_of_contents( walnut ).id != ccb::domains::items::get_category_of_contents( rock ).id );
     REQUIRE( bag.put_in( walnut, pocket_type::CONTAINER ).success() );
     if( num == 1 ) {
         // 1 rock and 1 walnut - nothing dominates
-        CHECK( bag.get_category_of_contents().id == item_category_container );
+        CHECK( ccb::domains::items::get_category_of_contents( bag ).id == item_category_container );
     } else {
         // 2 rock and 1 walnuts - rocks dominate
-        CHECK( bag.get_category_of_contents().id == item_category_spare_parts );
+        CHECK( ccb::domains::items::get_category_of_contents( bag ).id == item_category_spare_parts );
         REQUIRE( bag.put_in( walnut, pocket_type::CONTAINER ).success() );
         item hammer( itype_hammer );
-        REQUIRE( hammer.get_category_of_contents().id != rock.get_category_of_contents().id );
-        REQUIRE( hammer.get_category_of_contents().id != walnut.get_category_of_contents().id );
+        REQUIRE( ccb::domains::items::get_category_of_contents( hammer ).id != ccb::domains::items::get_category_of_contents( rock ).id );
+        REQUIRE( ccb::domains::items::get_category_of_contents( hammer ).id != ccb::domains::items::get_category_of_contents( walnut ).id );
         REQUIRE( bag.put_in( hammer, pocket_type::CONTAINER ).success() );
         // no dominant category anymore - revert to container
-        CHECK( bag.get_category_of_contents().id == item_category_container );
+        CHECK( ccb::domains::items::get_category_of_contents( bag ).id == item_category_container );
     }
 
     SECTION( "clothing" ) {
         item jeans( itype_jeans );
-        REQUIRE( jeans.get_category_of_contents().id == item_category_clothing );
-        REQUIRE( walnut.get_category_of_contents().id == item_category_food );
+        REQUIRE( ccb::domains::items::get_category_of_contents( jeans ).id == item_category_clothing );
+        REQUIRE( ccb::domains::items::get_category_of_contents( walnut ).id == item_category_food );
         REQUIRE( jeans.put_in( walnut, pocket_type::CONTAINER ).success() );
-        CHECK( jeans.get_category_of_contents().id == item_category_clothing );
+        CHECK( ccb::domains::items::get_category_of_contents( jeans ).id == item_category_clothing );
     }
 
     SECTION( "software" ) {
         item usb_drive( itype_usb_drive );
         item software_hacking( itype_software_hacking );
-        REQUIRE( usb_drive.get_category_of_contents().id == item_category_tools );
+        REQUIRE( ccb::domains::items::get_category_of_contents( usb_drive ).id == item_category_tools );
         REQUIRE( usb_drive.put_in( software_hacking, pocket_type::E_FILE_STORAGE ).success() );
-        CHECK( usb_drive.get_category_of_contents().id == item_category_tools );
+        CHECK( ccb::domains::items::get_category_of_contents( usb_drive ).id == item_category_tools );
     }
 }
 
@@ -1325,10 +1331,10 @@ TEST_CASE( "item_nested_contents", "[item]" )
 
     REQUIRE( inner_bag1.put_in( walnut, pocket_type::CONTAINER ).success() );
     REQUIRE( inner_bag1.put_in( walnut, pocket_type::CONTAINER ).success() );
-    CHECK( inner_bag1.get_category_of_contents().id == item_category_food );
+    CHECK( ccb::domains::items::get_category_of_contents( inner_bag1 ).id == item_category_food );
 
     REQUIRE( inner_bag2.put_in( walnut, pocket_type::CONTAINER ).success() );
-    CHECK( inner_bag2.get_category_of_contents().id == item_category_food );
+    CHECK( ccb::domains::items::get_category_of_contents( inner_bag2 ).id == item_category_food );
 
     REQUIRE( outer_bag.put_in( inner_bag1, pocket_type::CONTAINER ).success() );
     REQUIRE( outer_bag.put_in( inner_bag2, pocket_type::CONTAINER ).success() );
@@ -1339,49 +1345,49 @@ TEST_CASE( "item_nested_contents", "[item]" )
     //     walnut
     //   inner_bag2
     //     walnut
-    CHECK( outer_bag.get_category_of_contents().id == item_category_food );
+    CHECK( ccb::domains::items::get_category_of_contents( outer_bag ).id == item_category_food );
 }
 
 TEST_CASE( "item_rotten_contents", "[item]" )
 {
     item wrapper( itype_wrapper );
-    REQUIRE( wrapper.get_category_of_contents().id == item_category_container );
+    REQUIRE( ccb::domains::items::get_category_of_contents( wrapper ).id == item_category_container );
 
     item butter_rotten( itype_butter );
-    butter_rotten.set_relative_rot( 1.01 );
+    ccb::domains::items::set_relative_rot( butter_rotten,  1.01 );
     REQUIRE( wrapper.put_in( butter_rotten, pocket_type::CONTAINER ).success() );
     REQUIRE( wrapper.put_in( butter_rotten, pocket_type::CONTAINER ).success() );
     CAPTURE( wrapper.display_name() );
-    CHECK( wrapper.get_category_of_contents().id == item_category_food );
+    CHECK( ccb::domains::items::get_category_of_contents( wrapper ).id == item_category_food );
 
     item butter( itype_butter );
-    butter.set_relative_rot( 0.5 );
+    ccb::domains::items::set_relative_rot( butter,  0.5 );
     REQUIRE( wrapper.put_in( butter, pocket_type::CONTAINER ).success() );
     CAPTURE( wrapper.display_name() );
     // wrapper
     //   butter (rotten)
     //   butter (rotten)
     //   butter
-    CHECK( wrapper.get_category_of_contents().id == item_category_food );
+    CHECK( ccb::domains::items::get_category_of_contents( wrapper ).id == item_category_food );
 }
 
 TEST_CASE( "item_relative_rot_after_is_non_mutating", "[item][rot]" )
 {
     item butter( itype_butter );
-    butter.set_relative_rot( 0.5 );
-    const double initial_rot = butter.get_relative_rot();
+    ccb::domains::items::set_relative_rot( butter,  0.5 );
+    const double initial_rot = ccb::domains::items::get_relative_rot( butter );
 
-    const double simulated_rot = butter.get_relative_rot_after( temperatures::normal, 1.0f,
+    const double simulated_rot = ccb::domains::items::get_relative_rot_after( butter,  temperatures::normal, 1.0f,
         1_hours );
 
-    CHECK( butter.get_relative_rot() == initial_rot );
+    CHECK( ccb::domains::items::get_relative_rot( butter ) == initial_rot );
     CHECK( simulated_rot > initial_rot );
 }
 
 static bool uncraft_need_to_be_checked( const item &it )
 {
     // skip items that do not have uncraft
-    if( it.get_uncraft_components().empty() ) {
+    if( ccb::domains::items::get_uncraft_components( it ).empty() ) {
         return false;
     }
 
@@ -1426,7 +1432,7 @@ TEST_CASE( "uncraft_sanity_check", "[item]" )
         }
 
         units::mass sum_of_components_weight;
-        for( const item_comp &c : target.get_uncraft_components() ) {
+        for( const item_comp &c : ccb::domains::items::get_uncraft_components( target ) ) {
             sum_of_components_weight += c.type->weight * c.count;
         }
 
@@ -1453,7 +1459,7 @@ TEST_CASE( "repaired_uncraft_recipes_conserve_mass", "[item][recipe]" )
         REQUIRE( type.is_valid() );
         REQUIRE( test_data::known_bad_uncraft.count( type ) == 0 );
         const item target( type );
-        const std::vector<item_comp> components = target.get_uncraft_components();
+        const std::vector<item_comp> components = ccb::domains::items::get_uncraft_components( target );
         REQUIRE_FALSE( components.empty() );
         units::mass component_mass;
         for( const item_comp &component : components ) {
@@ -1480,7 +1486,7 @@ TEST_CASE( "uncraft_blacklist_is_pruned", "[item]" )
         const units::mass item_weight = bad->weight;
         const item target( bad, calendar::turn_zero, item::solitary_tag{} );
 
-        if( target.get_uncraft_components().empty() ) {
+        if( ccb::domains::items::get_uncraft_components( target ).empty() ) {
             INFO( string_format( "Item '%s' do not have uncraft anymore, remove it from data/mods/TEST_DATA/known_bad_uncrafts.json",
                                  bad.str() ) );
             CHECK( false );
@@ -1488,7 +1494,7 @@ TEST_CASE( "uncraft_blacklist_is_pruned", "[item]" )
         }
 
         units::mass sum_of_components_weight;
-        for( const item_comp &c : target.get_uncraft_components() ) {
+        for( const item_comp &c : ccb::domains::items::get_uncraft_components( target ) ) {
             sum_of_components_weight += c.type->weight * c.count;
         }
         const units::mass weight_difference = units::abs( sum_of_components_weight - item_weight );
@@ -1538,8 +1544,8 @@ TEST_CASE( "inventory_restack_preserves_unmergeable_charge_stacks", "[item][stac
     item lhs( itype_string_6, calendar::turn, 10 );
     item rhs = lhs;
     SECTION( "different_damage_in_same_display_bucket" ) {
-        lhs.force_set_damage( 1001 );
-        rhs.force_set_damage( 1002 );
+        ccb::domains::items::force_set_damage( lhs,  1001 );
+        ccb::domains::items::force_set_damage( rhs,  1002 );
     }
     SECTION( "different_crafting_components" ) {
         item lead( itype_lead, calendar::turn, 1 );
@@ -1548,7 +1554,7 @@ TEST_CASE( "inventory_restack_preserves_unmergeable_charge_stacks", "[item][stac
         rhs.components.add( copper );
     }
     REQUIRE( lhs.stacks_with( rhs ) );
-    REQUIRE_FALSE( lhs.merge_charges( rhs ) );
+    REQUIRE_FALSE( ccb::domains::items::merge_charges( lhs,  rhs ) );
     inv.add_item( lhs, false, true, false );
     inv.add_item( rhs, false, true, false );
     REQUIRE( inv.size() == 2 );
@@ -1574,8 +1580,8 @@ TEST_CASE( "physical_stack_merging_preserves_item_state", "[item][stacking][char
     REQUIRE( lhs.max_damage() > 1002 );
     item rhs = lhs;
     SECTION( "different_damage_in_same_display_bucket" ) {
-        lhs.force_set_damage( 1001 );
-        rhs.force_set_damage( 1002 );
+        ccb::domains::items::force_set_damage( lhs,  1001 );
+        ccb::domains::items::force_set_damage( rhs,  1002 );
         REQUIRE( lhs.damage() != rhs.damage() );
         REQUIRE( lhs.damage_level() == rhs.damage_level() );
     }
@@ -1584,19 +1590,19 @@ TEST_CASE( "physical_stack_merging_preserves_item_state", "[item][stacking][char
         item copper( itype_copper, calendar::turn, 1 );
         lhs.components.add( lead );
         rhs.components.add( copper );
-        REQUIRE( lhs.get_uncraft_components() != rhs.get_uncraft_components() );
+        REQUIRE( ccb::domains::items::get_uncraft_components( lhs ) != ccb::domains::items::get_uncraft_components( rhs ) );
     }
     SECTION( "identical_items_split_and_merge_without_quantity_loss" ) {
         item part = lhs.split( 3 );
         REQUIRE( part.charges == 3 );
         REQUIRE( lhs.charges == 7 );
-        REQUIRE( lhs.merge_charges( part ) );
+        REQUIRE( ccb::domains::items::merge_charges( lhs,  part ) );
         CHECK( lhs.charges == 10 );
         return;
     }
     REQUIRE( lhs.stacks_with( rhs ) );
-    CHECK_FALSE( lhs.merge_charges( rhs ) );
-    CHECK_FALSE( lhs.combine( rhs ) );
+    CHECK_FALSE( ccb::domains::items::merge_charges( lhs,  rhs ) );
+    CHECK_FALSE( ccb::domains::items::combine( lhs,  rhs ) );
     CHECK( lhs.charges == 10 );
     CHECK( rhs.charges == 10 );
 }
@@ -1620,7 +1626,7 @@ TEST_CASE( "battery_restore_remaps_pockets_without_losing_state", "[item][pocket
     item battery( battery_id );
     battery.ammo_set( itype_battery, 123 );
     battery.set_var( "item_label", "saved battery" );
-    battery.set_favorite( true );
+    ccb::domains::items::set_favorite( battery,  true );
     REQUIRE( original.insert_item( battery, pocket_type::MAGAZINE_WELL ).success() );
     std::ostringstream stream;
     JsonOut json( stream );
@@ -1722,7 +1728,7 @@ TEST_CASE( "tick_action_triggering", "[item]" )
 
     // The chainsaw has no fuel and turns off via its tick_action
 
-    chainsaw.process( get_map(), nullptr, tripoint_bub_ms::zero );
+    ccb::domains::items::process( chainsaw,  get_map(), nullptr, tripoint_bub_ms::zero );
     CHECK( chainsaw.typeId() == itype_chainsaw_off );
     CHECK( chainsaw.active == false );
 }

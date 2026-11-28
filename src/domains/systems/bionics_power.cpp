@@ -96,6 +96,8 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const bionic_id afs_bio_dopamine_stimulators( "afs_bio_dopamine_stimulators" );
 static const bionic_id bio_evap( "bio_evap" );
@@ -252,11 +254,11 @@ void Character::burn_fuel( bionic &bio )
             item *fuel;
             // Fuel may be ammo or in container
             if( fuel_source->ammo_remaining( ) ) {
-                fuel = &fuel_source->first_ammo();
+                fuel = &ccb::domains::items::first_ammo( *(fuel_source) );
             } else {
-                fuel = fuel_source->all_items_ptr( pocket_type::CONTAINER ).front();
+                fuel = ccb::domains::items::all_items_ptr( *(fuel_source),  pocket_type::CONTAINER ).front();
             }
-            energy_gain = fuel->fuel_energy();
+            energy_gain = ccb::domains::items::fuel_energy( *(fuel) );
 
             if( current_bio.is_safe_fuel_on() &&
                 get_power_level() + energy_gain * efficiency >= get_max_power_level() * std::min( 1.0f,

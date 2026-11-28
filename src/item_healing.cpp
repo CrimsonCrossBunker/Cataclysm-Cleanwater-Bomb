@@ -28,6 +28,8 @@
 #include "translations.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 const iuse_actor *healing_action( const item_location &source )
 {
@@ -57,11 +59,11 @@ bool healing_allowed( Character &healer, Character &patient, const item_location
     map &here = get_map();
     if( healer.is_dead_state() || patient.is_dead_state() || !source ||
         !healing_action( source ) || source->is_filthy() || source->is_broken() ||
-        source->count() <= 0 || !source->ammo_sufficient( &healer, "heal" ) ||
+        source->count() <= 0 || !ccb::domains::items::ammo_sufficient( *(source),  &healer, "heal" ) ||
         healer.cant_do_underwater( false ) || ccb::domains::character::cant_do_mounted( healer,  false ) ||
         !ccb::domains::character::can_use_heal_item( patient,  *source ) || !part.is_valid() || !patient.has_part( part ) ||
         ( !source->is_owned_by( healer, true ) && !allow_theft ) ||
-        ( source->is_container() && !source->is_container_empty() ) ) {
+        ( source->is_container() && !ccb::domains::items::is_container_empty( *(source) ) ) ) {
         return false;
     }
     const auto parts = patient.get_all_body_parts( get_body_part_flags::only_main );

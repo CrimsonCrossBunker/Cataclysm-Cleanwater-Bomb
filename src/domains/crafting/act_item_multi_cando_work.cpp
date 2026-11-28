@@ -93,6 +93,8 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const flag_id json_flag_MOP( "MOP" );
 static const quality_id qual_AXE( "AXE" );
@@ -298,7 +300,7 @@ activity_reason_info multi_mine_activity_actor::multi_activity_can_do( Character
     std::vector<item *> mining_inv = you.items_with( [&you, is_wall_mining]( const item & itm ) {
         return craft_reservation::usable_by_automation( itm ) &&
                ( ( itm.has_flag( flag_DIG_TOOL ) && !itm.type->can_use( "JACKHAMMER" ) ) ||
-                 ( itm.type->can_use( "JACKHAMMER" ) && itm.ammo_sufficient( &you ) &&
+                 ( itm.type->can_use( "JACKHAMMER" ) && ccb::domains::items::ammo_sufficient( itm,  &you ) &&
                    ( !is_wall_mining || itm.has_flag( flag_MULTI_DRILL ) ) ) );
     } );
     if( mining_inv.empty() ) {
@@ -380,7 +382,7 @@ activity_reason_info multi_butchery_activity_actor::multi_activity_can_do( Chara
         // make sure nobody else is working on that corpse right now
         if( i.is_corpse() &&
             !activity_helpers::activity_item_reserved_for_other( i, you ) ) {
-            const mtype corpse = *i.get_mtype();
+            const mtype corpse = *ccb::domains::items::get_mtype( i );
             if( corpse.size > creature_size::medium ) {
                 big_count += 1;
             } else {
@@ -400,7 +402,7 @@ activity_reason_info multi_butchery_activity_actor::multi_activity_can_do( Chara
     }
     if( !corpses.empty() ) {
         for( item &body : corpses ) {
-            const mtype &corpse = *body.get_mtype();
+            const mtype &corpse = *ccb::domains::items::get_mtype( body );
             if( character_has_butchery_empathy( you, corpse.id ) ) {
                 return activity_reason_info::fail( do_activity_reason::REFUSES_THIS_WORK );
             }

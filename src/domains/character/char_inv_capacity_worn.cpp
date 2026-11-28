@@ -88,6 +88,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 
 static const itype_id itype_pickaxe( "pickaxe" );
@@ -129,7 +130,7 @@ bool ccb::domains::character::can_stash( Character &char_self,  const item &it, 
     bool stashed_any = false;
 
     for( item_location loc : ccb::domains::character::top_items_loc( char_self ) ) {
-        if( loc->can_contain( it, copies_remaining, false, false, ignore_pkt_settings ).success() ) {
+        if( ccb::domains::items::can_contain( *(loc),  it, copies_remaining, false, false, ignore_pkt_settings ).success() ) {
             stashed_any = true;
         }
         if( copies_remaining <= 0 ) {
@@ -375,7 +376,7 @@ units::mass ccb::domains::character::weight_carried_with_tweaks( const Character
     units::mass weaponweight = 0_gram;
     if( !without.count( &char_self.inventory_state().weapon ) ) {
         weaponweight += char_self.inventory_state().weapon.weight();
-        for( const item *i : char_self.inventory_state().weapon.all_items_ptr( pocket_type::CONTAINER ) ) {
+        for( const item *i : ccb::domains::items::all_items_ptr( char_self.inventory_state().weapon,  pocket_type::CONTAINER ) ) {
             if( i->count_by_charges() ) {
                 weaponweight -= get_selected_stack_weight( i, without );
             } else if( without.count( i ) ) {
@@ -402,7 +403,7 @@ bool Character::can_pickVolume( const item &it, bool, const item *avoid,
                                 const bool ignore_pkt_settings ) const
 {
     if( ( avoid == nullptr || &inventory_.weapon != avoid ) &&
-        inventory_.weapon.can_contain( it, false, false, ignore_pkt_settings ).success() ) {
+        ccb::domains::items::can_contain( inventory_.weapon,  it, false, false, ignore_pkt_settings ).success() ) {
         return true;
     }
     if( inventory_.worn.can_pickVolume( it, ignore_pkt_settings ) ) {
@@ -420,7 +421,7 @@ bool ccb::domains::character::can_pickVolume_partial( const Character &char_self
     }
 
     if( ( avoid == nullptr || &char_self.inventory_state().weapon != avoid ) &&
-        char_self.inventory_state().weapon.can_contain( copy, false, false, ignore_pkt_settings, ignore_non_container_pocket
+        ccb::domains::items::can_contain( char_self.inventory_state().weapon,  copy, false, false, ignore_pkt_settings, ignore_non_container_pocket
                           ).success() ) {
         return true;
     }
@@ -544,14 +545,14 @@ units::volume ccb::domains::character::free_space( const Character &char_self,  
 {
     units::volume expansion =
         0_ml; // discarded, currently don't care if the character's held item would need to get bigger
-    return char_self.inventory_state().weapon.get_remaining_volume_recursive( include_pocket, check_pocket_tree, expansion )
+    return ccb::domains::items::get_remaining_volume_recursive( char_self.inventory_state().weapon,  include_pocket, check_pocket_tree, expansion )
            + char_self.inventory_state().worn.remaining_volume_recursive( include_pocket, check_pocket_tree );
 }
 
 units::mass Character::free_weight_capacity() const
 {
     units::mass weight_capacity = 0_gram;
-    weight_capacity += inventory_.weapon.get_remaining_weight_capacity();
+    weight_capacity += ccb::domains::items::get_remaining_weight_capacity( inventory_.weapon );
     weight_capacity += inventory_.worn.free_weight_capacity();
     return weight_capacity;
 }
@@ -560,7 +561,7 @@ units::volume ccb::domains::character::volume_capacity( const Character &char_se
         &include_pocket )
 {
     units::volume volume_capacity = 0_ml;
-    volume_capacity += char_self.inventory_state().weapon.get_volume_capacity( include_pocket );
+    volume_capacity += ccb::domains::items::get_volume_capacity( char_self.inventory_state().weapon,  include_pocket );
     volume_capacity += char_self.inventory_state().worn.volume_capacity( include_pocket );
     return volume_capacity;
 }
@@ -572,12 +573,12 @@ units::volume ccb::domains::character::volume_capacity_recursive( const Characte
     units::volume volume_capacity = 0_ml;
     // discard, currently don't care if inventory has to grow in overall volume
     units::volume expansion = 0_ml;
-    volume_capacity += char_self.inventory_state().weapon.get_volume_capacity_recursive( include_pocket,
+    volume_capacity += ccb::domains::items::get_volume_capacity_recursive( char_self.inventory_state().weapon,  include_pocket,
         check_pocket_tree,
         expansion
                                                            );
     for( const item &it : char_self.inventory_state().worn.worn_items() ) {
-        volume_capacity += it.get_volume_capacity_recursive( include_pocket,
+        volume_capacity += ccb::domains::items::get_volume_capacity_recursive( it,  include_pocket,
             check_pocket_tree,
             expansion
                                                            );

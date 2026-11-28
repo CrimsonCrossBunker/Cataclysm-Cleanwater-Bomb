@@ -121,6 +121,7 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const material_id material_bone( "bone" );
 static const material_id material_chitin( "chitin" );
@@ -178,7 +179,7 @@ bool inscribe_actor::item_inscription( item &tool, item &cut ) const
         return false;
     }
 
-    if( material_restricted && !cut.made_of_any( material_whitelist ) ) {
+    if( material_restricted && !ccb::domains::items::made_of_any( cut,  material_whitelist ) ) {
         add_msg( m_info, _( "You can't %1$s %2$s because of the material it is made of." ),
                  to_lower_case( verb.translated() ), cut.display_name() );
         return false;

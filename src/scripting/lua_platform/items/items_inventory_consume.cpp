@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "scripting/lua_platform/interaction/interaction_ui_bridge.h"
 #include "string_formatter.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -554,14 +555,14 @@ sol::table consume_dialogue_inventory_sum(
                 coverage += amount_to_remove / entry.desired;
 
                 if( amount_to_remove >= available ) {
-                    location->spill_contents( location.pos_bub( get_map() ) );
+                    ccb::domains::items::spill_contents( *(location),  location.pos_bub( get_map() ) );
                     retire_item_handle_identity( *location );
                     location.remove_item();
                     iter = all_items.erase( iter );
                     ++removed_items;
                     changed = true;
                 } else {
-                    location->mod_charges( -amount_to_remove );
+                    ccb::domains::items::mod_charges( *(location),  -amount_to_remove );
                     ++iter;
                     if( amount_to_remove != 0 ) {
                         ++modified_charge_stacks;

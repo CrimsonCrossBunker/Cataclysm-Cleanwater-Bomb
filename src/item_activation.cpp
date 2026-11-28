@@ -23,6 +23,9 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "json.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 void salvage_selection::serialize( JsonOut &out ) const
 {
@@ -61,7 +64,7 @@ bool supports_owned_item_activation( const item &source, const std::string &meth
     if( method.empty() ) {
         return cata::lua_platform::has_platform_item_use_handler( source.typeId().str() );
     }
-    const item *used = source.get_usable_item( method );
+    const item *used = ccb::domains::items::get_usable_item( source,  method );
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
     return use && use->get_actor_ptr() && use->get_actor_ptr()->supports_owned_activation();
 }
@@ -101,7 +104,7 @@ bool query_item_activation_choices( const item_location &location, const std::st
         choices.radio = choice;
         return valid_item_activation_choices( source, method, choices );
     }
-    const item *used = source.get_usable_item( method );
+    const item *used = ccb::domains::items::get_usable_item( source,  method );
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
     if( method == "salvage" ) {
         const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
@@ -119,7 +122,7 @@ bool valid_item_activation_choices( const item &source, const std::string &metho
     if( method.empty() ) {
         return choices.empty() && supports_owned_item_activation( source, method );
     }
-    const item *used = source.get_usable_item( method );
+    const item *used = ccb::domains::items::get_usable_item( source,  method );
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
     return use && use->get_actor_ptr() && use->get_actor_ptr()->valid_activation_choices( choices );
 }
@@ -133,7 +136,7 @@ static bool activate_owned_item( Character &who, item_location source,
     const character_action_guard lifetime( who );
     if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !source ||
         resolve_item_source( who, here, capture_item_source( who, source ) ) != source ||
-        ( examine_pry ? source->get_quality( quality_id( "PRY" ) ) < 1 :
+        ( examine_pry ? ccb::domains::items::get_quality( *(source),  quality_id( "PRY" ) ) < 1 :
           !valid_item_activation_choices( *source, method, choices ) ) || source->is_broken() ||
         who.has_effect( efftype_id( "incorporeal" ) ) || !here.inbounds( target ) ||
         rl_dist( who.pos_abs(), target ) > 1 ||
@@ -142,7 +145,7 @@ static bool activate_owned_item( Character &who, item_location source,
     }
     const adjacent_tool_action action = adjacent_tool_method( method );
     if( action != adjacent_tool_action::none ) {
-        const item *tool = examine_pry ? source.get_item() : source->get_usable_item( method );
+        const item *tool = examine_pry ? source.get_item() : ccb::domains::items::get_usable_item( *(source),  method );
         if( !tool || !valid_adjacent_tool_target( action, who, here, *tool, target ) ) {
             return false;
         }
@@ -167,9 +170,9 @@ static bool activate_owned_item( Character &who, item_location source,
     }
     const tripoint_bub_ms position = here.get_bub( target );
     if( !examine_pry && !method.empty() ) {
-        const item *used = source->get_usable_item( method );
+        const item *used = ccb::domains::items::get_usable_item( *(source),  method );
         const use_function *use = used ? used->type->get_use( method ) : nullptr;
-        if( !use || !source->ammo_sufficient( &who, method ) ||
+        if( !use || !ccb::domains::items::ammo_sufficient( *(source),  &who, method ) ||
             !use->can_call( who, *used, &here, position ).success() ) {
             return false;
         }
@@ -194,15 +197,15 @@ static bool activate_owned_item( Character &who, item_location source,
     if( !lifetime || !source ) {
         return false;
     }
-    source->handle_pickup_ownership( who );
+    ccb::domains::items::handle_pickup_ownership( *(source),  who );
     if( !lifetime || !source ) {
         return false;
     }
     if( wet ) {
         source->deactivate();
-        source->set_random_fault_of_type( "wet", true );
+        ccb::domains::items::set_random_fault_of_type( *(source),  "wet", true );
         if( source->has_flag( flag_ELECTRONIC ) ) {
-            source->set_random_fault_of_type( "shorted", true );
+            ccb::domains::items::set_random_fault_of_type( *(source),  "shorted", true );
         }
     }
     const bool in_place = source->has_flag( flag_ALLOWS_REMOTE_USE ) || who.is_worn( *source );

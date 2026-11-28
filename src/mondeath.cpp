@@ -31,6 +31,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_no_ammo( "no_ammo" );
 
@@ -247,7 +249,7 @@ void mdeath::broken( map *here, monster &z )
                         // ammo type. Sibling wells with the same ammotype but different default
                         // magazines collapse to the first match.
                         itype_id mag_id;
-                        for( const itype_id &well_default : gun.magazines_default() ) {
+                        for( const itype_id &well_default : ccb::domains::items::magazines_default( gun ) ) {
                             if( well_default.is_null() ) {
                                 continue;
                             }
@@ -257,7 +259,7 @@ void mdeath::broken( map *here, monster &z )
                                 break;
                             }
                         }
-                        if( !mag_id.is_null() && gun.uses_magazine() ) {
+                        if( !mag_id.is_null() && ccb::domains::items::uses_magazine( gun ) ) {
                             std::vector<item> mags;
                             int ammo_count = ammo_entry.second;
                             while( ammo_count > 0 ) {
@@ -295,7 +297,7 @@ item_location make_mon_corpse( map *here, monster &z, int damageLvl )
     // All corpses are at 37 C at time of death
     // This may not be true but anything better would be way too complicated
     if( z.is_warm() ) {
-        corpse.set_item_temperature( units::from_celsius( 37 ) );
+        ccb::domains::items::set_item_temperature( corpse,  units::from_celsius( 37 ) );
     }
     corpse.set_damage( damageLvl );
     if( z.has_effect( effect_no_ammo ) ) {

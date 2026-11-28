@@ -47,6 +47,7 @@
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace ccb::internal::combat_split
 {
@@ -353,7 +354,7 @@ void target_ui::panel_sweep_selection( int text_y )
                         string_format( _( "%s to set the end of the sweep" ), ctxt.get_desc( "FIRE" ) ) );
         return;
     }
-    const gun_mode gun = relevant->gun_current_mode();
+    const gun_mode gun = ccb::domains::items::gun_current_mode( *(relevant) );
     const std::array<std::string, 3> labels = { _( "Fast" ), _( "Medium" ), _( "Slow" ) };
     const int moves_per_second = you->get_speed();
     for( int i = 0; i < 3; ++i ) {
@@ -370,7 +371,7 @@ void target_ui::panel_sweep_selection( int text_y )
 
 void target_ui::panel_burst_selection( int text_y )
 {
-    const gun_mode gun = relevant->gun_current_mode();
+    const gun_mode gun = ccb::domains::items::gun_current_mode( *(relevant) );
     if( !gun || !gun.full_auto() ) {
         return;
     }
@@ -381,7 +382,7 @@ void target_ui::panel_burst_selection( int text_y )
         }
     };
     const auto [minimum, maximum] = firearm_burst_round_range( burst_rounds,
-        you->get_skill_level( gun->gun_skill() ) );
+        you->get_skill_level( ccb::domains::items::gun_skill( *(gun) ) ) );
     const double seconds = burst_rounds * to_seconds<double>( 1_minutes ) / gun.rpm;
     print_line( string_format( _( "Estimated: %d rounds (%.2f s)" ), burst_rounds, seconds ) );
     if( minimum != maximum ) {
@@ -540,7 +541,7 @@ void target_ui::draw_ui_window()
         if( mode == TargetMode::Fire ) {
             item_location load_loc = activity->reload_loc;
             text_y = print_aim( *this, *you, curses_state->w_target, text_y, ctxt,
-                                *relevant->gun_current_mode(), dst,
+                                *ccb::domains::items::gun_current_mode( *(relevant) ), dst,
                                 load_loc );
         } else if( mode == TargetMode::Throw || mode == TargetMode::ThrowBlind ) {
             bool blind = mode == TargetMode::ThrowBlind;

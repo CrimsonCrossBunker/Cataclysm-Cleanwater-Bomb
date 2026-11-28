@@ -56,6 +56,9 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_candle( "candle" );
 
@@ -302,18 +305,18 @@ item craft_command::preview_start() const
 
 const char *craft_command::spoilage_warning( const item &preview ) const
 {
-    if( !preview.goes_bad() || rec->get_rot_inherit() == rot_inherit_mode::FRESH ) {
+    if( !ccb::domains::items::goes_bad( preview ) || rec->get_rot_inherit() == rot_inherit_mode::FRESH ) {
         return nullptr;
     }
     const time_duration duration = time_duration::from_moves(
                                        ccb::domains::character::expected_time_to_craft( *(crafter),  *rec, batch_size ) );
-    const double rot = preview.get_relative_rot_after(
+    const double rot = ccb::domains::items::get_relative_rot_after( preview, 
                            get_weather().get_temperature( crafter->pos_bub() ), 1.0f, duration );
     if( rot >= 1.0 ) {
         return _( "The selected ingredients may be rotten before this craft "
                   "finishes.\nStart crafting anyway?" );
     }
-    if( preview.get_shelf_life() - preview.get_shelf_life() * rot <= 3_hours ) {
+    if( ccb::domains::items::get_shelf_life( preview ) - ccb::domains::items::get_shelf_life( preview ) * rot <= 3_hours ) {
         return _( "The finished item may only have one to three hour or less of shelf life "
                   "left.\nStart crafting anyway?" );
     }
@@ -479,7 +482,7 @@ bool craft_command::continue_prompt_liquids( const std::function<bool( const ite
     }
     for( const item_components::type_vector_pair &group : *preview ) {
         for( const item &container : group.second ) {
-            if( !container.empty_container() &&
+            if( !ccb::domains::items::empty_container( container ) &&
                 ( no_prompt || !ccb::legacy_frontends::menus::confirm_gameplay_yn(
                       "craft_command::nonempty_liquid_container",
                       string_format( _( "%1$s is not empty.  Continue anyway?" ),
@@ -506,7 +509,7 @@ static std::list<item> sane_consume_items( const comp_selection<item_comp> &it, 
 
     // Everything below only occurs for item components that are liquid containers
     std::function<bool( const item & )> empty_filter = [&filter]( const item & it ) {
-        return it.empty_container() && filter( it );
+        return ccb::domains::items::empty_container( it ) && filter( it );
     };
     std::function<bool( const item & )> map_filter = [crafter, &filter]( const item & candidate ) {
         return candidate.is_owned_by( *crafter, true ) && filter( candidate );
@@ -544,7 +547,7 @@ static std::list<item> sane_consume_items( const comp_selection<item_comp> &it, 
 bool craft_command::safe_to_unload_comp( const item &it )
 {
     // Candle wax from candles should be consumed with the candle
-    if( it.is_container_empty() || it.typeId() == itype_candle ) {
+    if( ccb::domains::items::is_container_empty( it ) || it.typeId() == itype_candle ) {
         return false;
     }
 
@@ -560,9 +563,9 @@ bool craft_command::safe_to_unload_comp( const item &it )
     }
 
     // Don't try to unload items that shouldn't be outside their container
-    itype_id ammo = it.loaded_ammo().typeId();
+    itype_id ammo = ccb::domains::items::loaded_ammo( it ).typeId();
     if( ammo.is_null() ) {
-        return !it.empty_container();
+        return !ccb::domains::items::empty_container( it );
     } else if( ammo->has_flag( flag_ZERO_WEIGHT ) ||
                ammo->has_flag( flag_NO_DROP ) ) {
         return false;
@@ -870,8 +873,8 @@ std::optional<std::vector<attention_plan>> read_craft_plans( const Character &wh
         attention_plan plan;
         plan.choice = static_cast<step_choice>( choice );
         entry.read( "alarm", plan.alarm_offset, true );
-        if( current && static_cast<int>( index ) < current->get_current_step() ) {
-            const auto &old = current->get_step_plans();
+        if( current && static_cast<int>( index ) < ccb::domains::items::get_current_step( *(current) ) ) {
+            const auto &old = ccb::domains::items::get_step_plans( *(current) );
             const attention_plan previous = index < old.size() ? old[index] : attention_plan{};
             if( plan.choice != previous.choice || plan.alarm_offset != previous.alarm_offset ) {
                 return std::nullopt;
@@ -881,13 +884,13 @@ std::optional<std::vector<attention_plan>> read_craft_plans( const Character &wh
                 !( who.has_watch() || who.has_alarm_clock() ) || !plan.alarm_offset ) {
                 return std::nullopt;
             }
-            const bool inflight = current && static_cast<int>( index ) == current->get_current_step() &&
-                                  current->get_passive_started_at() != calendar::before_time_starts;
+            const bool inflight = current && static_cast<int>( index ) == ccb::domains::items::get_current_step( *(current) ) &&
+                                  ccb::domains::items::get_passive_started_at( *(current) ) != calendar::before_time_starts;
             if( inflight ) {
-                const bool paused = current->get_saved_ready_at() != calendar::before_time_starts;
-                const auto allowed = compute_inflight_alarm_choices( current->get_passive_started_at(),
-                                     paused ? current->get_saved_ready_at() : current->get_ready_at(),
-                                     paused ? current->get_pause_started_at() : calendar::turn );
+                const bool paused = ccb::domains::items::get_saved_ready_at( *(current) ) != calendar::before_time_starts;
+                const auto allowed = compute_inflight_alarm_choices( ccb::domains::items::get_passive_started_at( *(current) ),
+                                     paused ? ccb::domains::items::get_saved_ready_at( *(current) ) : ccb::domains::items::get_ready_at( *(current) ),
+                                     paused ? ccb::domains::items::get_pause_started_at( *(current) ) : calendar::turn );
                 if( plan.alarm_offset != allowed.finish_offset &&
                     plan.alarm_offset != allowed.five_before_offset ) {
                     return std::nullopt;
@@ -1049,17 +1052,17 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
 }
 
 craft_resume_selection::craft_resume_selection( const item &craft ) :
-    recipe( craft.get_making().ident() ), batch( craft.get_making_batch_size() ),
-    progress( craft.item_counter ), step( craft.get_current_step() ),
-    replaces_tools( !craft.has_tools_to_continue() )
+    recipe( ccb::domains::items::get_making( craft ).ident() ), batch( ccb::domains::items::get_making_batch_size( craft ) ),
+    progress( craft.item_counter ), step( ccb::domains::items::get_current_step( craft ) ),
+    replaces_tools( !ccb::domains::items::has_tools_to_continue( craft ) )
 {
 }
 
 bool craft_resume_selection::matches( const item &craft ) const
 {
-    return craft.is_craft() && recipe == craft.get_making().ident() &&
-           batch == craft.get_making_batch_size() && progress == craft.item_counter &&
-           step == craft.get_current_step() && replaces_tools == !craft.has_tools_to_continue();
+    return craft.is_craft() && recipe == ccb::domains::items::get_making( craft ).ident() &&
+           batch == ccb::domains::items::get_making_batch_size( craft ) && progress == craft.item_counter &&
+           step == ccb::domains::items::get_current_step( craft ) && replaces_tools == !ccb::domains::items::has_tools_to_continue( craft );
 }
 
 std::optional<craft_resume_selection> craft_resume_selection::prepare( Character &who, item &craft )
@@ -1068,7 +1071,7 @@ std::optional<craft_resume_selection> craft_resume_selection::prepare( Character
         return std::nullopt;
     }
     craft_resume_selection selected( craft );
-    if( !ccb::domains::character::can_continue_craft( who,  craft, craft.get_continue_reqs(), &selected ) ) {
+    if( !ccb::domains::character::can_continue_craft( who,  craft, ccb::domains::items::get_continue_reqs( craft ), &selected ) ) {
         return std::nullopt;
     }
     return selected;
@@ -1077,10 +1080,10 @@ std::optional<craft_resume_selection> craft_resume_selection::prepare( Character
 std::vector<std::vector<step_tool_alloc>> craft_resume_selection::retain_paid_tools(
         const item &craft, std::vector<std::vector<step_tool_alloc>> fresh )
 {
-    const auto &prior = craft.get_step_tool_allocs();
-    const auto &steps = craft.get_making().steps();
-    if( craft.get_making().has_steps() && prior.size() == steps.size() ) {
-        const int current = std::clamp( craft.get_current_step(), 0,
+    const auto &prior = ccb::domains::items::get_step_tool_allocs( craft );
+    const auto &steps = ccb::domains::items::get_making( craft ).steps();
+    if( ccb::domains::items::get_making( craft ).has_steps() && prior.size() == steps.size() ) {
+        const int current = std::clamp( ccb::domains::items::get_current_step( craft ), 0,
                                         static_cast<int>( steps.size() ) - 1 );
         for( size_t s = 0; s < fresh.size(); ++s ) {
             if( static_cast<int>( s ) == current ) {
@@ -1140,11 +1143,11 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
     selected.flags = static_cast<recipe_filter_flags>( filter_flags );
     data.read( "components", selected.components, true );
     data.read( "tools", selected.tools, true );
-    const requirement_data requirements = craft.get_continue_reqs();
+    const requirement_data requirements = ccb::domains::items::get_continue_reqs( craft );
     if( !canonical_selections( selected.components, requirements.get_components(), 1, false ) ) {
         return std::nullopt;
     }
-    const ::recipe &rec = craft.get_making();
+    const ::recipe &rec = ccb::domains::items::get_making( craft );
     if( !rec.character_has_required_proficiencies( who ) ) {
         return std::nullopt;
     }
@@ -1163,7 +1166,7 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
                 }
                 return choice;
             };
-            const bool prior_full = craft.get_step_tool_allocs().size() == rec.steps().size();
+            const bool prior_full = ccb::domains::items::get_step_tool_allocs( craft ).size() == rec.steps().size();
             const int current = std::clamp( selected.step, 0,
                                             static_cast<int>( rec.steps().size() ) - 1 );
             auto fresh = allocate_step_tools( who, rec, selected.batch, choose, cancelled,
@@ -1195,7 +1198,7 @@ std::optional<craft_resume_selection> craft_resume_selection::from_selection(
     const auto base_filter = rec.get_component_filter( selected.flags );
     const auto filter = [&]( const item & component ) {
         return base_filter( component ) &&
-               ( component.is_container_empty() || !component.is_watertight_container() );
+               ( ccb::domains::items::is_container_empty( component ) || !ccb::domains::items::is_watertight_container( component ) );
     };
     if( !selected.components.empty() &&
         !ccb::domains::character::preview_crafting_components( who,  selected.components, 1, filter ) ) {
@@ -1209,19 +1212,19 @@ bool craft_resume_selection::apply( Character &who, item &craft ) const
     if( !matches( craft ) ) {
         return false;
     }
-    const auto base_filter = craft.get_making().get_component_filter( flags );
+    const auto base_filter = ccb::domains::items::get_making( craft ).get_component_filter( flags );
     const auto filter = [&]( const item & component ) {
         return base_filter( component ) &&
-               ( component.is_container_empty() || !component.is_watertight_container() );
+               ( ccb::domains::items::is_container_empty( component ) || !ccb::domains::items::is_watertight_container( component ) );
     };
     auto validated = components;
     if( !components.empty() &&
-        ( !canonical_selections( validated, craft.get_continue_reqs().get_components(), 1, false ) ||
+        ( !canonical_selections( validated, ccb::domains::items::get_continue_reqs( craft ).get_components(), 1, false ) ||
           !ccb::domains::character::preview_crafting_components( who,  components, 1, filter ) ) ) {
         return false;
     }
     if( replaces_tools && !selected_tools_available( who, tools, batch,
-            craft.get_making().has_steps() ) ) {
+            ccb::domains::items::get_making( craft ).has_steps() ) ) {
         return false;
     }
     for( const auto &selection : components ) {
@@ -1230,8 +1233,8 @@ bool craft_resume_selection::apply( Character &who, item &craft ) const
         }
     }
     if( replaces_tools ) {
-        craft.set_step_tool_allocs( allocations );
-        craft.set_tools_to_continue( true );
+        ccb::domains::items::set_step_tool_allocs( craft,  allocations );
+        ccb::domains::items::set_tools_to_continue( craft,  true );
     }
     return true;
 }
@@ -1314,12 +1317,12 @@ item craft_command::create_in_progress_craft()
     // carry over to the real craft.
     {
         item probe( rec, batch_size, item_components{}, std::vector<item_comp> {} );
-        probe.set_step_tool_allocs( start_allocs );
+        ccb::domains::items::set_step_tool_allocs( probe,  start_allocs );
         if( !ccb::domains::character::craft_consume_step_tools( *(crafter),  probe ) ) {
             debugmsg( "start tool debit failed for craft %s", rec->ident().str() );
             return item();
         }
-        start_allocs = probe.get_step_tool_allocs();
+        start_allocs = ccb::domains::items::get_step_tool_allocs( probe );
     }
 
     for( const auto &it : item_selections ) {
@@ -1355,14 +1358,14 @@ item craft_command::create_in_progress_craft()
     item new_craft( rec, batch_size, used, comps_used, should_add_crafting_faults( crafter, rec ) );
 
     if( placement ) {
-        new_craft.get_craft_results().owner_selects_destination = true;
-        new_craft.get_craft_results().components_pending = true;
+        ccb::domains::items::get_craft_results( new_craft ).owner_selects_destination = true;
+        ccb::domains::items::get_craft_results( new_craft ).components_pending = true;
     }
 
     // Carry the probe's debited start buckets onto the real craft.
-    new_craft.set_step_tool_allocs( start_allocs );
-    new_craft.set_tools_to_continue( true );
-    new_craft.set_next_failure_point( *crafter );
+    ccb::domains::items::set_step_tool_allocs( new_craft,  start_allocs );
+    ccb::domains::items::set_tools_to_continue( new_craft,  true );
+    ccb::domains::items::set_next_failure_point( new_craft,  *crafter );
     new_craft.set_owner( *crafter );
 
     // The wielded item (or its container) may itself be a selected component.

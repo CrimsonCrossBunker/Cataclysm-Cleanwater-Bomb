@@ -118,6 +118,7 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/items/item_crafting_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -397,7 +398,7 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
                     set_hp( pt, 0, false );
                 } else if( destroyEngine ) {
                     do {
-                        pt.base.set_random_fault_of_type( "engine_maintenance" );
+                        ccb::domains::items::set_random_fault_of_type( pt.base,  "engine_maintenance" );
                     } while( one_in( 3 ) );
                 }
 

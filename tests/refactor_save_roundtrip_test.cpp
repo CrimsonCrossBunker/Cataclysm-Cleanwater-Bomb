@@ -62,6 +62,7 @@
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_runtime.h"
@@ -587,7 +588,7 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         item &thread = here.add_item_or_charges( pos, item( itype_id( "thread" ), calendar::turn, 400 ) );
         item &tailor = here.add_item_or_charges( pos, item( itype_id( "tailors_kit" ), calendar::turn ) );
         item_location tailor_loc( map_cursor( pos ), &tailor );
-        tailor.reload( you, item_location( map_cursor( pos ), &thread ), 400 );
+        ccb::domains::items::reload( tailor,  you, item_location( map_cursor( pos ), &thread ), 400 );
         REQUIRE( tailor.ammo_remaining() > 0 );
         item leather( itype_id( "leather" ), calendar::turn, 10 );
         you.i_add_or_drop( leather, 10 );

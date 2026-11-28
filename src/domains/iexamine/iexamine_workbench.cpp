@@ -138,6 +138,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -435,18 +436,18 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                     break;
                 }
                 selected_craft = valid_crafts[amenu2_ret].get_item();
-                if( selected_craft->is_awaiting_collection() ) {
+                if( ccb::domains::items::is_awaiting_collection( *(selected_craft) ) ) {
                     craft_collect_finalized( valid_crafts[amenu2_ret] );
                     break;
                 }
-                const recipe &rec = selected_craft->get_making();
+                const recipe &rec = ccb::domains::items::get_making( *(selected_craft) );
                 std::optional<std::vector<attention_plan>> chosen;
-                if( rec.has_remaining_attention_steps( selected_craft->get_current_step() )
+                if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *(selected_craft) ) )
                     && you.capabilities().requires_prompts ) {
                     chosen = show_craft_planning_modal( rec, you,
-                                                        selected_craft->get_making_batch_size(),
-                                                        selected_craft->get_current_step(),
-                                                        selected_craft->get_step_plans(),
+                                                        ccb::domains::items::get_making_batch_size( *(selected_craft) ),
+                                                        ccb::domains::items::get_current_step( *(selected_craft) ),
+                                                        ccb::domains::items::get_step_plans( *(selected_craft) ),
                                                         selected_craft );
                     if( !chosen ) {
                         break;
@@ -463,8 +464,8 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                     break;
                 }
                 if( chosen ) {
-                    selected_craft->set_step_plans( std::move( *chosen ) );
-                    selected_craft->set_crafter_id( you.getID() );
+                    ccb::domains::items::set_step_plans( *(selected_craft),  std::move( *chosen ) );
+                    ccb::domains::items::set_crafter_id( *(selected_craft),  you.getID() );
                     craft_apply_resume_replan( valid_crafts[amenu2_ret] );
                 }
                 you.add_msg_player_or_npc(

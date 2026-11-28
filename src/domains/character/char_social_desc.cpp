@@ -152,6 +152,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 
 std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() const
@@ -201,7 +202,7 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() co
     // last weapon
     // TODO: might there be clothing that covers the weapon?
     if( is_armed() ) {
-        const std::string variant = inventory_.weapon.has_itype_variant() ? inventory_.weapon.itype_variant().id : "";
+        const std::string variant = ccb::domains::items::has_itype_variant( inventory_.weapon ) ? ccb::domains::items::itype_variant( inventory_.weapon ).id : "";
         rval.emplace_back( "wielded_" + inventory_.weapon.typeId().str(), variant );
     }
 

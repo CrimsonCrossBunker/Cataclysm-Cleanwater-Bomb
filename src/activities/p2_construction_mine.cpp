@@ -29,6 +29,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_MULTIPLE_MINE( "ACT_MULTIPLE_MINE" );
 static const ter_str_id ter_t_tree( "t_tree" );
@@ -423,7 +424,7 @@ void mine_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     if( act.execution() == activity_execution::authoritative &&
-        !mining_tool->ammo_sufficient( &who ) ) {
+        !ccb::domains::items::ammo_sufficient( *(mining_tool),  &who ) ) {
         act.set_to_null();
         return;
     }
@@ -442,8 +443,8 @@ void mine_activity_actor::finish( player_activity &act, Character &who )
                                _( "<npcname> finishes digging." ) );
     mining_strain( who );
 
-    if( mining_tool && mining_tool->needs_charges_to_use() ) {
-        mining_tool->consume_tool_uses( 1, get_map(), tripoint_bub_ms::zero, &who );
+    if( mining_tool && ccb::domains::items::needs_charges_to_use( *(mining_tool) ) ) {
+        ccb::domains::items::consume_tool_uses( *(mining_tool),  1, get_map(), tripoint_bub_ms::zero, &who );
     }
 
     if( !lifetime ) {

@@ -29,6 +29,7 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const damage_type_id damage_pure( "pure" );
 
@@ -870,7 +871,7 @@ TEST_CASE( "item_colony_ser_deser", "[json][item]" )
     const auto is_same = []( const cata::colony<item> &a, const cata::colony<item> &b ) {
         return std::equal( a.begin(), a.end(), b.begin(),
         []( const item & a, const item & b ) {
-            return a.same_for_rle( b );
+            return ccb::domains::items::same_for_rle( a,  b );
         } );
     };
 
@@ -881,7 +882,7 @@ TEST_CASE( "item_colony_ser_deser", "[json][item]" )
             col.insert( item( itype_test_rag ) );
         }
         REQUIRE( col.size() == 10 );
-        REQUIRE( col.begin()->same_for_rle( *std::next( col.begin() ) ) );
+        REQUIRE( ccb::domains::items::same_for_rle( *(col.begin()),  *std::next( col.begin() ) ) );
 
         std::string json;
         std::ostringstream os;
@@ -916,8 +917,8 @@ TEST_CASE( "item_colony_ser_deser", "[json][item]" )
         ( *col.rbegin() ).set_flag( json_flag_DIRTY );
 
         REQUIRE( col.size() == 2 );
-        REQUIRE( !col.begin()->same_for_rle( *col.rbegin() ) );
-        REQUIRE( ( *col.rbegin() ).same_for_rle( *col.rbegin() ) );
+        REQUIRE( !ccb::domains::items::same_for_rle( *(col.begin()),  *col.rbegin() ) );
+        REQUIRE( ccb::domains::items::same_for_rle( ( *col.rbegin() ),  *col.rbegin() ) );
 
         std::string json;
         std::ostringstream os;

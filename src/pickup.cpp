@@ -53,6 +53,9 @@
 #include "units.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using ItemCount = std::pair<item, int>;
 using PickupMap = std::map<std::string, ItemCount>;
@@ -64,7 +67,7 @@ static const zone_type_id zone_type_NO_AUTO_PICKUP( "NO_AUTO_PICKUP" );
 static void show_pickup_message( const PickupMap &mapPickup )
 {
     for( const auto &entry : mapPickup ) {
-        const std::string name = entry.second.first.display_name_with_count( entry.second.second );
+        const std::string name = ccb::domains::items::display_name_with_count( entry.second.first,  entry.second.second );
         if( entry.second.first.invlet != 0 ) {
             add_msg( _( "You pick up: %s [%c]" ),
                      name, entry.second.first.invlet );
@@ -102,7 +105,7 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
     cfg.title = explain;
     cfg.desc = explain;
     std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
-    if( it.is_bucket_nonempty() ) {
+    if( ccb::domains::items::is_bucket_nonempty( it ) ) {
         options.push_back( {
             WIELD, "WIELD", string_format( _( "Wield %s" ), it.display_name() ), true, 'w', {}, {}
         } );
@@ -132,7 +135,7 @@ bool Pickup::query_thief( const item &it )
     const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
     const std::string stealing_prompt = string_format(
                                             _( "Picking up %s will be considered stealing from %s, continue?" ), it.display_name(),
-                                            it.get_owner_name() );
+                                            ccb::domains::items::get_owner_name( it ) );
     const std::string answer = ccb::legacy_frontends::menus::prompt_yes_no_always_never(
                                    "pickup::query_thief", stealing_prompt, force_uc );
     // Get faction info for item so we can set steal persist
@@ -258,7 +261,7 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
     }
 
     bool did_prompt = false;
-    if( newit.is_frozen_liquid() ) {
+    if( ccb::domains::items::is_frozen_liquid( newit ) ) {
         if( newit.has_flag( json_flag_SHREDDED ) ) {
             option = STASH;
         } else if( prompts == Pickup::interaction::unattended ) {
@@ -279,7 +282,7 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
         got_water = true;
     } else if( newit.made_of_from_type( phase_id::GAS ) ) {
         got_gas = true;
-    } else if( newit.is_bucket_nonempty() ) {
+    } else if( ccb::domains::items::is_bucket_nonempty( newit ) ) {
         if( !autopickup && prompts == Pickup::interaction::interactive ) {
             const std::string &explain = string_format( _( "Can't stash %s while it's not empty" ),
                 newit.display_name() );
@@ -307,12 +310,12 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
             picked_up = player_character.wield( newit );
             break;
         case SPILL:
-            if( newit.is_container_empty() ) {
+            if( ccb::domains::items::is_container_empty( newit ) ) {
                 debugmsg( "Tried to spill contents from an empty container" );
                 break;
             }
             //using original item, possibly modifying it
-            picked_up = it.spill_contents( player_character );
+            picked_up = ccb::domains::items::spill_contents( it,  player_character );
             if( !picked_up ) {
                 break;
             } else {

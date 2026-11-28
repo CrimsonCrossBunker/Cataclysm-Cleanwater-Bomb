@@ -60,6 +60,11 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_atomic_coffeepot( "atomic_coffeepot" );
 static const itype_id itype_hotplate( "hotplate" );
@@ -1190,7 +1195,7 @@ std::vector<item> recipe::create_result( bool set_components, bool is_food,
     item newit( result_, calendar::turn );
 
     if( !variant().empty() ) {
-        newit.set_itype_variant( variant() );
+        ccb::domains::items::set_itype_variant( newit,  variant() );
     }
 
     if( newit.has_flag( flag_VARSIZE ) ) {
@@ -1199,7 +1204,7 @@ std::vector<item> recipe::create_result( bool set_components, bool is_food,
 
     // Newly-crafted items are perfect by default. Inspect their materials to see if they shouldn't be
     if( used ) {
-        newit.inherit_flags( *used, *this );
+        ccb::domains::items::inherit_flags( newit,  *used, *this );
     }
 
     for( const flag_id &flag : flags_to_delete ) {
@@ -1208,8 +1213,8 @@ std::vector<item> recipe::create_result( bool set_components, bool is_food,
 
     // If the recipe has a `FULL_MAGAZINE` flag, fill it with ammo
     if( newit.is_magazine() && has_flag( flag_FULL_MAGAZINE ) ) {
-        if( const std::optional<ammotype> at = item::ammotype_of( newit.ammo_default() ) ) {
-            newit.ammo_set( newit.ammo_default(), newit.ammo_capacity( *at ) );
+        if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( newit.ammo_default() ) ) {
+            newit.ammo_set( newit.ammo_default(), ccb::domains::items::ammo_capacity( newit,  *at ) );
         }
     }
 
@@ -1234,7 +1239,7 @@ std::vector<item> recipe::create_result( bool set_components, bool is_food,
     }
 
     if( contained ) {
-        newit = newit.in_container( container, amount, sealed, container_variant );
+        newit = ccb::domains::items::in_container( newit,  container, amount, sealed, container_variant );
         return { newit };
     } else if( newit.count_by_charges() ) {
         newit.charges = amount;
@@ -1277,10 +1282,10 @@ std::vector<item> recipe::create_results( int batch, item_components *used ) con
                 for( const item &it : newits ) {
                     // try to combine batch results for liquid handling
                     auto found = std::find_if( items.begin(), items.end(), [it]( const item & rhs ) {
-                        return it.can_combine( rhs );
+                        return ccb::domains::items::can_combine( it,  rhs );
                     } );
                     if( found != items.end() ) {
-                        found->combine( it );
+                        ccb::domains::items::combine( *(found),  it );
                     } else {
                         items.emplace_back( it );
                     }
@@ -1304,7 +1309,7 @@ static void create_byproducts_legacy( const std::map<itype_id, int> &bplist,
             obj.charges *= e.second * batch;
             bps_out.push_back( obj );
         } else {
-            if( !obj.craft_has_charges() ) {
+            if( !ccb::domains::items::craft_has_charges( obj ) ) {
                 obj.charges = 0;
             }
             for( int i = 0; i < e.second * batch; ++i ) {
@@ -1322,7 +1327,7 @@ static void create_byproducts_group( const item_group_id &bplist, std::vector<it
         if( it.count_by_charges() ) {
             it.charges *= batch;
         } else {
-            if( !it.craft_has_charges() ) {
+            if( !ccb::domains::items::craft_has_charges( it ) ) {
                 it.charges = 0;
             }
             for( int i = 1; i < batch; ++i ) {
@@ -1586,7 +1591,7 @@ float best_quality_speed_modifier( const temp_crafting_inventory &inv,
     inv.visit_items( [&]( item * e, item * ) {
         // Crafter-aware: a charged quality otherwise resolves through the avatar.
         if( provider_quality_level( *e, qual, &crafter, false ) >= level ) {
-            float s = e->get_quality_speed( qual, level, &crafter );
+            float s = ccb::domains::items::get_quality_speed( *(e),  qual, level, &crafter );
             if( !found || s < best ) {
                 best = s;
                 found = true;
@@ -1854,7 +1859,7 @@ std::string recipe::result_name( const bool decorated ) const
         if( !variant().empty() ) {
             // ..but if the recipe calls for a specific varaint - then use that variant.
             // Note that `temp_item` is likely to already have a random variant set at the time of creation.
-            temp_item.set_itype_variant( variant() );
+            ccb::domains::items::set_itype_variant( temp_item,  variant() );
             segs = tname::item_identity_name;
         }
         name = temp_item.tname( 1, segs );
@@ -1900,7 +1905,7 @@ std::function<bool( const item & )> recipe::get_component_filter(
     // Disallow crafting of non-perishables with rotten components
     // Make an exception for items with the ALLOW_ROTTEN flag such as seeds
     const bool recipe_forbids_rotten =
-        result.is_food() && !result.goes_bad() && !has_flag( "ALLOW_ROTTEN" );
+        result.is_food() && !ccb::domains::items::goes_bad( result ) && !has_flag( "ALLOW_ROTTEN" );
     const bool flags_forbid_rotten =
         static_cast<bool>( flags & recipe_filter_flags::no_rotten );
     const bool flags_forbid_favorites =
@@ -1908,7 +1913,7 @@ std::function<bool( const item & )> recipe::get_component_filter(
     std::function<bool( const item & )> rotten_filter = return_true<item>;
     if( recipe_forbids_rotten || flags_forbid_rotten ) {
         rotten_filter = []( const item & component ) {
-            return !component.rotten();
+            return !ccb::domains::items::rotten( component );
         };
     }
 
@@ -1924,7 +1929,7 @@ std::function<bool( const item & )> recipe::get_component_filter(
     // EDIBLE_FROZEN components ( e.g. flour, chocolate ) are allowed as well
     // Otherwise forbid them
     std::function<bool( const item & )> frozen_filter = return_true<item>;
-    if( result.has_temperature() && !hot_result() ) {
+    if( ccb::domains::items::has_temperature( result ) && !hot_result() ) {
         frozen_filter = []( const item & component ) {
             return !component.has_flag( flag_FROZEN ) || component.has_flag( flag_EDIBLE_FROZEN );
         };
@@ -1941,7 +1946,7 @@ std::function<bool( const item & )> recipe::get_component_filter(
             if( component.ammo_remaining( ) == 0 ) {
                 return false;
             }
-            return component.ammo_remaining() >= component.ammo_capacity( component.ammo_data()->ammo->type );
+            return component.ammo_remaining() >= ccb::domains::items::ammo_capacity( component,  ccb::domains::items::ammo_data( component )->ammo->type );
         };
     }
 
@@ -2179,7 +2184,7 @@ bool recipe::hot_result() const
     // the check includes this tool in addition to the hotplate.
     //
     // TODO: Make this less of a hack
-    if( item( result_ ).has_temperature() ) {
+    if( ccb::domains::items::has_temperature( item( result_ ) ) ) {
         const requirement_data::alter_tool_comp_vector &tool_lists = simple_requirements().get_tools();
         for( const std::vector<tool_comp> &tools : tool_lists ) {
             for( const tool_comp &t : tools ) {

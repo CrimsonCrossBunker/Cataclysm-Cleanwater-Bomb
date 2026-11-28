@@ -122,6 +122,8 @@
 #include "mp_melee.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 enum class direction : unsigned int;
 
@@ -192,7 +194,7 @@ void action_read()
                 // obtain e-storage device if not allowed to use remotely
                 if( !parent_loc->has_flag( json_flag_ALLOWS_REMOTE_USE ) ) {
                     parent_loc = parent_loc.obtain( player_character );
-                    item *newit = parent_loc->get_item_with( [&]( const item & it ) {
+                    item *newit = ccb::domains::items::get_item_with( *(parent_loc),  [&]( const item & it ) {
                         return it.typeId() == the_book.typeId();
                     } );
                     loc = item_location( parent_loc, &*newit );
@@ -253,7 +255,7 @@ void action_fire( bool sweeping )
         add_msg( m_info, _( "Sweeping fire is unavailable for multiplayer clients." ) );
         return;
     }
-    const bool reach = weapon ? !weapon->is_gun() && weapon->current_reach_range( you ).first > 1 :
+    const bool reach = weapon ? !weapon->is_gun() && ccb::domains::items::current_reach_range( *(weapon),  you ).first > 1 :
                        static_cast<int>( you.calculate_by_enchantment( 1,
                            enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) > 1;
     const bool remote_attack = ( cata_mp::is_client_mode() &&
@@ -279,7 +281,7 @@ void action_fire( bool sweeping )
         add_msg( m_bad, _( "You refuse to use ranged weapons." ) );
         return;
     }
-    if( you.has_trait( trait_GUNSHY ) && weapon && weapon->is_firearm() ) {
+    if( you.has_trait( trait_GUNSHY ) && weapon && ccb::domains::items::is_firearm( *(weapon) ) ) {
         add_msg( m_bad, _( "You refuse to use firearms." ) );
         return;
     }
@@ -287,7 +289,7 @@ void action_fire( bool sweeping )
         add_msg( m_bad, _( "You have no hands and cannot use ranged weapons!" ) );
         return;
     }
-    if( you.has_flag( json_flag_HANDS_CANNOT_USE_FIREARMS ) && weapon && weapon->is_firearm() ) {
+    if( you.has_flag( json_flag_HANDS_CANNOT_USE_FIREARMS ) && weapon && ccb::domains::items::is_firearm( *(weapon) ) ) {
         add_msg( m_bad, _( "Your hands aren't suited for using firearms!" ) );
         return;
     }
@@ -300,7 +302,7 @@ void action_fire( bool sweeping )
         return;
     }
     // try firing gun
-    if( !sweeping && weapon && weapon->is_gun() && !weapon->gun_current_mode().melee() ) {
+    if( !sweeping && weapon && weapon->is_gun() && !ccb::domains::items::gun_current_mode( *(weapon) ).melee() ) {
         avatar_action::fire_wielded_weapon( you );
         return;
     }

@@ -49,6 +49,8 @@
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const quality_id qual_SAW_M( "SAW_M" );
@@ -101,7 +103,7 @@ void hacksaw_activity_actor::start( player_activity &act, Character &who )
 
     quality_at_start = qual;
     powered = type ? ( ( *type )->charges_to_use() > 0 || !( *type )->firing_requirements.empty() ) :
-              tool->needs_charges_to_use();
+              ccb::domains::items::needs_charges_to_use( *(tool) );
 
     // Speed based on the SAW_M quality.  A hacksaw, at SAW_M 2, matches the duration in JSON data.
     // The reciprocating saw has SAW_M 3 and it cuts twice as fast as a hacksaw since it's an 800
@@ -121,10 +123,10 @@ void hacksaw_activity_actor::do_turn( player_activity &act, Character &who )
     bool supplied = false;
     if( mounted ) {
         supplied = consume_mounted_tool_turn( who, here, *mounted );
-    } else if( tool->ammo_sufficient( &who, "HACKSAW" ) ) {
+    } else if( ccb::domains::items::ammo_sufficient( *(tool),  &who, "HACKSAW" ) ) {
         const auto scale = tool->type->ammo_scale.find( "HACKSAW" );
         const int uses = scale == tool->type->ammo_scale.end() ? 1 : scale->second;
-        supplied = tool->consume_tool_uses( uses, here, tool.pos_bub( here ), &who ) == uses;
+        supplied = ccb::domains::items::consume_tool_uses( *(tool),  uses, here, tool.pos_bub( here ), &who ) == uses;
     }
     if( !supplied ) {
         const std::string name = mounted ? itype_id( mounted->tool.tool )->nname( 1 ) : tool->tname();
@@ -233,7 +235,7 @@ void hacksaw_activity_actor::bind_owned_work( Character &who, const tripoint_abs
     }
     quality_at_start = get_tool_quality();
     powered = type ? ( ( *type )->charges_to_use() > 0 || !( *type )->firing_requirements.empty() ) :
-              ( tool && tool->needs_charges_to_use() );
+              ( tool && ccb::domains::items::needs_charges_to_use( *(tool) ) );
 }
 
 bool hacksaw_activity_actor::continue_work( player_activity &act, Character &who )
@@ -275,7 +277,7 @@ float hacksaw_activity_actor::exertion_level() const
 {
     const bool legacy_powered = type && ( ( *type )->charges_to_use() > 0 ||
                                           !( *type )->firing_requirements.empty() );
-    return ( powered || legacy_powered || ( !type && tool && tool->needs_charges_to_use() ) ) ?
+    return ( powered || legacy_powered || ( !type && tool && ccb::domains::items::needs_charges_to_use( *(tool) ) ) ) ?
            LIGHT_EXERCISE : get_type()->exertion_level();
 }
 
@@ -295,7 +297,7 @@ int hacksaw_activity_actor::get_tool_quality() const
         }
         return quality;
     }
-    return tool ? tool->get_quality( qual_SAW_M ) : 0;
+    return tool ? ccb::domains::items::get_quality( *(tool),  qual_SAW_M ) : 0;
 }
 
 bool hacksaw_activity_actor::can_resume_with_internal( const activity_actor &other,

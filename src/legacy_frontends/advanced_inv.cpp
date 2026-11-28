@@ -82,6 +82,11 @@
 #include "vehicle.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 #if defined(__ANDROID__)
     #include <SDL_keyboard.h>
@@ -340,10 +345,10 @@ void advanced_inventory::print_items( side p, bool active )
         units::volume volume_carried;
         units::volume volume_capacity;
         if( pane.get_area() == AIM_CONTAINER ) {
-            weight_carried = convert_weight( pane.container->get_total_contained_weight() );
-            weight_capacity = convert_weight( pane.container->get_total_weight_capacity() );
-            volume_carried = pane.container->get_contents_volume();
-            volume_capacity = pane.container->get_volume_capacity();
+            weight_carried = convert_weight( ccb::domains::items::get_total_contained_weight( *(pane.container) ) );
+            weight_capacity = convert_weight( ccb::domains::items::get_total_weight_capacity( *(pane.container) ) );
+            volume_carried = ccb::domains::items::get_contents_volume( *(pane.container) );
+            volume_capacity = ccb::domains::items::get_volume_capacity( *(pane.container) );
         } else {
             weight_carried = convert_weight( player_character.weight_carried() );
             weight_capacity = convert_weight( player_character.weight_capacity() );
@@ -377,7 +382,7 @@ void advanced_inventory::print_items( side p, bool active )
             units::volume maxvolume = 0_ml;
             advanced_inv_area &s = squares[pane.get_area()];
             if( pane.get_area() == AIM_CONTAINER && pane.container ) {
-                maxvolume = pane.container->get_volume_capacity();
+                maxvolume = ccb::domains::items::get_volume_capacity( *(pane.container) );
             } else if( pane.in_vehicle() ) {
                 maxvolume = s.get_vehicle_stack().max_volume();
             } else {
@@ -454,10 +459,10 @@ void advanced_inventory::print_items( side p, bool active )
         nc_color thiscolor;
         if( !active ) {
             thiscolor = norm;
-        } else if( it.is_food_container() && !it.is_craft() && it.num_item_stacks() == 1 ) {
-            thiscolor = it.all_items_top().front()->color_in_inventory();
+        } else if( ccb::domains::items::is_food_container( it ) && !it.is_craft() && ccb::domains::items::num_item_stacks( it ) == 1 ) {
+            thiscolor = ccb::domains::items::color_in_inventory( *(it.all_items_top().front()) );
         } else {
-            thiscolor = it.color_in_inventory();
+            thiscolor = ccb::domains::items::color_in_inventory( it );
         }
         nc_color thiscolordark = c_dark_gray;
         nc_color print_color;
@@ -488,7 +493,7 @@ void advanced_inventory::print_items( side p, bool active )
             stolen_string = "<color_light_red>!</color>";
             stolen = true;
         }
-        if( it.is_money() ) {
+        if( ccb::domains::items::is_money( it ) ) {
             //Count charges
             // TODO: transition to the item_location system used for the normal inventory
             unsigned int charges_total = 0;
@@ -496,18 +501,18 @@ void advanced_inventory::print_items( side p, bool active )
                 charges_total += item->ammo_remaining( );
             }
             if( stolen ) {
-                item_name = string_format( "%s %s", stolen_string, it.display_money( sitem.items.size(),
+                item_name = string_format( "%s %s", stolen_string, ccb::domains::items::display_money( it,  sitem.items.size(),
                     charges_total ) );
             } else {
-                item_name = it.display_money( sitem.items.size(), charges_total );
+                item_name = ccb::domains::items::display_money( it,  sitem.items.size(), charges_total );
             }
         } else {
             if( stolen ) {
                 item_name = string_format( "%s %s", stolen_string,
-                                           ( it.count_by_charges() ? it.display_name_with_count( sitem.amount, true ) :
+                                           ( it.count_by_charges() ? ccb::domains::items::display_name_with_count( it,  sitem.amount, true ) :
                                              it.display_name( sitem.stacks, true ) ) );
             } else {
-                item_name = ( it.count_by_charges() ? it.display_name_with_count( sitem.amount, true ) :
+                item_name = ( it.count_by_charges() ? ccb::domains::items::display_name_with_count( it,  sitem.amount, true ) :
                               it.display_name( sitem.stacks, true ) );
             }
         }
@@ -563,7 +568,7 @@ void advanced_inventory::print_items( side p, bool active )
         mvwprintz( window, point( vol_startpos, 6 + item_line ), print_color, it_vol );
 
         if( active && sitem.autopickup ) {
-            mvwprintz( window, point( 1, 6 + item_line ), magenta_background( it.color_in_inventory() ),
+            mvwprintz( window, point( 1, 6 + item_line ), magenta_background( ccb::domains::items::color_in_inventory( it ) ),
                        compact ? it.tname().substr( 0, 1 ) : ">" );
         }
 
@@ -622,16 +627,16 @@ struct advanced_inv_sorter {
                 }
                 break;
             case SORTBY_DAMAGE: {
-                const double dam1 = d1.items.front()->average_dps( get_player_character() );
-                const double dam2 = d2.items.front()->average_dps( get_player_character() );
+                const double dam1 = ccb::domains::items::average_dps( *(d1.items.front()),  get_player_character() );
+                const double dam2 = ccb::domains::items::average_dps( *(d2.items.front()),  get_player_character() );
                 if( dam1 != dam2 ) {
                     return dam1 > dam2;
                 }
                 break;
             }
             case SORTBY_AMMO: {
-                const std::string a1 = d1.items.front()->ammo_sort_name();
-                const std::string a2 = d2.items.front()->ammo_sort_name();
+                const std::string a1 = ccb::domains::items::ammo_sort_name( *(d1.items.front()) );
+                const std::string a2 = ccb::domains::items::ammo_sort_name( *(d2.items.front()) );
                 // There are many items with "false" ammo types (e.g.
                 // scrap metal has "components") that actually is not
                 // used as ammo, so we consider them as non-ammo.
@@ -670,22 +675,22 @@ struct advanced_inv_sorter {
             case SORTBY_SPOILAGE: {
                 const float mult1 = d1.items.front().spoil_multiplier();
                 const float mult2 = d2.items.front().spoil_multiplier();
-                const int order1 = d1.items.front()->spoilage_sort_order( mult1 );
-                const int order2 = d2.items.front()->spoilage_sort_order( mult2 );
+                const int order1 = ccb::domains::items::spoilage_sort_order( *(d1.items.front()),  mult1 );
+                const int order2 = ccb::domains::items::spoilage_sort_order( *(d2.items.front()),  mult2 );
                 if( order1 != order2 ) {
                     return order1 < order2;
                 }
             }
             break;
             case SORTBY_PRICE:
-                if( d1.items.front()->price( true ) != d2.items.front()->price( true ) ) {
-                    return d1.items.front()->price( true ) > d2.items.front()->price( true );
+                if( ccb::domains::items::price( *(d1.items.front()),  true ) != ccb::domains::items::price( *(d2.items.front()),  true ) ) {
+                    return ccb::domains::items::price( *(d1.items.front()),  true ) > ccb::domains::items::price( *(d2.items.front()),  true );
                 }
                 break;
             case SORTBY_PRICEPERVOLUME: {
-                const double price_density1 = static_cast<double>( d1.items.front()->price( true ) ) /
+                const double price_density1 = static_cast<double>( ccb::domains::items::price( *(d1.items.front()),  true ) ) /
                                               static_cast<double>( std::max( 1, d1.items.front()->volume().value() ) );
-                const double price_density2 = static_cast<double>( d2.items.front()->price( true ) ) /
+                const double price_density2 = static_cast<double>( ccb::domains::items::price( *(d2.items.front()),  true ) ) /
                                               static_cast<double>( std::max( 1, d2.items.front()->volume().value() ) );
                 if( price_density1 != price_density2 ) {
                     return price_density1 > price_density2;
@@ -693,9 +698,9 @@ struct advanced_inv_sorter {
                 break;
             }
             case SORTBY_PRICEPERWEIGHT: {
-                const double price_density1 = static_cast<double>( d1.items.front()->price( true ) ) /
+                const double price_density1 = static_cast<double>( ccb::domains::items::price( *(d1.items.front()),  true ) ) /
                                               static_cast<double>( std::max<std::int64_t>( 1, d1.items.front()->weight().value() ) );
-                const double price_density2 = static_cast<double>( d2.items.front()->price( true ) ) /
+                const double price_density2 = static_cast<double>( ccb::domains::items::price( *(d2.items.front()),  true ) ) /
                                               static_cast<double>( std::max<std::int64_t>( 1, d2.items.front()->weight().value() ) );
                 if( price_density1 != price_density2 ) {
                     return price_density1 > price_density2;
@@ -711,7 +716,7 @@ struct advanced_inv_sorter {
         // secondary sort by name and link length
         auto const sort_key = []( advanced_inv_listitem const & d ) {
             return std::make_tuple( d.name_without_prefix, d.contents_count, d.name,
-                                    d.items.front()->link_sort_key() );
+                                    ccb::domains::items::link_sort_key( *(d.items.front()) ) );
         };
         return localized_compare( sort_key( d1 ), sort_key( d2 ) );
     }
@@ -944,7 +949,7 @@ bool advanced_inventory::fill_lists_with_pane_items( Character &player_character
         for( const item_location &it : listit.items ) {
 
             // do not move liquids or gases
-            if( ( it->made_of_from_type( phase_id::LIQUID ) && !it->is_frozen_liquid() ) ||
+            if( ( it->made_of_from_type( phase_id::LIQUID ) && !ccb::domains::items::is_frozen_liquid( *(it) ) ) ||
                 it->made_of_from_type( phase_id::GAS ) ) {
                 continue;
             }
@@ -954,14 +959,14 @@ bool advanced_inventory::fill_lists_with_pane_items( Character &player_character
                     continue;
                 }
             } else if( dpane.container &&
-                       !dpane.container->can_contain_directly( *it ).success() ) {
+                       !ccb::domains::items::can_contain_directly( *(dpane.container),  *it ).success() ) {
                 continue;
             }
-            if( it->is_corpse() && !it->empty_container() ) {
+            if( it->is_corpse() && !ccb::domains::items::empty_container( *(it) ) ) {
                 // Only allow moving corpses if they're empty.
                 continue;
             }
-            if( forbid_buckets && it->is_bucket_nonempty() ) {
+            if( forbid_buckets && ccb::domains::items::is_bucket_nonempty( *(it) ) ) {
                 // Don't allow putting nonempty buckets into pockets.
                 stashed_bucket = it;
                 continue;
@@ -1115,7 +1120,7 @@ bool advanced_inventory::move_all_items()
     size_t liquid_items = 0;
     for( const advanced_inv_listitem &elem : spane.items ) {
         for( const item_location &elemit : elem.items ) {
-            if( ( elemit->made_of_from_type( phase_id::LIQUID ) && !elemit->is_frozen_liquid() ) ||
+            if( ( elemit->made_of_from_type( phase_id::LIQUID ) && !ccb::domains::items::is_frozen_liquid( *(elemit) ) ) ||
                 elemit->made_of_from_type( phase_id::GAS ) ) {
                 liquid_items++;
             }
@@ -1561,16 +1566,16 @@ void advanced_inventory::start_activity(
                 quantities.push_back( 0 );
                 --amount_to_move;
             }
-            if( to_vehicle && sitem->items.front()->is_bucket_nonempty() ) {
+            if( to_vehicle && ccb::domains::items::is_bucket_nonempty( *(sitem->items.front()) ) ) {
                 if( cata_mp::is_client_mode() ) {
                     popup( _( "Empty spillable containers before storing them in multiplayer." ) );
                     return;
                 }
                 // Copy the pointers so they won't break if the list gets reordered as buckets are partly emptied.
                 std::vector<item_location> target_buckets = sitem->items;
-                if( target_buckets.front()->contains_no_solids() ) {
-                    target_buckets.front()->handle_liquid_or_spill( player_character, &*target_buckets.front() );
-                    if( !target_buckets.front()->empty_container() ) {
+                if( ccb::domains::items::contains_no_solids( *(target_buckets.front()) ) ) {
+                    ccb::domains::items::handle_liquid_or_spill( *(target_buckets.front()),  player_character, &*target_buckets.front() );
+                    if( !ccb::domains::items::empty_container( *(target_buckets.front()) ) ) {
                         return;
                     }
                 } else {
@@ -1630,7 +1635,7 @@ void advanced_inventory::start_activity(
             popup_getkey( _( "You can't put the %s inside itself." ), sitem->items.front()->type_name() );
             return;
         }
-        if( panes[dest].container->will_spill_if_unsealed()
+        if( ccb::domains::items::will_spill_if_unsealed( *(panes[dest].container) )
             && panes[dest].container.where() != item_location::type::map
             && !player_character.is_wielding( *panes[dest].container ) ) {
 
@@ -1649,16 +1654,16 @@ void advanced_inventory::start_activity(
                 target_inserts.emplace_back( std::make_pair( *it, 0 ) );
                 --amount_to_move;
             }
-            if( sitem->items.front()->is_bucket_nonempty() ) {
+            if( ccb::domains::items::is_bucket_nonempty( *(sitem->items.front()) ) ) {
                 if( cata_mp::is_client_mode() ) {
                     popup( _( "Empty spillable containers before storing them in multiplayer." ) );
                     return;
                 }
                 // Copy the pointers so they won't break if the list gets reordered as buckets are partly emptied.
                 std::vector<item_location> target_buckets = sitem->items;
-                if( target_buckets.front()->contains_no_solids() ) {
-                    target_buckets.front()->handle_liquid_or_spill( player_character, &*target_buckets.front() );
-                    if( !target_buckets.front()->empty_container() ) {
+                if( ccb::domains::items::contains_no_solids( *(target_buckets.front()) ) ) {
+                    ccb::domains::items::handle_liquid_or_spill( *(target_buckets.front()),  player_character, &*target_buckets.front() );
+                    if( !ccb::domains::items::empty_container( *(target_buckets.front()) ) ) {
                         return;
                     }
                 } else {
@@ -1752,7 +1757,7 @@ bool advanced_inventory::action_move_item( advanced_inv_listitem *sitem,
             popup_getkey( _( "Destination container can't be reloaded." ) );
             return false;
         }
-        ret_val<void> can_contain = dpane.container->can_contain( it_copy );
+        ret_val<void> can_contain = ccb::domains::items::can_contain( *(dpane.container),  it_copy );
         if( can_contain.success() ) {
             can_contain = dpane.container.parents_can_contain_recursive( &it_copy );
         }
@@ -1907,7 +1912,7 @@ void advanced_inventory::action_examine( advanced_inv_listitem *sitem,
         item &it = *sitem->items.front();
         std::vector<iteminfo> vThisItem;
         std::vector<iteminfo> vDummy;
-        it.info( true, vThisItem );
+        ccb::domains::items::info( it,  true, vThisItem );
 
         item_info_data data( it.tname( 1, tname::unprefixed_tname, true ), it.type_name(), vThisItem,
                              vDummy );
@@ -1980,7 +1985,7 @@ void advanced_inventory::process_action( const std::string &input_action )
             return;
         }
         for( item_location &item : sitem->items ) {
-            item->set_favorite( !item->is_favorite );
+            ccb::domains::items::set_favorite( *(item),  !item->is_favorite );
         }
         // In case we've merged faved and unfaved items
         recalc = true;
@@ -2355,7 +2360,7 @@ bool advanced_inventory::query_charges( aim_location destarea, const advanced_in
     amount = input_amount;
 
     // Includes moving from/to inventory and around on the map.
-    if( it.made_of_from_type( phase_id::LIQUID ) && !it.is_frozen_liquid() ) {
+    if( it.made_of_from_type( phase_id::LIQUID ) && !ccb::domains::items::is_frozen_liquid( it ) ) {
         popup_getkey( _( "Spilt liquids cannot be picked back up.  Try mopping them up instead." ) );
         return false;
     }
@@ -2378,8 +2383,8 @@ bool advanced_inventory::query_charges( aim_location destarea, const advanced_in
     else if( destarea != AIM_WIELD && destarea != AIM_WORN ) {
         const units::volume free_volume = panes[dest].free_volume( squares[destarea] );
         const units::mass free_mass = panes[dest].free_weight_capacity();
-        const int room_for = std::min( it.charges_per_volume( free_volume ),
-                                       it.charges_per_weight( free_mass ) );
+        const int room_for = std::min( ccb::domains::items::charges_per_volume( it,  free_volume ),
+                                       ccb::domains::items::charges_per_weight( it,  free_mass ) );
         if( room_for <= 0 ) {
             popup_getkey( _( "Destination area is full.  Remove some items first." ) );
             return false;

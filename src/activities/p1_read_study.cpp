@@ -77,6 +77,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_MULTIPLE_STUDY( "ACT_MULTIPLE_STUDY" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -148,7 +150,7 @@ void read_activity_actor::start( player_activity &act, Character &who )
 
     // Keep no references to activity state after tool-use callbacks.
     if( using_ereader ) {
-        ereader->consume_tool_uses( 1, get_map(), who.pos_bub(), &who );
+        ccb::domains::items::consume_tool_uses( *(ereader),  1, get_map(), who.pos_bub(), &who );
     }
 }
 
@@ -189,7 +191,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    if( using_ereader && !ereader->ammo_sufficient( &who ) ) {
+    if( using_ereader && !ccb::domains::items::ammo_sufficient( *(ereader),  &who ) ) {
         add_msg_if_player_sees(
             who,
             _( "%1$s %2$s ran out of batteries." ),
@@ -207,7 +209,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
                 laptop              - max 1200 charges from disposable medium battery = 100 hours of reading
                 smart_phone         - 120 UPS charges                                 = 10 hours of reading
         */
-        ereader->consume_tool_uses( 1, get_map(), who.pos_bub(), &who );
+        ccb::domains::items::consume_tool_uses( *(ereader),  1, get_map(), who.pos_bub(), &who );
     }
 }
 
@@ -320,7 +322,7 @@ bool read_activity_actor::player_read( Character &you )
                                  book->type );
         }
 
-        book->mark_chapter_as_read( *learner );
+        ccb::domains::items::mark_chapter_as_read( *(book),  *learner );
         if( reading_for_skill ) {
             if( learner != &you ) {
                 const time_duration read_time = you.time_to_read( *book, *reader, learner );
@@ -510,7 +512,7 @@ bool read_activity_actor::npc_read( npc &learner )
                             book->type );
     }
 
-    book->mark_chapter_as_read( learner );
+    ccb::domains::items::mark_chapter_as_read( *(book),  learner );
 
     if( skill &&
         learner.get_knowledge_level( skill ) < islotbook->level &&

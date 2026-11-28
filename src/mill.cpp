@@ -31,6 +31,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace mill
 {
@@ -109,7 +110,7 @@ bool load( Character &who, map &here, const tripoint_bub_ms &tile,
     }
 
     const auto filter = [&]( const item & entry ) {
-        return is_crafting_component( entry ) && !entry.rotten() &&
+        return is_crafting_component( entry ) && !ccb::domains::items::rotten( entry ) &&
                entry.made_of( phase_id::SOLID ) && entry.is_owned_by( who, true ) &&
                !craft_reservation::contains_reserved( entry );
     };
@@ -252,7 +253,7 @@ bool start( Character &who, map &here, const tripoint_bub_ms &tile, const comman
     }
     for( item &entry : here.i_at( tile ) ) {
         if( entry.typeId() != clock_type ) {
-            entry.process_temperature_rot( 1, tile, here, nullptr );
+            ccb::domains::items::process_temperature_rot( entry,  1, tile, here, nullptr );
             entry.set_flag( flag_PROCESSING );
         }
     }
@@ -397,7 +398,7 @@ bool can_operate( Character &who, map &here, const tripoint_bub_ms &tile )
 
 bool accepts( const item &entry )
 {
-    return entry.count() > 0 && entry.made_of( phase_id::SOLID ) && !entry.rotten() &&
+    return entry.count() > 0 && entry.made_of( phase_id::SOLID ) && !ccb::domains::items::rotten( entry ) &&
            is_crafting_component( entry ) && recipe_for( *entry.type ).definition;
 }
 

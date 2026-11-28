@@ -147,6 +147,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_splinter( "splinter" );
 static const itype_id itype_stick( "stick" );
@@ -158,7 +160,7 @@ static const skill_id skill_mechanics( "mechanics" );
 std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms & )
 {
     item_location bionic = g->inv_map_splice( []( const item & e ) {
-        return e.is_bionic() && e.has_flag( flag_NO_PACKED );
+        return ccb::domains::items::is_bionic( e ) && e.has_flag( flag_NO_PACKED );
     }, _( "Choose CBM to pack" ), pickup_range, _( "You don't have any CBMs." ) );
 
     if( !bionic ) {
@@ -339,7 +341,7 @@ std::optional<int> iuse::unfold_generic( Character *p, item *it, const tripoint_
 
 std::optional<int> iuse::gun_repair( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
     if( p->cant_do_underwater() ) {
@@ -354,7 +356,7 @@ std::optional<int> iuse::gun_repair( Character *p, item *it, const tripoint_bub_
         return std::nullopt;
     }
     item_location loc = game_menus::inv::titled_filter_menu( []( const item_location & loc ) {
-        return loc->is_firearm() && !loc->has_flag( flag_NO_REPAIR );
+        return ccb::domains::items::is_firearm( *(loc) ) && !loc->has_flag( flag_NO_REPAIR );
     }, get_avatar(), _( "Select the firearm to repair:" ) );
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
@@ -377,18 +379,18 @@ std::optional<int> gun_repair( Character *p, item *, item_location &loc )
         p->add_msg_if_player( m_info, msg, fix.tname() );
         return std::nullopt;
     }
-    const std::string startdurability = fix.durability_indicator( true );
+    const std::string startdurability = ccb::domains::items::durability_indicator( fix,  true );
     sounds::sound( p->pos_bub(), 8, sounds::sound_t::activity, "crunch", true, "tool", "repair_kit" );
     p->practice( skill_mechanics, 10 );
     p->mod_moves( -to_moves<int>( 20_seconds ) );
 
-    fix.mod_damage( -itype::damage_scale );
+    ccb::domains::items::mod_damage( fix,  -itype::damage_scale );
 
     const std::string msg = fix.damage_level() == 0
                             ? _( "You repair your %s completely!  ( %s-> %s)" )
                             : _( "You repair your %s!  ( %s-> %s)" );
     p->add_msg_if_player( m_good, msg, fix.tname( 1, false ), startdurability,
-                          fix.durability_indicator( true ) );
+                          ccb::domains::items::durability_indicator( fix,  true ) );
     return 1;
 }
 
@@ -411,7 +413,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
             return std::nullopt;
         }
 
-        if( !loc->is_gunmod_compatible( *it ).success() ) {
+        if( !ccb::domains::items::is_gunmod_compatible( *(loc),  *it ).success() ) {
             return std::nullopt;
         }
 
@@ -431,7 +433,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
 
 std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it || !it->is_toolmod() ) {
+    if( !it || !ccb::domains::items::is_toolmod( *(it) ) ) {
         debugmsg( "tried to attach non-toolmod" );
         return std::nullopt;
     }
@@ -449,7 +451,7 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
         }
 
         // can't mod non-tool, or a tool with existing mods, or a battery currently installed
-        if( !e.is_tool() || !e.toolmods().empty() || e.magazine_current() ) {
+        if( !e.is_tool() || !ccb::domains::items::toolmods( e ).empty() || ccb::domains::items::magazine_current( e ) ) {
             return false;
         }
 
@@ -580,16 +582,16 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
         return std::nullopt;
     }
     it = craft_loc.get_item();
-    if( it->is_awaiting_collection() ) {
+    if( ccb::domains::items::is_awaiting_collection( *(it) ) ) {
         craft_collect_finalized( craft_loc );
         return 0;
     }
-    const recipe &rec = it->get_making();
+    const recipe &rec = ccb::domains::items::get_making( *(it) );
     std::optional<std::vector<attention_plan>> chosen;
-    if( rec.has_remaining_attention_steps( it->get_current_step() ) && p->capabilities().requires_prompts ) {
-        chosen = show_craft_planning_modal( rec, *p, it->get_making_batch_size(),
-                                            it->get_current_step(),
-                                            it->get_step_plans(), it );
+    if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *(it) ) ) && p->capabilities().requires_prompts ) {
+        chosen = show_craft_planning_modal( rec, *p, ccb::domains::items::get_making_batch_size( *(it) ),
+                                            ccb::domains::items::get_current_step( *(it) ),
+                                            ccb::domains::items::get_step_plans( *(it) ), it );
         if( !chosen ) {
             return std::nullopt;
         }
@@ -605,8 +607,8 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
         return 0;
     }
     if( chosen ) {
-        it->set_step_plans( std::move( *chosen ) );
-        it->set_crafter_id( p->getID() );
+        ccb::domains::items::set_step_plans( *(it),  std::move( *chosen ) );
+        ccb::domains::items::set_crafter_id( *(it),  p->getID() );
         craft_apply_resume_replan( craft_loc );
     }
     p->add_msg_player_or_npc(

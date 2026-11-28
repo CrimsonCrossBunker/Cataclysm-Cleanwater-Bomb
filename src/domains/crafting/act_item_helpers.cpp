@@ -92,6 +92,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const zone_type_id zone_type_FARM_PLOT( "FARM_PLOT" );
@@ -123,7 +124,7 @@ static bool is_valid_study_book( const item_location &book, const Character &you
     }
     if( book.is_efile() ) {
         const item_location device = book.parent_item();
-        if( !device->ammo_sufficient( &you ) ||
+        if( !ccb::domains::items::ammo_sufficient( *(device),  &you ) ||
             activity_helpers::activity_item_reserved_for_other( *device, you ) ) {
             return false;
         }

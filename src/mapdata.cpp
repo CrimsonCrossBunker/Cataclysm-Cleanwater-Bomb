@@ -45,6 +45,8 @@
 #include "trap.h"
 #include "type_id.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
 
 
 static furn_id f_null;
@@ -1001,7 +1003,7 @@ std::vector<std::string> furn_t::extended_description() const
         std::vector<iteminfo_parts> quality_part = { iteminfo_parts::QUALITIES };
         const iteminfo_query quality_query( quality_part );
         std::vector<iteminfo> info_vec;
-        pseudo.qualities_info( info_vec, &quality_query, 1, false );
+        ccb::domains::items::qualities_info( pseudo,  info_vec, &quality_query, 1, false );
         // A bit of cargo-culting here, pre-imgui printing code was adapted
         // to split string with line breaks into single-line strings
         std::string quality_string = format_item_info( info_vec, {} );
@@ -1222,7 +1224,7 @@ void map_data_common_t::unset_rotates_to( const std::vector<std::string> &connec
 
 std::vector<item_comp> map_data_common_t::get_uncraft_components() const
 {
-    return item( base_item ).get_uncraft_components();
+    return ccb::domains::items::get_uncraft_components( item( base_item ) );
 }
 
 void map_data_common_t::set_groups( std::bitset<NUM_TERCONN> &bits,

@@ -145,6 +145,9 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_adrenaline( "adrenaline" );
 static const efftype_id effect_antibiotic( "antibiotic" );
@@ -225,7 +228,7 @@ std::optional<int> iuse::eyedrops( Character *p, item *it, const tripoint_bub_ms
     if( p->cant_do_underwater() ) {
         return std::nullopt;
     }
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         p->add_msg_if_player( _( "You're out of %s." ), it->tname() );
         return std::nullopt;
     }
@@ -392,14 +395,14 @@ std::optional<int> iuse::anticonvulsant( Character *p, item *, const tripoint_bu
 
 std::optional<int> iuse::flu_vaccine( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to inject the vaccine, but the %s injector is stuck." ),
                               it->tname() );
         return std::nullopt;
     }
 
     p->add_msg_if_player( _( "You inject the vaccine." ) );
-    time_point expiration_date = it->birthday() + 24_weeks;
+    time_point expiration_date = ccb::domains::items::birthday( *(it) ) + 24_weeks;
     time_duration remaining_time = expiration_date - calendar::turn;
     // FIXME Removing feedback and visible status would be more realistic
     if( remaining_time > 0_turns ) {
@@ -410,7 +413,7 @@ std::optional<int> iuse::flu_vaccine( Character *p, item *it, const tripoint_bub
                               _( "You notice the date on the packaging is pretty old.  It may no longer be effective." ) );
     }
     p->mod_pain( 3 );
-    item syringe( itype_syringe, it->birthday() );
+    item syringe( itype_syringe, ccb::domains::items::birthday( *(it) ) );
     p->i_add_or_drop( syringe );
     return 1;
 }
@@ -459,7 +462,7 @@ std::optional<int> iuse::flusleep( Character *p, item *it, const tripoint_bub_ms
 
 std::optional<int> iuse::inhaler( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_player_or_npc( m_bad, _( "You try to take a puff from your %s, but nothing happens." ),
                                   _( "<npcname> tries to take a a puff from their %s, but nothing happens." ), it->tname(),
                                   it->tname() );
@@ -481,7 +484,7 @@ std::optional<int> iuse::inhaler( Character *p, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::oxygen_bottle( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         add_msg( m_bad, _( "You try to take a deep breath from your %s, but something blocks the flow." ),
                  it->tname() );
         return std::nullopt;
@@ -547,10 +550,10 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
 
     if( acid_blood ) {
         item acid( itype_blood_acid, calendar::turn );
-        acid.set_item_temperature( blood_temp );
+        ccb::domains::items::set_item_temperature( acid,  blood_temp );
         it->put_in( acid, pocket_type::CONTAINER );
         if( one_in( 3 ) ) {
-            if( it->inc_damage() ) {
+            if( ccb::domains::items::inc_damage( *(it) ) ) {
                 p->add_msg_if_player( m_info, _( "…but acidic blood melts the %s, destroying it!" ),
                                       it->tname() );
                 p->i_rem( it );
@@ -569,7 +572,7 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
         return std::nullopt;
     }
 
-    blood.set_item_temperature( blood_temp );
+    ccb::domains::items::set_item_temperature( blood,  blood_temp );
     it->put_in( blood, pocket_type::CONTAINER );
     p->mod_moves( -to_moves<int>( 5_seconds ) );
     return 1;
@@ -585,7 +588,7 @@ std::optional<int> iuse::adrenaline_injector( Character *p, item *it, const trip
     p->add_msg_player_or_npc( _( "You inject yourself with adrenaline." ),
                               _( "<npcname> injects themselves with adrenaline." ) );
 
-    item syringe( itype_syringe, it->birthday() );
+    item syringe( itype_syringe, ccb::domains::items::birthday( *(it) ) );
     p->i_add( syringe );
     if( p->has_effect( effect_adrenaline ) ) {
         p->add_msg_if_player( m_bad, _( "Your heart spasms!" ) );
@@ -600,11 +603,11 @@ std::optional<int> iuse::adrenaline_injector( Character *p, item *it, const trip
 
 std::optional<int> iuse::jet_injector( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         p->add_msg_if_player( m_info, _( "The jet injector is empty." ) );
         return std::nullopt;
 
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to inject yourself with the %s, but nothing happens." ),
                               it->tname() );
         return std::nullopt;
@@ -634,11 +637,11 @@ std::optional<int> iuse::stimpack( Character *p, item *it, const tripoint_bub_ms
         return std::nullopt;
     }
 
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         p->add_msg_if_player( m_info, _( "The stimulant delivery system is empty." ) );
         return std::nullopt;
 
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You try to inject yourself with the %s, but nothing happens." ), it->tname() );
         return std::nullopt;
@@ -661,11 +664,11 @@ std::optional<int> iuse::radglove( Character *p, item *it, const tripoint_bub_ms
         p->add_msg_if_player( m_info,
                               _( "You must wear the radiation biomonitor before you can activate it." ) );
         return std::nullopt;
-    } else if( !it->ammo_sufficient( p ) ) {
+    } else if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         p->add_msg_if_player( m_info, _( "The radiation biomonitor needs batteries to function." ) );
         return std::nullopt;
     } else {
-        if( !it->activation_success() ) {
+        if( !ccb::domains::items::activation_success( *(it) ) ) {
             p->add_msg_if_player( m_bad, _( "You try to activate your %s, but it won't provide any readings." ),
                                   it->tname() );
             return std::nullopt;

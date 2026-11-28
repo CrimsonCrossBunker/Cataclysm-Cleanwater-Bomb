@@ -64,6 +64,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 struct bionic;
 
@@ -729,7 +731,7 @@ bool talker_character_const::has_stolen_item( const_talker const &guy ) const
     const Character *owner = guy.get_const_character();
     if( owner ) {
         for( const item*&elem : me_chr_const->inv_dump() ) {
-            if( elem->is_old_owner( *owner, true ) ) {
+            if( ccb::domains::items::is_old_owner( *(elem),  *owner, true ) ) {
                 return true;
             }
         }
@@ -895,7 +897,7 @@ bool talker_character_const::wielded_with_weapon_skill( const skill_id &w_skill 
 {
     if( me_chr_const->get_wielded_item() ) {
         item *it = me_chr_const->get_wielded_item().get_item();
-        skill_id it_skill = it->is_gun() ? it->gun_skill() : it->melee_skill();
+        skill_id it_skill = it->is_gun() ? ccb::domains::items::gun_skill( *(it) ) : ccb::domains::items::melee_skill( *(it) );
         return it_skill == w_skill;
     } else {
         return false;

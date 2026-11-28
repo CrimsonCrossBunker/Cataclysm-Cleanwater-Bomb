@@ -1,5 +1,8 @@
 #include "dialogue_internal.h"
 #include "game_inventory.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const flag_id json_flag_NO_UNLOAD( "NO_UNLOAD" );
 
@@ -258,11 +261,11 @@ talk_effect_fun_t::func f_consume_item_sum( const JsonObject &jo, std::string_vi
                     percent += amount_to_remove / amount_desired;
 
                     if( amount_to_remove >= available ) {
-                        it->spill_contents( it.pos_bub( get_map() ) );
+                        ccb::domains::items::spill_contents( *(it),  it.pos_bub( get_map() ) );
                         it.remove_item();
                         iter = all_items.erase( iter );
                     } else {
-                        it->mod_charges( -amount_to_remove );
+                        ccb::domains::items::mod_charges( *(it),  -amount_to_remove );
                         ++iter;
                     }
                 } else {
@@ -314,7 +317,7 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
 
         seller->get_character()->visit_items( [&]( item * visited, item * parent ) {
             if( visited->typeId() == traded_itype_id ) {
-                if( parent && ( parent->all_pockets_sealed() || visited->made_of( phase_id::LIQUID ) ||
+                if( parent && ( ccb::domains::items::all_pockets_sealed( *(parent) ) || visited->made_of( phase_id::LIQUID ) ||
                                 parent->has_flag( json_flag_NO_UNLOAD ) ) ) {
                     items_to_transfer.emplace( parent );
                 } else {
@@ -514,7 +517,7 @@ talk_effect_fun_t::func f_transform_item( const JsonObject &jo, std::string_view
         if( it && it->get_item() ) {
             const std::string target_str = target_id.evaluate( d );
             ( *it )->convert( itype_id( target_str ), it->carrier() );
-            ( *it )->active = activate || ( *it )->has_temperature();
+            ( *it )->active = activate || ccb::domains::items::has_temperature( *(( *it )) );
         } else {
             debugmsg( "beta talker must be Item." );
         }

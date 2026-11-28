@@ -78,6 +78,11 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const std::string comesttype_DRINK( "DRINK" );
 static const std::string comesttype_FOOD( "FOOD" );
@@ -265,12 +270,12 @@ static int compute_default_effective_kcal( const item &comest, const Character &
     }
 
     if( you.has_flag( json_flag_CARNIVORE_DIET ) && comest.has_flag( flag_CARNIVORE_OK ) &&
-        comest.has_any_vitamin( carnivore_blacklist ) ) {
+        ccb::domains::items::has_any_vitamin( comest,  carnivore_blacklist ) ) {
         // TODO: Comment pizza scrapping
         kcal *= 0.5f;
     }
 
-    const float relative_rot = comest.get_relative_rot();
+    const float relative_rot = ccb::domains::items::get_relative_rot( comest );
     // Saprophages get full nutrition from rotting food
     if( relative_rot > 1.0f && !you.has_trait( trait_SAPROPHAGE ) ) {
         // everyone else only gets a portion of the nutrition
@@ -362,7 +367,7 @@ nutrients ccb::domains::character::compute_effective_nutrients( const Character 
 
     // if item has food components, will derive calories from that instead.
     if( !comest.components.empty() && !comest.has_flag( flag_NUTRIENT_OVERRIDE ) &&
-        comest.made_of_any_food_components( true ) ) {
+        ccb::domains::items::made_of_any_food_components( comest,  true ) ) {
         nutrients tally{};
         if( comest.recipe_charges == 0 ) {
             // Avoid division by zero
@@ -515,13 +520,13 @@ std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self
     }
 
     // As float to avoid rounding too many times
-    float fun = comest.get_comestible_fun();
+    float fun = ccb::domains::items::get_comestible_fun( comest );
     // Food doesn't taste as good when you're sick
     if( ( char_self.has_effect( effect_common_cold ) || char_self.has_effect( effect_flu ) ) && fun > 0 ) {
         fun /= 3;
     }
     // Rotten food should be pretty disgusting
-    const float relative_rot = comest.get_relative_rot();
+    const float relative_rot = ccb::domains::items::get_relative_rot( comest );
     if( relative_rot > 1.0f && !char_self.has_trait( trait_SAPROPHAGE ) && !char_self.has_trait( trait_SAPROVORE ) ) {
         const float rottedness = clamp( 2 * relative_rot - 2.0f, 0.1f, 1.0f );
         // Three effects:
@@ -547,7 +552,7 @@ std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self
             }
             // Exact same type and recipe variant
             bool dominated = event.type_id == comest.typeId() &&
-                             event.component_hash == comest.make_component_hash();
+                             event.component_hash == ccb::domains::items::make_component_hash( comest );
             // Same eats_like group (different type, skip component_hash)
             if( !dominated ) {
                 const itype_id ev_canonical = event.type_id->comestible &&
@@ -643,7 +648,7 @@ std::pair<int, int> ccb::domains::character::fun_for( const Character &char_self
 
     if( fun < 0 && ccb::domains::character::has_active_bionic( char_self,  bio_taste_blocker ) &&
         char_self.get_power_level() > units::from_kilojoule( static_cast<std::int64_t>( std::abs(
-                    comest.get_comestible_fun() ) ) ) ) {
+                    ccb::domains::items::get_comestible_fun( comest ) ) ) ) ) {
         fun = 0;
     }
 
@@ -862,7 +867,7 @@ morale_type ccb::domains::character::allergy_type( const Character &char_self,  
 
     for( const auto &tp : allergy_tuples ) {
         if( char_self.has_trait( std::get<0>( tp ) ) &&
-            food.has_vitamin( std::get<1>( tp ) ) ) {
+            ccb::domains::items::has_vitamin( food,  std::get<1>( tp ) ) ) {
             return std::get<2>( tp );
         }
     }
@@ -998,13 +1003,13 @@ ret_val<edible_rating> ccb::domains::character::can_eat( const Character &char_s
     }
 
     if( char_self.has_flag( json_flag_CARNIVORE_DIET ) && ccb::domains::character::compute_effective_nutrients( char_self,  food ).kcal() > 0 &&
-        food.has_any_vitamin( carnivore_blacklist ) && !food.has_flag( flag_CARNIVORE_OK ) ) {
+        ccb::domains::items::has_any_vitamin( food,  carnivore_blacklist ) && !food.has_flag( flag_CARNIVORE_OK ) ) {
         return ret_val<edible_rating>::make_failure( INEDIBLE_MUTATION,
                 _( "Eww.  Inedible plant stuff!" ) );
     }
 
     if( ( char_self.has_flag( json_flag_HERBIVORE_DIET ) || char_self.has_trait( trait_RUMINANT ) ) &&
-        food.has_any_vitamin( herbivore_blacklist ) ) {
+        ccb::domains::items::has_any_vitamin( food,  herbivore_blacklist ) ) {
         // Like non-cannibal, but more strict!
         return ret_val<edible_rating>::make_failure( INEDIBLE_MUTATION,
                 _( "The thought of eating that makes you feel sick." ) );
@@ -1021,7 +1026,7 @@ ret_val<edible_rating> ccb::domains::character::can_eat( const Character &char_s
     }
 
     for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( char_self ) ) {
-        if( !food.made_of_any( mut.obj().can_only_eat ) && !mut.obj().can_only_eat.empty() ) {
+        if( !ccb::domains::items::made_of_any( food,  mut.obj().can_only_eat ) && !mut.obj().can_only_eat.empty() ) {
             return ret_val<edible_rating>::make_failure( INEDIBLE_MUTATION, _( "You can't eat this." ) );
         }
     }
@@ -1069,14 +1074,14 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
     // Break this out into its own function?
     for( const vitamin &v : vitamin::all() ) {
         if( v.type() == vitamin_type::TOXIN ) {
-            if( food.has_vitamin( v.id ) && ( !char_self.capabilities().requires_prompts || uistate.distraction_toxin_food ) ) {
+            if( ccb::domains::items::has_vitamin( food,  v.id ) && ( !char_self.capabilities().requires_prompts || uistate.distraction_toxin_food ) ) {
                 // NOTE: Purely visual information. Nausea is not actually a symptom of consuming mutant toxin.
                 add_consequence( _( "This is disgusting!" ), NAUSEA );
             }
         }
     }
 
-    if( food.rotten() ) {
+    if( ccb::domains::items::rotten( food ) ) {
         const bool saprovore = char_self.has_trait( trait_SAPROVORE );
         if( !saprophage && !saprovore ) {
             add_consequence( _( "This is rotten and smells awful!" ), ROTTEN );
@@ -1084,7 +1089,7 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
     }
 
     const bool carnivore = char_self.has_flag( json_flag_CARNIVORE_DIET );
-    const bool food_is_human_flesh = food.has_vitamin( vitamin_human_flesh_vitamin ) ||
+    const bool food_is_human_flesh = ccb::domains::items::has_vitamin( food,  vitamin_human_flesh_vitamin ) ||
                                      ( food.has_flag( flag_STRICT_HUMANITARIANISM ) &&
                                        !char_self.has_flag( json_flag_STRICT_HUMANITARIAN ) );
     if( ( food_is_human_flesh && ccb::domains::character::empathizes_with_species( char_self,  species_HUMAN ) ) &&
@@ -1113,7 +1118,7 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
         add_consequence( _( "Your stomach won't be happy (allergy)." ), ALLERGY );
     }
 
-    if( saprophage && edible && !food.rotten() && !food.has_flag( flag_FERTILIZER ) ) {
+    if( saprophage && edible && !ccb::domains::items::rotten( food ) && !food.has_flag( flag_FERTILIZER ) ) {
         // Note: We're allowing all non-solid "food". This includes drugs
         // Hard-coding fertilizer for now - should be a separate flag later
         //~ No, we don't eat "rotten" food. We eat properly aged food, like a normal person.
@@ -1144,7 +1149,7 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
 
         const bool eat_verb  = food.has_flag( flag_USE_EAT_VERB );
         std::string food_tame = food.tname();
-        const nc_color food_color = food.color_in_inventory();
+        const nc_color food_color = ccb::domains::items::color_in_inventory( food );
         if( eat_verb || comest->comesttype == comesttype_FOOD ) {
             req += string_format( _( "Eat your %s anyway?" ), colorize( food_tame, food_color ) );
         } else if( !eat_verb && comest->comesttype == comesttype_DRINK ) {
@@ -1179,13 +1184,13 @@ static bool eat( item &food, Character &you, bool force )
     // No coming back from here
 
     if( food.is_container() ) {
-        food.spill_contents( you );
+        ccb::domains::items::spill_contents( food,  you );
     }
 
     const bool hibernate = you.has_active_mutation( trait_HIBERNATE );
     const int nutr = ccb::domains::character::nutrition_for( you,  food );
     const int quench = food.get_comestible()->quench;
-    const bool spoiled = food.rotten();
+    const bool spoiled = ccb::domains::items::rotten( food );
 
     // The item is solid food
     const bool chew = food.get_comestible()->comesttype == comesttype_FOOD ||
@@ -1218,7 +1223,7 @@ static bool eat( item &food, Character &you, bool force )
         return false;
     }
     if( food.count_by_charges() ) {
-        food.mod_charges( -1 );
+        ccb::domains::items::mod_charges( food,  -1 );
     }
 
     const bool amorphous = you.has_trait( trait_AMORPHOUS );
@@ -1244,7 +1249,7 @@ static bool eat( item &food, Character &you, bool force )
         you.add_msg_player_or_npc( _( "You assimilate your %s." ), _( "<npcname> assimilates a %s." ),
                                    food.tname() );
     } else if( drinkable ) {
-        if( you.capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( you,  50 ) && !spoiled && food.goes_bad() &&
+        if( you.capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( you,  50 ) && !spoiled && ccb::domains::items::goes_bad( food ) &&
             !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
@@ -1257,7 +1262,7 @@ static bool eat( item &food, Character &you, bool force )
                                        food.tname() );
         }
     } else if( chew ) {
-        if( you.capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( you,  50 ) && !spoiled && food.goes_bad() &&
+        if( you.capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( you,  50 ) && !spoiled && ccb::domains::items::goes_bad( food ) &&
             !you.has_trait( trait_SAPROVORE ) ) {
             const std::string tname = food.tname( 1,
                                                   tname::segment_bitset( tname::default_tname_bits & ~( 1ULL << static_cast<size_t>
@@ -1275,11 +1280,11 @@ static bool eat( item &food, Character &you, bool force )
         you.use_charges( food.get_comestible()->tool, 1 );
     }
 
-    if( ccb::domains::character::has_active_bionic( you,  bio_taste_blocker ) && food.get_comestible_fun() < 0 &&
+    if( ccb::domains::character::has_active_bionic( you,  bio_taste_blocker ) && ccb::domains::items::get_comestible_fun( food ) < 0 &&
         you.get_power_level() > units::from_kilojoule( static_cast<std::int64_t>( std::abs(
-                    food.get_comestible_fun() ) ) ) ) {
+                    ccb::domains::items::get_comestible_fun( food ) ) ) ) ) {
         ccb::domains::character::mod_power_level( you,  units::from_kilojoule( static_cast<std::int64_t>
-                ( food.get_comestible_fun() ) ) );
+                ( ccb::domains::items::get_comestible_fun( food ) ) ) );
     }
 
     if( food.has_flag( flag_FUNGAL_VECTOR ) && !you.has_trait( trait_M_IMMUNE ) ) {
@@ -1291,7 +1296,7 @@ static bool eat( item &food, Character &you, bool force )
         you.add_msg_if_player( m_bad,
                                _( "You try to ignore its mushy texture, but it leaves you with an awful aftertaste." ) );
     }
-    if( food.get_comestible_fun() > 0 ) {
+    if( ccb::domains::items::get_comestible_fun( food ) > 0 ) {
         if( you.has_effect( effect_common_cold ) ) {
             you.add_msg_if_player( m_bad, _( "You can't taste much of anything with this cold." ) );
         }
@@ -1452,10 +1457,10 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
         if( here.has_nearby_chair( char_self.pos_bub(), 1 ) && here.has_nearby_table( char_self.pos_bub(), 1 ) ) {
             if( char_self.has_trait( trait_TABLEMANNERS ) ) {
                 char_self.rem_morale( morale_ate_without_table );
-                if( !food.rotten() ) {
+                if( !ccb::domains::items::rotten( food ) ) {
                     char_self.add_morale( morale_ate_with_table, 3, 3, 3_hours, 2_hours, true );
                 }
-            } else if( !food.rotten() ) {
+            } else if( !ccb::domains::items::rotten( food ) ) {
                 char_self.add_morale( morale_ate_with_table, 1, 1, 3_hours, 2_hours, true );
             }
         } else {
@@ -1474,7 +1479,7 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
         }
     }
 
-    const bool food_is_human_flesh = food.has_vitamin( vitamin_human_flesh_vitamin ) ||
+    const bool food_is_human_flesh = ccb::domains::items::has_vitamin( food,  vitamin_human_flesh_vitamin ) ||
                                      ( food.has_flag( flag_STRICT_HUMANITARIANISM ) &&
                                        !char_self.has_flag( json_flag_STRICT_HUMANITARIAN ) );
     if( food_is_human_flesh ) {
@@ -1603,7 +1608,7 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
     }
     const bool chew = food.get_comestible()->comesttype == comesttype_FOOD ||
                       food.has_flag( flag_USE_EAT_VERB );
-    if( !food.rotten() && chew && char_self.has_trait( trait_SAPROPHAGE ) ) {
+    if( !ccb::domains::items::rotten( food ) && chew && char_self.has_trait( trait_SAPROPHAGE ) ) {
         // It's OK to *drink* things that haven't rotted.  Alternative is to ban water.  D:
         char_self.add_msg_if_player( m_bad, _( "Your stomach begins gurgling and you feel bloated and ill." ) );
         char_self.add_morale( morale_no_digest, -75, -400, 30_minutes, 24_minutes );
@@ -1713,7 +1718,7 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
         return false;
     }
     if( ( char_self.has_flag( json_flag_HERBIVORE_DIET ) || char_self.has_trait( trait_RUMINANT ) ) &&
-        food.has_any_vitamin( herbivore_blacklist ) ) {
+        ccb::domains::items::has_any_vitamin( food,  herbivore_blacklist ) ) {
         // No good can come of this.
         return false;
     }
@@ -1721,7 +1726,7 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
     const islot_comestible &comest = *food.get_comestible();
 
     // Rotten food causes health loss
-    const float relative_rot = food.get_relative_rot();
+    const float relative_rot = ccb::domains::items::get_relative_rot( food );
     if( relative_rot > 1.0f && !char_self.has_flag( json_flag_IMMUNE_SPOIL ) ) {
         const float rottedness = clamp( 2 * relative_rot - 2.0f, 0.1f, 1.0f );
         // ~-1 health per 1 nutrition at halfway-rotten-away, ~0 at "just got rotten"
@@ -1946,7 +1951,7 @@ time_duration ccb::domains::character::get_consume_time( const Character &char_s
         } else {
             time = time_duration::from_seconds( 5 ); //probably pills so quick
         }
-    } else if( it.get_category_shallow().get_id() == item_category_chems ) {
+    } else if( ccb::domains::items::get_category_shallow( it ).get_id() == item_category_chems ) {
         time = time_duration::from_seconds( std::max( ( volume / 15 ),
             1 ) ); //Consume 15 mL (1 tablespoon) per second
         consume_time_modifier = char_self.enchantment_cache->modify_value( enchant_vals::mod::CONSUME_TIME_MOD,
@@ -2047,7 +2052,7 @@ static bool consume_med( item &target, Character &you )
     }
 
     if( target.count_by_charges() ) {
-        target.mod_charges( -amount_used );
+        ccb::domains::items::mod_charges( target,  -amount_used );
     }
     return true;
 }

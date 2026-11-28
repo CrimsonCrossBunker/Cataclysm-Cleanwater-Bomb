@@ -1,31 +1,37 @@
 #include "item_sub_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
-void item::book_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
-                      bool /* debug */ ) const
+void ccb::domains::items::book_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
+                      bool /* debug */ )
 {
-    if( !is_book() ) {
+    if( !item_self.is_book() ) {
         return;
     }
 
     insert_separation_line( info );
-    const islot_book &book = *type->book;
+    const islot_book &book = *item_self.type->book;
     avatar &player_character = get_avatar();
     // Some things about a book you CAN tell by it's cover.
-    if( !book.skill && !type->can_use( "MA_MANUAL" ) && parts->test( iteminfo_parts::BOOK_SUMMARY ) &&
-        ccb::domains::character::studied_all_recipes( player_character,  *type ) ) {
+    if( !book.skill && !item_self.type->can_use( "MA_MANUAL" ) && parts->test( iteminfo_parts::BOOK_SUMMARY ) &&
+        ccb::domains::character::studied_all_recipes( player_character,  *item_self.type ) ) {
         info.emplace_back( "BOOK", _( "Just for fun." ) );
     }
 
-    if( type->can_use( "MA_MANUAL" ) && parts->test( iteminfo_parts::BOOK_SUMMARY ) ) {
+    if( item_self.type->can_use( "MA_MANUAL" ) && parts->test( iteminfo_parts::BOOK_SUMMARY ) ) {
         info.emplace_back( "BOOK",
                            _( "Some sort of <info>martial arts training "
                               "manual</info>." ) );
-        if( player_character.has_identified( typeId() ) ) {
-            const matype_id style_to_learn = martial_art_learned_from( *type );
+        if( player_character.has_identified( item_self.typeId() ) ) {
+            const matype_id style_to_learn = martial_art_learned_from( *item_self.type );
             info.emplace_back( "BOOK",
                                string_format( _( "You can learn <info>%s</info> style "
                                                  "from it." ), style_to_learn->name ) );
@@ -43,7 +49,7 @@ void item::book_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
         info.emplace_back( "BOOK", _( "It can be <info>understood by "
                            "beginners</info>." ) );
     }
-    if( player_character.has_identified( typeId() ) ) {
+    if( player_character.has_identified( item_self.typeId() ) ) {
         if( book.skill ) {
             const SkillLevel &skill = player_character.get_skill_level_object( book.skill );
             if( skill.can_train() && parts->test( iteminfo_parts::BOOK_SKILLRANGE_MAX ) ) {
@@ -73,11 +79,11 @@ void item::book_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
                                _( "Requires <info>intelligence of</info> <num> to easily "
                                   "read." ), iteminfo::lower_is_better, book.intel );
         }
-        if( ccb::domains::character::book_fun_for( player_character,  *this, player_character ) != 0 &&
+        if( ccb::domains::character::book_fun_for( player_character,  item_self, player_character ) != 0 &&
             parts->test( iteminfo_parts::BOOK_MORALECHANGE ) ) {
             info.emplace_back( "BOOK", "",
                                _( "Reading this book affects your morale by <num>" ),
-                               iteminfo::show_plus, ccb::domains::character::book_fun_for( player_character,  *this, player_character ) );
+                               iteminfo::show_plus, ccb::domains::character::book_fun_for( player_character,  item_self, player_character ) );
         }
         if( parts->test( iteminfo_parts::BOOK_TIMEPERCHAPTER ) ) {
             std::string fmt = n_gettext(
@@ -85,7 +91,7 @@ void item::book_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
                                   "read</info>.",
                                   "A chapter of this book takes <num> <info>minutes to "
                                   "read</info>.", to_minutes<int>( book.time ) );
-            if( type->use_methods.count( "MA_MANUAL" ) ) {
+            if( item_self.type->use_methods.count( "MA_MANUAL" ) ) {
                 fmt = n_gettext(
                           "<info>A training session</info> with this book takes "
                           "<num> <info>minute</info>.",
@@ -97,7 +103,7 @@ void item::book_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
         }
 
         if( book.chapters > 0 && parts->test( iteminfo_parts::BOOK_NUMUNREADCHAPTERS ) ) {
-            const int unread = get_remaining_chapters( player_character );
+            const int unread = ccb::domains::items::get_remaining_chapters( item_self,  player_character );
             std::string fmt = n_gettext( "This book has <num> <info>unread chapter</info>.",
                                          "This book has <num> <info>unread chapters</info>.",
                                          unread );
@@ -188,45 +194,45 @@ void item::book_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
     }
 }
 
-void item::battery_info( std::vector<iteminfo> &info, const iteminfo_query * /*parts*/,
-                         int /*batch*/, bool /*debug*/ ) const
+void ccb::domains::items::battery_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query * /*parts*/,
+                         int /*batch*/, bool /*debug*/ )
 {
-    if( !is_vehicle_battery() ) {
+    if( !ccb::domains::items::is_vehicle_battery( item_self ) ) {
         return;
     }
 
     std::string info_string;
-    if( type->battery->max_capacity < 1_J ) {
+    if( item_self.type->battery->max_capacity < 1_J ) {
         info_string = string_format( _( "<bold>Capacity</bold>: %dmJ" ),
-                                     to_millijoule( type->battery->max_capacity ) );
-    } else if( type->battery->max_capacity < 1_kJ ) {
+                                     to_millijoule( item_self.type->battery->max_capacity ) );
+    } else if( item_self.type->battery->max_capacity < 1_kJ ) {
         info_string = string_format( _( "<bold>Capacity</bold>: %dJ" ),
-                                     to_joule( type->battery->max_capacity ) );
-    } else if( type->battery->max_capacity >= 1_kJ ) {
+                                     to_joule( item_self.type->battery->max_capacity ) );
+    } else if( item_self.type->battery->max_capacity >= 1_kJ ) {
         info_string = string_format( _( "<bold>Capacity</bold>: %dkJ" ),
-                                     to_kilojoule( type->battery->max_capacity ) );
+                                     to_kilojoule( item_self.type->battery->max_capacity ) );
     }
     insert_separation_line( info );
     info.emplace_back( "BATTERY", info_string );
 }
 
-void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                      bool /*debug*/ ) const
+void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
+                      bool /*debug*/ )
 {
     avatar &player_character = get_avatar();
 
-    if( !is_tool() ) {
+    if( !item_self.is_tool() ) {
         return;
     }
 
     insert_separation_line( info );
-    if( !ammo_types().empty() && parts->test( iteminfo_parts::TOOL_CHARGES ) ) {
+    if( !item_self.ammo_types().empty() && parts->test( iteminfo_parts::TOOL_CHARGES ) ) {
         info.emplace_back( "TOOL", string_format( _( "<bold>Charges</bold>: %d" ),
-                ammo_remaining( ) ) );
+                item_self.ammo_remaining( ) ) );
     }
 
-    if( !magazine_integral() ) {
-        const std::vector<const item *> loaded_mags = magazines_current();
+    if( !ccb::domains::items::magazine_integral( item_self ) ) {
+        const std::vector<const item *> loaded_mags = ccb::domains::items::magazines_current( item_self );
         if( !loaded_mags.empty() && parts->test( iteminfo_parts::TOOL_MAGAZINE_CURRENT ) ) {
             std::string mag_names;
             for( size_t i = 0; i < loaded_mags.size(); ++i ) {
@@ -241,12 +247,12 @@ void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
         }
 
         if( parts->test( iteminfo_parts::TOOL_MAGAZINE_COMPATIBLE ) ) {
-            if( uses_magazine() ) {
-                info.emplace_back( "DESCRIPTION", print_compatible_mags_or_flags() );
+            if( ccb::domains::items::uses_magazine( item_self ) ) {
+                info.emplace_back( "DESCRIPTION", ccb::domains::items::print_compatible_mags_or_flags( item_self ) );
             }
         }
-    } else if( !ammo_types().empty() && parts->test( iteminfo_parts::TOOL_CAPACITY ) ) {
-        for( const ammotype &at : ammo_types() ) {
+    } else if( !item_self.ammo_types().empty() && parts->test( iteminfo_parts::TOOL_CAPACITY ) ) {
+        for( const ammotype &at : item_self.ammo_types() ) {
             info.emplace_back(
                 "TOOL",
                 "",
@@ -254,26 +260,26 @@ void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
                     n_gettext(
                         "Maximum <num> charge of %s.",
                         "Maximum <num> charges of %s.",
-                        ammo_capacity( at ) ),
+                        ccb::domains::items::ammo_capacity( item_self,  at ) ),
                     at->name() ),
                 iteminfo::no_flags,
-                ammo_capacity( at ) );
+                ccb::domains::items::ammo_capacity( item_self,  at ) );
         }
     }
 
     // UPS, rechargeable power cells, and bionic power
-    if( has_flag( flag_USE_UPS ) && parts->test( iteminfo_parts::DESCRIPTION_RECHARGE_UPSMODDED ) ) {
+    if( item_self.has_flag( flag_USE_UPS ) && parts->test( iteminfo_parts::DESCRIPTION_RECHARGE_UPSMODDED ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This tool has been modified to use a <info>universal "
                               "power supply</info> and is <neutral>not compatible"
                               "</neutral> with <info>standard batteries</info>." ) );
-    } else if( has_flag( flag_RECHARGE ) && has_flag( flag_NO_RELOAD ) &&
+    } else if( item_self.has_flag( flag_RECHARGE ) && item_self.has_flag( flag_NO_RELOAD ) &&
                parts->test( iteminfo_parts::DESCRIPTION_RECHARGE_NORELOAD ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This tool has a <info>rechargeable power cell</info> "
                               "and is <neutral>not compatible</neutral> with "
                               "<info>standard batteries</info>." ) );
-    } else if( has_flag( flag_RECHARGE ) &&
+    } else if( item_self.has_flag( flag_RECHARGE ) &&
                parts->test( iteminfo_parts::DESCRIPTION_RECHARGE_UPSCAPABLE ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This tool has a <info>rechargeable power cell</info> "
@@ -281,19 +287,19 @@ void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
                               "recharging station</neutral>. You could charge it with "
                               "<info>standard batteries</info>, but unloading it is "
                               "impossible." ) );
-    } else if( has_flag( flag_USES_BIONIC_POWER ) ) {
+    } else if( item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This tool <info>runs on bionic power</info>." ) );
-    } else if( has_flag( flag_BURNOUT ) && parts->test( iteminfo_parts::TOOL_BURNOUT ) ) {
+    } else if( item_self.has_flag( flag_BURNOUT ) && parts->test( iteminfo_parts::TOOL_BURNOUT ) ) {
         int percent_left = 0;
-        if( has_ammo_data() ) {
+        if( ccb::domains::items::has_ammo_data( item_self ) ) {
             // Candle items that use ammo instead of charges
             // The capacity should never be zero but clang complains about it
-            percent_left = 100 * ammo_remaining( ) / std::max( ammo_capacity( ammo_data()->ammo->type ),
+            percent_left = 100 * item_self.ammo_remaining( ) / std::max( ccb::domains::items::ammo_capacity( item_self,  ccb::domains::items::ammo_data( item_self )->ammo->type ),
                 1 );
-        } else if( type->maximum_charges() > 0 ) {
+        } else if( item_self.type->maximum_charges() > 0 ) {
             // Candle items that use charges instead of ammo
-            percent_left = 100 * ammo_remaining( ) / type->maximum_charges();
+            percent_left = 100 * item_self.ammo_remaining( ) / item_self.type->maximum_charges();
         }
 
         std::string feedback;
@@ -314,11 +320,11 @@ void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
         info.emplace_back( "DESCRIPTION", feedback );
     }
 
-    std::string &eport = type->tool->e_port;
+    std::string &eport = item_self.type->tool->e_port;
     if( !eport.empty() ) {
         std::string compat;
         compat += _( "* This device has electronic port type: " ) + colorize( _( eport ), c_light_green ) ;
-        std::vector<std::string> &eport_banned = type->tool->e_ports_banned;
+        std::vector<std::string> &eport_banned = item_self.type->tool->e_ports_banned;
         if( !eport_banned.empty() ) {
             compat += _( "\n* This device does not support transfer to e-port types: " );
             for( std::string &s : eport_banned ) {
@@ -330,7 +336,7 @@ void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
 
     //TODO: REMOVE THIS
     // Display e-ink tablet copied recipes from SD cards
-    const std::set<recipe_id> saved_recipes = get_saved_recipes();
+    const std::set<recipe_id> saved_recipes = ccb::domains::items::get_saved_recipes( item_self );
     if( !saved_recipes.empty() ) {
         std::vector<std::string> known_recipe_list;
         std::vector<std::string> learnable_recipe_list;
@@ -402,11 +408,11 @@ void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
     }
 
     // Display e-ink tablet ebook recipes
-    if( is_estorage() && !is_broken_on_active() && is_browsed() ) {
+    if( ccb::domains::items::is_estorage( item_self ) && !ccb::domains::items::is_broken_on_active( item_self ) && ccb::domains::items::is_browsed( item_self ) ) {
         std::vector<std::string> known_recipe_list;
         std::vector<std::string> learnable_recipe_list;
         std::vector<std::string> unlearnable_recipe_list;
-        std::vector<const item *> book_list = ebooks();
+        std::vector<const item *> book_list = ccb::domains::items::ebooks( item_self );
         int total_ebooks = book_list.size();
 
         for( const item *ebook : book_list ) {
@@ -498,11 +504,11 @@ void item::tool_info( std::vector<iteminfo> &info, const iteminfo_query *parts, 
     }
 }
 
-void item::actions_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
-                         int /*batch*/, bool /*debug*/ ) const
+void ccb::domains::items::actions_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
+                         int /*batch*/, bool /*debug*/ )
 {
 
-    const std::map<std::string, use_function> &use_methods = type->use_methods;
+    const std::map<std::string, use_function> &use_methods = item_self.type->use_methods;
     if( use_methods.empty() || !parts->test( iteminfo_parts::ACTIONS ) ) {
         return;
     }
@@ -514,18 +520,18 @@ void item::actions_info( std::vector<iteminfo> &info, const iteminfo_query *part
     info.emplace_back( "DESCRIPTION", string_format( _( "<bold>Actions</bold>: %s" ), actions ) );
 }
 
-void item::component_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                           bool /*debug*/ ) const
+void ccb::domains::items::component_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
+                           bool /*debug*/ )
 {
-    if( components.empty() || !parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_MADEFROM ) ) {
+    if( item_self.components.empty() || !parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_MADEFROM ) ) {
         return;
     }
-    if( is_craft() ) {
+    if( item_self.is_craft() ) {
         info.emplace_back( "DESCRIPTION", string_format( _( "Using: %s" ),
-                components_to_string() ) );
+                ccb::domains::items::components_to_string( item_self ) ) );
     } else {
         info.emplace_back( "DESCRIPTION", string_format( _( "Made from: %s" ),
-                components_to_string() ) );
+                ccb::domains::items::components_to_string( item_self ) ) );
     }
 }
 

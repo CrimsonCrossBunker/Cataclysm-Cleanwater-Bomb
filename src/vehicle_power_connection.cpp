@@ -20,6 +20,7 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -168,10 +169,10 @@ link_state supply_kind( const std::string &action )
 
 std::optional<vpart_reference> current_vehicle_cable_endpoint( map &here, const item &cable )
 {
-    if( !cable.has_link_data() ) {
+    if( !ccb::domains::items::has_link_data( cable ) ) {
         return std::nullopt;
     }
-    const item::link_data &state = cable.link();
+    const item::link_data &state = ccb::domains::items::link( cable );
     const link_state kind = attached_vehicle_kind( state.source, state.target );
     if( kind == link_state::no_link ) {
         return std::nullopt;
@@ -318,7 +319,7 @@ bool execute_appliance_connection( Character &who, map &here,
     // The appliance supplies this built-in cord. No inventory item or client
     // cable payload is involved in plugging an appliance into a nearby port.
     item cord( power_cord );
-    if( !cord.link_to( first->vehicle(), first->part().mount, link_state::vehicle_port ).success() ) {
+    if( !ccb::domains::items::link_to( cord,  first->vehicle(), first->part().mount, link_state::vehicle_port ).success() ) {
         return false;
     }
     return link->attach_to_vehicle( who, cord, here, *second, true ) == 1;
@@ -369,11 +370,11 @@ std::optional<cable_link_selection> query_cable_link( Character &who, map &here,
     const auto context = here.get_context_reference();
     cable_link_selection selection;
     selection.origin = who.pos_abs();
-    if( cable.has_link_data() ) {
-        selection.expected_source = cable.link().source;
-        selection.expected_target = cable.link().target;
-        selection.expected_part = cable.link().t_part_uid;
-        selection.expected_device = cable.link().s_item_uid;
+    if( ccb::domains::items::has_link_data( cable ) ) {
+        selection.expected_source = ccb::domains::items::link( cable ).source;
+        selection.expected_target = ccb::domains::items::link( cable ).target;
+        selection.expected_part = ccb::domains::items::link( cable ).t_part_uid;
+        selection.expected_device = ccb::domains::items::link( cable ).s_item_uid;
     }
     if( const auto port = current_vehicle_cable_endpoint( here, cable ) ) {
         selection.first = describe_vehicle_cable_endpoint( *port );
@@ -478,10 +479,10 @@ bool valid_cable_link( Character &who, map &here, const item &cable, const link_
     if( who.is_dead_state() || who.mind().activity || who.pos_abs() != selection.origin ) {
         return false;
     }
-    const link_state source = cable.has_link_data() ? cable.link().source : link_state::no_link;
-    const link_state target = cable.has_link_data() ? cable.link().target : link_state::no_link;
-    const int64_t part_id = cable.has_link_data() ? cable.link().t_part_uid : 0;
-    const int64_t device_id = cable.has_link_data() ? cable.link().s_item_uid : 0;
+    const link_state source = ccb::domains::items::has_link_data( cable ) ? ccb::domains::items::link( cable ).source : link_state::no_link;
+    const link_state target = ccb::domains::items::has_link_data( cable ) ? ccb::domains::items::link( cable ).target : link_state::no_link;
+    const int64_t part_id = ccb::domains::items::has_link_data( cable ) ? ccb::domains::items::link( cable ).t_part_uid : 0;
+    const int64_t device_id = ccb::domains::items::has_link_data( cable ) ? ccb::domains::items::link( cable ).s_item_uid : 0;
     if( source != selection.expected_source || target != selection.expected_target ||
         part_id != selection.expected_part || device_id != selection.expected_device ) {
         return false;
@@ -492,12 +493,12 @@ bool valid_cable_link( Character &who, map &here, const item &cable, const link_
         return false;
     }
     if( selection.action == "detach" ) {
-        return !selection.destination && !selection.device && !cable.has_no_links() &&
+        return !selection.destination && !selection.device && !ccb::domains::items::has_no_links( cable ) &&
                link.targets.count( link_state::no_link );
     }
     if( selection.action == "remove_extensions" ) {
-        return !selection.destination && !selection.device && cable.link_length() != -1 &&
-               !cable.cables().empty();
+        return !selection.destination && !selection.device && ccb::domains::items::link_length( cable ) != -1 &&
+               !ccb::domains::items::cables( cable ).empty();
     }
 
     const link_state first_kind = attached_vehicle_kind( source, target );
@@ -529,26 +530,26 @@ bool valid_cable_link( Character &who, map &here, const item &cable, const link_
         return false;
     }
     const bool spool = cable.has_flag( flag_CABLE_SPOOL );
-    const bool loose = spool ? cable.link_has_state( link_state::no_link ) : cable.has_no_links();
+    const bool loose = spool ? ccb::domains::items::link_has_state( cable,  link_state::no_link ) : ccb::domains::items::has_no_links( cable );
     const auto &destination = *selection.destination;
     const link_state kind = destination_vehicle_kind( selection );
-    if( !loose || cable.link_length() == -1 || !link.targets.count( kind ) ||
+    if( !loose || ccb::domains::items::link_length( cable ) == -1 || !link.targets.count( kind ) ||
         !reachable_vehicle_cable_endpoint( who, destination.position ) ||
         !resolve_vehicle_cable_endpoint( who, here, destination, kind ) ) {
         return false;
     }
     if( first && ( selection.first->vehicle_id == destination.vehicle_id ||
-                   rl_dist( selection.first->position, destination.position ) > cable.max_link_length() ) ) {
+                   rl_dist( selection.first->position, destination.position ) > ccb::domains::items::max_link_length( cable ) ) ) {
         return false;
     }
     if( kind == link_state::vehicle_tow ) {
-        return cable.has_no_links() ||
+        return ccb::domains::items::has_no_links( cable ) ||
                ( first_kind == kind &&
-                 cable.link_has_states( selection.to_towing ? link_state::no_link : link_state::vehicle_tow,
+                 ccb::domains::items::link_has_states( cable,  selection.to_towing ? link_state::no_link : link_state::vehicle_tow,
                                         selection.to_towing ? link_state::vehicle_tow : link_state::no_link ) );
     }
-    return electrical_endpoint( first_kind ) || cable.has_no_links() ||
-           cable.link_has_states( link_state::no_link, link_state::bio_cable );
+    return electrical_endpoint( first_kind ) || ccb::domains::items::has_no_links( cable ) ||
+           ccb::domains::items::link_has_states( cable,  link_state::no_link, link_state::bio_cable );
 }
 
 std::optional<int> execute_cable_link( Character &who, map &here, item_location cable,
@@ -562,7 +563,7 @@ std::optional<int> execute_cable_link( Character &who, map &here, item_location 
     if( selection.action == "detach" ) {
         if( first_kind != link_state::no_link ) {
             const auto port = current_vehicle_cable_endpoint( here, *cable );
-            cable->link().t_veh = port ? port->vehicle().get_safe_reference() : safe_reference<vehicle>();
+            ccb::domains::items::link( *(cable) ).t_veh = port ? port->vehicle().get_safe_reference() : safe_reference<vehicle>();
         }
         link.detach_link( who, cable, true );
         return 0;
@@ -593,8 +594,8 @@ std::optional<int> execute_cable_link( Character &who, map &here, item_location 
         return std::nullopt;
     }
     if( const auto first = current_vehicle_cable_endpoint( here, *cable_ref ) ) {
-        cable_ref->link().t_veh = first->vehicle().get_safe_reference();
-        cable_ref->link().t_abs_pos = first->vehicle().pos_abs();
+        ccb::domains::items::link( *(cable_ref) ).t_veh = first->vehicle().get_safe_reference();
+        ccb::domains::items::link( *(cable_ref) ).t_abs_pos = first->vehicle().pos_abs();
     }
     if( !authorized.destination ) {
         const item_location device = authorized.device ?

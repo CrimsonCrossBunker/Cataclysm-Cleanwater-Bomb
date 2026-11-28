@@ -145,6 +145,8 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -156,14 +158,14 @@ static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
 using namespace ccb::internal::iuse_split;
 
-void item::extended_photo_def::deserialize( const JsonObject &obj )
+void ccb::domains::items::ItemExtendedPhotoDef::deserialize( const JsonObject &obj )
 {
     quality = obj.get_int( "quality" );
     name = obj.get_string( "name" );
     description = obj.get_string( "description" );
 }
 
-void item::extended_photo_def::serialize( JsonOut &jsout ) const
+void ccb::domains::items::ItemExtendedPhotoDef::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();
     jsout.member( "quality", quality );
@@ -232,7 +234,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
 
     auto read_all_map_caches = [&p, &used_edevice]() {
         if( p->capabilities().requires_prompts ) {
-            const std::vector<item *> efiles_snapshot = used_edevice->efiles();
+            const std::vector<item *> efiles_snapshot = ccb::domains::items::efiles( *(used_edevice) );
             for( item *efile : efiles_snapshot ) {
                 if( efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read" ) {
                     p->use( item_location( used_edevice, efile ) );
@@ -257,8 +259,8 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         { efd_combo_bm, true, 'a', _( "Browse + move files from all devices" ) },
         { efd_browse, true, 'b', _( "Browse devices" ) },
     };
-    if( used_edevice->is_browsed() ) {
-        const std::vector<item *> device_efiles = used_edevice->efiles();
+    if( ccb::domains::items::is_browsed( *(used_edevice) ) ) {
+        const std::vector<item *> device_efiles = ccb::domains::items::efiles( *(used_edevice) );
         const bool has_files = !device_efiles.empty();
         menu_opts.push_back( { efd_read_this, has_files, 'r', _( "Read files on this device" ) } );
         menu_opts.push_back( { efd_read_external, true, 'e', _( "Read files on external devices" ) } );
@@ -374,7 +376,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         }
     } else {
         for( item_location edevice : processed_edevices_locs ) {
-            std::vector<item *> efile_ptrs = edevice->efiles();
+            std::vector<item *> efile_ptrs = ccb::domains::items::efiles( *(edevice) );
             for( item *efile : efile_ptrs ) {
                 selected_efiles.emplace_back( edevice, efile );
             }
@@ -388,17 +390,17 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
 }
 
 // throws exception
-bool item::read_extended_photos( std::vector<extended_photo_def> &extended_photos,
-                                 std::string_view var_name, bool insert_at_begin ) const
+bool ccb::domains::items::read_extended_photos( const item &item_self,  std::vector<item::extended_photo_def> &extended_photos,
+                                 std::string_view var_name, bool insert_at_begin )
 {
     bool result = false;
-    std::optional<JsonValue> json_opt = json_loader::from_string_opt( get_var( var_name ) );
+    std::optional<JsonValue> json_opt = json_loader::from_string_opt( item_self.get_var( var_name ) );
     if( !json_opt.has_value() ) {
         return result;
     }
     JsonValue &json = *json_opt;
     if( insert_at_begin ) {
-        std::vector<extended_photo_def> temp_vec;
+        std::vector<item::extended_photo_def> temp_vec;
         result = json.read( temp_vec );
         extended_photos.insert( std::begin( extended_photos ), std::begin( temp_vec ),
                                 std::end( temp_vec ) );
@@ -409,14 +411,14 @@ bool item::read_extended_photos( std::vector<extended_photo_def> &extended_photo
 }
 
 // throws exception
-void item::write_extended_photos( const std::vector<extended_photo_def> &extended_photos,
+void ccb::domains::items::write_extended_photos( item &item_self,  const std::vector<item::extended_photo_def> &extended_photos,
                                   const std::string &var_name )
 {
     std::ostringstream extended_photos_data;
     JsonOut json( extended_photos_data );
     json.write( extended_photos );
-    set_var( var_name, extended_photos_data.str() );
-    set_var( var_name + "_count", static_cast<int>( extended_photos.size() ) );
+    item_self.set_var( var_name, extended_photos_data.str() );
+    item_self.set_var( var_name + "_count", static_cast<int>( extended_photos.size() ) );
 }
 
 static bool show_photo_selection( Character &p, item &it, const std::string &var_name )
@@ -431,14 +433,14 @@ static bool show_photo_selection( Character &p, item &it, const std::string &var
     std::vector<item::extended_photo_def> extended_photos;
 
     try {
-        it.read_extended_photos( extended_photos, var_name, false );
+        ccb::domains::items::read_extended_photos( it,  extended_photos, var_name, false );
     } catch( const JsonError &e ) {
         debugmsg( "Error reading photos: %s", e.c_str() );
     }
     try { // if there is old photos format, append them; delete old and save new
-        if( it.read_extended_photos( extended_photos, "CAMERA_NPC_PHOTOS", true ) ) {
+        if( ccb::domains::items::read_extended_photos( it,  extended_photos, "CAMERA_NPC_PHOTOS", true ) ) {
             it.erase_var( "CAMERA_NPC_PHOTOS" );
-            it.write_extended_photos( extended_photos, var_name );
+            ccb::domains::items::write_extended_photos( it,  extended_photos, var_name );
         }
     } catch( const JsonError &e ) {
         debugmsg( "Error migrating old photo format: %s", e.c_str() );

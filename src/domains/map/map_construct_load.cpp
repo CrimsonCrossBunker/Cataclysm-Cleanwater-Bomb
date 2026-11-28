@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "legacy_frontends/input/input.h"
+#include "domains/items/item_crafting_ops.h"
 
 
 // Map stack methods.
@@ -186,19 +187,19 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
         if( it->is_craft() ) {
             // On the token as well as the live step: the stale branch keeps the token and
             // clears passive_started_at, and that record still needs cleaning.
-            const bool live = it->get_passive_started_at() != calendar::before_time_starts;
-            const int64_t token = it->peek_reservation_owner_token();
+            const bool live = ccb::domains::items::get_passive_started_at( *(it) ) != calendar::before_time_starts;
+            const int64_t token = ccb::domains::items::peek_reservation_owner_token( *(it) );
             if( live || token != 0 ) {
                 // A pre-feature save was stamped before reservations existed, so nothing
                 // would ever call acquisition and the step would run unreserved to
                 // completion.  The wakeup rebuild below picks up the cursor set here.
                 if( live && token == 0 &&
-                    it->get_env_check_at() == calendar::before_time_starts ) {
-                    it->set_env_check_at( calendar::turn );
+                    ccb::domains::items::get_env_check_at( *(it) ) == calendar::before_time_starts ) {
+                    ccb::domains::items::set_env_check_at( *(it),  calendar::turn );
                 }
                 index.rebuild_for_craft( loc );
-                if( it->peek_reservation_owner_token() != 0 ) {
-                    seen.push_back( it->peek_reservation_owner_token() );
+                if( ccb::domains::items::peek_reservation_owner_token( *(it) ) != 0 ) {
+                    seen.push_back( ccb::domains::items::peek_reservation_owner_token( *(it) ) );
                 }
             }
         }

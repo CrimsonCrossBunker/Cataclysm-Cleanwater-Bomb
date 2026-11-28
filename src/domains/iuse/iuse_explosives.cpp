@@ -146,6 +146,8 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_blind( "blind" );
@@ -162,7 +164,7 @@ using namespace ccb::internal::iuse_split;
 
 std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
     // If anyone other than the player wants to use one of these,
@@ -175,7 +177,7 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You aim your %s and activate it, but nothing happens." ),
                               it->tname() );
         return std::nullopt;
@@ -224,7 +226,7 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
     // If anyone other than the player wants to use one of these,
@@ -237,7 +239,7 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to use your %s, but nothing happens." ), it->tname() );
         return std::nullopt;
     }
@@ -280,7 +282,7 @@ std::optional<int> iuse::teleport( Character *p, item *it, const tripoint_bub_ms
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
     p->mod_moves( -to_moves<int>( 1_seconds ) );
@@ -555,7 +557,7 @@ std::optional<int> iuse::firecracker_pack_act( Character *, item *it, const trip
 
 std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( _( "You try to set the timer of the %s, but the screen remains blank." ),
                               it->tname() );
         return std::nullopt;
@@ -584,7 +586,7 @@ std::optional<int> iuse::portal( Character *p, item *it, const tripoint_bub_ms &
     map &here = get_map();
     const tripoint_bub_ms pos = p->pos_bub( here );
 
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
@@ -597,7 +599,7 @@ std::optional<int> iuse::portal( Character *p, item *it, const tripoint_bub_ms &
 
 std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
 
@@ -621,7 +623,7 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You try to activate your %s, but nothing happens." ),
                               it->tname() );
         return std::nullopt;

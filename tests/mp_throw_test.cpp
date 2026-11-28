@@ -61,6 +61,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_test_backpack( "test_backpack" );
 static const itype_id itype_test_sling_payload( "test_sling_payload" );
@@ -171,7 +172,7 @@ TEST_CASE( "authoritative_throw_matches_native_damage_cost_and_rng", "[multiplay
     reference.mind().last_target_pos = expected_victim->pos_abs();
     mark_ranged_target( reference, true );
     item thrown = *reference.get_wielded_item();
-    reference.get_wielded_item()->mod_charges( -1 );
+    ccb::domains::items::mod_charges( *(reference.get_wielded_item()),  -1 );
     thrown.charges = 1;
     reference.throw_item( expected_victim->pos_bub(), thrown, blind );
     const cata_default_random_engine expected_rng =

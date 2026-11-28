@@ -29,6 +29,9 @@
 #include "type_id.h"
 #include "value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 
@@ -95,12 +98,12 @@ TEST_CASE( "Damage_indicator_thresholds", "[item][damage_level]" )
         it.set_damage( dmg );
         CHECK( it.damage() == dmg );
         CAPTURE( it.damage() );
-        CAPTURE( it.damage_indicator() );
+        CAPTURE( ccb::domains::items::damage_indicator( it ) );
         bool matched_threshold = false;
         for( size_t i = 0; i < thresholds.size(); i++ ) {
             const damage_level_threshold &threshold = thresholds[i];
             if( threshold.min_damage <= dmg && dmg <= threshold.max_damage ) {
-                CHECK( it.damage_indicator() == threshold.expect_indicator );
+                CHECK( ccb::domains::items::damage_indicator( it ) == threshold.expect_indicator );
                 CHECK( it.damage_level() == static_cast<int>( i ) );
                 matched_threshold = true;
                 break;
@@ -117,7 +120,7 @@ TEST_CASE( "only_degrade_items_with_defined_degradation", "[item][degradation]" 
     CHECK( no_degradation_item.degradation() == 0 );
     no_degradation_item.set_degradation( 1000 );
     CHECK( no_degradation_item.degradation() == 0 );
-    no_degradation_item.rand_degradation();
+    ccb::domains::items::rand_degradation( no_degradation_item );
     CHECK( no_degradation_item.degradation() == 0 );
 }
 
@@ -165,10 +168,10 @@ TEST_CASE( "Degradation_on_spawned_items", "[item][degradation]" )
 
 static void add_x_dmg_levels( item &it, int lvls )
 {
-    it.mod_damage( -5000 );
+    ccb::domains::items::mod_damage( it,  -5000 );
     for( int i = 0; i < lvls; i++ ) {
-        it.mod_damage( 1000 );
-        it.mod_damage( -1000 );
+        ccb::domains::items::mod_damage( it,  1000 );
+        ccb::domains::items::mod_damage( it,  -1000 );
     }
 }
 
@@ -176,7 +179,7 @@ TEST_CASE( "Items_that_get_damaged_gain_degradation", "[item][degradation]" )
 {
     GIVEN( "An item with default degradation rate" ) {
         item it( itype_test_baseball );
-        it.mod_damage( 0 );
+        ccb::domains::items::mod_damage( it,  0 );
         REQUIRE( it.type->degrade_increments() == 50 );
         REQUIRE( it.degradation() == 0 );
         REQUIRE( it.damage() == 0 );
@@ -203,7 +206,7 @@ TEST_CASE( "Items_that_get_damaged_gain_degradation", "[item][degradation]" )
 
     GIVEN( "An item with half degradation rate" ) {
         item it( itype_test_baseball_half_degradation );
-        it.mod_damage( 0 );
+        ccb::domains::items::mod_damage( it,  0 );
         REQUIRE( it.type->degrade_increments() == 100 );
         REQUIRE( it.degradation() == 0 );
         REQUIRE( it.damage() == 0 );
@@ -253,7 +256,7 @@ static item_location setup_tailorkit( Character &u )
     item &thread = m.add_item_or_charges( pos, item( itype_thread ) );
     item &tailor = m.add_item_or_charges( pos, item( itype_tailors_kit ) );
     thread.charges = 400;
-    tailor.reload( u, { map_cursor( pos ), &thread }, 400 );
+    ccb::domains::items::reload( tailor,  u, { map_cursor( pos ), &thread }, 400 );
     REQUIRE( m.i_at( spawn_pos ).begin()->typeId() == tailor.typeId() );
     return item_location( map_cursor( pos ), &tailor );
 }
@@ -696,7 +699,7 @@ TEST_CASE( "refit_item_inside_spillable_container", "[item][repair][container]" 
                 act.actor->finish( act, u );
             }
             THEN( "tshirt should be refitted successfully" ) {
-                const item *refitted_tshirt = backpack->get_item_with( [&]( const item & i ) {
+                const item *refitted_tshirt = ccb::domains::items::get_item_with( *(backpack),  [&]( const item & i ) {
                     return i.typeId() == itype_technician_shirt_gray;
                 } );
                 REQUIRE( refitted_tshirt != nullptr );
@@ -766,7 +769,7 @@ TEST_CASE( "damaged_frying_pan_can_be_repaired_without_a_fault", "[item][repair]
     u.invalidate_crafting_inventory();
 
     for( int cycle = 0; cycle < 2; ++cycle ) {
-        REQUIRE_FALSE( target->inc_damage() );
+        REQUIRE_FALSE( ccb::domains::items::inc_damage( *(target) ) );
         REQUIRE( target->faults.empty() );
         REQUIRE( target->damage() > target->degradation() );
         CAPTURE( actor->used_skill, u.get_skill_level( actor->used_skill ),

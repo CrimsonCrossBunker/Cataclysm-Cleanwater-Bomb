@@ -117,6 +117,7 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const efftype_id effect_bandaged( "bandaged" );
@@ -440,7 +441,7 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
                 }
             }
         } else {
-            item used_up( used_up_item_id, it.birthday() );
+            item used_up( used_up_item_id, ccb::domains::items::birthday( it ) );
             used_up.charges = used_up_item_charges;
             for( const auto &flag : used_up_item_flags ) {
                 used_up.set_flag( flag );

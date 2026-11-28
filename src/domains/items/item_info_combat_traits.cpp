@@ -1,5 +1,8 @@
 #include "item_sub_internal.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -14,7 +17,7 @@ static void enchantment_info_helper( const item &it,
                                      std::vector<std::string> &active,
                                      std::vector<std::string> &inactive )
 {
-    for( const enchantment &ench : it.get_defined_enchantments() ) {
+    for( const enchantment &ench : ccb::domains::items::get_defined_enchantments( it ) ) {
         // only check conditions matching the given type
         if( ench.active_conditions.first == type ) {
             // if a description is provided use that
@@ -44,7 +47,7 @@ static void enchantment_info_helper( const item &it,
             }
         }
     }
-    for( const enchant_cache &ench : it.get_proc_enchantments() ) {
+    for( const enchant_cache &ench : ccb::domains::items::get_proc_enchantments( it ) ) {
         // only check conditions matching the given type
         if( ench.active_conditions.first == type ) {
             // if a description is provided use that
@@ -101,20 +104,20 @@ static void enchantment_info_printer( std::vector<iteminfo> &info,
     }
 }
 
-void item::enchantment_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
-                             int /*batch*/, bool /*debug*/ ) const
+void ccb::domains::items::enchantment_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
+                             int /*batch*/, bool /*debug*/ )
 {
     if( !parts->test( iteminfo_parts::DESCRIPTION_ENCHANTMENTS ) ) {
         return;
     }
     insert_separation_line( info );
     // if the item has relic data and the item is mundane show some details
-    if( type->relic_data ) {
+    if( item_self.type->relic_data ) {
         // check WIELD
         std::vector<std::string> always;
         std::vector<std::string> active;
         std::vector<std::string> inactive;
-        enchantment_info_helper( *this, enchantment::has::WIELD, always, active, inactive );
+        enchantment_info_helper( item_self, enchantment::has::WIELD, always, active, inactive );
         if( !always.empty() || !active.empty() || !inactive.empty() ) {
             info.emplace_back( "DESCRIPTION",
                                string_format( _( "When <bold>wielded</bold> this item provides:" ) ) );
@@ -123,7 +126,7 @@ void item::enchantment_info( std::vector<iteminfo> &info, const iteminfo_query *
         always.clear();
         active.clear();
         inactive.clear();
-        enchantment_info_helper( *this, enchantment::has::WORN, always, active, inactive );
+        enchantment_info_helper( item_self, enchantment::has::WORN, always, active, inactive );
         if( !always.empty() || !active.empty() || !inactive.empty() ) {
             info.emplace_back( "DESCRIPTION",
                                string_format( _( "When <bold>worn</bold> this item provides:" ) ) );
@@ -132,7 +135,7 @@ void item::enchantment_info( std::vector<iteminfo> &info, const iteminfo_query *
         always.clear();
         active.clear();
         inactive.clear();
-        enchantment_info_helper( *this, enchantment::has::HELD, always, active, inactive );
+        enchantment_info_helper( item_self, enchantment::has::HELD, always, active, inactive );
         if( !always.empty() || !active.empty() || !inactive.empty() ) {
             info.emplace_back( "DESCRIPTION",
                                string_format( _( "When <bold>carried</bold> this item provides:" ) ) );
@@ -141,29 +144,29 @@ void item::enchantment_info( std::vector<iteminfo> &info, const iteminfo_query *
     }
 }
 
-void item::repair_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
-                        int /*batch*/, bool /*debug*/ ) const
+void ccb::domains::items::repair_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
+                        int /*batch*/, bool /*debug*/ )
 {
     if( !parts->test( iteminfo_parts::DESCRIPTION_REPAIREDWITH ) ) {
         return;
     }
     insert_separation_line( info );
-    const std::vector<itype_id> rep = sorted_lex( repaired_with() );
+    const std::vector<itype_id> rep = sorted_lex( ccb::domains::items::repaired_with( item_self ) );
     if( !rep.empty() ) {
         info.emplace_back( "DESCRIPTION", string_format( _( "<bold>Repair</bold> using %s." ),
                 enumerate_as_string( rep,
         []( const itype_id & e ) {
-            return nname( e );
+            return item::nname( e );
         }, enumeration_conjunction::or_ ) ) );
 
-        const std::string repairs_with = enumerate_as_string( type->repairs_with,
+        const std::string repairs_with = enumerate_as_string( item_self.type->repairs_with,
         []( const material_id & e ) {
             return string_format( "<info>%s</info>", e->repair_display_name() );
         } );
         if( !repairs_with.empty() ) {
             info.emplace_back( "DESCRIPTION", string_format( _( "<bold>With</bold> %s." ), repairs_with ) );
         }
-        if( degradation() > 0 && damage() == degradation() ) {
+        if( item_self.degradation() > 0 && item_self.damage() == item_self.degradation() ) {
             info.emplace_back( "DESCRIPTION",
                                string_format(
                                    _( "<color_c_red>Degraded and cannot be repaired beyond the current level.</color>" ) ) );
@@ -173,18 +176,18 @@ void item::repair_info( std::vector<iteminfo> &info, const iteminfo_query *parts
     }
 }
 
-void item::disassembly_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
-                             int /*batch*/, bool /*debug*/ ) const
+void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
+                             int /*batch*/, bool /*debug*/ )
 {
-    if( !components.empty() && parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_MADEFROM ) ) {
+    if( !item_self.components.empty() && parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_MADEFROM ) ) {
         return;
     }
     if( !parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_DISASSEMBLE ) ) {
         return;
     }
 
-    const recipe &dis = ( typeId() == itype_disassembly ) ? get_making() :
-                        recipe_dictionary::get_uncraft( typeId() );
+    const recipe &dis = ( item_self.typeId() == itype_disassembly ) ? ccb::domains::items::get_making( item_self ) :
+                        recipe_dictionary::get_uncraft( item_self.typeId() );
     const requirement_data &req = dis.disassembly_requirements();
     if( !req.is_empty() ) {
         const std::string approx_time = to_string_approx( dis.time_to_craft( get_player_character(),
@@ -228,8 +231,8 @@ void item::disassembly_info( std::vector<iteminfo> &info, const iteminfo_query *
     }
 }
 
-void item::qualities_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                           bool /*debug*/ ) const
+void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
+                           bool /*debug*/ )
 {
     // Inline function to emplace a given quality (and its level) onto the info vector
     auto name_quality = [&info]( const std::pair<quality_id, int> &q ) {
@@ -251,7 +254,7 @@ void item::qualities_info( std::vector<iteminfo> &info, const iteminfo_query *pa
     };
 
     // List all qualities of this item granted by its item type
-    const bool has_any_qualities = !type->qualities.empty() || !type->charged_qualities.empty();
+    const bool has_any_qualities = !item_self.type->qualities.empty() || !item_self.type->charged_qualities.empty();
     if( parts->test( iteminfo_parts::QUALITIES ) && has_any_qualities ) {
         insert_separation_line( info );
         // List all inherent (unconditional) qualities
@@ -264,29 +267,29 @@ void item::qualities_info( std::vector<iteminfo> &info, const iteminfo_query *pa
             return result;
         };
 
-        if( !type->qualities.empty() ) {
+        if( !item_self.type->qualities.empty() ) {
             info.emplace_back( "QUALITIES", "", _( "<bold>Has qualities</bold>:" ) );
-            for( const std::pair<quality_id, int> &q : sorted_lex( to_level_pairs( type->qualities ) ) ) {
+            for( const std::pair<quality_id, int> &q : sorted_lex( to_level_pairs( item_self.type->qualities ) ) ) {
                 name_quality( q );
             }
         }
         // Tools with "charged_qualities" defined may have additional qualities when charged.
         // List them, and show whether there is enough charge to use those qualities.
-        if( !type->charged_qualities.empty() && needs_charges_to_use() ) {
+        if( !item_self.type->charged_qualities.empty() && ccb::domains::items::needs_charges_to_use( item_self ) ) {
             // Use ammo_sufficient() with player character to include bionic/UPS power
-            if( ammo_sufficient( &get_player_character() ) ) {
+            if( ccb::domains::items::ammo_sufficient( item_self,  &get_player_character() ) ) {
                 info.emplace_back( "QUALITIES", "", _( "<good>Has enough charges</good> for qualities:" ) );
-            } else if( uses_firing_requirements() ) {
+            } else if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
                 info.emplace_back( "QUALITIES", "",
                                    string_format( _( "<bad>Needs to be charged with: %s</bad> for qualities:" ),
-                                                  format_consumption_requirements() ) );
+                                                  ccb::domains::items::format_consumption_requirements( item_self ) ) );
             } else {
                 info.emplace_back( "QUALITIES", "",
                                    string_format( _( "<bad>Needs %d or more charges</bad> for qualities:" ),
-                                                  type->charges_to_use() ) );
+                                                  item_self.type->charges_to_use() ) );
             }
             for( const std::pair<quality_id, int> &q : sorted_lex(
-                     to_level_pairs( type->charged_qualities ) ) ) {
+                     to_level_pairs( item_self.type->charged_qualities ) ) ) {
                 name_quality( q );
             }
         }
@@ -294,13 +297,13 @@ void item::qualities_info( std::vector<iteminfo> &info, const iteminfo_query *pa
 
     // Accumulate and list all qualities of items contained within this item
     if( parts->test( iteminfo_parts::QUALITIES_CONTAINED ) &&
-    contents.has_any_with( []( const item & e ) {
+    item_self.get_contents().has_any_with( []( const item & e ) {
     return !e.type->qualities.empty();
     }, pocket_type::CONTAINER ) ) {
 
         info.emplace_back( "QUALITIES", "", _( "Contains items with qualities:" ) );
         std::map<quality_id, int, quality_id::LexCmp> most_quality;
-        for( const item *e : contents.all_items_top() ) {
+        for( const item *e : item_self.get_contents().all_items_top() ) {
             for( const auto &q : e->type->qualities ) {
                 auto emplace_result = most_quality.emplace( q.first, q.second.level );
                 if( !emplace_result.second &&
@@ -315,10 +318,10 @@ void item::qualities_info( std::vector<iteminfo> &info, const iteminfo_query *pa
     }
 }
 
-void item::bionic_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                        bool /*debug*/ ) const
+void ccb::domains::items::bionic_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
+                        bool /*debug*/ )
 {
-    if( !is_bionic() ) {
+    if( !ccb::domains::items::is_bionic( item_self ) ) {
         return;
     }
 
@@ -327,18 +330,18 @@ void item::bionic_info( std::vector<iteminfo> &info, const iteminfo_query *parts
     // TODO: Unhide when enforcing limits
     if( get_option < bool >( "CBM_SLOTS_ENABLED" )
         && parts->test( iteminfo_parts::DESCRIPTION_CBM_SLOTS ) ) {
-        info.emplace_back( "DESCRIPTION", list_occupied_bps( type->bionic->id,
+        info.emplace_back( "DESCRIPTION", list_occupied_bps( item_self.type->bionic->id,
                 _( "This bionic is installed in the following body "
                    "part(s):" ) ) );
     }
 
-    if( is_bionic() && has_flag( flag_NO_STERILE ) ) {
+    if( ccb::domains::items::is_bionic( item_self ) && item_self.has_flag( flag_NO_STERILE ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This bionic is <bad>not sterile</bad>, use an <info>autoclave</info> and an <info>autoclave pouch</info> to sterilize it. " ) );
     }
     insert_separation_line( info );
 
-    const bionic_id bid = type->bionic->id;
+    const bionic_id bid = item_self.type->bionic->id;
     const std::vector<material_id> &fuels = bid->fuel_opts;
     if( !fuels.empty() ) {
         const std::string fuels_str = enumerate_as_string( fuels,
@@ -412,15 +415,15 @@ void item::bionic_info( std::vector<iteminfo> &info, const iteminfo_query *parts
 
 }
 
-void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
+void ccb::domains::items::melee_combat_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
                               int /*batch*/,
-                              bool /*debug*/ ) const
+                              bool /*debug*/ )
 {
     const std::string space = "  ";
 
     std::map<damage_type_id, int> dmg_types;
     for( const damage_type &dt : damage_type::get_all() ) {
-        int val = damage_melee( dt.id );
+        int val = ccb::domains::items::damage_melee( item_self,  dt.id );
         if( val ) {
             dmg_types.emplace( dt.id, val );
         }
@@ -452,22 +455,22 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
         bool base_dpstam = parts->test( iteminfo_parts::BASE_DPSTAM );
 
         if( base_stamina || base_dpstam ) {
-            stam = ccb::domains::character::get_total_melee_stamina_cost( player_character,  this ) * -1;
+            stam = ccb::domains::character::get_total_melee_stamina_cost( player_character,  (&item_self) ) * -1;
             stam_pct = std::truncf( stam * 1000.0 / player_character.get_stamina_max() ) / 10;
         }
 
         if( base_dps || base_dpstam ) {
-            dps_data = dps( true, false );
+            dps_data = ccb::domains::items::dps( item_self,  true, false );
         }
 
         if( base_tohit ) {
             info.emplace_back( "BASE", space + _( "To-hit bonus: " ), "",
-                               iteminfo::show_plus, get_to_hit() );
+                               iteminfo::show_plus, ccb::domains::items::get_to_hit( item_self ) );
         }
 
         if( base_moves ) {
             info.emplace_back( "BASE", _( "Base moves per attack: " ), "",
-                               iteminfo::lower_is_better, attack_time( player_character ) );
+                               iteminfo::lower_is_better, ccb::domains::items::attack_time( item_self,  player_character ) );
         }
 
         if( base_dps ) {
@@ -505,8 +508,8 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
     }
 
     if( parts->test( iteminfo_parts::DESCRIPTION_TECHNIQUES ) ) {
-        std::set<matec_id> all_techniques = type->techniques;
-        all_techniques.insert( techniques.begin(), techniques.end() );
+        std::set<matec_id> all_techniques = item_self.type->techniques;
+        all_techniques.insert( item_self.tags_state().techniques.begin(), item_self.tags_state().techniques.end() );
 
         if( !all_techniques.empty() ) {
             const std::vector<matec_id> all_tec_sorted = sorted_lex( all_techniques );
@@ -522,7 +525,7 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
     // display which martial arts styles character can use with this weapon
     if( parts->test( iteminfo_parts::DESCRIPTION_APPLICABLEMARTIALARTS ) ) {
         const std::string valid_styles = player_character.progression().martial_arts_data->enumerate_known_styles(
-                                             typeId() );
+                                             item_self.typeId() );
         if( !valid_styles.empty() ) {
             insert_separation_line( info );
             info.emplace_back( "DESCRIPTION",
@@ -531,10 +534,10 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
         }
     }
 
-    if( !is_gunmod() && has_flag( flag_REACH_ATTACK ) &&
+    if( !item_self.is_gunmod() && item_self.has_flag( flag_REACH_ATTACK ) &&
         parts->test( iteminfo_parts::DESCRIPTION_GUNMOD_ADDREACHATTACK ) ) {
         insert_separation_line( info );
-        if( has_flag( flag_REACH3 ) ) {
+        if( item_self.has_flag( flag_REACH3 ) ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* This item can be used to make <stat>long reach "
                                   "attacks</stat>." ) );
@@ -547,15 +550,15 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
 
     ///\EFFECT_MELEE >2 allows seeing melee damage stats on weapons
     if( ( player_character.get_skill_level( skill_melee ) >= 3 &&
-          ( !dmg_types.empty() || get_to_hit() > 0 ) ) || debug_mode ) {
+          ( !dmg_types.empty() || ccb::domains::items::get_to_hit( item_self ) > 0 ) ) || debug_mode ) {
         bodypart_id bp = bodypart_id( "torso" );
         damage_instance non_crit;
-        ccb::domains::character::roll_all_damage( player_character,  false, non_crit, true, *this, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( player_character,  false, non_crit, true, item_self, attack_vector_id::NULL_ID(),
                                           sub_bodypart_str_id::NULL_ID(), nullptr, bp );
         damage_instance crit;
-        ccb::domains::character::roll_all_damage( player_character,  true, crit, true, *this, attack_vector_id::NULL_ID(),
+        ccb::domains::character::roll_all_damage( player_character,  true, crit, true, item_self, attack_vector_id::NULL_ID(),
                                           sub_bodypart_str_id::NULL_ID(), nullptr, bp );
-        int attack_cost = player_character.attack_speed( *this );
+        int attack_cost = player_character.attack_speed( item_self );
         insert_separation_line( info );
         if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG ) ) {
             info.emplace_back( "DESCRIPTION", _( "<bold>Average melee damage</bold>:" ) );
@@ -564,9 +567,9 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
         if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_CRIT ) ) {
             info.emplace_back( "DESCRIPTION",
                                string_format( _( "Critical hit chance <neutral>%d%% - %d%%</neutral>" ),
-                                              static_cast<int>( ccb::domains::character::crit_chance( player_character,  0, 100, *this ) *
+                                              static_cast<int>( ccb::domains::character::crit_chance( player_character,  0, 100, item_self ) *
                                                       100 ),
-                                              static_cast<int>( ccb::domains::character::crit_chance( player_character,  100, 0, *this ) *
+                                              static_cast<int>( ccb::domains::character::crit_chance( player_character,  100, 0, item_self ) *
                                                       100 ) ) );
         }
         if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_TYPES ) ) {
@@ -593,7 +596,7 @@ void item::melee_combat_info( std::vector<iteminfo> &info, const iteminfo_query 
         }
         insert_separation_line( info );
     } else if( player_character.get_skill_level( skill_melee ) < 3 &&
-               ( !dmg_types.empty() || get_to_hit() > 0 ) ) {
+               ( !dmg_types.empty() || ccb::domains::items::get_to_hit( item_self ) > 0 ) ) {
         insert_separation_line( info );
         if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG ) ) {
             info.emplace_back( "DESCRIPTION", _( "<bold>Average melee damage</bold>:" ) );

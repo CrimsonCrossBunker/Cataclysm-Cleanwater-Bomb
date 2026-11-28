@@ -28,6 +28,8 @@
 #include "translations.h"
 #include "units.h"
 #include "current_map.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_log( "log" );
 static const itype_id itype_stick_long( "stick_long" );
@@ -200,7 +202,7 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
             overmap_path_params::for_npc() );
         Character *pc = &get_player_character();
         const auto equipment_filter = []( const item_location & location ) {
-            return !location->can_revive() && !location->will_spill();
+            return !ccb::domains::items::can_revive( *(location) ) && !ccb::domains::items::will_spill( *(location) );
         };
 
         units::volume total_volume;
@@ -247,7 +249,7 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
             overmap_path_params::for_npc() );
         Character *pc = &get_player_character();
         const auto equipment_filter = []( const item_location & location ) {
-            return !location->can_revive() && !location->will_spill();
+            return !ccb::domains::items::can_revive( *(location) ) && !ccb::domains::items::will_spill( *(location) );
         };
 
         units::volume total_export_volume;

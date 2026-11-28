@@ -111,6 +111,8 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -176,16 +178,16 @@ void vehicle::finish_auto_cooked_item( item &it, const islot_comestible &comest 
         result.charges = it.charges;
     }
 
-    result.set_relative_rot( it.get_relative_rot() );
+    ccb::domains::items::set_relative_rot( result,  ccb::domains::items::get_relative_rot( it ) );
 
     recipe rec;
-    result.inherit_flags( it, rec );
+    ccb::domains::items::inherit_flags( result,  it, rec );
     if( !result.has_flag( flag_NUTRIENT_OVERRIDE ) && !comest.cooks_like.is_empty() ) {
-        item component( comest.cooks_like, it.birthday(), 1 );
+        item component( comest.cooks_like, ccb::domains::items::birthday( it ), 1 );
         result.components.add( component );
         result.recipe_charges = it.count();
     }
-    result.set_flag_recursive( flag_COOKED );
+    ccb::domains::items::set_flag_recursive( result,  flag_COOKED );
 
     it = result;
 }

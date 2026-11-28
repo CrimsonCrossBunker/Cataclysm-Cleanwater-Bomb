@@ -113,6 +113,7 @@
 
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -293,17 +294,17 @@ void vehicle::invalidate_towing( map &here, bool first_vehicle, Character *remov
             tripoint_bub_ms drop_pos = bub_part_pos( here, vp );
             remove_part( vp );
             if( other_tow_cable_idx > -1 ) {
-                drop.reset_link( false );
-                drop.link_to( *other_veh, other_tow_cable_mount, link_state::vehicle_tow );
+                ccb::domains::items::reset_link( drop,  false );
+                ccb::domains::items::link_to( drop,  *other_veh, other_tow_cable_mount, link_state::vehicle_tow );
                 if( first_veh_is_towing ) {
-                    drop.link().source = link_state::no_link;
-                    drop.link().target = link_state::vehicle_tow;
+                    ccb::domains::items::link( drop ).source = link_state::no_link;
+                    ccb::domains::items::link( drop ).target = link_state::vehicle_tow;
                 } else {
-                    drop.link().source = link_state::vehicle_tow;
-                    drop.link().target = link_state::no_link;
+                    ccb::domains::items::link( drop ).source = link_state::vehicle_tow;
+                    ccb::domains::items::link( drop ).target = link_state::no_link;
                 }
             } else {
-                drop.reset_link();
+                ccb::domains::items::reset_link( drop );
             }
 
             if( remover != nullptr ) {
@@ -444,7 +445,7 @@ void vehicle::shed_loose_parts( const trinary shed_cables, map *here, const trip
             tripoint_abs_ms vp_loose_dst = dst ? here->get_abs( *dst + vp_loose.precalc[1] ) : abs_part_pos(
                                                vp_loose );
             const int distance = rl_dist( vp_loose_dst, vp_loose.target.first );
-            const int max_dist = vp_loose.get_base().max_link_length();
+            const int max_dist = ccb::domains::items::max_link_length( vp_loose.get_base() );
 
             if( distance > max_dist || shed_cables == trinary::ALL ) {
                 add_msg_if_player_sees( bub_part_pos( *here, vp_loose ), m_warning,

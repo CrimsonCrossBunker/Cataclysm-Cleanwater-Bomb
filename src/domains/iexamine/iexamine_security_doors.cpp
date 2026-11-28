@@ -138,6 +138,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const character_modifier_id character_modifier_obstacle_climb_mod( "obstacle_climb_mod" );
 static const climbing_aid_id climbing_aid_furn_CLIMBABLE( "furn_CLIMBABLE" );
@@ -184,7 +186,7 @@ bool iexamine::can_hack( Character &you )
         return false;
     }
     item &best_hacking = ccb::domains::character::best_item_with_quality( you,  qual_HACK );
-    if( best_hacking.is_null() || !item_location{you, &best_hacking}->ammo_sufficient( &you ) ) {
+    if( best_hacking.is_null() || !ccb::domains::items::ammo_sufficient( *(item_location{you, &best_hacking}),  &you ) ) {
         add_msg( _( "You don't have a hacking tool with enough charges!" ) );
         return false;
     }
@@ -199,7 +201,7 @@ bool iexamine::try_start_hacking( Character &you, const tripoint_bub_ms &examp )
         return false;
     } else {
         item_location hacking_tool = item_location{you, &ccb::domains::character::best_item_with_quality( you,  qual_HACK )};
-        hacking_tool->consume_tool_uses( 1, here, hacking_tool.pos_bub( here ), &you );
+        ccb::domains::items::consume_tool_uses( *(hacking_tool),  1, here, hacking_tool.pos_bub( here ), &you );
         you.assign_activity( hacking_activity_actor( hacking_tool ) );
         you.mind().activity.placement = here.get_abs( examp );
         return true;
@@ -387,7 +389,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
     }
 
     const item_location weapon = you.get_wielded_item();
-    if( weapon && weapon->is_two_handed( you ) ) {
+    if( weapon && ccb::domains::items::is_two_handed( *(weapon),  you ) ) {
         const std::string unwield_prompt = string_format(
                                                _( "You can't climb because you have to wield a %s with both hands.\n\nPut it away?" ),
                                                weapon->tname() );

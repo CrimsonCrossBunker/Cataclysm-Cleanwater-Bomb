@@ -1,5 +1,6 @@
 #include "mon_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const anatomy_id anatomy_default_anatomy( "default_anatomy" );
 static const efftype_id effect_has_bag( "has_bag" );
@@ -79,7 +80,7 @@ monster::monster( const mtype_id &id ) : monster()
         const itype &type = *item::find_type( mech_bat );
         int max_charge = type.magazine->capacity;
         item mech_bat_item = item( mech_bat, calendar::turn_zero );
-        mech_bat_item.ammo_consume( rng( 0, max_charge ), tripoint_bub_ms::zero, nullptr );
+        ccb::domains::items::ammo_consume( mech_bat_item,  rng( 0, max_charge ), tripoint_bub_ms::zero, nullptr );
         battery_item = cata::make_value<item>( mech_bat_item );
     }
     if( monster::has_flag( mon_flag_PET_MOUNTABLE ) ) {

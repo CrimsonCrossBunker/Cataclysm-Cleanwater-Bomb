@@ -112,6 +112,8 @@
 
 
 #include "domains/vehicles/vehicle_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -602,7 +604,7 @@ bool vehicle::restore_folded_parts( const item &it, bool apply_damage )
                 continue;
             }
             const int start_damage = pt.base.damage();
-            pt.base.mod_damage( std::min( chunk_damage, damage_to_apply ) );
+            ccb::domains::items::mod_damage( pt.base,  std::min( chunk_damage, damage_to_apply ) );
             const int applied_damage = pt.base.damage() - start_damage;
             if( applied_damage > 0 ) {
                 no_damage_applied = 0;
@@ -632,11 +634,11 @@ item vehicle::part_to_item( map &here, const vehicle_part &vp ) const
     // stored, and if a cable actually drops, it should be half-connected.
     // Tow cables are handled inside of invalidate_towing instead.
     if( tmp.has_flag( flag_CABLE_SPOOL ) && !tmp.has_flag( flag_TOW_CABLE ) ) {
-        tmp.reset_link( false );
+        ccb::domains::items::reset_link( tmp,  false );
         const std::optional < vpart_reference > remote = get_remote_part( here, vp );
         if( remote &&
-            tmp.link_to( remote->vehicle(), remote->mount_pos3(), link_state::automatic ).success() ) {
-            tmp.link().t_abs_pos = vp.target.second;
+            ccb::domains::items::link_to( tmp,  remote->vehicle(), remote->mount_pos3(), link_state::automatic ).success() ) {
+            ccb::domains::items::link( tmp ).t_abs_pos = vp.target.second;
         } else {
             // The linked vehicle can't be found, so this part shouldn't exist.
             tmp.set_flag( flag_NO_DROP );

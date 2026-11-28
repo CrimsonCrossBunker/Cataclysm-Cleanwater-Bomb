@@ -17,6 +17,8 @@
 #include "value_ptr.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 // Character "edible rating" tests, covering the `can_eat` and `will_eat` functions
 static const efftype_id effect_nausea( "nausea" );
@@ -497,8 +499,8 @@ TEST_CASE( "who_will_eat_rotten_food", "[will_eat][edible_rating][rotten]" )
 
     GIVEN( "food just barely rotten" ) {
         item toastem_rotten = item( itype_toastem );
-        toastem_rotten.set_relative_rot( 1.01 );
-        REQUIRE( toastem_rotten.rotten() );
+        ccb::domains::items::set_relative_rot( toastem_rotten,  1.01 );
+        REQUIRE( ccb::domains::items::rotten( toastem_rotten ) );
 
         WHEN( "character is normal" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_SAPROPHAGE ) );
@@ -548,7 +550,7 @@ TEST_CASE( "who_will_eat_cooked_human_flesh", "[will_eat][edible_rating][canniba
 
     GIVEN( "some cooked human flesh" ) {
         item flesh( itype_human_cooked );
-        REQUIRE( flesh.has_vitamin( vitamin_human_flesh_vitamin ) );
+        REQUIRE( ccb::domains::items::has_vitamin( flesh,  vitamin_human_flesh_vitamin ) );
 
         WHEN( "character is not a cannibal" ) {
             REQUIRE_FALSE( dummy.has_trait( trait_CANNIBAL ) );

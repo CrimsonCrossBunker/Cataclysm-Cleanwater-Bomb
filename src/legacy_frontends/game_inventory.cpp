@@ -143,6 +143,13 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const bionic_id bio_painkiller( "bio_painkiller" );
 
@@ -443,15 +450,15 @@ class armor_inventory_preset: public inventory_selector_preset
         armor_inventory_preset( Character &pl, const std::string &color_in ) :
             you( pl ), color( color_in ) {
             append_cell( [ this ]( const item_location & loc ) {
-                return get_number_string( loc->get_avg_encumber( you ) );
+                return get_number_string( ccb::domains::items::get_avg_encumber( *(loc),  you ) );
             }, _( "AVG ENCUMBRANCE" ) );
 
             append_cell( [ this ]( const item_location & loc ) {
-                return string_format( "<%s>%d%%</color>", color, loc->get_avg_coverage() );
+                return string_format( "<%s>%d%%</color>", color, ccb::domains::items::get_avg_coverage( *(loc) ) );
             }, _( "AVG COVERAGE" ) );
 
             append_cell( [ this ]( const item_location & loc ) {
-                return get_number_string( loc->get_warmth() );
+                return get_number_string( ccb::domains::items::get_warmth( *(loc) ) );
             }, _( "WARMTH" ) );
 
             for( const damage_type &dt : damage_type::get_all() ) {
@@ -460,18 +467,18 @@ class armor_inventory_preset: public inventory_selector_preset
                 }
                 const damage_type_id &dtid = dt.id;
                 append_cell( [ this, dtid ]( const item_location & loc ) {
-                    return get_decimal_string( loc->resist( dtid ) );
+                    return get_decimal_string( ccb::domains::items::resist( *(loc),  dtid ) );
                 }, to_upper_case( dt.name.translated() ) );
             }
 
             append_cell( [ this ]( const item_location & loc ) {
-                return get_number_string( loc->get_env_resist() );
+                return get_number_string( ccb::domains::items::get_env_resist( *(loc) ) );
             }, _( "ENV" ) );
 
             // Show total storage capacity in user's preferred volume units, to 2 decimal places
             append_cell( [ this ]( const item_location & loc ) {
                 const int storage_ml = to_milliliter(
-                                           loc->get_volume_capacity( item_pocket::ok_default_containers )
+                                           ccb::domains::items::get_volume_capacity( *(loc),  item_pocket::ok_default_containers )
                                        );
                 return get_decimal_string( round_up( convert_volume( storage_ml ), 2 ) );
             }, string_format( _( "STORAGE (%s)" ), volume_units_abbr() ) );
@@ -504,7 +511,7 @@ class wear_inventory_preset: public armor_inventory_preset
             return loc->is_armor() &&
                    ( !loc.has_parent() || !is_worn_ablative( loc.parent_item(), loc ) ) &&
                    !you.is_worn( *loc ) &&
-                   ( bp != bodypart_str_id::NULL_ID() ? loc->covers( bp ) : true );
+                   ( bp != bodypart_str_id::NULL_ID() ? ccb::domains::items::covers( *(loc),  bp ) : true );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -591,7 +598,7 @@ class liquid_inventory_selector_preset : public inventory_selector_preset
 
             append_cell( []( const item_location & loc ) {
                 if( loc.get_item() ) {
-                    return string_format( "%s %s", format_volume( loc.get_item()->max_containable_volume() ),
+                    return string_format( "%s %s", format_volume( ccb::domains::items::max_containable_volume( *(loc.get_item()) ) ),
                                           volume_units_abbr() );
                 }
                 return std::string();
@@ -604,10 +611,10 @@ class liquid_inventory_selector_preset : public inventory_selector_preset
             }
             Character *carrier = location.carrier();
             if( carrier != nullptr ) {
-                return location->get_remaining_capacity_for_liquid( liquid, *carrier ) > 0;
+                return ccb::domains::items::get_remaining_capacity_for_liquid( *(location),  liquid, *carrier ) > 0;
             }
             const bool allow_buckets = location.where() == item_location::type::map;
-            return location->get_remaining_capacity_for_liquid( liquid, allow_buckets ) > 0;
+            return ccb::domains::items::get_remaining_capacity_for_liquid( *(location),  liquid, allow_buckets ) > 0;
         }
 
     private:
@@ -643,13 +650,13 @@ class pickup_inventory_preset : public inventory_selector_preset
                 if( loc->made_of_from_type( phase_id::GAS ) ) {
                     return _( "Can't pick up gasses." );
                 }
-                if( loc->made_of_from_type( phase_id::LIQUID ) && !loc->is_frozen_liquid() ) {
+                if( loc->made_of_from_type( phase_id::LIQUID ) && !ccb::domains::items::is_frozen_liquid( *(loc) ) ) {
                     if( loc.has_parent() ) {
                         return _( "Can't pick up liquids." );
                     } else {
                         return _( "Can't pick up spilt liquids." );
                     }
-                } else if( loc->is_frozen_liquid() ) {
+                } else if( ccb::domains::items::is_frozen_liquid( *(loc) ) ) {
                     ret_val<crush_tool_type> can_crush = ccb::domains::character::can_crush_frozen_liquid( you,  loc );
 
                     if( ccb::domains::character::can_pickVolume_partial( you,  *loc, false, nullptr, false, true ) ) {
@@ -669,7 +676,7 @@ class pickup_inventory_preset : public inventory_selector_preset
                         if( ip == nullptr ||
                             !ip->can_contain( item_copy ).success() ||
                             ( !ip->empty() &&
-                              ( !ip->front().can_combine( item_copy ) ||
+                              ( !ccb::domains::items::can_combine( ip->front(),  item_copy ) ||
                                 item_copy.typeId() != ip->front().typeId() ) ) ) {
                             return _( "Does not have any pocket for frozen liquids!" );
                         } else {
@@ -695,7 +702,7 @@ class pickup_inventory_preset : public inventory_selector_preset
                     return false;
                 }
             }
-            return !( loc.has_parent() && loc.parent_item()->is_ammo_belt() );
+            return !( loc.has_parent() && ccb::domains::items::is_ammo_belt( *(loc.parent_item()) ) );
         }
 
     private:
@@ -719,7 +726,7 @@ class disassemble_inventory_preset : public inventory_selector_preset
                     return std::string();
                 }
                 const item *i = loc.get_item();
-                std::vector<item_comp> components = i->get_uncraft_components();
+                std::vector<item_comp> components = ccb::domains::items::get_uncraft_components( *(i) );
                 std::sort( components.begin(), components.end() );
                 auto it = components.begin();
                 while( ( it = std::adjacent_find( it, components.end() ) ) != components.end() ) {
@@ -880,7 +887,7 @@ class comestible_inventory_preset : public inventory_selector_preset
             append_cell( [ this, &player_character ]( const item_location & loc ) {
                 if( ccb::domains::character::can_estimate_rot( player_character ) ) {
                     if( loc->is_comestible() && loc->get_comestible()->spoils > 0_turns ) {
-                        if( !loc->rotten() ) {
+                        if( !ccb::domains::items::rotten( *(loc) ) ) {
                             return get_time_left_rounded( loc );
                         }
                     }
@@ -892,7 +899,7 @@ class comestible_inventory_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return ( loc->is_comestible() && ccb::domains::character::can_consume_as_is( you,  *loc ) ) || loc->is_medical_tool();
+            return ( loc->is_comestible() && ccb::domains::character::can_consume_as_is( you,  *loc ) ) || ccb::domains::items::is_medical_tool( *(loc) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -918,7 +925,7 @@ class comestible_inventory_preset : public inventory_selector_preset
 
             const item &it = *loc;
             const ret_val<edible_rating> res =
-                it.is_medical_tool() ? ret_val<edible_rating>::make_success() : ccb::domains::character::can_eat( you,  it );
+                ccb::domains::items::is_medical_tool( it ) ? ret_val<edible_rating>::make_success() : ccb::domains::character::can_eat( you,  it );
 
             if( !res.success() ) {
                 return res.str();
@@ -943,7 +950,7 @@ class comestible_inventory_preset : public inventory_selector_preset
         int get_order( const item_location &loc, const time_duration &time ) const {
             if( loc->typeId() == itype_water_clean ) {
                 return 0;
-            } else if( loc->rotten() ) {
+            } else if( ccb::domains::items::rotten( *(loc) ) ) {
                 if( you.has_trait( trait_SAPROPHAGE ) || you.has_trait( trait_SAPROVORE ) ) {
                     return 1;
                 } else {
@@ -973,7 +980,7 @@ class comestible_inventory_preset : public inventory_selector_preset
                                              calendar::INDEFINITELY_LONG_DURATION;
             if( shelf_life > 0_turns ) {
                 const item &it = *loc;
-                const double relative_rot = it.get_relative_rot();
+                const double relative_rot = ccb::domains::items::get_relative_rot( it );
                 time_left = shelf_life - shelf_life * relative_rot;
 
                 // Correct for an estimate that exceeds shelf life -- this happens especially with
@@ -988,7 +995,7 @@ class comestible_inventory_preset : public inventory_selector_preset
 
         std::string get_time_left_rounded( const item_location &loc ) const {
             const item &it = *loc;
-            if( it.is_going_bad() ) {
+            if( ccb::domains::items::is_going_bad( it ) ) {
                 return _( "soon!" );
             }
 
@@ -998,8 +1005,8 @@ class comestible_inventory_preset : public inventory_selector_preset
 
         std::string get_freshness( const item_location &loc ) {
             const item &it = *loc;
-            const double rot_progress = it.get_relative_rot();
-            if( it.is_fresh() ) {
+            const double rot_progress = ccb::domains::items::get_relative_rot( it );
+            if( ccb::domains::items::is_fresh( it ) ) {
                 return _( "fresh" );
             } else if( rot_progress < 0.3 ) {
                 return _( "quite fresh" );
@@ -1009,7 +1016,7 @@ class comestible_inventory_preset : public inventory_selector_preset
                 return _( "past midlife" );
             } else if( rot_progress < 0.9 ) {
                 return _( "getting older" );
-            } else if( !it.rotten() ) {
+            } else if( !ccb::domains::items::rotten( it ) ) {
                 return _( "old" );
             } else {
                 return _( "rotten" );
@@ -1167,7 +1174,7 @@ item_location game_menus::inv::consume( const std::string &comestible_type_filte
         } );
     } else if( comestible_type == "MED" ) {
         preset.set_predicate( []( const item & it ) {
-            return it.is_medication() || it.is_medical_tool();
+            return it.is_medication() || ccb::domains::items::is_medical_tool( it );
         } );
     }
 
@@ -1202,7 +1209,7 @@ class activatable_inventory_preset : public pickup_inventory_preset
 
         bool is_shown( const item_location &loc ) const override {
             return ( ( loc->is_gun() && !loc->is_gunmod() ) || loc->is_craft() ||
-                     ( ( loc->type->has_use() || loc->has_relic_activation() ) &&
+                     ( ( loc->type->has_use() || ccb::domains::items::has_relic_activation( *(loc) ) ) &&
                        ( !loc->is_comestible() || loc->type->can_use( "PETFOOD" ) ) ) ) &&
                    !loc.is_invisible_installed_gunmod();
         }
@@ -1215,7 +1222,7 @@ class activatable_inventory_preset : public pickup_inventory_preset
                 return pickup_inventory_preset::get_denial( loc );
             }
 
-            if( it.has_relic_activation() && !it.can_use_relic( you ) ) {
+            if( ccb::domains::items::has_relic_activation( it ) && !ccb::domains::items::can_use_relic( it,  you ) ) {
                 return string_format( _( "The %s can't be used like that." ), it.tname() );
             }
 
@@ -1266,18 +1273,18 @@ class activatable_inventory_preset : public pickup_inventory_preset
             }
 
             if( uses.size() == 1 &&
-                !it.ammo_sufficient( &you, uses.begin()->first ) ) {
-                if( it.uses_firing_requirements() ) {
+                !ccb::domains::items::ammo_sufficient( it,  &you, uses.begin()->first ) ) {
+                if( ccb::domains::items::uses_firing_requirements( it ) ) {
                     return string_format( _( "Needs at least: %s." ),
-                                          it.format_consumption_requirements( uses.begin()->first ) );
+                                          ccb::domains::items::format_consumption_requirements( it,  uses.begin()->first ) );
                 }
                 return string_format(
                            n_gettext( "Needs at least %d charge.",
-                                      "Needs at least %d charges.", loc->ammo_required() ),
-                           loc->ammo_required() );
+                                      "Needs at least %d charges.", ccb::domains::items::ammo_required( *(loc) ) ),
+                           ccb::domains::items::ammo_required( *(loc) ) );
             }
 
-            if( it.is_frozen_liquid() && it.is_comestible() ) {
+            if( ccb::domains::items::is_frozen_liquid( it ) && it.is_comestible() ) {
                 return _( "You can't consume frozen liquids!" );
             }
 
@@ -1345,7 +1352,7 @@ class gunmod_inventory_preset : public inventory_selector_preset
         }
 
         std::string get_denial( const item_location &loc ) const override {
-            const auto ret = loc->is_gunmod_compatible( gunmod );
+            const auto ret = ccb::domains::items::is_gunmod_compatible( *(loc),  gunmod );
 
             if( !ret.success() ) {
                 return ret.str();
@@ -1409,7 +1416,7 @@ class gunmod_remove_inventory_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return loc->is_gunmod() && !loc->is_irremovable();
+            return loc->is_gunmod() && !ccb::domains::items::is_irremovable( *(loc) );
         }
 
         // TODO: Need to represent gun mods with a tree structure
@@ -1466,7 +1473,7 @@ class ereader_inventory_preset : public pickup_inventory_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return loc->is_estorage();
+            return ccb::domains::items::is_estorage( *(loc) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -1476,15 +1483,15 @@ class ereader_inventory_preset : public pickup_inventory_preset
                 return _( "E-reader is broken and won't turn on." );
             }
 
-            if( !it.ammo_sufficient( &you, "EBOOKREAD" ) ) {
-                if( it.uses_firing_requirements() ) {
+            if( !ccb::domains::items::ammo_sufficient( it,  &you, "EBOOKREAD" ) ) {
+                if( ccb::domains::items::uses_firing_requirements( it ) ) {
                     return string_format( _( "Needs at least: %s." ),
-                                          it.format_consumption_requirements( "EBOOKREAD" ) );
+                                          ccb::domains::items::format_consumption_requirements( it,  "EBOOKREAD" ) );
                 }
                 return string_format(
                            n_gettext( "Needs at least %d charge.",
-                                      "Needs at least %d charges.", loc->ammo_required() ),
-                           loc->ammo_required() );
+                                      "Needs at least %d charges.", ccb::domains::items::ammo_required( *(loc) ) ),
+                           ccb::domains::items::ammo_required( *(loc) ) );
             }
 
             if( !it.has_flag( flag_ALLOWS_REMOTE_USE ) ) {
@@ -1586,7 +1593,7 @@ class read_inventory_preset: public pickup_inventory_preset
         bool is_shown( const item_location &loc ) const override {
             const item_location p_loc = loc.parent_item();
             return ( loc->is_book() || loc->type->can_use( "learn_spell" ) ) &&
-                   ( !p_loc || ( !p_loc->is_estorage() || p_loc->is_estorage_usable( you ) ) );
+                   ( !p_loc || ( !ccb::domains::items::is_estorage( *(p_loc) ) || ccb::domains::items::is_estorage_usable( *(p_loc),  you ) ) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -1651,7 +1658,7 @@ class read_inventory_preset: public pickup_inventory_preset
         }
 
         nc_color get_color( const inventory_entry &entry ) const override {
-            return entry.is_item() ? entry.any_item()->color_in_inventory( &you ) : c_magenta;
+            return entry.is_item() ? ccb::domains::items::color_in_inventory( *(entry.any_item()),  &you ) : c_magenta;
         }
 
     private:
@@ -1733,10 +1740,10 @@ item_location game_menus::inv::ebookread( Character &you, item_location &ereader
 drop_locations game_menus::inv::ebooksave( Character &who, item_location &ereader )
 {
     std::set<itype_id> already_saved;
-    for( const item *efile : ereader->efiles() ) {
+    for( const item *efile : ccb::domains::items::efiles( *(ereader) ) ) {
         if(
-            efile->is_estorable() &&
-            efile->is_ecopiable()
+            ccb::domains::items::is_estorable( *(efile) ) &&
+            ccb::domains::items::is_ecopiable( *(efile) )
             //already_saved.find(ebook->typeId()) == already_saved.end()
         ) {
             already_saved.insert( efile->typeId() );
@@ -1746,8 +1753,8 @@ drop_locations game_menus::inv::ebooksave( Character &who, item_location &ereade
     const inventory_filter_preset preset( [&who, &already_saved]( const item_location & loc ) {
 
         return ( loc->is_owned_by( who, true ) &&
-                 loc->is_estorable() &&
-                 loc->is_ecopiable() &&
+                 ccb::domains::items::is_estorable( *(loc) ) &&
+                 ccb::domains::items::is_ecopiable( *(loc) ) &&
                  !already_saved.count( loc->typeId() ) );
     } );
 
@@ -1797,16 +1804,16 @@ drop_locations game_menus::inv::edevice_select( Character &who, item_location &u
 
     const inventory_filter_preset preset( [&]( const item_location & loc ) {
         //make sure this is an edevice before we make edevice calls
-        if( loc->is_estorage() && loc->is_owned_by( who, true ) && who.sees( here, loc.pos_bub( here ) ) ) {
+        if( ccb::domains::items::is_estorage( *(loc) ) && loc->is_owned_by( who, true ) && who.sees( here, loc.pos_bub( here ) ) ) {
             efile_activity_actor::edevice_compatible compat =
                 efile_activity_actor::edevices_compatible( used_edevice, loc );
-            bool is_tool_has_charge = !loc->is_tool() || loc->ammo_sufficient( &who );
+            bool is_tool_has_charge = !loc->is_tool() || ccb::domains::items::ammo_sufficient( *(loc),  &who );
             bool used_edevice_check = auto_include_used_edevice || loc != used_edevice;
             bool has_use_check = !unusable_only || !efile_activity_actor::edevice_has_use( loc.get_item() );
-            bool browsed_equal_check = browse_equals == loc->is_browsed();
+            bool browsed_equal_check = browse_equals == ccb::domains::items::is_browsed( *(loc) );
             bool fast_transfer = compat == efile_activity_actor::edevice_compatible::ECOMPAT_FAST;
             bool no_files_check = !( action == EF_MOVE_ONTO_THIS || action == EF_COPY_ONTO_THIS )
-                                  || ( loc->is_browsed() && !loc->efiles().empty() );
+                                  || ( ccb::domains::items::is_browsed( *(loc) ) && !ccb::domains::items::efiles( *(loc) ).empty() );
             bool compatible_check = ( action == EF_BROWSE && browse_equals ) ||
                                     //if browsing, no compatibility check
                                     ( action == EF_READ && fast_transfer ) || //if reading, only fast-compatible edevices
@@ -1885,7 +1892,7 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
     bool wiping = action == EF_WIPE;
 
     const inventory_filter_preset preset( [&copying]( const item_location & loc ) {
-        return loc.is_efile() && ( !copying || loc->is_ecopiable() );
+        return loc.is_efile() && ( !copying || ccb::domains::items::is_ecopiable( *(loc) ) );
     } );
 
     const int available_charges = to_edevice->ammo_remaining( );
@@ -1916,15 +1923,15 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
             efile_transfer transfer( to_edevice, efile_parent_device );
             required_time += efile_activity_actor::efile_processing_time( efile, transfer, action,
                 who, who.get_skill_level( skill_computer ) < 1 );
-            total_memory += efile->ememory_size();
+            total_memory += ccb::domains::items::ememory_size( *(efile) );
         }
         const int required_charges = required_time / efile_activity_actor::charge_per_transfer_time;
 
         auto int_to_str = []( int val ) -> std::string {
             return string_format( "%d", val );
         };
-        const units::ememory memory_max = wiping ? to_edevice->total_ememory() :
-                                          to_edevice->remaining_ememory();
+        const units::ememory memory_max = wiping ? ccb::domains::items::total_ememory( *(to_edevice) ) :
+                                          ccb::domains::items::remaining_ememory( *(to_edevice) );
         const bool over_memory_limit = total_memory > memory_max;
         std::string total_memory_str = units::display( total_memory );
         const std::string ememory = string_format( "%s / %s", over_memory_limit ?
@@ -1975,9 +1982,9 @@ drop_locations game_menus::inv::efile_select( Character &who, item_location &use
         selected_efiles = select_multiple_efiles.execute();
         units::ememory total_ememory = 0_KB;
         for( drop_location &d : selected_efiles ) {
-            total_ememory += d.first->ememory_size();
+            total_ememory += ccb::domains::items::ememory_size( *(d.first) );
         }
-        if( wiping || ( total_ememory < to_edevice->remaining_ememory() || selected_efiles.empty() ) ) {
+        if( wiping || ( total_ememory < ccb::domains::items::remaining_ememory( *(to_edevice) ) || selected_efiles.empty() ) ) {
             done = true;
         } else {
             popup( std::string( _( "Selected file size exceeds available storage size." ) ), PF_GET_KEY );
@@ -2021,11 +2028,11 @@ class weapon_inventory_preset: public inventory_selector_preset
                     return std::string();
                 }
 
-                const int total_damage = loc->gun_damage( true ).total_damage();
+                const int total_damage = ccb::domains::items::gun_damage( *(loc),  true ).total_damage();
 
-                if( loc->has_ammo() ) {
-                    const int basic_damage = loc->gun_damage( false ).total_damage();
-                    const damage_instance &damage = loc->ammo_data()->ammo->damage;
+                if( ccb::domains::items::has_ammo( *(loc) ) ) {
+                    const int basic_damage = ccb::domains::items::gun_damage( *(loc),  false ).total_damage();
+                    const damage_instance &damage = ccb::domains::items::ammo_data( *(loc) )->ammo->damage;
                     if( !damage.empty() ) {
                         const float ammo_mult = damage.damage_units.front().unconditional_damage_mult;
                         if( ammo_mult != 1.0f ) {
@@ -2038,8 +2045,8 @@ class weapon_inventory_preset: public inventory_selector_preset
                     }
 
                     int ammo_damage;
-                    if( loc->barrel_length().value() > 0 ) {
-                        ammo_damage = damage.di_considering_length( loc->barrel_length() ).total_damage();
+                    if( ccb::domains::items::barrel_length( *(loc) ).value() > 0 ) {
+                        ammo_damage = damage.di_considering_length( ccb::domains::items::barrel_length( *(loc) ) ).total_damage();
                     } else {
                         ammo_damage = damage.total_damage();
                     }
@@ -2060,13 +2067,13 @@ class weapon_inventory_preset: public inventory_selector_preset
                 }
                 const damage_type_id &dtid = dt.id;
                 append_cell( [ this, dtid ]( const item_location & loc ) {
-                    return get_damage_string( loc->damage_melee( dtid ) );
+                    return get_damage_string( ccb::domains::items::damage_melee( *(loc),  dtid ) );
                 }, to_upper_case( dt.name.translated() ) );
             }
 
             append_cell( [ this ]( const item_location & loc ) {
                 if( deals_melee_damage( *loc ) ) {
-                    return good_bad_none( loc->get_to_hit() );
+                    return good_bad_none( ccb::domains::items::get_to_hit( *(loc) ) );
                 }
                 return std::string();
             }, _( "MELEE" ) );
@@ -2081,7 +2088,7 @@ class weapon_inventory_preset: public inventory_selector_preset
             append_cell( [this]( const item_location & loc ) {
                 return string_format( "<color_yellow>%d</color>",
                                       loc.obtain_cost( this->you ) + ( this->you.is_wielding( *loc.get_item() ) ? 0 :
-                                              ( *loc.get_item() ).on_wield_cost( this->you ) ) );
+                                              ccb::domains::items::on_wield_cost( ( *loc.get_item() ),  this->you ) ) );
             }, _( "WIELD COST" ) );
         }
 
@@ -2102,7 +2109,7 @@ class weapon_inventory_preset: public inventory_selector_preset
     private:
         bool deals_melee_damage( const item &it ) const {
             for( const damage_type &dt : damage_type::get_all() ) {
-                if( it.damage_melee( dt.id ) ) {
+                if( ccb::domains::items::damage_melee( it,  dt.id ) ) {
                     return true;
                 }
             }
@@ -2155,7 +2162,7 @@ drop_locations game_menus::inv::holster( const item_location &holster )
 void game_menus::inv::insert_items( item_location &holster )
 {
     avatar &you = get_avatar();
-    if( holster->will_spill_if_unsealed()
+    if( ccb::domains::items::will_spill_if_unsealed( *(holster) )
         && holster.where() != item_location::type::map
         && !you.is_wielding( *holster ) ) {
 
@@ -2178,9 +2185,9 @@ static bool valid_unload_container( const item_location &container )
         // Item must be able to be unloaded
         && !container->has_flag( flag_NO_UNLOAD )
         // Container must contain at least one item
-        && !container->empty_container()
+        && !ccb::domains::items::empty_container( *(container) )
         // Not all contents should not be liquid, gas or plasma
-        && !container->contains_no_solids();
+        && !ccb::domains::items::contains_no_solids( *(container) );
 }
 
 drop_locations game_menus::inv::unload_container()
@@ -2201,7 +2208,7 @@ drop_locations game_menus::inv::unload_container()
         for( item *it : droplc.first->all_items_top( pocket_type::CONTAINER, true ) ) {
             // no liquids and no items marked as favorite
             if( ( !it->made_of( phase_id::LIQUID ) || ( it->made_of( phase_id::LIQUID ) &&
-                    it->is_frozen_liquid() ) ) && !it->is_favorite ) {
+                    ccb::domains::items::is_frozen_liquid( *(it) ) ) ) && !it->is_favorite ) {
                 dropped.emplace_back( item_location( droplc.first, it ), it->count() );
             }
         }
@@ -2292,12 +2299,12 @@ class attach_molle_inventory_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return loc->can_attach_as_pocket();
+            return ccb::domains::items::can_attach_as_pocket( *(loc) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
 
-            if( actor->size - vest->get_contents().get_additional_space_used() < loc->get_pocket_size() ) {
+            if( actor->size - vest->get_contents().get_additional_space_used() < ccb::domains::items::get_pocket_size( *(loc) ) ) {
                 return "not enough space left on the vest.";
             }
 
@@ -2324,7 +2331,7 @@ class attach_veh_tool_inventory_preset : public inventory_selector_preset
         std::string get_denial( const item_location &loc ) const override {
             const item &it = *loc.get_item();
 
-            if( !it.empty() || !it.toolmods().empty() ) {
+            if( !it.empty() || !ccb::domains::items::toolmods( it ).empty() ) {
                 return "item needs to be empty.";
             }
 
@@ -2378,12 +2385,12 @@ class repair_inventory_preset: public inventory_selector_preset
 
             append_cell( [actor, &you]( const item_location & loc ) {
                 const int comp_needed = std::max<int>( 1,
-                                                       std::ceil( loc->base_volume() * actor->cost_scaling / 250_ml ) );
+                                                       std::ceil( ccb::domains::items::base_volume( *(loc) ) * actor->cost_scaling / 250_ml ) );
                 const temp_crafting_inventory &crafting_inv = you.crafting_inventory();
                 std::function<bool( const item & )> filter;
                 if( loc->is_filthy() ) {
                     filter = []( const item & component ) {
-                        return component.allow_crafting_component();
+                        return ccb::domains::items::allow_crafting_component( component );
                     };
                 } else {
                     filter = is_crafting_component;
@@ -2558,7 +2565,7 @@ drop_locations game_menus::inv::multidrop( Character &you )
 
     const inventory_filter_preset preset( [ &you ]( const item_location & location ) {
         return you.can_drop( *location ).success() &&
-               ( !location.get_item()->is_frozen_liquid() || !location.has_parent() ||
+               ( !ccb::domains::items::is_frozen_liquid( *(location.get_item()) ) || !location.has_parent() ||
                  location.get_item()->has_flag( flag_SHREDDED ) );
     } );
 
@@ -2645,7 +2652,7 @@ class smokable_selector_preset : public inventory_selector_preset
 {
     public:
         bool is_shown( const item_location &location ) const override {
-            return !location->rotten() && location->is_smokable();
+            return !ccb::domains::items::rotten( *(location) ) && ccb::domains::items::is_smokable( *(location) );
         }
 };
 } // namespace
@@ -2733,8 +2740,8 @@ game_menus::inv::compare_item_menu::compare_item_menu( const item &first, const 
     ctxt.set_timeout( 10 );
 
     // todo: regen info when toggling language?
-    first.info( true, first_info );
-    second.info( true, second_info );
+    ccb::domains::items::info( first,  true, first_info );
+    ccb::domains::items::info( second,  true, second_info );
 }
 
 static void draw_column( const std::string &label, const ImVec2 &size, const item &it,
@@ -3009,7 +3016,7 @@ class bionic_install_preset: public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return loc->is_bionic();
+            return ccb::domains::items::is_bionic( *(loc) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -3098,7 +3105,7 @@ class bionic_install_surgeon_preset : public inventory_selector_preset
         }
 
         bool is_shown( const item_location &loc ) const override {
-            return ( loc->is_owned_by( you ) || loc->is_owned_by( pa ) ) && loc->is_bionic();
+            return ( loc->is_owned_by( you ) || loc->is_owned_by( pa ) ) && ccb::domains::items::is_bionic( *(loc) );
         }
 
         std::string get_denial( const item_location &loc ) const override {
@@ -3178,7 +3185,7 @@ class change_sprite_inventory_preset: public inventory_selector_preset
                         return _( "Unknown" );
                     }
                     item tmp( sprite_override );
-                    tmp.set_itype_variant( variant );
+                    ccb::domains::items::set_itype_variant( tmp,  variant );
                     return tmp.tname();
                 }
                 return _( "Default" );
@@ -3253,7 +3260,7 @@ class select_ammo_inventory_preset : public inventory_selector_preset
             _collate_entries = true;
 
             append_cell( [&you]( const item_location & loc ) {
-                bool is_ammo_container = loc->is_ammo_container();
+                bool is_ammo_container = ccb::domains::items::is_ammo_container( *(loc) );
                 Character &player_character = get_player_character();
                 if( is_ammo_container || loc->is_container() ) {
                     if( is_ammo_container && you.is_worn( *loc ) ) {
@@ -3292,8 +3299,8 @@ class select_ammo_inventory_preset : public inventory_selector_preset
             }, _( "MOVES" ) );
 
             append_cell( []( const item_location & loc ) {
-                const itype *ammo = loc->is_ammo_container() ? loc->first_ammo().ammo_data() :
-                                    loc->ammo_data();
+                const itype *ammo = ccb::domains::items::is_ammo_container( *(loc) ) ? ccb::domains::items::ammo_data( ccb::domains::items::first_ammo( *(loc) ) ) :
+                                    ccb::domains::items::ammo_data( *(loc) );
                 if( ammo ) {
                     const damage_instance &dam = ammo->ammo->damage;
                     return std::to_string( static_cast<int>( dam.total_damage() ) );
@@ -3302,8 +3309,8 @@ class select_ammo_inventory_preset : public inventory_selector_preset
             }, _( "DAMAGE" ) );
 
             append_cell( []( const item_location & loc ) {
-                const itype *ammo = loc->is_ammo_container() ? loc->first_ammo().ammo_data() :
-                                    loc->ammo_data();
+                const itype *ammo = ccb::domains::items::is_ammo_container( *(loc) ) ? ccb::domains::items::ammo_data( ccb::domains::items::first_ammo( *(loc) ) ) :
+                                    ccb::domains::items::ammo_data( *(loc) );
                 if( ammo ) {
                     const damage_instance &dam = ammo->ammo->damage;
                     return std::to_string( static_cast<int>( dam.empty() ? 0.0f : ( *dam.begin() ).res_pen ) );
@@ -3326,7 +3333,7 @@ class select_ammo_inventory_preset : public inventory_selector_preset
                 }
             }
 
-            if( loc->is_frozen_liquid() ) {
+            if( ccb::domains::items::is_frozen_liquid( *(loc) ) ) {
                 return false;
             }
 
@@ -3338,7 +3345,7 @@ class select_ammo_inventory_preset : public inventory_selector_preset
             for( const reload_target &rt : targets ) {
                 // Speedloader compatibility is queried on the owner gun, not
                 // on a specific well pocket.
-                if( loc->has_flag( flag_SPEEDLOADER ) && rt.target->allows_speedloader( loc->typeId() ) &&
+                if( loc->has_flag( flag_SPEEDLOADER ) && ccb::domains::items::allows_speedloader( *(rt.target),  loc->typeId() ) &&
                     loc->ammo_remaining() > 1 && rt.target->ammo_remaining() < 1 &&
                     rt.target.can_reload_with( loc, true ) ) {
                     return true;
@@ -3380,7 +3387,7 @@ item::reload_option game_menus::inv::select_ammo( Character &you, const item_loc
     const select_ammo_inventory_preset preset( you, loc, empty );
     ammo_inventory_selector inv_s( you, loc, preset );
 
-    inv_s.set_title( string_format( loc->is_watertight_container() ? _( "Refill %s" ) :
+    inv_s.set_title( string_format( ccb::domains::items::is_watertight_container( *(loc) ) ? _( "Refill %s" ) :
                                     loc->has_flag( flag_RELOAD_AND_SHOOT ) ? _( "Select ammo for %s" ) : _( "Reload %s" ),
                                     loc->display_name() ) );
     inv_s.set_hint( _( "Choose ammo to reload" ) );
@@ -3443,7 +3450,7 @@ item::reload_option game_menus::inv::select_ammo( Character &you, const item_loc
             if( rt.kind == reload_target::kind::well ) {
                 int idx = 0;
                 std::string well_desc;
-                for( const item_pocket *p : rt.owner->get_pockets(
+                for( const item_pocket *p : ccb::domains::items::get_pockets( *(rt.owner), 
                 []( const item_pocket & ) {
                 return true;
             } ) ) {
@@ -3471,7 +3478,7 @@ item::reload_option game_menus::inv::select_ammo( Character &you, const item_loc
             } else if( rt.kind == reload_target::kind::integral_magazine ) {
                 int idx = 0;
                 std::string mag_desc;
-                for( const item_pocket *p : rt.owner->get_pockets(
+                for( const item_pocket *p : ccb::domains::items::get_pockets( *(rt.owner), 
                 []( const item_pocket & ) {
                 return true;
             } ) ) {
@@ -3542,12 +3549,12 @@ void collect_pocket_prompt_options( item_location il, const std::string &depth,
                                     int &next_idx )
 {
     item &i = *il;
-    if( i.get_container_pockets().empty() ) {
+    if( ccb::domains::items::get_container_pockets( i ).empty() ) {
         return;
     }
     options.push_back( { -1, "", string_format( "%s%s", depth, i.display_name() ), false } );
     int pocket_num = 1;
-    for( item_pocket *it_pocket : i.get_container_pockets() ) {
+    for( item_pocket *it_pocket : ccb::domains::items::get_container_pockets( i ) ) {
         const std::string temp = string_format( "%d -", pocket_num );
         options.push_back( {
             next_idx,
@@ -3659,7 +3666,7 @@ void pocket_favorite_callback::add_pockets( item_location il,
         const std::string &depth )
 {
     item &i = *il;
-    if( i.get_container_pockets().empty() ) {
+    if( ccb::domains::items::get_container_pockets( i ).empty() ) {
         return;
     }
 
@@ -3668,7 +3675,7 @@ void pocket_favorite_callback::add_pockets( item_location il,
 
     uilist_entry *item_entry = &pocket_selector.entries.back();
     int pocket_num = 1;
-    for( item_pocket *it_pocket : i.get_container_pockets() ) {
+    for( item_pocket *it_pocket : ccb::domains::items::get_container_pockets( i ) ) {
         std::string temp = string_format( "%d -", pocket_num );
 
         pocket_selector.addentry( 0, true, '\0', string_format( "%s%s %s/%s",
@@ -4245,7 +4252,7 @@ const skill_id skill_gun( "gun" );
 
 hint_rating rate_action_change_side( const avatar &you, const item &it )
 {
-    if( !it.is_sided() ) {
+    if( !ccb::domains::items::is_sided( it ) ) {
         return hint_rating::cant;
     }
 
@@ -4257,7 +4264,7 @@ hint_rating rate_action_disassemble( avatar &you, const item &it )
     if( ccb::domains::character::can_disassemble( you,  it, you.crafting_inventory() ).success() ) {
         // Possible right now
         return hint_rating::good;
-    } else if( it.is_disassemblable() ) {
+    } else if( ccb::domains::items::is_disassemblable( it ) ) {
         // Potentially possible, but we currently lack requirements
         return hint_rating::iffy;
     } else {
@@ -4269,7 +4276,7 @@ hint_rating rate_action_disassemble( avatar &you, const item &it )
 hint_rating rate_action_view_recipe( avatar &you, const item &it )
 {
     if( it.is_craft() ) {
-        const recipe &craft_recipe = it.get_making();
+        const recipe &craft_recipe = ccb::domains::items::get_making( it );
         if( craft_recipe.is_null() || !craft_recipe.ident().is_valid() ) {
             return hint_rating::cant;
         } else if( ccb::domains::character::get_group_available_recipes( you ).contains( &craft_recipe ) ) {
@@ -4304,7 +4311,7 @@ void view_recipe_crafting_menu( const item &it )
     avatar &you = get_avatar();
     std::string itname;
     if( it.is_craft() ) {
-        recipe_id id = it.get_making().ident();
+        recipe_id id = ccb::domains::items::get_making( it ).ident();
         if( !ccb::domains::character::get_group_available_recipes( you ).contains( &id.obj() ) ) {
             add_msg( m_info, _( "You don't know how to craft the %s!" ), id->result_name() );
             return;
@@ -4375,7 +4382,7 @@ hint_rating rate_action_eat( const avatar &you, const item &it )
 
 hint_rating rate_action_collapse( const item &it )
 {
-    for( const item_pocket *pocket : it.get_standard_pockets() ) {
+    for( const item_pocket *pocket : ccb::domains::items::get_standard_pockets( it ) ) {
         if( !pocket->settings.is_collapsed() ) {
             return hint_rating::good;
         }
@@ -4385,7 +4392,7 @@ hint_rating rate_action_collapse( const item &it )
 
 hint_rating rate_action_expand( const item &it )
 {
-    for( const item_pocket *pocket : it.get_standard_pockets() ) {
+    for( const item_pocket *pocket : ccb::domains::items::get_standard_pockets( it ) ) {
         if( pocket->settings.is_collapsed() ) {
             return hint_rating::good;
         }
@@ -4399,7 +4406,7 @@ hint_rating rate_action_mend( const avatar &, const item &it )
     if( !it.faults.empty() ) {
         return hint_rating::good;
     }
-    return it.faults_potential().empty() ? hint_rating::cant : hint_rating::iffy;
+    return ccb::domains::items::faults_potential( it ).empty() ? hint_rating::cant : hint_rating::iffy;
 }
 
 hint_rating rate_action_read( const avatar &you, const item &it )
@@ -4427,13 +4434,13 @@ hint_rating rate_action_take_off( const avatar &you, const item &it )
 
 hint_rating rate_action_use( const avatar &you, const item &it )
 {
-    if( it.is_container() && it.item_has_uses_recursive() ) {
+    if( it.is_container() && ccb::domains::items::item_has_uses_recursive( it ) ) {
         return hint_rating::good;
     }
     if( it.is_broken() ) {
         return hint_rating::iffy;
     } else if( it.is_tool() ) {
-        return it.ammo_sufficient( &you ) ? hint_rating::good : hint_rating::iffy;
+        return ccb::domains::items::ammo_sufficient( it,  &you ) ? hint_rating::good : hint_rating::iffy;
     } else if( it.is_gunmod() ) {
         /** @EFFECT_GUN >0 allows rating estimates for gun modifications */
         if( static_cast<int>( you.get_skill_level( skill_gun ) ) == 0 ) {
@@ -4445,7 +4452,7 @@ hint_rating rate_action_use( const avatar &you, const item &it )
         if( it.is_medication() && !ccb::domains::character::can_use_heal_item( you,  it ) ) {
             return hint_rating::cant;
         }
-        if( it.is_comestible() && it.is_frozen_liquid() ) {
+        if( it.is_comestible() && ccb::domains::items::is_frozen_liquid( it ) ) {
             return hint_rating::cant;
         }
         // The rating is subjective, could be argued as hint_rating::cant or hint_rating::good as well
@@ -4539,7 +4546,7 @@ int game::inventory_item_menu( item_location locThisItem,
             if( oThisItem.is_container() && !oThisItem.is_corpse() ) {
                 addentry( 'i', pgettext( "action", "insert" ),
                           ccb::internal::game_split::rate_action_insert( u, locThisItem ) );
-                if( oThisItem.num_item_stacks() > 0 ) {
+                if( ccb::domains::items::num_item_stacks( oThisItem ) > 0 ) {
                     addentry( 'o', pgettext( "action", "open" ), hint_rating::good );
                 }
                 addentry( 'v', pgettext( "action", "pocket settings" ), hint_rating::good );
@@ -4567,12 +4574,12 @@ int game::inventory_item_menu( item_location locThisItem,
                     handler.unseal_pocket_containing( locThisItem );
                     if( ( locThisItem->is_gun() && !locThisItem->is_gunmod() ) ||
                         ( locThisItem.get_item()->type->has_use() &&
-                          !locThisItem.get_item()->item_has_uses_recursive( true ) ) ) { // NOLINT(bugprone-branch-clone)
+                          !ccb::domains::items::item_has_uses_recursive( *(locThisItem.get_item()),  true ) ) ) { // NOLINT(bugprone-branch-clone)
                         avatar_action::use_item( u, locThisItem );
-                    } else if( locThisItem.get_item()->item_has_uses_recursive() ) {
+                    } else if( ccb::domains::items::item_has_uses_recursive( *(locThisItem.get_item()) ) ) {
                         game::item_action_menu( locThisItem );
-                    } else if( locThisItem.get_item()->has_relic_activation() &&
-                               locThisItem.get_item()->can_use_relic( u ) ) {
+                    } else if( ccb::domains::items::has_relic_activation( *(locThisItem.get_item()) ) &&
+                               ccb::domains::items::can_use_relic( *(locThisItem.get_item()),  u ) ) {
                         avatar_action::use_item( u, locThisItem );
                     } else {
                         add_msg( m_info, _( "You can't use a %s there." ), locThisItem->tname() );
@@ -4697,7 +4704,7 @@ int game::inventory_item_menu( item_location locThisItem,
                     }
                     break;
                 case 'o':
-                    if( oThisItem.is_container() && oThisItem.num_item_stacks() > 0 ) {
+                    if( oThisItem.is_container() && ccb::domains::items::num_item_stacks( oThisItem ) > 0 ) {
                         ui_impl.reset();
                         game_menus::inv::common( locThisItem );
                     }
@@ -4733,7 +4740,7 @@ int game::inventory_item_menu( item_location locThisItem,
                     break;
                 case '<':
                 case '>':
-                    for( item_pocket *pocket : oThisItem.get_standard_pockets() ) {
+                    for( item_pocket *pocket : ccb::domains::items::get_standard_pockets( oThisItem ) ) {
                         pocket->settings.set_collapse( chosen_menu == '>' );
                     }
                     break;
@@ -4797,7 +4804,7 @@ int game::inventory_item_menu( item_location locThisItem,
                     }
                 }
 
-                oThisItem.info( true, vThisItem );
+                ccb::domains::items::info( oThisItem,  true, vThisItem );
 
                 popup_width += ccb::internal::game_split::calc_imgui_menu_padding_width();
                 // Filtering isn't needed, the number of entries is manageable.
@@ -4940,7 +4947,7 @@ void game::item_action_menu( item_location loc )
         if( loc.get_item()->type->has_use() ) {
             pseudos.push_back( const_cast< item * >( loc.get_item() ) );
         }
-        loc.get_item()->visit_contents( [&pseudos]( item * node, item * ) {
+        ccb::domains::items::visit_contents( *(loc.get_item()),  [&pseudos]( item * node, item * ) {
             if( node->type->use_methods.empty() ) {
                 return VisitResponse::NEXT;
             }
@@ -4980,14 +4987,14 @@ void game::item_action_menu( item_location loc )
     std::transform( iactions.begin(), iactions.end(), std::back_inserter( menu_items ),
     []( const std::pair<item_action_id, item *> &elem ) {
         std::string ss = elem.second->display_name();
-        if( elem.second->uses_firing_requirements() ) {
-            ss += "(" + elem.second->format_consumption_requirements( elem.first ) + ")";
-        } else if( elem.second->ammo_required() ) {
+        if( ccb::domains::items::uses_firing_requirements( *(elem.second) ) ) {
+            ss += "(" + ccb::domains::items::format_consumption_requirements( *(elem.second),  elem.first ) + ")";
+        } else if( ccb::domains::items::ammo_required( *(elem.second) ) ) {
             if( elem.second->has_flag( flag_USES_BIONIC_POWER ) ) {
-                ss += string_format( "(%d kJ)", elem.second->ammo_required() );
+                ss += string_format( "(%d kJ)", ccb::domains::items::ammo_required( *(elem.second) ) );
             } else {
                 auto iter = elem.second->type->ammo_scale.find( elem.first );
-                ss += string_format( "(-%d)", elem.second->ammo_required() * ( iter ==
+                ss += string_format( "(-%d)", ccb::domains::items::ammo_required( *(elem.second) ) * ( iter ==
                     elem.second->type->ammo_scale.end() ? 1 : iter->second ) );
             }
         }
@@ -6004,10 +6011,10 @@ class exosuit_interact
             ctxt.register_action( "MOUSE_MOVE" );
             ctxt.register_action( "SCROLL_UP" );
             ctxt.register_action( "SCROLL_DOWN" );
-            pocket_count = it->get_container_pockets().size();
+            pocket_count = ccb::domains::items::get_container_pockets( *(it) ).size();
             height = std::max( pocket_count, height_default ) + 2;
             width_menu = 30;
-            for( const item_pocket *pkt : it->get_container_pockets() ) {
+            for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *(it) ) ) {
                 int tmp = utf8_width( get_pocket_name( pkt ) );
                 if( tmp > width_menu ) {
                     width_menu = tmp;
@@ -6064,7 +6071,7 @@ class exosuit_interact
                     point( 2 + width_menu + width_info, height - 2 ) ) );
             werase( w_menu );
             int row = 0;
-            for( const item_pocket *pkt : suit->get_container_pockets() ) {
+            for( const item_pocket *pkt : ccb::domains::items::get_container_pockets( *(suit) ) ) {
                 nc_color colr = row == cur_pocket ? h_white : c_white;
                 std::string txt = get_pocket_name( pkt );
                 int remaining = width_menu - utf8_width( txt, true );
@@ -6081,7 +6088,7 @@ class exosuit_interact
         void draw_iteminfo() {
             std::vector<iteminfo> dummy;
             std::vector<iteminfo> suitinfo;
-            item_pocket *pkt = suit->get_container_pockets()[cur_pocket];
+            item_pocket *pkt = ccb::domains::items::get_container_pockets( *(suit) )[cur_pocket];
             pkt->general_info( suitinfo, cur_pocket, true );
             pkt->contents_info( suitinfo, cur_pocket, true );
             item_info_data data( suit->tname(), suit->type_name(), suitinfo, dummy, scroll_pos );
@@ -6161,7 +6168,7 @@ class exosuit_interact
                 } else if( action == "CONFIRM" ) {
                     scroll_pos = 0;
                     int nmoves = insert_replace_activate_mod(
-                                     suit->get_container_pockets()[cur_pocket], suit );
+                                     ccb::domains::items::get_container_pockets( *(suit) )[cur_pocket], suit );
                     moves = moves > nmoves ? moves : nmoves;
                     if( !get_player_character().mind().activity.is_null() ) {
                         done = true;
@@ -6201,10 +6208,10 @@ class exosuit_interact
                 std::string mod_name = mod_it->tname();
                 //~ Prompt the player to handle the module inside the modular exoskeleton
                 const std::string menu_title = _( "What to do with the existing module?" );
-                const bool can_activate = ( mod_it->has_relic_activation() && mod_it->can_use_relic( c ) ) ||
+                const bool can_activate = ( ccb::domains::items::has_relic_activation( *(mod_it) ) && ccb::domains::items::can_use_relic( *(mod_it),  c ) ) ||
                                           mod_it->type->has_use();
-                const bool can_reload_mod = mod_it->is_reloadable() && ccb::domains::character::can_reload( c,  *mod_it );
-                const bool can_unload_mod = !mod_it->is_container_empty();
+                const bool can_reload_mod = ccb::domains::items::is_reloadable( *(mod_it) ) && ccb::domains::character::can_reload( c,  *mod_it );
+                const bool can_unload_mod = !ccb::domains::items::is_container_empty( *(mod_it) );
                 const std::string opt0 = string_format( _( "Unload everything from this %s" ),
                                                         get_pocket_name( pkt ) );
                 const std::string opt1 = string_format( _( "Replace the %s" ), mod_name );

@@ -144,6 +144,9 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_shock( "bio_shock" );
 static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
@@ -170,7 +173,7 @@ std::optional<int> iuse::scba_mask_activate( Character *p, item *it, const tripo
     if( !p->has_item_with_flag( flag_SCBA_TANK_ON ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You don't have an active air source." ), it->tname() );
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You fail to adjust your damaged %s so it doesn't leak." ),
                               it->tname() );
         return std::nullopt;
@@ -190,7 +193,7 @@ std::optional<int> iuse::scba_tank_activate( Character *p, item *it, const tripo
     if( !p->has_item_with_flag( flag_SCBA ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You don't have a regulator to attach to your %s." ), it->tname() );
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "The valve on your %s is stuck!" ),
                               it->tname() );
         return std::nullopt;
@@ -208,7 +211,7 @@ std::optional<int> iuse::gasmask_activate( Character *p, item *it, const tripoin
 {
     if( it->ammo_remaining( ) == 0 ) {
         p->add_msg_if_player( _( "Your %s doesn't have a filter." ), it->tname() );
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You fail to adjust your damaged %s so it doesn't leak." ),
                               it->tname() );
         return std::nullopt;
@@ -216,7 +219,7 @@ std::optional<int> iuse::gasmask_activate( Character *p, item *it, const tripoin
     } else {
         p->add_msg_if_player( _( "You prepare your %s." ), it->tname() );
         it->active = true;
-        it->set_var( "overwrite_env_resist", it->get_base_env_resist_w_filter() );
+        it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
     }
 
     return 0;
@@ -227,7 +230,7 @@ std::optional<int> iuse::papr_mask_activate( Character *p, item *it, const tripo
     if( !p->has_item_with_flag( flag_PAPR_BLOWER ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You don't have an active PAPR blower unit so the %s fails to function." ), it->tname() );
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "You fail to adjust your damaged %s so it doesn't leak." ),
                               it->tname() );
         return std::nullopt;
@@ -235,7 +238,7 @@ std::optional<int> iuse::papr_mask_activate( Character *p, item *it, const tripo
     } else {
         p->add_msg_if_player( _( "You prepare your %s." ), it->tname() );
         it->active = true;
-        it->set_var( "overwrite_env_resist", it->get_base_env_resist_w_filter() );
+        it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
     }
 
     return 0;
@@ -246,9 +249,9 @@ std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms 
     map &here = get_map();
 
     if( p && p->is_worn( *it ) ) {
-        if( it->activation_success() ) {
+        if( ccb::domains::items::activation_success( *(it) ) ) {
             // In case if failed the previous tick.
-            it->set_var( "overwrite_env_resist", it->get_base_env_resist_w_filter() );
+            it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
         } else {
             p->add_msg_if_player( m_bad, _( "Your damaged %s is leaking." ), it->tname() );
             it->set_var( "overwrite_env_resist", 0 );
@@ -277,7 +280,7 @@ std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms 
             }
         }
         if( it->get_var( "gas_absorbed", 0 ) >= 60 ) {
-            it->ammo_consume( 1, pos, p );
+            ccb::domains::items::ammo_consume( *(it),  1, pos, p );
             it->set_var( "gas_absorbed", 0 );
             if( it->ammo_remaining( ) < 10 ) {
                 p->add_msg_player_or_npc(
@@ -307,9 +310,9 @@ std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms 
 std::optional<int> iuse::papr_mask( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( p && p->is_worn( *it ) ) {
-        if( it->activation_success() ) {
+        if( ccb::domains::items::activation_success( *(it) ) ) {
             // In case if failed the previous tick.
-            it->set_var( "overwrite_env_resist", it->get_base_env_resist_w_filter() );
+            it->set_var( "overwrite_env_resist", ccb::domains::items::get_base_env_resist_w_filter( *(it) ) );
         } else {
             p->add_msg_if_player( m_bad, _( "Your damaged %s is leaking." ), it->tname() );
             it->set_var( "overwrite_env_resist", 0 );
@@ -349,9 +352,9 @@ std::optional<int> iuse::papr_blower( Character *p, item *it, const tripoint_bub
         }
     }
     if( it->get_var( "gas_absorbed", 0 ) >= 60 ) {
-        it->ammo_consume_in_pocket( "papr_blower_filter", 1, here, pos );
+        ccb::domains::items::ammo_consume_in_pocket( *(it),  "papr_blower_filter", 1, here, pos );
         it->set_var( "gas_absorbed", 0 );
-        if( it->ammo_remaining_in_pocket( "papr_blower_filter" ) < 10 ) {
+        if( ccb::domains::items::ammo_remaining_in_pocket( *(it),  "papr_blower_filter" ) < 10 ) {
             p->add_msg_player_or_npc(
                 m_bad,
                 _( "Your %s is struggling to filter gas!" ),
@@ -359,7 +362,7 @@ std::optional<int> iuse::papr_blower( Character *p, item *it, const tripoint_bub
                 , it->tname() );
         }
     }
-    if( it->ammo_remaining_in_pocket( "papr_blower_filter" ) == 0 ) {
+    if( ccb::domains::items::ammo_remaining_in_pocket( *(it),  "papr_blower_filter" ) == 0 ) {
         p->add_msg_player_or_npc(
             m_bad,
             _( "Your %s requires new filters!" ),
@@ -386,7 +389,7 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
 {
     if( get_map().has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos.xy() ) ) {
         it->unset_flag( flag_NO_UNWIELD );
-        it->ammo_unset();
+        ccb::domains::items::ammo_unset( *(it) );
         it->active = false;
         add_msg( m_good, _( "%s automatically turned off!" ), it->tname() );
         return 0;
@@ -477,7 +480,7 @@ std::optional<int> iuse::ehandcuffs( Character *, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
 
@@ -516,14 +519,14 @@ std::optional<int> iuse::foodperson_voice( Character *, item *, const tripoint_b
 std::optional<int> iuse::foodperson( Character *p, item *it, const tripoint_bub_ms & )
 {
     // Prevent crash if battery was somehow removed.
-    if( !it->magazine_current() ) {
+    if( !ccb::domains::items::magazine_current( *(it) ) ) {
         return std::nullopt;
     }
 
-    time_duration shift = time_duration::from_turns( it->magazine_current()->ammo_remaining( ) *
+    time_duration shift = time_duration::from_turns( ccb::domains::items::magazine_current( *(it) )->ammo_remaining( ) *
         it->type->tool->turns_per_charge );
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_info, _( "Your HUD of your %s remains dark." ),
                               it->tname() );
         return std::nullopt;
@@ -536,7 +539,7 @@ std::optional<int> iuse::foodperson( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         const std::string msg = _( "The device doesn't have enough power to function!" );
         if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
                 "iuse::measure_resonance_no_power", msg ) ) {
@@ -545,7 +548,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "The %s display remains blank." ), it->tname() );
         return std::nullopt;
     }
@@ -556,10 +559,10 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     int i = 0;
     for( const item_location &item_loc : p->all_items_loc() ) {
         const item *tested_item = item_loc.get_item();
-        if( !tested_item->get_proc_enchantments().empty() ) {
+        if( !ccb::domains::items::get_proc_enchantments( *(tested_item) ).empty() ) {
             // We've found an item with an enchantment. This doesn't guarantee it is an artifact! Prune the list to only items with resonance
             bool is_resonant_artifact = false;
-            for( enchant_cache &maybe_artifact : tested_item->get_proc_enchantments() ) {
+            for( enchant_cache &maybe_artifact : ccb::domains::items::get_proc_enchantments( *(tested_item) ) ) {
                 if( maybe_artifact.get_value_add( enchant_vals::mod::ARTIFACT_RESONANCE ) ) {
                     // Found an artifact with resonance!
                     is_resonant_artifact = true;
@@ -602,7 +605,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
         "iuse::measure_resonance_calc_2", _( "Calculating…" ) );
     int actual_resonance = 0;
     // Add up the resonance of all the enchantments on the selected item to get the item's total resonance
-    for( enchant_cache &this_ench : artifacts.at( choice ).get_item()->get_proc_enchantments() ) {
+    for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments( *(artifacts.at( choice ).get_item()) ) ) {
         actual_resonance += this_ench.get_value_add( enchant_vals::mod::ARTIFACT_RESONANCE );
     }
     // Random 15% +- on the detection, no freebies here.
@@ -619,7 +622,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
         }
     }
 
-    it->consume_tool_uses( 1, get_map(), p->pos_bub(), p );
+    ccb::domains::items::consume_tool_uses( *(it),  1, get_map(), p->pos_bub(), p );
     p->mod_moves( -to_moves<int>( 2_minutes ) );
 
 

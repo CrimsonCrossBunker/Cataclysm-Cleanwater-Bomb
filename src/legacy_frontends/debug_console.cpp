@@ -102,6 +102,8 @@
 #include "weather.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 #include <coordinates.h>
 #include <debug.h>
 #include <type_id.h>
@@ -3169,8 +3171,8 @@ void tab_items_view::draw_body( debug_console &host )
         r.name = it.tname();
         r.plain = remove_color_tags( r.name );
         r.type_id = it.typeId().str();
-        r.category = it.get_category_shallow().id.str();
-        r.material = it.get_base_material().id.str();
+        r.category = ccb::domains::items::get_category_shallow( it ).id.str();
+        r.material = ccb::domains::items::get_base_material( it ).id.str();
         r.location = location;
         r.count = it.count();
         r.charges = it.count_by_charges() ? it.charges : -1;

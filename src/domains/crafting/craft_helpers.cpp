@@ -112,6 +112,9 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
@@ -287,7 +290,7 @@ bool step_has_env_requirements( const recipe_step &step )
 // that needs draining even if the step has no step-level env requirement.
 bool step_has_charged_alloc( const item &craft, int idx )
 {
-    const std::vector<std::vector<step_tool_alloc>> &allocs = craft.get_step_tool_allocs();
+    const std::vector<std::vector<step_tool_alloc>> &allocs = ccb::domains::items::get_step_tool_allocs( craft );
     if( idx < 0 || idx >= static_cast<int>( allocs.size() ) ) {
         return false;
     }
@@ -304,7 +307,7 @@ bool step_has_charged_alloc( const item &craft, int idx )
 bool step_wants_env_poll( const item &craft, const recipe_step &step, int idx )
 {
     return step_has_env_requirements( step ) || step_has_charged_alloc( craft, idx ) ||
-           !craft.get_reservations().empty() || craft.get_reserved_tile().has_value();
+           !ccb::domains::items::get_reservations( craft ).empty() || ccb::domains::items::get_reserved_tile( craft ).has_value();
 }
 
 Character *resolve_crafter( const character_id &cid )
@@ -328,7 +331,7 @@ step_source_context resolve_step_source( const item &craft, const item_location 
     if( loc.where_recursive() == item_location::type::character ) {
         src.present_char = loc.carrier();
     } else {
-        Character *crafter = resolve_crafter( craft.get_crafter_id() );
+        Character *crafter = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
         if( crafter != nullptr && rl_dist( crafter->pos_bub( m ), src.origin ) <= src.radius ) {
             src.present_char = crafter;
         }
@@ -343,7 +346,7 @@ Character *resolve_consume_crafter( const item &craft, const item_location &loc 
     if( loc.where_recursive() == item_location::type::character ) {
         return loc.carrier();
     }
-    return resolve_crafter( craft.get_crafter_id() );
+    return resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
 }
 
 // Ordered so `> ok` means the caller must pause.
@@ -431,16 +434,16 @@ void release_step_resources( item &craft )
     if( !craft.is_craft() ) {
         return;
     }
-    const int64_t token = craft.peek_reservation_owner_token();
+    const int64_t token = ccb::domains::items::peek_reservation_owner_token( craft );
     if( token != 0 ) {
         get_craft_reservations().erase( token );
     }
-    craft.set_reservations( {} );
-    craft.set_reserved_tile( std::nullopt );
-    craft.set_reservation_expiry( calendar::before_time_starts );
-    craft.set_reservation_search_attempts( 0 );
-    craft.set_reservation_pool_fingerprint( 0 );
-    craft.set_reservation_pause_reason( 0 );
+    ccb::domains::items::set_reservations( craft,  {} );
+    ccb::domains::items::set_reserved_tile( craft,  std::nullopt );
+    ccb::domains::items::set_reservation_expiry( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_reservation_search_attempts( craft,  0 );
+    ccb::domains::items::set_reservation_pool_fingerprint( craft,  0 );
+    ccb::domains::items::set_reservation_pause_reason( craft,  0 );
 }
 
 // where_recursive, so a craft inside a carried container is not read as grounded.
@@ -468,9 +471,9 @@ uint8_t pause_reason_for( acquire_outcome outcome )
 void craft_note_reservation_pause( item &craft, acquire_outcome outcome )
 {
     const uint8_t reason = pause_reason_for( outcome );
-    const uint8_t previous = craft.get_reservation_pause_reason();
-    craft.set_reservation_pause_reason( reason );
-    if( reason == previous || craft.get_crafter_id() != get_player_character().getID() ) {
+    const uint8_t previous = ccb::domains::items::get_reservation_pause_reason( craft );
+    ccb::domains::items::set_reservation_pause_reason( craft,  reason );
+    if( reason == previous || ccb::domains::items::get_crafter_id( craft ) != get_player_character().getID() ) {
         return;
     }
     switch( static_cast < acquire_outcome >( reason ) ) {
@@ -495,7 +498,7 @@ void craft_note_reservation_pause( item &craft, acquire_outcome outcome )
 // already covers must not be re-checked against one.
 bool tool_covered_by_binding( const item &craft, const itype_id &type )
 {
-    for( const craft_reservation::binding &b : craft.get_reservations() ) {
+    for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         if( b.established() &&
             b.req == craft_reservation::requirement_kind::presence_tool &&
             b.tool_type == type ) {
@@ -509,12 +512,12 @@ bool tool_covered_by_binding( const item &craft, const itype_id &type )
 void craft_refresh_reservation_lease( item &craft, time_point now,
                                       const item_location &loc )
 {
-    if( !craft.is_craft() || craft.peek_reservation_owner_token() == 0 ) {
+    if( !craft.is_craft() || ccb::domains::items::peek_reservation_owner_token( craft ) == 0 ) {
         return;
     }
     // Derived, not owned: a craft in vehicle cargo changes tile with no copy and no hook.
-    craft.set_reserved_tile( craft_site_tile( loc ) );
-    craft.set_reservation_expiry( now + 1_hours );
+    ccb::domains::items::set_reserved_tile( craft,  craft_site_tile( loc ) );
+    ccb::domains::items::set_reservation_expiry( craft,  now + 1_hours );
     get_craft_reservations().rebuild_for_craft( loc );
 }
 
@@ -523,7 +526,7 @@ std::string compose_unattend_message( const item &craft, const recipe_step &step
     if( !step.unattend_message.empty() ) {
         return step.unattend_message.translated();
     }
-    return string_format( _( "%s is ready." ), craft.get_making().result_name() );
+    return string_format( _( "%s is ready." ), ccb::domains::items::get_making( craft ).result_name() );
 }
 
 bool activity_targets_loc( const Character &c, const item_location &loc )
@@ -574,7 +577,7 @@ void spill_disassembly_contents( item &value, std::vector < disassembly_extra > 
 void strip_disassembly_contents( item &value, std::vector < disassembly_extra > *extras )
 {
     auto removed = value.remove_items_with( []( const item & part ) {
-        return !part.is_irremovable() && ( part.is_gunmod() || part.is_toolmod() ||
+        return !ccb::domains::items::is_irremovable( part ) && ( part.is_gunmod() || ccb::domains::items::is_toolmod( part ) ||
                                            ( part.is_magazine() && !part.is_tool() ) );
     } );
     if( extras ) {
@@ -624,7 +627,7 @@ item_location place_disassembly_result( Character &who, map &here, item_location
         return lifetime && context && who.mind().activity.identity_generation() == generation &&
                who.pos_abs() == origin;
     };
-    if( here.veh_at( position ).cargo() && source->is_bucket_nonempty() ) {
+    if( here.veh_at( position ).cargo() && ccb::domains::items::is_bucket_nonempty( *(source) ) ) {
         item emptied( *source );
         std::vector < disassembly_extra > contents;
         spill_disassembly_contents( emptied, &contents );

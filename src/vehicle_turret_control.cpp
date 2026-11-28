@@ -43,6 +43,7 @@
 #include "vehicle_uid.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 
@@ -94,12 +95,12 @@ bool set_preview_choice( vehicle &target, vehicle_part &preview,
                          const vehicle_turret_choice &choice )
 {
     item &gun = preview_gun( preview );
-    const auto modes = gun.gun_all_modes();
+    const auto modes = ccb::domains::items::gun_all_modes( gun );
     const auto mode = modes.find( choice.mode );
     if( mode == modes.end() || mode->second.melee() ) {
         return false;
     }
-    gun.gun_set_mode( choice.mode );
+    ccb::domains::items::gun_set_mode( gun,  choice.mode );
     turret_data data = target.turret_query( preview );
     if( !data ) {
         return false;
@@ -184,7 +185,7 @@ vehicle_turret_choice capture_vehicle_turret( vehicle &target, vehicle_part &par
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const turret_data data = target.turret_query( part );
     return { part.get_base().uid().get_value(), target.abs_part_pos( part ),
-             part.get_base().gun_get_mode_id(), data ? data.ammo_current() : itype_id::NULL_ID(), part.enabled };
+             ccb::domains::items::gun_get_mode_id( part.get_base() ), data ? data.ammo_current() : itype_id::NULL_ID(), part.enabled };
 }
 
 bool valid_vehicle_turret_control( Character &who, map &here, vehicle &target,
@@ -218,7 +219,7 @@ bool valid_vehicle_turret_control( Character &who, map &here, vehicle &target,
             continue;
         }
         if( choice.operation == "mode" ) {
-            const auto modes = part->get_base().gun_all_modes();
+            const auto modes = ccb::domains::items::gun_all_modes( part->get_base() );
             if( modes.count( selected.mode ) == 0 ) {
                 return false;
             }
@@ -240,14 +241,14 @@ bool valid_vehicle_turret_control( Character &who, map &here, vehicle &target,
         }
         if( direct ) {
             std::vector<std::string> messages;
-            if( !gunmode_checks_common( who, here, messages, preview.get_base().gun_current_mode() ) ) {
+            if( !gunmode_checks_common( who, here, messages, ccb::domains::items::gun_current_mode( preview.get_base() ) ) ) {
                 return false;
             }
         }
         if( choice.sweep_end ) {
             const firearm_sweep sweep{ here.get_bub( *choice.target ), here.get_bub( *choice.sweep_end ),
                                        choice.sweep_speed };
-            const gun_mode mode = preview.get_base().gun_current_mode();
+            const gun_mode mode = ccb::domains::items::gun_current_mode( preview.get_base() );
             if( !mode.full_auto() || !data.in_range( *choice.sweep_end ) ||
                 sweep.rounds( here.get_bub( selected.position ), mode.rpm ) == 0 ) {
                 return false;
@@ -301,7 +302,7 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
             continue;
         }
         // The access-checked command is the mutation boundary for mounted guns.
-        const_cast<item &>( part->get_base() ).gun_set_mode( selected.mode );
+        ccb::domains::items::gun_set_mode( const_cast<item &>( part->get_base() ),  selected.mode );
         if( !aim ) {
             continue;
         }
@@ -425,9 +426,9 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
                                             desired[i].automatic || controls );
                 } else {
                     vehicle_part preview = preview_part( *part );
-                    preview_gun( preview ).gun_set_mode( desired[i].mode );
+                    ccb::domains::items::gun_set_mode( preview_gun( preview ),  desired[i].mode );
                     const std::string label = string_format( "%s [%s]", part->name(),
-                                              preview.get_base().gun_current_mode().tname() );
+                                              ccb::domains::items::gun_current_mode( preview.get_base() ).tname() );
                     menu_opts.emplace_back( static_cast<int>( i ), std::to_string( i ), label );
                 }
             }
@@ -442,9 +443,9 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
             } else {
                 vehicle_part preview = preview_part( *find_turret( target, desired[current] ) );
                 item &gun = preview_gun( preview );
-                gun.gun_set_mode( desired[current].mode );
-                gun.gun_cycle_mode();
-                desired[current].mode = gun.gun_get_mode_id();
+                ccb::domains::items::gun_set_mode( gun,  desired[current].mode );
+                ccb::domains::items::gun_cycle_mode( gun );
+                desired[current].mode = ccb::domains::items::gun_get_mode_id( gun );
             }
         }
         for( std::size_t i = 0; i < desired.size(); ++i ) {
@@ -500,7 +501,7 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
                 choice.sweep_end = here.get_abs( sweep->end );
                 choice.sweep_speed = sweep->speed;
             }
-            choice.turrets.front().mode = preview.get_base().gun_get_mode_id();
+            choice.turrets.front().mode = ccb::domains::items::gun_get_mode_id( preview.get_base() );
             choice.turrets.front().ammo = data.ammo_current();
         } else {
             trajectory = target_handler::mode_turrets( viewer, target, options );

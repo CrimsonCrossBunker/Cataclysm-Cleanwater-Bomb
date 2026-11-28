@@ -146,6 +146,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const efftype_id effect_boomered( "boomered" );
@@ -284,7 +286,7 @@ int ccb::domains::character::overmap_modified_sight_range( const Character &char
                            get_map().veh_at( char_self.pos_bub() ).avail_part_with_feature( "ENHANCED_VISION" ).has_value();
 
     const bool has_scoped_gun = char_self.cache_has_item_with( "is_gun", &item::is_gun, [&]( const item & gun ) {
-        for( const item *mod : gun.gunmods() ) {
+        for( const item *mod : ccb::domains::items::gunmods( gun ) ) {
             if( mod->has_flag( flag_ZOOM ) ) {
                 return true;
             }
@@ -551,7 +553,7 @@ float ccb::domains::character::active_light( const Character &char_self )
 
     int maxlum = 0;
     ccb::domains::character::cache_visit_items_with( char_self,  "is_emissive", &item::is_emissive, [&maxlum]( const item_location & it ) {
-        const int lumit = it->getlight_emit();
+        const int lumit = ccb::domains::items::getlight_emit( *(it) );
         if( maxlum < lumit ) {
             maxlum = lumit;
         }

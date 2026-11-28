@@ -136,6 +136,7 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace
 {
@@ -190,7 +191,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
     }
     if( closed && input ) {
         auto command = fermentation_vessel::capture( who, here, pos, operation::finish, &*input );
-        const time_duration remaining = fermentation_vessel::duration( vessel, *input ) - input->age();
+        const time_duration remaining = fermentation_vessel::duration( vessel, *input ) - ccb::domains::items::age( *(input) );
         who.add_msg_if_player( compost ? _( "There's a tank of %s set to ferment there." ) :
                                _( "There's a vat of %s set to ferment there." ), input->tname() );
         if( remaining <= 0_turns ) {

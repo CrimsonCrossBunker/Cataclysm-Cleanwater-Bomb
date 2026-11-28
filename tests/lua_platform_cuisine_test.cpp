@@ -1,3 +1,4 @@
+#include "domains/items/item_crafting_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <cstdint>
 #include <filesystem>
@@ -898,18 +899,18 @@ end
 
     item gourmet( itype_sandwich_deluxe );
     item non_food( itype_rock );
-    REQUIRE_FALSE( gourmet.rotten() );
+    REQUIRE_FALSE( ccb::domains::items::rotten( gourmet ) );
     check_acceptance( gourmet, true );
     check_acceptance( non_food, false );
     for( const int enjoyment : { 4, 5, 6 } ) {
         item candidate( itype_id( "ccb_platform_trade_food_" + std::to_string( enjoyment ) ) );
         REQUIRE( candidate.get_comestible()->get_fun() == enjoyment );
-        REQUIRE_FALSE( candidate.rotten() );
+        REQUIRE_FALSE( ccb::domains::items::rotten( candidate ) );
         check_acceptance( candidate, enjoyment >= 5 );
     }
 
-    gourmet.set_rot( 1000_hours );
-    REQUIRE( gourmet.rotten() );
+    ccb::domains::items::set_rot( gourmet,  1000_hours );
+    REQUIRE( ccb::domains::items::rotten( gourmet ) );
     check_acceptance( gourmet, false );
 
     // Native conditions must still see the exact seller, not an implicit avatar.

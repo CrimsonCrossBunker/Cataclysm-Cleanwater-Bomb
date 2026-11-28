@@ -147,6 +147,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 
 static const bionic_id bio_ods( "bio_ods" );
@@ -440,7 +441,7 @@ std::map<damage_type_id, int> Character::smash_ability() const
         auto *mon = body_state_.mounted_creature.get();
         bonus += mon->mech_str_addition() + mon->type->melee_dice * mon->type->melee_sides;
     } else if( get_wielded_item() ) {
-        for( const damage_unit &dam : get_wielded_item()->base_damage_melee() ) {
+        for( const damage_unit &dam : ccb::domains::items::base_damage_melee( *(get_wielded_item()) ) ) {
             int damage = enchantment_cache->modify_melee_damage( dam.type, dam.amount );
             damage = calculate_by_enchantment( damage, enchant_vals::mod::MELEE_DAMAGE, true );
             // add strength
@@ -651,7 +652,7 @@ float Character::power_rating() const
     int dmg = 0;
     for( const damage_type &dt : damage_type::get_all() ) {
         if( dt.melee_only ) {
-            int tdmg = inventory_.weapon.damage_melee( dt.id );
+            int tdmg = ccb::domains::items::damage_melee( inventory_.weapon,  dt.id );
             dmg = dmg < tdmg ? tdmg : dmg;
         }
     }

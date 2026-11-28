@@ -27,6 +27,9 @@
 #include "vehicle_selector.h"
 #include "vpart_position.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 adjacent_tool_action adjacent_tool_method( const std::string &method )
 {
@@ -88,18 +91,18 @@ bool valid_adjacent_tool_target( adjacent_tool_action action, const Character &w
     const tripoint_bub_ms pos = here.get_bub( target );
     switch( action ) {
         case adjacent_tool_action::till:
-            return tool.get_quality( quality_id( "DIG" ) ) >= 1 &&
+            return ccb::domains::items::get_quality( tool,  quality_id( "DIG" ) ) >= 1 &&
                    here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, pos ) &&
                    !here.has_flag( ter_furn_flag::TFLAG_PLANT, pos );
         case adjacent_tool_action::tree:
-            return tool.get_quality( quality_id( "AXE" ) ) >= 1 &&
+            return ccb::domains::items::get_quality( tool,  quality_id( "AXE" ) ) >= 1 &&
                    here.has_flag( ter_furn_flag::TFLAG_TREE, pos );
         case adjacent_tool_action::logs:
-            return tool.get_quality( quality_id( "AXE" ) ) >= 1 &&
+            return ccb::domains::items::get_quality( tool,  quality_id( "AXE" ) ) >= 1 &&
                    ( here.ter( pos ) == ter_str_id( "t_trunk" ) ||
                      here.ter( pos ) == ter_str_id( "t_stump" ) );
         case adjacent_tool_action::saw:
-            return tool.get_quality( quality_id( "SAW_M" ) ) >= 2 &&
+            return ccb::domains::items::get_quality( tool,  quality_id( "SAW_M" ) ) >= 2 &&
                    ( here.has_furn( pos ) ? here.furn( pos )->hacksaw->valid() :
                      here.ter( pos )->hacksaw->valid() );
         case adjacent_tool_action::torch:
@@ -198,7 +201,7 @@ bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_m
     proposed.set_execution( activity_execution::authoritative );
     const bool resume = !who.mind().backlog.empty() && who.mind().backlog.front().can_resume_with( proposed, who );
     const int moves = resume ? who.mind().backlog.front().moves_left : to_moves<int>( duration );
-    return tool.ammo_sufficient( &who, moves / 100 ) ||
+    return ccb::domains::items::ammo_sufficient( tool,  &who, moves / 100 ) ||
            ccb::legacy_frontends::menus::confirm_actor_yn_or_decline(
                who, "tool_activity_target::insufficient_charges",
                string_format( _( "Your %1$s doesn't have enough charges to complete the job.  Continue anyway?" ),
@@ -215,11 +218,11 @@ bool start_metal_cutting_work( Character &who, const item_location &tool,
         resolve_item_source( who, here, capture_item_source( who, tool ) ) != tool ||
         !valid_adjacent_tool_target( action, who, here, *tool, target ) ||
         !tool->type->get_use( action == adjacent_tool_action::torch ? "OXYTORCH" : "BOLTCUTTERS" ) ||
-        !tool->ammo_sufficient( &who, action == adjacent_tool_action::torch ? "OXYTORCH" :
+        !ccb::domains::items::ammo_sufficient( *(tool),  &who, action == adjacent_tool_action::torch ? "OXYTORCH" :
                                 "BOLTCUTTERS" ) ) {
         return false;
     }
-    if( action == adjacent_tool_action::torch && !tool->activation_success() ) {
+    if( action == adjacent_tool_action::torch && !ccb::domains::items::activation_success( *(tool) ) ) {
         who.add_msg_if_player( m_bad, _( "You try to light your %s, but nothing happens." ),
                                tool->tname() );
         return false;
@@ -421,7 +424,7 @@ bool start_tilling_work( Character &who, const item_location &tool,
             return false;
         }
     } else if( !source.valid( who, tool, adjacent_tool_action::till ) ||
-               !tool->type->can_use( "MAKEMOUND" ) || !tool->ammo_sufficient( &who, "MAKEMOUND" ) ) {
+               !tool->type->can_use( "MAKEMOUND" ) || !ccb::domains::items::ammo_sufficient( *(tool),  &who, "MAKEMOUND" ) ) {
         return false;
     }
     player_activity proposed( churn_activity_actor( 18000, tool ) );

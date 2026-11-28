@@ -111,6 +111,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -194,7 +196,7 @@ static void add_corpses( std::vector<butcher_menu_entry> &entries,
     std::optional<input_event> hotkey = get_initial_hotkey( menu_index );
 
     for( const map_stack::iterator &it : its ) {
-        entries.push_back( { static_cast<int>( menu_index++ ), -1, hotkey, it->get_mtype()->nname(), std::string() } );
+        entries.push_back( { static_cast<int>( menu_index++ ), -1, hotkey, ccb::domains::items::get_mtype( *(it) )->nname(), std::string() } );
         hotkey = std::nullopt;
     }
 }
@@ -237,7 +239,7 @@ static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
                                                     it.tname(), stack.second );
             recipe uncraft_recipe;
             if( it.typeId() == itype_disassembly ) {
-                uncraft_recipe = it.get_making();
+                uncraft_recipe = ccb::domains::items::get_making( it );
             } else {
                 uncraft_recipe = recipe_dictionary::get_uncraft( it.typeId() );
             }
@@ -291,7 +293,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     // TODO: Properly handle different material whitelists
     // TODO: Improve quality of this section
     auto salvage_filter = []( const item & it ) {
-        const item *usable = it.get_usable_item( salvage_string );
+        const item *usable = ccb::domains::items::get_usable_item( it,  salvage_string );
         return usable != nullptr;
     };
 
@@ -299,7 +301,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     item_location salvage_source;
     const salvage_actor *salvage_iuse = nullptr;
     if( !salvage_tools.empty() ) {
-        item *usable = salvage_tools.front()->get_usable_item( salvage_string );
+        item *usable = ccb::domains::items::get_usable_item( *(salvage_tools.front()),  salvage_string );
         salvage_source = locate_cutting_tool( u, *usable );
         salvage_iuse = dynamic_cast<const salvage_actor *>(
                            usable->get_use( salvage_string )->get_actor_ptr() );
@@ -406,7 +408,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             for( const auto &stack : disassembly_stacks ) {
                 recipe uncraft_recipe;
                 if( stack.first->typeId() == itype_disassembly ) {
-                    uncraft_recipe = stack.first->get_making();
+                    uncraft_recipe = ccb::domains::items::get_making( *(stack.first) );
                 } else {
                     uncraft_recipe = recipe_dictionary::get_uncraft( stack.first->typeId() );
                 }
@@ -416,10 +418,10 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                 time_to_disassemble_once += time * stack.second;
                 if( stack.first->typeId() == itype_disassembly ) {
                     item test( uncraft_recipe.result(), calendar::turn, 1 );
-                    time_to_disassemble_recursive += test.get_recursive_disassemble_moves(
+                    time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves( test, 
                                                          u ) * stack.second;
                 } else {
-                    time_to_disassemble_recursive += stack.first->get_recursive_disassemble_moves(
+                    time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves( *(stack.first), 
                                                          u ) * stack.second;
                 }
 
@@ -637,13 +639,13 @@ pulp_data game::calculate_character_ability_to_pulp( const Character &you )
     bash_factor = std::pow( bash_factor, 1.8f );
 
     const item &best_cut = ccb::domains::character::best_item_with_quality( you,  qual_BUTCHER );
-    if( best_cut.get_quality( qual_BUTCHER ) > 5 ) {
+    if( ccb::domains::items::get_quality( best_cut,  qual_BUTCHER ) > 5 ) {
         pd.can_cut_precisely = true;
         pd.cut_tool = item::nname( best_cut.typeId() );
     }
 
     const item &best_pry = ccb::domains::character::best_item_with_quality( you,  qual_PRY );
-    if( best_pry.get_quality( qual_PRY ) > 0 ) {
+    if( ccb::domains::items::get_quality( best_pry,  qual_PRY ) > 0 ) {
         pd.can_pry_armor = true;
         pd.pry_tool = item::nname( best_pry.typeId() );
     }

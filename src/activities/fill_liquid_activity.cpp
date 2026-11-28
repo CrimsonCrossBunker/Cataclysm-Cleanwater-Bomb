@@ -28,6 +28,9 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 
@@ -74,7 +77,7 @@ void fill_liquid_activity_actor::set_source( const tripoint_bub_ms &pos, const i
         const item finite = finite_water::finite_liquid_from( here.get_abs( pos ) );
         source_type = !finite.is_null() &&
                       finite.typeId() == liquid.typeId() &&
-                      !liquid.has_infinite_charges() ?
+                      !ccb::domains::items::has_infinite_charges( liquid ) ?
                       liquid_source_type::FINITE_MAP :
                       liquid_source_type::INFINITE_MAP;
         source_part_or_index = 0;
@@ -178,11 +181,11 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
         const units::volume volume_per_second = source_type == liquid_source_type::VEHICLE
                                                 ? units::from_liter( 0.25F )
                                                 : units::from_liter( 4.0F / 6.0F );
-        const int charges_per_second = std::max( 1, liquid.charges_per_volume( volume_per_second ) );
+        const int charges_per_second = std::max( 1, ccb::domains::items::charges_per_volume( liquid,  volume_per_second ) );
         liquid.charges = std::min( charges_per_second, liquid.charges );
         const int original_charges = liquid.charges;
-        if( liquid.has_temperature() && units::to_joule_per_gram( liquid.specific_energy ) < 0 ) {
-            liquid.set_item_temperature( std::max( get_weather().get_temperature( who.pos_bub() ),
+        if( ccb::domains::items::has_temperature( liquid ) && units::to_joule_per_gram( liquid.specific_energy ) < 0 ) {
+            ccb::domains::items::set_item_temperature( liquid,  std::max( get_weather().get_temperature( who.pos_bub() ),
                                                    temperatures::cold ) );
         }
 

@@ -106,6 +106,7 @@
 #include "vpart_position.h"
 #include "weakpoint.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static constexpr int AIF_DURATION_LIMIT = 10;
 
@@ -250,8 +251,8 @@ target_handler::trajectory target_ui::run()
         const bool attempted_shot = action == "FIRE" || action == "AIMED_SHOT" ||
                                     action == "CAREFUL_SHOT" || action == "PRECISE_SHOT";
         if( mode == TargetMode::Fire && status == Status::OutOfAmmo && attempted_shot ) {
-            const gun_mode gun = relevant->gun_current_mode();
-            if( !gun->ammo_sufficient( you ) &&
+            const gun_mode gun = ccb::domains::items::gun_current_mode( *(relevant) );
+            if( !ccb::domains::items::ammo_sufficient( *(gun),  you ) &&
                 !gun->has_flag( flag_RELOAD_AND_SHOOT ) &&
                 !gun->ammo_remaining() ) {
                 sfx::play_variant_sound( "fire_gun", "empty",
@@ -266,7 +267,7 @@ target_handler::trajectory target_ui::run()
         }
 
         if( mode == TargetMode::Fire && !sweeping && status == Status::Good && attempted_shot ) {
-            if( !relevant->gun_current_mode().full_auto() ) {
+            if( !ccb::domains::items::gun_current_mode( *(relevant) ).full_auto() ) {
                 requested_burst = 0;
             } else if( !valid_firearm_burst_rounds( requested_burst ) ) {
                 requested_burst = select_burst_rounds();

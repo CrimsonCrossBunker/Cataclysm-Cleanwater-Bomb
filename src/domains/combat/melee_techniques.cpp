@@ -96,6 +96,7 @@
 #include "weighted_list.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_beartrap( "beartrap" );
@@ -190,7 +191,7 @@ std::vector<matec_id> ccb::domains::character::active_techniques( const Characte
     std::set<matec_id> seen;
     std::vector<matec_id> candidates = char_self.progression().martial_arts_data->get_all_techniques( char_self.used_weapon(), char_self );
     const item_location wielded = char_self.get_wielded_item();
-    if( wielded && wielded->has_technique( tec_mounted_charge ) ) {
+    if( wielded && ccb::domains::items::has_technique( *(wielded),  tec_mounted_charge ) ) {
         candidates.push_back( tec_mounted_charge );
     }
     for( const matec_id &id : candidates ) {
@@ -278,7 +279,7 @@ int ccb::domains::character::active_technique_range( const Character &char_self,
     }
     if( technique->reach_ok || technique->reach_tec ) {
         const item_location weapon = char_self.used_weapon();
-        return weapon ? weapon->current_reach_range( char_self ).first : 1;
+        return weapon ? ccb::domains::items::current_reach_range( *(weapon),  char_self ).first : 1;
     }
     return 1;
 }
@@ -530,7 +531,7 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
     const int distance = rl_dist( char_self.pos_bub(), target.pos_bub() );
     if( distance < 1 || distance > ccb::domains::character::active_technique_range( char_self,  technique ) ||
         ( distance == 1 && !char_self.is_adjacent( &target, false ) ) ||
-        ( technique->reach_tec && ( !weapon || weapon->current_reach_range( char_self ).first <= 1 ) ) ) {
+        ( technique->reach_tec && ( !weapon || ccb::domains::items::current_reach_range( *(weapon),  char_self ).first <= 1 ) ) ) {
         return false;
     }
 

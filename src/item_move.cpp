@@ -31,6 +31,8 @@
 #include "vpart_range.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace
 {
@@ -78,7 +80,7 @@ item_location resolve_movable( Character &who, map &here, const item_move_select
         ( !source->is_owned_by( who, true ) &&
           who.get_value( "THIEF_MODE" ).str() != "THIEF_STEAL" ) ||
         ( !selection.dropping && !source->made_of_from_type( phase_id::SOLID ) ) ||
-        ( selection.cargo != 0 && source->is_bucket_nonempty() ) ||
+        ( selection.cargo != 0 && ccb::domains::items::is_bucket_nonempty( *(source) ) ) ||
         ( who.is_worn( *source ) && ( source->count() != 1 || !who.can_takeoff( *source ).success() ) ) ) {
         return item_location();
     }
@@ -247,7 +249,7 @@ bool submit_client_item_move( Character &who, const drop_locations &items,
     }
     for( const auto &[source, requested] : items ) {
         if( source && source->count() > 0 && requested >= 0 ) {
-            if( selection.cargo && source->is_bucket_nonempty() ) {
+            if( selection.cargo && ccb::domains::items::is_bucket_nonempty( *(source) ) ) {
                 who.add_msg_if_player( _( "Empty spillable containers before storing them in multiplayer." ) );
                 continue;
             }
@@ -325,7 +327,7 @@ void do_owned_item_move( Character &who, player_activity &activity, item_move_se
         const int cost = endpoint.dropping ? source.obtain_cost( who, quantity ) :
                          Pickup::cost_to_move_item( who, portion ) * distance /
                          ccb::domains::character::exertion_adjusted_move_multiplier( who,  activity.exertion_level() );
-        portion.handle_pickup_ownership( who );
+        ccb::domains::items::handle_pickup_ownership( portion,  who );
         if( !active() || !destination_matches( who, here, endpoint ) ) {
             break;
         }

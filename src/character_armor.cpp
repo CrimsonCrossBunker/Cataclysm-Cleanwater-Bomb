@@ -37,6 +37,10 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 struct weakpoint;
 struct weakpoint_attack;
@@ -241,19 +245,19 @@ void ccb::domains::character::absorb_damage( Character &char_self,  const bodypa
 void ccb::domains::character::armor_use_power_when_hit( Character &char_self,  damage_unit &du, item &armor )
 {
     const auto amount = units::from_kilojoule( du.amount );
-    if( amount > armor.energy_remaining( (&char_self) ) ) {
+    if( amount > ccb::domains::items::energy_remaining( armor,  (&char_self) ) ) {
         armor.deactivate( (&char_self), false );
         char_self.add_msg_if_player( _( "Your %s doesn't have enough power to absorb the blow and shuts down!" ),
                            armor.tname() );
     } else {
-        armor.energy_consume( amount, char_self.pos_bub(), (&char_self) );
+        ccb::domains::items::energy_consume( armor,  amount, char_self.pos_bub(), (&char_self) );
     }
 }
 
 bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &du, item &armor, const bodypart_id &bp,
                               const sub_bodypart_id &sbp, int roll, bool damage_armor )
 {
-    item::cover_type ctype = item::get_cover_type( du.type );
+    item::cover_type ctype = ccb::domains::items::get_cover_type( du.type );
 
     // If you're shapeshifted and your gear is part of your form, it can't protect you
     if( armor.has_flag( json_flag_INTANGIBLE_ARMOR ) ) {
@@ -261,7 +265,7 @@ bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &
     }
 
     // if the core armor is missed then exit
-    if( roll > armor.get_coverage( sbp, ctype ) ) {
+    if( roll > ccb::domains::items::get_coverage( armor,  sbp, ctype ) ) {
         return false;
     }
 
@@ -274,12 +278,12 @@ bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &
 
     // reduce the damage
     // -1 is passed as roll so that each material is rolled individually
-    armor.mitigate_damage( du, sbp, -1 );
+    ccb::domains::items::mitigate_damage( armor,  du, sbp, -1 );
 
     // check if the armor was damaged - damage_armor=false still mitigates but does not degrade durability
     const double dmg_mult = damage_armor ? char_self.calculate_by_enchantment( 1,
                             enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) : 0.0;
-    item::armor_status damaged = armor.damage_armor_durability( du, pre_mitigation, bp, dmg_mult,
+    item::armor_status damaged = ccb::domains::items::damage_armor_durability( armor,  du, pre_mitigation, bp, dmg_mult,
                                  (&char_self) );
 
     // describe what happened if the armor took damage
@@ -293,14 +297,14 @@ bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &
 bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &du, item &armor, const bodypart_id &bp, int roll,
                               bool damage_armor )
 {
-    item::cover_type ctype = item::get_cover_type( du.type );
+    item::cover_type ctype = ccb::domains::items::get_cover_type( du.type );
 
     // If you're shapeshifted and your gear is part of your form, it can't protect you
     if( armor.has_flag( json_flag_INTANGIBLE_ARMOR ) ) {
         return false;
     }
 
-    if( roll > armor.get_coverage( bp, ctype ) ) {
+    if( roll > ccb::domains::items::get_coverage( armor,  bp, ctype ) ) {
         return false;
     }
 
@@ -313,12 +317,12 @@ bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &
 
     // reduce the damage
     // -1 is passed as roll so that each material is rolled individually
-    armor.mitigate_damage( du, bp, -1 );
+    ccb::domains::items::mitigate_damage( armor,  du, bp, -1 );
 
     // check if the armor was damaged - damage_armor=false still mitigates but does not degrade durability
     const double dmg_mult = damage_armor ? char_self.calculate_by_enchantment( 1,
                             enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) : 0.0;
-    item::armor_status damaged = armor.damage_armor_durability( du, pre_mitigation, bp, dmg_mult,
+    item::armor_status damaged = ccb::domains::items::damage_armor_durability( armor,  du, pre_mitigation, bp, dmg_mult,
                                  (&char_self) );
 
     // describe what happened if the armor took damage
@@ -334,33 +338,33 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
 {
     const map &here = get_map();
 
-    item::cover_type ctype = item::get_cover_type( du.type );
+    item::cover_type ctype = ccb::domains::items::get_cover_type( du.type );
     const double dmg_mult = damage_armor ? char_self.calculate_by_enchantment( 1,
                             enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ) : 0.0;
 
-    for( item_pocket *const pocket : armor.get_ablative_pockets() ) {
+    for( item_pocket *const pocket : ccb::domains::items::get_ablative_pockets( armor ) ) {
         // if the pocket is ablative and not empty we should use its values
         if( !pocket->empty() ) {
             // get the contained plate
             item &ablative_armor = pocket->front();
 
-            float coverage = ablative_armor.get_coverage( bp, ctype );
+            float coverage = ccb::domains::items::get_coverage( ablative_armor,  bp, ctype );
 
             // if the attack hits this plate
             if( roll <= coverage ) {
                 damage_unit pre_mitigation = du;
 
                 // mitigate the actual damage instance
-                ablative_armor.mitigate_damage( du );
+                ccb::domains::items::mitigate_damage( ablative_armor,  du );
 
                 // check if the item will break - damage_armor=false still mitigates but does not degrade plates
                 item::armor_status damaged = item::armor_status::UNDAMAGED;
-                if( ablative_armor.find_armor_data()->non_functional != itype_id() ) {
+                if( ccb::domains::items::find_armor_data( ablative_armor )->non_functional != itype_id() ) {
                     // if the item transforms on destruction damage it that way
                     // ablative armor is concerned with incoming damage not mitigated damage
-                    damaged = ablative_armor.damage_armor_transforms( pre_mitigation, dmg_mult );
+                    damaged = ccb::domains::items::damage_armor_transforms( ablative_armor,  pre_mitigation, dmg_mult );
                 } else {
-                    damaged = ablative_armor.damage_armor_durability( du, pre_mitigation, bp->parent,
+                    damaged = ccb::domains::items::damage_armor_durability( ablative_armor,  du, pre_mitigation, bp->parent,
                               dmg_mult,
                               (&char_self) );
                 }
@@ -372,8 +376,8 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
                     // TODO: add balistic and shattering verbs for ablative materials instead of hard coded
                     std::string format_string = _( "Your %1$s %2$s!" );
                     std::string damage_verb = "is shattered";
-                    if( !ablative_armor.find_armor_data()->damage_verb.empty() ) {
-                        damage_verb = ablative_armor.find_armor_data()->damage_verb.translated();
+                    if( !ccb::domains::items::find_armor_data( ablative_armor )->damage_verb.empty() ) {
+                        damage_verb = ccb::domains::items::find_armor_data( ablative_armor )->damage_verb.translated();
                     }
                     char_self.add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
 
@@ -385,7 +389,7 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
                     }
 
                     // delete the now destroyed item
-                    itype_id replacement = ablative_armor.find_armor_data()->non_functional;
+                    itype_id replacement = ccb::domains::items::find_armor_data( ablative_armor )->non_functional;
                     char_self.remove_item( ablative_armor );
 
                     // replace it with its destroyed version
@@ -430,13 +434,13 @@ void ccb::domains::character::describe_damage( const Character &char_self,  dama
 {
     const map &here = get_map();
 
-    const material_type &material = armor.get_random_material();
+    const material_type &material = ccb::domains::items::get_random_material( armor );
     // FIXME: Hardcoded damage types
     std::string damage_verb = du.type == damage_bash ?
                               material.bash_dmg_verb() : material.cut_dmg_verb();
 
     const std::string pre_damage_name = armor.tname();
-    const std::string pre_damage_adj = armor.get_base_material().dmg_adj( armor.damage_level() );
+    const std::string pre_damage_adj = ccb::domains::items::get_base_material( armor ).dmg_adj( armor.damage_level() );
 
     // add "further" if the damage adjective and verb are the same
     std::string format_string = ( pre_damage_adj == damage_verb ) ?

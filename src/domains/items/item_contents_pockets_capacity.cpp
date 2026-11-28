@@ -1,4 +1,5 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -258,7 +259,7 @@ void item_contents::add_pocket( item &&pocket_item )
 {
     units::volume total_nonrigid_volume = 0_ml;
     units::volume effective_nonrigid_volume = 0_ml;
-    for( const item_pocket *i_pocket : pocket_item.get_container_pockets() ) {
+    for( const item_pocket *i_pocket : ccb::domains::items::get_container_pockets( pocket_item ) ) {
 
         // need to insert before the end since the final pocket is the migration pocket
         contents.insert( --contents.end(), *i_pocket );
@@ -271,9 +272,9 @@ void item_contents::add_pocket( item &&pocket_item )
     }
     additional_pockets_volume += total_nonrigid_volume;
     additional_pockets_effective_volume += effective_nonrigid_volume;
-    additional_pockets_space_used += pocket_item.get_pocket_size();
+    additional_pockets_space_used += ccb::domains::items::get_pocket_size( pocket_item );
     additional_pockets.push_back( std::move( pocket_item ) );
-    additional_pockets.back().clear_items();
+    ccb::domains::items::clear_items( additional_pockets.back() );
 
 }
 
@@ -285,14 +286,14 @@ item item_contents::remove_pocket( int index )
     // find the pockets to remove from the item
     for( int i = additional_pockets.size() - 1; i >= index; --i ) {
         // move the iterator past all the pockets we aren't removing
-        std::advance( rit, additional_pockets[i].get_container_pockets().size() );
+        std::advance( rit, ccb::domains::items::get_container_pockets( additional_pockets[i] ).size() );
     }
 
     // at this point reversed past the pockets we want to get rid of so now start going forward
     auto it = std::next( rit ).base();
     units::volume total_nonrigid_volume = 0_ml;
     units::volume effective_nonrigid_volume = 0_ml;
-    for( item_pocket *i_pocket : additional_pockets[index].get_container_pockets() ) {
+    for( item_pocket *i_pocket : ccb::domains::items::get_container_pockets( additional_pockets[index] ) ) {
         total_nonrigid_volume += i_pocket->volume_capacity();
         effective_nonrigid_volume += ( i_pocket->volume_capacity() - i_pocket->magazine_well() ) *
                                      i_pocket->get_pocket_data()->volume_encumber_modifier;
@@ -307,7 +308,7 @@ item item_contents::remove_pocket( int index )
     }
     additional_pockets_volume -= total_nonrigid_volume;
     additional_pockets_effective_volume -= effective_nonrigid_volume;
-    additional_pockets_space_used -= additional_pockets[index].get_pocket_size();
+    additional_pockets_space_used -= ccb::domains::items::get_pocket_size( additional_pockets[index] );
 
     // create a copy of the item to return and delete the old items entry
     item it_return( additional_pockets[index] );
@@ -328,7 +329,7 @@ const item_pocket *item_contents::get_added_pocket( int index ) const
     // find the pockets to remove from the item
     for( int i = additional_pockets.size() - 1; i >= index; --i ) {
         // move the iterator past all the pockets we aren't removing
-        std::advance( rit, additional_pockets[i].get_container_pockets().size() );
+        std::advance( rit, ccb::domains::items::get_container_pockets( additional_pockets[i] ).size() );
     }
 
     // at this point reversed past the pockets we want to get rid of so now start going forward
@@ -479,7 +480,7 @@ units::volume item_contents::volume_capacity_recursive( const
             units::volume nested_capacity = 0_ml;
             units::volume nested_expansion = 0_ml;
             for( const auto *it : pocket->all_items_top() ) {
-                nested_capacity += it->get_volume_capacity_recursive( include_pocket, check_pocket_tree,
+                nested_capacity += ccb::domains::items::get_volume_capacity_recursive( *(it),  include_pocket, check_pocket_tree,
                     nested_expansion );
             }
             units::volume rigid_child_capacity = nested_capacity - nested_expansion;

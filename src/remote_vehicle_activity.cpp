@@ -32,6 +32,8 @@
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -280,7 +282,7 @@ bool remote_vehicle_activity_actor::prepare( Character &who )
     const item_location current = source( who );
     vehicle *candidate = target( who );
     if( who.is_dead_state() || !current || !current.held_by( who ) || current->is_broken() ||
-        !current->type->can_use( "REMOTEVEH" ) || !current->ammo_sufficient( &who, "REMOTEVEH" ) ||
+        !current->type->can_use( "REMOTEVEH" ) || !ccb::domains::items::ammo_sufficient( *(current),  &who, "REMOTEVEH" ) ||
         !candidate || ( authorized && one_action && candidate->is_locked != access_locked ) ||
         ( ( security_roll || authorized ) &&
           ( advanced_security != !empty( candidate->get_avail_parts( "REMOTE_CONTROLS" ) ) ||
@@ -422,7 +424,7 @@ void remote_vehicle_activity_actor::complete_control( Character &who )
     if( uid ) {
         settle_bionic_controller( who, uid, true, true );
     } else {
-        source->activation_consume( 1, who.pos_bub(), &who );
+        ccb::domains::items::activation_consume( *(source),  1, who.pos_bub(), &who );
     }
     if( !lifetime || !source ) {
         return;
@@ -473,7 +475,7 @@ bool remote_vehicle_activity_actor::apply_action( Character &who,
         }
         settle_bionic_controller( who, uid, true, false );
     } else if( lifetime && source ) {
-        source->activation_consume( 1, who.pos_bub(), &who );
+        ccb::domains::items::activation_consume( *(source),  1, who.pos_bub(), &who );
     }
     return result;
 }
@@ -502,7 +504,7 @@ void remote_vehicle_activity_actor::run_local( Character &who )
         who.mind().activity.set_to_null();
         local_vehicle_action( who, *source, *candidate );
         if( lifetime && source ) {
-            source->activation_consume( 1, who.pos_bub(), &who );
+            ccb::domains::items::activation_consume( *(source),  1, who.pos_bub(), &who );
         }
     }
 }
@@ -538,7 +540,7 @@ void remote_vehicle_activity_actor::canceled( player_activity &, Character &who 
     if( bionic_uid ) {
         settle_bionic_controller( who, bionic_uid, used, false );
     } else if( used && source && source.held_by( who ) ) {
-        source->activation_consume( 1, who.pos_bub(), &who );
+        ccb::domains::items::activation_consume( *(source),  1, who.pos_bub(), &who );
     }
 }
 
@@ -595,7 +597,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
           ( other && other != &who ) ) ) {
         return std::nullopt;
     }
-    if( !controller.activation_success() ) {
+    if( !ccb::domains::items::activation_success( controller ) ) {
         who.add_msg_if_player( m_bad,
                                _( "Your %s doesn't seem to respond to your actions." ), controller.tname() );
         return std::nullopt;
@@ -693,7 +695,7 @@ bool begin_bionic_remote_vehicle_access( Character &who, unsigned int uid,
     }
     auto actor = remote_vehicle_activity_actor::use_bionic(
                      who, uid, *choices.remote_vehicle_uid, choices.remote_vehicle_action == "action" );
-    if( !actor.source( who )->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(actor.source( who )) ) ) {
         settle_bionic_controller( who, uid, false, false );
         return false;
     }

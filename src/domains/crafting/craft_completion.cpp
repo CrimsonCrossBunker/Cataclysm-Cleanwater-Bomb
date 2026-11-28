@@ -109,6 +109,8 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 using ccb::internal::crafting_split::craft_loc_for_complete;
 using ccb::internal::crafting_split::set_item_inventory;
@@ -122,16 +124,16 @@ static constexpr double COOK_ROT_MITIGATION = 0.85;
 static void set_temp_rot( item &newit, const double relative_rot, const bool should_heat,
                           const double rot_mitigation )
 {
-    if( newit.has_temperature() ) {
-        if( newit.goes_bad() ) {
+    if( ccb::domains::items::has_temperature( newit ) ) {
+        if( ccb::domains::items::goes_bad( newit ) ) {
             if( rot_mitigation < 1.0 && !newit.has_flag( flag_PROCESSING_RESULT ) ) {
-                newit.set_relative_rot( relative_rot * rot_mitigation );
+                ccb::domains::items::set_relative_rot( newit,  relative_rot * rot_mitigation );
             } else {
-                newit.set_relative_rot( relative_rot );
+                ccb::domains::items::set_relative_rot( newit,  relative_rot );
             }
         }
         if( should_heat ) {
-            newit.heat_up();
+            ccb::domains::items::heat_up( newit );
         } else {
             // Really what we should be doing is averaging the temperatures
             // between the recipe components if we don't have a heat tool, but
@@ -139,7 +141,7 @@ static void set_temp_rot( item &newit, const double relative_rot, const bool sho
             // and reset the temperature.
             //
             // Temperature is not functional for non-foods
-            newit.set_item_temperature( units::from_celsius( 20 ) );
+            ccb::domains::items::set_item_temperature( newit,  units::from_celsius( 20 ) );
         }
     }
 }
@@ -227,7 +229,7 @@ void place_craft_results( Character &guy, std::vector < item > &results,
 
 bool craft_has_pending_components( const item &craft )
 {
-    if( !craft.is_craft() || !craft.get_craft_results().components_pending ) {
+    if( !craft.is_craft() || !ccb::domains::items::get_craft_results( craft ).components_pending ) {
         return false;
     }
     for( const auto &group : craft.components ) {
@@ -264,7 +266,7 @@ bool unload_craft_components( Character &who, item_location &workpiece,
         }
     }
     const bool pending = craft_has_pending_components( *workpiece );
-    workpiece->get_craft_results().components_pending = pending;
+    ccb::domains::items::get_craft_results( *(workpiece) ).components_pending = pending;
     return !pending;
 }
 
@@ -274,7 +276,7 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
     if( !workpiece || !workpiece->is_craft() || workpiece->item_counter < 10000000 ) {
         return false;
     }
-    craft_result_state &pending = workpiece->get_craft_results();
+    craft_result_state &pending = ccb::domains::items::get_craft_results( *(workpiece) );
     if( pending.stage == craft_completion_stage::not_started ) {
         pending.inventory_destination = workpiece.where_recursive() == item_location::type::character;
     }
@@ -285,7 +287,7 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
     // replaces the wielded workpiece. Moving the output state preserves the
     // pending liquid identities that the owner selected in the previous reply.
     item completed = *workpiece;
-    completed.get_craft_results() = std::move( workpiece->get_craft_results() );
+    ccb::domains::items::get_craft_results( completed ) = std::move( ccb::domains::items::get_craft_results( *(workpiece) ) );
     const unload_liquid_choices choices = liquids;
     const bool done = ccb::domains::character::advance_craft_completion( who,  completed,
     [&]( std::vector < item > &results, bool allow_wield ) {
@@ -339,7 +341,7 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
         }
         workpiece = item_location::nowhere;
     } else if( workpiece ) {
-        workpiece->get_craft_results() = std::move( completed.get_craft_results() );
+        ccb::domains::items::get_craft_results( *(workpiece) ) = std::move( ccb::domains::items::get_craft_results( completed ) );
     }
     return done;
 }
@@ -366,19 +368,19 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
         return false;
     }
 
-    const recipe &making = craft.get_making();
-    const int batch_size = craft.get_making_batch_size();
+    const recipe &making = ccb::domains::items::get_making( craft );
+    const int batch_size = ccb::domains::items::get_making_batch_size( craft );
     item_components &used = craft.components;
-    const double relative_rot = craft.get_relative_rot();
+    const double relative_rot = ccb::domains::items::get_relative_rot( craft );
     const bool should_heat = making.hot_result();
     // Cooking makes marginally old components safer, but a component at or past
     // the salvage threshold is not recoverable (heat-stable toxins).
     double rot_mitigation = 1.0;
-    if( should_heat && craft.max_components_relative_rot() < COOK_SALVAGE_THRESHOLD ) {
+    if( should_heat && ccb::domains::items::max_components_relative_rot( craft ) < COOK_SALVAGE_THRESHOLD ) {
         rot_mitigation = COOK_ROT_MITIGATION;
     }
     const bool add_faults_to_results = craft.has_flag( flag_FAULT_ON_COMPLETION );
-    craft_result_state &completion = craft.get_craft_results();
+    craft_result_state &completion = ccb::domains::items::get_craft_results( craft );
     if( completion.stage == craft_completion_stage::done ) {
         return true;
     }
@@ -394,7 +396,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
             newits = making.create_results( batch_size, &used );
             if( add_faults_to_results ) {
                 for( item &craft_result : newits ) {
-                    craft_result.set_random_fault_of_type( "crafting_defect" );
+                    ccb::domains::items::set_random_fault_of_type( craft_result,  "crafting_defect" );
                 }
             }
             if( cata::lua_platform::has_native_hook(

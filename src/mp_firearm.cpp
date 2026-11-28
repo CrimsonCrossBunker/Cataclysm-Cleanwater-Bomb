@@ -25,6 +25,7 @@
 #include "sling.h"
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace cata_mp
 {
@@ -81,7 +82,7 @@ void finish_firearm_activity( Character &who, firearm_state &state, bool cancele
                            who.get_wielded_item();
     if( actor && unload_ras && weapon &&
         ( virtual_weapon ? bionic_weapon_source : weapon->uid().get_value() ) == weapon_id ) {
-        gun_mode mode = weapon->gun_current_mode();
+        gun_mode mode = ccb::domains::items::gun_current_mode( *(weapon) );
         if( mode ) {
             unload_ready_ranged_ammo( who, *mode );
         }
@@ -94,7 +95,7 @@ void finish_firearm_activity( Character &who, firearm_state &state, bool cancele
 
 bool supports_firearm_intents( const item &weapon )
 {
-    const gun_mode mode = weapon.gun_current_mode();
+    const gun_mode mode = ccb::domains::items::gun_current_mode( weapon );
     return is_sling_launcher( weapon ) || ( weapon.is_gun() && mode && !mode.melee() );
 }
 
@@ -123,7 +124,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         !supports_firearm_intents( *weapon ) ||
         who.has_flag( json_character_flag( "CANNOT_ATTACK" ) ) ||
         who.has_flag( json_character_flag( "TEMPORARY_SHAPESHIFT_NO_HANDS" ) ) ||
-        ( weapon->is_firearm() && who.has_flag( json_character_flag( "HANDS_CANNOT_USE_FIREARMS" ) ) ) ) {
+        ( ccb::domains::items::is_firearm( *(weapon) ) && who.has_flag( json_character_flag( "HANDS_CANNOT_USE_FIREARMS" ) ) ) ) {
         return firearm_outcome::rejected;
     }
     if( is_sling_launcher( *weapon ) ) {
@@ -138,7 +139,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         state.weapon = intent.weapon;
         return firearm_outcome::aiming;
     }
-    const auto modes = weapon->gun_all_modes();
+    const auto modes = ccb::domains::items::gun_all_modes( *(weapon) );
     const auto selected = modes.find( intent.mode );
     if( selected == modes.end() || selected->second.melee() ) {
         return firearm_outcome::rejected;
@@ -179,11 +180,11 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
             return firearm_outcome::rejected;
         }
     }
-    int range = selected->second->gun_range( &who );
+    int range = ccb::domains::items::gun_range( *(selected->second),  &who );
     if( ammo ) {
         item loaded = *selected->second;
         loaded.ammo_set( ammo->typeId(), 1 );
-        range = loaded.gun_range( &who );
+        range = ccb::domains::items::gun_range( loaded,  &who );
     }
     if( !prepare && ( !here.inbounds( intent.target ) || intent.origin == intent.target ||
                       std::round( rl_dist_exact( intent.origin, intent.target ) ) > range ) ) {
@@ -228,7 +229,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
             finish_firearm_activity( who, state, true );
             return firearm_outcome::rejected;
         }
-        weapon->gun_set_mode( intent.mode );
+        ccb::domains::items::gun_set_mode( *(weapon),  intent.mode );
         // Native CBM activation enters aiming directly; the wielded fire key
         // additionally checks pacification before startup.
         if( ( !intent.bionic && !ccb::domains::character::try_break_relax_gas( who, 
@@ -257,12 +258,12 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
             return firearm_outcome::rejected;
         }
     }
-    if( weapon->gun_all_modes().count( intent.mode ) == 0 ) {
+    if( ccb::domains::items::gun_all_modes( *(weapon) ).count( intent.mode ) == 0 ) {
         finish_firearm_activity( who, state, true );
         return firearm_outcome::rejected;
     }
-    weapon->gun_set_mode( intent.mode );
-    gun_mode gun = weapon->gun_current_mode();
+    ccb::domains::items::gun_set_mode( *(weapon),  intent.mode );
+    gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
     if( !gun || gun.melee() ) {
         finish_firearm_activity( who, state, true );
         return firearm_outcome::rejected;
@@ -329,9 +330,9 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         !supports_firearm_intents( *weapon ) ) {
         return firearm_outcome::rejected;
     }
-    gun = weapon->gun_current_mode();
+    gun = ccb::domains::items::gun_current_mode( *(weapon) );
     if( !gun || gun.melee() || gun.full_auto() != needs_burst ||
-        weapon->gun_get_mode_id() != intent.mode ) {
+        ccb::domains::items::gun_get_mode_id( *(weapon) ) != intent.mode ) {
         return firearm_outcome::rejected;
     }
     if( gun->has_flag( flag_RELOAD_AND_SHOOT ) && !gun->ammo_remaining() && !ammo ) {

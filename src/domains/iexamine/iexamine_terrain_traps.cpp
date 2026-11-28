@@ -136,6 +136,7 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const itype_id itype_petrified_eye( "petrified_eye" );
@@ -286,7 +287,7 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
     int action = act::none;
 
     if( has_prying && can_pick ) {
-        const int pry_has = best_prying.get_quality( qual_PRY );
+        const int pry_has = ccb::domains::items::get_quality( best_prying,  qual_PRY );
         const int pry_req = here.has_furn( examp ) ?
                             here.furn( examp )->prying->prying_data().prying_level :
                             here.ter( examp )->prying->prying_data().prying_level;
@@ -379,8 +380,8 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
 
     // Sort by their picklock level.
     std::sort( picklocks.begin(), picklocks.end(), [&]( const item * a, const item * b ) {
-        int a_quality = a->get_quality( qual_LOCKPICK );
-        int b_quality = b->get_quality( qual_LOCKPICK );
+        int a_quality = ccb::domains::items::get_quality( *(a),  qual_LOCKPICK );
+        int b_quality = ccb::domains::items::get_quality( *(b),  qual_LOCKPICK );
         // Sort by durability to spend most broken item
         if( a_quality == b_quality ) {
             return a->damage() > b->damage();

@@ -80,6 +80,7 @@
 #include "vitamin.h"
 #include "weighted_list.h"
 #include "item_core_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace ccb::internal::item_core_split
 {
@@ -439,7 +440,7 @@ void check_itype_basic_and_armor( const Item_factory &factory, const itype *type
         if( factory.has_template( *type->default_container ) ) {
             // Spawn the item in its default container to generate an error
             // if it doesn't fit.
-            item( type ).in_its_container();
+            ccb::domains::items::in_its_container( item( type ) );
         } else {
             msg += string_format( "invalid container property %s\n",
                                   type->default_container->c_str() );

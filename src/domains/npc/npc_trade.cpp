@@ -2,6 +2,10 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const efftype_id effect_lying_down( "lying_down" );
@@ -42,7 +46,7 @@ ret_val<void> npc::wants_to_sell( const item_location &it, const int at_price,
         if( ig.can_sell( *this, &buyer ) ) {
             continue;
         }
-        item const *const check_it = it->this_or_single_content();
+        item const *const check_it = ccb::domains::items::this_or_single_content( *(it) );
         if( item_group::group_contains_item( ig.id, check_it->typeId() ) ) {
             return ret_val<void>::make_failure( ig.get_refusal() );
         }
@@ -204,7 +208,7 @@ void npc::shop_restock()
             item my_currency( identity_.my_fac->currency );
             if( !my_currency.is_null() ) {
                 my_currency.set_owner( *this );
-                int my_amount = rng( 5, 15 ) * shop_value / 100 / my_currency.price( true );
+                int my_amount = rng( 5, 15 ) * shop_value / 100 / ccb::domains::items::price( my_currency,  true );
                 for( int lcv = 0; lcv < my_amount; lcv++ ) {
                     ret.push_back( my_currency );
                 }
@@ -236,7 +240,7 @@ void npc::shop_restock()
             if( !tmpit.is_null() ) {
                 tmpit.set_owner( *this );
                 ret.push_back( tmpit );
-                shop_value -= tmpit.price( true );
+                shop_value -= ccb::domains::items::price( tmpit,  true );
                 count += 1;
                 last_item = count > 10 && one_in( 100 );
             }
@@ -387,13 +391,44 @@ void npc::update_worst_item_value()
 
 double npc::value( const item &it ) const
 {
-    if( it.is_dangerous() || ( it.has_flag( flag_BOMB ) && it.active ) ) {
+    if( ccb::domains::items::is_dangerous( it ) || ( it.has_flag( flag_BOMB ) && it.active ) ) {
         return -1000;
     }
 
-    int market_price = it.price( true );
+    int market_price = ccb::domains::items::price( it,  true );
     return value( it, market_price );
 }
+
+namespace
+{
+enum class npc_trade_utility_role {
+    food,
+    ammo,
+    book,
+    tool,
+    none
+};
+
+npc_trade_utility_role classify_trade_utility_role( const item &it, const Character &buyer )
+{
+    if( it.is_food() && ccb::domains::character::will_eat( buyer, it ).success() ) {
+        return npc_trade_utility_role::food;
+    }
+    if( it.is_food() ) {
+        return npc_trade_utility_role::none;
+    }
+    if( it.is_ammo() ) {
+        return npc_trade_utility_role::ammo;
+    }
+    if( it.is_book() ) {
+        return npc_trade_utility_role::book;
+    }
+    if( it.is_tool() ) {
+        return npc_trade_utility_role::tool;
+    }
+    return npc_trade_utility_role::none;
+}
+} // namespace
 
 double npc::value( const item &it, double market_price ) const
 {
@@ -405,7 +440,7 @@ double npc::value( const item &it, double market_price ) const
 
     const item_location weapon = get_wielded_item();
     float ret = 1;
-    if( it.is_maybe_melee_weapon() || it.is_gun() ) {
+    if( ccb::domains::items::is_maybe_melee_weapon( it ) || it.is_gun() ) {
         // todo: remove when weapon_value takes an item_location
         double wield_val = weapon ? ccb::domains::character::evaluate_weapon( *this,  *weapon ) : ccb::domains::character::evaluate_weapon( *this,  null_item_reference() );
         double weapon_val = ccb::domains::character::evaluate_weapon( *this,  it ) - wield_val;
@@ -415,31 +450,44 @@ double npc::value( const item &it, double market_price ) const
         }
     }
 
-    if( it.is_food() && ccb::domains::character::will_eat( *this,  it ).success() ) {
-        int const kcal_need = get_healthy_kcal() - get_stored_kcal() + metabolism_.stomach.get_calories();
-        int const quench_need = get_thirst();
-        if( kcal_need > ccb::domains::character::compute_effective_nutrients( *this,  it ).kcal() * 2 ) {
-            ret += std::min( 3.0, 0.00005 * kcal_need );
+    switch( classify_trade_utility_role( it, *this ) ) {
+        case npc_trade_utility_role::food: {
+            int const kcal_need = get_healthy_kcal() - get_stored_kcal() + metabolism_.stomach.get_calories();
+            int const quench_need = get_thirst();
+            if( kcal_need > ccb::domains::character::compute_effective_nutrients( *this,  it ).kcal() * 2 ) {
+                ret += std::min( 3.0, 0.00005 * kcal_need );
+            }
+            if( quench_need > it.get_comestible()->quench * 2 ) {
+                ret += std::min( 3.0, 0.0055 * quench_need );
+            }
+            break;
         }
-        if( quench_need > it.get_comestible()->quench * 2 ) {
-            ret += std::min( 3.0, 0.0055 * quench_need );
+        case npc_trade_utility_role::ammo: {
+            // TODO: magazines - don't count ammo as usable if the weapon isn't.
+            if( ( weapon && weapon->is_gun() && weapon->ammo_types().count( it.ammo_type() ) ) ||
+                ccb::domains::character::has_gun_for_ammo( *this,  it.ammo_type() ) ) {
+                ret += 0.2;
+            }
+            break;
         }
-    } else if( it.is_ammo() ) {
-        // TODO: magazines - don't count ammo as usable if the weapon isn't.
-        if( ( weapon && weapon->is_gun() && weapon->ammo_types().count( it.ammo_type() ) ) ||
-            ccb::domains::character::has_gun_for_ammo( *this,  it.ammo_type() ) ) {
-            ret += 0.2;
+        case npc_trade_utility_role::book: {
+            islot_book &book = *it.type->book;
+            ret += book.fun * 0.01;
+            int const skill = get_knowledge_level( book.skill );
+            if( book.skill && skill < book.level && skill >= book.req ) {
+                ret += ( book.level - skill ) * 0.1;
+            }
+            break;
         }
-    } else if( it.is_book() ) {
-        islot_book &book = *it.type->book;
-        ret += book.fun * 0.01;
-        int const skill = get_knowledge_level( book.skill );
-        if( book.skill && skill < book.level && skill >= book.req ) {
-            ret += ( book.level - skill ) * 0.1;
+        case npc_trade_utility_role::tool: {
+            if( !has_amount( it.typeId(), 1 ) ) {
+                // TODO: Sometimes we want more than one tool?  Also we don't want EVERY tool.
+                ret += 0.1;
+            }
+            break;
         }
-    } else if( it.is_tool() && !has_amount( it.typeId(), 1 ) ) {
-        // TODO: Sometimes we want more than one tool?  Also we don't want EVERY tool.
-        ret += 0.1;
+        case npc_trade_utility_role::none:
+            break;
     }
     return std::round( ret * market_price );
 }

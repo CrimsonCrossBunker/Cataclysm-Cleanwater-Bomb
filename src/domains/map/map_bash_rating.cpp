@@ -1,4 +1,8 @@
 #include "map_internal.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const furn_str_id furn_f_rubble( "f_rubble" );
 static const furn_str_id furn_f_rubble_rock( "f_rubble_rock" );
@@ -379,7 +383,7 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
             }
         }
 
-        const float material_factor = i->chip_resistance( true );
+        const float material_factor = ccb::domains::items::chip_resistance( *(i),  true );
         if( power < material_factor ) {
             i++;
             continue;
@@ -400,11 +404,11 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
             // For non-pulped corpses, they can gib the corpse.
             // For salvageable items, they salvage them, at extreme loss. e.g. a pile of sticks can be turned into scattered "splintered wood"
             // For all other items they are either ejected (rarely) or the wheels roll over them (do nothing).
-            if( i->is_corpse() && i->can_revive() ) {
+            if( i->is_corpse() && ccb::domains::items::can_revive( *(i) ) ) {
                 damaged_item_name = i->tname();
                 items_damaged++;
                 items_destroyed++;
-                const mtype_id corpse_type = i->get_corpse_mon()->id;
+                const mtype_id corpse_type = ccb::domains::items::get_corpse_mon( *(i) )->id;
                 // Remove the corpse first, to make sure we have space for the resulting gibs.
                 i = i_rem( p, i );
                 // Extremely funny implementation: Making a fake monster and splattering it.
@@ -413,7 +417,7 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
                 mon.setpos( get_abs( p ) );
                 mdeath::splatter( this, mon );
                 continue;
-            } else if( i->is_salvageable() ) {
+            } else if( ccb::domains::items::is_salvageable( *(i) ) ) {
                 item_location there( map_cursor( p ), &*i );
                 std::map<itype_id, int> salvage = salvage_actor::salvage_results( there, /*efficiency =*/ 0.1 );
                 i = i_rem( p, i ); // Remove item we just fake "cut up" and preserve our iterator
@@ -450,7 +454,7 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
         const bool by_charges = i->count_by_charges();
         // See if they were damaged
         if( by_charges ) {
-            damage_chance *= i->charges_per_volume( 250_ml );
+            damage_chance *= ccb::domains::items::charges_per_volume( *(i),  250_ml );
             while( ( damage_chance > material_factor ||
                      x_in_y( damage_chance, material_factor ) ) &&
                    i->charges > 0 ) {
@@ -460,13 +464,13 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
                 item_was_damaged = true;
             }
         } else {
-            const field_type_id type_blood = i->is_corpse() ? i->get_mtype()->bloodType() : fd_null;
+            const field_type_id type_blood = i->is_corpse() ? ccb::domains::items::get_mtype( *(i) )->bloodType() : fd_null;
             while( damage_chance > material_factor || x_in_y( damage_chance, material_factor ) ) {
                 add_splash( type_blood, p, 1, damage_chance );
                 damage_chance -= material_factor;
                 item_was_damaged = true;
                 if( i->damage() < i->max_damage() ) {
-                    i->inc_damage();
+                    ccb::domains::items::inc_damage( *(i) );
                 } else {
                     break;
                 }
@@ -489,7 +493,7 @@ void map::smash_items( const tripoint_bub_ms &p, int power, const std::string &c
             if( i->damage() == i->max_damage() || ( by_charges && i->charges == 0 ) ) {
                 // But save the contents, except for irremovable gunmods
                 for( item *elem : i->all_items_top() ) {
-                    if( !elem->is_irremovable() ) {
+                    if( !ccb::domains::items::is_irremovable( *(elem) ) ) {
                         contents.emplace_back( *elem );
                     }
                 }

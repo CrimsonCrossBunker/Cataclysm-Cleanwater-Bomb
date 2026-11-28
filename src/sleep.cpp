@@ -28,6 +28,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace
 {
@@ -371,7 +372,7 @@ bool comfort_data::try_get_sleep_aid_at( const tripoint_bub_ms &p, item &result 
             result = *item_it;
             return true;
         } else if( item_it->has_flag( flag_SLEEP_AID_CONTAINER ) ) {
-            if( item_it->num_item_stacks() > 1 ) {
+            if( ccb::domains::items::num_item_stacks( *(item_it) ) > 1 ) {
                 continue;
             }
             for( const item *it : item_it->all_items_top() ) {

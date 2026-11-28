@@ -35,6 +35,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_bile_stink( "bile_stink" );
 
@@ -176,9 +178,9 @@ TEST_CASE( "recovered_arrow_preserves_stack_identity", "[projectile][ammo][stack
     // This arrow has 100% recovery, so the test does not depend on a lucky shot.
     arm_shooter( shooter, itype_id( "greatbow_meteor" ), {}, itype_id( "arrow_meteor" ) );
     item &bow = *shooter.get_wielded_item();
-    item &arrow = bow.first_ammo();
+    item &arrow = ccb::domains::items::first_ammo( bow );
     arrow.set_var( "item_label", "recover me" );
-    arrow.set_favorite( true );
+    ccb::domains::items::set_favorite( arrow,  true );
     arrow.set_damage( 1000 );
     const item original = arrow;
     const unsigned int seed = 192026;
@@ -209,9 +211,9 @@ static tripoint_bub_ms projectile_end_point( const std::vector<tripoint_bub_ms> 
     projectile test_proj;
     test_proj.speed = speed;
     test_proj.range = proj_range;
-    test_proj.impact = gun.gun_damage();
-    test_proj.proj_effects = gun.ammo_effects();
-    test_proj.critical_multiplier = gun.ammo_data()->ammo->critical_multiplier;
+    test_proj.impact = ccb::domains::items::gun_damage( gun );
+    test_proj.proj_effects = ccb::domains::items::ammo_effects( gun );
+    test_proj.critical_multiplier = ccb::domains::items::ammo_data( gun )->ammo->critical_multiplier;
 
     dealt_projectile_attack attack;
 
@@ -251,7 +253,7 @@ TEST_CASE( "projectiles_through_obstacles", "[projectile]" )
 
     // Create a gun to fire a projectile from
     item gun( itype_m1a );
-    item mag( gun.magazine_default() );
+    item mag( ccb::domains::items::magazine_default( gun ) );
     mag.ammo_set( itype_308, 5 );
     gun.put_in( mag, pocket_type::MAGAZINE_WELL );
 

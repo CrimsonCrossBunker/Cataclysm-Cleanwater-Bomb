@@ -50,6 +50,11 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -89,21 +94,21 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
     // Look for containers in adjacent tiles or in the character's inventory
     for( const tripoint_bub_ms &pos : closest_points_first( char_pos, 1 ) ) {
         for( item &it : here.i_at( pos ) ) {
-            if( it.is_watertight_container() ) {
+            if( ccb::domains::items::is_watertight_container( it ) ) {
                 container_locs.emplace_back( map_cursor( pos ), &it );
             }
         }
         const std::optional<vpart_reference> ovp = here.veh_at( pos ).cargo();
         if( ovp ) {
             for( item &it : ovp->items() ) {
-                if( it.is_watertight_container() ) {
+                if( ccb::domains::items::is_watertight_container( it ) ) {
                     container_locs.emplace_back( vehicle_cursor( ovp->vehicle(), ovp->part_index() ), &it );
                 }
             }
         }
     }
     for( item_location &item_loc : who.all_items_loc() ) {
-        if( item_loc->is_watertight_container() ) {
+        if( ccb::domains::items::is_watertight_container( *(item_loc) ) ) {
             container_locs.push_back( item_loc );
         }
     }
@@ -111,7 +116,7 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
         const bool is_carried = container_loc.carrier() != nullptr;
         const bool allow_buckets = container_loc.where() == item_location::type::map;
         // The amount of liquid that can fit into the container
-        const int capacity = container_loc->get_remaining_capacity_for_liquid( liquid, allow_buckets );
+        const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( *(container_loc),  liquid, allow_buckets );
         capacities.push_back( capacity );
         int priority = 0;
         if( capacity > 0 ) {
@@ -124,7 +129,7 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
                 priority += 20;
             }
             // Prefer containers that don't spill
-            if( !container_loc->will_spill() ) {
+            if( !ccb::domains::items::will_spill( *(container_loc) ) ) {
                 priority += 10;
             }
         }
@@ -150,9 +155,9 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
                 if( capacities[idx] > capacities[best_idx] ) {
                     best_idx = idx;
                 }
-            } else if( container_locs[idx]->base_volume() != container_locs[best_idx]->base_volume() ) {
+            } else if( ccb::domains::items::base_volume( *(container_locs[idx]) ) != ccb::domains::items::base_volume( *(container_locs[best_idx]) ) ) {
                 // For the same [remaining] capacity, prefer the smallest container
-                if( container_locs[idx]->base_volume() < container_locs[best_idx]->base_volume() ) {
+                if( ccb::domains::items::base_volume( *(container_locs[idx]) ) < ccb::domains::items::base_volume( *(container_locs[best_idx]) ) ) {
                     best_idx = idx;
                 }
             }
@@ -171,7 +176,7 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
             break;
         }
         const int amount = std::min( liquid.charges, capacities[best_idx] );
-        const int filled = container_locs[best_idx]->fill_with( liquid, amount, false, false, false,
+        const int filled = ccb::domains::items::fill_with( *(container_locs[best_idx]),  liquid, amount, false, false, false,
             /*into_bottom=*/false, /*allow_nested=*/false );
         if( !lifetime || ( source && !*source ) ) {
             return;
@@ -274,7 +279,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         cfg.text = string_format( pgettext( "liquid", "What to do with the %1$s from the %2$s?" ),
                                   liquid_name, source_mon->get_name() );
     } else if( source != nullptr ) {
-        if( source->is_bucket_nonempty() ) {
+        if( ccb::domains::items::is_bucket_nonempty( *(source) ) ) {
             cfg.text = string_format( pgettext( "liquid",
                                                 //~ %1$s: liquid name, %2$s: container name
                                                 "The %1$s would spill.\nWhat to do with the %2$s inside it?" ),
@@ -338,7 +343,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
     for( vehicle *veh : opts ) {
         if( veh == source_veh && veh->has_part( "FLUIDTANK", false ) ) {
             for( const vpart_reference &vp : veh->get_avail_parts( "FLUIDTANK" ) ) {
-                if( vp.part().get_base().can_reload_with( liquid, true ) ) {
+                if( ccb::domains::items::can_reload_with( vp.part().get_base(),  liquid, true ) ) {
                     menu_opts.push_back( {
                         static_cast<int>( menu_opts.size() ),
                         std::to_string( menu_opts.size() ),
@@ -389,7 +394,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
     actions.emplace_back( [&]() {
         // From infinite source to the ground somewhere else. The target has
         // infinite space and the liquid can not be used from there anyway.
-        if( liquid.has_infinite_charges() && source_pos != nullptr ) {
+        if( ccb::domains::items::has_infinite_charges( liquid ) && source_pos != nullptr ) {
             add_msg( m_info, _( "Clearing out the %s would take forever." ), here.name( *source_pos ) );
             return;
         }
@@ -413,7 +418,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         target.dest_opt = LD_GROUND;
     } );
 
-    if( liquid.rotten() && !menu_opts.empty() ) {
+    if( ccb::domains::items::rotten( liquid ) && !menu_opts.empty() ) {
         // Pre-select this one as it is the most likely one for rotten liquids
         cfg.initial_selected = static_cast<int>( menu_opts.size() ) - 1;
     }
@@ -639,7 +644,7 @@ bool handle_liquid( item &liquid, liquid_dest_opt &liquid_target, const item *co
         success = perform_liquid_transfer( liquid, source_pos, source_veh, part_num, source_mon,
                                            liquid_target, silent );
         if( success && ( ( liquid_target.dest_opt == LD_ITEM &&
-                           liquid_target.item_loc->is_watertight_container() ) || liquid_target.dest_opt == LD_KEG ) ) {
+                           ccb::domains::items::is_watertight_container( *(liquid_target.item_loc) ) ) || liquid_target.dest_opt == LD_KEG ) ) {
             liquid.unset_flag( flag_id( json_flag_FROM_FROZEN_LIQUID ) );
         }
         return success;
@@ -657,7 +662,7 @@ bool handle_liquid( item_location &liquid, const item *const source, const int r
     if( get_liquid_target( liquid, source, radius, liquid_target ) ) {
         success = perform_liquid_transfer( liquid, liquid_target );
         if( success && ( ( liquid_target.dest_opt == LD_ITEM &&
-                           liquid_target.item_loc->is_watertight_container() ) || liquid_target.dest_opt == LD_KEG ) ) {
+                           ccb::domains::items::is_watertight_container( *(liquid_target.item_loc) ) ) || liquid_target.dest_opt == LD_KEG ) ) {
             liquid->unset_flag( flag_id( json_flag_FROM_FROZEN_LIQUID ) );
             if( liquid.where() == item_location::type::container ) {
                 liquid.parent_item().on_contents_changed();

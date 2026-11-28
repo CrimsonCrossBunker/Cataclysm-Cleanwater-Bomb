@@ -31,6 +31,8 @@
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class map;
 
@@ -191,7 +193,7 @@ int vehicle_ui::print_part_list( const vehicle &veh, const catacurses::window &w
                     units::volume volume = 0_ml;
                     if( vp.ammo_remaining() > 0 ) {
                         const item &base = vp.get_base();
-                        const item &fuel = vp.is_tank() ? base.legacy_front() : base.first_ammo();
+                        const item &fuel = vp.is_tank() ? ccb::domains::items::legacy_front( base ) : ccb::domains::items::first_ammo( base );
                         volume = fuel.volume();
                     }
                     partname += string_format( _( " (%.1fL %s)" ),

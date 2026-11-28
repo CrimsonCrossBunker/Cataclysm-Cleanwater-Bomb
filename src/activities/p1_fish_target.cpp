@@ -53,6 +53,9 @@
 #include "veh_utils.h"
 #include "vpart_range.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_MULTIPLE_FISH( "ACT_MULTIPLE_FISH" );
 static const itype_id itype_attachable_ear_muffs( "attachable_ear_muffs" );
@@ -116,7 +119,7 @@ void fish_activity_actor::do_turn( player_activity &, Character &who )
 
     float fish_chance = 1.0f;
     float survival_skill = who.get_skill_level( skill_survival );
-    switch( fishing_rod->get_quality( qual_FISHING_ROD ) ) {
+    switch( ccb::domains::items::get_quality( *(fishing_rod),  qual_FISHING_ROD ) ) {
         case 1:
             survival_skill += dice( 1, 6 );
             break;
@@ -230,7 +233,7 @@ bool target_practice_activity_actor::check_character_and_gun( Character &who )
     // todo: move this to pick_target_practice_gun() maybe?
     // todo2: limb scores boogalo
     if( who.is_limb_broken( body_part_arm_l ) || who.is_limb_broken( body_part_arm_r ) ) {
-        const bool is_pistol = gun_loc->gun_type() == gun_type_type( "pistol" );
+        const bool is_pistol = ccb::domains::items::gun_type( *(gun_loc) ) == gun_type_type( "pistol" );
 
         if( is_pistol ) {
             who.add_msg_if_player( m_good,
@@ -260,8 +263,8 @@ bool target_practice_activity_actor::check_character_and_gun( Character &who )
 
     const bool immune = who.has_flag( json_flag_IMMUNE_HEARING_DAMAGE );
     const bool gun_is_quiet = gun_loc->has_flag( flag_PRIMITIVE_RANGED_WEAPON ) ||
-                              gun_loc->gun_type() == gun_type_type( "bow" ) ||
-                              gun_loc->gun_type() == gun_type_type( "crossbow" );
+                              ccb::domains::items::gun_type( *(gun_loc) ) == gun_type_type( "bow" ) ||
+                              ccb::domains::items::gun_type( *(gun_loc) ) == gun_type_type( "crossbow" );
 
     if( !has_hearing_protection && !immune && !gun_is_quiet ) {
         who.add_msg_if_player( m_bad,
@@ -286,7 +289,7 @@ bool target_practice_activity_actor::get_round_qty()
 
 bool target_practice_activity_actor::get_trajectory( Character &who )
 {
-    const int range = gun_loc->gun_range();
+    const int range = ccb::domains::items::gun_range( *(gun_loc) );
     target_handler::trajectory traj = target_handler::mode_select_only( who, range );
 
     if( traj.empty() ) {
@@ -314,7 +317,7 @@ bool target_practice_activity_actor::get_trajectory( Character &who )
 
 bool target_practice_activity_actor::check_target_valid( Character &who )
 {
-    const int range = gun_loc->gun_range();
+    const int range = ccb::domains::items::gun_range( *(gun_loc) );
     const int distance = rl_dist( who.pos_abs(), target_position );
 
     if( distance > range ) {
@@ -386,7 +389,7 @@ void target_practice_activity_actor::start( player_activity &act, Character &who
 
 
     // Try to employ a follower as a coach
-    const skill_id weapon_skill = gun_loc.get_item()->gun_skill();
+    const skill_id weapon_skill = ccb::domains::items::gun_skill( *(gun_loc.get_item()) );
     npc *found_coach = find_coach( who, weapon_skill );
     if( found_coach ) {
         coach_id = found_coach->getID();
@@ -425,8 +428,8 @@ bool target_practice_activity_actor::attempt_reload( Character &who )
     ammo_locs = ccb::domains::character::find_ammo( who,  *gun, false, 3 );
 
     // Didn't find loaded magazines, try to find loose ammo for the magazine inside the gun
-    if( ammo_locs.empty() && gun->magazine_current() ) {
-        const item *mag = gun->magazine_current();
+    if( ammo_locs.empty() && ccb::domains::items::magazine_current( *(gun) ) ) {
+        const item *mag = ccb::domains::items::magazine_current( *(gun) );
         ammo_locs = ccb::domains::character::find_ammo( who,  *mag, false, 3 );
         reload_target = item_location( gun_loc, const_cast<item *>( mag ) );
     }
@@ -439,9 +442,9 @@ bool target_practice_activity_actor::attempt_reload( Character &who )
     item_location ammo_loc = ammo_locs.front();
     item *ammo = ammo_loc.get_item();
 
-    int quantity_to_reload = reload_target->ammo_capacity( ammo->ammo_type() );
+    int quantity_to_reload = ccb::domains::items::ammo_capacity( *(reload_target),  ammo->ammo_type() );
 
-    if( !reload_target->reload( who, ammo_loc, quantity_to_reload ) ) {
+    if( !ccb::domains::items::reload( *(reload_target),  who, ammo_loc, quantity_to_reload ) ) {
         who.add_msg_if_player( m_bad, _( "Failed to reload." ) );
         return false;
     }
@@ -465,7 +468,7 @@ void target_practice_activity_actor::fire_shot( Character &who, player_activity 
     } else {
         // Firing failed, check if it requires player attention to fix
         // otherwise it's a simple misfire that can be fixed by firing again
-        if( gun->has_fault_of_type( gun_mechanical_simple ) ) {
+        if( ccb::domains::items::has_fault_of_type( *(gun),  gun_mechanical_simple ) ) {
             finish( act, who );
         }
     }
@@ -634,7 +637,7 @@ void target_practice_activity_actor::do_turn( player_activity &act, Character &w
         return;
     }
 
-    const skill_id &weapon_skill = gun->gun_skill();
+    const skill_id &weapon_skill = ccb::domains::items::gun_skill( *(gun) );
     const float effective_skill = who.get_skill_level( weapon_skill ) +
                                   ( who.get_skill_level( skill_gun ) * 0.5f );
     apply_coaching( who, weapon_skill );

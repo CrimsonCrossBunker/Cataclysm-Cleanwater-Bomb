@@ -1,5 +1,9 @@
 #include "item_sub_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -27,38 +31,38 @@ static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &cr
     return can_craft_recipe_cache.at( r );
 }
 
-void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                       bool /* debug */ ) const
+void ccb::domains::items::final_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                       bool /* debug */ )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return;
     }
 
     avatar &player_character = get_avatar();
 
-    if( has_flag( flag_LEAK_DAM ) && has_flag( flag_RADIOACTIVE ) && damage() > 0
+    if( item_self.has_flag( flag_LEAK_DAM ) && item_self.has_flag( flag_RADIOACTIVE ) && item_self.damage() > 0
         && parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_DAMAGED ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* The casing of this item has <neutral>cracked</neutral>, "
                               "revealing an <info>ominous green glow</info>." ) );
     }
 
-    if( has_flag( flag_LEAK_ALWAYS ) && has_flag( flag_RADIOACTIVE ) &&
+    if( item_self.has_flag( flag_LEAK_ALWAYS ) && item_self.has_flag( flag_RADIOACTIVE ) &&
         parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_ALWAYS ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This object is <neutral>surrounded</neutral> by a "
                               "<info>sickly green glow</info>." ) );
     }
 
-    if( type->milling_data && !type->milling_data->into_.is_null() ) {
+    if( item_self.type->milling_data && !item_self.type->milling_data->into_.is_null() ) {
         if( parts->test( iteminfo_parts::DESCRIPTION_MILLEABLE ) ) {
 
-            const islot_milling &mdata = *type->milling_data;
+            const islot_milling &mdata = *item_self.type->milling_data;
             const recipe rec = *mdata.recipe_;
 
             if( rec.is_null() ) {
                 debugmsg( _( "Failed to find milling recipe for %s." ),
-                          this->tname( 1, false ) );
+                          item_self.tname( 1, false ) );
             } else {
                 const int product_size = rec.makes_amount();
                 const requirement_data::alter_item_comp_vector &components =
@@ -69,7 +73,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
                 // We also make the assumption that this is the only relevant input, so if lubricants etc. was to be added more logic would be needed.
                 for( const std::vector<item_comp> &component : components ) {
                     for( const item_comp &comp : component ) {
-                        if( comp.type == this->typeId() ) {
+                        if( comp.type == item_self.typeId() ) {
                             lot_size = comp.count;
                             break;
                         }
@@ -82,12 +86,12 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
                 if( lot_size == 0 ) {
                     debugmsg( _( "Failed to find milling recipe for %s. It can't be milled." ),
-                              this->display_name().c_str() );
+                              item_self.display_name().c_str() );
                 } else {
                     std::string rate_info = string_format(
                                                 _( "* <neutral>%d %s</neutral> can be turned into <neutral>%d %s</neutral>." ),
                                                 lot_size,
-                                                type->nname( lot_size ), product_size,
+                                                item_self.type->nname( lot_size ), product_size,
                                                 mdata.into_->nname( product_size ) );
 
                     info.emplace_back( "DESCRIPTION",
@@ -98,10 +102,10 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         }
     }
 
-    if( is_brewable() ) {
-        const item &brewed = *this;
+    if( item_self.is_brewable() ) {
+        const item &brewed = item_self;
         if( parts->test( iteminfo_parts::DESCRIPTION_BREWABLE_DURATION ) ) {
-            const time_duration btime = brewed.brewing_time();
+            const time_duration btime = ccb::domains::items::brewing_time( brewed );
             int btime_i = to_days<int>( btime );
             if( btime <= 2_days ) {
                 btime_i = to_hours<int>( btime );
@@ -120,7 +124,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         }
         if( parts->test( iteminfo_parts::DESCRIPTION_BREWABLE_PRODUCTS ) ) {
             for( const std::pair<const std::pair<itype_id, std::string>, int> &res :
-                 brewed.brewing_results() ) {
+                 ccb::domains::items::brewing_results( brewed ) ) {
                 info.emplace_back( "DESCRIPTION",
                                    string_format( _( "* Fermenting this will produce "
                                                      "<neutral>%s</neutral>." ),
@@ -129,10 +133,10 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         }
     }
 
-    if( is_compostable() ) {
-        const item &composted = *this;
+    if( item_self.is_compostable() ) {
+        const item &composted = item_self;
         if( parts->test( iteminfo_parts::DESCRIPTION_COMPOSTABLE_DURATION ) ) {
-            const time_duration btime = composted.composting_time();
+            const time_duration btime = ccb::domains::items::composting_time( composted );
             int btime_i = to_days<int>( btime );
             if( btime <= 2_days ) {
                 btime_i = to_hours<int>( btime );
@@ -151,7 +155,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         }
         if( parts->test( iteminfo_parts::DESCRIPTION_COMPOSTABLE_PRODUCTS ) ) {
             for( const std::pair<const std::pair<itype_id, std::string>, int> &res :
-                 composted.composting_results() ) {
+                 ccb::domains::items::composting_results( composted ) ) {
                 info.emplace_back( "DESCRIPTION",
                                    string_format( _( "* Fermenting this will produce "
                                                      "<neutral>%s</neutral>." ),
@@ -161,19 +165,19 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     }
 
     if( parts->test( iteminfo_parts::DESCRIPTION_FAULTS ) ) {
-        for( const fault_id &e : faults ) {
+        for( const fault_id &e : item_self.faults ) {
             //~ %1$s is the name of a fault and %2$s is the description of the fault
             info.emplace_back( "DESCRIPTION", string_format( _( "* <%3$s>%1$s</%3$s>.  %2$s" ),
-                    e.obj().name(), get_fault_description( e ), e.obj().color() ) );
+                    e.obj().name(), ccb::domains::items::get_fault_description( item_self,  e ), e.obj().color() ) );
         }
     }
 
     // Does the item fit into any armor?
     std::vector<std::reference_wrapper<const item>> armor_containers;
     auto /*std::vector<item>::const_iterator*/ [begin, end] =
-        item_controller->get_armor_containers( volume() );
+        item_controller->get_armor_containers( item_self.volume() );
     for( std::vector<item>::const_iterator iter = begin; iter != end; ++iter ) {
-        if( iter->can_contain_directly( *this ).success() ) {
+        if( ccb::domains::items::can_contain_directly( *(iter),  item_self ).success() ) {
             armor_containers.emplace_back( *iter );
         }
     }
@@ -207,10 +211,10 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
     if( parts->test( iteminfo_parts::DESCRIPTION_ACTIVATABLE_TRANSFORMATION ) ) {
         insert_separation_line( info );
-        for( const auto &u : type->use_methods ) {
+        for( const auto &u : item_self.type->use_methods ) {
             const std::optional<int> time_to_do =
                 u.second.get_actor_ptr() ?
-                u.second.get_actor_ptr()->delayed_transform_turns_remaining( *this ) :
+                u.second.get_actor_ptr()->delayed_transform_turns_remaining( item_self ) :
                 std::nullopt;
             if( !time_to_do ) {
                 continue;
@@ -227,14 +231,14 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         }
     }
 
-    auto const item_note = item_vars.find( "item_note" );
+    auto const item_note = item_self.tags_state().item_vars.find( "item_note" );
 
-    if( item_note != item_vars.end() && parts->test( iteminfo_parts::DESCRIPTION_NOTES ) ) {
+    if( item_note != item_self.tags_state().item_vars.end() && parts->test( iteminfo_parts::DESCRIPTION_NOTES ) ) {
         insert_separation_line( info );
         std::string ntext;
-        auto const item_note_tool = item_vars.find( "item_note_tool" );
+        auto const item_note_tool = item_self.tags_state().item_vars.find( "item_note_tool" );
         const use_function *use_func =
-            item_note_tool != item_vars.end() ?
+            item_note_tool != item_self.tags_state().item_vars.end() ?
             item_controller->find_template(
                 itype_id( item_note_tool->second.str() ) )->get_use( "inscribe" ) :
             nullptr;
@@ -244,7 +248,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         if( gerund ) {
             //~ %1$s: gerund (e.g. carved), %2$s: item name, %3$s: inscription text
             ntext = string_format( pgettext( "carving", "%1$s on the %2$s is: %3$s" ),
-                                   *gerund, tname(), item_note->second.str() );
+                                   *gerund, item_self.tname(), item_note->second.str() );
         } else {
             //~ %1$s: inscription text
             ntext = string_format( pgettext( "carving", "Note: %1$s" ), item_note->second.str() );
@@ -253,8 +257,8 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     }
 
     // Price and barter value
-    const int price_preapoc = price( false ) * batch;
-    const int price_postapoc = price( true ) * batch;
+    const int price_preapoc = ccb::domains::items::price( item_self,  false ) * batch;
+    const int price_postapoc = ccb::domains::items::price( item_self,  true ) * batch;
     if( parts->test( iteminfo_parts::BASE_PRICE ) ) {
         insert_separation_line( info );
         info.emplace_back( "BASE", _( "Price: " ), _( "$<num>" ),
@@ -271,7 +275,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
     // Recipes using this item as an ingredient
     if( parts->test( iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES ) ) {
         // with the inventory display allowing you to select items, showing the things you could make with contained items could be confusing.
-        const itype_id &tid = typeId();
+        const itype_id &tid = item_self.typeId();
         const temp_crafting_inventory &crafting_inv = player_character.crafting_inventory();
         const recipe_subset &available_recipe_subset = ccb::domains::character::get_group_available_recipes( player_character );
         const std::set<const recipe *> &item_recipes = available_recipe_subset.of_component( tid );
@@ -294,8 +298,8 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
         }
     }
 
-    if( is_armor() ) {
-        const ret_val<void> can_wear = player_character.can_wear( *this, true );
+    if( item_self.is_armor() ) {
+        const ret_val<void> can_wear = player_character.can_wear( item_self, true );
         if( !can_wear.success() ) {
             insert_separation_line( info );
             // can_wear returns a translated string
@@ -305,7 +309,7 @@ void item::final_info( std::vector<iteminfo> &info, const iteminfo_query *parts,
 
     // Vehicle parts or appliances using this item as a component
     if( parts->test( iteminfo_parts::DESCRIPTION_VEHICLE_PARTS ) ) {
-        const itype_id tid = typeId();
+        const itype_id tid = item_self.typeId();
         std::vector<vpart_info> vparts;
 
         for( const vpart_info &vpi : vehicles::parts::get_all() ) {

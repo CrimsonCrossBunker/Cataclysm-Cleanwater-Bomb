@@ -152,6 +152,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
@@ -602,23 +603,23 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
         //checking for items on floor
         if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
         !here.items_with( p, [&]( item const & it ) {
-        return it.affects_fall();
+        return ccb::domains::items::affects_fall( it );
         } ).empty() ) {
             std::list < item_location > fall_affecting_items =
             here.items_with( p, [&]( const item & it ) {
-                return it.affects_fall();
+                return ccb::domains::items::affects_fall( it );
             } );
 
             for( const item_location &floor_item : fall_affecting_items ) {
-                effective_force = std::max( 0, effective_force - floor_item.get_item()->fall_damage_reduction() );
+                effective_force = std::max( 0, effective_force - ccb::domains::items::fall_damage_reduction( *(floor_item.get_item()) ) );
             }
 
         }
     }
     //for wielded items
     if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
-        inventory_.weapon.affects_fall() ) {
-        effective_force = std::max( 0, effective_force - inventory_.weapon.fall_damage_reduction() );
+        ccb::domains::items::affects_fall( inventory_.weapon ) ) {
+        effective_force = std::max( 0, effective_force - ccb::domains::items::fall_damage_reduction( inventory_.weapon ) );
 
     }
     // Rescale for huge force

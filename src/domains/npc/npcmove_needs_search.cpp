@@ -1,5 +1,6 @@
 #include "npc_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const item_category_id item_category_food( "food" );
 static const itype_id itype_water( "water" );
@@ -158,7 +159,7 @@ std::vector<npc::scored_item> npc::find_nearby_warm_clothing()
     static const std::string cargo_locking_string( "CARGO_LOCKING" );
 
     const auto score_clothing = [&]( item & it, const tripoint_bub_ms & p ) -> bool {
-        return it.get_warmth() > 0 && can_wear( it ).success() && would_take_that( it, p );
+        return ccb::domains::items::get_warmth( it ) > 0 && can_wear( it ).success() && would_take_that( it, p );
     };
 
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
@@ -178,7 +179,7 @@ std::vector<npc::scored_item> npc::find_nearby_warm_clothing()
                 if( score_clothing( it, p ) ) {
                     results.push_back( {
                         item_location( map_cursor( p ), &it ),
-                        static_cast<float>( it.get_warmth() )
+                        static_cast<float>( ccb::domains::items::get_warmth( it ) )
                     } );
                 }
             }
@@ -203,7 +204,7 @@ std::vector<npc::scored_item> npc::find_nearby_warm_clothing()
                             cargo->vehicle(),
                             static_cast<ptrdiff_t>( cargo->part_index() ) }, &it
                     },
-                    static_cast<float>( it.get_warmth() )
+                    static_cast<float>( ccb::domains::items::get_warmth( it ) )
                 } );
             }
         }

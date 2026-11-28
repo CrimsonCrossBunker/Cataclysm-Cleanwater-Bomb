@@ -50,6 +50,9 @@
 #include "type_id.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -241,7 +244,7 @@ TEST_CASE( "mounted_charge_weapon_catalog_has_consistent_profiles_and_techniques
     int supported = 0;
     for( const itype *type : item_controller->all() ) {
         const item weapon( type->get_id() );
-        const bool has_technique = weapon.has_technique( tec_mounted_charge );
+        const bool has_technique = ccb::domains::items::has_technique( weapon,  tec_mounted_charge );
         if( !has_technique && !type->mounted_charge ) {
             continue;
         }
@@ -249,7 +252,7 @@ TEST_CASE( "mounted_charge_weapon_catalog_has_consistent_profiles_and_techniques
         CHECK( has_technique );
         REQUIRE( type->mounted_charge.has_value() );
         CHECK( type->mounted_charge->valid() );
-        CHECK( weapon.damage_melee( damage_type_id( type->mounted_charge->damage_type ) ) > 0 );
+        CHECK( ccb::domains::items::damage_melee( weapon,  damage_type_id( type->mounted_charge->damage_type ) ) > 0 );
         ++supported;
     }
     CHECK( supported >= 200 );
@@ -271,7 +274,7 @@ TEST_CASE( "mounted_charge_supports_existing_weapon_families_and_material_varian
     avatar &player = get_avatar();
     setup_mounted_weapon( player, itype_id( weapon_type ) );
     const item &weapon = *player.get_wielded_item();
-    REQUIRE( weapon.has_technique( tec_mounted_charge ) );
+    REQUIRE( ccb::domains::items::has_technique( weapon,  tec_mounted_charge ) );
     REQUIRE( weapon.type->mounted_charge );
     CHECK( avatar_action::mounted_charge_available( player ) );
     const std::vector<matec_id> available = ccb::domains::character::active_techniques( player );
@@ -313,11 +316,11 @@ TEST_CASE( "mounted_charge_bundled_mod_variants_remain_usable",
     avatar &player = get_avatar();
     setup_mounted_weapon( player, weapon_id );
     const item &weapon = *player.get_wielded_item();
-    REQUIRE( weapon.has_technique( tec_mounted_charge ) );
+    REQUIRE( ccb::domains::items::has_technique( weapon,  tec_mounted_charge ) );
     REQUIRE( weapon.type->mounted_charge );
     const mounted_charge_profile &profile = *weapon.type->mounted_charge;
     CHECK( profile.valid() );
-    CHECK( weapon.damage_melee( damage_type_id( profile.damage_type ) ) > 0 );
+    CHECK( ccb::domains::items::damage_melee( weapon,  damage_type_id( profile.damage_type ) ) > 0 );
     CHECK( avatar_action::mounted_charge_available( player ) );
     const std::vector<matec_id> available = ccb::domains::character::active_techniques( player );
     CHECK( std::find( available.begin(), available.end(), tec_mounted_charge ) != available.end() );
@@ -333,7 +336,7 @@ TEST_CASE( "mounted_charge_folded_mod_weapons_do_not_inherit_profiles",
         return;
     }
     const item folded( itype_megachette_folded );
-    CHECK_FALSE( folded.has_technique( tec_mounted_charge ) );
+    CHECK_FALSE( ccb::domains::items::has_technique( folded,  tec_mounted_charge ) );
     CHECK_FALSE( folded.type->mounted_charge );
 }
 
@@ -347,7 +350,7 @@ TEST_CASE( "mounted_charge_excludes_replicas_short_blades_and_unwieldy_weapons",
                                     "simple_pike_pipe", "pool_cue", "hollow_cane", "makeshift_crowbar" );
     CAPTURE( weapon_type );
     const item weapon{ itype_id( weapon_type ) };
-    CHECK_FALSE( weapon.has_technique( tec_mounted_charge ) );
+    CHECK_FALSE( ccb::domains::items::has_technique( weapon,  tec_mounted_charge ) );
     CHECK_FALSE( weapon.type->mounted_charge );
 }
 
@@ -361,7 +364,7 @@ TEST_CASE( "retired_mounted_weapons_migrate_without_losing_item_state",
     CHECK( item_controller->migrate_id( retired ) == current );
     item original( current );
     original.set_var( "item_label", "saved charge weapon" );
-    original.set_favorite( true );
+    ccb::domains::items::set_favorite( original,  true );
     std::ostringstream serialized;
     JsonOut output( serialized );
     original.serialize( output );
@@ -375,7 +378,7 @@ TEST_CASE( "retired_mounted_weapons_migrate_without_losing_item_state",
     CHECK( loaded.uid() == original.uid() );
     CHECK( loaded.get_var( "item_label" ) == "saved charge weapon" );
     CHECK( loaded.is_favorite );
-    CHECK( loaded.has_technique( tec_mounted_charge ) );
+    CHECK( ccb::domains::items::has_technique( loaded,  tec_mounted_charge ) );
     REQUIRE( loaded.type->mounted_charge );
     CHECK( loaded.type->mounted_charge->valid() );
 }
@@ -504,7 +507,7 @@ TEST_CASE( "mounted_charge_is_provided_by_the_weapon_technique_list",
 
     const item_location weapon = player.get_wielded_item();
     REQUIRE( weapon );
-    CHECK( weapon->has_technique( tec_mounted_charge ) );
+    CHECK( ccb::domains::items::has_technique( *(weapon),  tec_mounted_charge ) );
 
     const std::vector<matec_id> mounted_techniques = ccb::domains::character::active_techniques( player );
     CHECK( std::find( mounted_techniques.begin(), mounted_techniques.end(), tec_mounted_charge ) !=
@@ -544,7 +547,7 @@ TEST_CASE( "mounted_charge_blunt_weapons_scale_only_their_bash_damage",
     const damage_instance charged = roll();
     ccb::domains::character::clear_mounted_charge_stab_multiplier( player );
     const damage_instance restored = roll();
-    const float weapon_bash = weapon.damage_melee( damage_bash );
+    const float weapon_bash = ccb::domains::items::damage_melee( weapon,  damage_bash );
     const float strength_bonus = ccb::domains::character::bonus_damage( player,  false );
     const float expected_ratio = ( weapon_bash * multiplier + strength_bonus ) /
                                  ( weapon_bash + strength_bonus );
@@ -675,7 +678,7 @@ TEST_CASE( "mounted_charge_does_not_fling_heavy_corpse", "[mounted][charge][acti
     CHECK_FALSE( player.mind().activity );
     bool corpse_at_impact = false;
     for( const item &ground_item : here.i_at( start + tripoint::east ) ) {
-        corpse_at_impact |= ground_item.is_corpse() && ground_item.get_corpse_mon() == target.type;
+        corpse_at_impact |= ground_item.is_corpse() && ccb::domains::items::get_corpse_mon( ground_item ) == target.type;
     }
     CHECK( corpse_at_impact );
     ccb::domains::character::forced_dismount( player );
@@ -712,7 +715,7 @@ TEST_CASE( "mounted_charge_fling_light_corpse_and_hits_next_monster",
              -1, 1
              } ) {
         for( const item &ground_item : here.i_at( start + tripoint( 2, dy, 0 ) ) ) {
-            corpse_aside |= ground_item.is_corpse() && ground_item.get_corpse_mon() == first.type;
+            corpse_aside |= ground_item.is_corpse() && ccb::domains::items::get_corpse_mon( ground_item ) == first.type;
         }
     }
     CHECK( corpse_aside );

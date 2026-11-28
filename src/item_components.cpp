@@ -13,6 +13,8 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 std::vector<item> item_components::operator[]( const itype_id it_id )
 {
@@ -120,13 +122,13 @@ item item_components::get_and_remove_random_entry()
 static void adjust_new_comp( item &new_comp, bool is_cooked )
 {
     if( new_comp.is_comestible() && !new_comp.get_comestible()->cooks_like.is_empty() ) {
-        const double relative_rot = new_comp.get_relative_rot();
-        new_comp = item( new_comp.get_comestible()->cooks_like, new_comp.birthday(), new_comp.charges );
-        new_comp.set_relative_rot( relative_rot );
+        const double relative_rot = ccb::domains::items::get_relative_rot( new_comp );
+        new_comp = item( new_comp.get_comestible()->cooks_like, ccb::domains::items::birthday( new_comp ), new_comp.charges );
+        ccb::domains::items::set_relative_rot( new_comp,  relative_rot );
     }
 
     if( is_cooked ) {
-        new_comp.set_flag_recursive( flag_COOKED );
+        ccb::domains::items::set_flag_recursive( new_comp,  flag_COOKED );
     }
 }
 

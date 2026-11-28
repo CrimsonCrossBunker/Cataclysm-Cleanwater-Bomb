@@ -19,6 +19,8 @@
 #include "translations.h"
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace stook
 {
@@ -30,7 +32,7 @@ constexpr time_duration drying_time = 336_hours;
 
 bool is_grain( const item &entry )
 {
-    return entry.count() > 0 && entry.has_flag( flag_FRESH_GRAIN ) && entry.is_smokable() &&
+    return entry.count() > 0 && entry.has_flag( flag_FRESH_GRAIN ) && ccb::domains::items::is_smokable( entry ) &&
            item::type_is_defined( entry.get_comestible()->smoking_result );
 }
 
@@ -62,7 +64,7 @@ time_duration time_remaining( const std::vector<item *> &batch )
 {
     time_duration remaining = 0_turns;
     for( const item *entry : batch ) {
-        remaining = std::max( remaining, drying_time - entry->age() );
+        remaining = std::max( remaining, drying_time - ccb::domains::items::age( *(entry) ) );
     }
     return remaining;
 }
@@ -75,7 +77,7 @@ bool can_stand( Character &who, map &here, const tripoint_bub_ms &tile )
         return false;
     }
     for( const item &entry : contents ) {
-        if( !is_grain( entry ) || entry.rotten() ) {
+        if( !is_grain( entry ) || ccb::domains::items::rotten( entry ) ) {
             who.add_msg_if_player( m_bad, _( "This pile contains %s, which can't be dried here!" ),
                                    entry.tname( 1, false ) );
             return false;
@@ -91,20 +93,20 @@ bool can_stand( Character &who, map &here, const tripoint_bub_ms &tile )
 item dried_grain( const item &fresh )
 {
     const islot_comestible &food = *fresh.get_comestible();
-    item result( food.smoking_result, fresh.birthday() );
+    item result( food.smoking_result, ccb::domains::items::birthday( fresh ) );
     if( result.count_by_charges() ) {
         result.charges = fresh.count();
     }
     recipe preparation;
-    result.inherit_flags( fresh, preparation );
+    ccb::domains::items::inherit_flags( result,  fresh, preparation );
     if( !result.has_flag( flag_NUTRIENT_OVERRIDE ) ) {
         item component = food.cooks_like.is_empty() ? item( fresh ) :
-                         item( food.cooks_like, fresh.birthday(), 1 );
+                         item( food.cooks_like, ccb::domains::items::birthday( fresh ), 1 );
         result.recipe_charges = component.count();
         result.components.add( component );
     }
     result.set_owner( fresh.get_owner() );
-    result.set_old_owner( fresh.get_old_owner() );
+    ccb::domains::items::set_old_owner( result,  fresh.get_old_owner() );
     return result;
 }
 } // namespace

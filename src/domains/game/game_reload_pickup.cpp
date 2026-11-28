@@ -106,6 +106,9 @@
 #include "weakpoint.h"
 #include "weather.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -248,12 +251,12 @@ void game::reload( item_location &loc, bool prompt, bool empty )
             // TODO(multimag): remaining_ammo_capacity() is a first-loaded-mag
             // fallback; multi-well items will report "already fully loaded"
             // when only the first well is full.
-            if( ( loc->is_ammo_container() || loc->is_magazine() ) && loc->ammo_remaining( ) > 0 &&
-                loc->remaining_ammo_capacity() == 0 ) {
+            if( ( ccb::domains::items::is_ammo_container( *(loc) ) || loc->is_magazine() ) && loc->ammo_remaining( ) > 0 &&
+                ccb::domains::items::remaining_ammo_capacity( *(loc) ) == 0 ) {
                 add_msg( m_info, _( "The %s is already fully loaded!" ), loc->tname() );
                 return;
             }
-            if( loc->is_ammo_belt() ) {
+            if( ccb::domains::items::is_ammo_belt( *(loc) ) ) {
                 const auto &linkage = loc->type->magazine->linkage;
                 if( linkage && !u.has_charges( *linkage, 1 ) ) {
                     add_msg( m_info, _( "You need at least one %s to reload the %s!" ),
@@ -261,7 +264,7 @@ void game::reload( item_location &loc, bool prompt, bool empty )
                     return;
                 }
             }
-            if( loc->is_watertight_container() && loc->is_container_full() ) {
+            if( ccb::domains::items::is_watertight_container( *(loc) ) && ccb::domains::items::is_container_full( *(loc) ) ) {
                 add_msg( m_info, _( "The %s is already full!" ), loc->tname() );
                 return;
             }
@@ -292,21 +295,21 @@ void game::reload( item_location &loc, bool prompt, bool empty )
     }
 
     // for holsters and ammo pouches try to reload any contained item
-    if( loc->type->can_use( "holster" ) && loc->num_item_stacks() == 1 ) {
+    if( loc->type->can_use( "holster" ) && ccb::domains::items::num_item_stacks( *(loc) ) == 1 ) {
         loc = item_location( loc, &loc->only_item() );
     }
 
     item::reload_option opt = favorite_ammo_or_select( u, loc, empty, prompt );
 
     if( cata_mp::is_client_mode() ) {
-        if( opt && ( !opt.ammo->is_frozen_liquid() || query_crush_frozen_liquid( u, opt.ammo ) ) ) {
+        if( opt && ( !ccb::domains::items::is_frozen_liquid( *(opt.ammo) ) || query_crush_frozen_liquid( u, opt.ammo ) ) ) {
             cata_mp::client_start_reload( selected, opt.target, opt.ammo, opt.qty(),
                                           opt.pocket_index, external, true );
         }
         return;
     }
 
-    if( opt.ammo.get_item() == nullptr || ( opt.ammo.get_item()->is_frozen_liquid() &&
+    if( opt.ammo.get_item() == nullptr || ( ccb::domains::items::is_frozen_liquid( *(opt.ammo.get_item()) ) &&
                                             !ccb::domains::character::crush_frozen_liquid( u,  opt.ammo ) ) ) {
         return;
     }
@@ -324,7 +327,7 @@ void game::reload( item_location &loc, bool prompt, bool empty )
 void game::reload_wielded( bool prompt )
 {
     item_location weapon = u.get_wielded_item();
-    if( !weapon || !weapon->is_reloadable() ) {
+    if( !weapon || !ccb::domains::items::is_reloadable( *(weapon) ) ) {
         add_msg( _( "You aren't holding something you can reload." ) );
         return;
     }
@@ -359,8 +362,8 @@ void game::reload_weapon( bool try_everything )
         // Second sort by affiliation with wielded gun
         item_location weapon = u.get_wielded_item();
         if( weapon ) {
-            const bool mag_a = weapon->is_compatible( *a ).success();
-            const bool mag_b = weapon->is_compatible( *b ).success();
+            const bool mag_a = ccb::domains::items::is_compatible( *(weapon),  *a ).success();
+            const bool mag_b = ccb::domains::items::is_compatible( *(weapon),  *b ).success();
             if( mag_a != mag_b ) {
                 return mag_a;
             }
@@ -372,8 +375,8 @@ void game::reload_weapon( bool try_everything )
         // Finally sort by speed to reload.
         // TODO(multimag): aggregate remaining_ammo_capacity() falls back to
         // the first MAGAZINE_WELL; multi-well items rank by first-well only.
-        return ( a->get_reload_time() * a->remaining_ammo_capacity() ) <
-               ( b->get_reload_time() * b->remaining_ammo_capacity() );
+        return ( ccb::domains::items::get_reload_time( *(a) ) * ccb::domains::items::remaining_ammo_capacity( *(a) ) ) <
+               ( ccb::domains::items::get_reload_time( *(b) ) * ccb::domains::items::remaining_ammo_capacity( *(b) ) );
     } );
     for( item_location &candidate : reloadables ) {
         if( !candidate->is_magazine() && !candidate->is_gun() ) {

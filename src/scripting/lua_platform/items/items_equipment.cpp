@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -245,7 +246,7 @@ static std::optional<game_handle_error> prepare_equipment_transaction(
                 item_location old_weapon = actor->get_wielded_item();
                 item *old_weapon_value = old_weapon.get_item();
                 if( old_weapon_value != nullptr &&
-                    old_weapon_value->is_two_handed( *actor ) ) {
+                    ccb::domains::items::is_two_handed( *(old_weapon_value),  *actor ) ) {
                     if( const std::optional<game_handle_error> displaced_error =
                             stage_displaced( actor, old_weapon_value, "wielded" ) ) {
                         return displaced_error;

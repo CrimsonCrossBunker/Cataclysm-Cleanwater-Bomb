@@ -37,6 +37,11 @@
 #include "value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const std::string CLOTHING_MOD_VAR_PREFIX( "clothing_mod_" );
 static const std::string var_lateral( "lateral" );
@@ -52,10 +57,10 @@ static const efftype_id effect_bleed( "bleed" );
 static const sub_bodypart_str_id sub_body_part_torso_lower( "torso_lower" );
 static const sub_bodypart_str_id sub_body_part_torso_upper( "torso_upper" );
 
-bool item::covers( const sub_bodypart_id &bp, bool check_ablative_armor ) const
+bool ccb::domains::items::covers( const item &item_self,  const sub_bodypart_id &bp, bool check_ablative_armor )
 {
     // if the item has no armor data it doesn't cover that part
-    const islot_armor *armor = find_armor_data();
+    const islot_armor *armor = ccb::domains::items::find_armor_data( item_self );
     if( armor == nullptr ) {
         return false;
     }
@@ -71,40 +76,40 @@ bool item::covers( const sub_bodypart_id &bp, bool check_ablative_armor ) const
     }
 
     if( !has_sub_data ) {
-        return covers( bp->parent );
+        return ccb::domains::items::covers( item_self,  bp->parent );
     }
 
     bool does_cover = false;
     bool subpart_cover = false;
 
-    iterate_covered_sub_body_parts_internal( get_side(), [&]( const sub_bodypart_str_id & covered ) {
+    ccb::domains::items::iterate_covered_sub_body_parts_internal( item_self,  ccb::domains::items::get_side( item_self ), [&]( const sub_bodypart_str_id & covered ) {
         does_cover = does_cover || bp == covered;
     }, check_ablative_armor );
 
     return does_cover || subpart_cover;
 }
 
-bool item::covers( const bodypart_id &bp, bool check_ablative_armor ) const
+bool ccb::domains::items::covers( const item &item_self,  const bodypart_id &bp, bool check_ablative_armor )
 {
     bool does_cover = false;
     bool subpart_cover = false;
-    iterate_covered_body_parts_internal( get_side(), [&]( const bodypart_str_id & covered ) {
+    ccb::domains::items::iterate_covered_body_parts_internal( item_self,  ccb::domains::items::get_side( item_self ), [&]( const bodypart_str_id & covered ) {
         does_cover = does_cover || bp == covered;
     }, check_ablative_armor );
 
     return does_cover || subpart_cover;
 }
 
-std::optional<side> item::covers_overlaps( const item &rhs ) const
+std::optional<side> ccb::domains::items::covers_overlaps( const item &item_self,  const item &rhs )
 {
-    if( get_layer() != rhs.get_layer() ) {
+    if( ccb::domains::items::get_layer( item_self ) != ccb::domains::items::get_layer( rhs ) ) {
         return std::nullopt;
     }
-    const islot_armor *armor = find_armor_data();
+    const islot_armor *armor = ccb::domains::items::find_armor_data( item_self );
     if( armor == nullptr ) {
         return std::nullopt;
     }
-    const islot_armor *rhs_armor = rhs.find_armor_data();
+    const islot_armor *rhs_armor = ccb::domains::items::find_armor_data( rhs );
     if( rhs_armor == nullptr ) {
         return std::nullopt;
     }
@@ -121,35 +126,35 @@ std::optional<side> item::covers_overlaps( const item &rhs ) const
         }
     }
     if( this_covers.intersect_set( rhs_covers ).any() ) {
-        return rhs.get_side();
+        return ccb::domains::items::get_side( rhs );
     } else {
         return std::nullopt;
     }
 }
 
-std::vector<sub_bodypart_id> item::get_covered_sub_body_parts() const
+std::vector<sub_bodypart_id> ccb::domains::items::get_covered_sub_body_parts( const item &item_self )
 {
-    return get_covered_sub_body_parts( get_side() );
+    return ccb::domains::items::get_covered_sub_body_parts( item_self,  ccb::domains::items::get_side( item_self ) );
 }
 
-std::vector<sub_bodypart_id> item::get_covered_sub_body_parts( const side s ) const
+std::vector<sub_bodypart_id> ccb::domains::items::get_covered_sub_body_parts( const item &item_self,  const side s )
 {
     std::vector<sub_bodypart_id> res;
-    iterate_covered_sub_body_parts_internal( s, [&]( const sub_bodypart_id & bp ) {
+    ccb::domains::items::iterate_covered_sub_body_parts_internal( item_self,  s, [&]( const sub_bodypart_id & bp ) {
         res.push_back( bp );
     } );
     return res;
 }
 
-body_part_set item::get_covered_body_parts() const
+body_part_set ccb::domains::items::get_covered_body_parts( const item &item_self )
 {
-    return get_covered_body_parts( get_side() );
+    return ccb::domains::items::get_covered_body_parts( item_self,  ccb::domains::items::get_side( item_self ) );
 }
 
-body_part_set item::get_covered_body_parts( const side s ) const
+body_part_set ccb::domains::items::get_covered_body_parts( const item &item_self,  const side s )
 {
     body_part_set res;
-    iterate_covered_body_parts_internal( s, [&]( const bodypart_str_id & bp ) {
+    ccb::domains::items::iterate_covered_body_parts_internal( item_self,  s, [&]( const bodypart_str_id & bp ) {
         res.set( bp );
     } );
     return res;
@@ -185,7 +190,7 @@ const std::array<bodypart_str_id, 4> &right_side_parts()
 static void iterate_helper_sbp( const item *i, const side s,
                                 const std::function<void( const sub_bodypart_str_id & )> &cb )
 {
-    const islot_armor *armor = i->find_armor_data();
+    const islot_armor *armor = ccb::domains::items::find_armor_data( *(i) );
     if( armor == nullptr ) {
         return;
     }
@@ -207,16 +212,16 @@ static void iterate_helper_sbp( const item *i, const side s,
     }
 }
 
-void item::iterate_covered_sub_body_parts_internal( const side s,
+void ccb::domains::items::iterate_covered_sub_body_parts_internal( const item &item_self,  const side s,
         const std::function<void( const sub_bodypart_str_id & )> &cb,
-        bool check_ablative_armor ) const
+        bool check_ablative_armor )
 
 {
-    iterate_helper_sbp( this, s, cb );
+    iterate_helper_sbp( (&item_self), s, cb );
 
     //check for ablative armor too
-    if( check_ablative_armor && is_ablative() ) {
-        for( const item_pocket *pocket : get_ablative_pockets() ) {
+    if( check_ablative_armor && ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : ccb::domains::items::get_ablative_pockets( item_self ) ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
@@ -230,7 +235,7 @@ void item::iterate_covered_sub_body_parts_internal( const side s,
 static void iterate_helper( const item *i, const side s,
                             const std::function<void( const bodypart_str_id & )> &cb )
 {
-    const islot_armor *armor = i->find_armor_data();
+    const islot_armor *armor = ccb::domains::items::find_armor_data( *(i) );
     if( armor == nullptr ) {
         return;
     }
@@ -257,15 +262,15 @@ static void iterate_helper( const item *i, const side s,
     }
 }
 
-void item::iterate_covered_body_parts_internal( const side s,
+void ccb::domains::items::iterate_covered_body_parts_internal( const item &item_self,  const side s,
         const std::function<void( const bodypart_str_id & )> &cb,
-        bool check_ablative_armor ) const
+        bool check_ablative_armor )
 {
-    iterate_helper( this, s, cb );
+    iterate_helper( (&item_self), s, cb );
 
     //check for ablative armor too
-    if( check_ablative_armor && is_ablative() ) {
-        for( const item_pocket *pocket : get_ablative_pockets() ) {
+    if( check_ablative_armor && ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : ccb::domains::items::get_ablative_pockets( item_self ) ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
@@ -276,80 +281,80 @@ void item::iterate_covered_body_parts_internal( const side s,
     }
 }
 
-bool item::is_sided() const
+bool ccb::domains::items::is_sided( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     return t ? t->sided : false;
 }
 
-side item::get_side() const
+side ccb::domains::items::get_side( const item &item_self )
 {
     // MSVC complains if directly cast double to enum
     return static_cast<side>(
                static_cast<int>(
-                   get_var( var_lateral, static_cast<int>( side::BOTH ) )
+                   item_self.get_var( var_lateral, static_cast<int>( side::BOTH ) )
                )
            );
 }
 
-bool item::set_side( side s )
+bool ccb::domains::items::set_side( item &item_self,  side s )
 {
-    if( !is_sided() ) {
+    if( !ccb::domains::items::is_sided( item_self ) ) {
         return false;
     }
 
     if( s == side::BOTH ) {
-        erase_var( var_lateral );
+        item_self.erase_var( var_lateral );
     } else {
-        set_var( var_lateral, static_cast<int>( s ) );
+        item_self.set_var( var_lateral, static_cast<int>( s ) );
     }
 
     return true;
 }
 
-bool item::swap_side()
+bool ccb::domains::items::swap_side( item &item_self )
 {
-    return set_side( opposite_side( get_side() ) );
+    return ccb::domains::items::set_side( item_self,  opposite_side( ccb::domains::items::get_side( item_self ) ) );
 }
 
-bool item::is_ablative() const
+bool ccb::domains::items::is_ablative( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     return t ? t->ablative : false;
 }
 
-bool item::has_additional_encumbrance() const
+bool ccb::domains::items::has_additional_encumbrance( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     return t ? t->additional_pocket_enc : false;
 }
 
-bool item::has_ripoff_pockets() const
+bool ccb::domains::items::has_ripoff_pockets( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     return t ? t->ripoff_chance : false;
 }
 
-bool item::has_noisy_pockets() const
+bool ccb::domains::items::has_noisy_pockets( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     return t ? t->noisy : false;
 }
 
-bool item::is_worn_only_with( const item &it ) const
+bool ccb::domains::items::is_worn_only_with( const item &item_self,  const item &it )
 {
-    return is_power_armor() && it.is_power_armor() && it.covers( bodypart_id( "torso" ) );
+    return ccb::domains::items::is_power_armor( item_self ) && ccb::domains::items::is_power_armor( it ) && ccb::domains::items::covers( it,  bodypart_id( "torso" ) );
 }
-bool item::is_worn_by_player() const
+bool ccb::domains::items::is_worn_by_player( const item &item_self )
 {
-    return get_player_character().is_worn( *this );
+    return get_player_character().is_worn( item_self );
 }
 
-item::sizing item::get_sizing( const Character &p ) const
+item::sizing ccb::domains::items::get_sizing( const item &item_self,  const Character &p )
 {
-    const islot_armor *armor_data = find_armor_data();
+    const islot_armor *armor_data = ccb::domains::items::find_armor_data( item_self );
     if( !armor_data ) {
-        return sizing::ignore;
+        return item::sizing::ignore;
     }
     bool to_ignore = true;
     for( const armor_portion_data &piece : armor_data->data ) {
@@ -358,29 +363,29 @@ item::sizing item::get_sizing( const Character &p ) const
         }
     }
     if( to_ignore ) {
-        return sizing::ignore;
+        return item::sizing::ignore;
     } else {
         const bool small = p.get_size() == creature_size::tiny;
 
         const bool big = p.get_size() == creature_size::huge;
 
-        if( has_flag( flag_INTEGRATED ) ) {
+        if( item_self.has_flag( flag_INTEGRATED ) ) {
             if( big ) {
-                return sizing::big_sized_big_char;
+                return item::sizing::big_sized_big_char;
             } else if( small ) {
-                return sizing::small_sized_small_char;
+                return item::sizing::small_sized_small_char;
             } else {
-                return sizing::human_sized_human_char;
+                return item::sizing::human_sized_human_char;
             }
         }
 
-        if( has_flag( flag_MORPHIC ) ) {
+        if( item_self.has_flag( flag_MORPHIC ) ) {
             if( big ) {
-                return sizing::big_sized_big_char;
+                return item::sizing::big_sized_big_char;
             } else if( small ) {
-                return sizing::small_sized_small_char;
+                return item::sizing::small_sized_small_char;
             } else {
-                return sizing::human_sized_human_char;
+                return item::sizing::human_sized_human_char;
             }
         }
 
@@ -388,115 +393,115 @@ item::sizing item::get_sizing( const Character &p ) const
         // but that is fine because we have separate logic to adjust encumbrance per each. One day we
         // may want to have fit be a flag that only applies if a piece of clothing is sized for you as there
         // is a bit of cognitive dissonance when something 'fits' and is 'oversized' and the same time
-        const bool undersize = has_flag( flag_UNDERSIZE );
-        const bool oversize = has_flag( flag_OVERSIZE );
+        const bool undersize = item_self.has_flag( flag_UNDERSIZE );
+        const bool oversize = item_self.has_flag( flag_OVERSIZE );
 
         if( undersize ) {
             if( small ) {
-                return sizing::small_sized_small_char;
+                return item::sizing::small_sized_small_char;
             } else if( big ) {
-                return sizing::small_sized_big_char;
+                return item::sizing::small_sized_big_char;
             } else {
-                return sizing::small_sized_human_char;
+                return item::sizing::small_sized_human_char;
             }
         } else if( oversize ) {
             if( big ) {
-                return sizing::big_sized_big_char;
+                return item::sizing::big_sized_big_char;
             } else if( small ) {
-                return sizing::big_sized_small_char;
+                return item::sizing::big_sized_small_char;
             } else {
-                return sizing::big_sized_human_char;
+                return item::sizing::big_sized_human_char;
             }
         } else {
             if( big ) {
-                return sizing::human_sized_big_char;
+                return item::sizing::human_sized_big_char;
             } else if( small ) {
-                return sizing::human_sized_small_char;
+                return item::sizing::human_sized_small_char;
             } else {
-                return sizing::human_sized_human_char;
+                return item::sizing::human_sized_human_char;
             }
         }
     }
 }
 
-void item::on_wear( Character &p )
+void ccb::domains::items::on_wear( item &item_self,  Character &p )
 {
-    if( is_sided() && get_side() == side::BOTH ) {
-        if( has_flag( flag_SPLINT ) ) {
-            set_side( side::LEFT );
-            if( ( covers( bodypart_id( "leg_l" ) ) && p.is_limb_broken( bodypart_id( "leg_r" ) ) &&
+    if( ccb::domains::items::is_sided( item_self ) && ccb::domains::items::get_side( item_self ) == side::BOTH ) {
+        if( item_self.has_flag( flag_SPLINT ) ) {
+            ccb::domains::items::set_side( item_self,  side::LEFT );
+            if( ( ccb::domains::items::covers( item_self,  bodypart_id( "leg_l" ) ) && p.is_limb_broken( bodypart_id( "leg_r" ) ) &&
                   !p.worn_with_flag( flag_SPLINT, bodypart_id( "leg_r" ) ) ) ||
-                ( covers( bodypart_id( "arm_l" ) ) && p.is_limb_broken( bodypart_id( "arm_r" ) ) &&
+                ( ccb::domains::items::covers( item_self,  bodypart_id( "arm_l" ) ) && p.is_limb_broken( bodypart_id( "arm_r" ) ) &&
                   !p.worn_with_flag( flag_SPLINT, bodypart_id( "arm_r" ) ) ) ) {
-                set_side( side::RIGHT );
+                ccb::domains::items::set_side( item_self,  side::RIGHT );
             }
-        } else if( has_flag( flag_TOURNIQUET ) ) {
-            set_side( side::LEFT );
-            if( ( covers( bodypart_id( "leg_l" ) ) &&
+        } else if( item_self.has_flag( flag_TOURNIQUET ) ) {
+            ccb::domains::items::set_side( item_self,  side::LEFT );
+            if( ( ccb::domains::items::covers( item_self,  bodypart_id( "leg_l" ) ) &&
                   p.has_effect( effect_bleed, body_part_leg_r ) &&
                   !p.worn_with_flag( flag_TOURNIQUET, bodypart_id( "leg_r" ) ) ) ||
-                ( covers( bodypart_id( "arm_l" ) ) && p.has_effect( effect_bleed, body_part_arm_r ) &&
+                ( ccb::domains::items::covers( item_self,  bodypart_id( "arm_l" ) ) && p.has_effect( effect_bleed, body_part_arm_r ) &&
                   !p.worn_with_flag( flag_TOURNIQUET, bodypart_id( "arm_r" ) ) ) ) {
-                set_side( side::RIGHT );
+                ccb::domains::items::set_side( item_self,  side::RIGHT );
             }
         } else {
             // for sided items wear the item on the side which results in least encumbrance
             int lhs = 0;
             int rhs = 0;
-            set_side( side::LEFT );
+            ccb::domains::items::set_side( item_self,  side::LEFT );
             for( const bodypart_id &bp : p.get_all_body_parts() ) {
                 lhs += p.get_part_encumbrance( bp );
             }
 
-            set_side( side::RIGHT );
+            ccb::domains::items::set_side( item_self,  side::RIGHT );
             for( const bodypart_id &bp : p.get_all_body_parts() ) {
                 rhs += p.get_part_encumbrance( bp );
             }
 
-            set_side( lhs <= rhs ? side::LEFT : side::RIGHT );
+            ccb::domains::items::set_side( item_self,  lhs <= rhs ? side::LEFT : side::RIGHT );
         }
     }
 
     // if game is loaded - don't want ownership assigned during char creation
     if( get_player_character().getID().is_valid() ) {
-        handle_pickup_ownership( p );
+        ccb::domains::items::handle_pickup_ownership( item_self,  p );
     }
-    ccb::domains::character::on_item_acquire( p,  *this );
-    ccb::domains::character::on_item_wear( p,  *this );
+    ccb::domains::character::on_item_acquire( p,  item_self );
+    ccb::domains::character::on_item_wear( p,  item_self );
 }
 
-void item::on_takeoff( Character &p )
+void ccb::domains::items::on_takeoff( item &item_self,  Character &p )
 {
-    ccb::domains::character::on_item_takeoff( p,  *this );
+    ccb::domains::character::on_item_takeoff( p,  item_self );
 
-    if( is_sided() ) {
-        set_side( side::BOTH );
+    if( ccb::domains::items::is_sided( item_self ) ) {
+        ccb::domains::items::set_side( item_self,  side::BOTH );
     }
     // reset any pockets to not have restrictions
-    if( is_ablative() ) {
-        for( item_pocket *pocket : get_standard_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( item_pocket *pocket : ccb::domains::items::get_standard_pockets( item_self ) ) {
             pocket->set_no_rigid( {} );
         }
     }
 }
 
-bool item::is_power_armor() const
+bool ccb::domains::items::is_power_armor( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( t == nullptr ) {
-        return is_pet_armor() ? type->pet_armor->power_armor : false;
+        return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->power_armor : false;
     }
     return t->power_armor;
 }
 
-int item::max_worn() const
+int ccb::domains::items::max_worn( const item &item_self )
 {
-    return type->max_worn;
+    return item_self.type->max_worn;
 }
 
-int item::get_avg_encumber( const Character &p, encumber_flags flags ) const
+int ccb::domains::items::get_avg_encumber( const item &item_self,  const Character &p, item::encumber_flags flags )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( !t ) {
         return 0;
     }
@@ -510,7 +515,7 @@ int item::get_avg_encumber( const Character &p, encumber_flags flags ) const
                 if( !p.has_part( limb ) ) {
                     continue;
                 }
-                int encumber = get_encumber( p, bodypart_id( limb ), flags );
+                int encumber = ccb::domains::items::get_encumber( item_self,  p, bodypart_id( limb ), flags );
                 if( encumber ) {
                     avg_encumber += encumber;
                     ++avg_ctr;
@@ -526,10 +531,10 @@ int item::get_avg_encumber( const Character &p, encumber_flags flags ) const
     }
 }
 
-int item::get_encumber( const Character &p, const bodypart_id &bodypart,
-                        encumber_flags flags ) const
+int ccb::domains::items::get_encumber( const item &item_self,  const Character &p, const bodypart_id &bodypart,
+                        item::encumber_flags flags )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     int encumber = 0;
     if( !t ) {
         return 0;
@@ -537,9 +542,9 @@ int item::get_encumber( const Character &p, const bodypart_id &bodypart,
 
     float relative_encumbrance;
 
-    if( flags & encumber_flags::assume_full ) {
+    if( flags & item::encumber_flags::assume_full ) {
         relative_encumbrance = 1.0f;
-    } else if( flags & encumber_flags::assume_empty ) {
+    } else if( flags & item::encumber_flags::assume_empty ) {
         relative_encumbrance = 0.0f;
     } else {
         // Additional encumbrance from non-rigid pockets
@@ -547,28 +552,28 @@ int item::get_encumber( const Character &p, const bodypart_id &bodypart,
         // p.get_check_encumbrance() may be set when it's not possible
         // to reset `cached_relative_encumbrance` for individual items
         // (e.g. when dropping via AIM, see #42983)
-        if( !cached_relative_encumbrance || ccb::domains::character::get_check_encumbrance( p ) ) {
-            cached_relative_encumbrance = contents.relative_encumbrance();
+        if( !item_self.runtime_state().cached_relative_encumbrance || ccb::domains::character::get_check_encumbrance( p ) ) {
+            item_self.runtime_state().cached_relative_encumbrance = item_self.get_contents().relative_encumbrance();
         }
-        relative_encumbrance = *cached_relative_encumbrance;
+        relative_encumbrance = *item_self.runtime_state().cached_relative_encumbrance;
     }
 
-    if( const armor_portion_data *portion_data = portion_for_bodypart( bodypart ) ) {
+    if( const armor_portion_data *portion_data = ccb::domains::items::portion_for_bodypart( item_self,  bodypart ) ) {
         encumber = portion_data->encumber;
-        if( is_gun() ) {
-            encumber += volume() * portion_data->volume_encumber_modifier /
+        if( item_self.is_gun() ) {
+            encumber += item_self.volume() * portion_data->volume_encumber_modifier /
                         armor_portion_data::volume_per_encumbrance;
         }
 
         // encumbrance from added or modified pockets
-        int additional_encumbrance = get_contents().get_additional_pocket_encumbrance(
+        int additional_encumbrance = item_self.get_contents().get_additional_pocket_encumbrance(
                                          portion_data->volume_encumber_modifier );
         encumber += std::ceil( relative_encumbrance * ( portion_data->max_encumber +
             additional_encumbrance - portion_data->encumber ) );
 
         // add the encumbrance values of any ablative plates and additional encumbrance pockets
-        if( has_additional_encumbrance() ) {
-            for( const item_pocket *pocket : contents.get_container_pockets() ) {
+        if( ccb::domains::items::has_additional_encumbrance( item_self ) ) {
+            for( const item_pocket *pocket : item_self.get_contents().get_container_pockets() ) {
                 if( pocket->get_pocket_data()->extra_encumbrance > 0 && !pocket->empty() ) {
                     encumber += pocket->get_pocket_data()->extra_encumbrance;
                 }
@@ -577,31 +582,31 @@ int item::get_encumber( const Character &p, const bodypart_id &bodypart,
     }
 
     // even if we don't have data we might have ablative armor draped over it
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
-                encumber += ablative_armor.get_encumber( p, bodypart, flags );
+                encumber += ccb::domains::items::get_encumber( ablative_armor,  p, bodypart, flags );
             }
         }
     }
 
     // Fit checked before changes, fitting shouldn't reduce penalties from patching.
-    if( has_flag( flag_FIT ) && has_flag( flag_VARSIZE ) ) {
+    if( item_self.has_flag( flag_FIT ) && item_self.has_flag( flag_VARSIZE ) ) {
         encumber = std::max( encumber / 2, encumber - 10 );
     }
 
     // TODO: Should probably have sizing affect coverage
-    const sizing sizing_level = get_sizing( p );
+    const item::sizing sizing_level = ccb::domains::items::get_sizing( item_self,  p );
     switch( sizing_level ) {
-        case sizing::small_sized_human_char:
-        case sizing::small_sized_big_char:
+        case item::sizing::small_sized_human_char:
+        case item::sizing::small_sized_big_char:
             // non small characters have a HARD time wearing undersized clothing
             encumber *= 3;
             break;
-        case sizing::human_sized_small_char:
-        case sizing::big_sized_small_char:
+        case item::sizing::human_sized_small_char:
+        case item::sizing::big_sized_small_char:
             // clothes bag up around smol characters and encumber them more
             encumber *= 2;
             break;
@@ -609,12 +614,12 @@ int item::get_encumber( const Character &p, const bodypart_id &bodypart,
             break;
     }
 
-    encumber += static_cast<int>( std::ceil( get_clothing_mod_val( clothing_mod_type_encumbrance ) ) );
+    encumber += static_cast<int>( std::ceil( ccb::domains::items::get_clothing_mod_val( item_self,  clothing_mod_type_encumbrance ) ) );
 
-    if( !faults.empty() ) {
+    if( !item_self.faults.empty() ) {
         int add = 0;
         float mult = 1.f;
-        for( const fault_id fault : faults ) {
+        for( const fault_id fault : item_self.faults ) {
             add += fault->encumb_mod_flat();
             mult *= fault->encumb_mod_mult();
         }
@@ -624,9 +629,9 @@ int item::get_encumber( const Character &p, const bodypart_id &bodypart,
     return encumber;
 }
 
-std::vector<layer_level> item::get_layer() const
+std::vector<layer_level> ccb::domains::items::get_layer( const item &item_self )
 {
-    const islot_armor *armor = find_armor_data();
+    const islot_armor *armor = ccb::domains::items::find_armor_data( item_self );
     if( armor == nullptr ) {
         return std::vector<layer_level>();
     }
@@ -635,7 +640,7 @@ std::vector<layer_level> item::get_layer() const
 
 static void get_layer_helper( const item *i, bodypart_id bp, std::set<layer_level> &layers )
 {
-    const islot_armor *t = i->find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( *(i) );
     if( t == nullptr ) {
         return;
     }
@@ -652,16 +657,16 @@ static void get_layer_helper( const item *i, bodypart_id bp, std::set<layer_leve
     }
 }
 
-std::vector<layer_level> item::get_layer( bodypart_id bp ) const
+std::vector<layer_level> ccb::domains::items::get_layer( const item &item_self,  bodypart_id bp )
 {
 
     std::set<layer_level> layers;
 
-    get_layer_helper( this, bp, layers );
+    get_layer_helper( (&item_self), bp, layers );
 
     //get layers for ablative armor too
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : ccb::domains::items::get_ablative_pockets( item_self ) ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
@@ -671,16 +676,16 @@ std::vector<layer_level> item::get_layer( bodypart_id bp ) const
     }
 
     // if the item has additional pockets and is on the torso it should also be strapped
-    if( bp == body_part_torso && contents.has_additional_pockets() ) {
+    if( bp == body_part_torso && item_self.get_contents().has_additional_pockets() ) {
         layers.insert( layer_level::BELTED );
     }
 
     return std::vector<layer_level>( layers.begin(), layers.end() );
 }
 
-std::vector<layer_level> item::get_layer( sub_bodypart_id sbp ) const
+std::vector<layer_level> ccb::domains::items::get_layer( const item &item_self,  sub_bodypart_id sbp )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( t == nullptr ) {
         return std::vector<layer_level>();
     }
@@ -690,7 +695,7 @@ std::vector<layer_level> item::get_layer( sub_bodypart_id sbp ) const
             if( sbp == bpid ) {
                 // if the item has additional pockets and is on the torso it should also be strapped
                 if( ( sbp == sub_body_part_torso_upper || sbp == sub_body_part_torso_lower ) &&
-                    contents.has_additional_pockets() ) {
+                    item_self.get_contents().has_additional_pockets() ) {
                     std::set<layer_level> with_belted = data.layers;
                     with_belted.insert( layer_level::BELTED );
                     return std::vector<layer_level>( with_belted.begin(), with_belted.end() );
@@ -704,9 +709,9 @@ std::vector<layer_level> item::get_layer( sub_bodypart_id sbp ) const
     return std::vector<layer_level>();
 }
 
-bool item::has_layer( const std::vector<layer_level> &ll ) const
+bool ccb::domains::items::has_layer( const item &item_self,  const std::vector<layer_level> &ll )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( t == nullptr ) {
         return false;
     }
@@ -718,9 +723,9 @@ bool item::has_layer( const std::vector<layer_level> &ll ) const
     return false;
 }
 
-bool item::has_layer( const std::vector<layer_level> &ll, const bodypart_id &bp ) const
+bool ccb::domains::items::has_layer( const item &item_self,  const std::vector<layer_level> &ll, const bodypart_id &bp )
 {
-    const std::vector<layer_level> layers = get_layer( bp );
+    const std::vector<layer_level> layers = ccb::domains::items::get_layer( item_self,  bp );
     for( const layer_level &test_level : ll ) {
         if( std::find( layers.begin(), layers.end(), test_level ) != layers.end() ) {
             return true;
@@ -729,9 +734,9 @@ bool item::has_layer( const std::vector<layer_level> &ll, const bodypart_id &bp 
     return false;
 }
 
-bool item::has_layer( const std::vector<layer_level> &ll, const sub_bodypart_id &sbp ) const
+bool ccb::domains::items::has_layer( const item &item_self,  const std::vector<layer_level> &ll, const sub_bodypart_id &sbp )
 {
-    const std::vector<layer_level> layers = get_layer( sbp );
+    const std::vector<layer_level> layers = ccb::domains::items::get_layer( item_self,  sbp );
     for( const layer_level &test_level : ll ) {
         if( std::find( layers.begin(), layers.end(), test_level ) != layers.end() ) {
             return true;
@@ -740,12 +745,12 @@ bool item::has_layer( const std::vector<layer_level> &ll, const sub_bodypart_id 
     return false;
 }
 
-layer_level item::get_highest_layer( const sub_bodypart_id &sbp ) const
+layer_level ccb::domains::items::get_highest_layer( const item &item_self,  const sub_bodypart_id &sbp )
 {
     layer_level highest_layer = layer_level::PERSONAL;
 
     // find highest layer from this item
-    for( layer_level our_layer : get_layer( sbp ) ) {
+    for( layer_level our_layer : ccb::domains::items::get_layer( item_self,  sbp ) ) {
         if( our_layer > highest_layer ) {
             highest_layer = our_layer;
         }
@@ -754,7 +759,7 @@ layer_level item::get_highest_layer( const sub_bodypart_id &sbp ) const
     return highest_layer;
 }
 
-item::cover_type item::get_cover_type( const damage_type_id &type )
+item::cover_type ccb::domains::items::get_cover_type(  const damage_type_id &type )
 {
     item::cover_type ctype = item::cover_type::COVER_DEFAULT;
     if( type->physical ) {
@@ -767,18 +772,18 @@ item::cover_type item::get_cover_type( const damage_type_id &type )
     return ctype;
 }
 
-int item::get_avg_coverage( const cover_type &type ) const
+int ccb::domains::items::get_avg_coverage( const item &item_self,  const item::cover_type &type )
 {
     const Character &viewer = get_player_character();
     body_part_set viewer_parts;
     viewer_parts.fill( viewer.get_all_body_parts() );
-    return get_avg_coverage( viewer_parts, type );
+    return ccb::domains::items::get_avg_coverage( item_self,  viewer_parts, type );
 }
 
-int item::get_avg_coverage( const body_part_set &relevant_parts,
-                            const cover_type &type ) const
+int ccb::domains::items::get_avg_coverage( const item &item_self,  const body_part_set &relevant_parts,
+                            const item::cover_type &type )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( !t ) {
         return 0;
     }
@@ -790,7 +795,7 @@ int item::get_avg_coverage( const body_part_set &relevant_parts,
                 if( !relevant_parts.test( limb ) ) {
                     continue;
                 }
-                int coverage = get_coverage( limb, type );
+                int coverage = ccb::domains::items::get_coverage( item_self,  limb, type );
                 if( coverage ) {
                     avg_coverage += coverage;
                     ++avg_ctr;
@@ -801,91 +806,91 @@ int item::get_avg_coverage( const body_part_set &relevant_parts,
     return avg_ctr > 0 ? avg_coverage / avg_ctr : 0;
 }
 
-int item::get_coverage( const bodypart_id &bodypart, const cover_type &type ) const
+int ccb::domains::items::get_coverage( const item &item_self,  const bodypart_id &bodypart, const item::cover_type &type )
 {
     int coverage = 0;
-    if( const armor_portion_data *portion_data = portion_for_bodypart( bodypart ) ) {
+    if( const armor_portion_data *portion_data = ccb::domains::items::portion_for_bodypart( item_self,  bodypart ) ) {
         switch( type ) {
-            case cover_type::COVER_DEFAULT: {
+            case item::cover_type::COVER_DEFAULT: {
                 coverage = portion_data->coverage;
                 break;
             }
-            case cover_type::COVER_MELEE: {
+            case item::cover_type::COVER_MELEE: {
                 coverage = portion_data->cover_melee;
                 break;
             }
-            case cover_type::COVER_RANGED: {
+            case item::cover_type::COVER_RANGED: {
                 coverage = portion_data->cover_ranged;
                 break;
             }
-            case cover_type::COVER_VITALS: {
+            case item::cover_type::COVER_VITALS: {
                 coverage = portion_data->cover_vitals;
                 break;
             }
         }
     }
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
                 //Rationale for this kind of aggregation is that ablative armor
                 //can't be bigger than an armor that contains it. But it may cover
                 //new body parts, e.g. face shield attached to hard hat.
-                coverage = std::max( coverage, ablative_armor.get_coverage( bodypart ) );
+                coverage = std::max( coverage, ccb::domains::items::get_coverage( ablative_armor,  bodypart ) );
             }
         }
     }
     return coverage;
 }
 
-int item::get_coverage( const sub_bodypart_id &bodypart, const cover_type &type ) const
+int ccb::domains::items::get_coverage( const item &item_self,  const sub_bodypart_id &bodypart, const item::cover_type &type )
 {
     int coverage = 0;
-    if( const armor_portion_data *portion_data = portion_for_bodypart( bodypart ) ) {
+    if( const armor_portion_data *portion_data = ccb::domains::items::portion_for_bodypart( item_self,  bodypart ) ) {
         switch( type ) {
-            case cover_type::COVER_DEFAULT: {
+            case item::cover_type::COVER_DEFAULT: {
                 coverage = portion_data->coverage;
                 break;
             }
-            case cover_type::COVER_MELEE: {
+            case item::cover_type::COVER_MELEE: {
                 coverage = portion_data->cover_melee;
                 break;
             }
-            case cover_type::COVER_RANGED: {
+            case item::cover_type::COVER_RANGED: {
                 coverage = portion_data->cover_ranged;
                 break;
             }
-            case cover_type::COVER_VITALS: {
+            case item::cover_type::COVER_VITALS: {
                 coverage = portion_data->cover_vitals;
                 break;
             }
         }
     }
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
-                coverage = std::max( coverage, ablative_armor.get_coverage( bodypart ) );
+                coverage = std::max( coverage, ccb::domains::items::get_coverage( ablative_armor,  bodypart ) );
             }
         }
     }
     return coverage;
 }
 
-bool item::has_sublocations() const
+bool ccb::domains::items::has_sublocations( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( !t ) {
         return false;
     }
     return t->has_sub_coverage;
 }
 
-const armor_portion_data *item::portion_for_bodypart( const bodypart_id &bodypart ) const
+const armor_portion_data *ccb::domains::items::portion_for_bodypart( const item &item_self,  const bodypart_id &bodypart )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( !t ) {
         return nullptr;
     }
@@ -897,9 +902,9 @@ const armor_portion_data *item::portion_for_bodypart( const bodypart_id &bodypar
     return nullptr;
 }
 
-const armor_portion_data *item::portion_for_bodypart( const sub_bodypart_id &bodypart ) const
+const armor_portion_data *ccb::domains::items::portion_for_bodypart( const item &item_self,  const sub_bodypart_id &bodypart )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( !t ) {
         return nullptr;
     }
@@ -914,23 +919,23 @@ const armor_portion_data *item::portion_for_bodypart( const sub_bodypart_id &bod
     return nullptr;
 }
 
-float item::get_thickness() const
+float ccb::domains::items::get_thickness( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     // if an item isn't armor we assume it is 1mm thick
     // TODO: Estimate normal items thickness or protection based on weight and density
     if( t == nullptr ) {
-        return is_pet_armor() ? type->pet_armor->thickness : 1.0f;
+        return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->thickness : 1.0f;
     }
     return t->avg_thickness();
 }
 
-float item::get_thickness( const bodypart_id &bp ) const
+float ccb::domains::items::get_thickness( const item &item_self,  const bodypart_id &bp )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     // don't return a fixed value for this one since an item is never going to be covering a body part
     if( t == nullptr ) {
-        return is_pet_armor() ? type->pet_armor->thickness : 0.0f;
+        return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->thickness : 0.0f;
     }
     float avg_thickness = 0.0f;
 
@@ -948,14 +953,14 @@ float item::get_thickness( const bodypart_id &bp ) const
             break;
         }
     }
-    if( is_ablative() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
         int ablatives = 0;
         float ablative_thickness = 0.0;
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
-                float tmp_thickness = ablative_armor.get_thickness( bp );
+                float tmp_thickness = ccb::domains::items::get_thickness( ablative_armor,  bp );
                 if( tmp_thickness > 0.0f ) {
                     ablative_thickness += tmp_thickness;
                     ablatives += 1;
@@ -969,43 +974,43 @@ float item::get_thickness( const bodypart_id &bp ) const
     return avg_thickness;
 }
 
-float item::get_thickness( const sub_bodypart_id &bp ) const
+float ccb::domains::items::get_thickness( const item &item_self,  const sub_bodypart_id &bp )
 {
-    return get_thickness( bp->parent );
+    return ccb::domains::items::get_thickness( item_self,  bp->parent );
 }
 
-int item::get_warmth() const
+int ccb::domains::items::get_warmth( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( t == nullptr ) {
         return 0;
     }
     int result = t->warmth;
 
-    result += get_clothing_mod_val( clothing_mod_type_warmth );
+    result += ccb::domains::items::get_clothing_mod_val( item_self,  clothing_mod_type_warmth );
 
     return result;
 }
 
-int item::get_warmth( const bodypart_id &bp ) const
+int ccb::domains::items::get_warmth( const item &item_self,  const bodypart_id &bp )
 {
     double warmth_val = 0.0;
     float limb_coverage = 0.0f;
     bool check_ablative_armor = false;
-    if( !covers( bp, check_ablative_armor ) ) {
+    if( !ccb::domains::items::covers( item_self,  bp, check_ablative_armor ) ) {
         return 0;
     }
-    warmth_val = get_warmth();
+    warmth_val = ccb::domains::items::get_warmth( item_self );
     // calculate how much of the limb the armor ideally covers
     // idea being that an item that covers the shoulders and torso shouldn't
     // heat the whole arm like it covers it
     // TODO: fully configure this per armor entry
-    if( !has_sublocations() ) {
+    if( !ccb::domains::items::has_sublocations( item_self ) ) {
         // if it doesn't have sublocations it has 100% covered
         limb_coverage = 100;
     } else {
         for( const sub_bodypart_str_id &sbp : bp->sub_parts ) {
-            if( !covers( sbp, check_ablative_armor ) ) {
+            if( !ccb::domains::items::covers( item_self,  sbp, check_ablative_armor ) ) {
                 continue;
             }
 
@@ -1015,12 +1020,12 @@ int item::get_warmth( const bodypart_id &bp ) const
     }
     int warmth = std::round( warmth_val * limb_coverage / 100.0f );
 
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
-                warmth += ablative_armor.get_warmth( bp );
+                warmth += ccb::domains::items::get_warmth( ablative_armor,  bp );
             }
         }
     }
@@ -1028,19 +1033,19 @@ int item::get_warmth( const bodypart_id &bp ) const
     return warmth;
 }
 
-void item::get_warmth_by_bodypart( std::vector<std::pair<bodypart_id, int>> &result ) const
+void ccb::domains::items::get_warmth_by_bodypart( const item &item_self,  std::vector<std::pair<bodypart_id, int>> &result )
 {
     result.clear();
-    const islot_armor *armor = find_armor_data();
+    const islot_armor *armor = ccb::domains::items::find_armor_data( item_self );
     if( armor == nullptr ) {
         return;
     }
 
-    const side side = get_side();
-    const int warmth = get_warmth();
+    const side side = ccb::domains::items::get_side( item_self );
+    const int warmth = ccb::domains::items::get_warmth( item_self );
 
     body_part_set covered_bodyparts;
-    iterate_covered_body_parts_internal( side, [&]( const bodypart_str_id & bp ) {
+    ccb::domains::items::iterate_covered_body_parts_internal( item_self,  side, [&]( const bodypart_str_id & bp ) {
         covered_bodyparts.set( bp );
     }, false );
     result.reserve( covered_bodyparts.count() );
@@ -1052,13 +1057,13 @@ void item::get_warmth_by_bodypart( std::vector<std::pair<bodypart_id, int>> &res
     };
 
     for( const bodypart_str_id &bp : covered_bodyparts ) {
-        result.emplace_back( bp.id(), has_sublocations() ? 0 : warmth );
+        result.emplace_back( bp.id(), ccb::domains::items::has_sublocations( item_self ) ? 0 : warmth );
     }
 
-    if( has_sublocations() ) {
+    if( ccb::domains::items::has_sublocations( item_self ) ) {
         // Dedupe, `iterate_covered_sub_body_parts_internal` can call cb few times for single sub-bp
         cata::flat_set<sub_bodypart_str_id> covered_sub_bodyparts;
-        iterate_covered_sub_body_parts_internal( side, [&]( const sub_bodypart_str_id & sbp ) {
+        ccb::domains::items::iterate_covered_sub_body_parts_internal( item_self,  side, [&]( const sub_bodypart_str_id & sbp ) {
             covered_sub_bodyparts.insert( sbp );
         }, false );
 
@@ -1075,13 +1080,13 @@ void item::get_warmth_by_bodypart( std::vector<std::pair<bodypart_id, int>> &res
         }
     }
 
-    if( is_ablative() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
         std::vector<std::pair<bodypart_id, int>> ablative_warmth;
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( pocket->empty() ) {
                 continue;
             }
-            pocket->front().get_warmth_by_bodypart( ablative_warmth );
+            ccb::domains::items::get_warmth_by_bodypart( pocket->front(),  ablative_warmth );
             for( const auto &[bp, w] : ablative_warmth ) {
                 if( !covered_bodyparts.test( bp.id() ) ) {
                     continue;
@@ -1096,57 +1101,57 @@ void item::get_warmth_by_bodypart( std::vector<std::pair<bodypart_id, int>> &res
 }
 
 
-units::volume item::get_pet_armor_max_vol() const
+units::volume ccb::domains::items::get_pet_armor_max_vol( const item &item_self )
 {
-    return is_pet_armor() ? type->pet_armor->max_vol : 0_ml;
+    return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->max_vol : 0_ml;
 }
 
-units::volume item::get_pet_armor_min_vol() const
+units::volume ccb::domains::items::get_pet_armor_min_vol( const item &item_self )
 {
-    return is_pet_armor() ? type->pet_armor->min_vol : 0_ml;
+    return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->min_vol : 0_ml;
 }
 
-std::string item::get_pet_armor_bodytype() const
+std::string ccb::domains::items::get_pet_armor_bodytype( const item &item_self )
 {
-    return is_pet_armor() ? type->pet_armor->bodytype : "";
+    return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->bodytype : "";
 }
 
-float item::get_clothing_mod_val_for_damage_type( const damage_type_id &dmg_type ) const
+float ccb::domains::items::get_clothing_mod_val_for_damage_type( const item &item_self,  const damage_type_id &dmg_type )
 {
     // FIXME: Hardcoded damage types
     if( dmg_type == damage_bash ) {
-        return get_clothing_mod_val( clothing_mod_type_bash );
+        return ccb::domains::items::get_clothing_mod_val( item_self,  clothing_mod_type_bash );
     } else if( dmg_type == damage_cut ) {
-        return get_clothing_mod_val( clothing_mod_type_cut );
+        return ccb::domains::items::get_clothing_mod_val( item_self,  clothing_mod_type_cut );
     } else if( dmg_type == damage_bullet ) {
-        return get_clothing_mod_val( clothing_mod_type_bullet );
+        return ccb::domains::items::get_clothing_mod_val( item_self,  clothing_mod_type_bullet );
     } else if( dmg_type == damage_heat ) {
-        return get_clothing_mod_val( clothing_mod_type_fire );
+        return ccb::domains::items::get_clothing_mod_val( item_self,  clothing_mod_type_fire );
     } else if( dmg_type == damage_acid ) {
-        return get_clothing_mod_val( clothing_mod_type_acid );
+        return ccb::domains::items::get_clothing_mod_val( item_self,  clothing_mod_type_acid );
     }
     return 0.0f; // No mods for other damage types
 }
 
-int item::breathability( const bodypart_id &bp ) const
+int ccb::domains::items::breathability( const item &item_self,  const bodypart_id &bp )
 {
     const bool bp_null = bp == bodypart_id();
     // if the armor doesn't have armor data
     // or its not on a specific limb
-    if( bp_null || armor_made_of( bp ).empty() ) {
-        return breathability();
+    if( bp_null || ccb::domains::items::armor_made_of( item_self,  bp ).empty() ) {
+        return ccb::domains::items::breathability( item_self );
     }
-    const armor_portion_data *a = portion_for_bodypart( bp );
+    const armor_portion_data *a = ccb::domains::items::portion_for_bodypart( item_self,  bp );
     if( a == nullptr ) {
         //This body part might still be covered by attachments of this armor (for example face shield).
         //Check their breathability.
-        if( is_ablative() ) {
-            for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+        if( ccb::domains::items::is_ablative( item_self ) ) {
+            for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
                 if( !pocket->empty() ) {
                     // get the contained plate
                     const item &ablative_armor = pocket->front();
-                    if( ablative_armor.covers( bp ) ) {
-                        return ablative_armor.breathability( bp );
+                    if( ccb::domains::items::covers( ablative_armor,  bp ) ) {
+                        return ccb::domains::items::breathability( ablative_armor,  bp );
                     }
                 }
             }
@@ -1158,13 +1163,13 @@ int item::breathability( const bodypart_id &bp ) const
     return a->breathability;
 }
 
-int item::breathability() const
+int ccb::domains::items::breathability( const item &item_self )
 {
     // very rudimentary average for simple armor and non limb based situations
     int breathability = 0;
 
-    const int total = type->mat_portion_total == 0 ? 1 : type->mat_portion_total;
-    const std::map<material_id, int> mats = made_of();
+    const int total = item_self.type->mat_portion_total == 0 ? 1 : item_self.type->mat_portion_total;
+    const std::map<material_id, int> mats = item_self.made_of();
     if( !mats.empty() ) {
         for( const auto &m : mats ) {
             breathability += m.first->breathability() * m.second;
@@ -1176,11 +1181,11 @@ int item::breathability() const
     return breathability;
 }
 
-int item::chip_resistance( bool worst, const bodypart_id &bp ) const
+int ccb::domains::items::chip_resistance( const item &item_self,  bool worst, const bodypart_id &bp )
 {
     int res = worst ? INT_MAX : INT_MIN;
     if( bp != bodypart_id() ) {
-        const std::vector<const part_material *> &armor_mats = armor_made_of( bp );
+        const std::vector<const part_material *> &armor_mats = ccb::domains::items::armor_made_of( item_self,  bp );
         // If we have armour portion materials for this body part, use that instead
         if( !armor_mats.empty() ) {
             for( const part_material *m : armor_mats ) {
@@ -1198,8 +1203,8 @@ int item::chip_resistance( bool worst, const bodypart_id &bp ) const
         }
     }
 
-    const int total = type->mat_portion_total == 0 ? 1 : type->mat_portion_total;
-    for( const std::pair<const material_id, int> &mat : made_of() ) {
+    const int total = item_self.type->mat_portion_total == 0 ? 1 : item_self.type->mat_portion_total;
+    for( const std::pair<const material_id, int> &mat : item_self.made_of() ) {
         const int val = ( mat.first->chip_resist() * mat.second ) / total;
         res = worst ? std::min( res, val ) : std::max( res, val );
     }
@@ -1215,9 +1220,9 @@ int item::chip_resistance( bool worst, const bodypart_id &bp ) const
     return res;
 }
 
-void item::mitigate_damage( damage_unit &du, const bodypart_id &bp, int roll ) const
+void ccb::domains::items::mitigate_damage( const item &item_self,  damage_unit &du, const bodypart_id &bp, int roll )
 {
-    const resistances res = resistances( *this, false, roll, bp );
+    const resistances res = resistances( item_self, false, roll, bp );
     const float mitigation = res.get_effective_resist( du );
     // get_effective_resist subtracts the flat penetration value before multiplying the remaining armor.
     // therefore, res_pen is reduced by the full value of the item's armor value even though mitigation might be smaller (such as an attack with a 0.5 armor multiplier)
@@ -1227,9 +1232,9 @@ void item::mitigate_damage( damage_unit &du, const bodypart_id &bp, int roll ) c
     du.amount = std::max( 0.0f, du.amount );
 }
 
-void item::mitigate_damage( damage_unit &du, const sub_bodypart_id &bp, int roll ) const
+void ccb::domains::items::mitigate_damage( const item &item_self,  damage_unit &du, const sub_bodypart_id &bp, int roll )
 {
-    const resistances res = resistances( *this, false, roll, bp );
+    const resistances res = resistances( item_self, false, roll, bp );
     const float mitigation = res.get_effective_resist( du );
     // get_effective_resist subtracts the flat penetration value before multiplying the remaining armor.
     // therefore, res_pen is reduced by the full value of the item's armor value even though mitigation might be smaller (such as an attack with a 0.5 armor multiplier)
@@ -1239,11 +1244,11 @@ void item::mitigate_damage( damage_unit &du, const sub_bodypart_id &bp, int roll
     du.amount = std::max( 0.0f, du.amount );
 }
 
-std::vector<const part_material *> item::armor_made_of( const bodypart_id &bp ) const
+std::vector<const part_material *> ccb::domains::items::armor_made_of( const item &item_self,  const bodypart_id &bp )
 {
     std::vector<const part_material *> matlist;
-    const islot_armor *a = find_armor_data();
-    if( a == nullptr || a->data.empty() || !covers( bp ) ) {
+    const islot_armor *a = ccb::domains::items::find_armor_data( item_self );
+    if( a == nullptr || a->data.empty() || !ccb::domains::items::covers( item_self,  bp ) ) {
         return matlist;
     }
     for( const armor_portion_data &d : a->data ) {
@@ -1264,12 +1269,12 @@ std::vector<const part_material *> item::armor_made_of( const bodypart_id &bp ) 
             break;
         }
     }
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
-                auto abl_mat = ablative_armor.armor_made_of( bp );
+                auto abl_mat = ccb::domains::items::armor_made_of( ablative_armor,  bp );
                 //It is not clear how to aggregate armor material from different pockets.
                 //A vest might contain two different plates from different materials.
                 //But only one plate can be hit at one attack (according to Character::ablative_armor_absorb).
@@ -1285,11 +1290,11 @@ std::vector<const part_material *> item::armor_made_of( const bodypart_id &bp ) 
     return matlist;
 }
 
-std::vector<const part_material *> item::armor_made_of( const sub_bodypart_id &bp ) const
+std::vector<const part_material *> ccb::domains::items::armor_made_of( const item &item_self,  const sub_bodypart_id &bp )
 {
     std::vector<const part_material *> matlist;
-    const islot_armor *a = find_armor_data();
-    if( a == nullptr || a->data.empty() || !covers( bp ) ) {
+    const islot_armor *a = ccb::domains::items::find_armor_data( item_self );
+    if( a == nullptr || a->data.empty() || !ccb::domains::items::covers( item_self,  bp ) ) {
         return matlist;
     }
     for( const armor_portion_data &d : a->sub_data ) {
@@ -1309,12 +1314,12 @@ std::vector<const part_material *> item::armor_made_of( const sub_bodypart_id &b
             break;
         }
     }
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
-                auto abl_mat = ablative_armor.armor_made_of( bp );
+                auto abl_mat = ccb::domains::items::armor_made_of( ablative_armor,  bp );
                 if( !abl_mat.empty() ) {
                     matlist.insert( std::end( matlist ), std::begin( abl_mat ), std::end( abl_mat ) );
                     return matlist;
@@ -1326,20 +1331,20 @@ std::vector<const part_material *> item::armor_made_of( const sub_bodypart_id &b
     return matlist;
 }
 
-bool item::is_holster() const
+bool ccb::domains::items::is_holster( const item &item_self )
 {
-    return type->can_use( "holster" );
+    return item_self.type->can_use( "holster" );
 }
 
-const islot_armor *item::find_armor_data() const
+const islot_armor *ccb::domains::items::find_armor_data( const item &item_self )
 {
-    if( type->armor ) {
-        return &*type->armor;
+    if( item_self.type->armor ) {
+        return &*item_self.type->armor;
     }
     // Currently the only way to make a non-armor item into armor is to install a gun mod.
     // The gunmods are stored in the items contents, as are the contents of a container, and the
     // tools in a tool belt (a container actually), or the ammo in a quiver (container again).
-    for( const item *mod : gunmods() ) {
+    for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
         if( mod->type->armor ) {
             return &*mod->type->armor;
         }
@@ -1347,22 +1352,22 @@ const islot_armor *item::find_armor_data() const
     return nullptr;
 }
 
-bool item::is_pet_armor( bool on_pet ) const
+bool ccb::domains::items::is_pet_armor( const item &item_self,  bool on_pet )
 {
-    bool is_worn = on_pet && !get_var( "pet_armor", "" ).empty();
-    return has_flag( flag_IS_PET_ARMOR ) && ( is_worn || !on_pet );
+    bool is_worn = on_pet && !item_self.get_var( "pet_armor", "" ).empty();
+    return item_self.has_flag( flag_IS_PET_ARMOR ) && ( is_worn || !on_pet );
 }
 
 bool item::is_armor() const
 {
-    return find_armor_data() != nullptr || has_flag( flag_IS_ARMOR );
+    return ccb::domains::items::find_armor_data( *this ) != nullptr || has_flag( flag_IS_ARMOR );
 }
 
-int item::wind_resist() const
+int ccb::domains::items::wind_resist( const item &item_self )
 {
-    std::vector<const material_type *> materials = made_of_types();
+    std::vector<const material_type *> materials = ccb::domains::items::made_of_types( item_self );
     if( materials.empty() ) {
-        debugmsg( "Called item::wind_resist on an item (%s) made of nothing!", tname() );
+        debugmsg( "Called item::wind_resist on an item (%s) made of nothing!", item_self.tname() );
         return 99;
     }
 
@@ -1382,31 +1387,31 @@ int item::wind_resist() const
     return best;
 }
 
-bool item::is_soft() const
+bool ccb::domains::items::is_soft( const item &item_self )
 {
-    if( has_flag( flag_SOFT ) ) {
+    if( item_self.has_flag( flag_SOFT ) ) {
         return true;
-    } else if( has_flag( flag_HARD ) ) {
+    } else if( item_self.has_flag( flag_HARD ) ) {
         return false;
     }
 
-    const std::map<material_id, int> &mats = made_of();
+    const std::map<material_id, int> &mats = item_self.made_of();
     return std::all_of( mats.begin(), mats.end(), []( const std::pair<material_id, int> &mid ) {
         return mid.first->soft();
     } );
 }
 
-bool item::is_rigid() const
+bool ccb::domains::items::is_rigid( const item &item_self )
 {
     // overrides for the item overall
-    if( has_flag( flag_SOFT ) ) {
+    if( item_self.has_flag( flag_SOFT ) ) {
         return false;
-    } else if( has_flag( flag_HARD ) ) {
+    } else if( item_self.has_flag( flag_HARD ) ) {
         return true;
     }
 
     // if the item has no armor data it isn't rigid
-    const islot_armor *armor = find_armor_data();
+    const islot_armor *armor = ccb::domains::items::find_armor_data( item_self );
     if( armor == nullptr ) {
         return false;
     }
@@ -1418,12 +1423,12 @@ bool item::is_rigid() const
     }
 
     // check if ablative pieces are rigid too
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
-                is_rigid |= ablative_armor.is_rigid();
+                is_rigid |= ccb::domains::items::is_rigid( ablative_armor );
             }
         }
     }
@@ -1431,18 +1436,18 @@ bool item::is_rigid() const
     return is_rigid;
 }
 
-bool item::is_comfortable() const
+bool ccb::domains::items::is_comfortable( const item &item_self )
 {
     // overrides for the item overall
     // NO_WEAR_EFFECT is there for jewelry and the like which is too small to be considered
-    if( has_flag( flag_SOFT ) || has_flag( flag_PADDED ) || has_flag( flag_NO_WEAR_EFFECT ) ) {
+    if( item_self.has_flag( flag_SOFT ) || item_self.has_flag( flag_PADDED ) || item_self.has_flag( flag_NO_WEAR_EFFECT ) ) {
         return true;
-    } else if( has_flag( flag_HARD ) ) {
+    } else if( item_self.has_flag( flag_HARD ) ) {
         return false;
     }
 
     // if the item has no armor data it isn't rigid
-    const islot_armor *armor = find_armor_data();
+    const islot_armor *armor = ccb::domains::items::find_armor_data( item_self );
     if( armor == nullptr ) {
         return true;
     }
@@ -1457,16 +1462,16 @@ bool item::is_comfortable() const
 }
 
 template <typename T>
-bool item::is_bp_rigid( const T &bp ) const
+bool ccb::domains::items::is_bp_rigid( const item &item_self,  const T &bp )
 {
     // overrides for the item overall
-    if( has_flag( flag_SOFT ) ) {
+    if( item_self.has_flag( flag_SOFT ) ) {
         return false;
-    } else if( has_flag( flag_HARD ) ) {
+    } else if( item_self.has_flag( flag_HARD ) ) {
         return true;
     }
 
-    const armor_portion_data *portion = portion_for_bodypart( bp );
+    const armor_portion_data *portion = ccb::domains::items::portion_for_bodypart( item_self, bp );
 
     bool is_rigid = false;
 
@@ -1475,12 +1480,12 @@ bool item::is_bp_rigid( const T &bp ) const
     }
 
     // check if ablative pieces are rigid too
-    if( is_ablative() ) {
-        for( const item_pocket *pocket : contents.get_ablative_pockets() ) {
+    if( ccb::domains::items::is_ablative( item_self ) ) {
+        for( const item_pocket *pocket : item_self.get_contents().get_ablative_pockets() ) {
             if( !pocket->empty() ) {
                 // get the contained plate
                 const item &ablative_armor = pocket->front();
-                is_rigid |= ablative_armor.is_bp_rigid( bp );
+                is_rigid |= ccb::domains::items::is_bp_rigid( ablative_armor, bp );
             }
         }
     }
@@ -1489,25 +1494,25 @@ bool item::is_bp_rigid( const T &bp ) const
 }
 
 // initialize for sub_bodyparts and body parts
-template bool item::is_bp_rigid<sub_bodypart_id>( const sub_bodypart_id &bp ) const;
+template bool ccb::domains::items::is_bp_rigid<sub_bodypart_id>( const item &item_self, const sub_bodypart_id &bp );
 
-template bool item::is_bp_rigid<bodypart_id>( const bodypart_id &bp ) const;
+template bool ccb::domains::items::is_bp_rigid<bodypart_id>( const item &item_self, const bodypart_id &bp );
 
 template <typename T>
-bool item::is_bp_rigid_selective( const T &bp ) const
+bool ccb::domains::items::is_bp_rigid_selective( const item &item_self,  const T &bp )
 {
     bool is_rigid;
 
-    const armor_portion_data *portion = portion_for_bodypart( bp );
+    const armor_portion_data *portion = ccb::domains::items::portion_for_bodypart( item_self, bp );
 
     if( !portion ) {
         return false;
     }
 
     // overrides for the item overall
-    if( has_flag( flag_SOFT ) ) {
+    if( item_self.has_flag( flag_SOFT ) ) {
         is_rigid = false;
-    } else if( has_flag( flag_HARD ) ) {
+    } else if( item_self.has_flag( flag_HARD ) ) {
         is_rigid = true;
     } else {
         is_rigid = portion->rigid;
@@ -1517,22 +1522,22 @@ bool item::is_bp_rigid_selective( const T &bp ) const
 }
 
 // initialize for sub_bodyparts and body parts
-template bool item::is_bp_rigid_selective<sub_bodypart_id>( const sub_bodypart_id &bp ) const;
+template bool ccb::domains::items::is_bp_rigid_selective<sub_bodypart_id>( const item &item_self, const sub_bodypart_id &bp );
 
-template bool item::is_bp_rigid_selective<bodypart_id>( const bodypart_id &bp ) const;
+template bool ccb::domains::items::is_bp_rigid_selective<bodypart_id>( const item &item_self, const bodypart_id &bp );
 
 template <typename T>
-bool item::is_bp_comfortable( const T &bp ) const
+bool ccb::domains::items::is_bp_comfortable( const item &item_self,  const T &bp )
 {
     // overrides for the item overall
     // NO_WEAR_EFFECT is there for jewelry and the like which is too small to be considered
-    if( has_flag( flag_SOFT ) || has_flag( flag_PADDED ) || has_flag( flag_NO_WEAR_EFFECT ) ) {
+    if( item_self.has_flag( flag_SOFT ) || item_self.has_flag( flag_PADDED ) || item_self.has_flag( flag_NO_WEAR_EFFECT ) ) {
         return true;
-    } else if( has_flag( flag_HARD ) ) {
+    } else if( item_self.has_flag( flag_HARD ) ) {
         return false;
     }
 
-    const armor_portion_data *portion = portion_for_bodypart( bp );
+    const armor_portion_data *portion = ccb::domains::items::portion_for_bodypart( item_self, bp );
 
     if( !portion ) {
         return false;
@@ -1542,14 +1547,14 @@ bool item::is_bp_comfortable( const T &bp ) const
 }
 
 // initialize for sub_bodyparts and body parts
-template bool item::is_bp_comfortable<sub_bodypart_id>( const sub_bodypart_id &bp ) const;
+template bool ccb::domains::items::is_bp_comfortable<sub_bodypart_id>( const item &item_self, const sub_bodypart_id &bp );
 
-template bool item::is_bp_comfortable<bodypart_id>( const bodypart_id &bp ) const;
+template bool ccb::domains::items::is_bp_comfortable<bodypart_id>( const item &item_self, const bodypart_id &bp );
 
-bool item::has_clothing_mod() const
+bool ccb::domains::items::has_clothing_mod( const item &item_self )
 {
     for( const clothing_mod &cm : clothing_mods::get_all() ) {
-        if( has_own_flag( cm.flag ) ) {
+        if( item_self.has_own_flag( cm.flag ) ) {
             return true;
         }
     }
@@ -1571,30 +1576,30 @@ static const std::string &get_clothing_mod_val_key( clothing_mod_type type )
     return cache[ type ];
 }
 
-float item::get_clothing_mod_val( clothing_mod_type type ) const
+float ccb::domains::items::get_clothing_mod_val( const item &item_self,  clothing_mod_type type )
 {
-    return get_var( get_clothing_mod_val_key( type ), 0.0f );
+    return item_self.get_var( get_clothing_mod_val_key( type ), 0.0f );
 }
 
-void item::update_clothing_mod_val()
+void ccb::domains::items::update_clothing_mod_val( item &item_self )
 {
     for( const clothing_mod_type &type : clothing_mods::all_clothing_mod_types ) {
         float tmp = 0.0f;
         for( const clothing_mod &cm : clothing_mods::get_all_with( type ) ) {
-            if( has_own_flag( cm.flag ) ) {
-                tmp += cm.get_mod_val( type, *this );
+            if( item_self.has_own_flag( cm.flag ) ) {
+                tmp += cm.get_mod_val( type, item_self );
             }
         }
-        set_var( get_clothing_mod_val_key( type ), tmp );
+        item_self.set_var( get_clothing_mod_val_key( type ), tmp );
     }
 }
 
-std::list<item *> item::all_ablative_armor()
+std::list<item *> ccb::domains::items::all_ablative_armor( item &item_self )
 {
-    return contents.all_ablative_armor();
+    return item_self.get_contents().all_ablative_armor();
 }
 
-std::list<const item *> item::all_ablative_armor() const
+std::list<const item *> ccb::domains::items::all_ablative_armor( const item &item_self )
 {
-    return contents.all_ablative_armor();
+    return item_self.get_contents().all_ablative_armor();
 }

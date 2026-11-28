@@ -1,5 +1,6 @@
 #include "dialogue_internal.h"
 #include "string_input_params.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -225,7 +226,7 @@ talk_effect_fun_t::func f_set_fault( const JsonObject &jo, std::string_view memb
     return [fault_var, force, msg, is_npc]( dialogue const & d ) {
         item_location &it = *d.actor( is_npc )->get_item();
         const Character *holder = msg ? d.actor( is_npc )->get_character() : nullptr;
-        it.get_item()->set_fault( fault_id( fault_var.evaluate( d ) ), force, holder, true );
+        ccb::domains::items::set_fault( *(it.get_item()),  fault_id( fault_var.evaluate( d ) ), force, holder, true );
     };
 }
 
@@ -238,7 +239,7 @@ talk_effect_fun_t::func f_set_random_fault_of_type( const JsonObject &jo, std::s
     return [fault_type_var, force, msg, is_npc]( dialogue const & d ) {
         item_location &it = *d.actor( is_npc )->get_item();
         const Character *holder = msg ? d.actor( is_npc )->get_character() : nullptr;
-        it.get_item()->set_random_fault_of_type( fault_type_var.evaluate( d ), force, holder, true );
+        ccb::domains::items::set_random_fault_of_type( *(it.get_item()),  fault_type_var.evaluate( d ), force, holder, true );
     };
 }
 
@@ -258,7 +259,7 @@ talk_effect_fun_t::func f_activate( const JsonObject &jo, std::string_view membe
         if( guy ) {
             const std::string method_str = method.evaluate( d );
             if( it && it->get_item() ) {
-                if( !it->get_item()->get_usable_item( method_str ) ) {
+                if( !ccb::domains::items::get_usable_item( *(it->get_item()),  method_str ) ) {
                     add_msg_debug( debugmode::DF_NPC, "Invalid use action.  %s", method_str );
                     return;
                 }

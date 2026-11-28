@@ -55,6 +55,8 @@
 #include "mp_client_conn.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 static const furn_str_id furn_f_planter_seed( "f_planter_seed" );
@@ -321,7 +323,7 @@ TEST_CASE( "plant_effective_growth_time_authority", "[plant][growth]" )
     // Use the test (non-irrigated) plant furniture so sub-day growth stages
     // are processed immediately instead of being deferred to the daily loop.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_seed );
 
@@ -354,7 +356,7 @@ TEST_CASE( "plant_old_save_effective_growth_time_migration", "[plant][growth]" )
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
 
     item old_seed( itype_test_seed_simple );
-    old_seed.set_birthday( calendar::turn - 1_seconds );
+    ccb::domains::items::set_birthday( old_seed,  calendar::turn - 1_seconds );
     old_seed.erase_var( "seed_effective_growth_turns" );
     here.add_item( plot, old_seed );
     here.furn_set( plot, furn_test_f_plant_mature );
@@ -420,7 +422,7 @@ TEST_CASE( "plant_fertilize_speed_independence", "[plant][fertilize][world_optio
 
     // Pre-actualize the seed at the seedling stage in base effective units.
     item seed( itype_test_seed_eoc );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     // The seedling threshold is 1h of base effective time.
     iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( 1_hours ) );
     iexamine::set_plant_last_water_check( seed, calendar::turn );
@@ -488,8 +490,8 @@ TEST_CASE( "plant_fertilizer_quality_affects_reduction", "[plant][fertilize]" )
     here.furn_set( plot_liquid, furn_test_f_plant_seedling );
 
     u.i_add( item( itype_fertilizer_commercial, calendar::turn ) );
-    item liquid_fertilizer = item( itype_fertilizer_liquid,
-                                   calendar::turn ).in_its_container();
+    item liquid_fertilizer = ccb::domains::items::in_its_container( item( itype_fertilizer_liquid,
+                                   calendar::turn ) );
     REQUIRE( u.wield( liquid_fertilizer ) );
     REQUIRE( u.has_charges( itype_fertilizer_liquid, 1 ) );
 
@@ -627,7 +629,7 @@ TEST_CASE( "plant_vehicle_operations", "[plant][vehicle]" )
         // The reaper decides harvestability from effective growth time, so give
         // the seed enough age to match the harvest furniture.
         item harvest_seed( itype_test_seed_eoc );
-        harvest_seed.set_age( 4_hours );
+        ccb::domains::items::set_age( harvest_seed,  4_hours );
         here.add_item( *reaper_pos, harvest_seed );
         here.furn_set( *reaper_pos, furn_test_f_plant_harvest );
 
@@ -679,7 +681,7 @@ TEST_CASE( "ter_transform_syncs_plant_seed_effective_growth_time", "[plant][magi
 
     // Set up a seedling whose internal timer has not advanced at all.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_seedling );
 
@@ -710,7 +712,7 @@ TEST_CASE( "ter_transform_syncs_plant_seed_effective_growth_time", "[plant][magi
         here.i_clear( plot );
         here.furn_set( plot, furn_test_f_plant_seed );
         item seed2( itype_test_seed_simple );
-        seed2.set_birthday( calendar::turn );
+        ccb::domains::items::set_birthday( seed2,  calendar::turn );
         iexamine::set_plant_effective_growth_turns( seed2, 0 );
         here.add_item( plot, seed2 );
 
@@ -745,7 +747,7 @@ TEST_CASE( "crop_growth_speed_world_option", "[plant][world_option]" )
     // Use the test (non-irrigated) furniture so sub-day growth stages are
     // processed immediately instead of being deferred to the daily loop.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     // Initialize the authoritative variables so the test exercises normal growth,
     // not the old-save migration path.
     iexamine::set_plant_effective_growth_turns( seed, 0 );
@@ -964,7 +966,7 @@ TEST_CASE( "crop_growth_speed_does_not_boost_ter_transform",
 
     // Set up a seedling whose internal timer has not advanced at all.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_seedling );
 
@@ -989,7 +991,7 @@ TEST_CASE( "crop_growth_speed_does_not_boost_ter_transform",
     const time_duration actual_effective = iexamine::get_plant_effective_growth_time(
             *synced_seed, growth_multiplier );
     CHECK( actual_effective == expected_effective );
-    CHECK( synced_seed->birthday() == calendar::turn - mature_threshold /
+    CHECK( ccb::domains::items::birthday( *(synced_seed) ) == calendar::turn - mature_threshold /
            ( growth_multiplier * 2.0f ) );
 }
 
@@ -1014,7 +1016,7 @@ TEST_CASE( "ter_transform_does_not_boost_stage_with_high_crop_speed",
 
     // Set up a seedling with zero effective growth time.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     // Initialize the authoritative variables so the subsequent grow_plant() sees
     // zero elapsed time and does not advance the plant past the transformed stage.
     iexamine::set_plant_effective_growth_turns( seed, 0 );
@@ -1118,7 +1120,7 @@ TEST_CASE( "old_save_crop_actualization_scales_with_speed", "[plant][world_optio
 
     // Old-format seed: no seed_effective_growth_turns, birthday in the past.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn - 5_seconds );
+    ccb::domains::items::set_birthday( seed,  calendar::turn - 5_seconds );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_seedling );
 
@@ -1155,7 +1157,7 @@ TEST_CASE( "mapgen_crop_actualization_scales_with_speed", "[plant][world_option]
     // Simulate a mapgen-planted seed: birthday at start of cataclysm and a
     // visual stage already set by the mapgen definition.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::start_of_cataclysm );
+    ccb::domains::items::set_birthday( seed,  calendar::start_of_cataclysm );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_seedling );
 
@@ -1203,7 +1205,7 @@ TEST_CASE( "old_save_slow_speed_does_not_regress_stage", "[plant][world_option]"
     // With 0.5x speed the un-clamped effective time would fall below the mature
     // threshold, but the actualization must preserve the visible stage.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn - 1_seconds );
+    ccb::domains::items::set_birthday( seed,  calendar::turn - 1_seconds );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_mature );
 
@@ -1243,7 +1245,7 @@ TEST_CASE( "plant_helper_follows_effective_time", "[plant][stage]" )
     // Furniture is still at seed, but the effective growth time already says harvest.
     // The helper must follow effective time, not the stale furniture flag.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( 10_seconds ) );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_seed );
@@ -1266,7 +1268,7 @@ TEST_CASE( "can_fertilize_syncs_furniture_with_effective_time", "[plant][fertili
     // can_fertilize() should call grow_plant() first, see the plant is mature,
     // and reject fertilization.
     item seed( itype_test_seed_eoc );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     // Effective time past mature (2h) but below overgrown (4h) so the result is
     // deterministic regardless of CROP_OVERGROWN_ENABLED.
     iexamine::set_plant_effective_growth_turns( seed, to_turns<int>( 150_minutes ) );
@@ -1504,7 +1506,7 @@ void check_seed_birthday_consistency( const item &seed, float growth_multiplier,
                                         iexamine::get_plant_effective_growth_turns( seed ) );
     const time_point expected_birthday = calendar::turn - effective /
                                          ( growth_multiplier * crop_growth_speed );
-    CHECK( seed.birthday() == expected_birthday );
+    CHECK( ccb::domains::items::birthday( seed ) == expected_birthday );
 }
 } // namespace
 
@@ -1530,7 +1532,7 @@ TEST_CASE( "plant_birthday_stays_consistent_after_fertilize", "[plant][fertilize
     calendar::turn += 1_days;
 
     item seed( itype_test_seed_eoc );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     // Pre-initialize authoritative variables so the test exercises the normal path.
     iexamine::set_plant_effective_growth_turns( seed, 0 );
     iexamine::set_plant_last_water_check( seed, calendar::turn );
@@ -1568,7 +1570,7 @@ TEST_CASE( "plant_birthday_stays_consistent_after_transform", "[plant][magic][te
     calendar::turn += 1_days;
 
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn );
+    ccb::domains::items::set_birthday( seed,  calendar::turn );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_seedling );
 
@@ -1605,7 +1607,7 @@ TEST_CASE( "plant_old_save_irrigated_planter_migration", "[plant][world_option][
     // furniture already shows a later stage.  The irrigated migration branch must still
     // clamp effective time to the visible stage threshold.
     item seed( itype_test_seed_simple );
-    seed.set_birthday( calendar::turn - 1_seconds );
+    ccb::domains::items::set_birthday( seed,  calendar::turn - 1_seconds );
     seed.erase_var( "seed_effective_growth_turns" );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_planter_high_water_seed );
@@ -1963,7 +1965,7 @@ TEST_CASE( "vehicle_farming_uses_the_driver_and_commits_before_callbacks",
     supply.charges = 5;
     REQUIRE( machine->add_item( here, machine->part( planter ), supply ) );
     item crop( itype_test_seed_eoc );
-    crop.set_age( 4_hours );
+    ccb::domains::items::set_age( crop,  4_hours );
     here.add_item( harvesting, crop );
     here.furn_set( harvesting, furn_test_f_plant_harvest );
     plant_event_subscriber sub;
@@ -2134,7 +2136,7 @@ TEST_CASE( "remote_reaper_collects_its_yield_without_using_the_operators_walking
     const tripoint_bub_ms plot = machine->bub_part_pos( here, machine->part( reaper ) );
     REQUIRE( rl_dist( remote.pos_bub(), plot ) > 1 );
     item seed( itype_test_seed_eoc );
-    seed.set_age( 4_hours );
+    ccb::domains::items::set_age( seed,  4_hours );
     here.add_item( plot, seed );
     here.furn_set( plot, furn_test_f_plant_harvest );
     plant_event_subscriber sub;
@@ -2742,7 +2744,7 @@ TEST_CASE( "maple_container_choices_preserve_partial_sap_and_reject_stale_items"
     here.add_item_unprocessed( tree, item( itype_id( "tree_spile" ) ) );
     item bottle( itype_id( "bottle_plastic" ) );
     item sap( itype_id( "maple_sap" ), calendar::turn, 2 );
-    REQUIRE( bottle.fill_with( sap, 2, true ) == 2 );
+    REQUIRE( ccb::domains::items::fill_with( bottle,  sap, 2, true ) == 2 );
     here.add_item_unprocessed( tree, bottle );
     const auto installed = inspect_maple_tree( here, here.get_abs( tree ) );
     REQUIRE( installed.tap );
@@ -2753,7 +2755,7 @@ TEST_CASE( "maple_container_choices_preserve_partial_sap_and_reject_stale_items"
     choice.tap = capture_item_source( remote, installed.tap );
     choice.container = capture_item_source( remote, installed.container );
     item destination( itype_id( "bottle_plastic" ) );
-    REQUIRE( destination.fill_with( sap, 1, true ) == 1 );
+    REQUIRE( ccb::domains::items::fill_with( destination,  sap, 1, true ) == 1 );
     item_location receiver = remote.i_add( destination );
     unload_liquid_choice liquid;
     liquid.source = installed.sap->uid().get_value();

@@ -32,6 +32,8 @@
 #include "weakpoint.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const damage_type_id damage_bullet( "bullet" );
 
@@ -246,13 +248,13 @@ TEST_CASE( "Ghost_ablative_vest", "[coverage]" )
 {
     SECTION( "Ablative not covered same limb" ) {
         item full = item( itype_test_ghost_vest );
-        full.force_insert_item( item( itype_test_plate ), pocket_type::CONTAINER );
-        full.force_insert_item( item( itype_test_plate ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( full,  item( itype_test_plate ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( full,  item( itype_test_plate ), pocket_type::CONTAINER );
         item empty = item( itype_test_ghost_vest );
 
         // make sure vest only covers torso_upper when it has armor in it
-        REQUIRE( full.covers( sub_bodypart_id( "torso_upper" ) ) );
-        REQUIRE( !empty.covers( sub_bodypart_id( "torso_upper" ) ) );
+        REQUIRE( ccb::domains::items::covers( full,  sub_bodypart_id( "torso_upper" ) ) );
+        REQUIRE( !ccb::domains::items::covers( empty,  sub_bodypart_id( "torso_upper" ) ) );
         const float dmg_full = get_avg_melee_dmg( full );
         const float dmg_empty = get_avg_melee_dmg( empty );
         // make sure the armor is counting even if the base vest doesn't do anything
@@ -266,16 +268,16 @@ TEST_CASE( "helmet_with_face_shield_coverage", "[coverage]" )
     clear_avatar();
 
     item hat_hard( itype_hat_hard );
-    CHECK( hat_hard.get_coverage( body_part_eyes ) == 0 );
+    CHECK( ccb::domains::items::get_coverage( hat_hard,  body_part_eyes ) == 0 );
 
     WHEN( "wearing helmet with face shield should cover eyes and mouth" ) {
         item face_shield( itype_face_shield );
         REQUIRE( hat_hard.put_in( face_shield, pocket_type::CONTAINER ).success() );
         dummy.wear_item( hat_hard );
 
-        CHECK( hat_hard.get_coverage( body_part_eyes ) == 100 );
-        CHECK( hat_hard.get_coverage( body_part_mouth ) == 100 );
-        CHECK( hat_hard.get_coverage( sub_body_part_eyes_right ) == 100 );
+        CHECK( ccb::domains::items::get_coverage( hat_hard,  body_part_eyes ) == 100 );
+        CHECK( ccb::domains::items::get_coverage( hat_hard,  body_part_mouth ) == 100 );
+        CHECK( ccb::domains::items::get_coverage( hat_hard,  sub_body_part_eyes_right ) == 100 );
     }
 
 }
@@ -285,7 +287,7 @@ TEST_CASE( "vest_with_plate_coverage", "[coverage]" )
     //Vest covers torso_upper and torso_lower
     item vest = item( itype_ballistic_vest_esapi );
     //100 (torso_upper coverage) * 0.6 (torso_upper max_coverage) + 80 (torso_lower coverage) * 0.4
-    CHECK( vest.get_coverage( body_part_torso ) == 92 );
+    CHECK( ccb::domains::items::get_coverage( vest,  body_part_torso ) == 92 );
 
     WHEN( "inserting 2 plates" ) {
         //Each plate covers torso_upper with coverage 45
@@ -293,7 +295,7 @@ TEST_CASE( "vest_with_plate_coverage", "[coverage]" )
         CHECK( vest.put_in( item( itype_test_plate ), pocket_type::CONTAINER ).success() );
 
         THEN( "vest with plates should retain the same coverage" ) {
-            CHECK( vest.get_coverage( body_part_torso ) == 92 );
+            CHECK( ccb::domains::items::get_coverage( vest,  body_part_torso ) == 92 );
         }
     }
 
@@ -303,7 +305,7 @@ TEST_CASE( "Off_Limb_Ghost_ablative_vest", "[coverage]" )
 {
     SECTION( "Ablative not covered separate limb" ) {
         item full = item( itype_test_ghost_vest );
-        full.force_insert_item( item( itype_test_plate_skirt_super ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( full,  item( itype_test_plate_skirt_super ), pocket_type::CONTAINER );
 
         standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
         dude.wear_item( full, false );
@@ -333,7 +335,7 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
         long long covers_checksum = 0;
         for( const bodypart_id &bp : body_parts ) {
             for( const item *clothing : worn_items ) {
-                covers_checksum += clothing->covers( bp );
+                covers_checksum += ccb::domains::items::covers( *(clothing),  bp );
             }
         }
         return covers_checksum;
@@ -343,7 +345,7 @@ TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][b
         long long warmth_checksum = 0;
         for( const bodypart_id &bp : body_parts ) {
             for( const item *clothing : worn_items ) {
-                warmth_checksum += clothing->get_warmth( bp );
+                warmth_checksum += ccb::domains::items::get_warmth( *(clothing),  bp );
             }
         }
         return warmth_checksum;

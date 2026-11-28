@@ -119,6 +119,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_asthma( "asthma" );
 static const efftype_id effect_playing_instrument( "playing_instrument" );
@@ -177,7 +179,7 @@ std::optional<int> fireweapon_off_actor::use( Character *p, item &it,
 ret_val<void> fireweapon_off_actor::can_use( const Character &p, const item &it,
         map *, const tripoint_bub_ms & ) const
 {
-    if( !it.ammo_sufficient( &p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( it,  &p ) ) {
         return ret_val<void>::make_failure( _( "This tool doesn't have enough charges." ) );
     }
 
@@ -206,7 +208,7 @@ std::optional<int> fireweapon_on_actor::use( Character *p, item &it,
 {
     bool extinguish = true;
     translation deactivation_msg;
-    if( !it.ammo_sufficient( p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( it,  p ) ) {
         deactivation_msg = charges_extinguish_message;
     } else if( p && p->is_underwater() ) {
         deactivation_msg = water_extinguish_message;
@@ -268,7 +270,7 @@ std::optional<int> manualnoise_actor::use( Character *p, item &, map *,
 ret_val<void> manualnoise_actor::can_use( const Character &p, const item &it,
         map *, const tripoint_bub_ms & ) const
 {
-    if( !it.ammo_sufficient( &p ) ) {
+    if( !ccb::domains::items::ammo_sufficient( it,  &p ) ) {
         return ret_val<void>::make_failure( _( "This tool doesn't have enough charges." ) );
     }
 
@@ -559,7 +561,7 @@ void holster_actor::load( const JsonObject &obj, const std::string & )
 
 bool holster_actor::can_holster( const item &holster, const item &obj ) const
 {
-    return obj.active ? false : holster.can_contain( obj ).success();
+    return obj.active ? false : ccb::domains::items::can_contain( holster,  obj ).success();
 }
 
 bool holster_actor::store( Character &you, item &holster, item &obj ) const
@@ -569,7 +571,7 @@ bool holster_actor::store( Character &you, item &holster, item &obj ) const
         return false;
     }
 
-    const ret_val<void> contain = holster.can_contain( obj );
+    const ret_val<void> contain = ccb::domains::items::can_contain( holster,  obj );
     if( !contain.success() ) {
         you.add_msg_if_player( m_bad, contain.str(), holster.tname(), obj.tname() );
     }
@@ -582,7 +584,7 @@ bool holster_actor::store( Character &you, item &holster, item &obj ) const
                            obj.tname(), holster.tname() );
 
     // holsters ignore penalty effects (e.g. GRABBED) when determining number of moves to consume
-    you.store( holster, obj, false, holster.obtain_cost( obj ),
+    you.store( holster, obj, false, ccb::domains::items::obtain_cost( holster,  obj ),
                pocket_type::CONTAINER, true );
     return true;
 }
@@ -601,7 +603,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
     std::string prompt = holster_prompt.empty() ? _( "Holster item" ) : holster_prompt.translated();
     opts.push_back( prompt );
     pos = -1;
-    std::list<item *> all_items = it.all_holstered_items();
+    std::list<item *> all_items = ccb::domains::items::all_holstered_items( it );
     std::transform( all_items.begin(), all_items.end(), std::back_inserter( opts ),
     []( const item * elem ) {
         return string_format( _( "Draw %s" ), elem->display_name() );
@@ -616,7 +618,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
             pos = -2;
         } else {
             pos += ret;
-            if( opts.size() != it.num_item_stacks() ) {
+            if( opts.size() != ccb::domains::items::num_item_stacks( it ) ) {
                 ret--;
             }
             // If the action selected is Holster item / sheath item, then don't pick an item to use.
@@ -647,7 +649,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         }
         // worn holsters ignore penalty effects (e.g. GRABBED) when determining number of moves to consume
         if( you->is_worn( it ) ) {
-            ccb::domains::character::wield_contents( *(you),  it, internal_item, false, it.obtain_cost( *internal_item ) );
+            ccb::domains::character::wield_contents( *(you),  it, internal_item, false, ccb::domains::items::obtain_cost( it,  *internal_item ) );
         } else {
             ccb::domains::character::wield_contents( *(you),  it, internal_item );
         }
@@ -690,7 +692,7 @@ void ammobelt_actor::info( const item &, std::vector<iteminfo> &dump ) const
 std::optional<int> ammobelt_actor::use( Character *p, item &, map *, const tripoint_bub_ms & ) const
 {
     item mag( belt );
-    mag.ammo_unset();
+    ccb::domains::items::ammo_unset( mag );
 
     if( ccb::domains::character::rate_action_reload( *(p),  mag ) != hint_rating::good ) {
         p->add_msg_if_player( _( "Insufficient ammunition to assemble %s" ), mag.tname() );

@@ -27,6 +27,7 @@
 #include "type_id.h"
 #include "visitable.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_a( "a" );
 static const itype_id itype_b( "b" );
@@ -610,7 +611,7 @@ static void swap_invlet_test( avatar &dummy, inventory_location loc )
     // two items of the same type that do not stack
     item tshirt1( itype_tshirt );
     item tshirt2( itype_tshirt );
-    tshirt2.mod_damage( -1 );
+    ccb::domains::items::mod_damage( tshirt2,  -1 );
 
     set_id( tshirt1, "1" );
     set_id( tshirt2, "2" );

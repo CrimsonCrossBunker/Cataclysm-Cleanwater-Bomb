@@ -18,6 +18,7 @@
 #include "mtype.h"
 #include "north_america_soil.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_sheared( "sheared" );
 static const efftype_id effect_tied( "tied" );
@@ -54,7 +55,7 @@ void milk_activity_actor::do_turn( player_activity &act, Character &who )
             auto milked_item = source_mon->ammo.find( source_mon->type->starting_ammo.begin()->first );
             units = std::min( units, milked_item->second );
             item milk( milked_item->first, calendar::turn, units );
-            milk.set_item_temperature( units::from_celsius( 38.6 ) );
+            ccb::domains::items::set_item_temperature( milk,  units::from_celsius( 38.6 ) );
 
             if( liquid_handler::handle_liquid( milk, target, nullptr, 1, nullptr, nullptr, -1,
                                                source_mon, true ) ) {
@@ -92,7 +93,7 @@ void milk_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     item milk( milked_item->first, calendar::turn, milked_item->second );
-    milk.set_item_temperature( units::from_celsius( 38.6 ) );
+    ccb::domains::items::set_item_temperature( milk,  units::from_celsius( 38.6 ) );
     if( liquid_handler::handle_liquid( milk, target, nullptr, 1, nullptr, nullptr, -1,
                                        source_mon ) ) {
         milked_item->second = 0;

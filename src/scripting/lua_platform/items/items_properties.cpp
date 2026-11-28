@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
+#include "ranged.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -73,7 +75,7 @@ static item_updates read_item_updates(
                 throw std::invalid_argument(
                     "services.items.update burnt is outside its limit" );
             }
-            if( entry.base_volume() <= 0_ml ) {
+            if( ccb::domains::items::base_volume( entry ) <= 0_ml ) {
                 throw std::invalid_argument(
                     "services.items.update cannot set burnt on a zero-volume item" );
             }
@@ -102,7 +104,7 @@ static item_updates read_item_updates(
                 throw std::invalid_argument(
                     "services.items.update relative_rot must be finite and within its limit" );
             }
-            if( !entry.goes_bad() ) {
+            if( !ccb::domains::items::goes_bad( entry ) ) {
                 throw std::invalid_argument(
                     "services.items.update cannot set relative_rot on an item that does not rot" );
             }
@@ -112,7 +114,7 @@ static item_updates read_item_updates(
                 throw std::invalid_argument(
                     "services.items.update rot must be a TimeDuration" );
             }
-            if( !entry.goes_bad() ) {
+            if( !ccb::domains::items::goes_bad( entry ) ) {
                 throw std::invalid_argument(
                     "services.items.update cannot set rot on an item that does not rot" );
             }
@@ -150,12 +152,12 @@ static sol::table mutable_item_state(
     result["burnt"] = entry.burnt;
     result["favorite"] = entry.is_favorite;
     result["active"] = entry.is_active();
-    result["browsed"] = entry.is_browsed();
-    result["temperature_tracked"] = entry.has_temperature();
-    result["goes_bad"] = entry.goes_bad();
+    result["browsed"] = ccb::domains::items::is_browsed( entry );
+    result["temperature_tracked"] = ccb::domains::items::has_temperature( entry );
+    result["goes_bad"] = ccb::domains::items::goes_bad( entry );
     result["rot"] =
-        script_time_duration::from_native( entry.get_rot() );
-    result["relative_rot"] = entry.get_relative_rot();
+        script_time_duration::from_native( ccb::domains::items::get_rot( entry ) );
+    result["relative_rot"] = ccb::domains::items::get_relative_rot( entry );
     return result;
 }
 
@@ -178,7 +180,7 @@ sol::table modify_item_battery_charges(
     item &entry = *resolved.value;
     const int before = entry.ammo_remaining();
     const auto amount = std::clamp<std::int64_t>( before + delta, 0,
-        entry.ammo_capacity( battery_ammo ) );
+        ccb::domains::items::ammo_capacity( entry,  battery_ammo ) );
     entry.ammo_set( battery, static_cast<int>( amount ) );
     sol::table value = state.create_table();
     value["before"] = before;
@@ -219,19 +221,19 @@ sol::table update_item(
         entry.burnt = *updates.burnt;
     }
     if( updates.favorite ) {
-        entry.set_favorite( *updates.favorite );
+        ccb::domains::items::set_favorite( entry,  *updates.favorite );
     }
     if( updates.active ) {
         // Temperature-tracked items must remain in the active-item queue.
-        entry.active = *updates.active || entry.has_temperature();
+        entry.active = *updates.active || ccb::domains::items::has_temperature( entry );
     }
     if( updates.browsed ) {
-        entry.set_browsed( *updates.browsed );
+        ccb::domains::items::set_browsed( entry,  *updates.browsed );
     }
     if( updates.rot ) {
-        entry.set_rot( *updates.rot );
+        ccb::domains::items::set_rot( entry,  *updates.rot );
     } else if( updates.relative_rot ) {
-        entry.set_relative_rot( *updates.relative_rot );
+        ccb::domains::items::set_relative_rot( entry,  *updates.relative_rot );
     }
     value["after"] =
         mutable_item_state( state, entry );
@@ -270,10 +272,10 @@ sol::table item_melee_damage(
     }
     int value = 0;
     if( selected_damage_type ) {
-        value = resolved.value->damage_melee( *selected_damage_type );
+        value = ccb::domains::items::damage_melee( *(resolved.value),  *selected_damage_type );
     } else {
         for( const damage_type &entry : damage_type::get_all() ) {
-            value += resolved.value->damage_melee( entry.id );
+            value += ccb::domains::items::damage_melee( *(resolved.value),  entry.id );
         }
     }
     return make_game_value_result(
@@ -299,7 +301,7 @@ sol::table item_gun_damage(
                    state, *resolved.error );
     }
     const damage_instance damage =
-        resolved.value->gun_damage(
+        ccb::domains::items::gun_damage( *(resolved.value), 
             requested_with_ammo.value_or( true ) );
     const double value = selected_damage_type ?
                          damage.type_damage( *selected_damage_type ) :
@@ -325,7 +327,7 @@ sol::table item_quality(
         return make_game_error_result(
                    state, *resolved.error );
     }
-    const int value = resolved.value->get_quality(
+    const int value = ccb::domains::items::get_quality( *(resolved.value), 
                           quality_id( requested_quality.value() ),
                           requested_strict.value_or( false ) );
     return make_game_value_result(
@@ -421,10 +423,10 @@ sol::table transform_item(
     if( options.active ) {
         // Match the native active-item invariant without exposing legacy EOC
         // fields: temperature-tracked items cannot be removed from processing.
-        entry.active = *options.active || entry.has_temperature();
+        entry.active = *options.active || ccb::domains::items::has_temperature( entry );
     }
     if( options.browsed ) {
-        entry.set_browsed( *options.browsed );
+        ccb::domains::items::set_browsed( entry,  *options.browsed );
     }
     value["after"] = mutable_item_state( state, entry );
     value["changed"] = true;

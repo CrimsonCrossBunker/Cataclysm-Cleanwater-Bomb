@@ -52,6 +52,8 @@
 #include "value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );
@@ -263,7 +265,7 @@ void attach_bag_to( monster &z )
     std::string pet_name = z.get_name();
 
     auto filter = []( const item & it ) {
-        return it.is_armor() && it.get_volume_capacity() > 0_ml && !it.has_flag( flag_INTEGRATED );
+        return it.is_armor() && ccb::domains::items::get_volume_capacity( it ) > 0_ml && !it.has_flag( flag_INTEGRATED );
     };
 
     avatar &player_character = get_avatar();
@@ -280,7 +282,7 @@ void attach_bag_to( monster &z )
         add_msg( _( "The %1$s is too heavy for the %2$s to carry." ), it.tname(), pet_name );
         return;
     }
-    if( !it.is_container_empty() ) {
+    if( !ccb::domains::items::is_container_empty( it ) ) {
         for( item *top_item : it.all_items_top() ) {
             item &i = *top_item;
             z.add_item( i );
@@ -346,8 +348,8 @@ bool give_items_to( monster &z )
 
     item &storage = *storage_ptr;
     units::mass max_weight = z.weight_capacity() - z.get_carried_weight();
-    units::volume max_volume = storage.get_volume_capacity() - z.get_carried_volume();
-    units::length max_length = storage.max_containable_length();
+    units::volume max_volume = ccb::domains::items::get_volume_capacity( storage ) - z.get_carried_volume();
+    units::length max_length = ccb::domains::items::max_containable_length( storage );
     avatar &player_character = get_avatar();
     drop_locations items = game_menus::inv::multidrop( player_character );
     drop_locations to_move;
@@ -395,9 +397,9 @@ bool give_items_to( monster &z )
 item_location pet_armor_loc( monster &z )
 {
     auto filter = [z]( const item & it ) {
-        return z.type->bodytype == it.get_pet_armor_bodytype() &&
-               z.get_volume() >= it.get_pet_armor_min_vol() &&
-               z.get_volume() <= it.get_pet_armor_max_vol();
+        return z.type->bodytype == ccb::domains::items::get_pet_armor_bodytype( it ) &&
+               z.get_volume() >= ccb::domains::items::get_pet_armor_min_vol( it ) &&
+               z.get_volume() <= ccb::domains::items::get_pet_armor_max_vol( it );
     };
 
     return game_menus::inv::titled_filter_menu( filter, get_avatar(), _( "Pet armor" ) );
@@ -599,8 +601,8 @@ void milk_source( monster &source_mon )
 
         switch( liquid_target.dest_opt ) {
             case LD_ITEM:
-                target_volume = liquid_target.item_loc.get_item()->max_containable_volume() -
-                                liquid_target.item_loc.get_item()->get_contents_volume();
+                target_volume = ccb::domains::items::max_containable_volume( *(liquid_target.item_loc.get_item()) ) -
+                                ccb::domains::items::get_contents_volume( *(liquid_target.item_loc.get_item()) );
 
                 if( target_volume < milk.volume() ) {
                     const item single_unit( milked_item, calendar::turn, 1 );

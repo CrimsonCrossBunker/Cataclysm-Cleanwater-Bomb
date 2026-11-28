@@ -58,6 +58,7 @@
 
 #include "mtype.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -99,7 +100,7 @@ static npc_wardrobe current_npc_wardrobe( npc &recipient )
     npc_wardrobe clothes;
     for( const item_location &loc : ccb::domains::character::top_items_loc( recipient ) ) {
         if( loc && recipient.is_worn( *loc ) ) {
-            clothes.emplace_back( loc->uid().get_value(), loc->typeId(), loc->get_side(), loc->damage() );
+            clothes.emplace_back( loc->uid().get_value(), loc->typeId(), ccb::domains::items::get_side( *(loc) ), loc->damage() );
         }
     }
     return clothes;

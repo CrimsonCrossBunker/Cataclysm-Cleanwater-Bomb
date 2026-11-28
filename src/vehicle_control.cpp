@@ -52,6 +52,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -591,7 +593,7 @@ bool remote_vehicle_accessible( const Character &who, map &here, const vehicle &
                                 const item_location &controller )
 {
     if( who.is_dead_state() || !controller || !controller.held_by( who ) || controller->is_broken() ||
-        !controller->type->can_use( "REMOTEVEH" ) || !controller->ammo_sufficient( &who, "REMOTEVEH" ) ||
+        !controller->type->can_use( "REMOTEVEH" ) || !ccb::domains::items::ammo_sufficient( *(controller),  &who, "REMOTEVEH" ) ||
         !here.inbounds( target.pos_abs() ) || rl_dist( who.pos_abs(), target.pos_abs() ) >= 40 ||
         target.fuel_left( here, itype_id( "battery" ) ) <= 0 ||
         ( empty( target.get_avail_parts( "REMOTE_CONTROLS" ) ) &&
@@ -809,7 +811,7 @@ std::optional<vehicle_control_selection> query_vehicle_control( Character &who, 
             who.add_msg_if_player( _( "Something you are wearing hinders the use of both hands." ) );
             return std::nullopt;
         }
-        if( !ccb::domains::character::has_two_arms_lifting( who ) || weapon->is_two_handed( who ) ) {
+        if( !ccb::domains::character::has_two_arms_lifting( who ) || ccb::domains::items::is_two_handed( *(weapon),  who ) ) {
             selection.weapon_id = weapon->uid().get_value();
             selection.unwield = query_item_disposition( who, weapon,
                                 _( "Put your weapon away to use the vehicle controls?" ) );
@@ -1135,7 +1137,7 @@ bool execute_vehicle_control( Character &who, map &here,
         if( weapon && who.worn_with_flag( flag_RESTRICT_HANDS ) ) {
             return false;
         }
-        if( weapon && ( !ccb::domains::character::has_two_arms_lifting( who ) || weapon->is_two_handed( who ) ) ) {
+        if( weapon && ( !ccb::domains::character::has_two_arms_lifting( who ) || ccb::domains::items::is_two_handed( *(weapon),  who ) ) ) {
             if( !selection.unwield || weapon->uid().get_value() != selection.weapon_id ||
                 !execute_item_disposition( who, weapon, *selection.unwield ) ) {
                 return false;

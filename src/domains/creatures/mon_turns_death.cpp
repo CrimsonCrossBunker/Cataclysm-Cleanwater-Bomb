@@ -1,5 +1,9 @@
 #include "mon_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_blind( "blind" );
@@ -151,7 +155,7 @@ void monster::process_turn()
             for( const tripoint_bub_ms &zap : here.points_in_radius( pos_bub(), 1 ) ) {
                 const map_stack items = here.i_at( zap );
                 for( const item &item : items ) {
-                    if( item.made_of( phase_id::LIQUID ) && item.flammable() ) { // start a fire!
+                    if( item.made_of( phase_id::LIQUID ) && ccb::domains::items::flammable( item ) ) { // start a fire!
                         here.add_field( zap, fd_fire, 2, 1_minutes );
                         sounds::sound( pos_bub(), 30, sounds::sound_t::combat,  _( "fwoosh!" ), false, "fire", "ignition" );
                         break;
@@ -372,7 +376,7 @@ void monster::die( map *here, Creature *nkiller )
                 continue;
             }
             if( corpse ) {
-                corpse->force_insert_item( it, pocket_type::CONTAINER );
+                ccb::domains::items::force_insert_item( *(corpse),  it, pocket_type::CONTAINER );
             } else {
                 here->add_item_or_charges( pos_bub( *here ), it );
             }
@@ -386,7 +390,7 @@ void monster::die( map *here, Creature *nkiller )
         }
     }
     if( corpse ) {
-        corpse->process( *here, nullptr, corpse.pos_bub( *here ) );
+        ccb::domains::items::process( *(corpse),  *here, nullptr, corpse.pos_bub( *here ) );
         if( reality_bubble().inbounds( pos_abs() ) ) {
             corpse.make_active();
         }
@@ -452,8 +456,8 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
         spawn_flags::use_spawn_rate );
 
     for( item &e : new_items ) {
-        e.randomize_rot();
-        e.preserve_location( pos_abs() );
+        ccb::domains::items::randomize_rot( e );
+        ccb::domains::items::preserve_location( e,  pos_abs() );
     }
 
     // for non corpses this is much simpler
@@ -467,7 +471,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
     // first put "on" things that are wearable
     for( item &it : new_items ) {
         if( has_flag( mon_flag_FILTHY ) ) {
-            if( ( it.is_armor() || it.is_pet_armor() ) && !it.is_gun() ) {
+            if( ( it.is_armor() || ccb::domains::items::is_pet_armor( it ) ) && !it.is_gun() ) {
                 // handle wearable guns as a special case
                 it.set_flag( json_flag_FILTHY );
                 for( item *pocket : it.get_contents().get_added_pockets_mutable() ) {
@@ -478,7 +482,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
 
         // add stuff that could be worn or strapped to the creature
         if( it.is_armor() ) {
-            corpse->force_insert_item( it, pocket_type::CONTAINER );
+            ccb::domains::items::force_insert_item( *(corpse),  it, pocket_type::CONTAINER );
         }
     }
 
@@ -491,7 +495,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
             for( item *worn_it : corpse->all_items_top() ) {
                 item_location loc;
                 std::pair<item_location, item_pocket *> internal_pocket =
-                    worn_it->best_pocket( it, loc, nullptr, false, true );
+                    ccb::domains::items::best_pocket( *(worn_it),  it, loc, nullptr, false, true );
                 if( internal_pocket.second != nullptr &&
                     ( current_best.second == nullptr ||
                       current_best.second->better_pocket( *internal_pocket.second, it ) ) ) {
@@ -501,7 +505,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
             if( current_best.second != nullptr ) {
                 current_best.second->insert_item( it );
             } else {
-                corpse->force_insert_item( it, pocket_type::CONTAINER );
+                ccb::domains::items::force_insert_item( *(corpse),  it, pocket_type::CONTAINER );
             }
         }
     }
@@ -524,12 +528,14 @@ void monster::spawn_dissectables_on_death( item *corpse ) const
             calendar::turn,
             spawn_flags::use_spawn_rate );
         for( item &dissectable : dissectables ) {
-            dissectable.dropped_from = entry.type;
+            if( !entry.type.is_null() || dissectable.runtime_state().corpse_data_ ) {
+                dissectable.runtime_state().ensure_corpse_data().dropped_from = entry.type;
+            }
             for( const flag_id &flg : entry.flags ) {
                 dissectable.set_flag( flg );
             }
             for( const fault_id &flt : entry.faults ) {
-                dissectable.set_fault( flt, false, nullptr, true );
+                ccb::domains::items::set_fault( dissectable,  flt, false, nullptr, true );
             }
             if( corpse ) {
                 corpse->put_in( dissectable, pocket_type::CORPSE );

@@ -37,6 +37,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -66,7 +67,7 @@ double mounted_damage_total( const item &weapon )
 {
     double total = 0.0;
     for( const auto &[damage_type, proficiency] : mounted_damage_proficiencies() ) {
-        total += std::max( 0, weapon.damage_melee( damage_type ) );
+        total += std::max( 0, ccb::domains::items::damage_melee( weapon,  damage_type ) );
     }
     if( weapon.is_null() ) {
         total = std::max( total, 1.0 );
@@ -83,7 +84,7 @@ double learned_mounted_damage_fraction( const Character &character, const item &
 
     double learned_damage = 0.0;
     for( const auto &[damage_type, proficiency] : mounted_damage_proficiencies() ) {
-        double amount = std::max( 0, weapon.damage_melee( damage_type ) );
+        double amount = std::max( 0, ccb::domains::items::damage_melee( weapon,  damage_type ) );
         if( weapon.is_null() && damage_type == damage_bash ) {
             amount = std::max( amount, 1.0 );
         }
@@ -114,7 +115,7 @@ void practice_mounted_melee( Character &character, const item &weapon )
         return;
     }
     for( const auto &[damage_type, proficiency] : mounted_damage_proficiencies() ) {
-        double amount = std::max( 0, weapon.damage_melee( damage_type ) );
+        double amount = std::max( 0, ccb::domains::items::damage_melee( weapon,  damage_type ) );
         if( weapon.is_null() && damage_type == damage_bash ) {
             amount = std::max( amount, 1.0 );
         }

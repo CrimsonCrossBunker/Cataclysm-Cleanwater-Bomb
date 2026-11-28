@@ -78,6 +78,9 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const furn_str_id furn_f_coffin_c( "f_coffin_c" );
@@ -162,8 +165,8 @@ void construct::done_grave( const tripoint_bub_ms &p, Character &player_characte
     map_stack its = here.i_at( p );
     for( const item &it : its ) {
         if( it.is_corpse() ) {
-            if( it.get_corpse_name().empty() ) {
-                if( it.get_mtype()->has_flag( mon_flag_HUMAN ) ) {
+            if( ccb::domains::items::get_corpse_name( it ).empty() ) {
+                if( ccb::domains::items::get_mtype( it )->has_flag( mon_flag_HUMAN ) ) {
                     if( player_character.has_trait( trait_SPIRITUAL ) ) {
                         player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
                         add_msg( m_good,
@@ -177,15 +180,15 @@ void construct::done_grave( const tripoint_bub_ms &p, Character &player_characte
                     player_character.add_morale( morale_funeral, 50, 75, 1_days, 1_hours );
                     add_msg( m_good,
                              _( "You feel sadness, but also relief after providing last rites for %s, whose name you will keep in your memory." ),
-                             it.get_corpse_name() );
+                             ccb::domains::items::get_corpse_name( it ) );
                 } else {
                     add_msg( m_neutral,
                              _( "You bury remains of %s, who joined uncounted masses perished in the Cataclysm." ),
-                             it.get_corpse_name() );
+                             ccb::domains::items::get_corpse_name( it ) );
                 }
             }
             get_event_bus().send<event_type::buries_corpse>(
-                player_character.getID(), it.get_mtype()->id, it.get_corpse_name() );
+                player_character.getID(), ccb::domains::items::get_mtype( it )->id, ccb::domains::items::get_corpse_name( it ) );
         }
     }
     if( player_character.has_quality( qual_CUT ) ) {
@@ -357,10 +360,10 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
         // if furniture has liquid in it and deconstructs into watertight containers then fill them
         if( f.has_flag( "LIQUIDCONT" ) && item_here.made_of( phase_id::LIQUID ) ) {
             for( item *it : drop ) {
-                if( it->get_remaining_capacity_for_liquid( item_here ) <= 0 ) {
+                if( ccb::domains::items::get_remaining_capacity_for_liquid( *(it),  item_here ) <= 0 ) {
                     continue;
                 }
-                item_here.charges -= it->fill_with( item_here, item_here.charges, false, true, true );
+                item_here.charges -= ccb::domains::items::fill_with( *(it),  item_here, item_here.charges, false, true, true );
                 if( item_here.charges <= 0 ) {
                     here.i_rem( p, &item_here );
                     break;
@@ -485,7 +488,7 @@ void construct::done_dig_grave( const tripoint_bub_ms &p, Character &who )
         if( it->is_armor() ) {
             it->set_flag( json_flag_FILTHY );
             it->set_damage( rng( 1, it->max_damage() - 1 ) );
-            it->rand_degradation();
+            ccb::domains::items::rand_degradation( *(it) );
         }
     }
     get_event_bus().send<event_type::exhumes_grave>( who.getID() );

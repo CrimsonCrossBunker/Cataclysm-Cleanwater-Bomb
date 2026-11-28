@@ -1,3 +1,4 @@
+#include "item_reload.h"
 #if CATA_ENABLE_LUA_PLATFORM
 
 #include "lua_platform_trade.h"
@@ -161,8 +162,8 @@ void hash_trade_item_inputs( std::uint64_t &value, const item &entry,
     hash_trade_part( value, entry.typeId().str() );
     hash_trade_integer( value, entry.uid().get_value() );
     hash_trade_integer( value, entry.charges );
-    hash_trade_integer( value, entry.price( true ) );
-    hash_trade_integer( value, entry.price_no_contents( true ) );
+    hash_trade_integer( value, ccb::domains::items::price( entry,  true ) );
+    hash_trade_integer( value, ccb::domains::items::price_no_contents( entry,  true ) );
     const auto hash_party_rule = [&]( const char *label, const Character &party_chr ) {
         if( const npc *party = party_chr.as_npc() ) {
             if( const faction_price_rule *rule = party->get_price_rules( entry ) ) {
@@ -434,7 +435,7 @@ std::optional<game_handle_error> validate_trade_item_line(
         };
     }
     if( line.quantity < available && resolved_item->is_container() &&
-        !resolved_item->container_type_pockets_empty() ) {
+        !ccb::domains::items::container_type_pockets_empty( *(resolved_item) ) ) {
         return game_handle_error{
             "unsupported_item",
             "partial charge quotes for containers with contents are unsupported"

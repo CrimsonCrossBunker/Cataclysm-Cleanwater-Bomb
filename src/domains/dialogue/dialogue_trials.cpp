@@ -1,5 +1,7 @@
 #include "dialogue_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -23,13 +25,13 @@ int total_price( const_talker const &seller, const itype_id &item_type )
 
     if( tmp.count_by_charges() ) {
         tmp.charges =  seller.charges_of( item_type );
-        price = tmp.price( true );
+        price = ccb::domains::items::price( tmp,  true );
     } else {
         std::vector < const item * > items = seller.const_items_with( [&item_type]( const item & e ) {
             return item_type == e.type->get_id();
         } );
         for( const item *it : items ) {
-            price += it->price( true );
+            price += ccb::domains::items::price( *(it),  true );
         }
     }
     return price;
@@ -162,7 +164,7 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
 {
     item new_item = item( item_id, calendar::turn );
     if( new_item.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
-        new_item.preserve_location( p );
+        ccb::domains::items::preserve_location( new_item,  p );
     }
     for( const std::string &flag : flags ) {
         new_item.set_flag( flag_id( flag ) );
@@ -232,7 +234,7 @@ void receive_item_group( const item_group_id &group_id, const dialogue &d, bool 
             new_item.set_flag( flag_id( flag ) );
         }
         if( new_item.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
-            new_item.preserve_location( p );
+            ccb::domains::items::preserve_location( new_item,  p );
         }
         if( add_talker ) {
             d.actor( false )->i_add_or_drop( new_item, force_equip );

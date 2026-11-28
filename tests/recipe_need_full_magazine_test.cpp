@@ -7,6 +7,7 @@
 #include "player_helpers.h"
 #include "recipe.h"
 #include "type_id.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
@@ -44,7 +45,7 @@ TEST_CASE( "ordinary_recipes_do_not_require_full_magazines", "[recipe][component
     SECTION( "an incomplete magazine is accepted without the flag" ) {
         Character &guy = prepare_crafter();
         item battery( itype_medium_battery_cell );
-        const int capacity = battery.ammo_capacity( ammo_battery );
+        const int capacity = ccb::domains::items::ammo_capacity( battery,  ammo_battery );
         REQUIRE( capacity > 1 );
         battery.ammo_set( battery.ammo_default(), capacity / 2 );
 
@@ -72,7 +73,7 @@ TEST_CASE( "NEED_FULL_MAGAZINE_only_filters_magazine_components", "[recipe][comp
 {
     Character &guy = prepare_crafter();
     const item battery( itype_medium_battery_cell );
-    const int capacity = battery.ammo_capacity( ammo_battery );
+    const int capacity = ccb::domains::items::ammo_capacity( battery,  ammo_battery );
     REQUIRE( capacity > 1 );
 
     guy.i_add( item( itype_chest_freezer ) );

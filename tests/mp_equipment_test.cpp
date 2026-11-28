@@ -51,6 +51,7 @@
 #include "rng.h"
 #include "rng_helpers.h"
 #include "type_id.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const faction_id faction_hells_raiders( "hells_raiders" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -330,7 +331,7 @@ TEST_CASE( "owned_equipment_does_not_implicitly_spill_or_remove_integrated_armor
         intent.disposition = item_disposition{ "inventory", 0, 0 };
         CHECK_FALSE( cata_mp::execute_equipment_intent( who, get_map(), intent ) );
         REQUIRE( bucket );
-        CHECK_FALSE( bucket->is_container_empty() );
+        CHECK_FALSE( ccb::domains::items::is_container_empty( *(bucket) ) );
         CHECK( source );
         CHECK( who.get_moves() == 1000 );
     }

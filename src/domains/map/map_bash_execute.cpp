@@ -1,4 +1,6 @@
 #include "map_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );
@@ -253,7 +255,7 @@ void map::bash_ter_furn( const tripoint_bub_ms &p, bash_params &params, bool rep
     } else if( smash_furn ) {
         furn_set( p, furn_bash.furn_set );
         for( item &it : i_at( p ) ) {
-            it.on_drop( p, *this );
+            ccb::domains::items::on_drop( it,  p, *this );
         }
         // HACK: Hack alert.
         // Signs have cosmetics associated with them on the submap since
@@ -492,7 +494,7 @@ void map::drop_bash_results( const map_data_common_t &ter_furn, const tripoint_b
 
         for( const std::pair<itype_id, int> &it_qty : it_qty_v )
         {
-            const std::vector<item_comp> sub_uncraft_components = item( it_qty.first ).get_uncraft_components();
+            const std::vector<item_comp> sub_uncraft_components = ccb::domains::items::get_uncraft_components( item( it_qty.first ) );
 
             if( sub_uncraft_components.empty() ) {
                 // if no subcomponents, just straight drop 100% of item count

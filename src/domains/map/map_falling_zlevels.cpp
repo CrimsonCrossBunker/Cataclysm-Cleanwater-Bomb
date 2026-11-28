@@ -3,6 +3,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 static const damage_type_id damage_bash( "bash" );
@@ -339,9 +342,9 @@ void map::drop_items( const tripoint_bub_ms &p )
 
         // Bash items at bottom since currently bash_items only bash glass items
         // FIXME: Hardcoded damage type!
-        int chance = static_cast<int>( 200 * i.resist( damage_bash, true ) / damage + 1 );
+        int chance = static_cast<int>( 200 * ccb::domains::items::resist( i,  damage_bash, true ) / damage + 1 );
         if( one_in( chance ) ) {
-            i.inc_damage();
+            ccb::domains::items::inc_damage( i );
         }
     }
 
@@ -603,10 +606,10 @@ bool map::try_fall( const tripoint_bub_ms &p, Creature *c )
         you->add_msg_if_player( m_info,
                                 _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
     } else if( !jetpack.is_null() ) {
-        if( jetpack.ammo_sufficient( you ) ) {
+        if( ccb::domains::items::ammo_sufficient( jetpack,  you ) ) {
             you->add_msg_player_or_npc( _( "You ignite your %s and use it to break the fall." ),
                                         _( "<npcname> uses their %s to break the fall." ), jetpack.tname() );
-            jetpack.activation_consume( 1, you->pos_bub(), you );
+            ccb::domains::items::activation_consume( jetpack,  1, you->pos_bub(), you );
         } else {
             you->add_msg_if_player( m_bad,
                                     _( "You attempt to break the fall with your %s but it is out of fuel!" ), jetpack.tname() );

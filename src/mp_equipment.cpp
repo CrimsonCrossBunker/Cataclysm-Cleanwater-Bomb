@@ -28,6 +28,7 @@
 #include "safe_reference.h"
 #include "translations.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace cata_mp
 {
@@ -38,7 +39,7 @@ bool needs_spill_choice( const Character &who, item_location source,
 {
     const item_location weapon = who.get_wielded_item();
     if( intent.disposition && intent.disposition->action != "drop" && weapon &&
-        weapon->will_spill() && !weapon->is_container_empty() ) {
+        ccb::domains::items::will_spill( *(weapon) ) && !ccb::domains::items::is_container_empty( *(weapon) ) ) {
         return true;
     }
     return !can_remove_from_item_pockets( who, source );

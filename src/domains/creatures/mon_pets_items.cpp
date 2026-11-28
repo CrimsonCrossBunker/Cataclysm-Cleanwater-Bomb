@@ -1,4 +1,8 @@
 #include "mon_internal.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_monster_armor( "monster_armor" );
 static const flag_id json_flag_FILTHY( "FILTHY" );
@@ -12,7 +16,7 @@ int monster::get_worn_armor_val( const damage_type_id &dt ) const
         return 0;
     }
     if( armor_item ) {
-        return armor_item->resist( dt );
+        return ccb::domains::items::resist( *(armor_item),  dt );
     }
     return 0;
 }
@@ -85,7 +89,7 @@ std::vector<item *> monster::get_pet_storages()
 const item *monster::find_pet_storage( const item &cargo ) const
 {
     for( const item *storage : get_pet_storages() ) {
-        if( storage->can_contain_directly( cargo ).success() ) {
+        if( ccb::domains::items::can_contain_directly( *(storage),  cargo ).success() ) {
             return storage;
         }
     }
@@ -321,7 +325,7 @@ units::energy monster::use_mech_power( units::energy amt )
     }
     const int max_drain = battery_item->ammo_remaining( );
     const int consumption = std::min( static_cast<int>( units::to_kilojoule( amt ) ), max_drain );
-    battery_item->ammo_consume( consumption, pos_bub(), nullptr );
+    ccb::domains::items::ammo_consume( *(battery_item),  consumption, pos_bub(), nullptr );
     return units::from_kilojoule( static_cast<std::int64_t>( consumption ) );
 }
 
@@ -362,7 +366,7 @@ void monster::generate_inventory( bool disableDrops )
 
     for( item &it : new_items ) {
         if( has_flag( mon_flag_FILTHY ) ) {
-            if( ( it.is_armor() || it.is_pet_armor() ) && !it.is_gun() ) {
+            if( ( it.is_armor() || ccb::domains::items::is_pet_armor( it ) ) && !it.is_gun() ) {
                 // handle wearable guns as a special case
                 it.set_flag( json_flag_FILTHY );
                 for( item *pocket : it.get_contents().get_added_pockets_mutable() ) {
@@ -439,7 +443,7 @@ void monster::init_from_item( item &itm )
             set_speed_base( type->speed );
         }
         // if parent corpse is revives healthy *and* dormant, so will the monster
-        const mtype *corpse_mtype = itm.get_mtype();
+        const mtype *corpse_mtype = ccb::domains::items::get_mtype( itm );
         if( hp > 0 && corpse_mtype->has_flag( mon_flag_REVIVES_HEALTHY ) &&
             corpse_mtype->has_flag( mon_flag_DORMANT ) ) {
             hp = type->hp;

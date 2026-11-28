@@ -38,6 +38,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 void vertical_move_choices::serialize( JsonOut &out ) const
 {
@@ -379,7 +380,7 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
     const bool ladder = here.has_flag( ter_furn_flag::TFLAG_LADDER, origin );
     const auto weapon = who.get_wielded_item();
     if( !flying && !ladder && ( who.get_working_arm_count() < 1 ||
-                                ( weapon && weapon->is_two_handed( who ) ) ) ) {
+                                ( weapon && ccb::domains::items::is_two_handed( *(weapon),  who ) ) ) ) {
         return result;
     }
     bool adjacent_climb = false;
@@ -724,7 +725,7 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             if( !here.has_floor_or_support( vertical ) ) {
                 const auto weapon = who.get_wielded_item();
                 if( !who.has_flag( json_character_flag( "CLIMB_FLYING" ) ) &&
-                    !here.has_flag( ter_furn_flag::TFLAG_LADDER, pos ) && weapon && weapon->is_two_handed( who ) ) {
+                    !here.has_flag( ter_furn_flag::TFLAG_LADDER, pos ) && weapon && ccb::domains::items::is_two_handed( *(weapon),  who ) ) {
                     choices.wielded_uid = weapon->uid().get_value();
                     option.unwield = true;
                 }

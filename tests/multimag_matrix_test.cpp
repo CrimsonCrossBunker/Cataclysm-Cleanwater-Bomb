@@ -41,6 +41,8 @@
 #include "value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 // Cartesian product of 1-3 pockets over the ammotype palette, installed
 // as runtime itypes. Same-ammo tuples are intentional: they exercise
@@ -277,7 +279,7 @@ bool load_pocket( item_location &host, int pocket_idx,
         api_used = "no_default_ammo";
         return false;
     }
-    std::vector<item_pocket *> pockets = host->get_pockets(
+    std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( *(host), 
     []( const item_pocket & ) {
         return true;
     } );
@@ -298,7 +300,7 @@ bool load_pocket( item_location &host, int pocket_idx,
 int pocket_count_for( const item &it )
 {
     int n = 0;
-    for( const item_pocket *p : it.get_pockets( []( const item_pocket & ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( it,  []( const item_pocket & ) {
     return true;
 } ) ) {
         if( p->is_type( pocket_type::MAGAZINE ) || p->is_type( pocket_type::MAGAZINE_WELL ) ) {
@@ -420,7 +422,7 @@ TEST_CASE( "multimag_matrix_tool_consume_drains_each_pocket",
         }
 
         std::vector<int> before;
-        for( const item_pocket *p : host->get_pockets( []( const item_pocket & ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *(host),  []( const item_pocket & ) {
         return true;
     } ) ) {
             if( p->is_type( pocket_type::MAGAZINE ) ) {
@@ -429,11 +431,11 @@ TEST_CASE( "multimag_matrix_tool_consume_drains_each_pocket",
         }
         REQUIRE( before.size() == spec.pockets.size() );
 
-        const int got = host->consume_tool_uses( 1, here, pos, &chr );
+        const int got = ccb::domains::items::consume_tool_uses( *(host),  1, here, pos, &chr );
         CHECK( got == 1 );
 
         std::vector<int> after;
-        for( const item_pocket *p : host->get_pockets( []( const item_pocket & ) {
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *(host),  []( const item_pocket & ) {
         return true;
     } ) ) {
             if( p->is_type( pocket_type::MAGAZINE ) ) {
@@ -488,10 +490,10 @@ TEST_CASE( "multimag_matrix_reload_pocket_index_loads_target",
             item_location ammo_loc = chr.i_add( make_synth_ammo( ammo_id, qty ) );
             REQUIRE( ammo_loc );
 
-            const bool reloaded = host->reload( chr, ammo_loc, qty, target_idx );
+            const bool reloaded = ccb::domains::items::reload( *(host),  chr, ammo_loc, qty, target_idx );
             CAPTURE( reloaded );
 
-            std::vector<item_pocket *> pockets = host->get_pockets(
+            std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( *(host), 
             []( const item_pocket & ) {
                 return true;
             } );
@@ -529,7 +531,7 @@ TEST_CASE( "multimag_matrix_unload_action_rated_good_when_loaded",
     for( const synth_spec &spec : synth_registry() ) {
         CAPTURE( spec.id.str() );
         item host( spec.id );
-        std::vector<item_pocket *> pockets = host.get_pockets(
+        std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( host, 
         []( const item_pocket & ) {
             return true;
         } );
@@ -587,7 +589,7 @@ TEST_CASE( "multimag_matrix_fire_gun_no_invalid_or_shortage",
         dummy.setpos( get_map(), tripoint_bub_ms( point_bub_ms::zero, 0 ) );
 
         item gun( spec.id );
-        std::vector<item_pocket *> pockets = gun.get_pockets(
+        std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( gun, 
         []( const item_pocket & p ) {
             return p.is_type( pocket_type::MAGAZINE ) || p.is_type( pocket_type::MAGAZINE_WELL );
         } );
@@ -624,7 +626,7 @@ TEST_CASE( "multimag_matrix_tool_uses_remaining_local_after_load",
         CAPTURE( spec.id.str() );
         item tool( spec.id );
 
-        std::vector<item_pocket *> pockets = tool.get_pockets(
+        std::vector<item_pocket *> pockets = ccb::domains::items::get_pockets( tool, 
         []( const item_pocket & p ) {
             return p.is_type( pocket_type::MAGAZINE ) || p.is_type( pocket_type::MAGAZINE_WELL );
         } );
@@ -646,7 +648,7 @@ TEST_CASE( "multimag_matrix_tool_uses_remaining_local_after_load",
             expected = 0;
         }
 
-        const int local = tool.tool_uses_remaining_local();
+        const int local = ccb::domains::items::tool_uses_remaining_local( tool );
         CAPTURE( expected );
         CAPTURE( local );
         CHECK( local == expected );
@@ -659,7 +661,7 @@ namespace
 std::vector<int> magazine_live_charges( const item &host )
 {
     std::vector<int> out;
-    for( const item_pocket *p : host.get_pockets( []( const item_pocket & q ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( host,  []( const item_pocket & q ) {
     return q.is_type( pocket_type::MAGAZINE );
     } ) ) {
         out.push_back( pocket_live_charges( p ) );
@@ -703,15 +705,15 @@ TEST_CASE( "multimag_matrix_gunmod_mode_override_drains_modded_rate",
             }
             t.gunmod->hide_modes.insert( gun_mode_DEFAULT );
         } );
-        host->force_insert_item( item( mod_id ), pocket_type::MOD );
-        host->update_modified_pockets();
+        ccb::domains::items::force_insert_item( *(host),  item( mod_id ), pocket_type::MOD );
+        ccb::domains::items::update_modified_pockets( *(host) );
 
-        const std::map<gun_mode_id, gun_mode> modes = host->gun_all_modes();
+        const std::map<gun_mode_id, gun_mode> modes = ccb::domains::items::gun_all_modes( *(host) );
         CHECK( modes.count( gun_mode_MODE_X ) == 1 );
         CHECK( modes.count( gun_mode_DEFAULT ) == 0 );
 
         const std::vector<int> before = magazine_live_charges( *host );
-        const int got = host->consume_shots( gun_mode_MODE_X, 1, here, pos, &chr );
+        const int got = ccb::domains::items::consume_shots( *(host),  gun_mode_MODE_X, 1, here, pos, &chr );
         CHECK( got == 1 );
         const std::vector<int> after = magazine_live_charges( *host );
         REQUIRE( before.size() == after.size() );
@@ -751,13 +753,13 @@ TEST_CASE( "multimag_matrix_consumption_mods_override_each_pocket",
                 t.mod->consumption_mods.push_back( cm );
             }
         } );
-        host->force_insert_item( item( mod_id ), pocket_type::MOD );
-        host->update_modified_pockets();
+        ccb::domains::items::force_insert_item( *(host),  item( mod_id ), pocket_type::MOD );
+        ccb::domains::items::update_modified_pockets( *(host) );
 
         const std::vector<int> before = magazine_live_charges( *host );
         const int got = spec.is_gun
-                        ? host->consume_shots( gun_mode_DEFAULT, 1, here, pos, &chr )
-                        : host->consume_tool_uses( 1, here, pos, &chr );
+                        ? ccb::domains::items::consume_shots( *(host),  gun_mode_DEFAULT, 1, here, pos, &chr )
+                        : ccb::domains::items::consume_tool_uses( *(host),  1, here, pos, &chr );
         CHECK( got == 1 );
         const std::vector<int> after = magazine_live_charges( *host );
         REQUIRE( before.size() == after.size() );
@@ -777,7 +779,7 @@ TEST_CASE( "multimag_matrix_capacity_mods_scale_integral_pockets",
         item host( spec.id );
         std::vector<int> base;
         for( size_t i = 0; i < spec.pockets.size(); ++i ) {
-            const item_pocket *p = host.pocket_by_id( "p" + std::to_string( i ) );
+            const item_pocket *p = ccb::domains::items::pocket_by_id( host,  "p" + std::to_string( i ) );
             REQUIRE( p != nullptr );
             base.push_back( p->ammo_capacity( spec.pockets[i] ) );
         }
@@ -791,14 +793,14 @@ TEST_CASE( "multimag_matrix_capacity_mods_scale_integral_pockets",
             cm.multiply = 2.0f;
             t.mod->capacity_mods.push_back( cm );
         } );
-        host.force_insert_item( item( mod_id ), pocket_type::MOD );
-        host.update_modified_pockets();
+        ccb::domains::items::force_insert_item( host,  item( mod_id ), pocket_type::MOD );
+        ccb::domains::items::update_modified_pockets( host );
 
-        const item_pocket *p0 = host.pocket_by_id( "p0" );
+        const item_pocket *p0 = ccb::domains::items::pocket_by_id( host,  "p0" );
         REQUIRE( p0 != nullptr );
         CHECK( p0->ammo_capacity( spec.pockets[0] ) == std::lround( base[0] * 2.0 ) );
         for( size_t i = 1; i < spec.pockets.size(); ++i ) {
-            const item_pocket *pi = host.pocket_by_id( "p" + std::to_string( i ) );
+            const item_pocket *pi = ccb::domains::items::pocket_by_id( host,  "p" + std::to_string( i ) );
             REQUIRE( pi != nullptr );
             CAPTURE( i, spec.pockets[i].str() );
             CHECK( pi->ammo_capacity( spec.pockets[i] ) == base[i] );

@@ -37,6 +37,9 @@
 #include "vehicle.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace
 {
@@ -75,16 +78,16 @@ TEST_CASE( "liquid_transfer_charges_its_actor_and_refreshes_its_carried_weight",
     target.item_loc = who.get_wielded_item();
     item water( itype_id( "water_clean" ), calendar::turn, 20 );
     water.set_owner( faction_id( "your_followers" ) );
-    water.set_old_owner( faction_id( "free_merchants" ) );
-    const int capacity = target.item_loc->get_remaining_capacity_for_liquid( water, true );
+    ccb::domains::items::set_old_owner( water,  faction_id( "free_merchants" ) );
+    const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( *(target.item_loc),  water, true );
     REQUIRE( capacity > 0 );
     water.charges = capacity + 1;
     const units::mass before = who.weight_carried();
     REQUIRE( liquid_handler::transfer_liquid( who, water, target ) );
     CHECK( water.charges == 1 );
-    CHECK( target.item_loc->legacy_front().charges == capacity );
-    CHECK( target.item_loc->legacy_front().get_owner() == water.get_owner() );
-    CHECK( target.item_loc->legacy_front().get_old_owner() == water.get_old_owner() );
+    CHECK( ccb::domains::items::legacy_front( *(target.item_loc) ).charges == capacity );
+    CHECK( ccb::domains::items::legacy_front( *(target.item_loc) ).get_owner() == water.get_owner() );
+    CHECK( ccb::domains::items::legacy_front( *(target.item_loc) ).get_old_owner() == water.get_old_owner() );
     CHECK( who.weight_carried() > before );
     CHECK( who.weight_carried() == target.item_loc->weight() );
     CHECK( who.get_moves() == 1400 );
@@ -116,8 +119,8 @@ TEST_CASE( "liquid_transfer_rejects_missing_self_and_non_transfer_destinations",
         who.set_wielded_item( item( itype_id( "bottle_plastic" ) ) );
         target.dest_opt = LD_ITEM;
         target.item_loc = who.get_wielded_item();
-        REQUIRE( target.item_loc->fill_with( water, 1 ) == 1 );
-        item &inside = target.item_loc->legacy_front();
+        REQUIRE( ccb::domains::items::fill_with( *(target.item_loc),  water, 1 ) == 1 );
+        item &inside = ccb::domains::items::legacy_front( *(target.item_loc) );
         CHECK_FALSE( liquid_handler::transfer_liquid( who, inside, target ) );
         CHECK( inside.charges == 1 );
         return;
@@ -238,12 +241,12 @@ TEST_CASE( "integral_unload_settles_only_fuel_actually_transferred",
     npc &who = fixture.actor();
     who.set_wielded_item( item( itype_id( "test_multimag_turret_flamethrower" ) ) );
     item_location gun = who.get_wielded_item();
-    REQUIRE( gun->uses_firing_requirements() );
-    item_pocket *fuel = gun->pocket_by_id( "fuel" );
+    REQUIRE( ccb::domains::items::uses_firing_requirements( *(gun) ) );
+    item_pocket *fuel = ccb::domains::items::pocket_by_id( *(gun),  "fuel" );
     REQUIRE( fuel );
     item gasoline( itype_id( "gasoline" ), calendar::turn, 20 );
     gasoline.set_owner( faction_id( "your_followers" ) );
-    gasoline.set_old_owner( faction_id( "free_merchants" ) );
+    ccb::domains::items::set_old_owner( gasoline,  faction_id( "free_merchants" ) );
     REQUIRE( fuel->insert_item( gasoline ).success() );
     gun->set_flag( flag_FILTHY );
 
@@ -254,7 +257,7 @@ TEST_CASE( "integral_unload_settles_only_fuel_actually_transferred",
     destination.item_loc = item_location( map_cursor( who.pos_bub() ), &bottle );
     item existing = gasoline;
     existing.charges = 10000;
-    const int capacity = bottle.get_remaining_capacity_for_liquid( existing, true );
+    const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( bottle,  existing, true );
     REQUIRE( capacity > gasoline.charges );
     int transferred = 5;
     bool cancel = false;
@@ -271,8 +274,8 @@ TEST_CASE( "integral_unload_settles_only_fuel_actually_transferred",
     }
     existing.charges = capacity - transferred;
     existing.set_flag( flag_FILTHY );
-    REQUIRE( bottle.fill_with( existing, existing.charges ) == existing.charges );
-    const int before_bottle = bottle.legacy_front().charges;
+    REQUIRE( ccb::domains::items::fill_with( bottle,  existing, existing.charges ) == existing.charges );
+    const int before_bottle = ccb::domains::items::legacy_front( bottle ).charges;
     // Direct fixture construction bypasses normal wield/reload cache updates.
     who.invalidate_weight_carried_cache();
     const units::mass before_weight = who.weight_carried();
@@ -293,12 +296,12 @@ TEST_CASE( "integral_unload_settles_only_fuel_actually_transferred",
     } );
     CHECK( calls == 1 );
     CHECK( complete == ( transferred == gasoline.charges ) );
-    CHECK( gun->ammo_remaining_in_pocket( "fuel" ) == gasoline.charges - transferred );
-    CHECK( bottle.legacy_front().charges == before_bottle + transferred );
-    CHECK( gun->ammo_remaining_in_pocket( "fuel" ) + bottle.legacy_front().charges ==
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(gun),  "fuel" ) == gasoline.charges - transferred );
+    CHECK( ccb::domains::items::legacy_front( bottle ).charges == before_bottle + transferred );
+    CHECK( ccb::domains::items::ammo_remaining_in_pocket( *(gun),  "fuel" ) + ccb::domains::items::legacy_front( bottle ).charges ==
            gasoline.charges + before_bottle );
-    CHECK( bottle.legacy_front().get_owner() == gasoline.get_owner() );
-    CHECK( bottle.legacy_front().get_old_owner() == gasoline.get_old_owner() );
+    CHECK( ccb::domains::items::legacy_front( bottle ).get_owner() == gasoline.get_owner() );
+    CHECK( ccb::domains::items::legacy_front( bottle ).get_old_owner() == gasoline.get_old_owner() );
     if( transferred > 0 ) {
         CHECK( who.weight_carried() < before_weight );
     } else {
@@ -318,7 +321,7 @@ TEST_CASE( "integral_unload_keeps_earlier_transfers_when_a_later_stack_is_partia
     npc &who = fixture.actor();
     who.set_wielded_item( item( itype_id( "test_multimag_turret_flamethrower" ) ) );
     item_location gun = who.get_wielded_item();
-    item_pocket *fuel = gun->pocket_by_id( "fuel" );
+    item_pocket *fuel = ccb::domains::items::pocket_by_id( *(gun),  "fuel" );
     REQUIRE( fuel );
     item gasoline( itype_id( "gasoline" ), calendar::turn, 10 );
     REQUIRE( fuel->insert_item( gasoline, false, false ).success() );
@@ -331,10 +334,10 @@ TEST_CASE( "integral_unload_keeps_earlier_transfers_when_a_later_stack_is_partia
     destination.item_loc = item_location( map_cursor( who.pos_bub() ), &bottle );
     item existing = gasoline;
     existing.charges = 10000;
-    const int capacity = bottle.get_remaining_capacity_for_liquid( existing, true );
+    const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( bottle,  existing, true );
     REQUIRE( capacity > 12 );
     existing.charges = capacity - 12;
-    REQUIRE( bottle.fill_with( existing, existing.charges ) == existing.charges );
+    REQUIRE( ccb::domains::items::fill_with( bottle,  existing, existing.charges ) == existing.charges );
     item moved = gasoline;
     moved.charges = 12;
     const int unload_cost = ccb::domains::character::item_reload_cost( who,  *gun, moved, 12 ) / 2;
@@ -348,7 +351,7 @@ TEST_CASE( "integral_unload_keeps_earlier_transfers_when_a_later_stack_is_partia
     CHECK( calls == 2 );
     REQUIRE( fuel->all_items_top().size() == 1 );
     CHECK( fuel->all_items_top().front()->charges == 8 );
-    CHECK( bottle.legacy_front().charges == capacity );
+    CHECK( ccb::domains::items::legacy_front( bottle ).charges == capacity );
     CHECK( who.get_moves() == 1500 - unload_cost - 200 );
     CHECK( get_avatar().get_moves() == 517 );
 }
@@ -374,8 +377,8 @@ TEST_CASE( "unload_liquid_destination_uses_vehicle_and_tank_identity",
     who.set_wielded_item( item( itype_id( "bottle_plastic" ) ) );
     item water( itype_id( "water_clean" ), calendar::turn, 2 );
     item_location root = who.get_wielded_item();
-    REQUIRE( root->fill_with( water, 2 ) == 2 );
-    item &source = root->legacy_front();
+    REQUIRE( ccb::domains::items::fill_with( *(root),  water, 2 ) == 2 );
+    item &source = ccb::domains::items::legacy_front( *(root) );
     unload_liquid_choice choice;
     choice.source = source.uid().get_value();
     choice.kind = LD_VEH;

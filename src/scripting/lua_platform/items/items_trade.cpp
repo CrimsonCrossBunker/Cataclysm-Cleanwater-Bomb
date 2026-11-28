@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/items/items_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -139,7 +140,7 @@ std::optional<game_handle_error> insert_owned_trade_item(
         };
     }
     if( notify_pickup ) {
-        result.on_pickup( character );
+        ccb::domains::items::on_pickup( result,  character );
     }
     inserted.character = &character;
     inserted.value = &result;
@@ -394,7 +395,7 @@ std::optional<game_handle_error> stage_platform_trade_items(
             };
         }
         if( request.quantity < available && resolved.value->is_container() &&
-            !resolved.value->container_type_pockets_empty() ) {
+            !ccb::domains::items::container_type_pockets_empty( *(resolved.value) ) ) {
             return game_handle_error{
                 "unsupported_item",
                 "partial trade charges for containers with contents are unsupported"

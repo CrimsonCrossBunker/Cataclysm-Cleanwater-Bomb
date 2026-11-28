@@ -1,5 +1,6 @@
 #include "dialogue_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const zone_type_id zone_type_NPC_INVESTIGATE_ONLY( "NPC_INVESTIGATE_ONLY" );
 static const zone_type_id zone_type_NPC_NO_INVESTIGATE( "NPC_NO_INVESTIGATE" );
@@ -217,7 +218,7 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
             phrase.replace( fa, l, item::nname( item_type, 2 ) );
         } else if( tag == "<topic_item_price>" ) {
             item tmp( item_type );
-            phrase.replace( fa, l, format_money( tmp.price( true ) ) );
+            phrase.replace( fa, l, format_money( ccb::domains::items::price( tmp,  true ) ) );
         } else if( tag == "<topic_item_my_total_price>" ) {
             int price = total_price( me, item_type );
             phrase.replace( fa, l, format_money( price ) );

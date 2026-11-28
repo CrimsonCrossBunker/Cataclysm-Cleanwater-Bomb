@@ -2,6 +2,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -99,8 +100,8 @@ static bool has_combat_action_window( const npc &who, const npc_short_term_cache
             }
         } else if( const Character *shooter = enemy.as_character() ) {
             const item_location gun = shooter->get_wielded_item();
-            if( gun && gun->is_gun() && gun->ammo_sufficient( shooter ) &&
-                here.sees( enemy_pos, here_pos, gun->gun_range( shooter ) ) ) {
+            if( gun && gun->is_gun() && ccb::domains::items::ammo_sufficient( *(gun),  shooter ) &&
+                here.sees( enemy_pos, here_pos, ccb::domains::items::gun_range( *(gun),  shooter ) ) ) {
                 return false;
             }
         }
@@ -137,7 +138,7 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
         const iuse_actor *healing = use ? use->get_actor_ptr() : nullptr;
         if( healing && healing->is_healing_actor() && !medicine.is_filthy() &&
             craft_reservation::usable_by_automation( medicine ) &&
-            medicine.ammo_sufficient( &who ) &&
+            ccb::domains::items::ammo_sufficient( medicine,  &who ) &&
             ( !urgent.bleed || healing->healing_stopbleed_level( who ) > 0 ) &&
             has_combat_action_window( who, cache, target, healing->healing_action_cost( who ) ) ) {
             cache.can_heal = urgent;
@@ -152,8 +153,8 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
     }
     const item_location weapon = who.get_wielded_item();
     if( !weapon || !weapon->is_gun() || weapon->ammo_remaining() != 0 ||
-        weapon->ammo_sufficient( &who ) ||
-        ( who.rules.has_flag( ally_rule::use_silent ) && !weapon->is_silent() ) ||
+        ccb::domains::items::ammo_sufficient( *(weapon),  &who ) ||
+        ( who.rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *(weapon) ) ) ||
         !craft_reservation::usable_by_automation( *weapon ) || !ccb::domains::character::can_reload( who,  *weapon ) ) {
         return npc_undecided;
     }
@@ -204,7 +205,7 @@ npc_action npc::autonomous_needs_action()
             const item &medical = get_healing_item( treatment );
             if( !medical.is_null() && !medical.is_filthy() &&
                 medical.is_owned_by( *this, true ) &&
-                craft_reservation::usable_by_automation( medical ) && medical.ammo_sufficient( this ) ) {
+                craft_reservation::usable_by_automation( medical ) && ccb::domains::items::ammo_sufficient( medical,  this ) ) {
                 choices.emplace_back( autonomous_care_priority( *this ) / 1000.0f, "heal" );
             }
         }
@@ -357,7 +358,7 @@ npc_action npc::autonomous_combat_action()
     const auto treatment_window = [this]( int approach_moves, int approach_tiles = 0 ) {
         item &medical = get_healing_item( ai_cache.can_heal );
         if( medical.is_null() || medical.is_filthy() ||
-            !craft_reservation::usable_by_automation( medical ) || !medical.ammo_sufficient( this ) ) {
+            !craft_reservation::usable_by_automation( medical ) || !ccb::domains::items::ammo_sufficient( medical,  this ) ) {
             return false;
         }
         const use_function *use = medical.get_use( "heal" );
@@ -503,11 +504,11 @@ void npc::evaluate_best_attack( const Creature *target )
                 compare( std::make_shared<npc_attack_activate_item>( *it ), "(as ACTIVATED) ", it );
             }
             if( rules.has_flag( ally_rule::use_guns ) ) {
-                for( const std::pair<const gun_mode_id, gun_mode> &mode : it->gun_all_modes() ) {
+                for( const std::pair<const gun_mode_id, gun_mode> &mode : ccb::domains::items::gun_all_modes( *(it) ) ) {
                     if( !mode.second.melee() && !mode.second.flags.count( "NPC_AVOID" ) &&
-                        mode.second->ammo_sufficient( this ) && can_use( *mode.second.target ) &&
+                        ccb::domains::items::ammo_sufficient( *(mode.second),  this ) && can_use( *mode.second.target ) &&
                         ( !is_player_ally() || !rules.has_flag( ally_rule::use_silent ) ||
-                          mode.second->is_silent() ) ) {
+                          ccb::domains::items::is_silent( *(mode.second) ) ) ) {
                         compare( std::make_shared<npc_attack_gun>( *it, mode.first, mode.second ), "(as FIRED) ", it );
                     }
                 }

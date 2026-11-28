@@ -4,6 +4,8 @@
 #include "cata_assert.h"
 #include "item.h"
 #include "item_tname.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 advanced_inv_listitem::advanced_inv_listitem( const item_location &an_item, int index, int count,
         aim_location area, bool from_vehicle )
@@ -12,14 +14,14 @@ advanced_inv_listitem::advanced_inv_listitem( const item_location &an_item, int 
     , id( an_item->typeId() )
     , name( an_item->tname( count ) )
     , name_without_prefix( an_item->tname( 1, tname::tname_sort_key ) )
-    , contents_count( an_item->aggregated_contents().count )
+    , contents_count( ccb::domains::items::aggregated_contents( *(an_item) ).count )
     , autopickup( get_auto_pickup().has_rule( & * an_item ) )
     , stacks( count )
       // stacks is always 1 for count_by_charges items, so count * count() == count()
     , amount( an_item->count_by_charges() ? an_item->count() : count )
     , volume( an_item->volume() * stacks )
     , weight( an_item->weight() * stacks )
-    , cat( &an_item->get_category_of_contents() )
+    , cat( &ccb::domains::items::get_category_of_contents( *(an_item) ) )
     , from_vehicle( from_vehicle )
 {
     items.push_back( an_item );
@@ -34,7 +36,7 @@ advanced_inv_listitem::advanced_inv_listitem( const std::vector<item_location> &
     items( list ),
     name( list.front()->tname( 1 ) ),
     name_without_prefix( list.front()->tname( 1, tname::tname_sort_key ) ),
-    contents_count( list.front()->aggregated_contents().count ),
+    contents_count( ccb::domains::items::aggregated_contents( *(list.front()) ).count ),
     autopickup( get_auto_pickup().has_rule( & * list.front() ) ),
     stacks( list.size() ),
     amount( [ & list]()
@@ -48,7 +50,7 @@ advanced_inv_listitem::advanced_inv_listitem( const std::vector<item_location> &
 () ),
 volume( list.front()->volume() * stacks ),
 weight( list.front()->weight() * stacks ),
-cat( &list.front()->get_category_of_contents() ),
+cat( &ccb::domains::items::get_category_of_contents( *(list.front()) ) ),
 from_vehicle( from_vehicle )
 {
     cata_assert( stacks >= 1 );

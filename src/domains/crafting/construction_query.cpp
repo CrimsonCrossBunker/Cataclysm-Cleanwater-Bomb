@@ -78,6 +78,7 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
 
 static const construction_category_id construction_category_DECONSTRUCT( "DECONSTRUCT" );
 static const construction_category_id construction_category_REPAIR( "REPAIR" );
@@ -103,7 +104,7 @@ static std::string furniture_qualities_string( const furn_id &fid )
     const iteminfo_query quality_query( quality_part );
     // Render info into info_vec
     std::vector<iteminfo> info_vec;
-    pseudo.qualities_info( info_vec, &quality_query, 1, false );
+    ccb::domains::items::qualities_info( pseudo,  info_vec, &quality_query, 1, false );
     // Get a newline-separated string of quality info, then parse and print each line
     ret += format_item_info( info_vec, {} );
 

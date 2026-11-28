@@ -55,6 +55,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_narcosis( "narcosis" );
@@ -454,7 +456,7 @@ static consumption_result try_consume( npc &p, Character &giver, item &it,
             reason = p.chat_snippets().snip_consume_cant_consume.translated();
             return REFUSED;
         } else {
-            if( to_eat.rotten() && !p.has_trait( trait_SAPROVORE ) ) {
+            if( ccb::domains::items::rotten( to_eat ) && !p.has_trait( trait_SAPROVORE ) ) {
                 //TODO: once npc needs are operational again check npc hunger state and allow eating if desperate
                 reason = p.chat_snippets().snip_consume_rotten.translated();
                 return REFUSED;
@@ -632,7 +634,7 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         ( donor->is_worn( *loc ) && !donor->can_takeoff( *loc ).success() ) ) {
         return { _( "How?" ) };
     }
-    if( loc->is_dangerous() && !donor->has_trait( trait_DEBUG_MIND_CONTROL ) ) {
+    if( ccb::domains::items::is_dangerous( *(loc) ) && !donor->has_trait( trait_DEBUG_MIND_CONTROL ) ) {
         return { me_npc->chat_snippets().snip_give_dangerous.translated() };
     }
 
@@ -654,7 +656,7 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         if( volume && weight ) {
             const std::string accepted = me_npc->chat_snippets().snip_give_carry.translated();
             item prepared = *loc;
-            prepared.set_favorite( true );
+            ccb::domains::items::set_favorite( prepared,  true );
             prepared.set_owner( *me_npc );
             ccb::domains::character::transfer_item_to_inventory( *(me_npc),  loc, std::move( prepared ), false, donor );
             if( !loc ) {

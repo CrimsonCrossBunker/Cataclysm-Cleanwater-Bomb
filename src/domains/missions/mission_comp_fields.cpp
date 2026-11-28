@@ -31,6 +31,8 @@
 #include "value_ptr.h"
 #include "weather.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 
@@ -157,7 +159,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
             } else {
                 used_seed = player_character.use_amount( seed_id, 1 );
             }
-            used_seed.front().set_age( 0_turns );
+            ccb::domains::items::set_age( used_seed.front(),  0_turns );
             bay.add_item_or_charges( plot, used_seed.front() );
             bay.set( plot, north_america::planted_soil( bay.ter( plot ) ), furn_f_plant_seed );
             limiting_number--;
@@ -299,7 +301,7 @@ void talk_function::field_harvest( npc &p, const std::string &place )
     }
     bay.save();
     tmp = item( plant_types[plant_index], calendar::turn );
-    int merch_amount = std::max( 0, ( number_plants * tmp.price( true ) / 250 ) - number_plots );
+    int merch_amount = std::max( 0, ( number_plants * ccb::domains::items::price( tmp,  true ) / 250 ) - number_plots );
     bool liquidate = false;
 
     if( !player_character.has_amount( itype_FMCNote, number_plots ) ) {

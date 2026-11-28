@@ -119,6 +119,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -162,8 +166,8 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     }
 
     auto filter = [this]( const item & itm ) {
-        return itm.is_armor() && !itm.is_firearm() && !itm.is_power_armor() && !itm.is_gunmod() &&
-               itm.made_of_any( materials ) && !itm.has_flag( flag_INTEGRATED );
+        return itm.is_armor() && !ccb::domains::items::is_firearm( itm ) && !ccb::domains::items::is_power_armor( itm ) && !itm.is_gunmod() &&
+               ccb::domains::items::made_of_any( itm,  materials ) && !itm.has_flag( flag_INTEGRATED );
     };
     // note: if !p.is_npc() then p is avatar.
     item_location loc = game_menus::inv::titled_filter_menu(
@@ -193,7 +197,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
 
     // Cache available materials
     std::map< itype_id, bool > has_enough;
-    const int items_needed = mod.base_volume() / 750_ml + 1;
+    const int items_needed = ccb::domains::items::base_volume( mod ) / 750_ml + 1;
     const temp_crafting_inventory &crafting_inv = p->crafting_inventory( here );
     const std::function<bool( const item & )> is_filthy_filter = is_crafting_component;
 
@@ -209,9 +213,9 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     }
 
     // We need extra thread to lose it on bad rolls
-    const int thread_needed = mod.base_volume() / 125_ml + 10;
+    const int thread_needed = ccb::domains::items::base_volume( mod ) / 125_ml + 10;
 
-    const auto valid_mods = mod.find_armor_data()->valid_mods;
+    const auto valid_mods = ccb::domains::items::find_armor_data( mod )->valid_mods;
 
     const auto get_compare_color = [&]( const float before, const float after,
     const bool higher_is_better ) {
@@ -232,7 +236,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     for( const clothing_mod_id &cm : clothing_mods ) {
         const clothing_mod &obj = cm.obj();
         item temp_item = modded_copy( mod, obj.flag );
-        temp_item.update_clothing_mod_val();
+        ccb::domains::items::update_clothing_mod_val( temp_item );
 
         bool enab = false;
         std::string prompt;
@@ -244,7 +248,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
                 prompt = string_format( _( "Can't %1$s (incompatible with %2$s)" ),
                                         lowercase_first_letter( obj.implement_prompt.translated() ),
                                         mod.tname( 1, false ) );
-            } else if( !it.ammo_sufficient( p, thread_needed ) ) {
+            } else if( !ccb::domains::items::ammo_sufficient( it,  p, thread_needed ) ) {
                 //~ %1$s: modification desc, %2$d: number of thread needed
                 prompt = string_format( _( "Can't %1$s (need %2$d thread loaded)" ),
                                         lowercase_first_letter( obj.implement_prompt.translated() ), thread_needed );
@@ -269,28 +273,28 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         }
         std::string desc;
         // FIXME: Remove sew_advanced_actor, no longer used since before 0.G
-        desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Bash" ), mod.resist( damage_bash ),
-                                         temp_item.resist( damage_bash ) ), get_compare_color( mod.resist( damage_bash ),
-                                             temp_item.resist( damage_bash ), true ) );
-        desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Cut" ), mod.resist( damage_cut ),
-                                         temp_item.resist( damage_cut ) ), get_compare_color( mod.resist( damage_cut ),
-                                             temp_item.resist( damage_cut ), true ) );
+        desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Bash" ), ccb::domains::items::resist( mod,  damage_bash ),
+                                         ccb::domains::items::resist( temp_item,  damage_bash ) ), get_compare_color( ccb::domains::items::resist( mod,  damage_bash ),
+                                             ccb::domains::items::resist( temp_item,  damage_bash ), true ) );
+        desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Cut" ), ccb::domains::items::resist( mod,  damage_cut ),
+                                         ccb::domains::items::resist( temp_item,  damage_cut ) ), get_compare_color( ccb::domains::items::resist( mod,  damage_cut ),
+                                             ccb::domains::items::resist( temp_item,  damage_cut ), true ) );
         desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Ballistic" ),
-                                         mod.resist( damage_bullet ),
-                                         temp_item.resist( damage_bullet ) ), get_compare_color( mod.resist( damage_bullet ),
-                                             temp_item.resist( damage_bullet ),
+                                         ccb::domains::items::resist( mod,  damage_bullet ),
+                                         ccb::domains::items::resist( temp_item,  damage_bullet ) ), get_compare_color( ccb::domains::items::resist( mod,  damage_bullet ),
+                                             ccb::domains::items::resist( temp_item,  damage_bullet ),
                                              true ) );
-        desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Acid" ), mod.resist( damage_acid ),
-                                         temp_item.resist( damage_acid ) ), get_compare_color( mod.resist( damage_acid ),
-                                             temp_item.resist( damage_acid ), true ) );
-        desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Fire" ), mod.resist( damage_heat ),
-                                         temp_item.resist( damage_heat ) ), get_compare_color( mod.resist( damage_heat ),
-                                             temp_item.resist( damage_heat ), true ) );
-        desc += colorize( string_format( "%s: %d->%d\n", _( "Warmth" ), mod.get_warmth(),
-                                         temp_item.get_warmth() ), get_compare_color( mod.get_warmth(), temp_item.get_warmth(), true ) );
-        desc += colorize( string_format( "%s: %d->%d\n", _( "Encumbrance" ), mod.get_avg_encumber( *p ),
-                                         temp_item.get_avg_encumber( *p ) ), get_compare_color( mod.get_avg_encumber( *p ),
-                                             temp_item.get_avg_encumber( *p ), false ) );
+        desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Acid" ), ccb::domains::items::resist( mod,  damage_acid ),
+                                         ccb::domains::items::resist( temp_item,  damage_acid ) ), get_compare_color( ccb::domains::items::resist( mod,  damage_acid ),
+                                             ccb::domains::items::resist( temp_item,  damage_acid ), true ) );
+        desc += colorize( string_format( "%s: %.2f->%.2f\n", _( "Fire" ), ccb::domains::items::resist( mod,  damage_heat ),
+                                         ccb::domains::items::resist( temp_item,  damage_heat ) ), get_compare_color( ccb::domains::items::resist( mod,  damage_heat ),
+                                             ccb::domains::items::resist( temp_item,  damage_heat ), true ) );
+        desc += colorize( string_format( "%s: %d->%d\n", _( "Warmth" ), ccb::domains::items::get_warmth( mod ),
+                                         ccb::domains::items::get_warmth( temp_item ) ), get_compare_color( ccb::domains::items::get_warmth( mod ), ccb::domains::items::get_warmth( temp_item ), true ) );
+        desc += colorize( string_format( "%s: %d->%d\n", _( "Encumbrance" ), ccb::domains::items::get_avg_encumber( mod,  *p ),
+                                         ccb::domains::items::get_avg_encumber( temp_item,  *p ) ), get_compare_color( ccb::domains::items::get_avg_encumber( mod,  *p ),
+                                             ccb::domains::items::get_avg_encumber( temp_item,  *p ), false ) );
 
         mod_entries.push_back( { index++, enab, std::move( prompt ), std::move( desc ) } );
     }
@@ -324,7 +328,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
                 "iuse_actor::sew_advanced_destroy", prompt_msg ) ) {
             mod.unset_flag( the_mod );
         }
-        mod.update_clothing_mod_val();
+        ccb::domains::items::update_clothing_mod_val( mod );
 
         return 0;
     }
@@ -345,9 +349,9 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     rn -= mod_count * 10;                              // Other mods
 
     if( rn <= 8 ) {
-        const std::string startdurability = mod.durability_indicator( true );
-        const bool destroyed = mod.inc_damage();
-        const std::string resultdurability = mod.durability_indicator( true );
+        const std::string startdurability = ccb::domains::items::durability_indicator( mod,  true );
+        const bool destroyed = ccb::domains::items::inc_damage( mod );
+        const std::string resultdurability = ccb::domains::items::durability_indicator( mod,  true );
         p->add_msg_if_player( m_bad, _( "You damage your %s trying to modify it!  ( %s-> %s)" ),
                               mod.tname( 1, false ), startdurability, resultdurability );
         if( destroyed ) {
@@ -367,7 +371,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
                               mod.tname() );
         p->consume_items( comps, 1, is_crafting_component );
         mod.set_flag( the_mod );
-        mod.update_clothing_mod_val();
+        ccb::domains::items::update_clothing_mod_val( mod );
         p->calc_encumbrance();
         ccb::domains::character::calc_discomfort( *(p) );
         return thread_needed;
@@ -375,7 +379,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
 
     p->add_msg_if_player( m_good, _( "You modify your %s!" ), mod.tname() );
     mod.set_flag( the_mod );
-    mod.update_clothing_mod_val();
+    ccb::domains::items::update_clothing_mod_val( mod );
     p->consume_items( comps, 1, is_crafting_component );
     p->calc_encumbrance();
     ccb::domains::character::calc_discomfort( *(p) );

@@ -22,6 +22,7 @@
 #include "options.h"
 #include "rng.h"
 #include "string_formatter.h"
+#include "domains/items/item_combat_ops.h"
 
 static const itype_id itype_american_flag( "american_flag" );
 static const itype_id itype_national_flag( "national_flag" );
@@ -532,8 +533,8 @@ class jmapgen_loot : public jmapgen_piece
                 if( !civic_variant.empty() && is_civic_flagpole( dat.m, pos ) &&
                     itype_national_flag.is_valid() ) {
                     for( item &it : spawn ) {
-                        if( it.typeId() == itype_american_flag && !it.has_itype_variant( false ) ) {
-                            it.convert( itype_national_flag ).set_itype_variant( civic_variant );
+                        if( it.typeId() == itype_american_flag && !ccb::domains::items::has_itype_variant( it,  false ) ) {
+                            ccb::domains::items::set_itype_variant( it.convert( itype_national_flag ),  civic_variant );
                         }
                     }
                 }

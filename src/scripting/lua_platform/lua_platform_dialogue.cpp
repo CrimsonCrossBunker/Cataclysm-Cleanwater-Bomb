@@ -41,6 +41,7 @@
 #include "translation_gendered.h"
 
 #include "scripting/lua_platform/dialogue/dialogue_internal.h"
+#include "item_reload.h"
 
 namespace cata::lua_platform::dialogue
 {
@@ -351,7 +352,7 @@ void context::grant_item_to_speaker( const script_game_id &item_type ) const
     // i_add_or_drop (including its inventory/map fallback).
     item received( native_type, calendar::turn );
     if( received.has_flag( flag_PRESERVE_SPAWN_LOC ) ) {
-        received.preserve_location( speaker->pos_abs() );
+        ccb::domains::items::preserve_location( received,  speaker->pos_abs() );
     }
     if( received.count_by_charges() ) {
         received.charges = 1;

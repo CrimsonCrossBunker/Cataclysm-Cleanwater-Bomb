@@ -24,6 +24,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_charcoal( "charcoal" );
@@ -46,10 +47,10 @@ TEST_CASE( "solid_fuel_bunker_uses_actual_fuel_volume", "[vehicle][fuel]" )
     vehicle_part bunker( vpart_fuel_bunker, item( itype_fuel_bunker ) );
     const int charges = bunker.ammo_set( fuel );
     REQUIRE( charges > 0 );
-    CHECK( bunker.get_base().legacy_front().volume() == 50_liter );
+    CHECK( ccb::domains::items::legacy_front( bunker.get_base() ).volume() == 50_liter );
     if( fuel == itype_charcoal ) {
         CHECK( charges == 10000 );
-        CHECK( bunker.get_base().legacy_front().weight() == 10400_gram );
+        CHECK( ccb::domains::items::legacy_front( bunker.get_base() ).weight() == 10400_gram );
     }
 }
 

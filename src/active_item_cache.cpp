@@ -10,6 +10,9 @@
 #include "item.h"
 #include "item_pocket.h"
 #include "safe_reference.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 float item_reference::spoil_multiplier() const
 {
@@ -55,13 +58,13 @@ bool active_item_cache::add( item &it, tripoint_rel_ms location, item *parent,
 {
     std::vector<item_pocket const *> pockets = pocket_chain;
     bool ret = false;
-    for( item_pocket *pk : it.get_standard_pockets() ) {
+    for( item_pocket *pk : ccb::domains::items::get_standard_pockets( it ) ) {
         pockets.emplace_back( pk );
         for( item *pkit : pk->all_items_top() ) {
             ret |= add( *pkit, location, &it, pockets );
         }
     }
-    int speed = it.processing_speed();
+    int speed = ccb::domains::items::processing_speed( it );
     if( speed == item::NO_PROCESSING ) {
         return ret;
     }
@@ -85,7 +88,7 @@ bool active_item_cache::add( item &it, tripoint_rel_ms location, item *parent,
         }
     }
     item_reference ref{ location.xy(), it.get_safe_reference(), parent, pocket_chain, location.z() };
-    if( it.can_revive() ) {
+    if( ccb::domains::items::can_revive( it ) ) {
         special_items[special_item_type::corpse].emplace_back( ref );
     }
     if( it.get_use( "explosion" ) ) {

@@ -42,6 +42,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "worldfactory.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace auto_pickup;
 
@@ -92,7 +94,7 @@ static rule_state get_autopickup_rule( const item *pickup_item )
  */
 static void empty_autopickup_target( item *what, tripoint_bub_ms where )
 {
-    bool is_rigid = what->all_pockets_rigid();
+    bool is_rigid = ccb::domains::items::all_pockets_rigid( *(what) );
     for( item *entry : what->all_items_top() ) {
         const rule_state ap_rule = get_autopickup_rule( entry );
         // rigid containers want to keep as much items as possible so drop only blacklisted items
@@ -139,7 +141,7 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
 
     item *container_item = from.get_item();
     // items sealed in containers should never be unsealed by auto pickup
-    bool force_pick_container = container_item->any_pockets_sealed();
+    bool force_pick_container = ccb::domains::items::any_pockets_sealed( *(container_item) );
     bool pick_all_items = true;
 
     std::vector<item_location> result;
@@ -180,7 +182,7 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
                 result.emplace_back( from, item_entry );
             }
         } else if( !force_pick_container && item_entry->is_container() &&
-                   !item_entry->is_container_empty() ) {
+                   !ccb::domains::items::is_container_empty( *(item_entry) ) ) {
             // get pickup list from nested item container
             item_location location = item_location( from, item_entry );
             std::vector<item_location> result_nested = get_autopickup_items( location );
@@ -207,13 +209,13 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
             return result;
         }
         bool all_batteries = true;
-        bool powered_container = container_item->ammo_capacity( ammo_battery );
+        bool powered_container = ccb::domains::items::ammo_capacity( *(container_item),  ammo_battery );
         if( powered_container ) {
             // when dealing with battery powered tools there should only be one pocket
             // and one battery inside but this could change in future so account for that here
             all_batteries = std::all_of( result.begin(), result.end(),
             []( const item_location & il ) {
-                return il.get_item()->is_battery();
+                return ccb::domains::items::is_battery( *(il.get_item()) );
             } );
         }
         bool batteries_from_tool = powered_container && all_batteries;
@@ -273,7 +275,7 @@ drop_locations auto_pickup::select_items(
             continue;
         }
         rule_state pickup_state = get_autopickup_rule( item_entry );
-        bool is_container = item_entry->is_container() && !item_entry->empty_container();
+        bool is_container = item_entry->is_container() && !ccb::domains::items::empty_container( *(item_entry) );
 
         // before checking contents check if item is on pickup list
         if( pickup_state == rule_state::WHITELISTED ) {
@@ -288,7 +290,7 @@ drop_locations auto_pickup::select_items(
             item_location it_location = item_location( map_location, item_entry );
             picking_up_itype_id = true;
             result.emplace_back( std::make_pair( it_location, it_count ) );
-        } else if( is_container || item_entry->ammo_capacity( ammo_battery ) ) {
+        } else if( is_container || ccb::domains::items::ammo_capacity( *(item_entry),  ammo_battery ) ) {
             picking_up_itype_id = true; // Always check containers or tools with batteries
             item_location container_location = item_location( map_location, item_entry );
             for( const item_location &add_item : get_autopickup_items( container_location ) ) {

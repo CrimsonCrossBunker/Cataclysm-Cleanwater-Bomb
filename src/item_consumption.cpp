@@ -23,6 +23,7 @@
 #include "rng.h"
 #include "translations.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_hunger_engorged( "hunger_engorged" );
 static const itype_id itype_grass( "grass" );
@@ -238,7 +239,7 @@ bool owned_consumption_allowed( Character &who, item_location source,
         !ccb::domains::character::can_eat( who,  *source ).success() ||
         ( !allow_consequences && !ccb::domains::character::will_eat( who,  *source, false ).success() ) ||
         ( !source->is_owned_by( who, true ) && !allow_theft ) ||
-        ( source->is_container() && !source->is_container_empty() ) ) {
+        ( source->is_container() && !ccb::domains::items::is_container_empty( *(source) ) ) ) {
         return false;
     }
     // Unsealing must not silently spill as a proxy NPC. Explicit extra spill

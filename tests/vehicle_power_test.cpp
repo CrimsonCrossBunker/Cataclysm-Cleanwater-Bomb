@@ -39,6 +39,8 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "weather_type.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_blind( "blind" );
 
@@ -383,7 +385,7 @@ static void connect_power_cord( const tripoint_bub_ms &src_pos, const tripoint_b
     REQUIRE( &target_vp->vehicle() != &source_vp->vehicle() );
 
     item cord( itype_test_power_cord );
-    ret_val<void> result = cord.link_to( target_vp, source_vp, link_state::vehicle_port );
+    ret_val<void> result = ccb::domains::items::link_to( cord,  target_vp, source_vp, link_state::vehicle_port );
     REQUIRE( result.success() );
 }
 
@@ -650,32 +652,32 @@ TEST_CASE( "cable_survives_target_outside_reality_bubble", "[vehicle][power][gri
     // Create a cord and link one end to the appliance (single-ended link).
     // This simulates a tool/item connected to a vehicle via cable.
     item cord( itype_test_power_cord );
-    ret_val<void> result = cord.link_to( target_vp, link_state::vehicle_port );
+    ret_val<void> result = ccb::domains::items::link_to( cord,  target_vp, link_state::vehicle_port );
     REQUIRE( result.success() );
-    REQUIRE( cord.has_link_data() );
-    REQUIRE( cord.link().target == link_state::vehicle_port );
+    REQUIRE( ccb::domains::items::has_link_data( cord ) );
+    REQUIRE( ccb::domains::items::link( cord ).target == link_state::vehicle_port );
 
     // Where the cord "sits" on the map
     const tripoint_bub_ms cord_pos( HALF_MAPSIZE_X + 4, HALF_MAPSIZE_Y + 2, 0 );
     // Initialize s_bub_pos so process_link doesn't trigger a length check
-    cord.link().s_bub_pos = cord_pos;
+    ccb::domains::items::link( cord ).s_bub_pos = cord_pos;
 
     // Drop the cord on the map so process() works correctly
     here.add_item( cord_pos, cord );
     item &map_cord = here.i_at( cord_pos ).only_item();
-    REQUIRE( map_cord.has_link_data() );
-    REQUIRE( map_cord.link().target == link_state::vehicle_port );
+    REQUIRE( ccb::domains::items::has_link_data( map_cord ) );
+    REQUIRE( ccb::domains::items::link( map_cord ).target == link_state::vehicle_port );
 
     SECTION( "cable disconnects when in-bounds target vehicle is gone" ) {
         // Set target to an in-bounds position with no vehicle, expire the reference.
         // This simulates a genuinely missing vehicle -- should disconnect.
         tripoint_bub_ms empty_pos( HALF_MAPSIZE_X + 10, HALF_MAPSIZE_Y + 10, 0 );
-        map_cord.link().t_abs_pos = here.get_abs( empty_pos );
-        map_cord.link().t_veh = safe_reference<vehicle>();
+        ccb::domains::items::link( map_cord ).t_abs_pos = here.get_abs( empty_pos );
+        ccb::domains::items::link( map_cord ).t_veh = safe_reference<vehicle>();
 
-        map_cord.process( here, nullptr, cord_pos );
+        ccb::domains::items::process( map_cord,  here, nullptr, cord_pos );
 
-        CHECK_FALSE( map_cord.has_link_data() );
+        CHECK_FALSE( ccb::domains::items::has_link_data( map_cord ) );
     }
 
     SECTION( "cable survives when target is out of bounds" ) {
@@ -686,14 +688,14 @@ TEST_CASE( "cable_survives_target_outside_reality_bubble", "[vehicle][power][gri
                                   tripoint( MAPSIZE_X * 2, MAPSIZE_Y * 2, 0 );
         REQUIRE_FALSE( here.inbounds( oob_pos ) );
 
-        map_cord.link().t_abs_pos = oob_pos;
-        map_cord.link().t_veh = safe_reference<vehicle>();
+        ccb::domains::items::link( map_cord ).t_abs_pos = oob_pos;
+        ccb::domains::items::link( map_cord ).t_veh = safe_reference<vehicle>();
 
-        map_cord.process( here, nullptr, cord_pos );
+        ccb::domains::items::process( map_cord,  here, nullptr, cord_pos );
 
         // Cable should still be connected -- target is just out of the bubble
-        CHECK( map_cord.has_link_data() );
-        CHECK( map_cord.link().target == link_state::vehicle_port );
+        CHECK( ccb::domains::items::has_link_data( map_cord ) );
+        CHECK( ccb::domains::items::link( map_cord ).target == link_state::vehicle_port );
     }
 
     SECTION( "OOB length check does not false-positive disconnect" ) {
@@ -704,16 +706,16 @@ TEST_CASE( "cable_survives_target_outside_reality_bubble", "[vehicle][power][gri
                                   tripoint( MAPSIZE_X * 2, MAPSIZE_Y * 2, 0 );
         REQUIRE_FALSE( here.inbounds( oob_pos ) );
 
-        map_cord.link().t_abs_pos = oob_pos;
+        ccb::domains::items::link( map_cord ).t_abs_pos = oob_pos;
         // Keep t_veh valid (pointing to the real vehicle)
         // but force a length check by changing s_bub_pos
         tripoint_bub_ms moved_pos( HALF_MAPSIZE_X + 5, HALF_MAPSIZE_Y + 2, 0 );
 
-        map_cord.process( here, nullptr, moved_pos );
+        ccb::domains::items::process( map_cord,  here, nullptr, moved_pos );
 
         // Cable should survive -- stale OOB positions are unreliable for length
-        CHECK( map_cord.has_link_data() );
-        CHECK( map_cord.link().target == link_state::vehicle_port );
+        CHECK( ccb::domains::items::has_link_data( map_cord ) );
+        CHECK( ccb::domains::items::link( map_cord ).target == link_state::vehicle_port );
     }
 }
 

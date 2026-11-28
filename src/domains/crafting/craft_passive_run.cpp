@@ -111,6 +111,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 using ccb::internal::crafting_split::compose_unattend_message;
 using ccb::internal::crafting_split::craft_actualize_alarm;
@@ -139,22 +140,22 @@ static void advance_passive_step( item &craft )
 {
     // Before the step index moves, so the next entry re-binds against a freed pool.
     release_step_resources( craft );
-    if( craft.get_passive_end_counter() > craft.item_counter ) {
-        craft.item_counter = std::min( 10000000, craft.get_passive_end_counter() );
+    if( ccb::domains::items::get_passive_end_counter( craft ) > craft.item_counter ) {
+        craft.item_counter = std::min( 10000000, ccb::domains::items::get_passive_end_counter( craft ) );
     }
-    craft.set_passive_started_at( calendar::before_time_starts );
-    craft.set_ready_at( calendar::before_time_starts );
-    craft.set_alarm_at( calendar::before_time_starts );
-    craft.set_fail_at( calendar::before_time_starts );
-    craft.set_pause_started_at( calendar::before_time_starts );
-    craft.set_saved_ready_at( calendar::before_time_starts );
-    craft.set_saved_alarm_at( calendar::before_time_starts );
-    craft.set_saved_fail_at( calendar::before_time_starts );
-    craft.set_env_check_at( calendar::before_time_starts );
-    craft.set_passive_start_counter( 0 );
-    craft.set_passive_end_counter( 0 );
-    craft.set_current_step( craft.get_current_step() + 1 );
-    craft.set_step_progress( 0.0 );
+    ccb::domains::items::set_passive_started_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_ready_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_fail_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_pause_started_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_saved_ready_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_saved_alarm_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_saved_fail_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_passive_start_counter( craft,  0 );
+    ccb::domains::items::set_passive_end_counter( craft,  0 );
+    ccb::domains::items::set_current_step( craft,  ccb::domains::items::get_current_step( craft ) + 1 );
+    ccb::domains::items::set_step_progress( craft,  0.0 );
 }
 
 // Checks the main result and byproducts.
@@ -176,30 +177,30 @@ static bool recipe_result_is_liquid( const recipe &rec )
 static void park_craft_for_collection( item &craft )
 {
     release_step_resources( craft );
-    craft.set_awaiting_collection( true );
+    ccb::domains::items::set_awaiting_collection( craft,  true );
     craft.item_counter = 10000000;
-    craft.set_passive_started_at( calendar::before_time_starts );
-    craft.set_ready_at( calendar::before_time_starts );
-    craft.set_alarm_at( calendar::before_time_starts );
-    craft.set_fail_at( calendar::before_time_starts );
-    craft.set_pause_started_at( calendar::before_time_starts );
-    craft.set_saved_ready_at( calendar::before_time_starts );
-    craft.set_saved_alarm_at( calendar::before_time_starts );
-    craft.set_saved_fail_at( calendar::before_time_starts );
-    craft.set_env_check_at( calendar::before_time_starts );
+    ccb::domains::items::set_passive_started_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_ready_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_fail_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_pause_started_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_saved_ready_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_saved_alarm_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_saved_fail_at( craft,  calendar::before_time_starts );
+    ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
     get_item_wakeups().cancel_all( craft.uid().get_value() );
 }
 
 void craft_actualize_ready( item &craft, time_point now, const item_location &loc )
 {
-    if( craft.get_ready_at() == calendar::before_time_starts ) {
+    if( ccb::domains::items::get_ready_at( craft ) == calendar::before_time_starts ) {
         return;
     }
-    if( now < craft.get_ready_at() ) {
+    if( now < ccb::domains::items::get_ready_at( craft ) ) {
         return;
     }
-    const recipe &rec = craft.get_making();
-    const int step_idx = craft.get_current_step();
+    const recipe &rec = ccb::domains::items::get_making( craft );
+    const int step_idx = ccb::domains::items::get_current_step( craft );
     if( step_idx < 0 || step_idx >= static_cast < int >( rec.steps().size() ) ) {
         return;
     }
@@ -210,31 +211,31 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         // No live unattended step is left to hold anything, so the claims go with it
         // rather than waiting out the lease.
         release_step_resources( craft );
-        craft.set_passive_started_at( calendar::before_time_starts );
-        craft.set_ready_at( calendar::before_time_starts );
-        craft.set_alarm_at( calendar::before_time_starts );
-        craft.set_fail_at( calendar::before_time_starts );
-        craft.set_pause_started_at( calendar::before_time_starts );
-        craft.set_saved_ready_at( calendar::before_time_starts );
-        craft.set_saved_alarm_at( calendar::before_time_starts );
-        craft.set_saved_fail_at( calendar::before_time_starts );
-        craft.set_env_check_at( calendar::before_time_starts );
-        craft.set_passive_start_counter( 0 );
-        craft.set_passive_end_counter( 0 );
+        ccb::domains::items::set_passive_started_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_ready_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_fail_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_pause_started_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_saved_ready_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_saved_alarm_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_saved_fail_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
+        ccb::domains::items::set_passive_start_counter( craft,  0 );
+        ccb::domains::items::set_passive_end_counter( craft,  0 );
         get_item_wakeups().rebuild_for_item( loc );
         return;
     }
 
     // Fail before ready: queue ordering dispatches ready first, but an
     // overdue fail must short-circuit instead of advancing the step.
-    if( craft.get_fail_at() != calendar::before_time_starts &&
-        now >= craft.get_fail_at() ) {
+    if( ccb::domains::items::get_fail_at( craft ) != calendar::before_time_starts &&
+        now >= ccb::domains::items::get_fail_at( craft ) ) {
         craft_actualize_fail( craft, now, loc );
         return;
     }
 
     // The environment check can clear a tool pause before tools are rechecked.
-    const bool was_paused = craft.get_pause_started_at() != calendar::before_time_starts;
+    const bool was_paused = ccb::domains::items::get_pause_started_at( craft ) != calendar::before_time_starts;
     // The gate treats a bound group as covered, which is only sound once that binding
     // has been checked this tick; otherwise a lost provider completes the step.
     const acquire_outcome ready_reservation = reserve_step_resources( craft, loc, now );
@@ -271,10 +272,10 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         }
     }
 
-    if( env_result == env_check_result::restored && now < craft.get_ready_at() ) {
+    if( env_result == env_check_result::restored && now < ccb::domains::items::get_ready_at( craft ) ) {
         // Past every gate, so this tick counts as completed even though the slid
         // deadline puts completion off.
-        craft.set_reservation_pause_reason( 0 );
+        ccb::domains::items::set_reservation_pause_reason( craft,  0 );
         craft_refresh_reservation_lease( craft, now, loc );
         return;
     }
@@ -286,7 +287,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     const bool was_last_step = step_idx == static_cast < int >( rec.steps().size() ) - 1;
 
     if( was_last_step ) {
-        if( craft.get_craft_results().owner_selects_destination ) {
+        if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination ) {
             park_craft_for_collection( craft );
             fire_step_complete_distraction( completion_msg, flavor_msg, loc );
             return;
@@ -295,7 +296,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         // A liquid result has no non-interactive home: auto-finalizing pops a pour
         // prompt while the player is away.  Park for explicit collection.  NPCs
         // finalize silently (handle_npc_liquid).
-        const bool crafter_is_avatar = craft.get_crafter_id() == get_avatar().getID();
+        const bool crafter_is_avatar = ccb::domains::items::get_crafter_id( craft ) == get_avatar().getID();
         if( crafter_is_avatar && recipe_result_is_liquid( rec ) ) {
             park_craft_for_collection( craft );
             if( !was_on_craft ) {
@@ -311,7 +312,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     }
     // Stamp consecutive unattended step at the just-consumed ready_at so a
     // chain catches up without losing wall-clock between them.
-    const time_point step_end = craft.get_ready_at();
+    const time_point step_end = ccb::domains::items::get_ready_at( craft );
     // Resolve the next step's crafter before advancing: advance_passive_step
     // clears every deadline and counter bound, so advancing into a passive step
     // that cannot be stamped strands the craft with nothing left to wake it.
@@ -320,15 +321,15 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
                                  rec.steps()[next_idx].attention == step_attention::unattended;
     Character *next_crafter = nullptr;
     if( next_is_passive ) {
-        next_crafter = resolve_crafter( craft.get_crafter_id() );
-        if( next_crafter == nullptr && !craft.get_crafter_id().is_valid() ) {
+        next_crafter = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
+        if( next_crafter == nullptr && !ccb::domains::items::get_crafter_id( craft ).is_valid() ) {
             // A craft with no crafter recorded can only be the avatar's.
             next_crafter = &get_avatar();
-            craft.set_crafter_id( next_crafter->getID() );
+            ccb::domains::items::set_crafter_id( craft,  next_crafter->getID() );
         }
         if( next_crafter == nullptr ) {
             // An NPC crafter outside the bubble: poll until they are reachable.
-            craft.set_ready_at( now + 1_minutes );
+            ccb::domains::items::set_ready_at( craft,  now + 1_minutes );
             get_item_wakeups().rebuild_for_item( loc );
             return;
         }
@@ -351,16 +352,16 @@ void craft_resolve_overdue_passive( item &craft, time_point now, item_location &
     }
     // Each iteration either advances the step (and the ready handler chains
     // the next unattended step inline) or terminates.  Bounded by step count.
-    const int max_iters = static_cast < int >( craft.get_making().steps().size() ) + 1;
+    const int max_iters = static_cast < int >( ccb::domains::items::get_making( craft ).steps().size() ) + 1;
     item *cur = &craft;
     for( int i = 0; i < max_iters; ++i ) {
-        if( cur->get_passive_started_at() == calendar::before_time_starts ) {
+        if( ccb::domains::items::get_passive_started_at( *(cur) ) == calendar::before_time_starts ) {
             return;
         }
-        if( cur->get_ready_at() == calendar::before_time_starts ) {
+        if( ccb::domains::items::get_ready_at( *(cur) ) == calendar::before_time_starts ) {
             return;
         }
-        if( now < cur->get_ready_at() ) {
+        if( now < ccb::domains::items::get_ready_at( *(cur) ) ) {
             return;
         }
         craft_actualize_scheduled( *cur, item_wakeup_kind::ready_check, now, loc );
@@ -375,10 +376,10 @@ void craft_resolve_overdue_passive( item &craft, time_point now, item_location &
 void craft_collect_finalized( item_location &loc )
 {
     item *craft = loc.get_item();
-    if( craft == nullptr || !craft->is_craft() || !craft->is_awaiting_collection() ) {
+    if( craft == nullptr || !craft->is_craft() || !ccb::domains::items::is_awaiting_collection( *(craft) ) ) {
         return;
     }
-    craft->set_awaiting_collection( false );
+    ccb::domains::items::set_awaiting_collection( *(craft),  false );
     finalize_passive_craft( *craft, loc );
 }
 
@@ -388,11 +389,11 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     if( !craft.is_craft() ) {
         return;
     }
-    const recipe &rec = craft.get_making();
+    const recipe &rec = ccb::domains::items::get_making( craft );
     if( !rec.has_steps() ) {
         return;
     }
-    const int idx = craft.get_current_step();
+    const int idx = ccb::domains::items::get_current_step( craft );
     if( idx < 0 || idx >= static_cast < int >( rec.steps().size() ) ) {
         return;
     }
@@ -400,34 +401,34 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     if( cur_step.attention != step_attention::unattended ) {
         return;
     }
-    const std::vector < attention_plan > &plans = craft.get_step_plans();
+    const std::vector < attention_plan > &plans = ccb::domains::items::get_step_plans( craft );
     const attention_plan plan = idx < static_cast < int >( plans.size() ) ? plans[idx] :
                                 attention_plan{};
 
     const crafting_cost_context passive_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ),
             compute_tool_speeds( rec, crafter ) };
     const int64_t step_moves = static_cast < int64_t >( rec.step_budget_moves(
-            crafter, idx, craft.get_making_batch_size(),
+            crafter, idx, ccb::domains::items::get_making_batch_size( craft ),
             passive_ctx, recipe_time_flag::ignore_proficiencies ) );
     // Carry step_progress as a fraction of the active (prof-aware) budget
     // and back-date entry by that fraction of the passive budget; preserves
     // prior work when an active step becomes unattended via recipe edit.
     time_point entry_time = now;
-    if( craft.get_step_progress() > 0.0 ) {
+    if( ccb::domains::items::get_step_progress( craft ) > 0.0 ) {
         const double active_budget = rec.step_budget_moves(
-                                         crafter, idx, craft.get_making_batch_size(), passive_ctx );
+                                         crafter, idx, ccb::domains::items::get_making_batch_size( craft ), passive_ctx );
         if( active_budget > 0.0 && step_moves > 0 ) {
             const double fraction = std::min( 1.0,
-                                              craft.get_step_progress() / active_budget );
+                                              ccb::domains::items::get_step_progress( craft ) / active_budget );
             const int64_t elapsed_passive_moves = static_cast < int64_t >(
                     fraction * static_cast < double >( step_moves ) );
             entry_time = now - time_duration::from_moves( elapsed_passive_moves );
         }
     }
-    craft.set_passive_started_at( entry_time );
-    craft.set_ready_at( entry_time + time_duration::from_moves( step_moves ) );
+    ccb::domains::items::set_passive_started_at( craft,  entry_time );
+    ccb::domains::items::set_ready_at( craft,  entry_time + time_duration::from_moves( step_moves ) );
     if( cur_step.max_time.has_value() ) {
-        const int batch = craft.get_making_batch_size();
+        const int batch = ccb::domains::items::get_making_batch_size( craft );
         const time_duration raw_max = *cur_step.max_time;
         const time_duration raw_fail = raw_max + cur_step.grace_period.value_or( 0_turns );
         // Scale max_time+grace by batch like ready_at, ignoring tool/prof
@@ -443,11 +444,11 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
         const time_duration min_window = grace_moves > 0
                                          ? time_duration::from_moves( grace_moves )
                                          : 1_turns;
-        fail_pt = std::max( fail_pt, craft.get_ready_at() + min_window );
-        craft.set_fail_at( fail_pt );
+        fail_pt = std::max( fail_pt, ccb::domains::items::get_ready_at( craft ) + min_window );
+        ccb::domains::items::set_fail_at( craft,  fail_pt );
     }
     if( plan.choice == step_choice::set_timer && plan.alarm_offset.has_value() ) {
-        craft.set_alarm_at( entry_time + *plan.alarm_offset );
+        ccb::domains::items::set_alarm_at( craft,  entry_time + *plan.alarm_offset );
     }
     // Periodic env-check cursor: arm when the step has env requirements or any
     // charged allocation to drain.  Clamp to ready_at so a short step never
@@ -459,9 +460,9 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     // After acquiring, since the condition reads the bindings.
     if( step_wants_env_poll( craft, cur_step, idx ) ) {
         const time_point next = now + 1_minutes;
-        craft.set_env_check_at( std::min( next, craft.get_ready_at() ) );
+        ccb::domains::items::set_env_check_at( craft,  std::min( next, ccb::domains::items::get_ready_at( craft ) ) );
     } else {
-        craft.set_env_check_at( calendar::before_time_starts );
+        ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
     }
     // Counter bounds derive from prior steps' budgets (default flags) so any
     // active-step overshoot in item_counter does not carry into this passive
@@ -471,7 +472,7 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     double step_default = 0.0;
     for( size_t i = 0; i < rec.steps().size(); ++i ) {
         const double budget = rec.step_budget_moves(
-                                  crafter, i, craft.get_making_batch_size(), passive_ctx );
+                                  crafter, i, ccb::domains::items::get_making_batch_size( craft ), passive_ctx );
         base_default += budget;
         if( static_cast < int >( i ) < idx ) {
             prior_moves += budget;
@@ -488,8 +489,8 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     const int end_counter = std::min( 10000000,
                                       static_cast < int >( std::round(
                                               ( prior_moves + step_default ) / base_total * 10000000.0 ) ) );
-    craft.set_passive_start_counter( start_counter );
-    craft.set_passive_end_counter( end_counter );
+    ccb::domains::items::set_passive_start_counter( craft,  start_counter );
+    ccb::domains::items::set_passive_end_counter( craft,  end_counter );
     if( reservation_result != acquire_outcome::ok ) {
         craft_note_reservation_pause( craft, reservation_result );
         craft_enter_env_pause( craft, now, loc );
@@ -512,11 +513,11 @@ void craft_apply_resume_replan( item_location &loc )
     if( craft == nullptr || !craft->is_craft() ) {
         return;
     }
-    if( craft->get_passive_started_at() == calendar::before_time_starts ) {
+    if( ccb::domains::items::get_passive_started_at( *(craft) ) == calendar::before_time_starts ) {
         return;
     }
-    const recipe &rec = craft->get_making();
-    const int idx = craft->get_current_step();
+    const recipe &rec = ccb::domains::items::get_making( *(craft) );
+    const int idx = ccb::domains::items::get_current_step( *(craft) );
     if( idx < 0 || idx >= static_cast < int >( rec.steps().size() ) ) {
         return;
     }
@@ -526,23 +527,23 @@ void craft_apply_resume_replan( item_location &loc )
     // A provider copied to a new uid can never match its old identity, so an explicit
     // resume must re-resolve rather than revalidate.
     release_step_resources( *craft );
-    const std::vector < attention_plan > &plans = craft->get_step_plans();
+    const std::vector < attention_plan > &plans = ccb::domains::items::get_step_plans( *(craft) );
     const attention_plan plan = idx < static_cast < int >( plans.size() ) ? plans[idx] :
                                 attention_plan{};
     // While env-paused, alarm_at is zeroed and saved_alarm_at carries the
     // authoritative deadline restored on unpause.  Edit whichever is live so
     // the replan survives the restore.
-    const bool paused = craft->get_saved_ready_at() != calendar::before_time_starts;
+    const bool paused = ccb::domains::items::get_saved_ready_at( *(craft) ) != calendar::before_time_starts;
     if( plan.choice == step_choice::set_timer && plan.alarm_offset.has_value() ) {
-        const time_point alarm_at = craft->get_passive_started_at() + *plan.alarm_offset;
+        const time_point alarm_at = ccb::domains::items::get_passive_started_at( *(craft) ) + *plan.alarm_offset;
         if( paused ) {
-            craft->set_saved_alarm_at( alarm_at );
+            ccb::domains::items::set_saved_alarm_at( *(craft),  alarm_at );
         } else {
-            craft->set_alarm_at( alarm_at );
+            ccb::domains::items::set_alarm_at( *(craft),  alarm_at );
         }
     } else {
-        craft->set_alarm_at( calendar::before_time_starts );
-        craft->set_saved_alarm_at( calendar::before_time_starts );
+        ccb::domains::items::set_alarm_at( *(craft),  calendar::before_time_starts );
+        ccb::domains::items::set_saved_alarm_at( *(craft),  calendar::before_time_starts );
     }
     get_item_wakeups().rebuild_for_item( loc );
 }
@@ -551,7 +552,7 @@ void craft_actualize_scheduled( item &craft, item_wakeup_kind kind, time_point n
                                 const item_location &loc )
 {
     if( !craft.is_craft() ||
-        craft.get_craft_results().stage != craft_completion_stage::not_started ) {
+        ccb::domains::items::get_craft_results( craft ).stage != craft_completion_stage::not_started ) {
         return;
     }
     switch( kind ) {
@@ -584,16 +585,16 @@ void ccb::domains::character::start_craft( Character &char_self,  craft_command 
     if( craft.is_null() ) {
         return;
     }
-    const recipe &making = craft.get_making();
+    const recipe &making = ccb::domains::items::get_making( craft );
     if( static_cast < int >( char_self.get_skill_level( command.get_skill_id() ) ) > making.get_skill_cap() ) {
         ccb::domains::character::handle_skill_warning( char_self,  command.get_skill_id(), true );
     }
 
     if( making.has_attention_steps() ) {
-        craft.set_crafter_id( char_self.getID() );
+        ccb::domains::items::set_crafter_id( craft,  char_self.getID() );
     }
     if( !plans.empty() ) {
-        craft.set_step_plans( std::move( plans ) );
+        ccb::domains::items::set_step_plans( craft,  std::move( plans ) );
     }
 
     // In case we were wearing something just consumed

@@ -1,4 +1,5 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -35,7 +36,7 @@ units::volume item_contents::remaining_volume_recursive( const
         units::volume nested_remaining_space = 0_ml;
         units::volume nested_expansion = 0_ml;
         for( const auto *it : pocket->all_items_top() ) {
-            nested_remaining_space += it->get_remaining_volume_recursive( include_pocket, check_pocket_tree,
+            nested_remaining_space += ccb::domains::items::get_remaining_volume_recursive( *(it),  include_pocket, check_pocket_tree,
                 nested_expansion );
         }
         units::volume nested_void_space = nested_remaining_space -

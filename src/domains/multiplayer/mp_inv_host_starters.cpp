@@ -67,6 +67,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -144,7 +146,7 @@ bool resume_craft( Character &who, map &here, const JsonObject &request )
     item_location workpiece = resolve_item_source( who, here, identity );
     if( !workpiece || !workpiece->is_craft() ||
         square_dist( workpiece.pos_abs(), who.pos_abs() ) > 1 ||
-        !craft_available_to( who, workpiece ) || !who.has_recipe( &workpiece->get_making() ) ||
+        !craft_available_to( who, workpiece ) || !who.has_recipe( &ccb::domains::items::get_making( *(workpiece) ) ) ||
         ( !workpiece->is_owned_by( who, true ) && !request.get_bool( "allow_theft", false ) ) ) {
         return false;
     }
@@ -179,8 +181,8 @@ bool resume_craft( Character &who, map &here, const JsonObject &request )
     if( !workpiece || !workpiece->is_craft() || who.mind().activity ) {
         return false;
     }
-    workpiece->set_crafter_id( who.getID() );
-    workpiece->get_craft_results().owner_selects_destination = true;
+    ccb::domains::items::set_crafter_id( *(workpiece),  who.getID() );
+    ccb::domains::items::get_craft_results( *(workpiece) ).owner_selects_destination = true;
     craft_resolve_overdue_passive( *workpiece, calendar::turn, workpiece );
     if( !lifetime || !workpiece ) {
         return false;
@@ -205,7 +207,7 @@ bool start_read( Character &who, map &here, const JsonObject &request )
     if( request.has_member( "ereader" ) ) {
         request.read( "ereader", identity, true );
         ereader = resolve_item_source( who, here, identity );
-        if( !ereader || !ereader->ammo_sufficient( &who ) ||
+        if( !ereader || !ccb::domains::items::ammo_sufficient( *(ereader),  &who ) ||
             activity_helpers::activity_item_reserved_for_other( *ereader, who ) ||
             !ereader->has_item( *book ) ) {
             return false;

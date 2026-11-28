@@ -101,6 +101,11 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 
 static const itype_id itype_barrel_small( "barrel_small" );
@@ -108,23 +113,23 @@ static const quality_id qual_BOIL( "BOIL" );
 
 units::length item::length() const
 {
-    if( made_of( phase_id::LIQUID ) || ( is_soft() && is_container_empty() ) ) {
+    if( made_of( phase_id::LIQUID ) || ( ccb::domains::items::is_soft( *this ) && ccb::domains::items::is_container_empty( *this ) ) ) {
         return 0_mm;
     }
 
     if( is_corpse() ) {
-        return units::default_length_from_volume<int>( corpse->volume );
+        return units::default_length_from_volume<int>( runtime_state_.corpse_ptr()->volume );
     }
 
     if( is_gun() ) {
         units::length length_adjusted = type->longest_side;
 
         //TODO: Unhardcode this now that integral_longest_side can be used
-        if( gunmod_find( itype_barrel_small ) ) {
-            length_adjusted = type->longest_side - sawn_off_reduction( );
+        if( ccb::domains::items::gunmod_find( *this,  itype_barrel_small ) ) {
+            length_adjusted = type->longest_side - ccb::domains::items::sawn_off_reduction( *this  );
         }
 
-        std::vector<const item *> mods = gunmods();
+        std::vector<const item *> mods = ccb::domains::items::gunmods( *this );
         // only the longest thing sticking off the gun matters for length adjustment
         // TODO: Differentiate from back end mods like stocks vs front end like bayonets and muzzle devices
         units::length max_length = 0_mm;
@@ -159,22 +164,22 @@ units::length item::length() const
         return length_adjusted + max_length + stock_length + stock_accessory_length;
     }
 
-    units::length max = is_soft() ? 0_mm : type->longest_side;
+    units::length max = ccb::domains::items::is_soft( *this ) ? 0_mm : type->longest_side;
     max = std::max( contents.item_length_modifier(), max );
     return max;
 }
 
-units::volume item::collapsed_volume_delta() const
+units::volume ccb::domains::items::collapsed_volume_delta( const item &item_self )
 {
     units::volume delta_volume = 0_ml;
 
     // COLLAPSIBLE_STOCK is the legacy version of this just here for mod support
     // TODO Remove at some point
-    if( is_gun() && ( has_flag( flag_COLLAPSIBLE_STOCK ) || has_flag( flag_COLLAPSED_STOCK ) ||
-                      has_flag( flag_REMOVED_STOCK ) ) ) {
+    if( item_self.is_gun() && ( item_self.has_flag( flag_COLLAPSIBLE_STOCK ) || item_self.has_flag( flag_COLLAPSED_STOCK ) ||
+                      item_self.has_flag( flag_REMOVED_STOCK ) ) ) {
         // consider only the base size of the gun (without mods)
-        int tmpvol = get_var( "volume",
-                              ( type->volume - type->gun->barrel_volume ) / 250_ml );
+        int tmpvol = item_self.get_var( "volume",
+                              ( item_self.type->volume - item_self.type->gun->barrel_volume ) / 250_ml );
         if( tmpvol <= 3 ) {
             // intentional NOP
         } else if( tmpvol <= 5 ) {
@@ -195,19 +200,19 @@ units::volume item::collapsed_volume_delta() const
     return delta_volume;
 }
 
-units::volume item::corpse_volume( const mtype *corpse ) const
+units::volume ccb::domains::items::corpse_volume( const item &item_self,  const mtype *corpse )
 {
     units::volume corpse_volume = corpse->volume;
-    if( has_flag( flag_QUARTERED ) ) {
+    if( item_self.has_flag( flag_QUARTERED ) ) {
         corpse_volume *= 0.25;
     }
-    if( has_flag( flag_FIELD_DRESS ) || has_flag( flag_FIELD_DRESS_FAILED ) ) {
+    if( item_self.has_flag( flag_FIELD_DRESS ) || item_self.has_flag( flag_FIELD_DRESS_FAILED ) ) {
         corpse_volume *= 0.75;
     }
-    if( has_flag( flag_GIBBED ) ) {
+    if( item_self.has_flag( flag_GIBBED ) ) {
         corpse_volume *= 0.85;
     }
-    if( has_flag( flag_SKINNED ) ) {
+    if( item_self.has_flag( flag_SKINNED ) ) {
         corpse_volume *= 0.85;
     }
     if( corpse_volume > default_tile_volume ) {
@@ -221,34 +226,34 @@ units::volume item::corpse_volume( const mtype *corpse ) const
     return 0_ml;
 }
 
-units::volume item::base_volume() const
+units::volume ccb::domains::items::base_volume( const item &item_self )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return 0_ml;
     }
-    if( is_corpse() ) {
-        return corpse_volume( corpse );
+    if( item_self.is_corpse() ) {
+        return ccb::domains::items::corpse_volume( item_self,  item_self.runtime_state().corpse_ptr() );
     }
 
-    if( is_craft() ) {
+    if( item_self.is_craft() ) {
         units::volume ret = 0_ml;
-        for( const item_components::type_vector_pair &tvp : components ) {
+        for( const item_components::type_vector_pair &tvp : item_self.components ) {
             for( const item &it : tvp.second ) {
-                ret += it.base_volume();
+                ret += ccb::domains::items::base_volume( it );
             }
         }
         return ret;
     }
 
-    if( count_by_charges() && type->stack_size > 0 ) {
-        if( type->volume % type->stack_size == 0_ml ) {
-            return type->volume / type->stack_size;
+    if( item_self.count_by_charges() && item_self.type->stack_size > 0 ) {
+        if( item_self.type->volume % item_self.type->stack_size == 0_ml ) {
+            return item_self.type->volume / item_self.type->stack_size;
         } else {
-            return type->volume / type->stack_size + 1_ml;
+            return item_self.type->volume / item_self.type->stack_size + 1_ml;
         }
     }
 
-    return type->volume;
+    return item_self.type->volume;
 }
 
 units::volume item::volume( bool integral, bool ignore_contents, int charges_in_vol ) const
@@ -259,11 +264,11 @@ units::volume item::volume( bool integral, bool ignore_contents, int charges_in_
     }
 
     if( is_corpse() ) {
-        return corpse_volume( corpse );
+        return ccb::domains::items::corpse_volume( *this,  runtime_state_.corpse_ptr() );
     }
 
     if( is_craft() ) {
-        if( !craft_data_->cached_volume ) {
+        if( !runtime_state_.craft_data_->cached_volume ) {
             units::volume ret = 0_ml;
             for( const item_components::type_vector_pair &tvp : components ) {
                 for( const item &it : tvp.second ) {
@@ -271,9 +276,9 @@ units::volume item::volume( bool integral, bool ignore_contents, int charges_in_
                 }
             }
             // 1 mL minimum craft volume to avoid 0 volume errors from practices or hammerspace
-            craft_data_->cached_volume = std::max( ret, 1_ml );
+            runtime_state_.craft_data_->cached_volume = std::max( ret, 1_ml );
         }
-        return *craft_data_->cached_volume;
+        return *runtime_state_.craft_data_->cached_volume;
     }
 
     const int local_volume = get_var( "volume", -1 );
@@ -314,14 +319,14 @@ units::volume item::volume( bool integral, bool ignore_contents, int charges_in_
     }
 
     // TODO: do a check if the item is collapsed or not
-    ret -= collapsed_volume_delta();
+    ret -= ccb::domains::items::collapsed_volume_delta( *this );
 
     if( is_gun() ) {
-        for( const item *elem : gunmods() ) {
+        for( const item *elem : ccb::domains::items::gunmods( *this ) ) {
             ret += elem->volume( true );
         }
 
-        if( gunmod_find( itype_barrel_small ) ) {
+        if( ccb::domains::items::gunmod_find( *this,  itype_barrel_small ) ) {
             ret -= type->gun->barrel_volume;
         }
     }
@@ -329,27 +334,27 @@ units::volume item::volume( bool integral, bool ignore_contents, int charges_in_
     return ret;
 }
 
-int item::lift_strength() const
+int ccb::domains::items::lift_strength( const item &item_self )
 {
-    const int mass = units::to_gram( weight() );
+    const int mass = units::to_gram( item_self.weight() );
     return std::max( mass / 10000, 1 );
 }
 
-void item::unset_flags()
+void ccb::domains::items::unset_flags( item &item_self )
 {
-    item_tags.clear();
-    hot_flags_own = 0;
-    requires_tags_processing = true;
+    item_self.tags_state().item_tags.clear();
+    item_self.tags_state().hot_flags_own = 0;
+    item_self.tags_state().requires_tags_processing = true;
 }
 
 uint64_t item::combined_hot_flags() const
 {
-    return ( type ? type->hot_flag_bits : 0 ) | hot_flags_own | hot_flags_inherited;
+    return ( type ? type->hot_flag_bits : 0 ) | tags_state_.hot_flags_own | tags_state_.hot_flags_inherited;
 }
 
 bool item::has_own_flag( const flag_id &f ) const
 {
-    return item_tags.find( f ) != item_tags.end();
+    return tags_state_.item_tags.find( f ) != tags_state_.item_tags.end();
 }
 
 bool item::has_flag( const flag_id &f ) const
@@ -363,7 +368,7 @@ bool item::has_flag( const flag_id &f ) const
     if( type->has_flag( f ) ) {
         return true;
     }
-    if( inherited_tags_cache.find( f ) != inherited_tags_cache.end() ) {
+    if( tags_state_.inherited_tags_cache.find( f ) != tags_state_.inherited_tags_cache.end() ) {
         return true;
     }
     return has_own_flag( f );
@@ -372,22 +377,22 @@ bool item::has_flag( const flag_id &f ) const
 item &item::set_flag( const flag_id &flag )
 {
     if( flag.is_valid() ) {
-        item_tags.insert( flag );
-        hot_flags_own |= hot_bit_for( flag );
-        update_prefix_suffix_flags( flag );
-        requires_tags_processing = true;
+        tags_state_.item_tags.insert( flag );
+        tags_state_.hot_flags_own |= hot_bit_for( flag );
+        ccb::domains::items::update_prefix_suffix_flags( *this,  flag );
+        tags_state_.requires_tags_processing = true;
     } else {
         debugmsg( "Attempted to set invalid flag_id %s", flag.str() );
     }
     return *this;
 }
 
-bool item::has_vitamin( const vitamin_id &v ) const
+bool ccb::domains::items::has_vitamin( const item &item_self,  const vitamin_id &v )
 {
-    if( !this->is_comestible() ) {
+    if( !item_self.is_comestible() ) {
         return false;
     }
-    const nutrients food_item = default_character_compute_effective_nutrients( *this );
+    const nutrients food_item = default_character_compute_effective_nutrients( item_self );
     for( auto const& [vit_id, amount] : food_item.vitamins() ) {
         if( vit_id == v ) {
             if( amount > 0 ) {
@@ -402,82 +407,82 @@ bool item::has_vitamin( const vitamin_id &v ) const
 
 item &item::unset_flag( const flag_id &flag )
 {
-    item_tags.erase( flag );
-    hot_flags_own &= ~hot_bit_for( flag );
-    update_prefix_suffix_flags();
-    requires_tags_processing = true;
+    tags_state_.item_tags.erase( flag );
+    tags_state_.hot_flags_own &= ~hot_bit_for( flag );
+    ccb::domains::items::update_prefix_suffix_flags( *this );
+    tags_state_.requires_tags_processing = true;
     return *this;
 }
 
-item &item::set_flag_recursive( const flag_id &flag )
+item &ccb::domains::items::set_flag_recursive( item &item_self,  const flag_id &flag )
 {
-    set_flag( flag );
-    for( item_components::type_vector_pair &tvp : components ) {
+    item_self.set_flag( flag );
+    for( item_components::type_vector_pair &tvp : item_self.components ) {
         for( item &it : tvp.second ) {
-            it.set_flag_recursive( flag );
+            ccb::domains::items::set_flag_recursive( it,  flag );
         }
     }
-    return *this;
+    return item_self;
 }
 
 const item::FlagsSetType &item::get_flags() const
 {
-    return item_tags;
+    return tags_state_.item_tags;
 }
 
-const item::FlagsSetType &item::get_prefix_flags() const
+const item::FlagsSetType &ccb::domains::items::get_prefix_flags( const item &item_self )
 {
-    return prefix_tags_cache;
+    return item_self.tags_state().prefix_tags_cache;
 }
 
-const item::FlagsSetType &item::get_suffix_flags() const
+const item::FlagsSetType &ccb::domains::items::get_suffix_flags( const item &item_self )
 {
-    return suffix_tags_cache;
+    return item_self.tags_state().suffix_tags_cache;
 }
 
-bool item::has_property( const std::string &prop ) const
+bool ccb::domains::items::has_property( const item &item_self,  const std::string &prop )
 {
-    return type->properties.find( prop ) != type->properties.end();
+    return item_self.type->properties.find( prop ) != item_self.type->properties.end();
 }
 
-std::string item::get_property_string( const std::string &prop, const std::string &def ) const
+std::string ccb::domains::items::get_property_string( const item &item_self,  const std::string &prop, const std::string &def )
 {
-    const auto it = type->properties.find( prop );
-    return it != type->properties.end() ? it->second : def;
+    const auto it = item_self.type->properties.find( prop );
+    return it != item_self.type->properties.end() ? it->second : def;
 }
 
-int64_t item::get_property_int64_t( const std::string &prop, int64_t def ) const
+int64_t ccb::domains::items::get_property_int64_t( const item &item_self,  const std::string &prop, int64_t def )
 {
-    const auto it = type->properties.find( prop );
-    if( it != type->properties.end() ) {
+    const auto it = item_self.type->properties.find( prop );
+    if( it != item_self.type->properties.end() ) {
         char *e = nullptr;
         int64_t r = std::strtoll( it->second.c_str(), &e, 10 );
         if( !it->second.empty() && *e == '\0' ) {
             return r;
         }
-        debugmsg( "invalid property '%s' for item '%s'", prop.c_str(), tname() );
+        debugmsg( "invalid property '%s' for item '%s'", prop.c_str(), item_self.tname() );
     }
     return def;
 }
 
-bool item::has_quality_nonrecursive( const quality_id &qual, int level ) const
+bool ccb::domains::items::has_quality_nonrecursive( const item &item_self,  const quality_id &qual, int level )
 {
-    return get_quality_nonrecursive( qual ) >= level;
+    return ccb::domains::items::get_quality_nonrecursive( item_self,  qual ) >= level;
 }
 
-int item::get_quality_nonrecursive( const quality_id &id, const bool strict_boiling ) const
+int ccb::domains::items::get_quality_nonrecursive( const item &item_self,  const quality_id &id, const bool strict_boiling )
 {
     /**
      * EXCEPTION: Items with quality BOIL only count as such if they are empty.
      */
-    if( strict_boiling && id == qual_BOIL && !contents.empty_container() ) {
+    if( strict_boiling && id == qual_BOIL && !item_self.get_contents().empty_container() ) {
         return INT_MIN;
     }
 
     int return_quality = INT_MIN;
 
     // Check for inherent item quality
-    for( const auto &quality : type->qualities ) {
+    for( const auto &quality : item_self.type->qualities ) {
         if( quality.first == id ) {
             return_quality = quality.second.level;
         }
@@ -485,9 +490,9 @@ int item::get_quality_nonrecursive( const quality_id &id, const bool strict_boil
 
     // If tool has charged qualities and enough charge to use at least once
     // (using ammo_remaining() with player character to include bionic/UPS power)
-    if( !type->charged_qualities.empty() && ammo_sufficient( &get_player_character() ) ) {
+    if( !item_self.type->charged_qualities.empty() && ccb::domains::items::ammo_sufficient( item_self,  &get_player_character() ) ) {
         // see if any charged qualities are better than the current one
-        for( const auto &quality : type->charged_qualities ) {
+        for( const auto &quality : item_self.type->charged_qualities ) {
             if( quality.first == id ) {
                 return_quality = std::max( return_quality, quality.second.level );
             }
@@ -497,29 +502,29 @@ int item::get_quality_nonrecursive( const quality_id &id, const bool strict_boil
     return return_quality;
 }
 
-int item::get_quality( const quality_id &id, const bool strict_boiling ) const
+int ccb::domains::items::get_quality( const item &item_self,  const quality_id &id, const bool strict_boiling )
 {
     /**
      * EXCEPTION: Items with quality BOIL only count as such if they are empty.
      */
-    if( strict_boiling && id == qual_BOIL && !contents.empty_container() ) {
+    if( strict_boiling && id == qual_BOIL && !item_self.get_contents().empty_container() ) {
         return INT_MIN;
     }
 
     // First check the item itself
-    int return_quality = get_quality_nonrecursive( id, false );
+    int return_quality = ccb::domains::items::get_quality_nonrecursive( item_self,  id, false );
 
     // If any contained item has a better quality, use that instead
-    return_quality = std::max( return_quality, contents.best_quality( id ) );
+    return_quality = std::max( return_quality, item_self.get_contents().best_quality( id ) );
 
     return return_quality;
 }
 
-float item::get_quality_speed( const quality_id &id, int level,
-                               const Character *crafter ) const
+float ccb::domains::items::get_quality_speed( const item &item_self,  const quality_id &id, int level,
+                               const Character *crafter )
 {
     // BOIL special case: empty containers only (mirrors get_quality)
-    if( id == qual_BOIL && !contents.empty_container() ) {
+    if( id == qual_BOIL && !item_self.get_contents().empty_container() ) {
         return 1.0f;
     }
 
@@ -537,23 +542,23 @@ float item::get_quality_speed( const quality_id &id, int level,
     };
 
     // Inherent qualities
-    auto it = type->qualities.find( id );
-    if( it != type->qualities.end() ) {
+    auto it = item_self.type->qualities.find( id );
+    if( it != item_self.type->qualities.end() ) {
         consider( it->second.level, it->second.speed );
     }
 
     // Charged qualities (only if crafter provided for ammo_sufficient check)
-    if( crafter && !type->charged_qualities.empty() && ammo_sufficient( crafter ) ) {
-        auto cit = type->charged_qualities.find( id );
-        if( cit != type->charged_qualities.end() ) {
+    if( crafter && !item_self.type->charged_qualities.empty() && ccb::domains::items::ammo_sufficient( item_self,  crafter ) ) {
+        auto cit = item_self.type->charged_qualities.find( id );
+        if( cit != item_self.type->charged_qualities.end() ) {
             consider( cit->second.level, cit->second.speed );
         }
     }
 
     // Contained items: recursive through contents (mirrors get_quality -> contents.best_quality)
-    for( const item *contained : contents.all_items_top() ) {
+    for( const item *contained : item_self.get_contents().all_items_top() ) {
         // Recurse: child checks its own inherent, charged, and contained items
-        float child_speed = contained->get_quality_speed( id, level, crafter );
+        float child_speed = ccb::domains::items::get_quality_speed( *(contained),  id, level, crafter );
         // Child already returns 1.0 if it doesn't qualify, but we use found flag
         // to distinguish "qualifies at 1.0" from "doesn't qualify". Check the
         // child's quality level directly without leaking get_player_character():
@@ -564,7 +569,7 @@ float item::get_quality_speed( const quality_id &id, int level,
             child_level = cit->second.level;
         }
         if( crafter && !contained->type->charged_qualities.empty() &&
-            contained->ammo_sufficient( crafter ) ) {
+            ccb::domains::items::ammo_sufficient( *(contained),  crafter ) ) {
             auto ccit = contained->type->charged_qualities.find( id );
             if( ccit != contained->type->charged_qualities.end() ) {
                 child_level = std::max( child_level, ccit->second.level );
@@ -578,67 +583,67 @@ float item::get_quality_speed( const quality_id &id, int level,
     return best_speed;
 }
 
-int item::get_comestible_fun() const
+int ccb::domains::items::get_comestible_fun( const item &item_self )
 {
-    if( !is_comestible() ) {
+    if( !item_self.is_comestible() ) {
         return 0;
     }
-    int fun = get_comestible()->fun;
-    for( const flag_id &flag : item_tags ) {
+    int fun = item_self.get_comestible()->get_fun();
+    for( const flag_id &flag : item_self.tags_state().item_tags ) {
         fun += flag->taste_mod();
     }
-    for( const flag_id &flag : type->get_flags() ) {
+    for( const flag_id &flag : item_self.type->get_flags() ) {
         fun += flag->taste_mod();
     }
 
-    if( has_flag( flag_MUSHY ) ) {
+    if( item_self.has_flag( flag_MUSHY ) ) {
         return std::min( -5, fun ); // defrosted MUSHY food is practically tasteless or tastes off
     }
 
     return fun;
 }
 
-int item::get_env_resist( int override_base_resist ) const
+int ccb::domains::items::get_env_resist( const item &item_self,  int override_base_resist )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( t == nullptr ) {
-        return is_pet_armor() ? type->pet_armor->env_resist : 0;
+        return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->env_resist : 0;
     }
     // modify if item is a gas mask and has filter
     int resist_base = t->avg_env_resist();
-    int resist_filter = get_var( "overwrite_env_resist", 0 );
+    int resist_filter = item_self.get_var( "overwrite_env_resist", 0 );
     int resist = std::max( { resist_base, resist_filter, override_base_resist } );
 
-    return std::lround( resist * get_relative_health() );
+    return std::lround( resist * ccb::domains::items::get_relative_health( item_self ) );
 }
 
-int item::get_base_env_resist_w_filter() const
+int ccb::domains::items::get_base_env_resist_w_filter( const item &item_self )
 {
-    const islot_armor *t = find_armor_data();
+    const islot_armor *t = ccb::domains::items::find_armor_data( item_self );
     if( t == nullptr ) {
-        return is_pet_armor() ? type->pet_armor->env_resist_w_filter : 0;
+        return ccb::domains::items::is_pet_armor( item_self ) ? item_self.type->pet_armor->env_resist_w_filter : 0;
     }
     return t->avg_env_resist_w_filter();
 }
 
-time_duration item::brewing_time() const
+time_duration ccb::domains::items::brewing_time( const item &item_self )
 {
-    return is_brewable() ? type->brewable->time * calendar::season_from_default_ratio() : 0_turns;
+    return item_self.is_brewable() ? item_self.type->brewable->time * calendar::season_from_default_ratio() : 0_turns;
 }
 
-const std::map<std::pair<itype_id, std::string>, int> &item::brewing_results() const
+const std::map<std::pair<itype_id, std::string>, int> &ccb::domains::items::brewing_results( const item &item_self )
 {
     static const std::map<std::pair<itype_id, std::string>, int> nulresult{};
-    return is_brewable() ? type->brewable->results : nulresult;
+    return item_self.is_brewable() ? item_self.type->brewable->results : nulresult;
 }
 
-time_duration item::composting_time() const
+time_duration ccb::domains::items::composting_time( const item &item_self )
 {
-    return is_compostable() ? type->compostable->time * calendar::season_from_default_ratio() : 0_turns;
+    return item_self.is_compostable() ? item_self.type->compostable->time * calendar::season_from_default_ratio() : 0_turns;
 }
 
-const std::map<std::pair<itype_id, std::string>, int> &item::composting_results() const
+const std::map<std::pair<itype_id, std::string>, int> &ccb::domains::items::composting_results( const item &item_self )
 {
     static const std::map<std::pair<itype_id, std::string>, int> nulresult{};
-    return is_compostable() ? type->compostable->results : nulresult;
+    return item_self.is_compostable() ? item_self.type->compostable->results : nulresult;
 }

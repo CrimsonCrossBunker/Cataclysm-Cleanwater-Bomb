@@ -19,6 +19,7 @@
 #include "requirements.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const faction_id faction_free_merchants( "free_merchants" );
 static const faction_id faction_your_followers( "your_followers" );
@@ -42,7 +43,7 @@ TEST_CASE( "legacy_wood_pieces_stack_without_losing_material", "[item][save][woo
     const units::volume volume = unit.volume();
     item stack = unit;
     for( int i = 1; i < 1300; ++i ) {
-        REQUIRE( stack.merge_charges( unit ) );
+        REQUIRE( ccb::domains::items::merge_charges( stack,  unit ) );
     }
     CHECK( stack.charges == 1300 );
     CHECK( stack.weight() == weight * 1300 );
@@ -93,7 +94,7 @@ TEST_CASE( "wood_stacks_preserve_distinct_ownership", "[item][ownership][wood_st
     item other( type );
     owned.set_owner( faction_your_followers );
     other.set_owner( faction_free_merchants );
-    CHECK_FALSE( owned.merge_charges( other ) );
+    CHECK_FALSE( ccb::domains::items::merge_charges( owned,  other ) );
     CHECK( owned.charges == 1 );
     CHECK( other.charges == 1 );
 }

@@ -102,6 +102,11 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const fault_id fault_emp_reboot( "fault_emp_reboot" );
@@ -109,19 +114,19 @@ static const itype_id itype_blood( "blood" );
 static const skill_id skill_weapon( "weapon" );
 static const std::string flag_BLACKPOWDER_FOULING_DAMAGE( "BLACKPOWDER_FOULING_DAMAGE" );
 
-bool item::process_internal( map &here, Character *carrier, const tripoint_bub_ms &pos,
+bool ccb::domains::items::process_internal( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos,
                              float insulation, const temperature_flag flag, float spoil_modifier, bool watertight_container )
 {
-    if( ethereal ) {
-        diag_value const &eth = get_value( "ethereal" );
+    if( item_self.ethereal ) {
+        diag_value const &eth = item_self.get_value( "ethereal" );
         if( eth.is_empty() ) {
             return true;
         }
         double const set = eth.dbl() - 1;
-        set_var( "ethereal", set );
+        item_self.set_var( "ethereal", set );
         const bool processed = set <= 0;
         if( processed && carrier != nullptr ) {
-            carrier->add_msg_if_player( _( "Your %s disappears!" ), tname() );
+            carrier->add_msg_if_player( _( "Your %s disappears!" ), item_self.tname() );
         }
         return processed;
     }
@@ -134,39 +139,39 @@ bool item::process_internal( map &here, Character *carrier, const tripoint_bub_m
     // Otherwise processing continues. This allows items that are processed as
     // food and as litcig and as ...
 
-    if( wetness > 0 ) {
-        wetness -= 1;
+    if( item_self.wetness > 0 ) {
+        item_self.wetness -= 1;
     }
 
-    if( has_link_data() ) {
-        process_link( here, carrier, pos );
+    if( ccb::domains::items::has_link_data( item_self ) ) {
+        ccb::domains::items::process_link( item_self,  here, carrier, pos );
     }
 
     // Remaining stuff is only done for active items.
-    if( active ) {
+    if( item_self.active ) {
 
-        if( wetness && has_flag( flag_WATER_BREAK ) ) {
-            deactivate();
-            set_random_fault_of_type( "wet", true );
-            if( has_flag( flag_ELECTRONIC ) ) {
-                set_random_fault_of_type( "shorted", true );
+        if( item_self.wetness && item_self.has_flag( flag_WATER_BREAK ) ) {
+            item_self.deactivate();
+            ccb::domains::items::set_random_fault_of_type( item_self,  "wet", true );
+            if( item_self.has_flag( flag_ELECTRONIC ) ) {
+                ccb::domains::items::set_random_fault_of_type( item_self,  "shorted", true );
             }
         }
 
-        if( !is_food() && item_counter > 0 ) {
-            item_counter--;
+        if( !item_self.is_food() && item_self.item_counter > 0 ) {
+            item_self.item_counter--;
         }
 
-        if( calendar::turn >= countdown_point ) {
-            active = false;
-            if( type->countdown_action ) {
-                type->countdown_action.call( carrier, *this, pos );
+        if( calendar::turn >= item_self.countdown_point ) {
+            item_self.active = false;
+            if( item_self.type->countdown_action ) {
+                item_self.type->countdown_action.call( carrier, item_self, pos );
             }
-            countdown_point = calendar::turn_max;
-            if( type->transform_into ) {
-                type->transform_into.value().transform( carrier, *this, true );
+            item_self.countdown_point = calendar::turn_max;
+            if( item_self.type->transform_into ) {
+                item_self.type->transform_into.value().transform( carrier, item_self, true );
 
-                active = needs_processing();
+                item_self.active = ccb::domains::items::needs_processing( item_self );
             } else {
                 return true;
             }
@@ -177,11 +182,11 @@ bool item::process_internal( map &here, Character *carrier, const tripoint_bub_m
             }
         }
 
-        for( const emit_id &e : type->emits ) {
+        for( const emit_id &e : item_self.type->emits ) {
             here.emit_field( pos, e );
         }
 
-        if( requires_tags_processing ) {
+        if( item_self.tags_state().requires_tags_processing ) {
             // `mark` becomes true if any of the flags that require processing are present
             bool mark = false;
             const auto mark_flag = [&mark]() {
@@ -189,83 +194,83 @@ bool item::process_internal( map &here, Character *carrier, const tripoint_bub_m
                 return true;
             };
 
-            if( has_flag( flag_FAKE_SMOKE ) && mark_flag() && process_fake_smoke( here, carrier, pos ) ) {
+            if( item_self.has_flag( flag_FAKE_SMOKE ) && mark_flag() && ccb::domains::items::process_fake_smoke( item_self,  here, carrier, pos ) ) {
                 return true;
             }
-            if( has_flag( flag_FAKE_MILL ) && mark_flag() && process_fake_mill( here, carrier, pos ) ) {
+            if( item_self.has_flag( flag_FAKE_MILL ) && mark_flag() && ccb::domains::items::process_fake_mill( item_self,  here, carrier, pos ) ) {
                 return true;
             }
-            if( is_corpse() && mark_flag() && process_corpse( here, carrier, pos ) ) {
+            if( item_self.is_corpse() && mark_flag() && ccb::domains::items::process_corpse( item_self,  here, carrier, pos ) ) {
                 return true;
             }
-            if( has_flag( flag_WET ) && mark_flag() && process_wet( carrier, pos ) ) {
+            if( item_self.has_flag( flag_WET ) && mark_flag() && ccb::domains::items::process_wet( item_self,  carrier, pos ) ) {
                 // Drying items are never destroyed, but we want to exit so they don't get processed as tools.
                 return false;
             }
-            if( has_flag( flag_LITCIG ) && mark_flag() && process_litcig( here, carrier, pos ) ) {
+            if( item_self.has_flag( flag_LITCIG ) && mark_flag() && ccb::domains::items::process_litcig( item_self,  here, carrier, pos ) ) {
                 return true;
             }
-            if( ( has_flag( flag_WATER_EXTINGUISH ) || has_flag( flag_WIND_EXTINGUISH ) ) &&
-                mark_flag() && process_extinguish( here, carrier, pos ) ) {
+            if( ( item_self.has_flag( flag_WATER_EXTINGUISH ) || item_self.has_flag( flag_WIND_EXTINGUISH ) ) &&
+                mark_flag() && ccb::domains::items::process_extinguish( item_self,  here, carrier, pos ) ) {
                 return false;
             }
-            if( has_flag( flag_CABLE_SPOOL ) && mark_flag() ) {
+            if( item_self.has_flag( flag_CABLE_SPOOL ) && mark_flag() ) {
                 // DO NOT process this as a tool! It really isn't!
                 // Cables have been reworked and shouldn't be active items anymore.
-                active = false;
+                item_self.active = false;
                 return false;
             }
-            if( has_flag( flag_IS_UPS ) && mark_flag() ) {
+            if( item_self.has_flag( flag_IS_UPS ) && mark_flag() ) {
                 // DO NOT process this as a tool! It really isn't!
-                return process_linked_item( carrier, pos, link_state::ups );
+                return ccb::domains::items::process_linked_item( item_self,  carrier, pos, link_state::ups );
             }
-            if( ( has_flag( flag_SOLARPACK ) || has_flag( flag_SOLARPACK_ON ) ) && mark_flag() ) {
+            if( ( item_self.has_flag( flag_SOLARPACK ) || item_self.has_flag( flag_SOLARPACK_ON ) ) && mark_flag() ) {
                 // DO NOT process this as a tool! It really isn't!
-                return process_linked_item( carrier, pos, link_state::solarpack );
+                return ccb::domains::items::process_linked_item( item_self,  carrier, pos, link_state::solarpack );
             }
 
             if( !mark ) {
                 // no flag checks above were successful and no additional processing logic
                 // that could've changed flags was executed
-                requires_tags_processing = false;
+                item_self.tags_state().requires_tags_processing = false;
             }
         }
 
-        if( is_tool() ) {
-            return process_tool( carrier, pos );
+        if( item_self.is_tool() ) {
+            return ccb::domains::items::process_tool( item_self,  carrier, pos );
         }
         // All foods that go bad have temperature
-        if( has_temperature() &&
-            process_temperature_rot( insulation, pos, here, carrier, flag, spoil_modifier,
+        if( ccb::domains::items::has_temperature( item_self ) &&
+            ccb::domains::items::process_temperature_rot( item_self,  insulation, pos, here, carrier, flag, spoil_modifier,
                                      watertight_container ) ) {
-            if( is_comestible() ) {
-                here.rotten_item_spawn( *this, pos );
+            if( item_self.is_comestible() ) {
+                here.rotten_item_spawn( item_self, pos );
             }
-            if( is_corpse() ) {
-                here.handle_decayed_corpse( *this, here.get_abs( pos ) );
+            if( item_self.is_corpse() ) {
+                here.handle_decayed_corpse( item_self, here.get_abs( pos ) );
             }
             return true;
         }
     } else {
         // guns are never active so we only need to tick this on inactive items. For performance reasons.
-        if( has_fault_flag( flag_BLACKPOWDER_FOULING_DAMAGE ) ) {
-            return process_blackpowder_fouling( carrier );
+        if( ccb::domains::items::has_fault_flag( item_self,  flag_BLACKPOWDER_FOULING_DAMAGE ) ) {
+            return ccb::domains::items::process_blackpowder_fouling( item_self,  carrier );
         }
-        if( get_var( "gun_heat", 0 ) > 0 ) {
-            return process_gun_cooling( carrier );
+        if( item_self.get_var( "gun_heat", 0 ) > 0 ) {
+            return ccb::domains::items::process_gun_cooling( item_self,  carrier );
         }
-        if( has_fault( fault_emp_reboot ) ) {
+        if( ccb::domains::items::has_fault( item_self,  fault_emp_reboot ) ) {
             if( one_in( 60 ) ) {
                 if( !one_in( 20 ) ) {
-                    remove_fault( fault_emp_reboot );
+                    ccb::domains::items::remove_fault( item_self,  fault_emp_reboot );
                     if( carrier ) {
-                        carrier->add_msg_if_player( m_good, _( "Your %s reboots successfully." ), tname() );
+                        carrier->add_msg_if_player( m_good, _( "Your %s reboots successfully." ), item_self.tname() );
                     }
                 } else {
-                    remove_fault( fault_emp_reboot );
-                    set_random_fault_of_type( "shorted", true );
+                    ccb::domains::items::remove_fault( item_self,  fault_emp_reboot );
+                    ccb::domains::items::set_random_fault_of_type( item_self,  "shorted", true );
                     if( carrier ) {
-                        carrier->add_msg_if_player( m_bad, _( "Your %s fails to reboot properly." ), tname() );
+                        carrier->add_msg_if_player( m_bad, _( "Your %s fails to reboot properly." ), item_self.tname() );
                     }
                 }
             }
@@ -275,37 +280,37 @@ bool item::process_internal( map &here, Character *carrier, const tripoint_bub_m
     return false;
 }
 
-void item::mod_charges( int mod )
+void ccb::domains::items::mod_charges( item &item_self,  int mod )
 {
-    if( has_infinite_charges() ) {
+    if( ccb::domains::items::has_infinite_charges( item_self ) ) {
         return;
     }
 
-    if( !count_by_charges() ) {
-        debugmsg( "Tried to remove %s by charges, but item is not counted by charges.", tname() );
-    } else if( mod < 0 && charges + mod < 0 ) {
+    if( !item_self.count_by_charges() ) {
+        debugmsg( "Tried to remove %s by charges, but item is not counted by charges.", item_self.tname() );
+    } else if( mod < 0 && item_self.charges + mod < 0 ) {
         debugmsg( "Tried to remove charges that do not exist, removing maximum available charges instead." );
-        charges = 0;
-    } else if( mod > 0 && charges >= INFINITE_CHARGES - mod ) {
-        charges = INFINITE_CHARGES - 1; // Highly unlikely, but finite charges should not become infinite.
+        item_self.charges = 0;
+    } else if( mod > 0 && item_self.charges >= item::INFINITE_CHARGES - mod ) {
+        item_self.charges = item::INFINITE_CHARGES - 1; // Highly unlikely, but finite charges should not become infinite.
     } else {
-        charges += mod;
+        item_self.charges += mod;
     }
 }
 
-void item::preserve_location( const tripoint_abs_ms &location )
+void ccb::domains::items::preserve_location( item &item_self,  const tripoint_abs_ms &location )
 {
-    if( has_flag( flag_PRESERVE_SPAWN_LOC ) && !has_var( "spawn_location" ) ) {
+    if( item_self.has_flag( flag_PRESERVE_SPAWN_LOC ) && !item_self.has_var( "spawn_location" ) ) {
         // TODO migrate from old reveal_map_center, can be removed somewhere in the future
-        if( has_var( "reveal_map_center" ) ) {
-            set_var( "spawn_location", get_var( "reveal_map_center", tripoint_abs_ms::invalid ) );
-            remove_var( "reveal_map_center" );
+        if( item_self.has_var( "reveal_map_center" ) ) {
+            item_self.set_var( "spawn_location", item_self.get_var( "reveal_map_center", tripoint_abs_ms::invalid ) );
+            ccb::domains::items::remove_var( item_self,  "reveal_map_center" );
         } else {
-            set_var( "spawn_location", location );
+            item_self.set_var( "spawn_location", location );
         }
     }
-    for( item *subitem : all_items_ptr() ) {
-        subitem->preserve_location( location );
+    for( item *subitem : ccb::domains::items::all_items_ptr( item_self ) ) {
+        ccb::domains::items::preserve_location( *(subitem),  location );
     }
 }
 
@@ -314,52 +319,52 @@ bool item::is_seed() const
     return !!type->seed;
 }
 
-std::string item::get_plant_name() const
+std::string ccb::domains::items::get_plant_name( const item &item_self )
 {
-    if( !type->seed ) {
+    if( !item_self.type->seed ) {
         return std::string{};
     }
-    return type->seed->plant_name.translated();
+    return item_self.type->seed->plant_name.translated();
 }
 
-bool item::is_dangerous() const
+bool ccb::domains::items::is_dangerous( const item &item_self )
 {
-    if( has_flag( flag_DANGEROUS ) ) {
+    if( item_self.has_flag( flag_DANGEROUS ) ) {
         return true;
     }
 
     // Note: Item should be dangerous regardless of what type of a container is it
     // Visitable interface would skip some options
-    for( const item *it : contents.all_items_top() ) {
-        if( it->is_dangerous() ) {
+    for( const item *it : item_self.get_contents().all_items_top() ) {
+        if( ccb::domains::items::is_dangerous( *(it) ) ) {
             return true;
         }
     }
     return false;
 }
 
-bool item::is_tainted() const
+bool ccb::domains::items::is_tainted( const item &item_self )
 {
-    return corpse && corpse->has_flag( mon_flag_POISON );
+    return item_self.runtime_state().corpse_ptr() && item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_POISON );
 }
 
 std::string item::type_name( unsigned int quantity, bool use_variant, bool use_cond_name,
                              bool use_corpse ) const
 {
-    const auto iter = item_vars.find( "name" );
+    const auto iter = tags_state_.item_vars.find( "name" );
     std::string ret_name;
     if( typeId() == itype_blood ) {
-        if( corpse == nullptr || corpse->id.is_null() ) {
+        if( runtime_state_.corpse_ptr() == nullptr || runtime_state_.corpse_ptr()->id.is_null() ) {
             return npgettext( "item name", "human blood", "human blood", quantity );
         } else {
             return string_format( npgettext( "item name", "%s blood",
                                              "%s blood",  quantity ),
-                                  corpse->nname() );
+                                  runtime_state_.corpse_ptr()->nname() );
         }
-    } else if( iter != item_vars.end() ) {
+    } else if( iter != tags_state_.item_vars.end() ) {
         return iter->second.str();
-    } else if( use_variant && has_itype_variant() ) {
-        ret_name = itype_variant().alt_name.translated( quantity );
+    } else if( use_variant && ccb::domains::items::has_itype_variant( *this ) ) {
+        ret_name = ccb::domains::items::itype_variant( *this ).alt_name.translated( quantity );
     } else {
         ret_name = type->nname( quantity );
     }
@@ -400,7 +405,7 @@ std::string item::type_name( unsigned int quantity, bool use_variant, bool use_c
                 }
                 break;
             case condition_type::VITAMIN:
-                if( has_vitamin( vitamin_id( cname.condition ) ) ) {
+                if( ccb::domains::items::has_vitamin( *this,  vitamin_id( cname.condition ) ) ) {
                     ret_name = string_format( cname.name.translated( quantity ), ret_name );
                 }
                 break;
@@ -431,29 +436,29 @@ std::string item::type_name( unsigned int quantity, bool use_variant, bool use_c
     }
 
     // Identify who this corpse belonged to, if applicable.
-    if( corpse != nullptr && use_corpse && has_flag( flag_CORPSE ) ) {
-        if( corpse_name.empty() ) {
+    if( runtime_state_.corpse_ptr() != nullptr && use_corpse && has_flag( flag_CORPSE ) ) {
+        if( runtime_state_.corpse_name_ref().empty() ) {
             //~ %1$s: name of corpse with modifiers;  %2$s: species name
             ret_name = string_format( pgettext( "corpse ownership qualifier", "%1$s of a %2$s" ),
-                                      ret_name, corpse->nname() );
+                                      ret_name, runtime_state_.corpse_ptr()->nname() );
         } else {
             //~ %1$s: name of corpse with modifiers;  %2$s: proper name;  %3$s: species name
             ret_name = string_format( pgettext( "corpse ownership qualifier", "%1$s of %2$s, %3$s" ),
-                                      ret_name, corpse_name, corpse->nname() );
+                                      ret_name, runtime_state_.corpse_name_ref(), runtime_state_.corpse_ptr()->nname() );
         }
     }
 
     return ret_name;
 }
 
-const mtype *item::get_corpse_mon() const
+const mtype *ccb::domains::items::get_corpse_mon( const item &item_self )
 {
-    return corpse;
+    return item_self.runtime_state().corpse_ptr();
 }
 
-std::string item::get_corpse_name() const
+std::string ccb::domains::items::get_corpse_name( const item &item_self )
 {
-    return corpse_name;
+    return item_self.runtime_state().corpse_name_ref();
 }
 
 std::string item::nname( const itype_id &id, unsigned int quantity )
@@ -485,46 +490,46 @@ const itype *item::find_type( const itype_id &type )
     return item_controller->find_template( type );
 }
 
-std::optional<ammotype> item::ammotype_of( const itype_id &id )
+std::optional<ammotype> ccb::domains::items::ammotype_of(  const itype_id &id )
 {
     if( id.is_null() ) {
         return std::nullopt;
     }
-    const itype *t = find_type( id );
+    const itype *t = item::find_type( id );
     if( t == nullptr || !t->ammo ) {
         return std::nullopt;
     }
     return t->ammo->type;
 }
 
-bool item::has_label() const
+bool ccb::domains::items::has_label( const item &item_self )
 {
-    return has_var( "item_label" );
+    return item_self.has_var( "item_label" );
 }
 
-std::string item::label( unsigned int quantity, bool use_variant,
-                         bool use_cond_name, bool use_corpse ) const
+std::string ccb::domains::items::label( const item &item_self,  unsigned int quantity, bool use_variant,
+                         bool use_cond_name, bool use_corpse )
 {
-    if( has_label() ) {
-        return get_var( "item_label" );
+    if( ccb::domains::items::has_label( item_self ) ) {
+        return item_self.get_var( "item_label" );
     }
 
-    return type_name( quantity, use_variant, use_cond_name, use_corpse );
+    return item_self.type_name( quantity, use_variant, use_cond_name, use_corpse );
 }
 
-bool item::has_infinite_charges() const
+bool ccb::domains::items::has_infinite_charges( const item &item_self )
 {
-    return charges == INFINITE_CHARGES;
+    return item_self.charges == item::INFINITE_CHARGES;
 }
 
-skill_id item::contextualize_skill( const skill_id &id ) const
+skill_id ccb::domains::items::contextualize_skill( const item &item_self,  const skill_id &id )
 {
     if( id->is_contextual_skill() ) {
         if( id == skill_weapon ) {
-            if( is_gun() ) {
-                return gun_skill();
-            } else if( is_melee() ) {
-                return melee_skill();
+            if( item_self.is_gun() ) {
+                return ccb::domains::items::gun_skill( item_self );
+            } else if( item_self.is_melee() ) {
+                return ccb::domains::items::melee_skill( item_self );
             }
         }
     }
@@ -532,21 +537,21 @@ skill_id item::contextualize_skill( const skill_id &id ) const
     return id;
 }
 
-bool item::on_drop( const tripoint_bub_ms &pos )
+bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos )
 {
-    return on_drop( pos, get_map() );
+    return ccb::domains::items::on_drop( item_self,  pos, get_map() );
 }
 
-bool item::on_drop( const tripoint_bub_ms &pos, map &m, Character *dropper )
+bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos, map &m, Character *dropper )
 {
     Character &player_character = dropper ? *dropper : get_avatar();
 
     // dropping liquids, even currently frozen ones, on the ground makes them
     // dirty
-    if( made_of_from_type( phase_id::LIQUID ) && !m.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) &&
-        !has_own_flag( flag_DIRTY ) ) {
-        set_flag( flag_DIRTY );
+    if( item_self.made_of_from_type( phase_id::LIQUID ) && !m.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) &&
+        !item_self.has_own_flag( flag_DIRTY ) ) {
+        item_self.set_flag( flag_DIRTY );
     }
 
-    return type->drop_action && type->drop_action.call( &player_character, *this, &m, pos );
+    return item_self.type->drop_action && item_self.type->drop_action.call( &player_character, item_self, &m, pos );
 }

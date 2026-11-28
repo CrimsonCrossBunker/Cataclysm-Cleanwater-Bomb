@@ -38,6 +38,7 @@
 #include "vpart_range.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 
@@ -119,7 +120,7 @@ int turret_data::ammo_capacity( const ammotype &ammo ) const
     if( !veh || !part || uses_vehicle_tanks_or_batteries() ) {
         return 0;
     }
-    return part->base.ammo_capacity( ammo );
+    return ccb::domains::items::ammo_capacity( part->base,  ammo );
 }
 
 const itype *turret_data::ammo_data() const
@@ -127,18 +128,18 @@ const itype *turret_data::ammo_data() const
     if( !veh || !part ) {
         return nullptr;
     }
-    if( part->base.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( part->base ) ) {
         // Same prep-on-temp-copy pattern as range() so callers always see the
         // post-prep ammo identity, not the empty pre-fire pocket state.
         item gun_copy( part->base );
-        const gun_mode_id mode = gun_copy.gun_get_mode_id();
+        const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun_copy );
         vehicle::prepare_multimag_pockets( *veh, get_map(), gun_copy, mode, ammo_current() );
-        return gun_copy.ammo_data();
+        return ccb::domains::items::ammo_data( gun_copy );
     }
     if( uses_vehicle_tanks_or_batteries() ) {
         return !ammo_current().is_null() ? item::find_type( ammo_current() ) : nullptr;
     }
-    return part->base.ammo_data();
+    return ccb::domains::items::ammo_data( part->base );
 }
 
 itype_id turret_data::ammo_current() const
@@ -164,18 +165,18 @@ std::set<itype_id> turret_data::ammo_options() const
         return opts;
     }
 
-    if( part->base.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( part->base ) ) {
         // Battery pockets are not user-selectable and never enumerated.
         const item &gun = part->base;
         // TODO(multimag): base itype firing_requirements only; gunmod-owned
         // modes (mode_firing_requirements) are not resolved for turrets.
         const std::vector<pocket_consumption_entry> *entries =
-            gun.type->firing_requirements.for_mode( gun.gun_get_mode_id() );
+            gun.type->firing_requirements.for_mode( ccb::domains::items::gun_get_mode_id( gun ) );
         if( entries == nullptr ) {
             return opts;
         }
         for( const pocket_consumption_entry &pce : *entries ) {
-            const item_pocket *pkt = gun.pocket_by_id( pce.pocket );
+            const item_pocket *pkt = ccb::domains::items::pocket_by_id( gun,  pce.pocket );
             if( pkt == nullptr ) {
                 continue;
             }
@@ -183,7 +184,7 @@ std::set<itype_id> turret_data::ammo_options() const
             if( pdat == nullptr ) {
                 continue;
             }
-            if( gun.pocket_accepts_battery( pkt ) ) {
+            if( ccb::domains::items::pocket_accepts_battery( gun,  pkt ) ) {
                 continue;
             }
             if( pdat->type == pocket_type::MAGAZINE ) {
@@ -200,7 +201,7 @@ std::set<itype_id> turret_data::ammo_options() const
                     }
                 }
             } else if( pdat->type == pocket_type::MAGAZINE_WELL ) {
-                const itype_id loaded = gun.ammo_data() ? gun.ammo_data()->get_id() : itype_id::NULL_ID();
+                const itype_id loaded = ccb::domains::items::ammo_data( gun ) ? ccb::domains::items::ammo_data( gun )->get_id() : itype_id::NULL_ID();
                 if( !loaded.is_null() ) {
                     opts.insert( loaded );
                 }
@@ -218,7 +219,7 @@ std::set<itype_id> turret_data::ammo_options() const
         for( const auto &e : veh->fuels_left( ) ) {
             const itype *fuel = item::find_type( e.first );
             if( fuel->ammo && part->base.ammo_types().count( fuel->ammo->type ) &&
-                e.second >= part->base.ammo_required() ) {
+                e.second >= ccb::domains::items::ammo_required( part->base ) ) {
 
                 opts.insert( fuel->get_id() );
             }
@@ -243,20 +244,20 @@ std::set<ammo_effect_str_id> turret_data::ammo_effects() const
     if( !veh || !part ) {
         return std::set<ammo_effect_str_id>();
     }
-    if( part->base.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( part->base ) ) {
         // Auto-fire reads ammo_effects() to size AoE before firing. Vehicle-
         // bound pockets are empty until prep loads them, so prep on a temp
         // copy and read effects from the resulting ammo_data.
         item gun_copy( part->base );
-        const gun_mode_id mode = gun_copy.gun_get_mode_id();
+        const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun_copy );
         vehicle::prepare_multimag_pockets( *veh, get_map(), gun_copy, mode, ammo_current() );
-        auto res = gun_copy.ammo_effects();
-        if( const itype *ad = gun_copy.ammo_data() ) {
+        auto res = ccb::domains::items::ammo_effects( gun_copy );
+        if( const itype *ad = ccb::domains::items::ammo_data( gun_copy ) ) {
             res.insert( ad->ammo->ammo_effects.begin(), ad->ammo->ammo_effects.end() );
         }
         return res;
     }
-    auto res = part->base.ammo_effects();
+    auto res = ccb::domains::items::ammo_effects( part->base );
     if( uses_vehicle_tanks_or_batteries() && ammo_data() ) {
         res.insert( ammo_data()->ammo->ammo_effects.begin(), ammo_data()->ammo->ammo_effects.end() );
     }
@@ -268,20 +269,20 @@ int turret_data::range() const
     if( !veh || !part ) {
         return 0;
     }
-    if( part->base.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( part->base ) ) {
         // Vehicle-bound pockets are empty pre-fire, so reading range off
         // part->base.ammo_data() would miss the ammo bonus entirely. Prep a
         // temp copy so range reflects what the firing path will actually load.
         item gun_copy( part->base );
-        const gun_mode_id mode = gun_copy.gun_get_mode_id();
+        const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun_copy );
         vehicle::prepare_multimag_pockets( *veh, get_map(), gun_copy, mode, ammo_current() );
-        int res = gun_copy.gun_range();
-        if( const itype *ad = gun_copy.ammo_data() ) {
+        int res = ccb::domains::items::gun_range( gun_copy );
+        if( const itype *ad = ccb::domains::items::ammo_data( gun_copy ) ) {
             res += ad->ammo->range;
         }
         return res;
     }
-    int res = part->base.gun_range();
+    int res = ccb::domains::items::gun_range( part->base );
     if( uses_vehicle_tanks_or_batteries() && ammo_data() ) {
         res += ammo_data()->ammo->range;
     }
@@ -303,20 +304,20 @@ bool turret_data::can_reload() const
     if( !veh || !part ) {
         return false;
     }
-    if( part->base.uses_firing_requirements() ) {
-        return part->base.is_reloadable();
+    if( ccb::domains::items::uses_firing_requirements( part->base ) ) {
+        return ccb::domains::items::is_reloadable( part->base );
     }
     if( uses_vehicle_tanks_or_batteries() ) {
         return false;
     }
-    if( !part->base.magazine_integral() ) {
+    if( !ccb::domains::items::magazine_integral( part->base ) ) {
         // always allow changing of magazines
         return true;
     }
     if( part->base.ammo_remaining( ) == 0 ) {
         return true;
     }
-    return part->base.remaining_ammo_capacity() > 0;
+    return ccb::domains::items::remaining_ammo_capacity( part->base ) > 0;
 }
 
 bool turret_data::can_unload() const
@@ -324,16 +325,16 @@ bool turret_data::can_unload() const
     if( !veh || !part ) {
         return false;
     }
-    if( part->base.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( part->base ) ) {
         // Multimag aggregate: any loaded mag in any well, or any loose ammo
         // in any direct MAGAZINE pocket. magazine_current() returns only the
         // first well's mag and would miss the second well.
-        return !part->base.magazines_current().empty() || part->base.ammo_remaining() > 0;
+        return !ccb::domains::items::magazines_current( part->base ).empty() || part->base.ammo_remaining() > 0;
     }
     if( uses_vehicle_tanks_or_batteries() ) {
         return false;
     }
-    return part->base.ammo_remaining( ) || part->base.magazine_current();
+    return part->base.ammo_remaining( ) || ccb::domains::items::magazine_current( part->base );
 }
 
 std::vector<multimag_display_pocket> turret_data::multimag_display_state() const
@@ -343,10 +344,10 @@ std::vector<multimag_display_pocket> turret_data::multimag_display_state() const
         return out;
     }
     const item &gun = part->base;
-    if( !gun.uses_firing_requirements() ) {
+    if( !ccb::domains::items::uses_firing_requirements( gun ) ) {
         return out;
     }
-    const gun_mode_id mode = gun.gun_get_mode_id();
+    const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun );
     // TODO(multimag): base itype firing_requirements only; gunmod-owned modes
     // (mode_firing_requirements) are not resolved for turrets.
     const std::vector<pocket_consumption_entry> *entries =
@@ -361,15 +362,15 @@ std::vector<multimag_display_pocket> turret_data::multimag_display_state() const
         multimag_display_pocket dp;
         dp.pocket_id = pce.pocket;
         dp.per_use_qty = pce.qty;
-        dp.local_qty = gun.ammo_remaining_in_pocket( pce.pocket );
-        dp.effective_qty = gun_copy.ammo_remaining_in_pocket( pce.pocket );
+        dp.local_qty = ccb::domains::items::ammo_remaining_in_pocket( gun,  pce.pocket );
+        dp.effective_qty = ccb::domains::items::ammo_remaining_in_pocket( gun_copy,  pce.pocket );
         dp.vehicle_bound = bindings.count( pce.pocket ) > 0;
-        if( const item_pocket *pkt = gun_copy.pocket_by_id( pce.pocket ) ) {
+        if( const item_pocket *pkt = ccb::domains::items::pocket_by_id( gun_copy,  pce.pocket ) ) {
             for( const item *it : pkt->all_items_top() ) {
                 if( !it ) {
                     continue;
                 }
-                if( const itype *ad = it->ammo_data() ) {
+                if( const itype *ad = ccb::domains::items::ammo_data( *(it) ) ) {
                     dp.ammo_itype = ad->get_id();
                     break;
                 }
@@ -393,29 +394,29 @@ turret_data::status turret_data::query() const
 
     const item &gun = part->base;
 
-    if( gun.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( gun ) ) {
         // Temp-copy the gun, prep vehicle-backed pockets, then ask the same
         // mode-aware feasibility the firing path will use. Vehicle is never
         // mutated by prepare_multimag_pockets (only the temp gun is loaded).
         item gun_copy( gun );
-        const gun_mode_id mode = gun_copy.gun_get_mode_id();
+        const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun_copy );
         vehicle::prepare_multimag_pockets( *veh, here, gun_copy, mode, ammo_current() );
-        return gun_copy.shots_remaining( here, nullptr ) >= 1
+        return ccb::domains::items::shots_remaining( gun_copy,  here, nullptr ) >= 1
                ? status::ready : status::no_ammo;
     }
 
     if( uses_vehicle_tanks_or_batteries() ) {
-        if( veh->fuel_left( here, ammo_current() ) < gun.ammo_required() ) {
+        if( veh->fuel_left( here, ammo_current() ) < ccb::domains::items::ammo_required( gun ) ) {
             return status::no_ammo;
         }
     } else {
-        if( gun.ammo_required() && gun.ammo_remaining( ) < gun.ammo_required() ) {
+        if( ccb::domains::items::ammo_required( gun ) && gun.ammo_remaining( ) < ccb::domains::items::ammo_required( gun ) ) {
             return status::no_ammo;
         }
     }
 
-    const int shots = gun.gun_current_mode().shots_available( calendar::turn );
-    const units::energy energy_drain = gun.get_gun_energy_drain() * shots;
+    const int shots = ccb::domains::items::gun_current_mode( gun ).shots_available( calendar::turn );
+    const units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( gun ) * shots;
     if( energy_drain > units::from_kilojoule( veh->fuel_left( here, fuel_type_battery ) ) ) {
         return status::no_power;
     }
@@ -435,8 +436,8 @@ void turret_data::prepare_fire( Character &you, int sweep_rounds )
     you.body_state().recoil = 0;
 
     item &gun = part->base;
-    if( gun.uses_firing_requirements() ) {
-        const gun_mode_id mode = gun.gun_get_mode_id();
+    if( ccb::domains::items::uses_firing_requirements( gun ) ) {
+        const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun );
         mm_bindings_ = vehicle::prepare_multimag_pockets( *veh, here, gun, mode,
                        ammo_current() );
         return;
@@ -444,8 +445,8 @@ void turret_data::prepare_fire( Character &you, int sweep_rounds )
 
     // set fuel tank fluid as ammo, if appropriate
     if( uses_vehicle_tanks_or_batteries() ) {
-        gun_mode mode = base()->gun_current_mode();
-        const int qty = mode->ammo_required();
+        gun_mode mode = ccb::domains::items::gun_current_mode( *(base()) );
+        const int qty = ccb::domains::items::ammo_required( *(mode) );
         const int fuel_left = veh->fuel_left( here, ammo_current() );
         const int64_t requested = static_cast<int64_t>( qty ) *
                                   ( sweep_rounds > 0 ? sweep_rounds : mode.shots_available( calendar::turn ) );
@@ -459,7 +460,7 @@ void turret_data::post_fire( map *here, Character &you, int shots )
     you.remove_effect( effect_on_roof );
     you.body_state().recoil = cached_recoil;
 
-    gun_mode mode = base()->gun_current_mode();
+    gun_mode mode = ccb::domains::items::gun_current_mode( *(base()) );
 
     // Clears item's MAGAZINE_WELL pockets, this gets rid of e.g. flamethrower's
     // "pressurized tanks", or chemoelectric cartridges etc that are left over after firing.
@@ -474,11 +475,11 @@ void turret_data::post_fire( map *here, Character &you, int shots )
     };
 
     item &gun = part->base;
-    if( gun.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( gun ) ) {
         // Bill bound pockets, clear only those so player-loaded pockets keep residue.
         vehicle::drain_back_multimag( *veh, *here, gun, mm_bindings_ );
         for( const auto &b : mm_bindings_ ) {
-            if( item_pocket *pkt = gun.pocket_by_id( b.first ) ) {
+            if( item_pocket *pkt = ccb::domains::items::pocket_by_id( gun,  b.first ) ) {
                 pkt->clear_items();
             }
         }
@@ -488,13 +489,13 @@ void turret_data::post_fire( map *here, Character &you, int shots )
 
     // handle draining of vehicle tanks or batteries, if applicable
     if( uses_vehicle_tanks_or_batteries() ) {
-        veh->drain( here, ammo_current(), mode->ammo_required() * shots );
-        mode->ammo_unset();
+        veh->drain( here, ammo_current(), ccb::domains::items::ammo_required( *(mode) ) * shots );
+        ccb::domains::items::ammo_unset( *(mode) );
 
         clear_mag_wells( *base() );
     }
 
-    veh->drain( here, fuel_type_battery, units::to_kilojoule( mode->get_gun_energy_drain() * shots ) );
+    veh->drain( here, fuel_type_battery, units::to_kilojoule( ccb::domains::items::get_gun_energy_drain( *(mode) ) * shots ) );
 }
 
 int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
@@ -503,7 +504,7 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
     if( !veh || !part ) {
         return 0;
     }
-    const gun_mode mode = base()->gun_current_mode();
+    const gun_mode mode = ccb::domains::items::gun_current_mode( *(base()) );
     if( !mode || mode.shots_available( calendar::turn ) <= 0 ) {
         return 0;
     }
@@ -519,7 +520,7 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
             limit = std::min( limit, mode.shots_available( calendar::turn ) );
         }
         const auto battery = units::from_kilojoule( veh->fuel_left( *here, fuel_type_battery ) );
-        const units::energy drain = mode->get_gun_energy_drain();
+        const units::energy drain = ccb::domains::items::get_gun_energy_drain( *(mode) );
         while( limit > 0 && drain * limit > battery ) {
             --limit;
         }
@@ -589,7 +590,7 @@ npc &vehicle_part::get_targeting_npc( vehicle &veh )
         brain.set_fac( veh.get_owner() );
         brain.set_skill_level( skill_gun, 4 );
         brain.identity().name = string_format( _( "The %s turret" ), get_base().tname( 1 ) );
-        brain.set_skill_level( get_base().gun_skill(), 8 );
+        brain.set_skill_level( ccb::domains::items::gun_skill( get_base() ), 8 );
     }
     cpu.brain->setpos( here, veh.bub_part_pos( here, *this ) );
     ccb::domains::character::recalc_sight_limits( *(cpu.brain) );
@@ -611,7 +612,7 @@ int vehicle::automatic_fire_turret( vehicle_part &pt )
     // An automatic turret will not fire if the gun is too hot.
     double overheat_modifier = 0;
     float overheat_multiplier = 1.0f;
-    for( const item *mod : gun.base()->gunmods() ) {
+    for( const item *mod : ccb::domains::items::gunmods( *(gun.base()) ) ) {
         overheat_modifier += mod->type->gunmod->overheat_threshold_modifier;
         overheat_multiplier *= mod->type->gunmod->overheat_threshold_multiplier;
     }
@@ -688,7 +689,7 @@ int vehicle::automatic_fire_turret( vehicle_part &pt )
     tripoint_bub_ms targ( here.get_bub( target.second ) );
     pt.reset_target( here.get_abs( pos ) );
 
-    const gun_mode mode = gun.base()->gun_current_mode();
+    const gun_mode mode = ccb::domains::items::gun_current_mode( *(gun.base()) );
     const auto sweep = automatic_target && mode && mode.full_auto() && area == 0 &&
                        !gun.ammo_effects().count( ammo_effect_BOUNCE )
                        ? find_firearm_sweep( cpu, here, targ, gun.range(), mode.rpm,

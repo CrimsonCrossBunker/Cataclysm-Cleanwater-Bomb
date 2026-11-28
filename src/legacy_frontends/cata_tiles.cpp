@@ -1,5 +1,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "sprite_submission.h"
@@ -1263,12 +1265,12 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             const int count = static_cast<int>( tile.get_item_count() );
                             if( count > 0 ) {
                                 const item &itm = tile.get_uppermost_item();
-                                const mtype *const mon = itm.get_mtype();
+                                const mtype *const mon = ccb::domains::items::get_mtype( itm );
                                 var->set_item_content(
                                     itm.typeId(),
                                     mon ? mon->id : mtype_id::NULL_ID(),
-                                    itm.has_itype_variant()
-                                    ? itm.itype_variant().id : std::string{},
+                                    ccb::domains::items::has_itype_variant( itm )
+                                    ? ccb::domains::items::itype_variant( itm ).id : std::string{},
                                     count, true );
                             } else {
                                 var->set_item_content( itype_id::NULL_ID(),
@@ -3451,9 +3453,9 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, TILE_CATEG
             }
             if( !tmp.is_null() ) {
                 if( !variant.empty() ) {
-                    tmp.set_itype_variant( variant );
+                    ccb::domains::items::set_itype_variant( tmp,  variant );
                 } else {
-                    tmp.clear_itype_variant();
+                    ccb::domains::items::clear_itype_variant( tmp );
                 }
                 sym = static_cast<uint8_t>( tmp.symbol().empty() ? ' ' : tmp.symbol().front() );
                 col = tmp.color();
@@ -5075,7 +5077,7 @@ bool cata_tiles::draw_zombie_revival_indicators( const tripoint_bub_ms &pos, con
         m_draw_light = draw_light::fixed;
     }
     for( item &i : here.i_at( pos ) ) {
-        if( i.can_revive() ) {
+        if( ccb::domains::items::can_revive( i ) ) {
             return draw_from_id_string( ZOMBIE_REVIVAL_INDICATOR, TILE_CATEGORY::NONE,
                                         empty_string, pos, 0, 0, lit_level::LIT, false, height_3d );
         }

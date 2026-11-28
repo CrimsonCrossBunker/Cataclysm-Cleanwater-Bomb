@@ -27,6 +27,7 @@
 #include "vehicle_selector.h"
 #include "visitable.h"
 #include "vpart_position.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_backpack( "backpack" );
 static const itype_id itype_bone( "bone" );
@@ -90,8 +91,8 @@ TEST_CASE( "visitable_remove", "[visitable]" )
     REQUIRE( suitable( p.pos_bub( here ), 1 ) );
 
     item temp_liquid( liquid_id );
-    item obj = temp_liquid.in_container( temp_liquid.type->default_container.value_or( itype_null ) );
-    REQUIRE( obj.num_item_stacks() == 1 );
+    item obj = ccb::domains::items::in_container( temp_liquid,  temp_liquid.type->default_container.value_or( itype_null ) );
+    REQUIRE( ccb::domains::items::num_item_stacks( obj ) == 1 );
     const auto has_liquid_filter = [&liquid_id]( const item & it ) {
         return it.typeId() == liquid_id;
     };
@@ -125,7 +126,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                 }
                 AND_THEN( "the removed items all contain water" ) {
                     CHECK( std::all_of( del.begin(), del.end(), [&has_liquid_filter]( const item & e ) {
-                        return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                        return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                     } ) );
                 }
             }
@@ -152,14 +153,14 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                 }
                 AND_THEN( "the removed items all contained water" ) {
                     CHECK( std::all_of( del.begin(), del.end(), [&has_liquid_filter]( const item & e ) {
-                        return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                        return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                     } ) );
                 }
             }
         }
 
         WHEN( "one of the bottles is wielded" ) {
-            p.wield( p.inventory_state().worn.front().legacy_front() );
+            p.wield( ccb::domains::items::legacy_front( p.inventory_state().worn.front() ) );
             REQUIRE( p.get_wielded_item()->typeId() == container_id );
             REQUIRE( count_items( p, container_id ) == count );
             REQUIRE( count_items( p, liquid_id ) == count );
@@ -188,7 +189,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                     }
                     AND_THEN( "the removed items all contain water" ) {
                         CHECK( std::all_of( del.begin(), del.end(), [&has_liquid_filter]( const item & e ) {
-                            return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                            return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                         } ) );
                     }
                 }
@@ -205,7 +206,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                         REQUIRE( p.get_wielded_item()->typeId() == container_id );
 
                         AND_THEN( "the remaining water is contained by the currently wielded bottle" ) {
-                            REQUIRE( p.get_wielded_item()->num_item_stacks() == 1 );
+                            REQUIRE( ccb::domains::items::num_item_stacks( *(p.get_wielded_item()) ) == 1 );
                             REQUIRE( p.get_wielded_item()->has_item_with( has_liquid_filter ) );
                         }
                     }
@@ -224,7 +225,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                     }
                     AND_THEN( "the removed items all contained water" ) {
                         CHECK( std::all_of( del.begin(), del.end(), [&has_liquid_filter]( const item & e ) {
-                            return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                            return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                         } ) );
                     }
                 }
@@ -234,7 +235,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
         WHEN( "a hip flask containing water is wielded" ) {
             item obj( worn_id );
             item liquid( liquid_id, calendar::turn );
-            liquid.charges -= obj.fill_with( liquid, liquid.charges );
+            liquid.charges -= ccb::domains::items::fill_with( obj,  liquid, liquid.charges );
             p.wield( obj );
 
             REQUIRE( count_items( p, container_id ) == count );
@@ -263,7 +264,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                         REQUIRE( p.is_wielding( *found[0] ) );
 
                         AND_THEN( "the hip flask contains water" ) {
-                            REQUIRE( found[0]->num_item_stacks() == 1 );
+                            REQUIRE( ccb::domains::items::num_item_stacks( *(found[0]) ) == 1 );
                             REQUIRE( found[0]->has_item_with( has_liquid_filter ) );
                         }
                     }
@@ -358,7 +359,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                 }
                 AND_THEN( "the removed items all contain water" ) {
                     CHECK( std::all_of( del.begin(), del.end(), [&has_liquid_filter]( const item & e ) {
-                        return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                        return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                     } ) );
                 }
             }
@@ -385,7 +386,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                 }
                 AND_THEN( "the removed items all contained water" ) {
                     CHECK( std::all_of( del.begin(), del.end(), [&has_liquid_filter]( const item & e ) {
-                        return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                        return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                     } ) );
                 }
             }
@@ -418,7 +419,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                 }
                 AND_THEN( "the removed items all contained water" ) {
                     CHECK( std::all_of( del.begin(), del.end(), [has_liquid_filter]( const item & e ) {
-                        return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                        return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                     } ) );
                 }
             }
@@ -473,7 +474,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                 }
                 AND_THEN( "the removed items all contain water" ) {
                     CHECK( std::all_of( del.begin(), del.end(), [&has_liquid_filter]( const item & e ) {
-                        return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                        return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                     } ) );
                 }
             }
@@ -500,7 +501,7 @@ TEST_CASE( "visitable_remove", "[visitable]" )
                 }
                 AND_THEN( "the removed items all contained water" ) {
                     CHECK( std::all_of( del.begin(), del.end(), [&has_liquid_filter]( const item & e ) {
-                        return e.num_item_stacks() == 1 && e.has_item_with( has_liquid_filter );
+                        return ccb::domains::items::num_item_stacks( e ) == 1 && e.has_item_with( has_liquid_filter );
                     } ) );
                 }
             }

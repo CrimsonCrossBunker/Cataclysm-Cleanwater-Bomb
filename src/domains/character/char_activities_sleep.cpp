@@ -152,6 +152,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 
 static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
@@ -594,9 +595,9 @@ units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &po
             // Items that are big enough and covers the torso are used to keep warm.
             // Smaller items don't do as good a job
             if( elem.volume() > 250_ml &&
-                ( elem.covers( body_part_torso ) || elem.covers( body_part_leg_l ) ||
-                  elem.covers( body_part_leg_r ) ) ) {
-                item_warmth += 0.12_C_delta * elem.get_warmth() * ( elem.volume() / 2500_ml );
+                ( ccb::domains::items::covers( elem,  body_part_torso ) || ccb::domains::items::covers( elem,  body_part_leg_l ) ||
+                  ccb::domains::items::covers( elem,  body_part_leg_r ) ) ) {
+                item_warmth += 0.12_C_delta * ccb::domains::items::get_warmth( elem ) * ( elem.volume() / 2500_ml );
             }
         }
     };

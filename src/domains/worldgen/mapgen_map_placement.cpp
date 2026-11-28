@@ -35,6 +35,9 @@
 #include "units.h"
 #include "veh_type.h"
 #include "vpart_position.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 #define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -103,7 +106,7 @@ void map::place_gas_pump( const tripoint_bub_ms &p, int charges, const itype_id 
     item fuel( fuel_type, calendar::start_of_cataclysm );
     fuel.charges = charges;
     add_item( p, fuel );
-    ter_set( p, ter_id( fuel.fuel_pump_terrain() ) );
+    ter_set( p, ter_id( ccb::domains::items::fuel_pump_terrain( fuel ) ) );
 }
 
 void map::place_gas_pump( const tripoint_bub_ms &p, int charges )
@@ -247,7 +250,7 @@ std::vector<item *> map::place_items(
                     if( item_cat_spawn_rate > 1.0f ) {
                         Item_list extra_spawn = item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate );
                         extra_spawn.erase( std::remove_if( extra_spawn.begin(), extra_spawn.end(), [&itm]( item & it ) {
-                            return it.get_category_of_contents() != itm.get_category_of_contents();
+                            return ccb::domains::items::get_category_of_contents( it ) != ccb::domains::items::get_category_of_contents( itm );
                         } ), extra_spawn.end() );
 
                         for( int j = 0; j < item_cat_spawn_rate; j++ ) {
@@ -264,18 +267,18 @@ std::vector<item *> map::place_items(
     }
     for( item *e : res ) {
         if( e->is_tool() || e->is_gun() || e->is_magazine() ) {
-            const std::vector<itype_id> well_defaults = e->magazines_default();
+            const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *(e) );
             const bool is_multi_well = well_defaults.size() > 1;
-            bool roll_mag = rng( 0, 99 ) < magazine && !e->magazine_integral();
+            bool roll_mag = rng( 0, 99 ) < magazine && !ccb::domains::items::magazine_integral( *(e) );
             if( !is_multi_well ) {
-                roll_mag = roll_mag && !e->magazine_current();
+                roll_mag = roll_mag && !ccb::domains::items::magazine_current( *(e) );
             }
             const bool roll_ammo = rng( 0, 99 ) < ammo;
             if( is_multi_well ) {
-                e->dress_magazine_wells( roll_mag, roll_ammo );
+                ccb::domains::items::dress_magazine_wells( *(e),  roll_mag, roll_ammo );
             } else {
-                if( roll_mag && e->magazine_default() ) {
-                    e->put_in( item( e->magazine_default(), e->birthday() ), pocket_type::MAGAZINE_WELL );
+                if( roll_mag && ccb::domains::items::magazine_default( *(e) ) ) {
+                    e->put_in( item( ccb::domains::items::magazine_default( *(e) ), ccb::domains::items::birthday( *(e) ) ), pocket_type::MAGAZINE_WELL );
                 }
                 if( roll_ammo && e->ammo_default() && e->ammo_remaining() == 0 ) {
                     e->ammo_set( e->ammo_default() );
@@ -283,8 +286,8 @@ std::vector<item *> map::place_items(
             }
         }
 
-        e->randomize_rot();
-        e->preserve_location( project_to<coords::ms>( get_abs_sub() ) );
+        ccb::domains::items::randomize_rot( *(e) );
+        ccb::domains::items::preserve_location( *(e),  project_to<coords::ms>( get_abs_sub() ) );
         e->set_owner( faction_id( faction ) );
     }
     return res;

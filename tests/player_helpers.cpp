@@ -45,6 +45,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_debug_backpack( "debug_backpack" );
 static const itype_id itype_debug_nutrition( "debug_nutrition" );
@@ -204,7 +205,7 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
     // if ammo is not supplied we want the default
     if( ammo_type.is_null() ) {
         if( gun->ammo_default().is_null() ) {
-            ammo_id = item( gun->magazine_default() ).ammo_default();
+            ammo_id = item( ccb::domains::items::magazine_default( *(gun) ) ).ammo_default();
         } else {
             ammo_id = gun->ammo_default();
         }
@@ -212,21 +213,21 @@ void arm_shooter( Character &shooter, const itype_id &gun_type,
         ammo_id = ammo_type;
     }
     const ammotype &type_of_ammo = item::find_type( ammo_id )->ammo->type;
-    if( gun->magazine_integral() ) {
+    if( ccb::domains::items::magazine_integral( *(gun) ) ) {
         item_location ammo = shooter.i_add( item( ammo_id, calendar::turn,
-            gun->ammo_capacity( type_of_ammo ) ) );
+            ccb::domains::items::ammo_capacity( *(gun),  type_of_ammo ) ) );
         REQUIRE( gun.can_reload_with( ammo, true ) );
         REQUIRE( ccb::domains::character::can_reload( shooter,  *gun, &*ammo ) );
-        gun->reload( shooter, ammo, gun->ammo_capacity( type_of_ammo ) );
+        ccb::domains::items::reload( *(gun),  shooter, ammo, ccb::domains::items::ammo_capacity( *(gun),  type_of_ammo ) );
     } else {
-        const itype_id magazine_id = gun->magazine_default();
+        const itype_id magazine_id = ccb::domains::items::magazine_default( *(gun) );
         item_location magazine = shooter.i_add( item( magazine_id ) );
         item_location ammo = shooter.i_add( item( ammo_id, calendar::turn,
-            magazine->ammo_capacity( type_of_ammo ) ) );
+            ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) ) );
         REQUIRE( magazine.can_reload_with( ammo,  true ) );
         REQUIRE( ccb::domains::character::can_reload( shooter,  *magazine, &*ammo ) );
-        magazine->reload( shooter, ammo, magazine->ammo_capacity( type_of_ammo ) );
-        gun->reload( shooter, magazine, magazine->ammo_capacity( type_of_ammo ) );
+        ccb::domains::items::reload( *(magazine),  shooter, ammo, ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) );
+        ccb::domains::items::reload( *(gun),  shooter, magazine, ccb::domains::items::ammo_capacity( *(magazine),  type_of_ammo ) );
     }
     for( const itype_id &mod : mods ) {
         gun->put_in( item( mod ), pocket_type::MOD );
@@ -349,8 +350,8 @@ item tool_with_ammo( const itype_id &tool, const int qty )
     item tool_it( tool );
     if( !tool_it.ammo_default().is_null() ) {
         tool_it.ammo_set( tool_it.ammo_default(), qty );
-    } else if( !tool_it.magazine_default().is_null() ) {
-        item tool_it_mag( tool_it.magazine_default() );
+    } else if( !ccb::domains::items::magazine_default( tool_it ).is_null() ) {
+        item tool_it_mag( ccb::domains::items::magazine_default( tool_it ) );
         tool_it_mag.ammo_set( tool_it_mag.ammo_default(), qty );
         tool_it.put_in( tool_it_mag, pocket_type::MAGAZINE_WELL );
     }

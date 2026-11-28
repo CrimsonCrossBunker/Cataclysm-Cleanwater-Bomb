@@ -42,6 +42,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -156,7 +157,7 @@ TEST_CASE( "authoritative_rpm_fire_uses_selected_burst_and_actual_round_cost",
 
     const int moves = actor.get_moves();
     const int speed = actor.get_speed();
-    const int rpm = actor.get_wielded_item()->gun_current_mode().rpm;
+    const int rpm = ccb::domains::items::gun_current_mode( *(actor.get_wielded_item()) ).rpm;
     REQUIRE( rpm > 0 );
     intent.action = "FIRE";
     for( const int invalid : {
@@ -185,7 +186,7 @@ TEST_CASE( "authoritative_fixed_burst_uses_the_weapon_count_and_rate",
     arm_shooter( actor, itype_id( "modular_m16a4" ) );
     item &rifle = *actor.get_wielded_item();
     rifle.set_flag( flag_id( "NEVER_JAMS" ) );
-    actor.set_skill_level( rifle.gun_skill(), 0 );
+    actor.set_skill_level( ccb::domains::items::gun_skill( rifle ), 0 );
     actor.set_moves( 1000 );
 
     cata_mp::firearm_state state;
@@ -257,7 +258,7 @@ TEST_CASE( "authoritative_bow_matches_avatar_loading_damage_stamina_and_rng",
     cata_mp::firearm_state state;
     cata_mp::firearm_intent intent;
     intent.weapon = actor.get_wielded_item()->uid().get_value();
-    intent.mode = actor.get_wielded_item()->gun_get_mode_id();
+    intent.mode = ccb::domains::items::gun_get_mode_id( *(actor.get_wielded_item()) );
     intent.origin = actor.pos_abs();
     intent.target = first->pos_abs();
     intent.action = "prepare";
@@ -292,7 +293,7 @@ TEST_CASE( "bow_cancellation_preserves_selected_loaded_or_unloaded_arrow",
     cata_mp::firearm_state state;
     cata_mp::firearm_intent intent;
     intent.weapon = actor.get_wielded_item()->uid().get_value();
-    intent.mode = actor.get_wielded_item()->gun_get_mode_id();
+    intent.mode = ccb::domains::items::gun_get_mode_id( *(actor.get_wielded_item()) );
     intent.origin = actor.pos_abs();
     intent.target = get_map().get_abs( tripoint_bub_ms( 64, 60, 0 ) );
     intent.action = "prepare";
@@ -398,7 +399,7 @@ TEST_CASE( "firearm_intent_matches_native_aim_ammo_damage_and_rng", "[multiplaye
     cata_mp::firearm_state state;
     cata_mp::firearm_intent intent;
     intent.weapon = actor.get_wielded_item()->uid().get_value();
-    intent.mode = actor.get_wielded_item()->gun_get_mode_id();
+    intent.mode = ccb::domains::items::gun_get_mode_id( *(actor.get_wielded_item()) );
     intent.origin = actor.pos_abs();
     intent.target = first->pos_abs();
     intent.action = "prepare";
@@ -434,7 +435,7 @@ TEST_CASE( "firearm_queue_rejects_wrong_weapon_and_duplicate_shots", "[multiplay
         out.member( "request", ++sequence );
         out.member( "operation", action );
         out.member( "weapon", id );
-        out.member( "mode", actor.get_wielded_item()->gun_get_mode_id() );
+        out.member( "mode", ccb::domains::items::gun_get_mode_id( *(actor.get_wielded_item()) ) );
         out.member( "origin", actor.pos_abs() );
         out.member( "target", get_map().get_abs( tripoint_bub_ms( 65, 60, 0 ) ) );
         out.member( "grant_seq", peer.turn.grant_seq );
@@ -569,7 +570,7 @@ cata_mp::firearm_intent prepare_laser_intent( Character &who )
     cata_mp::firearm_intent intent;
     intent.bionic = uid;
     intent.weapon = gun->uid().get_value();
-    intent.mode = gun->gun_get_mode_id();
+    intent.mode = ccb::domains::items::gun_get_mode_id( *(gun) );
     intent.origin = who.pos_abs();
     intent.target = who.pos_abs() + point_rel_ms( 5, 0 );
     intent.action = "prepare";

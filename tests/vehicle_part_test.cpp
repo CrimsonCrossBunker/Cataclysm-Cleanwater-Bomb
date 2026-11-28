@@ -44,6 +44,11 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const ammotype ammo_test_liquid( "test_liquid" );
@@ -252,8 +257,8 @@ TEST_CASE( "vehicle_prepare_tool_multimag", "[vehicle][multimag]" )
     SECTION( "prepare_tool populates battery + tank pockets" ) {
         item welder( itype_test_multimag_vehicle_combo );
         veh->prepare_tool( here, welder );
-        CHECK( welder.ammo_remaining_in_pocket( "power" ) > 0 );
-        CHECK( welder.ammo_remaining_in_pocket( "fluid" ) > 0 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( welder,  "power" ) > 0 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( welder,  "fluid" ) > 0 );
     }
 
     SECTION( "MAGAZINE_WELL non-battery pocket synthesizes magazine from vehicle tank fluid" ) {
@@ -270,7 +275,7 @@ TEST_CASE( "vehicle_prepare_tool_multimag", "[vehicle][multimag]" )
         CHECK( bindings.at( "fuel" ).initial_qty > 0 );
 
         const int tank_before = veh->part( tank_idx ).ammo_remaining();
-        REQUIRE( tool.consume_tool_uses( 1, here, test_origin, nullptr ) == 1 );
+        REQUIRE( ccb::domains::items::consume_tool_uses( tool,  1, here, test_origin, nullptr ) == 1 );
         vehicle::drain_back_multimag( *veh, here, tool, bindings );
         // per_use=3 -> tank drained by exactly 3.
         CHECK( veh->part( tank_idx ).ammo_remaining() == tank_before - 3 );
@@ -300,7 +305,7 @@ TEST_CASE( "vehicle_prepare_tool_multimag", "[vehicle][multimag]" )
 
         const int tank_a_before = veh->part( tank_idx ).ammo_remaining();
         const int tank_b_before = veh->part( tank2_idx ).ammo_remaining();
-        REQUIRE( tool.consume_tool_uses( 1, here, test_origin, nullptr ) == 1 );
+        REQUIRE( ccb::domains::items::consume_tool_uses( tool,  1, here, test_origin, nullptr ) == 1 );
         vehicle::drain_back_multimag( *veh, here, tool, bindings );
         // Drain bills each pocket's bound tank exactly per_use=2.
         CHECK( veh->part( tank_idx ).ammo_remaining() == tank_a_before - 2 );
@@ -321,7 +326,7 @@ TEST_CASE( "vehicle_prepare_tool_multimag", "[vehicle][multimag]" )
         const int left = bindings.count( "left" ) ? bindings.at( "left" ).initial_qty : 0;
         const int right = bindings.count( "right" ) ? bindings.at( "right" ).initial_qty : 0;
         CHECK( left + right <= 8 );
-        CHECK( tool.feasible_tool_uses( /*external_pool=*/0 ) == 0 );
+        CHECK( ccb::domains::items::feasible_tool_uses( tool,  /*external_pool=*/0 ) == 0 );
     }
 
     SECTION( "direct MAGAZINE battery pocket caps at pocket capacity, not vehicle pool" ) {
@@ -336,12 +341,12 @@ TEST_CASE( "vehicle_prepare_tool_multimag", "[vehicle][multimag]" )
             vehicle::prepare_multimag_pockets( *veh, here, tool );
         REQUIRE( bindings.count( "core" ) );
         CHECK( bindings.at( "core" ).initial_qty == 40 );
-        CHECK( tool.ammo_remaining_in_pocket( "core" ) == 40 );
+        CHECK( ccb::domains::items::ammo_remaining_in_pocket( tool,  "core" ) == 40 );
 
         const int batt_after_prep = static_cast<int>( veh->battery_left( here ) );
         CHECK( batt_after_prep == 1000 );
 
-        REQUIRE( tool.consume_tool_uses( 1, here, test_origin, nullptr ) == 1 );
+        REQUIRE( ccb::domains::items::consume_tool_uses( tool,  1, here, test_origin, nullptr ) == 1 );
         vehicle::drain_back_multimag( *veh, here, tool, bindings );
         CHECK( static_cast<int>( veh->battery_left( here ) ) == 1000 - 5 );
     }
@@ -393,7 +398,7 @@ TEST_CASE( "vehicle_prepare_tool_multimag", "[vehicle][multimag]" )
         REQUIRE( gas_before > 0 );
 
         // No carrier and no cable, so consume_tool_uses pulls from local pockets only.
-        REQUIRE( welder.consume_tool_uses( 1, here, test_origin, nullptr ) == 1 );
+        REQUIRE( ccb::domains::items::consume_tool_uses( welder,  1, here, test_origin, nullptr ) == 1 );
         vehicle::drain_back_multimag( *veh, here, welder, bindings );
 
         // Per-use cost: power=5, fluid=2.
@@ -483,7 +488,7 @@ TEST_CASE( "faucet_offers_cold_water", "[vehicle][vehicle_parts]" )
     for( const vpart_reference &tank : veh.get_avail_parts( vpart_bitflags::VPFLAG_FLUIDTANK ) ) {
         tank.part().ammo_set( itype_water_clean, water_charges );
         tank_it = const_cast<item *>( &tank.part().get_base() );
-        tank_it->only_item().cold_up();
+        ccb::domains::items::cold_up( tank_it->only_item() );
         break;
     }
     REQUIRE( tank_it != nullptr );
@@ -522,7 +527,7 @@ TEST_CASE( "faucet_offers_cold_water", "[vehicle][vehicle_parts]" )
         REQUIRE( character.get_morale_level() == 1 );
     }
     REQUIRE( veh.fuel_left( here, itype_water_clean ) == 0 );
-    REQUIRE( tank_it->empty_container() );
+    REQUIRE( ccb::domains::items::empty_container( *(tank_it) ) );
     here.destroy_vehicle( &veh );
 }
 
@@ -607,9 +612,9 @@ TEST_CASE( "vehicle_tanks_combine_same_fuel_with_partial_ownership",
             REQUIRE( target.ammo_set( fuel_type, 10 ) == 10 );
             item source_tank( source.get_base() );
             item target_tank( target.get_base() );
-            item &owned = source_owned ? source_tank.legacy_front() : target_tank.legacy_front();
+            item &owned = source_owned ? ccb::domains::items::legacy_front( source_tank ) : ccb::domains::items::legacy_front( target_tank );
             owned.set_owner( faction_your_followers );
-            owned.set_old_owner( faction_free_merchants );
+            ccb::domains::items::set_old_owner( owned,  faction_free_merchants );
             source.set_base( std::move( source_tank ) );
             target.set_base( std::move( target_tank ) );
 
@@ -619,8 +624,8 @@ TEST_CASE( "vehicle_tanks_combine_same_fuel_with_partial_ownership",
             CHECK( incoming.charges == 0 );
             CHECK( target.ammo_remaining() == 30 );
             REQUIRE( target.get_base().all_items_top().size() == 1 );
-            CHECK( target.get_base().legacy_front().get_owner() == faction_your_followers );
-            CHECK( target.get_base().legacy_front().get_old_owner() == faction_free_merchants );
+            CHECK( ccb::domains::items::legacy_front( target.get_base() ).get_owner() == faction_your_followers );
+            CHECK( ccb::domains::items::legacy_front( target.get_base() ).get_old_owner() == faction_free_merchants );
         }
     }
 }
@@ -661,8 +666,8 @@ TEST_CASE( "vehicle_refill_activity_rechecks_transfer_at_completion",
     item gasoline( itype_gasoline );
     gasoline.charges = 100;
     item container( itype_test_watertight_open_sealed_container_1L );
-    REQUIRE( container.fill_with( gasoline, 100 ) == 100 );
-    REQUIRE( container.get_container_pockets().front()->seal() );
+    REQUIRE( ccb::domains::items::fill_with( container,  gasoline, 100 ) == 100 );
+    REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->seal() );
     const tripoint_bub_ms source_pos = you.pos_bub();
     item_location source( map_cursor( source_pos ),
                           &here.add_item_or_charges( source_pos, container ) );
@@ -683,8 +688,8 @@ TEST_CASE( "vehicle_refill_activity_rechecks_transfer_at_completion",
         tank.ammo_set( itype_gasoline, tank.ammo_capacity( gasoline.ammo_type() ) );
     }
     SECTION( "fuel_froze_during_activity" ) {
-        source->only_item().set_item_temperature( units::from_celsius( -80 ) );
-        REQUIRE( source->only_item().is_frozen_liquid() );
+        ccb::domains::items::set_item_temperature( source->only_item(),  units::from_celsius( -80 ) );
+        REQUIRE( ccb::domains::items::is_frozen_liquid( source->only_item() ) );
     }
     const int before = tank.ammo_remaining();
     Messages::clear_messages();
@@ -699,7 +704,7 @@ TEST_CASE( "vehicle_refill_activity_rechecks_transfer_at_completion",
         CHECK( source->only_item().charges + transferred == 100 );
     }
     if( !should_transfer ) {
-        CHECK( source->get_container_pockets().front()->sealed() );
+        CHECK( ccb::domains::items::get_container_pockets( *(source) ).front()->sealed() );
         const auto messages = Messages::recent_messages( 10 );
         REQUIRE( messages.size() == 1 );
         CHECK( messages.front().second == "You can no longer refill this tank from that container." );
@@ -726,7 +731,7 @@ TEST_CASE( "check_capacity_fueltype_handling", "[vehicle]" )
     GIVEN( "tank is not empty" ) {
         vehicle_part vp( vpart_tank_test, item( itype_metal_tank_test ) );
         item tank( itype_metal_tank_test );
-        REQUIRE( tank.fill_with( item( itype_water_clean ), 100 ) == 100 );
+        REQUIRE( ccb::domains::items::fill_with( tank,  item( itype_water_clean ), 100 ) == 100 );
         vp.set_base( std::move( tank ) );
         REQUIRE( vp.ammo_remaining( ) == 100 );
 
@@ -898,29 +903,29 @@ TEST_CASE( "vehicle_tank_combines_different_water_batches_without_losing_ownersh
     vehicle_part tank( vpart_tank_test, item( itype_metal_tank_test ) );
     item initial( itype_water_clean, calendar::turn_zero, 1 );
     item incoming( itype_water_clean, calendar::turn_zero + 1_days, 61 );
-    initial.cold_up();
-    incoming.heat_up();
+    ccb::domains::items::cold_up( initial );
+    ccb::domains::items::heat_up( incoming );
     item &owned = owned_first ? initial : incoming;
     owned.set_owner( faction_your_followers );
     if( theft_history ) {
-        owned.set_old_owner( faction_free_merchants );
+        ccb::domains::items::set_old_owner( owned,  faction_free_merchants );
     }
     REQUIRE( tank.fill_with( initial ) );
     REQUIRE( initial.charges == 0 );
     REQUIRE( tank.ammo_remaining() == 1 );
-    const double energy_before = tank.get_base().legacy_front().get_item_thermal_energy() +
-                                 incoming.get_item_thermal_energy();
+    const double energy_before = ccb::domains::items::get_item_thermal_energy( ccb::domains::items::legacy_front( tank.get_base() ) ) +
+                                 ccb::domains::items::get_item_thermal_energy( incoming );
 
     REQUIRE( tank.can_reload( incoming ) );
     REQUIRE( tank.fill_with( incoming, 5 ) );
     CHECK( tank.ammo_remaining() == 6 );
     CHECK( incoming.charges == 56 );
     REQUIRE( tank.get_base().all_items_top().size() == 1 );
-    const item &mixed = tank.get_base().legacy_front();
+    const item &mixed = ccb::domains::items::legacy_front( tank.get_base() );
     CHECK( mixed.get_owner() == faction_your_followers );
     CHECK( mixed.get_old_owner() == ( theft_history ? faction_free_merchants :
                                       faction_id::NULL_ID() ) );
-    CHECK( mixed.get_item_thermal_energy() + incoming.get_item_thermal_energy() ==
+    CHECK( ccb::domains::items::get_item_thermal_energy( mixed ) + ccb::domains::items::get_item_thermal_energy( incoming ) ==
            Approx( energy_before ).epsilon( 0.00001 ) );
 }
 
@@ -938,6 +943,6 @@ TEST_CASE( "vehicle_tank_does_not_offer_conflicting_liquid_ownership",
     CHECK_FALSE( tank.fill_with( incoming, 5 ) );
     CHECK( tank.ammo_remaining() == 1 );
     CHECK( incoming.charges == 61 );
-    CHECK( tank.get_base().legacy_front().get_owner() == faction_your_followers );
+    CHECK( ccb::domains::items::legacy_front( tank.get_base() ).get_owner() == faction_your_followers );
     CHECK( incoming.get_owner() == faction_free_merchants );
 }

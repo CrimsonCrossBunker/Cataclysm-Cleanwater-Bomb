@@ -145,6 +145,9 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_radio_mod( "radio_mod" );
 static const itype_id itype_radio_on( "radio_on" );
@@ -245,8 +248,8 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
     }
 
     item_location loc = g->inv_map_splice( []( const item & e ) {
-        for( const item *it : e.toolmods() ) {
-            if( !it->is_irremovable() ) {
+        for( const item *it : ccb::domains::items::toolmods( e ) ) {
+            if( !ccb::domains::items::is_irremovable( *(it) ) ) {
                 return true;
             }
         }
@@ -261,9 +264,9 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
     }
 
     if( !loc->ammo_remaining( ) || ccb::domains::character::unload( *(p),  loc ) ) {
-        item *mod = loc->get_item_with(
+        item *mod = ccb::domains::items::get_item_with( *(loc), 
         []( const item & e ) {
-            return e.is_toolmod() && !e.is_irremovable();
+            return ccb::domains::items::is_toolmod( e ) && !ccb::domains::items::is_irremovable( e );
         } );
         add_msg( m_info, _( "You remove the %s from the tool." ), mod->tname() );
         p->i_add_or_drop( *mod );
@@ -299,7 +302,7 @@ std::optional<int> iuse::directional_antenna( Character *p, item *it, const trip
         return std::nullopt;
     }
     // Report direction.
-    if( it->activation_success() ) {
+    if( ccb::domains::items::activation_success( *(it) ) ) {
         const tripoint_abs_sm player_pos = p->pos_abs_sm();
         direction angle = direction_from( player_pos.xy(), tref.abs_sm_pos );
         add_msg( _( "The signal seems strongest to the %s." ), direction_name( angle ) );
@@ -377,7 +380,7 @@ std::optional<int> iuse::radio_tick( Character *, item *it, const tripoint_bub_m
         message = string_format( _( "radio: %s" ), segments[index] );
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
     }
@@ -397,7 +400,7 @@ std::optional<int> iuse::radio_tick( Character *, item *it, const tripoint_bub_m
 std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms & )
 {
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         add_msg( m_bad, _( "Your %s doesn't seem to do anything when you try to scan frequencies." ),
                  it->tname() );
         return std::nullopt;
@@ -468,7 +471,7 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::noise_emitter_on( Character *, item *it, const tripoint_bub_ms &pos )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
     }
@@ -480,7 +483,7 @@ std::optional<int> iuse::noise_emitter_on( Character *, item *it, const tripoint
 
 std::optional<int> iuse::emf_passive_on( Character *, item *it, const tripoint_bub_ms &pos )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         add_msg( m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
     }

@@ -110,6 +110,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -128,13 +129,13 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
         return false;
     }
 
-    const recipe &making = craft.get_making();
+    const recipe &making = ccb::domains::items::get_making( craft );
     if( !making.skill_used ) {
         return false;
     }
 
     const int skill_cap = making.get_skill_cap();
-    const int batch_size = craft.get_making_batch_size();
+    const int batch_size = ccb::domains::items::get_making_batch_size( craft );
     // Characters assisting or watching should gain experience...
     for( Character *helper : ccb::domains::character::get_crafting_helpers( char_self ) ) {
         // If the Character can understand what you are doing, they gain more exp
@@ -183,7 +184,7 @@ bool ccb::domains::character::craft_proficiency_gain( Character &char_self,  con
         return false;
     }
 
-    const recipe &making = craft.get_making();
+    const recipe &making = ccb::domains::items::get_making( craft );
 
     struct learn_subject {
         proficiency_id proficiency;
@@ -201,7 +202,7 @@ bool ccb::domains::character::craft_proficiency_gain( Character &char_self,  con
     // recipe-wide aggregate.
     const std::vector < recipe_proficiency > &active_profs =
         making.has_steps()
-        ? making.steps()[craft.get_current_step()].proficiencies
+        ? making.steps()[ccb::domains::items::get_current_step( craft )].proficiencies
         : making.get_proficiencies();
 
     for( Character *p : all_crafters ) {
@@ -469,33 +470,33 @@ float ccb::domains::character::item_destruction_chance( const Character &char_se
     return 1.f - normal_roll_chance( data.center, data.stddev, 1.f + data.final_difficulty );
 }
 
-int item::get_next_failure_point() const
+int ccb::domains::items::get_next_failure_point( const item &item_self )
 {
-    if( !is_craft() ) {
-        debugmsg( "get_next_failure_point() called on non-craft '%s.'  Aborting.", tname() );
+    if( !item_self.is_craft() ) {
+        debugmsg( "get_next_failure_point() called on non-craft '%s.'  Aborting.", item_self.tname() );
         return INT_MAX;
     }
-    return craft_data_->next_failure_point >= 0 ? craft_data_->next_failure_point : INT_MAX;
+    return item_self.runtime_state().craft_data_->next_failure_point >= 0 ? item_self.runtime_state().craft_data_->next_failure_point : INT_MAX;
 }
 
-void item::set_next_failure_point( const Character &crafter )
+void ccb::domains::items::set_next_failure_point( item &item_self,  const Character &crafter )
 {
-    if( !is_craft() ) {
-        debugmsg( "set_next_failure_point() called on non-craft '%s.'  Aborting.", tname() );
+    if( !item_self.is_craft() ) {
+        debugmsg( "set_next_failure_point() called on non-craft '%s.'  Aborting.", item_self.tname() );
         return;
     }
 
     const int percent = 10000000;
-    const float roll = ccb::domains::character::crafting_success_roll( crafter,  get_making() );
+    const float roll = ccb::domains::character::crafting_success_roll( crafter,  ccb::domains::items::get_making( item_self ) );
     const int failure_point_delta = roll * percent;
 
-    craft_data_->next_failure_point = item_counter + failure_point_delta;
+    item_self.runtime_state().craft_data_->next_failure_point = item_self.item_counter + failure_point_delta;
     // Accurately prints if we multiply by 100
     const float percent_fp = static_cast < float >( percent ) * 100;
     add_msg_debug( debugmode::DF_CRAFTING,
                    "Set failure point: chose +%g%% for %s, will occur when progress hits %g%% (roll %g)",
-                   failure_point_delta / percent_fp, get_making().ident().str(),
-                   craft_data_->next_failure_point / percent_fp, roll );
+                   failure_point_delta / percent_fp, ccb::domains::items::get_making( item_self ).ident().str(),
+                   item_self.runtime_state().craft_data_->next_failure_point / percent_fp, roll );
 }
 
 static void destroy_random_component( item &craft, const Character &crafter )
@@ -512,38 +513,38 @@ static void destroy_random_component( item &craft, const Character &crafter )
                                    _( "<npcname> messes up and destroys the %s" ), destroyed.tname() );
 }
 
-bool item::handle_craft_failure( Character &crafter, bool prompt_continue )
+bool ccb::domains::items::handle_craft_failure( item &item_self,  Character &crafter, bool prompt_continue )
 {
-    if( !is_craft() ) {
-        debugmsg( "handle_craft_failure() called on non-craft '%s.'  Aborting.", tname() );
+    if( !item_self.is_craft() ) {
+        debugmsg( "handle_craft_failure() called on non-craft '%s.'  Aborting.", item_self.tname() );
         return false;
     }
 
     // The completed result will have a crafting defect (if any are defined).
     // TODO: Change this into either-fault-or-damage-and-progress-loss, instead of both. Once crafting defects have wider adoption.
-    if( !has_flag( flag_FAULT_ON_COMPLETION ) ) {
-        set_flag( flag_FAULT_ON_COMPLETION );
+    if( !item_self.has_flag( flag_FAULT_ON_COMPLETION ) ) {
+        item_self.set_flag( flag_FAULT_ON_COMPLETION );
     }
 
-    const double success_roll = ccb::domains::character::crafting_failure_roll( crafter,  get_making() );
-    const int starting_components = this->components.size();
+    const double success_roll = ccb::domains::character::crafting_failure_roll( crafter,  ccb::domains::items::get_making( item_self ) );
+    const int starting_components = item_self.components.size();
     // Destroy at most 75% of the components, always a chance of losing 1 though
-    const size_t max_destroyed = std::max < size_t > ( 1, components.size() * 3 / 4 );
+    const size_t max_destroyed = std::max < size_t > ( 1, item_self.components.size() * 3 / 4 );
     for( size_t i = 0; i < max_destroyed; i++ ) {
         // This shouldn't happen
-        if( components.empty() ) {
+        if( item_self.components.empty() ) {
             break;
         }
         // If we roll success, skip destroying a component
         if( x_in_y( success_roll, 1.0 ) ) {
             continue;
         }
-        destroy_random_component( *this, crafter );
+        destroy_random_component( item_self, crafter );
         if( crafter.has_trait( trait_INT_ALPHA ) ) {
             crafter.add_morale( morale_failure, -10, -50, 10_hours, 5_hours );
         }
     }
-    if( starting_components > 0 && this->components.empty() ) {
+    if( starting_components > 0 && item_self.components.empty() ) {
         // The craft had components and all of them were destroyed.
         return true;
     }
@@ -553,10 +554,10 @@ bool item::handle_craft_failure( Character &crafter, bool prompt_continue )
     const double percent_progress_loss = rng_exponential( 0.25, 0.35 ) * ( 1.0 - success_roll );
     // Ensure only positive losses have an effect on progress
     if( percent_progress_loss > 0.0 ) {
-        const int progress_loss = item_counter * percent_progress_loss;
+        const int progress_loss = item_self.item_counter * percent_progress_loss;
         crafter.add_msg_player_or_npc( _( "You mess up and lose %d%% progress." ),
                                        _( "<npcname> messes up and loses %d%% progress." ), progress_loss / 100000 );
-        item_counter = clamp( item_counter - progress_loss, 0, 10000000 );
+        item_self.item_counter = clamp( item_self.item_counter - progress_loss, 0, 10000000 );
         if( crafter.has_trait( trait_INT_ALPHA ) ) {
             crafter.add_msg_player_or_npc( game_message_params( game_message_type::m_bad ),
                                            _( "Ugh, this should be EASY with how smart you are!" ),
@@ -565,57 +566,57 @@ bool item::handle_craft_failure( Character &crafter, bool prompt_continue )
         }
     }
 
-    set_next_failure_point( crafter );
+    ccb::domains::items::set_next_failure_point( item_self,  crafter );
 
     // Check if we can consume a new component and continue
-    if( prompt_continue && !ccb::domains::character::can_continue_craft( crafter,  *this ) ) {
+    if( prompt_continue && !ccb::domains::character::can_continue_craft( crafter,  item_self ) ) {
         crafter.cancel_activity();
     }
     return false;
 }
 
-requirement_data item::get_continue_reqs() const
+requirement_data ccb::domains::items::get_continue_reqs( const item &item_self )
 {
-    if( !is_craft() ) {
-        debugmsg( "get_continue_reqs() called on non-craft '%s.'  Aborting.", tname() );
+    if( !item_self.is_craft() ) {
+        debugmsg( "get_continue_reqs() called on non-craft '%s.'  Aborting.", item_self.tname() );
         return requirement_data();
     }
-    return requirement_data::continue_requirements( craft_data_->comps_used, components );
+    return requirement_data::continue_requirements( item_self.runtime_state().craft_data_->comps_used, item_self.components );
 }
 
-void item::inherit_flags( const item &parent, const recipe &making )
+void ccb::domains::items::inherit_flags( item &item_self,  const item &parent, const recipe &making )
 {
     // default behavior is to resize the clothing, which happens elsewhere
     if( making.has_flag( flag_NO_RESIZE ) ) {
         //If item is crafted from poor-fit components, the result is poorly fitted too
         if( parent.has_flag( flag_VARSIZE ) ) {
-            unset_flag( flag_FIT );
+            item_self.unset_flag( flag_FIT );
         }
         //If item is crafted from perfect-fit components, the result is perfectly fitted too
         if( parent.has_flag( flag_FIT ) ) {
-            set_flag( flag_FIT );
+            item_self.set_flag( flag_FIT );
         }
     }
     for( const flag_id &f : parent.get_flags() ) {
         if( f->craft_inherit() ) {
-            set_flag( f );
+            item_self.set_flag( f );
         }
     }
     for( const flag_id &f : parent.type->get_flags() ) {
         if( f->craft_inherit() ) {
-            set_flag( f );
+            item_self.set_flag( f );
         }
     }
     if( parent.has_flag( flag_HIDDEN_POISON ) ) {
-        poison = parent.poison;
+        item_self.poison = parent.poison;
     }
 }
 
-void item::inherit_flags( const item_components &parents, const recipe &making )
+void ccb::domains::items::inherit_flags( item &item_self,  const item_components &parents, const recipe &making )
 {
     for( const item_components::type_vector_pair &tvp : parents ) {
         for( const item &parent : tvp.second ) {
-            inherit_flags( parent, making );
+            ccb::domains::items::inherit_flags( item_self,  parent, making );
         }
     }
 }

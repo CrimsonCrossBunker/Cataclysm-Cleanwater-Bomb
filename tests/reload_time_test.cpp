@@ -17,6 +17,7 @@
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_ammo_pouch( "ammo_pouch" );
 static const itype_id itype_arrow_wood( "arrow_wood" );
@@ -59,9 +60,9 @@ static void check_reload_time( const itype_id &weapon, const itype_id &ammo,
     CAPTURE( opt.moves() );
     CAPTURE( opt.ammo.obtain_cost( shooter, 1 ) );
     CAPTURE( ccb::domains::character::item_reload_cost( shooter,  *shooter.used_weapon(), *opt.ammo, 1 ) );
-    CAPTURE( shooter.used_weapon()->get_reload_time() );
+    CAPTURE( ccb::domains::items::get_reload_time( *(shooter.used_weapon()) ) );
     CAPTURE( ccb::domains::character::item_handling_cost( shooter,  *shooter.used_weapon(), true, 0 ) );
-    CAPTURE( shooter.used_weapon()->get_reload_time() );
+    CAPTURE( ccb::domains::items::get_reload_time( *(shooter.used_weapon()) ) );
     aim_activity_actor act = aim_activity_actor::use_wielded();
     int moves_before = shooter.get_moves();
     REQUIRE( shooter.fire_gun( here, spot, 1, *shooter.used_weapon(), shooter.inventory_state().ammo_location ) );

@@ -135,6 +135,7 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const itype_id itype_nanomaterial( "nanomaterial" );
 static const requirement_id requirement_data_superalloy_forge( "superalloy_forge" );
@@ -355,7 +356,7 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
             if( one_in( 10 + you.get_dex() ) ) {
                 add_msg( m_bad, _( "You accidentally spill the %s." ), item_it->type_name() );
                 static const auto max_spill_volume = units::from_liter( 1 );
-                const int max_spill_charges = std::max( 1, item_it->charges_per_volume( max_spill_volume ) );
+                const int max_spill_charges = std::max( 1, ccb::domains::items::charges_per_volume( *(item_it),  max_spill_volume ) );
                 /// @note \EFFECT_DEX decreases amount of gas spilled, if gas is spilled from pump
                 const int qty = rng( 1, max_spill_charges * 8.0 / std::max( 1, you.get_dex() ) );
 

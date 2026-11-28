@@ -82,6 +82,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const bionic_id bio_cloak( "bio_cloak" );
 
@@ -656,7 +658,7 @@ bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_
     const std::map<std::string, use_function> &use_methods = used->type->use_methods;
     const int num_methods = use_methods.size();
 
-    const bool has_relic = used->has_relic_activation() && used->can_use_relic( *this );
+    const bool has_relic = ccb::domains::items::has_relic_activation( *(used) ) && ccb::domains::items::can_use_relic( *(used),  *this );
     const bool has_lua_use = cata::lua_platform::has_platform_item_use_handler(
                                  used->typeId().str() );
     const bool lua_only = use_methods.empty() && has_lua_use;
@@ -667,7 +669,7 @@ bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_
     } else if( num_methods == 1 && !has_relic ) {
         return invoke_item( used, use_methods.begin()->first, pt, pre_obtain_moves );
     } else if( num_methods == 0 && has_relic ) {
-        return used->use_relic( *this, pt );
+        return ccb::domains::items::use_relic( *(used),  *this, pt );
     }
 
     const std::string prompt_text = string_format( _( "What to do with your %s?" ), used->tname() );
@@ -699,7 +701,7 @@ bool avatar::invoke_item( item *used, const tripoint_bub_ms &pt, int pre_obtain_
                            "avatar::invoke_item", cfg, options );
     // Use the relic
     if( choice == num_methods + ( lua_only ? 1 : 0 ) ) {
-        return used->use_relic( *this, pt );
+        return ccb::domains::items::use_relic( *(used),  *this, pt );
     }
     if( lua_only && choice == num_methods ) {
         return Character::invoke_item( used, pt, pre_obtain_moves );

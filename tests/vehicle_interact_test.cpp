@@ -26,6 +26,7 @@
 #include "legacy_frontends/menus/veh_interact.h"
 #include "veh_type.h"
 #include "vehicle.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_UPS_ON( "UPS_ON" );
 static const itype_id itype_battery_ups( "battery_ups" );
@@ -143,9 +144,9 @@ static void test_repair( const std::vector<item> &tools, bool plug_in_tools, boo
     for( const item &gear : tools ) {
         item_location added_tool = player_character.i_add( gear );
         if( plug_in_tools && added_tool->can_link_up() ) {
-            added_tool->link_to( here.veh_at( player_character.pos_bub() + tripoint::north_west ),
+            ccb::domains::items::link_to( *(added_tool),  here.veh_at( player_character.pos_bub() + tripoint::north_west ),
                                  link_state::automatic );
-            REQUIRE( added_tool->link().t_veh );
+            REQUIRE( ccb::domains::items::link( *(added_tool) ).t_veh );
         }
     }
     player_character.set_skill_level( skill_mechanics, 10 );
@@ -204,7 +205,7 @@ TEST_CASE( "repair_vehicle_part", "[vehicle]" )
         tools.push_back( welder );
 
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), 1000 );
         ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL );
         tools.push_back( ups );
@@ -245,7 +246,7 @@ TEST_CASE( "repair_vehicle_part", "[vehicle]" )
         tools.push_back( welder );
 
         item ups( itype_UPS_ON );
-        item ups_mag( ups.magazine_default() );
+        item ups_mag( ccb::domains::items::magazine_default( ups ) );
         ups_mag.ammo_set( ups_mag.ammo_default(), 500 );
         ups.put_in( ups_mag, pocket_type::MAGAZINE_WELL );
         tools.push_back( ups );

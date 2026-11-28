@@ -34,6 +34,7 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "walking.h"
+#include "item_reload.h"
 
 namespace ccb::session
 {
@@ -408,7 +409,7 @@ class live_item_adapter final : public sim::items::item_world_iface
                 return fail( err, err.empty() ? ( "Cannot use item: " + item_id ) : err );
             }
             const bool has_lua = cata::lua_platform::has_platform_item_use_handler( loc->typeId().str() );
-            const bool has_native_use = loc->type->has_use() || loc->has_relic_activation();
+            const bool has_native_use = loc->type->has_use() || ccb::domains::items::has_relic_activation( *(loc) );
             const bool is_consumable = loc->is_medication() || loc->is_food();
             if( !has_lua && !has_native_use && !is_consumable ) {
                 return fail( err, "Item has no non-interactive activation handler: " + item_id );

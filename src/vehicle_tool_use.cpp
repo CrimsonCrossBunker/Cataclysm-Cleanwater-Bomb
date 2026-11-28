@@ -28,6 +28,8 @@
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "vpart_range.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 bool immediate_vehicle_tool_method( const std::string &method )
 {
@@ -114,7 +116,7 @@ bool valid_vehicle_tool_use( Character &who, map &here, vehicle &target,
                               valid_adjacent_tool_target( adjacent_tool_action::saw, who, here, *tool, *choice.target ) :
                               !choice.target;
     return target_valid && valid_item_activation_choices( *tool, choice.method, {} ) &&
-           tool->ammo_sufficient( nullptr, choice.method ) &&
+           ccb::domains::items::ammo_sufficient( *(tool),  nullptr, choice.method ) &&
            use->can_call( who, *tool, &here, here.get_bub( position ) ).success();
 }
 
@@ -167,8 +169,8 @@ bool tool_available( Character &who, map &here, vehicle &target,
     }
     const mounted_tool_source source{ target.uid().get_value(), position, choice };
     const auto tool = mounted_tool_item( who, here, source );
-    return tool && tool->ammo_sufficient( nullptr, "HACKSAW" ) &&
-           tool->get_quality( quality_id( "SAW_M" ) ) >= 2;
+    return tool && ccb::domains::items::ammo_sufficient( *(tool),  nullptr, "HACKSAW" ) &&
+           ccb::domains::items::get_quality( *(tool),  quality_id( "SAW_M" ) ) >= 2;
 }
 
 std::string tool_label( const vehicle_tool_use_selection &choice )
@@ -308,7 +310,7 @@ std::optional<mounted_tool_plan> prepare_mounted_turn( Character &who, map &here
     // This is a resource view, not an item spawned in the simulated world.
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     mounted_tool_plan result{ item( itype_id( source.tool.tool ), calendar::turn ), itype_id::NULL_ID(), 0, {} };
-    if( result.tool.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( result.tool ) ) {
         result.tool.set_flag( flag_PSEUDO );
         result.bindings = vehicle::prepare_multimag_pockets( *target, here, result.tool );
         if( target->is_locked && std::any_of( result.bindings.begin(), result.bindings.end(),
@@ -339,21 +341,21 @@ std::optional<item> mounted_tool_item( Character &who, map &here,
 bool consume_mounted_tool_turn( Character &who, map &here, const mounted_tool_source &source )
 {
     auto prepared = prepare_mounted_turn( who, here, source );
-    if( !prepared || !prepared->tool.ammo_sufficient( nullptr, source.tool.method ) ) {
+    if( !prepared || !ccb::domains::items::ammo_sufficient( prepared->tool,  nullptr, source.tool.method ) ) {
         return false;
     }
     const auto scale = prepared->tool.type->ammo_scale.find( source.tool.method );
     const int uses = scale == prepared->tool.type->ammo_scale.end() ? 1 : scale->second;
-    const int consumed = prepared->tool.consume_tool_uses( uses, here,
+    const int consumed = ccb::domains::items::consume_tool_uses( prepared->tool,  uses, here,
                          here.get_bub( source.position ), nullptr );
     vehicle *target = vehicle::find_vehicle_by_uid( here, source.vehicle_id );
     if( !target ) {
         return false;
     }
-    if( prepared->tool.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( prepared->tool ) ) {
         vehicle::drain_back_multimag( *target, here, prepared->tool, prepared->bindings );
     } else {
-        const int delta = prepared->initial_ammo - prepared->tool.ammo_remaining_linked( here, nullptr );
+        const int delta = prepared->initial_ammo - ccb::domains::items::ammo_remaining_linked( prepared->tool,  here, nullptr );
         if( delta > 0 && !prepared->fuel.is_null() ) {
             if( prepared->fuel->ammo->type == ammotype( "battery" ) ) {
                 target->discharge_battery( here, delta );

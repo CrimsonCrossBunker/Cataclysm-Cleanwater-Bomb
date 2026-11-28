@@ -147,6 +147,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 static const efftype_id effect_docile( "docile" );
@@ -165,7 +167,7 @@ static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
 std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s fails to react." ), it->tname() );
         return std::nullopt;
     }
@@ -227,7 +229,7 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
 
 std::optional<int> iuse::geiger_active( Character *, item *it, const tripoint_bub_ms &pos )
 {
-    bool activation_success = it->activation_success();
+    bool activation_success = ccb::domains::items::activation_success( *(it) );
 
     const int rads = get_map().get_radiation( pos );
     if( rads == 0 && activation_success ) {
@@ -298,7 +300,7 @@ std::optional<int> iuse::solarpack( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You try to unfold your %s, but it keeps falling back to its folded configuration." ),
                               it->tname() );
@@ -322,7 +324,7 @@ std::optional<int> iuse::solarpack_off( Character *p, item *it, const tripoint_b
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "You try to fold your %s into the pack, but it keeps falling out." ),
                               it->tname() );
@@ -358,16 +360,16 @@ std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_
         p->add_msg_if_player( m_info, _( "You're too exhausted to keep cranking." ) );
         return std::nullopt;
     }
-    item *magazine = it->magazine_current();
+    item *magazine = ccb::domains::items::magazine_current( *(it) );
     if( magazine && magazine->has_flag( flag_RECHARGE ) ) {
-        if( !it->activation_success() ) {
+        if( !ccb::domains::items::activation_success( *(it) ) ) {
             p->add_msg_if_player( m_bad,
                                   _( "You try to use your %s, but the handle detached, so you reattach it." ), it->tname() );
             return std::nullopt;
         }
-        if( it->ammo_capacity( ammo_battery ) > it->ammo_remaining( ) ) {
+        if( ccb::domains::items::ammo_capacity( *(it),  ammo_battery ) > it->ammo_remaining( ) ) {
             p->add_msg_if_player( _( "You start cranking the %s to charge its %s." ), it->tname(),
-                                  it->magazine_current()->tname() );
+                                  ccb::domains::items::magazine_current( *(it) )->tname() );
             // 1 day is an upper bound; expectation is it runs until the player is too tired.
             p->assign_activity( hand_crank_activity_actor( 1_days, item_location( *p, it ) ) );
         } else {
@@ -391,7 +393,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
     const units::temperature player_local_temp = weather.get_temperature( p->pos_bub() );
     const float sun_irrad = sun_irradiance( calendar::turn );
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "The %s doesn't seem to work.  Try again." ),
                               it->tname() );
         return std::nullopt;
@@ -476,7 +478,7 @@ std::optional<int> iuse::sextant( Character *p, item *it, const tripoint_bub_ms 
     const std::pair<units::angle, units::angle> sun_position = sun_azimuth_altitude( calendar::turn );
     const float altitude = to_degrees( sun_position.second );
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s gets stuck, so you try to address that." ), it->tname() );
         return std::nullopt;
     }
@@ -527,7 +529,7 @@ std::optional<int> iuse::calories_intake_tracker( Character *p, item *it, const 
         p->add_msg_if_player( m_info, _( "You don't know what you're looking at." ) );
         return std::nullopt;
 
-    } else if( !it->activation_success() ) {
+    } else if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s doesn't display anything." ), it->tname() );
         return std::nullopt;
 
@@ -592,7 +594,7 @@ std::optional<int> iuse::voltmeter( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( _( "The display of the %s remains blank." ), it->tname() );
         return std::nullopt;
     }

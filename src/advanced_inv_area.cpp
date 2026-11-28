@@ -29,6 +29,7 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/items/item_crafting_ops.h"
 
 int advanced_inv_area::get_item_count() const
 {
@@ -289,7 +290,7 @@ advanced_inv_area::itemstack advanced_inv_area::i_stacked( T items )
             // check to see if it stacks with each item in a stack, not just front()
             for( const int &idx : iter->second ) {
                 for( item *&it : stacks[idx] ) {
-                    if( ( got_stacked = it->display_stacked_with( elem ) ) ) {
+                    if( ( got_stacked = ccb::domains::items::display_stacked_with( *(it),  elem ) ) ) {
                         stacks[idx].push_back( &elem );
                         break;
                     }

@@ -65,6 +65,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 
@@ -110,7 +112,7 @@ static bool should_combine_bps( const Character &p, const bodypart_id &l, const 
            temperature_print_rescaling( p.get_part_temp_conv( l ) ) == temperature_print_rescaling(
                p.get_part_temp_conv( r ) ) &&
            // selected_clothing covers both or neither parts
-           ( !selected_clothing || ( selected_clothing->covers( l ) == selected_clothing->covers( r ) ) ) &&
+           ( !selected_clothing || ( ccb::domains::items::covers( *(selected_clothing),  l ) == ccb::domains::items::covers( *(selected_clothing),  r ) ) ) &&
            // they have the same HP
            p.get_part_hp_cur( l ) == p.get_part_hp_cur( r );
 
@@ -170,7 +172,7 @@ void character_ui::print_encumbrance( const Character &who, ui_adaptor &ui,
         int encumbrance = who.get_part_encumbrance( bp );
         int layer_penalty = who.get_part_layer_penalty( bp );
 
-        const bool highlighted = selected_clothing ? selected_clothing->covers( bp ) : false;
+        const bool highlighted = selected_clothing ? ccb::domains::items::covers( *(selected_clothing),  bp ) : false;
         std::string out = body_part_name_as_heading( bp, combine ? 2 : 1 );
         if( utf8_width( out ) > 7 ) {
             out = utf8_truncate( out, 7 );
@@ -1210,7 +1212,7 @@ static void change_armor_sprite( Character &you )
                 _( "You have nothing to wear." ) );
             if( sprite_loc && sprite_loc.get_item() ) {
                 const item *sprite_item = sprite_loc.get_item();
-                const std::string variant = sprite_item->has_itype_variant() ? sprite_item->itype_variant().id : "";
+                const std::string variant = ccb::domains::items::has_itype_variant( *(sprite_item) ) ? ccb::domains::items::itype_variant( *(sprite_item) ).id : "";
                 target_item->set_var( "sprite_override", sprite_item->typeId().str() );
                 target_item->set_var( "sprite_override_variant", variant );
             }

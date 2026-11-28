@@ -97,6 +97,9 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -109,7 +112,7 @@ bool melee::has_revivable_corpse( map &here, const tripoint_bub_ms &target )
 {
     const map_stack items = here.i_at( target );
     return std::any_of( items.begin(), items.end(), []( const item & candidate ) {
-        return candidate.can_revive();
+        return ccb::domains::items::can_revive( candidate );
     } );
 }
 
@@ -131,7 +134,7 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
         }
     }
     const int move_cost = !char_self.is_armed() ? 80 :
-                          char_self.get_wielded_item()->attack_time( char_self ) * 0.8;
+                          ccb::domains::items::attack_time( *(char_self.get_wielded_item()),  char_self ) * 0.8;
     bool mech_smash = false;
     if( char_self.is_mounted() ) {
         mech_smash = true;
@@ -268,7 +271,7 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
                 const int vol = weapon->volume() * glass_fraction / 250_ml;
                 if( glass_portion && rng( 0, vol + 3 ) < vol ) {
                     add_msg( m_bad, _( "Your %s shatters!" ), weapon->tname() );
-                    weapon->spill_contents( char_self.pos_bub() );
+                    ccb::domains::items::spill_contents( *(weapon),  char_self.pos_bub() );
                     sounds::sound( char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
                                    "glass" );
                     char_self.deal_damage( nullptr, bodypart_id( "hand_r" ), damage_instance( damage_cut,
@@ -327,14 +330,14 @@ bool ccb::domains::character::can_reach_attack( const Character &char_self,  con
     item_location maybe_weapon = char_self.get_wielded_item();
     int vert_reach = 0;
     if( maybe_weapon ) {
-        vert_reach = maybe_weapon->current_reach_range( char_self ).second;
+        vert_reach = ccb::domains::items::current_reach_range( *(maybe_weapon),  char_self ).second;
     } else {
-        vert_reach = null_item_reference().current_reach_range( char_self ).second;
+        vert_reach = ccb::domains::items::current_reach_range( null_item_reference(),  char_self ).second;
     }
 
     // CCB: weapons with horizontal reach greater than one keep at least one
     // z-level of vertical reach, even when the derived vertical reach is zero.
-    if( maybe_weapon && maybe_weapon->reach_range( char_self ).first > 1 && vert_reach < 1 ) {
+    if( maybe_weapon && ccb::domains::items::reach_range( *(maybe_weapon),  char_self ).first > 1 && vert_reach < 1 ) {
         vert_reach = 1;
     }
 
@@ -422,7 +425,7 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                    !( char_self.inventory_state().weapon.has_flag( flag_SPEAR ) &&
                       here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, path_point ) ) ) {
             /** @ARM_STR increases bash effects when reach attacking past something */
-            here.bash( path_point, ccb::domains::character::get_arm_str( char_self ) + char_self.inventory_state().weapon.damage_melee( damage_bash ) );
+            here.bash( path_point, ccb::domains::character::get_arm_str( char_self ) + ccb::domains::items::damage_melee( char_self.inventory_state().weapon,  damage_bash ) );
             ccb::domains::character::handle_melee_wear( char_self,  char_self.get_wielded_item() );
             ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, move_cost );
             return;

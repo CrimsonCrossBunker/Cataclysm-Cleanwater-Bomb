@@ -44,6 +44,7 @@
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace pet_inventory_ui
 {
@@ -251,7 +252,7 @@ std::vector<pet_cargo_entry> transferable_pet_items( monster &pet )
 {
     std::vector<pet_cargo_entry> result;
     for( item *storage : pet.get_pet_storages() ) {
-        const std::vector<item_pocket *> pockets = storage->get_container_pockets();
+        const std::vector<item_pocket *> pockets = ccb::domains::items::get_container_pockets( *(storage) );
         for( std::size_t pocket_index = 0; pocket_index < pockets.size(); ++pocket_index ) {
             item_pocket *pocket = pockets[pocket_index];
             if( pocket == nullptr ) {
@@ -599,7 +600,7 @@ void show_equipment( monster &pet )
         }
 
         const pet_slot &slot = slot_id.obj();
-        if( slot.min_storage > 0_ml && !selected->is_container_empty() ) {
+        if( slot.min_storage > 0_ml && !ccb::domains::items::is_container_empty( *(selected) ) ) {
             popup( _( "Empty that storage item before equipping it on the animal." ) );
             return false;
         }
@@ -900,7 +901,7 @@ void show_transfer( monster &pet )
 
         units::volume total_capacity = 0_ml;
         for( const item *storage : pet.get_pet_storages() ) {
-            total_capacity += storage->get_volume_capacity();
+            total_capacity += ccb::domains::items::get_volume_capacity( *(storage) );
         }
         werase( layout.controls );
         center_print( layout.controls, 0, c_light_gray,

@@ -16,6 +16,7 @@
 #include "ret_val.h"
 #include "temp_crafting_inventory.h"
 #include "type_id.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_bottle_plastic( "bottle_plastic" );
 static const itype_id itype_butane( "butane" );
@@ -29,7 +30,7 @@ TEST_CASE( "visitable_summation" )
 
     item bottle_of_water( itype_bottle_plastic, calendar::turn );
     item water_in_bottle( itype_water, calendar::turn );
-    water_in_bottle.charges = bottle_of_water.get_remaining_capacity_for_liquid( water_in_bottle );
+    water_in_bottle.charges = ccb::domains::items::get_remaining_capacity_for_liquid( bottle_of_water,  water_in_bottle );
     bottle_of_water.put_in( water_in_bottle, pocket_type::CONTAINER );
     test_inv.add_item( bottle_of_water );
 

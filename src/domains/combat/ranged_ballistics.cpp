@@ -101,6 +101,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
@@ -190,25 +192,25 @@ projectile make_gun_projectile( const item &gun, Character &guy )
 {
     projectile proj;
     proj.speed  = 1000;
-    proj.impact = gun.gun_damage();
-    proj.shot_impact = gun.gun_damage( true, true );
+    proj.impact = ccb::domains::items::gun_damage( gun );
+    proj.shot_impact = ccb::domains::items::gun_damage( gun,  true, true );
 
-    proj.range = gun.gun_range( &guy );
-    proj.proj_effects = gun.ammo_effects();
+    proj.range = ccb::domains::items::gun_range( gun,  &guy );
+    proj.proj_effects = ccb::domains::items::ammo_effects( gun );
 
-    if( gun.has_ammo_data() && gun.ammo_data()->phase == phase_id::LIQUID ) {
+    if( ccb::domains::items::has_ammo_data( gun ) && ccb::domains::items::ammo_data( gun )->phase == phase_id::LIQUID ) {
         proj.proj_effects.insert( ammo_effect_LIQUID );
     }
 
     auto &fx = proj.proj_effects;
 
-    if( ( gun.has_ammo_data() && gun.ammo_data()->phase == phase_id::LIQUID ) ||
+    if( ( ccb::domains::items::has_ammo_data( gun ) && ccb::domains::items::ammo_data( gun )->phase == phase_id::LIQUID ) ||
         fx.count( ammo_effect_SHOT ) || fx.count( ammo_effect_BOUNCE ) ) {
         fx.insert( ammo_effect_WIDE );
     }
 
-    if( gun.has_ammo() ) {
-        const auto &ammo = gun.ammo_data()->ammo;
+    if( ccb::domains::items::has_ammo( gun ) ) {
+        const auto &ammo = ccb::domains::items::ammo_data( gun )->ammo;
 
         // Some projectiles have a chance of being recoverable
         bool recover = x_in_y( ammo->recovery_chance, 100 );
@@ -216,7 +218,7 @@ projectile make_gun_projectile( const item &gun, Character &guy )
         if( recover && !fx.count( ammo_effect_IGNITE ) && !fx.count( ammo_effect_EXPLOSIVE ) ) {
             // Recover the actual round, including its damage, flags and label.
             // Recreating it from the type loses the state needed for restacking.
-            item drop = gun.loaded_ammo();
+            item drop = ccb::domains::items::loaded_ammo( gun );
             drop.charges = 1;
             drop.active = fx.count( ammo_effect_ACT_ON_RANGED_HIT );
             proj.set_drop( drop );
@@ -224,7 +226,7 @@ projectile make_gun_projectile( const item &gun, Character &guy )
 
         proj.critical_multiplier = ammo->critical_multiplier;
         proj.count = ammo->count;
-        proj.shot_spread = ammo->shot_spread * gun.gun_shot_spread_multiplier();
+        proj.shot_spread = ammo->shot_spread * ccb::domains::items::gun_shot_spread_multiplier( gun );
         if( !ammo->drop.is_null() && x_in_y( ammo->drop_chance, 1.0 ) ) {
             item drop( ammo->drop );
             if( ammo->drop_active ) {
@@ -234,7 +236,7 @@ projectile make_gun_projectile( const item &gun, Character &guy )
         }
 
         if( fx.count( ammo_effect_CUSTOM_EXPLOSION ) > 0 ) {
-            proj.set_custom_explosion( gun.ammo_data()->explosion );
+            proj.set_custom_explosion( ccb::domains::items::ammo_data( gun )->explosion );
         }
     }
 
@@ -275,11 +277,11 @@ int reload_and_shoot_time( const Character &p, const item_location &loc )
 bool ready_ranged_ammo( Character &who, item &gun, const item_location &ammo )
 {
     const int moves = reload_and_shoot_time( who, ammo );
-    if( !ammo || !gun.reload( who, ammo, 1 ) ) {
+    if( !ammo || !ccb::domains::items::reload( gun,  who, ammo, 1 ) ) {
         return false;
     }
     who.mod_moves( -moves );
-    ccb::domains::character::burn_energy_arms( who,  -gun.get_min_str() * static_cast < int >( 0.006f *
+    ccb::domains::character::burn_energy_arms( who,  -ccb::domains::items::get_min_str( gun ) * static_cast < int >( 0.006f *
             get_option < int >( "PLAYER_MAX_STAMINA_BASE" ) ) );
     return true;
 }
@@ -321,7 +323,7 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
         ? here->veh_at( pos ).cargo()
         : std::nullopt;
 
-    item *brass_catcher = weap.gunmod_find_by_flag( flag_BRASS_CATCHER );
+    item *brass_catcher = ccb::domains::items::gunmod_find_by_flag( weap,  flag_BRASS_CATCHER );
     if( !!ammo->ammo->casing ) {
         item casing = item( *ammo->ammo->casing );
         // blackpowder can gum up casings too
@@ -329,11 +331,11 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
             casing.set_flag( json_flag_FILTHY );
         }
         if( weap.has_flag( flag_RELOAD_EJECT ) ) {
-            weap.force_insert_item( casing.set_flag( flag_CASING ),
+            ccb::domains::items::force_insert_item( weap,  casing.set_flag( flag_CASING ),
                                     pocket_type::MAGAZINE );
             weap.on_contents_changed();
         } else {
-            if( brass_catcher && brass_catcher->can_contain( casing ).success() ) {
+            if( brass_catcher && ccb::domains::items::can_contain( *(brass_catcher),  casing ).success() ) {
                 brass_catcher->put_in( casing, pocket_type::CONTAINER );
             } else if( ovp_cargo ) {
                 ovp_cargo->vehicle().add_item( *here, ovp_cargo->part(), casing );
@@ -350,7 +352,7 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
     }
 
     // some magazines also eject disintegrating linkages
-    const item *mag = weap.magazine_current();
+    const item *mag = ccb::domains::items::magazine_current( weap );
     if( mag && mag->type->magazine->linkage ) {
         item linkage( *mag->type->magazine->linkage, calendar::turn, 1 );
         if( !( brass_catcher &&
@@ -366,7 +368,7 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
 
 void make_gun_sound_effect( const Character &p, bool burst, item *weapon )
 {
-    const item::sound_data data = weapon->gun_noise( burst );
+    const item::sound_data data = ccb::domains::items::gun_noise( *(weapon),  burst );
     if( data.volume > 0 ) {
         sounds::sound( p.pos_bub(), data.volume, sounds::sound_t::combat,
                        data.sound.empty() ? _( "Bang!" ) : data.sound );
@@ -391,14 +393,14 @@ void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, i
     // No flash from bows, crossbows, atlatls, slings, etc. — only chemical-propellant
     // firearms have a muzzle flash. gun_noise volume already folds in suppressors and
     // air guns, so a low value also covers silenced fire.
-    const skill_id &skill = gun.gun_skill();
+    const skill_id &skill = ccb::domains::items::gun_skill( gun );
     if( skill == skill_archery || skill == skill_throw ) {
         return;
     }
     // gun_noise() returns the *burst* noise when passed true; a single representative
     // shot is enough to decide whether there's a visible flash.
     constexpr int flash_loudness_threshold = 5;
-    if( gun.gun_noise( false ).volume < flash_loudness_threshold ) {
+    if( ccb::domains::items::gun_noise( gun,  false ).volume < flash_loudness_threshold ) {
         return;
     }
     // Only draw it where the player can see the muzzle; otherwise it would reveal a
@@ -425,24 +427,24 @@ void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, i
 }
 } // namespace ccb::internal::combat_split
 
-item::sound_data item::gun_noise( const bool burst ) const
+item::sound_data ccb::domains::items::gun_noise( const item &item_self,  const bool burst )
 {
-    if( !is_gun() ) {
+    if( !item_self.is_gun() ) {
         return { 0, "" };
     }
 
-    int noise = type->gun->loudness;
-    if( has_ammo() ) {
-        noise += ammo_data()->ammo->loudness;
+    int noise = item_self.type->gun->loudness;
+    if( ccb::domains::items::has_ammo( item_self ) ) {
+        noise += ccb::domains::items::ammo_data( item_self )->ammo->loudness;
     }
-    for( const item *mod : gunmods() ) {
+    for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
         noise += mod->type->gunmod->loudness;
         noise *= mod->type->gunmod->loudness_multiplier;
     }
 
     noise = std::max( noise, 0 );
 
-    const std::set < ammotype > &at = ammo_types();
+    const std::set < ammotype > &at = item_self.ammo_types();
     if( at.count( ammo_40x46mm ) || at.count( ammo_40x53mm ) ) {
         // Grenade launchers
         return { 8, _( "Thunk!" ) };
@@ -466,7 +468,7 @@ item::sound_data item::gun_noise( const bool burst ) const
         return { noise, _( "swoosh!" ) };
     }
 
-    auto fx = ammo_effects();
+    auto fx = ccb::domains::items::ammo_effects( item_self );
 
     if( fx.count( ammo_effect_LASER ) || fx.count( ammo_effect_PLASMA ) ) {
         if( noise < 20 ) {
@@ -536,7 +538,7 @@ static double dispersion_from_skill( double skill, double weapon_dispersion )
 // utility functions for projectile_attack
 dispersion_sources ccb::domains::character::get_weapon_dispersion( const Character &char_self,  const item &obj )
 {
-    int weapon_dispersion = obj.gun_dispersion();
+    int weapon_dispersion = ccb::domains::items::gun_dispersion( obj );
     dispersion_sources dispersion( weapon_dispersion );
     dispersion.add_range( ccb::domains::character::ranged_dex_mod( char_self ) );
 
@@ -566,13 +568,13 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
 
     /** @EFFECT_GUN improves usage of accurate weapons and sights */
     double avgSkill = static_cast < double >( char_self.get_skill_level( skill_gun ) +
-        char_self.get_skill_level( obj.gun_skill() ) ) / 2.0;
+        char_self.get_skill_level( ccb::domains::items::gun_skill( obj ) ) ) / 2.0;
     avgSkill = std::min( avgSkill, static_cast < double >( MAX_SKILL ) );
     // If the value is affected by the accuracy of the firearm itself,
     // then beginners will rely heavily on high-precision weapons, while experts are not.
     // Obviously this is not true.
     // So use a constant instead.
-    if( obj.gun_skill() == skill_archery ) {
+    if( ccb::domains::items::gun_skill( obj ) == skill_archery ) {
         dispersion.add_range( dispersion_from_skill( avgSkill,
                 450 / get_option < float > ( "GUN_DISPERSION_DIVIDER" ) ) );
     } else {
@@ -612,23 +614,23 @@ double ccb::domains::character::gun_value( const Character &char_self,  const it
     itype_id ammo_type = itype_id::NULL_ID();
     if( !weap.ammo_current().is_null() ) {
         ammo_type = weap.ammo_current();
-    } else if( weap.magazine_current() ) {
-        ammo_type = weap.common_ammo_default();
+    } else if( ccb::domains::items::magazine_current( weap ) ) {
+        ammo_type = ccb::domains::items::common_ammo_default( weap );
     } else if( weap.is_magazine() ) {
         ammo_type = weap.ammo_default();
-    } else if( !weap.magazine_default().is_null() ) {
-        ammo_type = item( weap.magazine_default() ).ammo_default();
+    } else if( !ccb::domains::items::magazine_default( weap ).is_null() ) {
+        ammo_type = item( ccb::domains::items::magazine_default( weap ) ).ammo_default();
     }
     const itype *def_ammo_i = !ammo_type.is_null() ?
                               item::find_type( ammo_type ) :
                               nullptr;
 
-    damage_instance gun_damage = weap.gun_damage();
+    damage_instance gun_damage = ccb::domains::items::gun_damage( weap );
     item tmp = weap;
-    if( tmp.is_magazine() || tmp.magazine_current() || tmp.magazine_default() ) {
+    if( tmp.is_magazine() || ccb::domains::items::magazine_current( tmp ) || ccb::domains::items::magazine_default( tmp ) ) {
         tmp.ammo_set( ammo_type );
     }
-    int total_dispersion = ccb::domains::character::get_weapon_dispersion( char_self,  tmp ).max() + tmp.sight_dispersion( char_self ).second;
+    int total_dispersion = ccb::domains::character::get_weapon_dispersion( char_self,  tmp ).max() + ccb::domains::items::sight_dispersion( tmp,  char_self ).second;
 
     if( def_ammo_i != nullptr && def_ammo_i->ammo ) {
         const islot_ammo &def_ammo = *def_ammo_i->ammo;

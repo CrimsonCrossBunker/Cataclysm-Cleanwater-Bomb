@@ -33,6 +33,8 @@
 #include "vehicle_selector.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class vehicle;
 
@@ -190,11 +192,11 @@ item &temp_crafting_inventory::add_pseudo_item( const item &it )
     if( iter == pseudo_items.end() ) {
         item &it_copy = add_item_copy( it );
         pseudo_items[it.typeId()] = &it_copy;
-        if( it.has_ammo() && !it.loaded_ammo().is_null() ) {
-            if( it.uses_magazine() ) {
-                it_copy.force_insert_item( it.loaded_ammo(), pocket_type::MAGAZINE_WELL );
+        if( ccb::domains::items::has_ammo( it ) && !ccb::domains::items::loaded_ammo( it ).is_null() ) {
+            if( ccb::domains::items::uses_magazine( it ) ) {
+                ccb::domains::items::force_insert_item( it_copy,  ccb::domains::items::loaded_ammo( it ), pocket_type::MAGAZINE_WELL );
             } else {
-                it_copy.force_insert_item( it.loaded_ammo(), pocket_type::MAGAZINE );
+                ccb::domains::items::force_insert_item( it_copy,  ccb::domains::items::loaded_ammo( it ), pocket_type::MAGAZINE );
             }
         }
         return it_copy;
@@ -343,7 +345,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
             } else {
                 item &furn_item = add_pseudo_item( fo.crafting_pseudo_item );
                 for( const itype *ammo : fo.crafting_ammo_item_types() ) {
-                    if( furn_item.has_pocket_type( pocket_type::MAGAZINE ) ) {
+                    if( ccb::domains::items::has_pocket_type( furn_item,  pocket_type::MAGAZINE ) ) {
                         // NOTE: This only works if the pseudo item has a MAGAZINE pocket, not a MAGAZINE_WELL!
                         const bool using_ammotype = fo.has_flag( ter_furn_flag::TFLAG_AMMOTYPE_RELOAD );
                         int amount = 0;
@@ -357,7 +359,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
                         }
                         if( amount > 0 ) {
                             item furn_ammo( ammo_id, calendar::turn, amount );
-                            furn_item.force_insert_item( furn_ammo, pocket_type::MAGAZINE );
+                            ccb::domains::items::force_insert_item( furn_item,  furn_ammo, pocket_type::MAGAZINE );
                         }
                     }
                 }
@@ -377,7 +379,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
                     continue;
                 }
                 if( !i.made_of( phase_id::LIQUID ) ) {
-                    if( i.empty_container() && i.is_watertight_container() ) {
+                    if( ccb::domains::items::empty_container( i ) && ccb::domains::items::is_watertight_container( i ) ) {
                         const int count = i.count_by_charges() ? i.charges : 1;
                         update_liq_container_count( i.typeId(), count );
                     }

@@ -144,6 +144,9 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -176,7 +179,7 @@ std::optional<int> iuse::view_recipes( Character *p, item *it, const tripoint_bu
     ccb::legacy_frontends::menus::item_menu_config cfg;
     cfg.title = _( "Recipe list:" );
     cfg.desc = cfg.title;
-    const std::set<recipe_id> &saved = it->get_saved_recipes();
+    const std::set<recipe_id> &saved = ccb::domains::items::get_saved_recipes( *(it) );
     std::vector<ccb::legacy_frontends::menus::item_menu_option> options;
     options.reserve( saved.size() );
     int idx = 0;
@@ -198,7 +201,7 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
                   it->typeId().str() );
         return std::nullopt;
     }
-    if( !it->is_estorage() ) {
+    if( !ccb::domains::items::is_estorage( *(it) ) ) {
         debugmsg( "EBOOKSAVE iuse called on item without ESTORAGE pocket_type" );
         return std::nullopt;
     }
@@ -252,7 +255,7 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
 
     const temp_crafting_inventory crafting_inv = p->crafting_inventory();
     const std::vector<const item *> writing_tools = crafting_inv.items_with( [&]( const item & it ) {
-        return it.has_flag( flag_WRITE_MESSAGE ) && it.ammo_sufficient( p );
+        return it.has_flag( flag_WRITE_MESSAGE ) && ccb::domains::items::ammo_sufficient( it,  p );
     } );
 
     if( writing_tools.empty() ) {
@@ -269,15 +272,15 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
     const std::vector<const recipe *> recipes( res.begin(), res.end() );
     const auto enough_writing_tool_charges = [&writing_tools]( int pages ) {
         for( const item *it : writing_tools ) {
-            if( !it->needs_charges_to_use() ) {
+            if( !ccb::domains::items::needs_charges_to_use( *(it) ) ) {
                 return true;
             }
-            if( it->uses_firing_requirements() ) {
+            if( ccb::domains::items::uses_firing_requirements( *(it) ) ) {
                 // Match the local-only crafting drain path so the precheck
                 // doesn't count externals that the consume side ignores.
-                pages -= it->tool_uses_remaining_local();
+                pages -= ccb::domains::items::tool_uses_remaining_local( *(it) );
             } else {
-                pages -= it->ammo_remaining( ) / it->ammo_required();
+                pages -= it->ammo_remaining( ) / ccb::domains::items::ammo_required( *(it) );
             }
             if( pages <= 0 ) {
                 return true;
@@ -301,9 +304,9 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
 
         if( !p->has_charges( itype_paper, pages ) ) {
             desc = _( "You do not have enough paper to copy this recipe." );
-        } else if( binder->remaining_ammo_capacity() <  pages ) {
+        } else if( ccb::domains::items::remaining_ammo_capacity( *(binder) ) <  pages ) {
             desc = _( "Your recipe book can not fit this recipe." );
-        } else if( binder->get_saved_recipes().count( r->ident() ) != 0 ) {
+        } else if( ccb::domains::items::get_saved_recipes( *(binder) ).count( r->ident() ) != 0 ) {
             desc = string_format( _( "Your recipe book already has a recipe for %s." ), r->result_name() );
         } else if( !enough_writing_tool_charges( pages ) ) {
             desc = _( "Your writing tools do not have enough charges." );
@@ -354,7 +357,7 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
         return std::nullopt;
     }
 
-    std::set<recipe_id> binder_recipes = binder->get_saved_recipes();
+    std::set<recipe_id> binder_recipes = ccb::domains::items::get_saved_recipes( *(binder) );
     const std::vector<recipe_id> recipes( binder_recipes.begin(), binder_recipes.end() );
 
     if( binder_recipes.empty() ) {
@@ -402,10 +405,10 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
         return std::nullopt;
     }
     binder_recipes.erase( rec );
-    binder->set_saved_recipes( binder_recipes );
+    ccb::domains::items::set_saved_recipes( *(binder),  binder_recipes );
 
     const int pages = bookbinder_copy_activity_actor::pages_for_recipe( *rec );
-    binder->ammo_consume( pages, ipos, p );
+    ccb::domains::items::ammo_consume( *(binder),  pages, ipos, p );
 
     return std::nullopt;
 }

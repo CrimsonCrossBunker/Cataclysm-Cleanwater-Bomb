@@ -35,6 +35,7 @@
 #include "talker.h"
 #include "translations.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -105,13 +106,13 @@ float ccb::domains::character::generic_weakpoint_skill( const Character &char_se
 
 float ccb::domains::character::melee_weakpoint_skill( const Character &char_self,  const item &weapon )
 {
-    return ccb::domains::character::generic_weakpoint_skill( char_self,  weapon.is_null() ? skill_unarmed : weapon.melee_skill(),
+    return ccb::domains::character::generic_weakpoint_skill( char_self,  weapon.is_null() ? skill_unarmed : ccb::domains::items::melee_skill( weapon ),
                                     skill_melee, limb_score_vision, limb_score_reaction );
 }
 
 float ccb::domains::character::ranged_weakpoint_skill( const Character &char_self,  const item &weapon )
 {
-    return ccb::domains::character::generic_weakpoint_skill( char_self,  weapon.gun_skill(), skill_gun, limb_score_vision,
+    return ccb::domains::character::generic_weakpoint_skill( char_self,  ccb::domains::items::gun_skill( weapon ), skill_gun, limb_score_vision,
                                     limb_score_vision );
 }
 

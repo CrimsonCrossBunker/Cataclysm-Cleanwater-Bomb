@@ -119,6 +119,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const furn_str_id furn_f_fake_bench_hands( "f_fake_bench_hands" );
 static const furn_str_id furn_f_ground_crafting_spot( "f_ground_crafting_spot" );
@@ -349,7 +350,7 @@ float ccb::domains::character::crafting_speed_multiplier( const Character &char_
         return 1.0f;
     }
 
-    const recipe &rec = craft.get_making();
+    const recipe &rec = ccb::domains::items::get_making( craft );
 
     const float light_multi = ccb::domains::character::lighting_craft_speed_multiplier( char_self,  rec );
     const float bench_multi = rec.has_flag( flag_NO_BENCH ) ?
@@ -540,22 +541,22 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
         }
 
         const bool is_inflight = current_craft != nullptr
-                                 && current_craft->get_passive_started_at() != calendar::before_time_starts
-                                 && current_craft->get_current_step() == static_cast<int>( i );
+                                 && ccb::domains::items::get_passive_started_at( *(current_craft) ) != calendar::before_time_starts
+                                 && ccb::domains::items::get_current_step( *(current_craft) ) == static_cast<int>( i );
         inflight_alarm_choices inflight;
         time_duration step_dur;
         if( is_inflight ) {
             const bool paused =
-                current_craft->get_saved_ready_at() != calendar::before_time_starts;
+                ccb::domains::items::get_saved_ready_at( *(current_craft) ) != calendar::before_time_starts;
             const time_point live_ready_at = paused
-                                             ? current_craft->get_saved_ready_at()
-                                             : current_craft->get_ready_at();
+                                             ? ccb::domains::items::get_saved_ready_at( *(current_craft) )
+                                             : ccb::domains::items::get_ready_at( *(current_craft) );
             // Paused deadlines slide on unpause; evaluate at pause snapshot.
             const time_point eval_now = paused
-                                        ? current_craft->get_pause_started_at()
+                                        ? ccb::domains::items::get_pause_started_at( *(current_craft) )
                                         : calendar::turn;
             inflight = compute_inflight_alarm_choices(
-                           current_craft->get_passive_started_at(), live_ready_at,
+                           ccb::domains::items::get_passive_started_at( *(current_craft) ), live_ready_at,
                            eval_now );
             // Past completion: overdue resolver will pick it up; skip here.
             if( inflight.remaining <= 0_seconds ) {

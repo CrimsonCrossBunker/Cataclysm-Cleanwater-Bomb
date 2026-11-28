@@ -29,6 +29,8 @@
 #include "type_id.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 /*
  * A little helper function to tell if you can load one ammo into a gun.
@@ -36,9 +38,9 @@
  */
 static bool item_can_not_load_ammo( const item &gun )
 {
-    return ( gun.is_magazine() && gun.remaining_ammo_capacity() == 0 ) ||
-           ( !gun.is_magazine() && gun.magazine_current() == nullptr ) ||
-           ( gun.magazine_current() != nullptr && gun.magazine_current()->remaining_ammo_capacity() == 0 );
+    return ( gun.is_magazine() && ccb::domains::items::remaining_ammo_capacity( gun ) == 0 ) ||
+           ( !gun.is_magazine() && ccb::domains::items::magazine_current( gun ) == nullptr ) ||
+           ( ccb::domains::items::magazine_current( gun ) != nullptr && ccb::domains::items::remaining_ammo_capacity( *(ccb::domains::items::magazine_current( gun )) ) == 0 );
 }
 
 namespace io
@@ -384,8 +386,8 @@ void relic_charge_info::accumulate_charge( item &parent )
         activation_accumulator -= activation_time;
         if( regenerate_ammo ) {
             item *current_magazine = &parent;
-            if( parent.magazine_current() ) {
-                current_magazine = parent.magazine_current();
+            if( ccb::domains::items::magazine_current( parent ) ) {
+                current_magazine = ccb::domains::items::magazine_current( parent );
             }
             const itype_id current_ammo = current_magazine->ammo_current();
             if( current_ammo == itype_id::NULL_ID() ) {
@@ -758,7 +760,7 @@ item relic_procgen_data::create_item( const relic_procgen_data::generation_rules
 
     item it( *it_id, calendar::turn );
 
-    it.overwrite_relic( generate( rules, *it_id ) );
+    ccb::domains::items::overwrite_relic( it,  generate( rules, *it_id ) );
 
     return it;
 }

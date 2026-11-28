@@ -1,4 +1,5 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_firearm_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -322,7 +323,7 @@ int item_contents::ammo_consume( int qty, map *here, const tripoint_bub_ms &pos,
             if( mag == nullptr ) {
                 continue;
             }
-            const int res = mag->ammo_consume( qty, *here, pos, nullptr );
+            const int res = ccb::domains::items::ammo_consume( *(mag),  qty, *here, pos, nullptr );
             if( res && mag->ammo_remaining() == 0 ) {
                 if( mag->has_flag( json_flag_MAG_DESTROY ) ) {
                     pocket.remove_item( *mag );
@@ -334,16 +335,16 @@ int item_contents::ammo_consume( int qty, map *here, const tripoint_bub_ms &pos,
             qty -= res;
             consumed += res;
         } else if( pocket.is_type( pocket_type::MAGAZINE ) ) {
-            if( !pocket.empty() && pocket.front().is_fuel() && fuel_efficiency >= 0 ) {
+            if( !pocket.empty() && ccb::domains::items::is_fuel( pocket.front() ) && fuel_efficiency >= 0 ) {
                 // if using fuel instead of battery, everything is in kJ
                 // charges is going to be the energy needed over the energy in 1 unit of fuel * the efficiency of the generator
                 int charges_used = ceil( static_cast<float>( units::from_kilojoule( static_cast<std::int64_t>
                     ( qty ) ).value() ) / (
-                                             static_cast<float>( pocket.front().fuel_energy().value() ) * fuel_efficiency ) );
+                                             static_cast<float>( ccb::domains::items::fuel_energy( pocket.front() ).value() ) * fuel_efficiency ) );
 
                 const int res = pocket.ammo_consume( charges_used );
                 //calculate the amount of energy generated
-                int energy_generated = res * units::to_kilojoule( pocket.front().fuel_energy() );
+                int energy_generated = res * units::to_kilojoule( ccb::domains::items::fuel_energy( pocket.front() ) );
                 consumed += energy_generated;
                 qty -= energy_generated;
                 qty = std::max( 0, qty );
@@ -373,7 +374,7 @@ int item_contents::ammo_consume_in_pocket( const std::string &id, int qty, map *
             if( mag == nullptr ) {
                 return 0;
             }
-            const int res = mag->ammo_consume( qty, *here, pos, nullptr );
+            const int res = ccb::domains::items::ammo_consume( *(mag),  qty, *here, pos, nullptr );
             if( res && mag->ammo_remaining() == 0 ) {
                 if( mag->has_flag( json_flag_MAG_DESTROY ) ) {
                     pocket.remove_item( *mag );
@@ -481,7 +482,7 @@ item &item_contents::first_ammo()
             }
             item *mag = pocket.magazine_current();
             if( mag != nullptr ) {
-                item &ammo = mag->first_ammo();
+                item &ammo = ccb::domains::items::first_ammo( *(mag) );
                 if( !ammo.is_null() ) {
                     return ammo;
                 }
@@ -517,7 +518,7 @@ const item &item_contents::first_ammo() const
             }
             const item *mag = pocket.magazine_current();
             if( mag != nullptr ) {
-                const item &ammo = mag->first_ammo();
+                const item &ammo = ccb::domains::items::first_ammo( *(mag) );
                 if( !ammo.is_null() ) {
                     return ammo;
                 }

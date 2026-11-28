@@ -108,6 +108,7 @@
 #include "weather.h"
 #include "zzip.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_downed( "downed" );
 static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescued" );
@@ -302,7 +303,7 @@ bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
         // the monster was not a zombie but turns into one when its corpse is revived
         newmon_ptr = make_shared_fast<monster>( mtype_id( it.get_var( "zombie_form" ) ) );
     } else {
-        newmon_ptr = make_shared_fast<monster>( it.get_mtype()->id );
+        newmon_ptr = make_shared_fast<monster>( ccb::domains::items::get_mtype( it )->id );
     }
     monster &critter = *newmon_ptr;
     critter.init_from_item( it );
@@ -329,7 +330,7 @@ bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
 
 void game::assign_revive_form( item &it, tripoint_bub_ms p )
 {
-    const mtype *montype = it.get_mtype();
+    const mtype *montype = ccb::domains::items::get_mtype( it );
     if( montype == nullptr ) {
         return;
     }
@@ -407,13 +408,13 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
             case 2:
                 add_msg( m_info, _( "The removal fails." ) );
                 add_msg( m_bad, _( "The body is damaged." ) );
-                cyborg->mod_damage( 1000 );
+                ccb::domains::items::mod_damage( *(cyborg),  1000 );
                 break;
             case 3:
             case 4:
                 add_msg( m_info, _( "The removal fails badly." ) );
                 add_msg( m_bad, _( "The body is badly damaged!" ) );
-                cyborg->mod_damage( 2000 );
+                ccb::domains::items::mod_damage( *(cyborg),  2000 );
                 break;
             case 5:
                 add_msg( m_info, _( "The removal is a catastrophe." ) );

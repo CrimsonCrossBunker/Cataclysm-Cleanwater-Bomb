@@ -26,6 +26,7 @@
 #include "units.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 struct itype;
 
@@ -59,9 +60,9 @@ void ccb::domains::character::hoarder_morale_penalty( Character &char_self )
     units::volume no_penalty_volume = 8000_ml;
     units::volume total_volume = 0_ml;
 
-    std::vector<item_pocket *> top_pockets = char_self.inventory_state().weapon.get_container_pockets();
+    std::vector<item_pocket *> top_pockets = ccb::domains::items::get_container_pockets( char_self.inventory_state().weapon );
     for( item &it : char_self.inventory_state().worn.worn_items() ) {
-        std::vector<item_pocket *> worn_pockets = it.get_container_pockets();
+        std::vector<item_pocket *> worn_pockets = ccb::domains::items::get_container_pockets( it );
         top_pockets.insert( top_pockets.end(), worn_pockets.begin(), worn_pockets.end() );
     }
     for( const item_pocket *pocket : top_pockets ) {

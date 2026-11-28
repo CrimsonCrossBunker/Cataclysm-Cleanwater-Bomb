@@ -48,62 +48,67 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 class map;
 
 static const item_category_id item_category_container( "container" );
 
-item item::in_its_container( int qty ) const
+item ccb::domains::items::in_its_container( const item &item_self,  int qty )
 {
-    return in_container( type->default_container.value_or( itype_id::NULL_ID() ), qty,
-                         type->default_container_sealed, type->default_container_variant.value_or( "" ) );
+    return ccb::domains::items::in_container( item_self,  item_self.type->default_container.value_or( itype_id::NULL_ID() ), qty,
+                         item_self.type->default_container_sealed, item_self.type->default_container_variant.value_or( "" ) );
 }
 
-item item::in_container( const itype_id &cont, int qty, bool sealed,
-                         const std::string &variant ) const
+item ccb::domains::items::in_container( const item &item_self,  const itype_id &cont, int qty, bool sealed,
+                         const std::string &variant )
 {
     if( cont.is_null() ) {
-        return *this;
+        return item_self;
     }
 
     if( qty <= 0 ) {
-        qty = count();
+        qty = item_self.count();
     }
-    item container( cont, birthday() );
+    item container( cont, ccb::domains::items::birthday( item_self ) );
     if( !variant.empty() ) {
-        container.set_itype_variant( variant );
+        ccb::domains::items::set_itype_variant( container,  variant );
     }
-    if( container.is_container() || container.is_estorage() ) {
-        container.fill_with( *this, qty );
-        container.invlet = invlet;
+    if( container.is_container() || ccb::domains::items::is_estorage( container ) ) {
+        ccb::domains::items::fill_with( container,  item_self, qty );
+        container.invlet = item_self.invlet;
         if( sealed ) {
-            container.seal();
+            ccb::domains::items::seal( container );
         }
         if( !container.has_item_with( [&cont]( const item & it ) {
         return it.typeId() == cont;
         } ) ) {
-            debugmsg( "ERROR: failed to put %s in its container %s", typeId().c_str(), cont.c_str() );
-            return *this;
+            debugmsg( "ERROR: failed to put %s in its container %s", item_self.typeId().c_str(), cont.c_str() );
+            return item_self;
         }
-        container.add_automatic_whitelist();
+        ccb::domains::items::add_automatic_whitelist( container );
         return container;
     }
-    return *this;
+    return item_self;
 }
 
-void item::add_automatic_whitelist()
+void ccb::domains::items::add_automatic_whitelist( item &item_self )
 {
-    std::vector<item_pocket *> pkts = get_container_pockets();
-    if( pkts.size() == 1 && contents_only_one_type() ) {
-        pkts.front()->settings.whitelist_item( contents.first_item().typeId() );
+    std::vector<item_pocket *> pkts = ccb::domains::items::get_container_pockets( item_self );
+    if( pkts.size() == 1 && ccb::domains::items::contents_only_one_type( item_self ) ) {
+        pkts.front()->settings.whitelist_item( item_self.get_contents().first_item().typeId() );
         pkts.front()->settings.set_priority( 100 );
         pkts.front()->settings.set_collapse( true );
     }
 }
 
-void item::clear_automatic_whitelist()
+void ccb::domains::items::clear_automatic_whitelist( item &item_self )
 {
-    std::vector<item_pocket *> pkts = get_container_pockets();
+    std::vector<item_pocket *> pkts = ccb::domains::items::get_container_pockets( item_self );
     if( pkts.size() == 1 && !pkts.front()->settings.was_edited() ) {
         cata::flat_set<itype_id> const &wl = pkts.front()->settings.get_item_whitelist();
         if( !wl.empty() ) {
@@ -113,7 +118,7 @@ void item::clear_automatic_whitelist()
     }
 }
 
-void item::update_modified_pockets()
+void ccb::domains::items::update_modified_pockets( item &item_self )
 {
     std::vector<const pocket_data *> mag_or_mag_wells;
     std::vector<const pocket_data *> container_pockets;
@@ -122,8 +127,8 @@ void item::update_modified_pockets()
     // item's mag wells (e.g. battery adapter mods).
     bool mod_supplies_mag_pockets = false;
     bool external_power_mod = false;
-    for( const item *mod : mods() ) {
-        if( is_tool() && ( mod->has_flag( flag_USE_UPS ) ||
+    for( const item *mod : ccb::domains::items::mods( item_self ) ) {
+        if( item_self.is_tool() && ( mod->has_flag( flag_USE_UPS ) ||
                            mod->has_flag( flag_USES_BIONIC_POWER ) ) ) {
             external_power_mod = true;
         }
@@ -139,21 +144,21 @@ void item::update_modified_pockets()
     }
 
     // Prevent cleanup of pockets belonging to the item base type
-    for( const pocket_data &pocket : type->pockets ) {
+    for( const pocket_data &pocket : item_self.type->pockets ) {
         if( pocket.type == pocket_type::CONTAINER ) {
             container_pockets.push_back( &pocket );
         } else if( !mod_supplies_mag_pockets &&
                    ( pocket.type == pocket_type::MAGAZINE ||
                      pocket.type == pocket_type::MAGAZINE_WELL ) ) {
             const item_pocket base_pocket( &pocket );
-            if( !external_power_mod || !pocket_accepts_battery( &base_pocket ) ) {
+            if( !external_power_mod || !ccb::domains::items::pocket_accepts_battery( item_self,  &base_pocket ) ) {
                 mag_or_mag_wells.push_back( &pocket );
             }
         }
     }
 
     // Prevent cleanup of added modular pockets
-    for( const item *it : contents.get_added_pockets() ) {
+    for( const item *it : item_self.get_contents().get_added_pockets() ) {
         for( const pocket_data &pocket : it->type->pockets ) {
             if( pocket.type == pocket_type::CONTAINER ) {
                 container_pockets.push_back( &pocket );
@@ -161,7 +166,7 @@ void item::update_modified_pockets()
         }
     }
 
-    for( const item *mod : mods() ) {
+    for( const item *mod : ccb::domains::items::mods( item_self ) ) {
         if( mod->type->mod ) {
             for( const pocket_data &pocket : mod->type->mod->add_pockets ) {
                 if( pocket.type == pocket_type::CONTAINER ) {
@@ -174,59 +179,59 @@ void item::update_modified_pockets()
         }
     }
 
-    contents.update_modified_pockets( std::move( mag_or_mag_wells ), std::move( container_pockets ) );
+    item_self.get_contents().update_modified_pockets( std::move( mag_or_mag_wells ), std::move( container_pockets ) );
 
     // A gunmod's hide_modes can remove the gun's selected mode; reselect a
     // survivor. All modes hidden leaves no selection, and shot resolution refuses.
-    if( is_gun() ) {
-        const std::map<gun_mode_id, gun_mode> modes = gun_all_modes();
-        if( !modes.empty() && modes.count( gun_get_mode_id() ) == 0 ) {
-            gun_cycle_mode();
+    if( item_self.is_gun() ) {
+        const std::map<gun_mode_id, gun_mode> modes = ccb::domains::items::gun_all_modes( item_self );
+        if( !modes.empty() && modes.count( ccb::domains::items::gun_get_mode_id( item_self ) ) == 0 ) {
+            ccb::domains::items::gun_cycle_mode( item_self );
         }
     }
 
     // Restamp per-pocket capacity scaling from installed mods. Reset first so
     // removing a mod restores base capacity; combine multiple mods by product.
-    for( item_pocket *p : get_pockets( []( const item_pocket & ) {
+    for( item_pocket *p : ccb::domains::items::get_pockets( item_self,  []( const item_pocket & ) {
     return true;
 } ) ) {
         p->set_capacity_mult( 1.0f );
     }
-    for( const item *mod : mods() ) {
+    for( const item *mod : ccb::domains::items::mods( item_self ) ) {
         if( mod->type == nullptr || !mod->type->mod ) {
             continue;
         }
         for( const pocket_capacity_mod &cm : mod->type->mod->capacity_mods ) {
-            item_pocket *p = pocket_by_id( cm.pocket );
+            item_pocket *p = ccb::domains::items::pocket_by_id( item_self,  cm.pocket );
             if( p != nullptr && p->is_type( pocket_type::MAGAZINE ) ) {
                 p->set_capacity_mult( p->get_capacity_mult() * cm.multiply );
             }
         }
     }
 
-    validate_mod_pocket_refs();
+    ccb::domains::items::validate_mod_pocket_refs( item_self );
 }
 
-void item::validate_mod_pocket_refs() const
+void ccb::domains::items::validate_mod_pocket_refs( const item &item_self )
 {
-    if( !is_gun() && !is_tool() ) {
+    if( !item_self.is_gun() && !item_self.is_tool() ) {
         return;
     }
     std::set<std::string> seen;
-    for( const item_pocket *p : get_pockets( []( const item_pocket & q ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( item_self,  []( const item_pocket & q ) {
     return q.get_pocket_data() && !q.get_pocket_data()->pocket_id.empty();
     } ) ) {
         const std::string &id = p->get_pocket_data()->pocket_id;
         if( !seen.insert( id ).second ) {
-            debugmsg( "%s has duplicate pocket id \"%s\" after mod merge", tname(), id );
+            debugmsg( "%s has duplicate pocket id \"%s\" after mod merge", item_self.tname(), id );
         }
     }
-    const auto check = [this]( const std::string & id, const char *what ) {
-        if( pocket_by_id( id ) == nullptr ) {
-            debugmsg( "%s: mod %s references unknown pocket id \"%s\"", tname(), what, id );
+    const auto check = [&item_self]( const std::string & id, const char *what ) {
+        if( ccb::domains::items::pocket_by_id( item_self,  id ) == nullptr ) {
+            debugmsg( "%s: mod %s references unknown pocket id \"%s\"", item_self.tname(), what, id );
         }
     };
-    for( const item *mod : mods() ) {
+    for( const item *mod : ccb::domains::items::mods( item_self ) ) {
         if( mod->type == nullptr ) {
             continue;
         }
@@ -243,32 +248,32 @@ void item::validate_mod_pocket_refs() const
                 check( cm.pocket, "consumption_mods" );
             }
             for( const pocket_capacity_mod &cm : mod->type->mod->capacity_mods ) {
-                const item_pocket *p = pocket_by_id( cm.pocket );
+                const item_pocket *p = ccb::domains::items::pocket_by_id( item_self,  cm.pocket );
                 if( p == nullptr ) {
                     debugmsg( "%s: mod capacity_mods references unknown pocket id \"%s\"",
-                              tname(), cm.pocket );
+                              item_self.tname(), cm.pocket );
                 } else if( !p->is_type( pocket_type::MAGAZINE ) ) {
                     debugmsg( "%s: capacity_mods pocket \"%s\" is not an integral MAGAZINE; "
-                              "well capacity is the loaded magazine's", tname(), cm.pocket );
+                              "well capacity is the loaded magazine's", item_self.tname(), cm.pocket );
                 }
             }
         }
     }
 }
 
-bool item::same_contents( const item &rhs ) const
+bool ccb::domains::items::same_contents( const item &item_self,  const item &rhs )
 {
-    return get_contents().same_contents( rhs.get_contents() );
+    return item_self.get_contents().same_contents( rhs.get_contents() );
 }
 
-int item::obtain_cost( const item &it ) const
+int ccb::domains::items::obtain_cost( const item &item_self,  const item &it )
 {
-    return contents.obtain_cost( it );
+    return item_self.get_contents().obtain_cost( it );
 }
 
-int item::insert_cost( const item &it ) const
+int ccb::domains::items::insert_cost( const item &item_self,  const item &it )
 {
-    return contents.insert_cost( it );
+    return item_self.get_contents().insert_cost( it );
 }
 
 static bool is_stackable_container_stack( const item &it )
@@ -278,7 +283,7 @@ static bool is_stackable_container_stack( const item &it )
 
 bool stackable_container_contents_need_split( const item &it )
 {
-    return is_stackable_container_stack( it ) && !it.container_type_pockets_empty();
+    return is_stackable_container_stack( it ) && !ccb::domains::items::container_type_pockets_empty( it );
 }
 
 bool split_stackable_container_contents_from_stack( item &it, item &empty_stack )
@@ -294,8 +299,8 @@ bool split_stackable_container_contents_from_stack( item &it, item &empty_stack 
     empty_stack.get_contents().clear_pockets_if( []( const item_pocket & pocket ) {
         return pocket.is_type( pocket_type::CONTAINER );
     } );
-    it.update_inherited_flags();
-    empty_stack.update_inherited_flags();
+    ccb::domains::items::update_inherited_flags( it );
+    ccb::domains::items::update_inherited_flags( empty_stack );
     DebugLog( D_INFO, D_MAIN ) << string_format(
                                    "Loaded stackable container %s with contents and %d charges; split off %d empty container(s).",
                                    it.tname(), old_charges, old_charges - 1 );
@@ -317,58 +322,58 @@ ret_val<void> item::put_in( const item &payload, pocket_type pk_type,
         return ret_val<void>::make_failure( result.str() );
     }
     if( pk_type == pocket_type::MOD ) {
-        update_modified_pockets();
+        ccb::domains::items::update_modified_pockets( *this );
     }
     if( carrier ) {
-        result.value()->on_pickup( *carrier );
+        ccb::domains::items::on_pickup( *(result.value()),  *carrier );
     }
     on_contents_changed();
     return ret_val<void>::make_success( result.str() );
 }
 
-void item::force_insert_item( const item &it, pocket_type pk_type )
+void ccb::domains::items::force_insert_item( item &item_self,  const item &it, pocket_type pk_type )
 {
-    contents.force_insert_item( it, pk_type );
-    on_contents_changed();
+    item_self.get_contents().force_insert_item( it, pk_type );
+    item_self.on_contents_changed();
 }
 
 void item::on_contents_changed()
 {
     contents.update_open_pockets();
-    cached_relative_encumbrance.reset();
+    runtime_state_.cached_relative_encumbrance.reset();
     encumbrance_update_ = true;
-    update_inherited_flags();
-    cached_category.timestamp = calendar::turn_max;
-    if( empty_container() ) {
-        clear_automatic_whitelist();
+    ccb::domains::items::update_inherited_flags( *this );
+    runtime_state_.cached_category.timestamp = calendar::turn_max;
+    if( ccb::domains::items::empty_container( *this ) ) {
+        ccb::domains::items::clear_automatic_whitelist( *this );
     }
 }
 
-bool item::is_collapsed() const
+bool ccb::domains::items::is_collapsed( const item &item_self )
 {
-    return !contents.get_pockets( []( item_pocket const & pocket ) {
+    return !item_self.get_contents().get_pockets( []( item_pocket const & pocket ) {
         return pocket.settings.is_collapsed() &&
                ( pocket.is_standard_type() || pocket.is_type( pocket_type::MOD ) );
     } ).empty();
 }
 
-bool item::seal()
+bool ccb::domains::items::seal( item &item_self )
 {
-    if( is_container_full() ) {
-        return contents.seal_all_pockets();
+    if( ccb::domains::items::is_container_full( item_self ) ) {
+        return item_self.get_contents().seal_all_pockets();
     } else {
         return false;
     }
 }
 
-bool item::all_pockets_sealed() const
+bool ccb::domains::items::all_pockets_sealed( const item &item_self )
 {
-    return contents.all_pockets_sealed();
+    return item_self.get_contents().all_pockets_sealed();
 }
 
-bool item::any_pockets_sealed() const
+bool ccb::domains::items::any_pockets_sealed( const item &item_self )
 {
-    return contents.any_pockets_sealed();
+    return item_self.get_contents().any_pockets_sealed();
 }
 
 bool item::is_container() const
@@ -376,228 +381,228 @@ bool item::is_container() const
     return contents.has_pocket_type( pocket_type::CONTAINER );
 }
 
-bool item::is_container_with_restriction() const
+bool ccb::domains::items::is_container_with_restriction( const item &item_self )
 {
-    if( !is_container() ) {
+    if( !item_self.is_container() ) {
         return false;
     }
-    return contents.is_restricted_container();
+    return item_self.get_contents().is_restricted_container();
 }
 
-bool item::is_single_container_with_restriction() const
+bool ccb::domains::items::is_single_container_with_restriction( const item &item_self )
 {
-    return contents.is_single_restricted_container();
+    return item_self.get_contents().is_single_restricted_container();
 }
 
-bool item::has_pocket_type( pocket_type pk_type ) const
+bool ccb::domains::items::has_pocket_type( const item &item_self,  pocket_type pk_type )
 {
-    return contents.has_pocket_type( pk_type );
+    return item_self.get_contents().has_pocket_type( pk_type );
 }
 
-bool item::has_any_with( const std::function<bool( const item & )> &filter,
-                         pocket_type pk_type ) const
+bool ccb::domains::items::has_any_with( const item &item_self,  const std::function<bool( const item & )> &filter,
+                         pocket_type pk_type )
 {
-    return contents.has_any_with( filter, pk_type );
+    return item_self.get_contents().has_any_with( filter, pk_type );
 }
 
-bool item::all_pockets_rigid() const
+bool ccb::domains::items::all_pockets_rigid( const item &item_self )
 {
-    return contents.all_pockets_rigid();
+    return item_self.get_contents().all_pockets_rigid();
 }
 
-bool item::container_type_pockets_empty() const
+bool ccb::domains::items::container_type_pockets_empty( const item &item_self )
 {
-    return contents.container_type_pockets_empty();
+    return item_self.get_contents().container_type_pockets_empty();
 }
 
-std::vector<item_pocket *> item::get_pockets( const std::function<bool( const item_pocket &pocket )>
+std::vector<item_pocket *> ccb::domains::items::get_pockets( item &item_self,  const std::function<bool( const item_pocket &pocket )>
         &
         include_pocket )
 {
-    return contents.get_pockets( include_pocket );
+    return item_self.get_contents().get_pockets( include_pocket );
 }
 
-std::vector<const item_pocket *> item::get_pockets( const
+std::vector<const item_pocket *> ccb::domains::items::get_pockets( const item &item_self,  const
         std::function<bool( const item_pocket &pocket )> &
-        include_pocket ) const
+        include_pocket )
 {
-    return contents.get_pockets( include_pocket );
+    return item_self.get_contents().get_pockets( include_pocket );
 }
 
-std::vector<const item_pocket *> item::get_container_pockets() const
+std::vector<const item_pocket *> ccb::domains::items::get_container_pockets( const item &item_self )
 {
-    return contents.get_container_pockets();
+    return item_self.get_contents().get_container_pockets();
 }
 
-std::vector<item_pocket *> item::get_container_pockets()
+std::vector<item_pocket *> ccb::domains::items::get_container_pockets( item &item_self )
 {
-    return contents.get_container_pockets();
+    return item_self.get_contents().get_container_pockets();
 }
 
-std::vector<const item_pocket *> item::get_standard_pockets() const
+std::vector<const item_pocket *> ccb::domains::items::get_standard_pockets( const item &item_self )
 {
-    return contents.get_standard_pockets();
+    return item_self.get_contents().get_standard_pockets();
 }
 
-std::vector<item_pocket *> item::get_standard_pockets()
+std::vector<item_pocket *> ccb::domains::items::get_standard_pockets( item &item_self )
 {
-    return contents.get_standard_pockets();
+    return item_self.get_contents().get_standard_pockets();
 }
 
-std::vector<item_pocket *> item::get_ablative_pockets()
+std::vector<item_pocket *> ccb::domains::items::get_ablative_pockets( item &item_self )
 {
-    return contents.get_ablative_pockets();
+    return item_self.get_contents().get_ablative_pockets();
 }
 
-std::vector<const item_pocket *> item::get_ablative_pockets() const
+std::vector<const item_pocket *> ccb::domains::items::get_ablative_pockets( const item &item_self )
 {
-    return contents.get_ablative_pockets();
+    return item_self.get_contents().get_ablative_pockets();
 }
 
-std::vector<const item_pocket *> item::get_container_and_mod_pockets() const
+std::vector<const item_pocket *> ccb::domains::items::get_container_and_mod_pockets( const item &item_self )
 {
-    return contents.get_container_and_mod_pockets();
+    return item_self.get_contents().get_container_and_mod_pockets();
 }
 
-std::vector<item_pocket *> item::get_container_and_mod_pockets()
+std::vector<item_pocket *> ccb::domains::items::get_container_and_mod_pockets( item &item_self )
 {
-    return contents.get_container_and_mod_pockets();
+    return item_self.get_contents().get_container_and_mod_pockets();
 }
 
-void item::begin_bulk_fill()
+void ccb::domains::items::begin_bulk_fill( item &item_self )
 {
-    contents.begin_bulk_fill();
+    item_self.get_contents().begin_bulk_fill();
 }
 
-void item::end_bulk_fill()
+void ccb::domains::items::end_bulk_fill( item &item_self )
 {
-    contents.end_bulk_fill();
+    item_self.get_contents().end_bulk_fill();
 }
 
-item_pocket *item::contained_where( const item &contained )
+item_pocket *ccb::domains::items::contained_where( item &item_self,  const item &contained )
 {
-    return contents.contained_where( contained );
+    return item_self.get_contents().contained_where( contained );
 }
 
-const item_pocket *item::contained_where( const item &contained ) const
+const item_pocket *ccb::domains::items::contained_where( const item &item_self,  const item &contained )
 {
-    return const_cast<item *>( this )->contained_where( contained );
+    return ccb::domains::items::contained_where( *(const_cast<item *>( (&item_self) )),  contained );
 }
 
-bool item::is_watertight_container() const
+bool ccb::domains::items::is_watertight_container( const item &item_self )
 {
-    return contents.can_contain_liquid( true );
+    return item_self.get_contents().can_contain_liquid( true );
 }
 
-bool item::is_bucket_nonempty() const
+bool ccb::domains::items::is_bucket_nonempty( const item &item_self )
 {
-    return !contents.empty() && will_spill();
+    return !item_self.get_contents().empty() && ccb::domains::items::will_spill( item_self );
 }
 
-bool item::is_container_empty() const
+bool ccb::domains::items::is_container_empty( const item &item_self )
 {
-    return contents.empty();
+    return item_self.get_contents().empty();
 }
 
-bool item::is_container_full( bool allow_bucket ) const
+bool ccb::domains::items::is_container_full( const item &item_self,  bool allow_bucket )
 {
-    return contents.full( allow_bucket );
+    return item_self.get_contents().full( allow_bucket );
 }
 
-bool item::can_unload() const
+bool ccb::domains::items::can_unload( const item &item_self )
 {
-    if( has_flag( flag_NO_UNLOAD ) ) {
+    if( item_self.has_flag( flag_NO_UNLOAD ) ) {
         return false;
     }
 
-    return contents.can_unload_liquid();
+    return item_self.get_contents().can_unload_liquid();
 }
 
-bool item::contains_no_solids() const
+bool ccb::domains::items::contains_no_solids( const item &item_self )
 {
-    return contents.contains_no_solids();
+    return item_self.get_contents().contains_no_solids();
 }
 
-bool item::is_funnel_container( units::volume &bigger_than ) const
+bool ccb::domains::items::is_funnel_container( const item &item_self,  units::volume &bigger_than )
 {
-    if( get_volume_capacity( item_pocket::ok_all_containers ) <= bigger_than ) {
+    if( ccb::domains::items::get_volume_capacity( item_self,  item_pocket::ok_all_containers ) <= bigger_than ) {
         return false; // skip contents check, performance
     }
-    return contents.is_funnel_container( bigger_than );
+    return item_self.get_contents().is_funnel_container( bigger_than );
 }
 
-units::length item::max_containable_length( const bool unrestricted_pockets_only ) const
+units::length ccb::domains::items::max_containable_length( const item &item_self,  const bool unrestricted_pockets_only )
 {
-    return contents.max_containable_length( unrestricted_pockets_only );
+    return item_self.get_contents().max_containable_length( unrestricted_pockets_only );
 }
 
-units::length item::min_containable_length() const
+units::length ccb::domains::items::min_containable_length( const item &item_self )
 {
-    return contents.min_containable_length();
+    return item_self.get_contents().min_containable_length();
 }
 
-units::volume item::max_containable_volume() const
+units::volume ccb::domains::items::max_containable_volume( const item &item_self )
 {
-    return contents.max_containable_volume();
+    return item_self.get_contents().max_containable_volume();
 }
 
-ret_val<void> item::is_compatible( const item &it ) const
+ret_val<void> ccb::domains::items::is_compatible( const item &item_self,  const item &it )
 {
-    if( this == &it ) {
+    if( (&item_self) == &it ) {
         // does the set of all sets contain itself?
         return ret_val<void>::make_failure();
     }
     // disallow putting portable holes into bags of holding
-    if( contents.bigger_on_the_inside( volume() ) &&
-        it.contents.bigger_on_the_inside( it.volume() ) ) {
+    if( item_self.get_contents().bigger_on_the_inside( item_self.volume() ) &&
+        it.get_contents().bigger_on_the_inside( it.volume() ) ) {
         return ret_val<void>::make_failure();
     }
 
-    return contents.is_compatible( it );
+    return item_self.get_contents().is_compatible( it );
 }
 
-ret_val<void> item::can_contain_directly( const item &it ) const
+ret_val<void> ccb::domains::items::can_contain_directly( const item &item_self,  const item &it )
 {
-    return can_contain( it, false, false, true, false, item_location(), 10000000_ml, false );
+    return ccb::domains::items::can_contain( item_self,  it, false, false, true, false, item_location(), 10000000_ml, false );
 }
 
-ret_val<void> item::can_contain( const item &it, const bool nested, const bool ignore_rigidity,
+ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const item &it, const bool nested, const bool ignore_rigidity,
                                  const bool ignore_pkt_settings, const bool ignore_non_container_pocket,
                                  const item_location &parent_it,
-                                 units::volume remaining_parent_volume, const bool allow_nested ) const
+                                 units::volume remaining_parent_volume, const bool allow_nested )
 {
     int copies = 1;
-    return can_contain( it, copies, nested, ignore_rigidity,
+    return ccb::domains::items::can_contain( item_self,  it, copies, nested, ignore_rigidity,
                         ignore_pkt_settings, ignore_non_container_pocket, parent_it,
                         remaining_parent_volume, allow_nested );
 }
 
-ret_val<void> item::can_contain( const item &it, int &copies_remaining, const bool nested,
+ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const item &it, int &copies_remaining, const bool nested,
                                  const bool ignore_rigidity, const bool ignore_pkt_settings,
                                  const bool ignore_non_container_pocket, const item_location &parent_it,
                                  units::volume remaining_parent_volume,
-                                 const bool allow_nested ) const
+                                 const bool allow_nested )
 {
     if( copies_remaining <= 0 ) {
         return ret_val<void>::make_success();
     }
-    if( this == &it || ( parent_it.where() != item_location::type::invalid &&
-                         this == parent_it.get_item() ) ) {
+    if( (&item_self) == &it || ( parent_it.where() != item_location::type::invalid &&
+                         (&item_self) == parent_it.get_item() ) ) {
         // does the set of all sets contain itself?
         // or does this already contain it?
         return ret_val<void>::make_failure( "can't put a container into itself" );
     }
-    if( nested && !this->is_container() ) {
+    if( nested && !item_self.is_container() ) {
         return ret_val<void>::make_failure();
     }
     // disallow putting portable holes into bags of holding
-    if( contents.bigger_on_the_inside( volume() ) &&
-        it.contents.bigger_on_the_inside( it.volume() ) ) {
+    if( item_self.get_contents().bigger_on_the_inside( item_self.volume() ) &&
+        it.get_contents().bigger_on_the_inside( it.volume() ) ) {
         return ret_val<void>::make_failure();
     }
 
     if( allow_nested ) {
-        for( const item_pocket *pkt : contents.get_container_pockets() ) {
+        for( const item_pocket *pkt : item_self.get_contents().get_container_pockets() ) {
             if( pkt->empty() ) {
                 continue;
             }
@@ -615,7 +620,7 @@ ret_val<void> item::can_contain( const item &it, int &copies_remaining, const bo
             units::volume remaining_volume = pkt->remaining_volume();
             for( const item *internal_it : pkt->all_items_top() ) {
                 const int copies_remaining_before = copies_remaining;
-                auto ret = internal_it->can_contain( it, copies_remaining, true, ignore_nested_rigidity,
+                auto ret = ccb::domains::items::can_contain( *(internal_it),  it, copies_remaining, true, ignore_nested_rigidity,
                                                      ignore_pkt_settings, ignore_non_container_pocket, parent_it,
                                                      remaining_volume );
                 if( copies_remaining <= 0 ) {
@@ -629,165 +634,165 @@ ret_val<void> item::can_contain( const item &it, int &copies_remaining, const bo
     }
 
     return nested && !ignore_rigidity
-           ? contents.can_contain_rigid( it, copies_remaining, ignore_pkt_settings,
+           ? item_self.get_contents().can_contain_rigid( it, copies_remaining, ignore_pkt_settings,
                                          ignore_non_container_pocket )
-           : contents.can_contain( it, copies_remaining, ignore_pkt_settings, ignore_non_container_pocket,
+           : item_self.get_contents().can_contain( it, copies_remaining, ignore_pkt_settings, ignore_non_container_pocket,
                                    remaining_parent_volume );
 }
 
-ret_val<void> item::can_contain( const itype &tp ) const
+ret_val<void> ccb::domains::items::can_contain( const item &item_self,  const itype &tp )
 {
-    return can_contain( item( &tp ) );
+    return ccb::domains::items::can_contain( item_self,  item( &tp ) );
 }
 
-ret_val<void> item::can_contain_partial( const item &it ) const
-{
-    item i_copy = it;
-    if( i_copy.count_by_charges() ) {
-        i_copy.charges = 1;
-    }
-    return can_contain( i_copy );
-}
-
-ret_val<void> item::can_contain_partial( const item &it, int &copies_remaining,
-        bool nested ) const
+ret_val<void> ccb::domains::items::can_contain_partial( const item &item_self,  const item &it )
 {
     item i_copy = it;
     if( i_copy.count_by_charges() ) {
         i_copy.charges = 1;
     }
-    return can_contain( i_copy, copies_remaining, nested );
+    return ccb::domains::items::can_contain( item_self,  i_copy );
 }
 
-ret_val<void> item::can_contain_partial_directly( const item &it ) const
+ret_val<void> ccb::domains::items::can_contain_partial( const item &item_self,  const item &it, int &copies_remaining,
+        bool nested )
 {
     item i_copy = it;
     if( i_copy.count_by_charges() ) {
         i_copy.charges = 1;
     }
-    return can_contain( i_copy, false, false, true, false, item_location(), 10000000_ml, false );
+    return ccb::domains::items::can_contain( item_self,  i_copy, copies_remaining, nested );
 }
 
-std::pair<item_location, item_pocket *> item::best_pocket( const item &it, item_location &this_loc,
+ret_val<void> ccb::domains::items::can_contain_partial_directly( const item &item_self,  const item &it )
+{
+    item i_copy = it;
+    if( i_copy.count_by_charges() ) {
+        i_copy.charges = 1;
+    }
+    return ccb::domains::items::can_contain( item_self,  i_copy, false, false, true, false, item_location(), 10000000_ml, false );
+}
+
+std::pair<item_location, item_pocket *> ccb::domains::items::best_pocket( item &item_self,  const item &it, item_location &this_loc,
         const item *avoid, const bool allow_sealed, const bool ignore_settings,
         const bool nested, bool ignore_rigidity, bool allow_nested )
 {
-    return contents.best_pocket( it, this_loc, avoid, allow_sealed, ignore_settings,
+    return item_self.get_contents().best_pocket( it, this_loc, avoid, allow_sealed, ignore_settings,
                                  nested, ignore_rigidity, allow_nested );
 }
 
-bool item::spill_contents( Character &c )
+bool ccb::domains::items::spill_contents( item &item_self,  Character &c )
 {
-    if( ( !is_container() && !is_magazine() && !uses_magazine() ) ||
-        is_container_empty() ) {
+    if( ( !item_self.is_container() && !item_self.is_magazine() && !ccb::domains::items::uses_magazine( item_self ) ) ||
+        ccb::domains::items::is_container_empty( item_self ) ) {
         return true;
     }
 
     if( !c.capabilities().requires_prompts ) {
-        return spill_contents( c.pos_bub() );
+        return ccb::domains::items::spill_contents( item_self,  c.pos_bub() );
     }
 
-    contents.handle_liquid_or_spill( c, /*avoid=*/this );
-    on_contents_changed();
+    item_self.get_contents().handle_liquid_or_spill( c, /*avoid=*/(&item_self) );
+    item_self.on_contents_changed();
 
-    return is_container_empty();
+    return ccb::domains::items::is_container_empty( item_self );
 }
 
-bool item::spill_contents( const tripoint_bub_ms &pos )
+bool ccb::domains::items::spill_contents( item &item_self,  const tripoint_bub_ms &pos )
 {
-    if( ( !is_container() && !is_magazine() && !uses_magazine() ) ||
-        is_container_empty() ) {
+    if( ( !item_self.is_container() && !item_self.is_magazine() && !ccb::domains::items::uses_magazine( item_self ) ) ||
+        ccb::domains::items::is_container_empty( item_self ) ) {
         return true;
     }
-    return contents.spill_contents( pos );
+    return item_self.get_contents().spill_contents( pos );
 }
 
-bool item::spill_contents( map *here, const tripoint_bub_ms &pos )
+bool ccb::domains::items::spill_contents( item &item_self,  map *here, const tripoint_bub_ms &pos )
 {
-    if( ( !is_container() && !is_magazine() && !uses_magazine() ) ||
-        is_container_empty() ) {
+    if( ( !item_self.is_container() && !item_self.is_magazine() && !ccb::domains::items::uses_magazine( item_self ) ) ||
+        ccb::domains::items::is_container_empty( item_self ) ) {
         return true;
     }
-    return contents.spill_contents( here, pos );
+    return item_self.get_contents().spill_contents( here, pos );
 }
 
-bool item::spill_open_pockets( Character &guy, const item *avoid )
+bool ccb::domains::items::spill_open_pockets( item &item_self,  Character &guy, const item *avoid )
 {
-    return contents.spill_open_pockets( guy, avoid );
+    return item_self.get_contents().spill_open_pockets( guy, avoid );
 }
 
-void item::overflow( map &here, const tripoint_bub_ms &pos, const item_location &loc )
+void ccb::domains::items::overflow( item &item_self,  map &here, const tripoint_bub_ms &pos, const item_location &loc )
 {
-    contents.overflow( here, pos, loc );
+    item_self.get_contents().overflow( here, pos, loc );
 }
 
-void item::handle_liquid_or_spill( Character &guy, const item *avoid )
+void ccb::domains::items::handle_liquid_or_spill( item &item_self,  Character &guy, const item *avoid )
 {
-    contents.handle_liquid_or_spill( guy, avoid );
+    item_self.get_contents().handle_liquid_or_spill( guy, avoid );
 }
 
-units::volume item::get_volume_capacity( const std::function<bool( const item_pocket & )>
+units::volume ccb::domains::items::get_volume_capacity( const item &item_self,  const std::function<bool( const item_pocket & )>
         &include_pocket )
-const
+
 {
-    return contents.volume_capacity( include_pocket );
+    return item_self.get_contents().volume_capacity( include_pocket );
 }
 
-units::volume item::get_volume_capacity_recursive( const std::function<bool( const item_pocket & )>
+units::volume ccb::domains::items::get_volume_capacity_recursive( const item &item_self,  const std::function<bool( const item_pocket & )>
         &
         include_pocket,
         const std::function<bool( const item_pocket & )> &check_pocket_tree,
-        units::volume &out_volume_expansion ) const
+        units::volume &out_volume_expansion )
 {
-    return contents.volume_capacity_recursive( include_pocket, check_pocket_tree,
+    return item_self.get_contents().volume_capacity_recursive( include_pocket, check_pocket_tree,
             out_volume_expansion );
 }
 
 
-units::mass item::get_total_weight_capacity( const bool unrestricted_pockets_only ) const
+units::mass ccb::domains::items::get_total_weight_capacity( const item &item_self,  const bool unrestricted_pockets_only )
 {
-    return contents.total_container_weight_capacity( unrestricted_pockets_only );
+    return item_self.get_contents().total_container_weight_capacity( unrestricted_pockets_only );
 }
 
-units::volume item::get_remaining_volume( const std::function<bool( const item_pocket & )> &
-        include_pocket ) const
+units::volume ccb::domains::items::get_remaining_volume( const item &item_self,  const std::function<bool( const item_pocket & )> &
+        include_pocket )
 {
-    return contents.remaining_volume( include_pocket );
+    return item_self.get_contents().remaining_volume( include_pocket );
 }
 
-units::volume item::get_remaining_volume_recursive( const std::function<bool( const item_pocket & )>
+units::volume ccb::domains::items::get_remaining_volume_recursive( const item &item_self,  const std::function<bool( const item_pocket & )>
         &include_pocket,
         const std::function<bool( const item_pocket & )> &check_pocket_tree,
-        units::volume &out_volume_expansion ) const
+        units::volume &out_volume_expansion )
 {
-    return contents.remaining_volume_recursive( include_pocket, check_pocket_tree,
+    return item_self.get_contents().remaining_volume_recursive( include_pocket, check_pocket_tree,
             out_volume_expansion );
 }
 
-units::mass item::get_remaining_weight_capacity( const bool unrestricted_pockets_only ) const
+units::mass ccb::domains::items::get_remaining_weight_capacity( const item &item_self,  const bool unrestricted_pockets_only )
 {
-    return contents.remaining_container_capacity_weight( unrestricted_pockets_only );
+    return item_self.get_contents().remaining_container_capacity_weight( unrestricted_pockets_only );
 }
 
-units::volume item::get_contents_volume( const std::function<bool( const item_pocket & )>
+units::volume ccb::domains::items::get_contents_volume( const item &item_self,  const std::function<bool( const item_pocket & )>
         &include_pocket )
-const
+
 {
-    return contents.contents_volume( include_pocket );
+    return item_self.get_contents().contents_volume( include_pocket );
 }
 
-units::mass item::get_total_contained_weight( const bool unrestricted_pockets_only ) const
+units::mass ccb::domains::items::get_total_contained_weight( const item &item_self,  const bool unrestricted_pockets_only )
 {
-    return contents.total_contained_weight( unrestricted_pockets_only );
+    return item_self.get_contents().total_contained_weight( unrestricted_pockets_only );
 }
 
-units::volume item::get_biggest_pocket_capacity() const
+units::volume ccb::domains::items::get_biggest_pocket_capacity( const item &item_self )
 {
-    return contents.biggest_pocket_capacity();
+    return item_self.get_contents().biggest_pocket_capacity();
 }
 
-int item::get_remaining_capacity_for_liquid( const item &liquid, bool allow_bucket,
-        rem_cap_return *err ) const
+int ccb::domains::items::get_remaining_capacity_for_liquid( const item &item_self,  const item &liquid, bool allow_bucket,
+        rem_cap_return *err )
 {
     const auto error = [ &err ]( const rem_cap_return & type ) {
         if( err != nullptr ) {
@@ -796,17 +801,17 @@ int item::get_remaining_capacity_for_liquid( const item &liquid, bool allow_buck
         return 0;
     };
 
-    if( has_flag( flag_NO_RELOAD ) && !has_flag( flag_VEHICLE ) ) {
+    if( item_self.has_flag( flag_NO_RELOAD ) && !item_self.has_flag( flag_VEHICLE ) ) {
         return error( rem_cap_return::CANNOT_REFILL );
     }
 
     int remaining_capacity = 0;
 
-    if( can_contain_partial( liquid ).success() ) {
-        if( !contents.can_contain_liquid( allow_bucket ) ) {
+    if( ccb::domains::items::can_contain_partial( item_self,  liquid ).success() ) {
+        if( !item_self.get_contents().can_contain_liquid( allow_bucket ) ) {
             return error( rem_cap_return::BUCKET_FAIL );
         }
-        remaining_capacity = contents.remaining_capacity_for_liquid( liquid );
+        remaining_capacity = item_self.get_contents().remaining_capacity_for_liquid( liquid );
     } else {
         return error( rem_cap_return::ANOTHER_LIQUID_INSIDE );
     }
@@ -818,15 +823,15 @@ int item::get_remaining_capacity_for_liquid( const item &liquid, bool allow_buck
     return remaining_capacity;
 }
 
-int item::get_remaining_capacity_for_liquid( const item &liquid, const Character &p,
-        rem_cap_return *err ) const
+int ccb::domains::items::get_remaining_capacity_for_liquid( const item &item_self,  const item &liquid, const Character &p,
+        rem_cap_return *err )
 {
-    const bool allow_bucket = ( p.get_wielded_item() && this == &*p.get_wielded_item() ) ||
-                              !p.has_item( *this );
-    int res = get_remaining_capacity_for_liquid( liquid, allow_bucket, err );
+    const bool allow_bucket = ( p.get_wielded_item() && (&item_self) == &*p.get_wielded_item() ) ||
+                              !p.has_item( item_self );
+    int res = ccb::domains::items::get_remaining_capacity_for_liquid( item_self,  liquid, allow_bucket, err );
 
     if( res > 0 ) {
-        res = std::min( contents.remaining_capacity_for_liquid( liquid ), res );
+        res = std::min( item_self.get_contents().remaining_capacity_for_liquid( liquid ), res );
 
         if( res == 0 && err != nullptr ) {
             *err = rem_cap_return::NO_SPACE_IN_PARENT;
@@ -836,7 +841,7 @@ int item::get_remaining_capacity_for_liquid( const item &liquid, const Character
     return res;
 }
 
-int item::fill_with( const item &contained, const int amount,
+int ccb::domains::items::fill_with( item &item_self,  const item &contained, const int amount,
                      const bool unseal_pockets,
                      const bool allow_sealed,
                      const bool ignore_settings,
@@ -847,7 +852,7 @@ int item::fill_with( const item &contained, const int amount,
     if( amount <= 0 ) {
         return 0;
     }
-    if( is_stackable_container_stack( *this ) ) {
+    if( is_stackable_container_stack( item_self ) ) {
         return 0;
     }
 
@@ -866,7 +871,7 @@ int item::fill_with( const item &contained, const int amount,
             if( count_by_charges ) {
                 contained_item.charges = 1;
             }
-            pocket = best_pocket( contained_item, loc, /*avoid=*/nullptr, allow_sealed,
+            pocket = ccb::domains::items::best_pocket( item_self,  contained_item, loc, /*avoid=*/nullptr, allow_sealed,
                                   ignore_settings, false, false, allow_nested ).second;
         }
         if( pocket == nullptr ) {
@@ -908,48 +913,48 @@ int item::fill_with( const item &contained, const int amount,
             pocket->unseal();
         }
         if( carrier ) {
-            result.value()->on_pickup( *carrier );
+            ccb::domains::items::on_pickup( *(result.value()),  *carrier );
         }
     }
     if( num_contained == 0 ) {
         // Capacity can change between scheduling and executing an insert activity.
         add_msg_debug( debugmode::DF_ACTIVITY,
                        "could not put item %s (amount %d) in container %s",
-                       contained_item.typeId().str(), contained_item.charges, typeId().str() );
+                       contained_item.typeId().str(), contained_item.charges, item_self.typeId().str() );
     }
-    on_contents_changed();
+    item_self.on_contents_changed();
     return num_contained;
 }
 
-bool item::can_holster( const item &obj ) const
+bool ccb::domains::items::can_holster( const item &item_self,  const item &obj )
 {
-    if( !type->can_use( "holster" ) ) {
+    if( !item_self.type->can_use( "holster" ) ) {
         return false; // item is not a holster
     }
 
-    const iuse_actor *ptr = type->get_use( "holster" )->get_actor_ptr();
-    return ptr && ptr->can_holster( *this, obj );
+    const iuse_actor *ptr = item_self.type->get_use( "holster" )->get_actor_ptr();
+    return ptr && ptr->can_holster( item_self, obj );
 }
 
-bool item::will_spill() const
+bool ccb::domains::items::will_spill( const item &item_self )
 {
-    return contents.will_spill();
+    return item_self.get_contents().will_spill();
 }
 
-bool item::will_spill_if_unsealed() const
+bool ccb::domains::items::will_spill_if_unsealed( const item &item_self )
 {
-    return contents.will_spill_if_unsealed();
+    return item_self.get_contents().will_spill_if_unsealed();
 }
 
-bool item::leak( map &here, Character *carrier, const tripoint_bub_ms &pos, item_pocket *pocke )
+bool ccb::domains::items::leak( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos, item_pocket *pocke )
 {
-    if( is_container() ) {
-        contents.leak( here, carrier, pos, pocke );
+    if( item_self.is_container() ) {
+        item_self.get_contents().leak( here, carrier, pos, pocke );
         return false;
-    } else if( this->made_of( phase_id::LIQUID ) && !this->is_frozen_liquid() ) {
+    } else if( item_self.made_of( phase_id::LIQUID ) && !ccb::domains::items::is_frozen_liquid( item_self ) ) {
         if( pocke ) {
             if( pocke->watertight() ) {
-                unset_flag( flag_FROM_FROZEN_LIQUID );
+                item_self.unset_flag( flag_FROM_FROZEN_LIQUID );
                 return false;
             }
             return true;
@@ -959,32 +964,32 @@ bool item::leak( map &here, Character *carrier, const tripoint_bub_ms &pos, item
     return false;
 }
 
-int item::get_pocket_size() const
+int ccb::domains::items::get_pocket_size( const item &item_self )
 {
     // set the amount of space that will be used on the vest based on the size of the item
-    if( has_flag( flag_PALS_SMALL ) ) {
+    if( item_self.has_flag( flag_PALS_SMALL ) ) {
         return 1;
-    } else if( has_flag( flag_PALS_MEDIUM ) ) {
+    } else if( item_self.has_flag( flag_PALS_MEDIUM ) ) {
         return 2;
     } else {
         return 3;
     }
 }
 
-bool item::can_attach_as_pocket() const
+bool ccb::domains::items::can_attach_as_pocket( const item &item_self )
 {
-    return has_flag( flag_PALS_SMALL ) || has_flag( flag_PALS_MEDIUM ) || has_flag( flag_PALS_LARGE );
+    return item_self.has_flag( flag_PALS_SMALL ) || item_self.has_flag( flag_PALS_MEDIUM ) || item_self.has_flag( flag_PALS_LARGE );
 }
 
-bool item::has_unrestricted_pockets() const
+bool ccb::domains::items::has_unrestricted_pockets( const item &item_self )
 {
-    return contents.has_unrestricted_pockets();
+    return item_self.get_contents().has_unrestricted_pockets();
 }
 
-void item::remove_internal( const std::function<bool( item & )> &filter,
+void ccb::domains::items::remove_internal( item &item_self,  const std::function<bool( item & )> &filter,
                             int &count, std::list<item> &res )
 {
-    contents.remove_internal( filter, count, res );
+    item_self.get_contents().remove_internal( filter, count, res );
 }
 
 std::list<const item *> item::all_items_top() const
@@ -997,14 +1002,14 @@ std::list<item *> item::all_items_top()
     return contents.all_items_top();
 }
 
-std::list<const item *> item::all_items_container_top() const
+std::list<const item *> ccb::domains::items::all_items_container_top( const item &item_self )
 {
-    return contents.all_items_container_top();
+    return item_self.get_contents().all_items_container_top();
 }
 
-std::list<item *> item::all_items_container_top()
+std::list<item *> ccb::domains::items::all_items_container_top( item &item_self )
 {
-    return contents.all_items_container_top();
+    return item_self.get_contents().all_items_container_top();
 }
 
 std::list<const item *> item::all_items_top( pocket_type pk_type ) const
@@ -1017,16 +1022,16 @@ std::list<item *> item::all_items_top( pocket_type pk_type, bool unloading )
     return contents.all_items_top( pk_type, unloading );
 }
 
-item const *item::this_or_single_content() const
+item const *ccb::domains::items::this_or_single_content( const item &item_self )
 {
-    return type->category_force == item_category_container && contents_only_one_type()
-           ? &contents.first_item()
-           : this;
+    return item_self.type->category_force == item_category_container && ccb::domains::items::contents_only_one_type( item_self )
+           ? &item_self.get_contents().first_item()
+           : (&item_self);
 }
 
-bool item::contents_only_one_type() const
+bool ccb::domains::items::contents_only_one_type( const item &item_self )
 {
-    std::list<const item *> const items = contents.all_items_top( []( item_pocket const & pkt ) {
+    std::list<const item *> const items = item_self.get_contents().all_items_top( []( item_pocket const & pkt ) {
         return pkt.is_type( pocket_type::CONTAINER );
     } );
     return items.size() == 1 ||
@@ -1063,27 +1068,27 @@ void _aggregate( C &container, typename C::key_type const &key, item const *it,
 }
 } // namespace
 
-item::aggregate_t item::aggregated_contents( int depth, int maxdepth ) const
+item::aggregate_t ccb::domains::items::aggregated_contents( const item &item_self,  int depth, int maxdepth )
 {
     constexpr double cutoff = 0.5;
 
-    std::unordered_map<itype_id, aggregate_t> types;
-    std::unordered_map<item_category_id, aggregate_t> cats;
+    std::unordered_map<itype_id, item::aggregate_t> types;
+    std::unordered_map<item_category_id, item::aggregate_t> cats;
     unsigned int total{};
-    aggregate_t *running_max{};
-    aggregate_t *max_type{};
+    item::aggregate_t *running_max{};
+    item::aggregate_t *max_type{};
     auto const cont_and_soft = []( item_pocket const & pkt ) {
         return pkt.is_type( pocket_type::CONTAINER ) || pkt.is_type( pocket_type::E_FILE_STORAGE );
     };
 
 
-    for( item_pocket const *pk : contents.get_pockets( cont_and_soft ) ) {
-        if( pk->is_type( pocket_type::E_FILE_STORAGE ) && ( is_broken() || !is_browsed() ) ) {
+    for( item_pocket const *pk : item_self.get_contents().get_pockets( cont_and_soft ) ) {
+        if( pk->is_type( pocket_type::E_FILE_STORAGE ) && ( item_self.is_broken() || !ccb::domains::items::is_browsed( item_self ) ) ) {
             continue;
         }
         for( item const *pkit : pk->all_items_top() ) {
             total++;
-            item_category_id const cat = pkit->get_category_of_contents( depth, maxdepth ).get_id();
+            item_category_id const cat = ccb::domains::items::get_category_of_contents( *(pkit),  depth, maxdepth ).get_id();
             bool const type_ok = pkit->type->category_force != item_category_container ||
                                  cat == item_category_container;
             if( type_ok ) {
@@ -1102,54 +1107,54 @@ item::aggregate_t item::aggregated_contents( int depth, int maxdepth ) const
     // alow a type to still dominate over its own category
     if( max_type->count > cutoff_check &&
         max_type->header->type->category_force != item_category_container &&
-        max_type->header->cached_category.id == running_max->header->cached_category.id ) {
+        max_type->header->runtime_state().cached_category.id == running_max->header->runtime_state().cached_category.id ) {
 
         max_type->info.bits.set( tname::segments::TYPE );
         return *max_type;
     }
 
-    return running_max->count > cutoff_check ? *running_max : aggregate_t{};
+    return running_max->count > cutoff_check ? *running_max : item::aggregate_t{};
 }
 
-std::list<const item *> item::all_items_ptr() const
+std::list<const item *> ccb::domains::items::all_items_ptr( const item &item_self )
 {
     std::list<const item *> all_items_internal;
     for( int i = static_cast<int>( pocket_type::CONTAINER );
          i < static_cast<int>( pocket_type::LAST ); i++ ) {
-        std::list<const item *> inserted{ all_items_top_recursive( static_cast<pocket_type>( i ) ) };
+        std::list<const item *> inserted{ ccb::domains::items::all_items_top_recursive( item_self,  static_cast<pocket_type>( i ) ) };
         all_items_internal.insert( all_items_internal.end(), inserted.begin(), inserted.end() );
     }
     return all_items_internal;
 }
 
-std::list<item *> item::all_items_ptr()
+std::list<item *> ccb::domains::items::all_items_ptr( item &item_self )
 {
     std::list<item *> all_items_internal;
     for( int i = static_cast<int>( pocket_type::CONTAINER );
          i < static_cast<int>( pocket_type::LAST ); i++ ) {
-        std::list<item *> inserted{ all_items_top_recursive( static_cast<pocket_type>( i ) ) };
+        std::list<item *> inserted{ ccb::domains::items::all_items_top_recursive( item_self,  static_cast<pocket_type>( i ) ) };
         all_items_internal.insert( all_items_internal.end(), inserted.begin(), inserted.end() );
     }
     return all_items_internal;
 }
 
-std::list<const item *> item::all_items_ptr( pocket_type pk_type ) const
+std::list<const item *> ccb::domains::items::all_items_ptr( const item &item_self,  pocket_type pk_type )
 {
-    return all_items_top_recursive( pk_type );
+    return ccb::domains::items::all_items_top_recursive( item_self,  pk_type );
 }
 
-std::list<item *> item::all_items_ptr( pocket_type pk_type )
+std::list<item *> ccb::domains::items::all_items_ptr( item &item_self,  pocket_type pk_type )
 {
-    return all_items_top_recursive( pk_type );
+    return ccb::domains::items::all_items_top_recursive( item_self,  pk_type );
 }
 
-std::list<const item *> item::all_items_top_recursive( pocket_type pk_type )
-const
+std::list<const item *> ccb::domains::items::all_items_top_recursive( const item &item_self,  pocket_type pk_type )
+
 {
-    std::list<const item *> contained = contents.all_items_top( pk_type );
+    std::list<const item *> contained = item_self.get_contents().all_items_top( pk_type );
     std::list<const item *> all_items_internal{ contained };
     for( const item *it : contained ) {
-        std::list<const item *> recursion_items = it->all_items_top_recursive( pk_type );
+        std::list<const item *> recursion_items = ccb::domains::items::all_items_top_recursive( *(it),  pk_type );
         all_items_internal.insert( all_items_internal.end(), recursion_items.begin(),
                                    recursion_items.end() );
     }
@@ -1157,12 +1162,12 @@ const
     return all_items_internal;
 }
 
-std::list<item *> item::all_items_top_recursive( pocket_type pk_type )
+std::list<item *> ccb::domains::items::all_items_top_recursive( item &item_self,  pocket_type pk_type )
 {
-    std::list<item *> contained = contents.all_items_top( pk_type );
+    std::list<item *> contained = item_self.get_contents().all_items_top( pk_type );
     std::list<item *> all_items_internal{ contained };
     for( item *it : contained ) {
-        std::list<item *> recursion_items = it->all_items_top_recursive( pk_type );
+        std::list<item *> recursion_items = ccb::domains::items::all_items_top_recursive( *(it),  pk_type );
         all_items_internal.insert( all_items_internal.end(), recursion_items.begin(),
                                    recursion_items.end() );
     }
@@ -1170,29 +1175,29 @@ std::list<item *> item::all_items_top_recursive( pocket_type pk_type )
     return all_items_internal;
 }
 
-std::list<item *> item::all_known_contents()
+std::list<item *> ccb::domains::items::all_known_contents( item &item_self )
 {
-    return contents.all_known_contents();
+    return item_self.get_contents().all_known_contents();
 }
 
-std::list<const item *> item::all_known_contents() const
+std::list<const item *> ccb::domains::items::all_known_contents( const item &item_self )
 {
-    return contents.all_known_contents();
+    return item_self.get_contents().all_known_contents();
 }
 
-std::list<item *> item::all_holstered_items()
+std::list<item *> ccb::domains::items::all_holstered_items( item &item_self )
 {
-    return contents.all_holstered_items();
+    return item_self.get_contents().all_holstered_items();
 }
 
-std::list<const item *> item::all_holstered_items() const
+std::list<const item *> ccb::domains::items::all_holstered_items( const item &item_self )
 {
-    return contents.all_holstered_items();
+    return item_self.get_contents().all_holstered_items();
 }
 
-void item::clear_items()
+void ccb::domains::items::clear_items( item &item_self )
 {
-    contents.clear_items();
+    item_self.get_contents().clear_items();
 }
 
 bool item::empty() const
@@ -1200,9 +1205,9 @@ bool item::empty() const
     return contents.empty();
 }
 
-bool item::empty_container() const
+bool ccb::domains::items::empty_container( const item &item_self )
 {
-    return contents.empty_container();
+    return item_self.get_contents().empty_container();
 }
 
 item &item::only_item()
@@ -1215,32 +1220,32 @@ const item &item::only_item() const
     return contents.only_item();
 }
 
-item *item::get_item_with( const std::function<bool( const item & )> &filter )
+item *ccb::domains::items::get_item_with( item &item_self,  const std::function<bool( const item & )> &filter )
 {
-    return contents.get_item_with( filter );
+    return item_self.get_contents().get_item_with( filter );
 }
 
-const item *item::get_item_with( const std::function<bool( const item & )> &filter ) const
+const item *ccb::domains::items::get_item_with( const item &item_self,  const std::function<bool( const item & )> &filter )
 {
-    return contents.get_item_with( filter );
+    return item_self.get_contents().get_item_with( filter );
 }
 
-item &item::legacy_front()
+item &ccb::domains::items::legacy_front( item &item_self )
 {
-    return contents.legacy_front();
+    return item_self.get_contents().legacy_front();
 }
 
-const item &item::legacy_front() const
+const item &ccb::domains::items::legacy_front( const item &item_self )
 {
-    return contents.legacy_front();
+    return item_self.get_contents().legacy_front();
 }
 
-void item::favorite_settings_menu( item_location il )
+void ccb::domains::items::favorite_settings_menu( item &item_self,  item_location il )
 {
-    contents.favorite_settings_menu( std::move( il ) );
+    item_self.get_contents().favorite_settings_menu( std::move( il ) );
 }
 
-void item::combine( const item_contents &read_input, bool convert )
+void ccb::domains::items::combine( item &item_self,  const item_contents &read_input, bool convert )
 {
-    contents.combine( read_input, convert );
+    item_self.get_contents().combine( read_input, convert );
 }

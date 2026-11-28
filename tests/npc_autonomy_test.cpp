@@ -38,6 +38,9 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 struct npc_autonomy_test_access {
     static npc_short_term_cache &cache( npc &actor ) {
@@ -385,12 +388,12 @@ TEST_CASE( "npc_autonomy_organizes_real_nested_locations_without_losing_items",
         guy.set_moves( 100 );
         CHECK_FALSE( guy.autonomous_continue_plan() );
         CHECK( guy.get_moves() == 100 );
-        CHECK_FALSE( container->empty_container() );
+        CHECK_FALSE( ccb::domains::items::empty_container( *(container) ) );
         CHECK( guy.amount_of( itype_id( "bandages" ) ) == 1 );
         return;
     }
     complete_autonomy_plan( guy );
-    CHECK( container->empty_container() );
+    CHECK( ccb::domains::items::empty_container( *(container) ) );
     CHECK( guy.amount_of( itype_id( "bandages" ) ) == 1 );
 }
 
@@ -448,7 +451,7 @@ TEST_CASE( "npc_autonomy_equips_loaded_ground_gun_without_backpack",
     item gun( itype_id( "glock_19" ) );
     gun.ammo_set( itype_id( "9mm" ), 15 );
     REQUIRE( gun.ammo_remaining() == 15 );
-    REQUIRE_FALSE( gun.is_silent() );
+    REQUIRE_FALSE( ccb::domains::items::is_silent( gun ) );
     REQUIRE_FALSE( ccb::domains::character::can_stash( guy,  gun ) );
     REQUIRE( guy.can_wield( gun ).success() );
     map &here = get_map();
@@ -535,7 +538,7 @@ TEST_CASE( "npc_autonomy_prepares_a_stowed_gun_from_loose_rounds_and_an_empty_ma
     REQUIRE( guy.wear_item( item( itype_id( "debug_backpack" ) ), false ).has_value() );
     item_location gun = guy.i_add( item( itype_id( "glock_19" ) ) );
     REQUIRE( gun );
-    REQUIRE( gun->magazine_current() == nullptr );
+    REQUIRE( ccb::domains::items::magazine_current( *(gun) ) == nullptr );
     REQUIRE( guy.i_add( item( itype_id( "glockmag" ), calendar::turn, 0 ) ) );
     REQUIRE( guy.i_add( item( itype_id( "9mm" ), calendar::turn, 15 ) ) );
     REQUIRE( guy.is_safe() );
@@ -548,7 +551,7 @@ TEST_CASE( "npc_autonomy_prepares_a_stowed_gun_from_loose_rounds_and_an_empty_ma
     guy.set_moves( 100 );
     REQUIRE( guy.autonomous_reload_step() );
     CHECK( guy.get_moves() < 100 );
-    REQUIRE( gun->magazine_current() != nullptr );
+    REQUIRE( ccb::domains::items::magazine_current( *(gun) ) != nullptr );
     CHECK( gun->ammo_remaining() == 15 );
     CHECK( guy.autonomy.ammunition[ammotype( "9mm" )] == 15 );
     CHECK( guy.autonomy.quantities[itype_id( "glockmag" )] == 1 );
@@ -658,7 +661,7 @@ TEST_CASE( "npc_autonomy_drinks_before_optional_inventory_work",
     npc &guy = autonomy_test_follower( point_bub_ms( 50, 50 ) );
     guy.rules = npc_follower_rules();
     REQUIRE( guy.wear_item( item( itype_id( "debug_backpack" ) ), false ).has_value() );
-    REQUIRE( guy.i_add( item( itype_id( "water_clean" ), calendar::turn, 4 ).in_its_container() ) );
+    REQUIRE( guy.i_add( ccb::domains::items::in_its_container( item( itype_id( "water_clean" ), calendar::turn, 4 ) ) ) );
     guy.set_thirst( 300 );
     guy.set_hunger( 0 );
     guy.set_sleepiness( 0 );
@@ -681,7 +684,7 @@ TEST_CASE( "npc_autonomy_survival_does_not_override_danger_or_assigned_orders",
     override_option food_enabled( "NO_NPC_FOOD", "false" );
     npc &guy = autonomy_test_follower( point_bub_ms( 50, 50 ) );
     REQUIRE( guy.wear_item( item( itype_id( "debug_backpack" ) ), false ).has_value() );
-    REQUIRE( guy.i_add( item( itype_id( "water_clean" ), calendar::turn, 4 ).in_its_container() ) );
+    REQUIRE( guy.i_add( ccb::domains::items::in_its_container( item( itype_id( "water_clean" ), calendar::turn, 4 ) ) ) );
     guy.set_thirst( 300 );
     SECTION( "danger keeps optional survival work out of combat" ) {
         npc_autonomy_test_access::cache( guy ).total_danger = 1;
@@ -950,7 +953,7 @@ TEST_CASE( "npc_autonomy_disabling_sharing_does_not_disable_authorized_surplus_d
     const on_out_of_scope cleanup( [&zones]() {
         zones.clear();
     } );
-    const auto type = medicine.get_category_of_contents().zone();
+    const auto type = ccb::domains::items::get_category_of_contents( medicine ).zone();
     REQUIRE( type.has_value() );
     const tripoint_bub_ms destination = guy.pos_bub() + tripoint( 1, 0, 0 );
     const tripoint_abs_ms absolute = get_map().get_abs( destination );
@@ -1255,7 +1258,7 @@ TEST_CASE( "npc_combat_can_prepare_a_carried_gun_from_real_ammunition",
         CHECK( guy.get_moves() < 100 );
         guy.set_moves( 100 );
         REQUIRE( guy.autonomous_reload_step() );
-        CHECK( gun->ammo_sufficient( &guy ) );
+        CHECK( ccb::domains::items::ammo_sufficient( *(gun),  &guy ) );
         CHECK( gun->ammo_remaining() == 1 );
         CHECK( guy.autonomy.ammunition[ammotype( "9mm" )] == 15 );
     } else {
@@ -1292,7 +1295,7 @@ TEST_CASE( "npc_ground_gun_readiness_uses_real_carried_ammunition_without_consum
     guy.set_moves( 100 );
     CHECK( guy.autonomous_gun_readiness( gun, prepared, cost, true ) == allowed );
     if( allowed ) {
-        CHECK( prepared.ammo_sufficient( &guy ) );
+        CHECK( ccb::domains::items::ammo_sufficient( prepared,  &guy ) );
         CHECK( cost > 0 );
     }
     CHECK( gun->ammo_remaining() == 0 );

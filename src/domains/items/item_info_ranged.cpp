@@ -1,14 +1,18 @@
 #include "item_sub_internal.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
-std::string item::print_compatible_mags_or_flags() const
+std::string ccb::domains::items::print_compatible_mags_or_flags( const item &item_self )
 {
     std::string display = _( "<bold>Compatible magazines</bold>:" );
 
     // check magazines
-    std::set<itype_id> mag_compatible = magazine_compatible();
+    std::set<itype_id> mag_compatible = ccb::domains::items::magazine_compatible( item_self );
     if( !mag_compatible.empty() ) {
         std::set<std::string> compat;
         std::string mag_names;
@@ -41,7 +45,7 @@ std::string item::print_compatible_mags_or_flags() const
     }
 
     // check flags
-    const std::set<flag_id> flag_restrictions = contents.magazine_flag_restrictions();
+    const std::set<flag_id> flag_restrictions = item_self.get_contents().magazine_flag_restrictions();
     if( !flag_restrictions.empty() ) {
         const std::string flag_names = enumerate_as_string( flag_restrictions,
         []( const flag_id & e ) {
@@ -54,24 +58,24 @@ std::string item::print_compatible_mags_or_flags() const
 }
 
 
-void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminfo_query *parts,
-                     int /* batch */, bool /* debug */ ) const
+void ccb::domains::items::gun_info( const item &item_self,  const item *mod, std::vector<iteminfo> &info, const iteminfo_query *parts,
+                     int /* batch */, bool /* debug */ )
 {
     const std::string space = "  ";
     const islot_gun &gun = *mod->type->gun;
-    const Skill &skill = *mod->gun_skill();
+    const Skill &skill = *ccb::domains::items::gun_skill( *(mod) );
 
     // many statistics are dependent upon loaded ammo
     // if item is unloaded (or is RELOAD_AND_SHOOT) shows approximate stats using default ammo
     const item *loaded_mod = mod;
     item tmp;
     const itype *curammo = nullptr;
-    if( mod->ammo_required() && !mod->has_ammo_data() ) {
+    if( ccb::domains::items::ammo_required( *(mod) ) && !ccb::domains::items::has_ammo_data( *(mod) ) ) {
         tmp = *mod;
         if( tmp.ammo_types().size() == 1 && *tmp.ammo_types().begin() == ammotype::NULL_ID() ) {
             itype_id default_bore_type_id = itype_id::NULL_ID();
-            for( const itype_id &bore_type_id : type->gun->default_mods ) {
-                std::map< ammotype, std::set<itype_id> > magazine_adaptor = find_type(
+            for( const itype_id &bore_type_id : item_self.type->gun->default_mods ) {
+                std::map< ammotype, std::set<itype_id> > magazine_adaptor = item::find_type(
                         bore_type_id )->mod->magazine_adaptor;
                 if( !magazine_adaptor.empty() && !magazine_adaptor.begin()->second.empty() ) {
                     default_bore_type_id = bore_type_id;
@@ -99,32 +103,32 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
             }
 
         }
-        itype_id default_ammo = mod->magazine_current() ? tmp.common_ammo_default() : tmp.ammo_default();
+        itype_id default_ammo = ccb::domains::items::magazine_current( *(mod) ) ? ccb::domains::items::common_ammo_default( tmp ) : tmp.ammo_default();
         if( !default_ammo.is_null() ) {
             tmp.ammo_set( default_ammo );
-        } else if( !tmp.magazine_default().is_null() ) {
+        } else if( !ccb::domains::items::magazine_default( tmp ).is_null() ) {
             // clear out empty magazines so put_in below doesn't error
-            for( item *i : tmp.contents.all_items_top() ) {
+            for( item *i : tmp.get_contents().all_items_top() ) {
                 if( i->is_magazine() ) {
                     tmp.remove_item( *i );
                     tmp.on_contents_changed();
                 }
             }
 
-            item tmp_mag( tmp.magazine_default() );
+            item tmp_mag( ccb::domains::items::magazine_default( tmp ) );
             tmp_mag.ammo_set( tmp_mag.ammo_default() );
             tmp.put_in( tmp_mag, pocket_type::MAGAZINE_WELL );
         }
         loaded_mod = &tmp;
-        curammo = loaded_mod->ammo_data();
+        curammo = ccb::domains::items::ammo_data( *(loaded_mod) );
         // TODO: Should this be .is_null(), rather than comparing to "none"?
         if( loaded_mod == nullptr || loaded_mod->typeId().str() == "none" ||
             curammo == nullptr ) {
-            if( magazine_current() ) {
-                const itype_id mag_default = magazine_current()->ammo_default();
+            if( ccb::domains::items::magazine_current( item_self ) ) {
+                const itype_id mag_default = ccb::domains::items::magazine_current( item_self )->ammo_default();
                 if( mag_default.is_null() ) {
                     debugmsg( "gun %s has magazine %s with no default ammo",
-                              typeId().c_str(), magazine_current()->typeId().c_str() );
+                              item_self.typeId().c_str(), ccb::domains::items::magazine_current( item_self )->typeId().c_str() );
                     return;
                 }
                 curammo = &mag_default.obj();
@@ -141,8 +145,8 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
                                               curammo->nname( 1 ) ) );
         }
     } else {
-        curammo = loaded_mod->ammo_data();
-        if( mod->ammo_required() && curammo == nullptr ) {
+        curammo = ccb::domains::items::ammo_data( *(loaded_mod) );
+        if( ccb::domains::items::ammo_required( *(mod) ) && curammo == nullptr ) {
             // Defensive: has_ammo_data() above should have covered this branch.
             return;
         }
@@ -152,14 +156,14 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
         insert_separation_line( info );
     }
 
-    if( mod->ammo_required() ) {
+    if( ccb::domains::items::ammo_required( *(mod) ) ) {
         // some names are not shown, so no need to translate them
 
-        const int gun_damage = loaded_mod->gun_damage( true, false ).total_damage();
+        const int gun_damage = ccb::domains::items::gun_damage( *(loaded_mod),  true, false ).total_damage();
 
         const bool pellets = curammo->ammo->count > 1;
         const int pellet_count = curammo->ammo->count;
-        const int pellet_damage = loaded_mod->gun_damage( true, true ).total_damage();
+        const int pellet_damage = ccb::domains::items::gun_damage( *(loaded_mod),  true, true ).total_damage();
 
         if( parts->test( iteminfo_parts::GUN_DAMAGE_PELLETS ) && pellets ) {
             // if shotgun, gun_damage is your point blank damage, and anything further is pellets x damage of a single pellet
@@ -182,19 +186,19 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
         }
     } else {
         info.emplace_back( "GUN", _( "Ranged damage" ), ": <num>", iteminfo::no_newline,
-                           mod->gun_damage( false ).total_damage() );
+                           ccb::domains::items::gun_damage( *(mod),  false ).total_damage() );
     }
     info.back().bNewLine = true;
 
-    if( mod->barrel_length().value() > 0 ) {
+    if( ccb::domains::items::barrel_length( *(mod) ).value() > 0 ) {
         if( parts->test( iteminfo_parts::GUN_BARRELLENGTH ) ) {
             info.emplace_back( "GUN", string_format( _( "Barrel Length: <info>%d %s</info>" ),
-                    convert_length( mod->barrel_length() ), length_units( mod->barrel_length() ) ),
+                    convert_length( ccb::domains::items::barrel_length( *(mod) ) ), length_units( ccb::domains::items::barrel_length( *(mod) ) ) ),
                                iteminfo::no_flags );
         }
     }
 
-    if( mod->ammo_required() && curammo->ammo->critical_multiplier != 1.0 ) {
+    if( ccb::domains::items::ammo_required( *(mod) ) && curammo->ammo->critical_multiplier != 1.0 ) {
         if( parts->test( iteminfo_parts::AMMO_DAMAGE_CRIT_MULTIPLIER ) ) {
             info.emplace_back( "GUN", _( "Critical multiplier: " ), "<num>",
                                iteminfo::no_flags, curammo->ammo->critical_multiplier );
@@ -202,7 +206,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     }
 
     avatar &player_character = get_avatar();
-    int max_gun_range = loaded_mod->gun_range( &player_character );
+    int max_gun_range = ccb::domains::items::gun_range( *(loaded_mod),  &player_character );
     if( max_gun_range > 0 && parts->test( iteminfo_parts::GUN_MAX_RANGE ) ) {
         info.emplace_back( "GUN", _( "Maximum range: " ), "<num>", iteminfo::no_flags,
                            max_gun_range );
@@ -211,7 +215,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     // TODO: This doesn't cover multiple damage types
 
     int ammo_pierce = 0;
-    if( mod->ammo_required() ) {
+    if( ccb::domains::items::ammo_required( *(mod) ) ) {
         ammo_pierce = get_ranged_pierce( *curammo->ammo );
     }
 
@@ -221,9 +225,9 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     }
     info.back().bNewLine = true;
 
-    double gun_dispersion = mod->gun_dispersion( false, false ) / 100.0;
-    if( mod->ammo_required() ) {
-        gun_dispersion = loaded_mod->gun_dispersion( true, false ) / 100.0;
+    double gun_dispersion = ccb::domains::items::gun_dispersion( *(mod),  false, false ) / 100.0;
+    if( ccb::domains::items::ammo_required( *(mod) ) ) {
+        gun_dispersion = ccb::domains::items::gun_dispersion( *(loaded_mod),  true, false ) / 100.0;
     }
     if( parts->test( iteminfo_parts::GUN_DISPERSION ) ) {
         info.emplace_back( "GUN", _( "Dispersion: " ), _( "<num> MOA" ),
@@ -233,7 +237,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     info.back().bNewLine = true;
 
     // if effective sight dispersion differs from actual sight dispersion display both
-    std::pair<int, int> disp = mod->sight_dispersion( player_character );
+    std::pair<int, int> disp = ccb::domains::items::sight_dispersion( *(mod),  player_character );
     const int eff_disp = disp.second;
     const int point_shooting_limit = ccb::domains::character::point_shooting_limit( player_character,  *mod );
 
@@ -251,43 +255,43 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
 
     bool bipod = mod->has_flag( flag_BIPOD );
     info.back().bNewLine = true;
-    if( loaded_mod->gun_recoil( player_character ) ) {
+    if( ccb::domains::items::gun_recoil( *(loaded_mod),  player_character ) ) {
         if( parts->test( iteminfo_parts::GUN_RECOIL ) ) {
             info.emplace_back( "GUN", _( "Effective recoil: " ), "<num> MOA",
                                iteminfo::is_decimal | iteminfo::no_newline | iteminfo::lower_is_better,
-                               loaded_mod->gun_recoil( player_character ) / 100.0 );
+                               ccb::domains::items::gun_recoil( *(loaded_mod),  player_character ) / 100.0 );
         }
         if( bipod && parts->test( iteminfo_parts::GUN_RECOIL_BIPOD ) ) {
             info.emplace_back( "GUN", "bipod_recoil", _( " (with bipod <num> MOA)" ),
                                iteminfo::is_decimal | iteminfo::lower_is_better | iteminfo::no_name,
-                               loaded_mod->gun_recoil( player_character, true ) / 100.0 );
+                               ccb::domains::items::gun_recoil( *(loaded_mod),  player_character, true ) / 100.0 );
         }
 
         if( parts->test( iteminfo_parts::GUN_RECOIL_THEORETICAL_MINIMUM ) ) {
             info.back().bNewLine = true;
             info.emplace_back( "GUN", _( "Theoretical minimum recoil: " ), "<num> MOA",
                                iteminfo::is_decimal | iteminfo::no_newline | iteminfo::lower_is_better,
-                               loaded_mod->gun_recoil( player_character, true, true ) / 100.0 );
+                               ccb::domains::items::gun_recoil( *(loaded_mod),  player_character, true, true ) / 100.0 );
         }
         if( parts->test( iteminfo_parts:: GUN_IDEAL_STRENGTH ) ) {
             info.emplace_back( "GUN", "ideal_strength", _( " (when strength reaches: <num>)" ),
                                iteminfo::lower_is_better | iteminfo::no_name,
-                               loaded_mod->gun_base_weight() / 333.0_gram );
+                               ccb::domains::items::gun_base_weight( *(loaded_mod) ) / 333.0_gram );
         }
     }
     info.back().bNewLine = true;
-    std::map<gun_mode_id, gun_mode> fire_modes = mod->gun_all_modes();
+    std::map<gun_mode_id, gun_mode> fire_modes = ccb::domains::items::gun_all_modes( *(mod) );
 
     if( parts->test( iteminfo_parts::GUN_RELOAD_TIME ) ) {
         info.emplace_back( "GUN", _( "Reload time: " ), _( "<num> moves" ),
-                           iteminfo::lower_is_better,  mod->get_reload_time() );
+                           iteminfo::lower_is_better,  ccb::domains::items::get_reload_time( *(mod) ) );
     }
 
     if( parts->test( iteminfo_parts::GUN_CURRENT_LOUDNESS ) ) {
-        const bool is_default_fire_mode = loaded_mod->gun_current_mode().tname() == "DEFAULT";
+        const bool is_default_fire_mode = ccb::domains::items::gun_current_mode( *(loaded_mod) ).tname() == "DEFAULT";
         //if empty, use the temporary gun loaded with default ammo
-        const item::sound_data data = ( mod->ammo_required() &&
-                                        !mod->has_ammo_data() ) ? tmp.gun_noise( is_default_fire_mode ) : loaded_mod->gun_noise(
+        const item::sound_data data = ( ccb::domains::items::ammo_required( *(mod) ) &&
+                                        !ccb::domains::items::has_ammo_data( *(mod) ) ) ? ccb::domains::items::gun_noise( tmp,  is_default_fire_mode ) : ccb::domains::items::gun_noise( *(loaded_mod), 
                                           is_default_fire_mode );
         const int loudness = data.volume;
         info.emplace_back( "GUN", _( "Loudness with current fire mode: " ), "", iteminfo::lower_is_better,
@@ -299,8 +303,8 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
                            "<info>" + skill.name() + "</info>" );
     }
 
-    if( mod->magazine_integral() || !mod->magazines_current().empty() ) {
-        const std::vector<const item *> loaded_mags = mod->magazines_current();
+    if( ccb::domains::items::magazine_integral( *(mod) ) || !ccb::domains::items::magazines_current( *(mod) ).empty() ) {
+        const std::vector<const item *> loaded_mags = ccb::domains::items::magazines_current( *(mod) );
         if( !loaded_mags.empty() && parts->test( iteminfo_parts::GUN_MAGAZINE ) ) {
             std::string mag_names;
             for( size_t i = 0; i < loaded_mags.size(); ++i ) {
@@ -314,11 +318,11 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
                                string_format( "<stat>%s</stat>", mag_names ) );
         }
         if( !mod->ammo_types().empty() && parts->test( iteminfo_parts::GUN_CAPACITY ) ) {
-            const bool annotate_wells = mod->uses_firing_requirements();
+            const bool annotate_wells = ccb::domains::items::uses_firing_requirements( *(mod) );
             for( const ammotype &at : mod->ammo_types() ) {
                 std::string label = _( "Capacity: " );
                 if( annotate_wells ) {
-                    if( const item_pocket *p = mod->pocket_for_ammo( at ) ) {
+                    if( const item_pocket *p = ccb::domains::items::pocket_for_ammo( *(mod),  at ) ) {
                         const pocket_data *pd = p->get_pocket_data();
                         if( pd != nullptr ) {
                             const std::string display = pd->pocket_name.translated();
@@ -332,11 +336,11 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
                 }
                 const std::string fmt = string_format( n_gettext( "<num> round of %s",
                     "<num> rounds of %s",
-                    mod->ammo_capacity( at ) ), at->name() );
+                    ccb::domains::items::ammo_capacity( *(mod),  at ) ), at->name() );
                 info.emplace_back( "GUN", label, fmt, iteminfo::no_flags,
-                                   mod->ammo_capacity( at ) );
-                std::string ammo_details = print_ammo( at );
-                if( !ammo_details.empty() && !magazine_integral() ) {
+                                   ccb::domains::items::ammo_capacity( *(mod),  at ) );
+                std::string ammo_details = ccb::domains::items::print_ammo( item_self,  at );
+                if( !ammo_details.empty() && !ccb::domains::items::magazine_integral( item_self ) ) {
                     info.emplace_back( "GUN", _( "Variants: " ), ammo_details, iteminfo::no_flags );
                 }
             }
@@ -352,11 +356,11 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     }
 
     if( parts->test( iteminfo_parts::AMMO_REMAINING ) ) {
-        if( mod->uses_firing_requirements() ) {
+        if( ccb::domains::items::uses_firing_requirements( *(mod) ) ) {
             // One Ammunition entry per loaded pocket so multimag siblings
             // do not collapse into a single misleading line.
             std::vector<std::string> loaded_lines;
-            for( const item_pocket *p : mod->get_pockets(
+            for( const item_pocket *p : ccb::domains::items::get_pockets( *(mod), 
             []( const item_pocket & q ) {
             return q.is_type( pocket_type::MAGAZINE_WELL ) ||
                        q.is_type( pocket_type::MAGAZINE );
@@ -366,7 +370,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
                 if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
                     if( const item *m = p->magazine_current() ) {
                         amount = m->ammo_remaining();
-                        adata = m->ammo_data();
+                        adata = ccb::domains::items::ammo_data( *(m) );
                     }
                 } else {
                     for( const item *e : p->all_items_top() ) {
@@ -405,32 +409,32 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
                 info.emplace_back( "AMMO", _( "Ammunition: " ),
                                    string_format( "<stat>%s</stat>", joined ) );
             }
-        } else if( mod->has_ammo_data() ) {
+        } else if( ccb::domains::items::has_ammo_data( *(mod) ) ) {
             info.emplace_back( "AMMO", _( "Ammunition: " ), string_format( "<stat>%s</stat>",
-                    mod->ammo_data()->nname( mod->ammo_remaining( ) ) ) );
+                    ccb::domains::items::ammo_data( *(mod) )->nname( mod->ammo_remaining( ) ) ) );
         }
     }
 
-    if( mod->ammo_required() > 1 && parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
+    if( ccb::domains::items::ammo_required( *(mod) ) > 1 && parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
         info.emplace_back( "AMMO",  _( "Ammunition consumed per shot: " ), "",
-                           iteminfo::lower_is_better, mod->ammo_required() );
+                           iteminfo::lower_is_better, ccb::domains::items::ammo_required( *(mod) ) );
     }
 
-    if( mod->get_gun_energy_drain() > 0_kJ && parts->test( iteminfo_parts::AMMO_UPSCOST ) ) {
+    if( ccb::domains::items::get_gun_energy_drain( *(mod) ) > 0_kJ && parts->test( iteminfo_parts::AMMO_UPSCOST ) ) {
         info.emplace_back( "AMMO", _( "Energy per shot: " ), string_format( "<stat>%s</stat>",
-                units::display( mod->get_gun_energy_drain() ) ) );
+                units::display( ccb::domains::items::get_gun_energy_drain( *(mod) ) ) ) );
     }
 
-    if( mod->uses_firing_requirements() && parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
+    if( ccb::domains::items::uses_firing_requirements( *(mod) ) && parts->test( iteminfo_parts::AMMO_TO_FIRE ) ) {
         // Per-mode draw shows the player which wells fire together.
-        const std::map<gun_mode_id, gun_mode> modes = mod->gun_all_modes();
+        const std::map<gun_mode_id, gun_mode> modes = ccb::domains::items::gun_all_modes( *(mod) );
         std::set<gun_mode_id> printed;
         for( const std::pair<const gun_mode_id, gun_mode> &m : modes ) {
             if( !printed.insert( m.first ).second ) {
                 continue;
             }
             const std::string per_shot =
-                mod->format_consumption_requirements( std::string(), m.first, 1 );
+                ccb::domains::items::format_consumption_requirements( *(mod),  std::string(), m.first, 1 );
             if( per_shot.empty() ) {
                 continue;
             }
@@ -465,7 +469,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
     if( parts->test( iteminfo_parts::GUN_FIRE_MODES ) ) {
         std::vector<std::string> fm;
         for( const std::pair<const gun_mode_id, gun_mode> &e : fire_modes ) {
-            if( e.second.target == this && !e.second.melee() ) {
+            if( e.second.target == (&item_self) && !e.second.melee() ) {
                 fm.emplace_back( e.second.firing_label( e.second.tname() ) );
             }
         }
@@ -475,10 +479,10 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
         }
     }
 
-    if( !magazine_integral() && parts->test( iteminfo_parts::GUN_ALLOWED_MAGAZINES ) ) {
+    if( !ccb::domains::items::magazine_integral( item_self ) && parts->test( iteminfo_parts::GUN_ALLOWED_MAGAZINES ) ) {
         insert_separation_line( info );
-        if( uses_magazine() ) {
-            info.emplace_back( "DESCRIPTION", print_compatible_mags_or_flags() );
+        if( ccb::domains::items::uses_magazine( item_self ) ) {
+            info.emplace_back( "DESCRIPTION", ccb::domains::items::print_compatible_mags_or_flags( item_self ) );
         }
     }
 
@@ -487,7 +491,7 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
 
         std::string mod_str = _( "<bold>Mods</bold>:" );
 
-        std::map<gunmod_location, int> mod_locations = get_mod_locations();
+        std::map<gunmod_location, int> mod_locations = ccb::domains::items::get_mod_locations( item_self );
 
         int iternum = 0;
         mod_str += "\n";
@@ -495,10 +499,10 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
             if( iternum != 0 ) {
                 mod_str += "\n";
             }
-            const int free_slots = elem.second - get_free_mod_locations( elem.first );
+            const int free_slots = elem.second - ccb::domains::items::get_free_mod_locations( item_self,  elem.first );
             mod_str += string_format( "<color_cyan># </color>%s:", elem.first.name() );
 
-            for( const item *gmod : gunmods() ) {
+            for( const item *gmod : ccb::domains::items::gunmods( item_self ) ) {
                 if( gmod->type->gunmod->location == elem.first ) { // if mod for this location
                     mod_str +=
                         string_format( "\n    <stat>[</stat><color_light_green>● </color><stat>%s]</stat>",
@@ -516,47 +520,47 @@ void item::gun_info( const item *mod, std::vector<iteminfo> &info, const iteminf
         info.emplace_back( "DESCRIPTION", mod_str );
     }
 
-    if( mod->casings_count() && parts->test( iteminfo_parts::DESCRIPTION_GUN_CASINGS ) ) {
+    if( ccb::domains::items::casings_count( *(mod) ) && parts->test( iteminfo_parts::DESCRIPTION_GUN_CASINGS ) ) {
         insert_separation_line( info );
         std::string tmp = n_gettext( "Contains <stat>%i</stat> casing",
-                                     "Contains <stat>%i</stat> casings", mod->casings_count() );
-        info.emplace_back( "DESCRIPTION", string_format( tmp, mod->casings_count() ) );
+                                     "Contains <stat>%i</stat> casings", ccb::domains::items::casings_count( *(mod) ) );
+        info.emplace_back( "DESCRIPTION", string_format( tmp, ccb::domains::items::casings_count( *(mod) ) ) );
     }
 
-    if( is_gun() && has_flag( flag_FIRE_TWOHAND ) &&
+    if( item_self.is_gun() && item_self.has_flag( flag_FIRE_TWOHAND ) &&
         parts->test( iteminfo_parts::DESCRIPTION_TWOHANDED ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "This weapon needs <info>two free hands</info> to fire." ) );
     }
 }
 
-void item::gunmod_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
-                        bool /* debug */ ) const
+void ccb::domains::items::gunmod_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
+                        bool /* debug */ )
 {
-    if( !is_gunmod() ) {
+    if( !item_self.is_gunmod() ) {
         return;
     }
-    const islot_gunmod &mod = *type->gunmod;
+    const islot_gunmod &mod = *item_self.type->gunmod;
 
-    if( is_gun() && parts->test( iteminfo_parts::DESCRIPTION_GUNMOD ) ) {
+    if( item_self.is_gun() && parts->test( iteminfo_parts::DESCRIPTION_GUNMOD ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "This mod <info>must be attached to a gun</info>, "
                               "it can not be fired separately." ) );
     }
-    if( has_flag( flag_REACH_ATTACK ) && parts->test( iteminfo_parts::DESCRIPTION_GUNMOD_REACH ) ) {
+    if( item_self.has_flag( flag_REACH_ATTACK ) && parts->test( iteminfo_parts::DESCRIPTION_GUNMOD_REACH ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "When attached to a gun, <good>allows</good> making "
                               "<info>reach melee attacks</info> with it." ) );
     }
 
-    if( is_gunmod() && has_flag( flag_DISABLE_SIGHTS ) &&
+    if( item_self.is_gunmod() && item_self.has_flag( flag_DISABLE_SIGHTS ) &&
         parts->test( iteminfo_parts::DESCRIPTION_GUNMOD_DISABLESSIGHTS ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "This mod <bad>obscures sights</bad> of the "
                               "base weapon." ) );
     }
 
-    if( is_gunmod() && has_flag( flag_CONSUMABLE ) &&
+    if( item_self.is_gunmod() && item_self.has_flag( flag_CONSUMABLE ) &&
         parts->test( iteminfo_parts::DESCRIPTION_GUNMOD_CONSUMABLE ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "This mod might <bad>suffer wear</bad> when firing "
@@ -620,8 +624,8 @@ void item::gunmod_info( std::vector<iteminfo> &info, const iteminfo_query *parts
                            iteminfo::lower_is_better | iteminfo::is_decimal,
                            mod.loudness_multiplier );
     }
-    if( !type->mod->ammo_modifier.empty() && parts->test( iteminfo_parts::GUNMOD_AMMO ) ) {
-        for( const ammotype &at : type->mod->ammo_modifier ) {
+    if( !item_self.type->mod->ammo_modifier.empty() && parts->test( iteminfo_parts::GUNMOD_AMMO ) ) {
+        for( const ammotype &at : item_self.type->mod->ammo_modifier ) {
             info.emplace_back( "GUNMOD", string_format( _( "Ammo: <stat>%s</stat>" ),
                     at->name() ) );
         }

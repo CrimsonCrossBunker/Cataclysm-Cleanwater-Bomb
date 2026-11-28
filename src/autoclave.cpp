@@ -25,6 +25,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace autoclave
 {
@@ -41,7 +42,7 @@ std::optional<std::vector<item *>> read_batch( Character &who, map &here,
 {
     std::vector<item *> batch;
     for( item &entry : here.i_at( tile ) ) {
-        if( !entry.is_bionic() ) {
+        if( !ccb::domains::items::is_bionic( entry ) ) {
             who.add_msg_if_player( m_bad, action == operation::start ?
                                    _( "You need to remove all non-CBM items from the autoclave to start the program." ) :
                                    _( "ERROR Autoclave can't process non CBM items." ) );
@@ -76,7 +77,7 @@ time_duration time_remaining( const std::vector<item *> &batch )
 {
     time_duration remaining = 0_turns;
     for( const item *entry : batch ) {
-        remaining = std::max( remaining, cycle_time - entry->age() );
+        remaining = std::max( remaining, cycle_time - ccb::domains::items::age( *(entry) ) );
     }
     return remaining;
 }
@@ -247,7 +248,7 @@ bool execute( Character &who, map &here, const command &choice,
             return false;
         }
         for( item *entry : *batch ) {
-            entry->set_birthday( calendar::turn );
+            ccb::domains::items::set_birthday( *(entry),  calendar::turn );
         }
         who.add_msg_if_player( _( "You start the autoclave." ) );
     } else {

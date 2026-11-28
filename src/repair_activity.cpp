@@ -39,6 +39,10 @@
 #include "vpart_range.h"
 #include "vpart_position.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -181,7 +185,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
         }
         result.proxy = std::make_unique<item>( type, calendar::turn );
         result.tool = result.proxy.get();
-        if( result.tool->uses_firing_requirements() ) {
+        if( ccb::domains::items::uses_firing_requirements( *(result.tool) ) ) {
             result.tool->set_flag( flag_PSEUDO );
             result.bindings = vehicle::prepare_multimag_pockets( *target, here, *result.tool );
             if( target->is_locked && std::any_of( result.bindings.begin(), result.bindings.end(),
@@ -205,7 +209,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
             result.portable->typeId().str() != source.tool ) {
             return std::nullopt;
         }
-        result.tool = result.portable->get_usable_item( source.method );
+        result.tool = ccb::domains::items::get_usable_item( *(result.portable),  source.method );
     }
     result.action = result.tool ? repair_method( *result.tool, source.method ) : nullptr;
     if( !result.action || !result.action->can_use_tool( who, *result.tool, false ) ) {
@@ -289,7 +293,7 @@ repair_repeat query_repair_repeat( Character &who, const item &tool, const item 
                                        fix.tname() );
     ammotype current_ammo;
     std::string ammo_name;
-    if( tool.has_flag( flag_USE_UPS ) || tool.has_link_data() ) {
+    if( tool.has_flag( flag_USE_UPS ) || ccb::domains::items::has_link_data( tool ) ) {
         ammo_name = _( "battery" );
         current_ammo = ammo_battery;
     } else if( tool.has_flag( flag_USES_BIONIC_POWER ) ) {
@@ -298,20 +302,20 @@ repair_repeat query_repair_repeat( Character &who, const item &tool, const item 
     } else {
         const itype_id ammo_id = tool.ammo_current().is_null()
                                  ? tool.ammo_default() : tool.ammo_current();
-        if( const std::optional<ammotype> at = item::ammotype_of( ammo_id ) ) {
+        if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( ammo_id ) ) {
             current_ammo = *at;
         }
         ammo_name = item::nname( tool.ammo_current() );
     }
 
-    int ammo_remaining = tool.ammo_remaining_linked( here, &who );
+    int ammo_remaining = ccb::domains::items::ammo_remaining_linked( tool,  here, &who );
 
     std::set<itype_id> valid_entries = actor.get_valid_repair_materials( fix );
     const temp_crafting_inventory &crafting_inv = who.crafting_inventory();
     std::function<bool( const item & )> filter;
     if( fix.is_filthy() ) {
         filter = []( const item & component ) {
-            return component.allow_crafting_component();
+            return ccb::domains::items::allow_crafting_component( component );
         };
     } else {
         filter = is_crafting_component;
@@ -329,14 +333,14 @@ repair_repeat query_repair_repeat( Character &who, const item &tool, const item 
         }
     }
 
-    const int per_use = tool.expected_cost_per_use();
+    const int per_use = ccb::domains::items::expected_cost_per_use( tool );
     title += tool.is_tool() && tool.has_flag( flag_USES_NEARBY_AMMO )
              ? string_format( _( "Charges: <color_light_blue>%d</color> %s (%d per use)\n" ),
                               ammo_remaining,
                               ammo_name,
                               per_use )
              : string_format( _( "Charges: <color_light_blue>%d/%d</color> %s (%d per use)\n" ),
-                              ammo_remaining, tool.ammo_capacity( current_ammo, true ),
+                              ammo_remaining, ccb::domains::items::ammo_capacity( tool,  current_ammo, true ),
                               ammo_name,
                               per_use );
     title += string_format( _( "Materials available: %s\n" ), string_join( material_list, ", " ) );
@@ -482,17 +486,17 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
     // together with the repaired item containing it.
     if( attempt != repair_item_actor::AS_DESTROYED && attempt != repair_item_actor::AS_CANT &&
         ( tool->proxy || tool->portable ) ) {
-        tool->tool->consume_tool_uses( 1, get_map(), who.pos_bub(), &who );
+        ccb::domains::items::consume_tool_uses( *(tool->tool),  1, get_map(), who.pos_bub(), &who );
         if( !lifetime ) {
             return;
         }
         if( saved_source.vehicle_id ) {
             vehicle *current = vehicle::find_vehicle_by_uid( get_map(), saved_source.vehicle_id );
             if( current && hardware_present( *current, saved_source ) ) {
-                if( tool->tool->uses_firing_requirements() ) {
+                if( ccb::domains::items::uses_firing_requirements( *(tool->tool) ) ) {
                     vehicle::drain_back_multimag( *current, get_map(), *tool->tool, tool->bindings );
                 } else {
-                    const int spent = tool->initial_ammo - tool->tool->ammo_remaining_linked( get_map(), nullptr );
+                    const int spent = tool->initial_ammo - ccb::domains::items::ammo_remaining_linked( *(tool->tool),  get_map(), nullptr );
                     if( spent > 0 && !tool->fuel.is_null() ) {
                         if( tool->fuel->ammo->type == ammotype( "battery" ) ) {
                             current->discharge_battery( get_map(), spent );
@@ -572,7 +576,7 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
             change_target = true;
             continue;
         }
-        const int count = std::max<int>( 1, std::ceil( target->base_volume() *
+        const int count = std::max<int>( 1, std::ceil( ccb::domains::items::base_volume( *(target) ) *
             tool->action->cost_scaling / 250_ml ) );
         std::vector<item_comp> alternatives;
         for( const itype_id &type : tool->action->get_valid_repair_materials( *target ) ) {
@@ -582,7 +586,7 @@ std::optional<repair_activity_choice> repair_activity_actor::query_choice( Chara
         nearby.form_from_map( who.pos_bub(), pickup_range, &who );
         const bool filthy = target->is_filthy();
         const auto filter = [filthy]( const item & candidate ) {
-            return filthy ? candidate.allow_crafting_component() : is_crafting_component( candidate );
+            return filthy ? ccb::domains::items::allow_crafting_component( candidate ) : is_crafting_component( candidate );
         };
         const auto material = ccb::domains::character::select_item_component( who,  alternatives, 1, nearby, true, filter );
         if( material.use_from == usage_from::cancel ) {

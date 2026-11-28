@@ -18,6 +18,7 @@
 #include "units.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/items/item_crafting_ops.h"
 
 crop_climate_profile crop_climate_profile::load( const JsonObject &jo )
 {
@@ -161,7 +162,7 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
                                   0.0, capacity );
     time_point start = iexamine::get_plant_last_water_check( seed );
     if( start == time_point::from_turn( 0 ) ) {
-        start = calendar::turn - seed.age();
+        start = calendar::turn - ccb::domains::items::age( seed );
     }
 
     time_duration effective = time_duration::from_turns( iexamine::get_plant_effective_growth_turns(

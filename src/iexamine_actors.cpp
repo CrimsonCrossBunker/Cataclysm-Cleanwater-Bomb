@@ -64,6 +64,7 @@
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_MORTAR_AIMING( "ACT_MORTAR_AIMING" );
 
@@ -517,7 +518,7 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
     // we can have edge cases with it if, for example, we target radio tower (high building, but with small profile)
     target_abs_ms.z() = overmap_buffer.highest_omt_point( project_to<coords::omt>( target_abs_ms ) );
 
-    for( ammo_effect_str_id ammo_eff : loc.get_item()->ammo_data()->ammo->ammo_effects ) {
+    for( ammo_effect_str_id ammo_eff : ccb::domains::items::ammo_data( *(loc.get_item()) )->ammo->ammo_effects ) {
         if( ammo_eff.obj().aoe_explosion_data.power > 0 ) {
             get_timed_events().add( timed_event_type::EXPLOSION,
                                     calendar::turn + flight_time.evaluate( d ) + aim_dur,

@@ -12,6 +12,7 @@
 #include "mapdata.h"
 #include "point.h"
 #include "submap.h"
+#include "domains/items/item_combat_ops.h"
 
 dynamic_tile_context capture_dynamic_tile_context( const map &here, const tripoint_bub_ms &pos )
 {
@@ -83,7 +84,7 @@ std::vector<item_layer_view> capture_item_layer_views( const map &here, const tr
     const itype_id uppermost = tile.get_uppermost_item().typeId();
     for( const item &entry : items ) {
         result.push_back( { entry.typeId().str(), entry.typeId()->get_item_type_string(),
-                            entry.has_itype_variant() ? entry.itype_variant().id : std::string{},
+                            ccb::domains::items::has_itype_variant( entry ) ? ccb::domains::items::itype_variant( entry ).id : std::string{},
                             entry.seed, entry.typeId() == uppermost } );
     }
     return result;

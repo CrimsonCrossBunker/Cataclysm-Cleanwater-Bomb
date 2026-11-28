@@ -2,6 +2,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );
@@ -352,7 +356,7 @@ void starting_clothes( npc &who, const npc_class_id &type, bool male )
             it.set_flag( flag_FIT );
         }
         if( who.can_wear( it ).success() ) {
-            it.on_wear( who );
+            ccb::domains::items::on_wear( it,  who );
             who.inventory_state().worn.wear_item( who, it, false, false, true, true );
             it.set_owner( who );
         }
@@ -381,7 +385,7 @@ void starting_inv( npc &who, const npc_class_id &type )
     qty = rng( qty, qty * 3 );
 
     while( qty-- != 0 ) {
-        item tmp = ccb::internal::npc_split::random_item_from( type, "misc" ).in_its_container();
+        item tmp = ccb::domains::items::in_its_container( ccb::internal::npc_split::random_item_from( type, "misc" ) );
         if( !tmp.is_null() ) {
             if( !one_in( 3 ) && tmp.has_flag( flag_VARSIZE ) ) {
                 tmp.set_flag( flag_FIT );
@@ -414,7 +418,7 @@ void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier )
     item ammo = item();
     ammo_quantity = rng( 1, 2 ) * multiplier;
     if( weapon && weapon->is_gun() ) {
-        const std::vector<itype_id> well_defaults = weapon->magazines_default();
+        const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *(weapon) );
         std::vector<itype_id> non_null_defaults;
         for( const itype_id &mag_id : well_defaults ) {
             if( !mag_id.is_null() ) {
@@ -469,7 +473,7 @@ void npc::starting_inv_passtime()
             item clothing = ccb::internal::npc_split::random_item_from( found_good_item( days_since_cata ),
                 io::enum_to_string( part->primary_limb_type() ) );
             if( one_in( 2 ) ) {
-                clothing.inc_damage(); //lightly used equipment
+                ccb::domains::items::inc_damage( clothing ); //lightly used equipment
             }
             starting_inv_wear_item( this, clothing );
         }
@@ -483,7 +487,7 @@ void npc::starting_inv_passtime()
     for( const item_location &i : items ) {
         if( i->is_melee() && !i->is_armor() ) {
             //if a great weapon was selected, poor weapons don't count
-            if( !found_great_weapon || i->base_damage_melee().total_damage() >= MELEE_STAT * 2 ) {
+            if( !found_great_weapon || ccb::domains::items::base_damage_melee( *(i) ).total_damage() >= MELEE_STAT * 2 ) {
                 has_melee_weapon = true;
             }
             break;
@@ -532,7 +536,7 @@ void npc::starting_inv_wear_item( npc *who, item &it )
         it.set_flag( flag_FIT );
     }
     if( who->can_wear( it ).success() ) {
-        it.on_wear( *who );
+        ccb::domains::items::on_wear( it,  *who );
         who->inventory_state().worn.wear_item( *who, it, false, false );
         it.set_owner( *who );
     }

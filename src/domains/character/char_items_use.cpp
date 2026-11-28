@@ -150,6 +150,10 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const efftype_id effect_incorporeal( "incorporeal" );
@@ -229,13 +233,13 @@ std::string Character::enumerate_unmet_requirements( const item &it, const item 
         }
     };
 
-    check_req( _( "strength" ),     get_str(), it.get_min_str() );
+    check_req( _( "strength" ),     get_str(), ccb::domains::items::get_min_str( it ) );
     check_req( _( "dexterity" ),    get_dex(), it.type->min_dex );
     check_req( _( "intelligence" ), get_int(), it.type->min_int );
     check_req( _( "perception" ),   get_per(), it.type->min_per );
 
     for( const auto &elem : it.type->min_skills ) {
-        check_req( context.contextualize_skill( elem.first )->name(),
+        check_req( ccb::domains::items::contextualize_skill( context,  elem.first )->name(),
                    static_cast<int>( get_skill_level( elem.first, context ) ),
                    elem.second );
     }
@@ -245,7 +249,7 @@ std::string Character::enumerate_unmet_requirements( const item &it, const item 
 
 bool ccb::domains::character::meets_stat_requirements( const Character &char_self,  const item &it )
 {
-    return char_self.get_str() >= it.get_min_str() &&
+    return char_self.get_str() >= ccb::domains::items::get_min_str( it ) &&
            char_self.get_dex() >= it.type->min_dex &&
            char_self.get_int() >= it.type->min_int &&
            char_self.get_per() >= it.type->min_per;
@@ -264,9 +268,9 @@ bool ccb::domains::character::pour_into( Character &char_self,  item_location &c
         return false;
     }
     rem_cap_return err = rem_cap_return::SUCCESS;
-    int max_remaining_capacity = container->get_remaining_capacity_for_liquid( liquid, char_self, &err );
+    int max_remaining_capacity = ccb::domains::items::get_remaining_capacity_for_liquid( *(container),  liquid, char_self, &err );
     // amount of liquid that can be inserted
-    int amount = container->all_pockets_rigid() ? max_remaining_capacity :
+    int amount = ccb::domains::items::all_pockets_rigid( *(container) ) ? max_remaining_capacity :
                  std::min( max_remaining_capacity, container.max_charges_by_parent_recursive( liquid ).value() );
 
     const bool desired_liquid_is_in = container->has_item_with( [&liquid]( const item & it ) {
@@ -315,7 +319,7 @@ bool ccb::domains::character::pour_into( Character &char_self,  item_location &c
     }
 
     // Capacity and refill permission were checked for this container, not its contents.
-    const int transferred = container->fill_with( liquid, amount, false, false, ignore_settings,
+    const int transferred = ccb::domains::items::fill_with( *(container),  liquid, amount, false, false, ignore_settings,
         /*into_bottom=*/false, /*allow_nested=*/false );
     if( transferred <= 0 ) {
         return false;
@@ -410,13 +414,13 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
         add_msg_if_player( m_bad, _( "Your %s was broken and won't turn on." ), used->tname() );
         return false;
     }
-    if( !used->ammo_sufficient( this, method ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(used),  this, method ) ) {
         std::string it_name = used->tname();
-        if( used->uses_firing_requirements() ) {
-            const std::string req = used->format_consumption_requirements( method );
+        if( ccb::domains::items::uses_firing_requirements( *(used) ) ) {
+            const std::string req = ccb::domains::items::format_consumption_requirements( *(used),  method );
             add_msg_if_player( m_info, _( "Your %s needs: %s." ), it_name, req );
         } else {
-            int ammo_req = used->ammo_required();
+            int ammo_req = ccb::domains::items::ammo_required( *(used) );
             if( used->has_flag( flag_USE_UPS ) ) {
                 add_msg_if_player( m_info,
                                    n_gettext( "Your %s needs %d charge from some UPS.",
@@ -442,7 +446,7 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
         return false;
     }
 
-    item *actually_used = used->get_usable_item( method );
+    item *actually_used = ccb::domains::items::get_usable_item( *(used),  method );
     if( actually_used == nullptr ) {
         debugmsg( "Tried to invoke a method %s on item %s, which doesn't have this method",
                   method.c_str(), used->tname() );
@@ -472,9 +476,9 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
         ( ( method == "salvage" || method == "LUMBER" ) && actually_used->typeId() != used_type ) ) {
         return false;
     }
-    actually_used->activation_consume( charges_used.value(), pt, this );
+    ccb::domains::items::activation_consume( *(actually_used),  charges_used.value(), pt, this );
 
-    if( actually_used->has_flag( flag_SINGLE_USE ) || actually_used->is_bionic() ) {
+    if( actually_used->has_flag( flag_SINGLE_USE ) || ccb::domains::items::is_bionic( *(actually_used) ) ) {
         // For a stackable (count_by_charges) single-use item, only one unit of
         // the stack is spent per activation. Removing the whole item object
         // would destroy the entire stack rather than the single item used.
@@ -505,7 +509,7 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
         return false;
     }
 
-    if( used.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( used ) ) {
         debugmsg( "consume_charges called on multimag tool %s; caller must use "
                   "consume_tool_uses instead", used.tname() );
         return false;
@@ -521,7 +525,7 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
         return false;
     }
 
-    if( used.is_tool() && !used.needs_charges_to_use() ) {
+    if( used.is_tool() && !ccb::domains::items::needs_charges_to_use( used ) ) {
         // A stackable (count_by_charges) tool consumes `qty` units from the
         // stack per use; removing the whole item object here would destroy the
         // entire stack instead. Mirror the comestible branch above.
@@ -543,7 +547,7 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
         return true;
     }
 
-    used.ammo_consume( qty, char_self.pos_bub(), (&char_self) );
+    ccb::domains::items::ammo_consume( used,  qty, char_self.pos_bub(), (&char_self) );
     return false;
 }
 
@@ -567,6 +571,46 @@ void ccb::domains::character::use_wielded( Character &char_self )
     }
     char_self.use( -1 );
 }
+
+namespace
+{
+enum class item_use_dispatch_kind {
+    tool,
+    petfood,
+    consumable,
+    book,
+    custom_use,
+    splint,
+    relic,
+    none
+};
+
+item_use_dispatch_kind classify_item_use_dispatch( const item &used )
+{
+    if( used.is_tool() ) {
+        return item_use_dispatch_kind::tool;
+    }
+    if( used.type->can_use( "PETFOOD" ) ) {
+        return item_use_dispatch_kind::petfood;
+    }
+    if( !used.is_craft() && ( used.is_medication() || ( !used.type->has_use() && used.is_food() ) ) ) {
+        return item_use_dispatch_kind::consumable;
+    }
+    if( used.is_book() ) {
+        return item_use_dispatch_kind::book;
+    }
+    if( used.type->has_use() ) {
+        return item_use_dispatch_kind::custom_use;
+    }
+    if( used.has_flag( flag_SPLINT ) ) {
+        return item_use_dispatch_kind::splint;
+    }
+    if( used.is_relic() ) {
+        return item_use_dispatch_kind::relic;
+    }
+    return item_use_dispatch_kind::none;
+}
+} // namespace
 
 void Character::use( int inventory_position )
 {
@@ -599,7 +643,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
     inventory_.last_item = used.typeId();
 
     if( capabilities().requires_prompts && used.is_gun() && !used.is_gunmod() && method.empty() &&
-        !used.type->has_use() && !used.has_relic_activation() ) {
+        !used.type->has_use() && !ccb::domains::items::has_relic_activation( used ) ) {
         const int menu_moves = get_moves();
         gunmod_ui::show( *this, loc );
         if( !mind_.activity && get_moves() == menu_moves ) {
@@ -608,64 +652,70 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
         return;
     }
 
-    if( used.is_tool() ) {
-        if( !used.type->has_use() ) {
-            add_msg_if_player( _( "You can't do anything interesting with your %s." ), used.tname() );
-            set_moves( pre_obtain_moves );
-            return;
-        }
-        invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
-
-    } else if( used.type->can_use( "PETFOOD" ) ) { // NOLINT(bugprone-branch-clone)
-        invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
-
-    } else if( !used.is_craft() && ( used.is_medication() || ( !used.type->has_use() &&
-            used.is_food() ) ) ) {
-
-        if( used.is_medication() && !ccb::domains::character::can_use_heal_item( *this,  used ) ) {
-            add_msg_if_player( m_bad, _( "Your biology is not compatible with that healing item." ) );
-            set_moves( pre_obtain_moves );
-            return;
-        }
-
-        if( capabilities().requires_prompts ) {
-            if( !cata_mp::is_client_mode() && !ccb::domains::character::will_eat( *this, used, true ).success() ) {
+    switch( classify_item_use_dispatch( used ) ) {
+        case item_use_dispatch_kind::tool: {
+            if( !used.type->has_use() ) {
+                add_msg_if_player( _( "You can't do anything interesting with your %s." ), used.tname() );
                 set_moves( pre_obtain_moves );
                 return;
             }
-            start_item_consumption( *this, loc );
-        } else  {
-            const time_duration &consume_time = ccb::domains::character::get_consume_time( *this,  used );
-            mod_moves( -to_moves < int > ( consume_time ) );
-            ccb::domains::character::consume( *this,  loc );
+            invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
+            break;
         }
-    } else if( used.is_book() ) {
-        // TODO: Handle this with dynamic dispatch.
-        if( capabilities().requires_prompts ) {
-            if( loc.is_efile() ) {
-                ccb::domains::character::read_book( *this, loc, loc.parent_item() );
-            } else {
-                ccb::domains::character::read_book( *this, loc );
+        case item_use_dispatch_kind::petfood:
+        case item_use_dispatch_kind::custom_use:
+        case item_use_dispatch_kind::relic:
+            invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
+            break;
+        case item_use_dispatch_kind::consumable: {
+            if( used.is_medication() && !ccb::domains::character::can_use_heal_item( *this,  used ) ) {
+                add_msg_if_player( m_bad, _( "Your biology is not compatible with that healing item." ) );
+                set_moves( pre_obtain_moves );
+                return;
             }
+
+            if( capabilities().requires_prompts ) {
+                if( !cata_mp::is_client_mode() && !ccb::domains::character::will_eat( *this, used, true ).success() ) {
+                    set_moves( pre_obtain_moves );
+                    return;
+                }
+                start_item_consumption( *this, loc );
+            } else {
+                const time_duration &consume_time = ccb::domains::character::get_consume_time( *this,  used );
+                mod_moves( -to_moves < int > ( consume_time ) );
+                ccb::domains::character::consume( *this,  loc );
+            }
+            break;
         }
-    } else if( used.type->has_use() ) {
-        invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
-    } else if( used.has_flag( flag_SPLINT ) ) {
-        ret_val < void > need_splint = can_wear( *loc );
-        if( need_splint.success() ) {
-            wear_item( used );
-            loc.remove_item();
-        } else {
-            add_msg( m_info, need_splint.str() );
+        case item_use_dispatch_kind::book: {
+            // TODO: Handle this with dynamic dispatch.
+            if( capabilities().requires_prompts ) {
+                if( loc.is_efile() ) {
+                    ccb::domains::character::read_book( *this, loc, loc.parent_item() );
+                } else {
+                    ccb::domains::character::read_book( *this, loc );
+                }
+            }
+            break;
         }
-    } else if( used.is_relic() ) {
-        invoke_item( &used, method, loc.pos_bub( here ), pre_obtain_moves );
-    } else {
-        if( !is_armed() ) {
-            add_msg( m_info, _( "You are not wielding anything you could use." ) );
-        } else {
-            add_msg( m_info, _( "You can't do anything interesting with your %s." ), used.tname() );
+        case item_use_dispatch_kind::splint: {
+            ret_val < void > need_splint = can_wear( *loc );
+            if( need_splint.success() ) {
+                wear_item( used );
+                loc.remove_item();
+            } else {
+                add_msg( m_info, need_splint.str() );
+            }
+            break;
         }
-        set_moves( pre_obtain_moves );
+        case item_use_dispatch_kind::none: {
+            if( !is_armed() ) {
+                add_msg( m_info, _( "You are not wielding anything you could use." ) );
+            } else {
+                add_msg( m_info, _( "You can't do anything interesting with your %s." ), used.tname() );
+            }
+            set_moves( pre_obtain_moves );
+            break;
+        }
     }
 }

@@ -87,6 +87,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static std::string gameplay_rng_state()
@@ -719,8 +720,8 @@ TEST_CASE( "npc_talk_items", "[npc_talk]" )
     Character &player_character = get_avatar();
 
     player_character.remove_items_with( []( const item & it ) {
-        return it.get_category_shallow().get_id() == item_category_manual ||
-               it.get_category_shallow().get_id() == item_category_food ||
+        return ccb::domains::items::get_category_shallow( it ).get_id() == item_category_manual ||
+               ccb::domains::items::get_category_shallow( it ).get_id() == item_category_food ||
                it.typeId() == itype_bottle_glass;
     } );
     d.add_topic( "TALK_TEST_HAS_ITEM" );
@@ -1220,8 +1221,8 @@ TEST_CASE( "npc_compare_int", "[npc_talk]" )
     get_weather().clear_temp_cache();
     player_character.set_stored_kcal( 118169 );
     player_character.remove_items_with( []( const item & it ) {
-        return it.get_category_shallow().get_id() == item_category_manual ||
-               it.get_category_shallow().get_id() == item_category_food ||
+        return ccb::domains::items::get_category_shallow( it ).get_id() == item_category_manual ||
+               ccb::domains::items::get_category_shallow( it ).get_id() == item_category_food ||
                it.typeId() == itype_bottle_glass;
     } );
     player_character.remove_value( "test_var_time_test_test" );

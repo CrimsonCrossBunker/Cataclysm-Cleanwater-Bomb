@@ -32,6 +32,7 @@
 #include "vehicle.h"
 #include "vehicle_selector.h"
 #include "vpart_position.h"
+#include "domains/items/item_pockets_ops.h"
 
 // *INDENT-OFF*
 static const itype_id itype_test_liquid_1ml( "test_liquid_1ml" );
@@ -197,7 +198,7 @@ item initialize( const item_initialization &init )
     for( const item_initialization &content_init : init.contents ) {
         item content = initialize( content_init );
         if( content_init.fill_parent ) {
-            REQUIRE( it.fill_with( content ) >= 1 );
+            REQUIRE( ccb::domains::items::fill_with( it,  content ) >= 1 );
         } else {
             ret_val<void> ret = it.put_in( content, pocket_type::CONTAINER );
             INFO( ret.str() );
@@ -205,7 +206,7 @@ item initialize( const item_initialization &init )
         }
     }
     if( init.seal ) {
-        REQUIRE( it.seal() );
+        REQUIRE( ccb::domains::items::seal( it ) );
     }
     return it;
 }
@@ -302,7 +303,7 @@ void match( item_location loc, const item_result &result )
 {
     INFO( "match: id = " << result.id.str() );
     REQUIRE( loc->typeId() == result.id );
-    CHECK( result.sealed == loc->any_pockets_sealed() );
+    CHECK( result.sealed == ccb::domains::items::any_pockets_sealed( *(loc) ) );
     match( loc, loc->all_items_top( pocket_type::CONTAINER ), result.contents );
 }
 

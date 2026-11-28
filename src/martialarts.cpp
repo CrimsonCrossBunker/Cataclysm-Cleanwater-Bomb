@@ -59,6 +59,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_armor_arms( "bio_armor_arms" );
 static const bionic_id bio_armor_legs( "bio_armor_legs" );
@@ -942,7 +943,7 @@ bool ma_requirements::is_valid_weapon( const item &i ) const
         }
     }
     for( const auto &pr : min_damage ) {
-        if( i.damage_melee( pr.first ) < pr.second ) {
+        if( ccb::domains::items::damage_melee( i,  pr.first ) < pr.second ) {
             return false;
         }
     }
@@ -1668,14 +1669,14 @@ std::vector<matec_id> character_martial_arts::get_all_techniques( const item_loc
 
     // Grab individual item techniques if the style allows them
     if( weap && !style.force_unarmed ) {
-        const auto &weapon_techs = weap->get_techniques();
+        const auto &weapon_techs = ccb::domains::items::get_techniques( *(weap) );
         tecs.insert( tecs.end(), weapon_techs.begin(), weapon_techs.end() );
     }
     // If we have any items that also provide techniques
     const std::vector<item_location> tech_providing_items = ccb::domains::character::cache_get_items_with( u, 
             json_flag_PROVIDES_TECHNIQUES );
     for( const item_location &it : tech_providing_items ) {
-        const std::set<matec_id> &item_techs = it->get_techniques();
+        const std::set<matec_id> &item_techs = ccb::domains::items::get_techniques( *(it) );
         tecs.insert( tecs.end(), item_techs.begin(), item_techs.end() );
     }
     // and martial art techniques
@@ -1736,7 +1737,7 @@ character_martial_arts::choose_attack_vector( const Character &user,
             item *weapon = user.get_wielded_item().get_item();
             // Calculate weapon damage for weighting
             // Store a dummy sublimb to show we're attacking with a weapon
-            weight = weapon->base_damage_melee().total_damage();
+            weight = ccb::domains::items::base_damage_melee( *(weapon) ).total_damage();
             list.add_or_replace( vec, weight );
             storage.emplace_back( vec, sub_bodypart_str_id::NULL_ID() );
             add_msg_debug( debugmode::DF_MELEE, "Weapon %s eligable for attack vector %s with weight %.1f",
@@ -1883,10 +1884,10 @@ damage_instance character_martial_arts::calculate_vector_damage( const Character
         outfit current_worn = user.inventory_state().worn;
         item *unarmed_weapon = current_worn.current_unarmed_weapon( contact_area );
         if( unarmed_weapon != nullptr ) {
-            ret.add( unarmed_weapon->base_damage_melee() );
+            ret.add( ccb::domains::items::base_damage_melee( *(unarmed_weapon) ) );
             add_msg_debug( debugmode::DF_MELEE,
                            "Unarmed weapon %s found, melee damage %.1f, new total damage %.1f",
-                           unarmed_weapon->display_name(), unarmed_weapon->base_damage_melee().total_damage(),
+                           unarmed_weapon->display_name(), ccb::domains::items::base_damage_melee( *(unarmed_weapon) ).total_damage(),
                            ret.total_damage() );
         }
     }

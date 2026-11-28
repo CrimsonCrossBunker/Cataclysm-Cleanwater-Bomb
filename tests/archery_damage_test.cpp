@@ -30,6 +30,7 @@
 #include "projectile.h"
 #include "type_id.h"
 #include "value_ptr.h"
+#include "domains/items/item_firearm_ops.h"
 
 class Creature;
 
@@ -97,9 +98,9 @@ static void test_archery_balance( const itype_id &weapon_type, const itype_id &a
 
     projectile test_projectile;
     test_projectile.speed = 1000;
-    test_projectile.impact = weapon.gun_damage();
-    test_projectile.proj_effects = weapon.ammo_effects();
-    test_projectile.critical_multiplier = weapon.ammo_data()->ammo->critical_multiplier;
+    test_projectile.impact = ccb::domains::items::gun_damage( weapon );
+    test_projectile.proj_effects = ccb::domains::items::ammo_effects( weapon );
+    test_projectile.critical_multiplier = ccb::domains::items::ammo_data( weapon )->ammo->critical_multiplier;
     std::map<Creature *, std::pair<int, int>> targets_hit;
 
     dealt_projectile_attack attack {

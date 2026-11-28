@@ -32,6 +32,8 @@
 #include "type_id.h"
 #include "value_ptr.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 class SkillLevel;
 
@@ -574,7 +576,7 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
             CHECK( ereader->ammo_remaining( ) == 98 );
 
             AND_THEN( "ereader runs out of battery" ) {
-                ereader->ammo_consume( ereader->ammo_remaining( ), dummy.pos_bub(), &dummy );
+                ccb::domains::items::ammo_consume( *(ereader),  ereader->ammo_remaining( ), dummy.pos_bub(), &dummy );
                 dummy.mind().activity.do_turn( dummy );
 
                 THEN( "reading stops" ) {
@@ -687,7 +689,7 @@ TEST_CASE( "reading_a_book_with_an_ebook_reader", "[reading][book][ereader]" )
         ereader->put_in( book, pocket_type::E_FILE_STORAGE );
         REQUIRE( ereader->has_flag( flag_CAN_USE_IN_DARK ) );
 
-        item *ebook = ereader->get_item_with( [&]( const item & it ) {
+        item *ebook = ccb::domains::items::get_item_with( *(ereader),  [&]( const item & it ) {
             return it.typeId() == book.typeId();
         } );
         REQUIRE_FALSE( ebook->is_null() );

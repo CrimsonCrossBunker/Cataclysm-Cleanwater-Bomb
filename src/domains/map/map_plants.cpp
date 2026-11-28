@@ -1,4 +1,7 @@
 #include "map_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_maple_sap( "maple_sap" );
 static const ter_str_id ter_t_stump( "t_stump" );
@@ -93,7 +96,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
             // crop-growth-speed option so mapgen plants catch up consistently with player-grown
             // crops.  Clamp to at least the threshold of the current stage so we never regress
             // a plant that already visually advanced.
-            effective_growth_time = seed->age() * initial_furn.plant->growth_multiplier *
+            effective_growth_time = ccb::domains::items::age( *(seed) ) * initial_furn.plant->growth_multiplier *
                                     crop_growth_speed;
             const int current_stage_idx = iexamine::get_plant_current_stage_idx( *this, p,
                 growth_stages );
@@ -186,7 +189,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
         // rely on it agree with the stage computed here.
         const time_point last_check = iexamine::get_plant_last_water_check( *seed );
         const time_duration elapsed = last_check == time_point::from_turn( 0 )
-                                      ? seed->age() : calendar::turn - last_check;
+                                      ? ccb::domains::items::age( *(seed) ) : calendar::turn - last_check;
         if( seed->has_var( "seed_effective_growth_turns" ) ) {
             effective_growth_time = time_duration::from_turns(
                                         iexamine::get_plant_effective_growth_turns( *seed ) );
@@ -198,7 +201,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
             // so mapgen plants catch up consistently with player-grown crops.  Clamp to the
             // current furniture stage threshold so we never regress a plant that already
             // visually advanced before this variable existed.
-            effective_growth_time = seed->age() * initial_furn.plant->growth_multiplier *
+            effective_growth_time = ccb::domains::items::age( *(seed) ) * initial_furn.plant->growth_multiplier *
                                     crop_growth_speed;
             const int current_stage_idx = iexamine::get_plant_current_stage_idx( *this, p,
                 growth_stages );
@@ -267,7 +270,7 @@ void map::grow_plant( const tripoint_bub_ms &p, Character *grower )
                    "Checking growth on a %s, aged %s. Current stage: %s. Target stage: %s. Advancing %d stages.",
                    // Human readable time please. '7863287 s' from to_string_writable() is not a reasonable output.
                    //NOLINTNEXTLINE(cata-translations-in-debug-messages)
-                   seed->tname(), to_string( seed->age() ), current_stage.c_str(), target_stage.c_str(),
+                   seed->tname(), to_string( ccb::domains::items::age( *(seed) ) ), current_stage.c_str(), target_stage.c_str(),
                    stages_to_advance );
 
     if( stages_to_advance <= 0 ) {
@@ -465,14 +468,14 @@ void map::produce_sap( const tripoint_bub_ms &p, const time_duration &time_since
 
     item sap( itype_maple_sap, calendar::turn );
 
-    sap.set_item_temperature( get_weather().get_temperature( p ) );
+    ccb::domains::items::set_item_temperature( sap,  get_weather().get_temperature( p ) );
     sap.charges = new_charges;
 
     // Is there a proper container?
     map_stack items = i_at( p );
     for( item &it : items ) {
-        if( it.will_spill() || it.is_watertight_container() ) {
-            const int capacity = it.get_remaining_capacity_for_liquid( sap, true );
+        if( ccb::domains::items::will_spill( it ) || ccb::domains::items::is_watertight_container( it ) ) {
+            const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( it,  sap, true );
             if( capacity > 0 ) {
                 sap.charges = std::min( sap.charges, capacity );
 

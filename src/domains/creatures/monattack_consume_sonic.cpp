@@ -1,4 +1,7 @@
 #include "mon_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_dazed( "dazed" );
 static const efftype_id effect_deaf( "deaf" );
@@ -38,7 +41,7 @@ bool mattack::eat_crop( monster *z )
             if( here.has_flag( ter_furn_flag::TFLAG_PLANT, p ) ) {
                 continue;
             }
-            if( !item.is_food() || item.get_comestible_fun() < -20 || item.made_of( material_water ) ||
+            if( !item.is_food() || ccb::domains::items::get_comestible_fun( item ) < -20 || item.made_of( material_water ) ||
                 !item.has_flag( flag_CATTLE ) ) {
                 continue;
             }
@@ -99,7 +102,7 @@ bool mattack::absorb_items( monster *z )
             any_materials_match = true;
             // there is a whitelist but no blacklist
         } else if( !absorb_material.empty() && no_absorb_material.empty() ) {
-            for( const material_type *mat_type : elem.made_of_types() ) {
+            for( const material_type *mat_type : ccb::domains::items::made_of_types( elem ) ) {
                 if( std::find( absorb_material.begin(), absorb_material.end(),
                                mat_type->id ) != absorb_material.end() ) {
                     any_materials_match = true;
@@ -108,7 +111,7 @@ bool mattack::absorb_items( monster *z )
             // there is no whitelist but there is a blacklist
         } else if( absorb_material.empty() && !no_absorb_material.empty() ) {
             bool found = false;
-            for( const material_type *mat_type : elem.made_of_types() ) {
+            for( const material_type *mat_type : ccb::domains::items::made_of_types( elem ) ) {
                 if( std::find( no_absorb_material.begin(), no_absorb_material.end(),
                                mat_type->id ) != no_absorb_material.end() ) {
                     found = true;
@@ -120,7 +123,7 @@ bool mattack::absorb_items( monster *z )
             }
             // there is a whitelist and a blacklist
         } else if( !absorb_material.empty() && !no_absorb_material.empty() ) {
-            for( const material_type *mat_type : elem.made_of_types() ) {
+            for( const material_type *mat_type : ccb::domains::items::made_of_types( elem ) ) {
                 if( !( std::find( no_absorb_material.begin(), no_absorb_material.end(),
                                   mat_type->id ) != no_absorb_material.end() ) ) {
                     // the item wasn't found on the blacklist so check the whitelist
@@ -161,7 +164,7 @@ bool mattack::absorb_items( monster *z )
         // check if the item being removed is a corpse so that the items are dropped.
         // only do this if the monster is selectively eating flesh
         if( it->is_container() && !absorb_material.empty() ) {
-            it->spill_contents( z->pos_bub() );
+            ccb::domains::items::spill_contents( *(it),  z->pos_bub() );
         }
         here.i_rem( z->pos_bub(), it );
     }
@@ -184,7 +187,7 @@ bool mattack::eat_food( monster *z )
         map_stack items = here.i_at( p );
         for( item &item : items ) {
             //Fun limit prevents scavengers from eating feces
-            if( !item.is_food() || item.get_comestible_fun() < -20 || item.has_flag( flag_INEDIBLE ) ||
+            if( !item.is_food() || ccb::domains::items::get_comestible_fun( item ) < -20 || item.has_flag( flag_INEDIBLE ) ||
                 item.made_of( material_water ) ) {
                 continue;
             }
@@ -219,8 +222,8 @@ bool mattack::eat_carrion( monster *z )
             if( item.has_flag( flag_CORPSE ) && item.damage() < item.max_damage() &&
                 ( item.made_of( material_flesh ) || item.made_of( material_iflesh ) ||
                   item.made_of( material_hflesh ) || item.made_of( material_veggy ) ) ) {
-                item.mod_damage( 700 );
-                if( item.damage() >= item.max_damage() && item.can_revive() ) {
+                ccb::domains::items::mod_damage( item,  700 );
+                if( item.damage() >= item.max_damage() && ccb::domains::items::can_revive( item ) ) {
                     item.set_flag( flag_PULPED );
                 }
                 add_msg_if_player_sees( *z, _( "The %1s gnaws on the %2s." ), z->name(), item.display_name() );
@@ -410,7 +413,7 @@ bool mattack::absorb_meat( monster *z )
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         map_stack items = here.i_at( p );
         for( item &current_item : items ) {
-            const material_id current_item_material = current_item.get_base_material().ident();
+            const material_id current_item_material = ccb::domains::items::get_base_material( current_item ).ident();
             if( current_item_material == material_flesh ||
                 current_item_material == material_hflesh ) {
                 //We have something meaty! Calculate how much it will heal the monster

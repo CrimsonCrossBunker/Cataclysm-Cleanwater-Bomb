@@ -142,6 +142,8 @@
 #include "weather_type.h"
 
 #include "domains/iuse/iuse_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_bile_irritant( "bile_irritant" );
@@ -231,8 +233,8 @@ std::string colorized_field_description_at( const tripoint_bub_ms &point )
 
 std::string colorized_item_name( const item &item )
 {
-    nc_color color = item.color_in_inventory();
-    std::string damtext = item.damage() != 0 ? item.durability_indicator() : "";
+    nc_color color = ccb::domains::items::color_in_inventory( item );
+    std::string damtext = item.damage() != 0 ? ccb::domains::items::durability_indicator( item ) : "";
     return damtext + colorize( item.tname( 1, false ), color );
 }
 
@@ -245,7 +247,7 @@ std::string colorized_item_description( const item &item )
         iteminfo_parts::DESCRIPTION_NOTES,
         iteminfo_parts::DESCRIPTION_CONTENTS
     } );
-    return item.info( dummy, &query, 1 );
+    return ccb::domains::items::info( item,  dummy, &query, 1 );
 }
 
 item get_top_item_at_point( const tripoint_bub_ms &point,

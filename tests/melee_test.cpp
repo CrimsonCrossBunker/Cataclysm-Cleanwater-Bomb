@@ -29,6 +29,7 @@
 #include "skill.h"
 #include "type_id.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_test_fire( "test_fire" );
 
@@ -468,7 +469,7 @@ static void check_eocs_from_test_fire( const std::string &mon_id )
     eoc_total_dmg = std::round( dude.get_value( "test_damage_taken" ).dbl() );
 
     Messages::clear_messages();
-    CHECK( eoc_total_dmg == firesword.damage_melee( damage_test_fire ) );
+    CHECK( eoc_total_dmg == ccb::domains::items::damage_melee( firesword,  damage_test_fire ) );
 }
 
 static void check_damage_from_test_fire( const std::vector<itype_id> &armor_items,

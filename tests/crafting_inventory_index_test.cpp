@@ -18,6 +18,7 @@
 #include "ret_val.h"
 #include "temp_crafting_inventory.h"
 #include "type_id.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const flag_id json_flag_ITEM_BROKEN( "ITEM_BROKEN" );
 static const flag_id json_flag_PSEUDO( "PSEUDO" );
@@ -207,7 +208,7 @@ TEST_CASE( "crafting_index_preserves_shared_ups_and_charge_visitors",
     clear_avatar();
     temp_crafting_inventory inv;
     item ups( itype_UPS_ON );
-    item magazine( ups.magazine_default() );
+    item magazine( ccb::domains::items::magazine_default( ups ) );
     magazine.ammo_set( magazine.ammo_default(), 259 );
     REQUIRE( ups.put_in( magazine, pocket_type::MAGAZINE_WELL ).success() );
     inv.add_item_ref( ups );

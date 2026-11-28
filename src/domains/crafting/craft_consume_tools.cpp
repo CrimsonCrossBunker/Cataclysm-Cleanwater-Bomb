@@ -109,6 +109,7 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 class basecamp;
@@ -155,12 +156,12 @@ bool ccb::domains::character::craft_consume_character_resources( Character &char
         return true;
     }
 
-    const character_resource_costs &resources = craft.get_making().get_character_resources();
+    const character_resource_costs &resources = ccb::domains::items::get_making( craft ).get_character_resources();
     if( resources.empty() ) {
         return true;
     }
 
-    const int batch = craft.get_making_batch_size();
+    const int batch = ccb::domains::items::get_making_batch_size( craft );
     target_progress = std::clamp( target_progress, 0, 10000000 );
 
     const auto process_resource = [&]( const int base_cost, const int available,
@@ -239,13 +240,13 @@ bool ccb::domains::character::craft_consume_step_tools( Character &char_self,  i
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return true;
     }
-    const recipe &rec = craft.get_making();
+    const recipe &rec = ccb::domains::items::get_making( craft );
     // A stepless recipe meters as a single implicit step whose progress is the
     // whole-recipe item_counter.
     const int n_steps = rec.has_steps() ? static_cast < int >( rec.steps().size() ) : 1;
-    const int batch = craft.get_making_batch_size();
-    const int cur_step = craft.get_current_step();
-    const double cur_progress = craft.get_step_progress();
+    const int batch = ccb::domains::items::get_making_batch_size( craft );
+    const int cur_step = ccb::domains::items::get_current_step( craft );
+    const double cur_progress = ccb::domains::items::get_step_progress( craft );
     const bool craft_done = craft.item_counter >= 10000000;
     // for_recipe rebuilds the nearby inventory and rescans qualities, too costly
     // to run every turn in a dense base; lean on the caller's cache when given.
@@ -279,20 +280,20 @@ bool ccb::domains::character::craft_consume_passive_step_tools( Character &char_
     if( char_self.has_trait( trait_DEBUG_HS ) ) {
         return true;
     }
-    const recipe &rec = craft.get_making();
+    const recipe &rec = ccb::domains::items::get_making( craft );
     if( !rec.has_steps() ) {
         return true;
     }
-    const time_point start = craft.get_passive_started_at();
+    const time_point start = ccb::domains::items::get_passive_started_at( craft );
     if( start == calendar::before_time_starts ) {
         return true;
     }
     // During an env pause ready_at is a polling cursor; the real deadline parks
     // in saved_ready_at.
-    time_point ready = craft.get_ready_at();
-    if( craft.get_pause_started_at() != calendar::before_time_starts &&
-        craft.get_saved_ready_at() != calendar::before_time_starts ) {
-        ready = craft.get_saved_ready_at();
+    time_point ready = ccb::domains::items::get_ready_at( craft );
+    if( ccb::domains::items::get_pause_started_at( craft ) != calendar::before_time_starts &&
+        ccb::domains::items::get_saved_ready_at( craft ) != calendar::before_time_starts ) {
+        ready = ccb::domains::items::get_saved_ready_at( craft );
     }
     const bool step_done = now >= ready;
     double f = 1.0;
@@ -302,7 +303,7 @@ bool ccb::domains::character::craft_consume_passive_step_tools( Character &char_
     }
 
     const int n_steps = static_cast < int >( rec.steps().size() );
-    const int cur_step = craft.get_current_step();
+    const int cur_step = ccb::domains::items::get_current_step( craft );
     std::vector < int > targets( n_steps, 0 );
     for( int s = 0; s < n_steps; ++s ) {
         if( s > cur_step ) {

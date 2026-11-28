@@ -37,6 +37,9 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const item_group_id Item_spawn_data_forest( "forest" );
@@ -349,12 +352,12 @@ item basecamp::make_fake_food( const nutrients &to_use ) const
 static time_point rot_time( const item &it, item *const container,
                             const float base_spoil_multiplier )
 {
-    if( !it.goes_bad() ) {
+    if( !ccb::domains::items::goes_bad( it ) ) {
         return calendar::turn_zero;
     }
     float spoil_mod = base_spoil_multiplier;
     if( container ) {
-        if( item_pocket *const pocket = container->contained_where( it ) ) {
+        if( item_pocket *const pocket = ccb::domains::items::contained_where( *(container),  it ) ) {
             spoil_mod *= pocket->spoil_multiplier();
         }
     }
@@ -363,7 +366,7 @@ static time_point rot_time( const item &it, item *const container,
         return calendar::turn_zero;
     }
     // @TODO: this does not handle fridges or things like root cellar, but maybe it shouldn't.
-    const time_duration rots_in = ( it.get_shelf_life() - it.get_rot() ) / spoil_mod;
+    const time_duration rots_in = ( ccb::domains::items::get_shelf_life( it ) - ccb::domains::items::get_rot( it ) ) / spoil_mod;
 
     // truncate to nearest day (gross)
     return ( ( calendar::turn + rots_in ) / 1_days ) * 1_days;
@@ -380,13 +383,13 @@ static std::optional<nutrients> nutrients_if_distributable( const item &it,
         return std::nullopt;
     }
     // Stuff like butchery refuse and other disgusting stuff
-    if( it.get_comestible_fun() < -6 ) {
+    if( ccb::domains::items::get_comestible_fun( it ) < -6 ) {
         return std::nullopt;
     }
     if( it.has_flag( flag_INEDIBLE ) ) {
         return std::nullopt;
     }
-    if( it.rotten() ) {
+    if( ccb::domains::items::rotten( it ) ) {
         return std::nullopt;
     }
     // Alcohol is specifically excluded until it can be turned into a vitamin/tracked by the larder
@@ -421,7 +424,7 @@ static ret_val<std::map<time_point, nutrients>> nutrients_from( item &it, item *
 {
     // nutrients consumed and when they will rot
     std::map<time_point, nutrients> consumed;
-    if( it.is_food_container() ) {
+    if( ccb::domains::items::is_food_container( it ) ) {
         std::vector<item *> to_remove;
         it.visit_items( [&]( item * content, item * const container ) {
             std::optional<nutrients> from_item = nutrients_if_distributable( *content, distribute_vitamins );

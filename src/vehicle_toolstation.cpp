@@ -25,6 +25,7 @@
 #include "vehicle_control.h"
 #include "vpart_range.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -101,7 +102,7 @@ bool valid_vehicle_tool_selection( Character &who, map &here, const vehicle &tar
     if( choice.source ) {
         const item_location tool = resolve_item_source( who, here, *choice.source );
         return tool && tool->is_owned_by( who, true ) && who.can_drop( *tool ).success() &&
-               tool->empty() && tool->toolmods().empty() &&
+               tool->empty() && ccb::domains::items::toolmods( *(tool) ).empty() &&
                available_types( target, station ).count( tool->typeId() ) > 0;
     }
     return std::any_of( target.get_tools( station ).begin(),

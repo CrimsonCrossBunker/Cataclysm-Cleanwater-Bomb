@@ -70,6 +70,8 @@
 #include "weather_type.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 reload_activity_actor::reload_activity_actor( item::reload_option &&opt, int extra_moves,
         bool owned ) : server_owned( owned )
@@ -209,7 +211,7 @@ void reload_activity_actor::reload_msg( Character &who, bool finished )
             add_msg( m_neutral, _( "You insert %dx %s into the %s." ), qty, ammo_name, reloadable_name );
         }
         make_reload_sound( who, reloadable );
-    } else if( reloadable.is_watertight_container() ) {
+    } else if( ccb::domains::items::is_watertight_container( reloadable ) ) {
         add_msg( m_neutral, _( "You refill the %s." ), reloadable_name );
     } else {
         add_msg( m_neutral, _( "You reload the %1$s with %2$s." ), reloadable_name, ammo_name );
@@ -237,7 +239,7 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
     const std::string reloadable_name = reloadable.tname();
     const bool ammo_is_filthy = ammo.is_filthy();
 
-    if( !reloadable.reload( who, ammo_loc, qty, pocket_index ) ) {
+    if( !ccb::domains::items::reload( reloadable,  who, ammo_loc, qty, pocket_index ) ) {
         return;
     }
 
@@ -359,7 +361,7 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
     // Auto-chain sibling wells so the player is not prompted once per well.
     // Inventory only - map items were not part of the player's original pick
     // and walking them can surface debugmsgs on unrelated nearby items.
-    if( !target_loc || !target_loc->uses_firing_requirements() ) {
+    if( !target_loc || !ccb::domains::items::uses_firing_requirements( *(target_loc) ) ) {
         return;
     }
     const std::vector<item_location> candidates =
@@ -370,7 +372,7 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
     int chain_pocket = -1;
     item_location chain_ammo;
     int idx = 0;
-    for( const item_pocket *p : target_loc->get_pockets( []( const item_pocket & ) {
+    for( const item_pocket *p : ccb::domains::items::get_pockets( *(target_loc),  []( const item_pocket & ) {
     return true;
 } ) ) {
         if( p->is_type( pocket_type::MAGAZINE_WELL ) && p->magazine_current() == nullptr ) {

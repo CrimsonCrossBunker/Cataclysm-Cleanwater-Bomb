@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/world/world_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -117,7 +118,7 @@ static void configure_world_spawn_item(
     }
     if( entry.has_flag(
             json_flag_PRESERVE_SPAWN_LOC ) ) {
-        entry.preserve_location( position );
+        ccb::domains::items::preserve_location( entry,  position );
     }
 }
 

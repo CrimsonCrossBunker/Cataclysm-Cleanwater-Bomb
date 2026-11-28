@@ -55,6 +55,7 @@
 #include "weather_type.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_docile( "docile" );
 static const efftype_id effect_paid( "paid" );
@@ -317,7 +318,7 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
         item from_base( tiedown->part().get_base() );
         item to_base( receiving->part().get_base() );
         const std::string furniture = from_base.get_var( "tied_down_furniture" );
-        from_base.remove_var( "tied_down_furniture" );
+        ccb::domains::items::remove_var( from_base,  "tied_down_furniture" );
         to_base.set_var( "tied_down_furniture", furniture );
         tiedown->part().set_base( std::move( from_base ) );
         receiving->part().set_base( std::move( to_base ) );

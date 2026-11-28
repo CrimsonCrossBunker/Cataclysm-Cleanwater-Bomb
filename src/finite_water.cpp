@@ -19,6 +19,7 @@
 #include "submap.h"
 #include "translations.h"
 #include "weather.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace finite_water
 {
@@ -993,7 +994,7 @@ item finite_liquid_from( const tripoint_abs_ms &p,
     result.charges = total;
     tile_location loc;
     const units::temperature minimum = units::from_celsius( source_terrain.liquid_source_min_temp );
-    result.set_item_temperature( locate_tile( here, p, loc ) && loc.in_bubble ?
+    ccb::domains::items::set_item_temperature( result,  locate_tile( here, p, loc ) && loc.in_bubble ?
                                  std::max( get_weather().get_temperature( loc.bub ), minimum ) : minimum );
     return result;
 }

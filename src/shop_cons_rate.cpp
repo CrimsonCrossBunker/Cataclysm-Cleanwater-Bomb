@@ -19,6 +19,7 @@
 #include "lua_platform_content.h"
 #include "npc.h"
 #include "shop_cons_rate.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -47,7 +48,7 @@ bool icg_entry::matches( item const &it, npc const &beta,
     return ( !condition || condition( temp ) ) &&
            ( !platform_condition || platform_condition( &it, beta, counterparty ) ) &&
            ( itype.is_empty() || it.typeId() == itype ) &&
-           ( category.is_empty() || it.get_category_shallow().id == category ) &&
+           ( category.is_empty() || ccb::domains::items::get_category_shallow( it ).id == category ) &&
            ( item_group.is_empty() ||
              item_group::group_contains_item( item_group, it.typeId() ) );
 }

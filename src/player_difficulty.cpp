@@ -33,6 +33,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -267,10 +268,10 @@ double player_difficulty::calc_armor_value( const Character &u )
     // check any other items the character has on them
     if( u.identity().prof ) {
         for( const item &i : u.identity().prof->items( true, std::vector<trait_id>() ) ) {
-            armor_val += head_protection * i.resist( damage_bash, false, bodypart_id( "head" ) );
-            armor_val += torso_protection * i.resist( damage_bash, false, bodypart_id( "torso" ) );
-            armor_val += arms_protection * i.resist( damage_bash, false, bodypart_id( "arm_r" ) );
-            armor_val += legs_protection * i.resist( damage_bash, false, bodypart_id( "leg_r" ) );
+            armor_val += head_protection * ccb::domains::items::resist( i,  damage_bash, false, bodypart_id( "head" ) );
+            armor_val += torso_protection * ccb::domains::items::resist( i,  damage_bash, false, bodypart_id( "torso" ) );
+            armor_val += arms_protection * ccb::domains::items::resist( i,  damage_bash, false, bodypart_id( "arm_r" ) );
+            armor_val += legs_protection * ccb::domains::items::resist( i,  damage_bash, false, bodypart_id( "leg_r" ) );
         }
     }
 

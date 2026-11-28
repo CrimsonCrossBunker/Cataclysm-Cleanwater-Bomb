@@ -102,31 +102,33 @@
 #include "weather_type.h"
 #include "weighted_list.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 
 static const skill_id skill_survival( "survival" );
 
-bool item::is_upgrade() const
+bool ccb::domains::items::is_upgrade( const item &item_self )
 {
-    if( !type->bionic ) {
+    if( !item_self.type->bionic ) {
         return false;
     }
-    return type->bionic->is_upgrade;
+    return item_self.type->bionic->is_upgrade;
 }
 
-std::vector<item_comp> item::get_uncraft_components() const
+std::vector<item_comp> ccb::domains::items::get_uncraft_components( const item &item_self )
 {
     std::vector<item_comp> ret;
-    if( components.empty() ) {
+    if( item_self.components.empty() ) {
         //If item wasn't crafted with specific components use default recipe
         std::vector<std::vector<item_comp>> recipe = recipe_dictionary::get_uncraft(
-                typeId() ).disassembly_requirements().get_components();
+                item_self.typeId() ).disassembly_requirements().get_components();
         for( std::vector<item_comp> &component : recipe ) {
             ret.push_back( component.front() );
         }
     } else {
         //Make a new vector of components from the registered components
-        for( const item_components::type_vector_pair &tvp : components ) {
+        for( const item_components::type_vector_pair &tvp : item_self.components ) {
             for( const item &component : tvp.second ) {
                 if( component.has_flag( flag_UNRECOVERABLE ) ) {
                     continue;
@@ -146,363 +148,363 @@ std::vector<item_comp> item::get_uncraft_components() const
     return ret;
 }
 
-void item::set_favorite( const bool favorite )
+void ccb::domains::items::set_favorite( item &item_self,  const bool favorite )
 {
-    is_favorite = favorite;
+    item_self.is_favorite = favorite;
 }
 
-const recipe &item::get_making() const
+const recipe &ccb::domains::items::get_making( const item &item_self )
 {
-    if( !craft_data_ ) {
-        debugmsg( "'%s' is not a craft or has a null recipe", tname() );
+    if( !item_self.runtime_state().craft_data_ ) {
+        debugmsg( "'%s' is not a craft or has a null recipe", item_self.tname() );
         static const recipe dummy{};
         return dummy;
     }
-    cata_assert( craft_data_->making );
-    return *craft_data_->making;
+    cata_assert( item_self.runtime_state().craft_data_->making );
+    return *item_self.runtime_state().craft_data_->making;
 }
 
-int item::get_making_batch_size() const
+int ccb::domains::items::get_making_batch_size( const item &item_self )
 {
-    if( !craft_data_ ) {
-        debugmsg( "'%s' is not a craft or has a null recipe", tname() );
+    if( !item_self.runtime_state().craft_data_ ) {
+        debugmsg( "'%s' is not a craft or has a null recipe", item_self.tname() );
         return 0;
     }
-    cata_assert( craft_data_->batch_size );
-    return craft_data_->batch_size;
+    cata_assert( item_self.runtime_state().craft_data_->batch_size );
+    return item_self.runtime_state().craft_data_->batch_size;
 }
 
-void item::set_tools_to_continue( bool value )
+void ccb::domains::items::set_tools_to_continue( item &item_self,  bool value )
 {
-    cata_assert( craft_data_ );
-    craft_data_->tools_to_continue = value;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->tools_to_continue = value;
 }
 
-bool item::has_tools_to_continue() const
+bool ccb::domains::items::has_tools_to_continue( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->tools_to_continue;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->tools_to_continue;
 }
 
-void item::set_step_tool_allocs( const std::vector<std::vector<step_tool_alloc>> &allocs )
+void ccb::domains::items::set_step_tool_allocs( item &item_self,  const std::vector<std::vector<step_tool_alloc>> &allocs )
 {
-    cata_assert( craft_data_ );
-    craft_data_->step_tool_allocs = allocs;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->step_tool_allocs = allocs;
 }
 
-craft_result_state &item::get_craft_results()
+craft_result_state &ccb::domains::items::get_craft_results( item &item_self )
 {
-    return craft_data_->completion;
+    return item_self.runtime_state().craft_data_->completion;
 }
 
-const craft_result_state &item::get_craft_results() const
+const craft_result_state &ccb::domains::items::get_craft_results( const item &item_self )
 {
-    return craft_data_->completion;
+    return item_self.runtime_state().craft_data_->completion;
 }
 
-const std::vector<std::vector<step_tool_alloc>> &item::get_step_tool_allocs() const
+const std::vector<std::vector<step_tool_alloc>> &ccb::domains::items::get_step_tool_allocs( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->step_tool_allocs;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->step_tool_allocs;
 }
 
-int item::get_current_step() const
+int ccb::domains::items::get_current_step( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    if( craft_data_->making && craft_data_->making->has_steps() ) {
-        int max_step = static_cast<int>( craft_data_->making->steps().size() ) - 1;
-        return std::clamp( craft_data_->current_step, 0, max_step );
+    cata_assert( item_self.runtime_state().craft_data_ );
+    if( item_self.runtime_state().craft_data_->making && item_self.runtime_state().craft_data_->making->has_steps() ) {
+        int max_step = static_cast<int>( item_self.runtime_state().craft_data_->making->steps().size() ) - 1;
+        return std::clamp( item_self.runtime_state().craft_data_->current_step, 0, max_step );
     }
     return 0;
 }
 
-void item::set_current_step( int step )
+void ccb::domains::items::set_current_step( item &item_self,  int step )
 {
-    cata_assert( craft_data_ );
-    craft_data_->current_step = step;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->current_step = step;
 }
 
-double item::get_step_progress() const
+double ccb::domains::items::get_step_progress( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->step_progress;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->step_progress;
 }
 
-void item::set_step_progress( double progress )
+void ccb::domains::items::set_step_progress( item &item_self,  double progress )
 {
-    cata_assert( craft_data_ );
-    craft_data_->step_progress = progress;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->step_progress = progress;
 }
 
-void item::mod_step_progress( double delta )
+void ccb::domains::items::mod_step_progress( item &item_self,  double delta )
 {
-    cata_assert( craft_data_ );
-    craft_data_->step_progress += delta;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->step_progress += delta;
 }
 
-const std::vector<attention_plan> &item::get_step_plans() const
+const std::vector<attention_plan> &ccb::domains::items::get_step_plans( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->step_plans;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->step_plans;
 }
 
-void item::set_step_plans( std::vector<attention_plan> plans )
+void ccb::domains::items::set_step_plans( item &item_self,  std::vector<attention_plan> plans )
 {
-    cata_assert( craft_data_ );
-    craft_data_->step_plans = std::move( plans );
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->step_plans = std::move( plans );
 }
 
-time_point item::get_passive_started_at() const
+time_point ccb::domains::items::get_passive_started_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->passive_started_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->passive_started_at;
 }
 
-void item::set_passive_started_at( time_point t )
+void ccb::domains::items::set_passive_started_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->passive_started_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->passive_started_at = t;
 }
 
-time_point item::get_ready_at() const
+time_point ccb::domains::items::get_ready_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->ready_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->ready_at;
 }
 
-void item::set_ready_at( time_point t )
+void ccb::domains::items::set_ready_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->ready_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->ready_at = t;
 }
 
-time_point item::get_alarm_at() const
+time_point ccb::domains::items::get_alarm_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->alarm_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->alarm_at;
 }
 
-void item::set_alarm_at( time_point t )
+void ccb::domains::items::set_alarm_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->alarm_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->alarm_at = t;
 }
 
-time_point item::get_fail_at() const
+time_point ccb::domains::items::get_fail_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->fail_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->fail_at;
 }
 
-void item::set_fail_at( time_point t )
+void ccb::domains::items::set_fail_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->fail_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->fail_at = t;
 }
 
-time_point item::get_pause_started_at() const
+time_point ccb::domains::items::get_pause_started_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->pause_started_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->pause_started_at;
 }
 
-void item::set_pause_started_at( time_point t )
+void ccb::domains::items::set_pause_started_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->pause_started_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->pause_started_at = t;
 }
 
-time_point item::get_saved_ready_at() const
+time_point ccb::domains::items::get_saved_ready_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->saved_ready_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->saved_ready_at;
 }
 
-void item::set_saved_ready_at( time_point t )
+void ccb::domains::items::set_saved_ready_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->saved_ready_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->saved_ready_at = t;
 }
 
-time_point item::get_saved_alarm_at() const
+time_point ccb::domains::items::get_saved_alarm_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->saved_alarm_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->saved_alarm_at;
 }
 
-void item::set_saved_alarm_at( time_point t )
+void ccb::domains::items::set_saved_alarm_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->saved_alarm_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->saved_alarm_at = t;
 }
 
-time_point item::get_saved_fail_at() const
+time_point ccb::domains::items::get_saved_fail_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->saved_fail_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->saved_fail_at;
 }
 
-void item::set_saved_fail_at( time_point t )
+void ccb::domains::items::set_saved_fail_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->saved_fail_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->saved_fail_at = t;
 }
 
-time_point item::get_env_check_at() const
+time_point ccb::domains::items::get_env_check_at( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->env_check_at;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->env_check_at;
 }
 
-void item::set_env_check_at( time_point t )
+void ccb::domains::items::set_env_check_at( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->env_check_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->env_check_at = t;
 }
 
-character_id item::get_crafter_id() const
+character_id ccb::domains::items::get_crafter_id( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->crafter_id;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->crafter_id;
 }
 
-void item::set_crafter_id( character_id id )
+void ccb::domains::items::set_crafter_id( item &item_self,  character_id id )
 {
-    cata_assert( craft_data_ );
-    craft_data_->crafter_id = id;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->crafter_id = id;
 }
 
-int item::get_passive_start_counter() const
+int ccb::domains::items::get_passive_start_counter( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->passive_start_counter;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->passive_start_counter;
 }
 
-void item::set_passive_start_counter( int c )
+void ccb::domains::items::set_passive_start_counter( item &item_self,  int c )
 {
-    cata_assert( craft_data_ );
-    craft_data_->passive_start_counter = c;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->passive_start_counter = c;
 }
 
-int item::get_passive_end_counter() const
+int ccb::domains::items::get_passive_end_counter( const item &item_self )
 {
-    cata_assert( craft_data_ );
-    return craft_data_->passive_end_counter;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    return item_self.runtime_state().craft_data_->passive_end_counter;
 }
 
-void item::set_passive_end_counter( int c )
+void ccb::domains::items::set_passive_end_counter( item &item_self,  int c )
 {
-    cata_assert( craft_data_ );
-    craft_data_->passive_end_counter = c;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->passive_end_counter = c;
 }
 
-bool item::is_awaiting_collection() const
+bool ccb::domains::items::is_awaiting_collection( const item &item_self )
 {
-    return craft_data_ && craft_data_->awaiting_collection;
+    return item_self.runtime_state().craft_data_ && item_self.runtime_state().craft_data_->awaiting_collection;
 }
 
-void item::set_awaiting_collection( bool v )
+void ccb::domains::items::set_awaiting_collection( item &item_self,  bool v )
 {
-    cata_assert( craft_data_ );
-    craft_data_->awaiting_collection = v;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->awaiting_collection = v;
 }
 
-const std::vector<craft_reservation::binding> &item::get_reservations() const
+const std::vector<craft_reservation::binding> &ccb::domains::items::get_reservations( const item &item_self )
 {
     static const std::vector<craft_reservation::binding> none;
-    return craft_data_ ? craft_data_->reservations : none;
+    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservations : none;
 }
 
-void item::set_reservations( std::vector<craft_reservation::binding> b )
+void ccb::domains::items::set_reservations( item &item_self,  std::vector<craft_reservation::binding> b )
 {
-    cata_assert( craft_data_ );
-    craft_data_->reservations = std::move( b );
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->reservations = std::move( b );
 }
 
-std::optional<tripoint_abs_ms> item::get_reserved_tile() const
+std::optional<tripoint_abs_ms> ccb::domains::items::get_reserved_tile( const item &item_self )
 {
-    return craft_data_ ? craft_data_->reserved_tile : std::nullopt;
+    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reserved_tile : std::nullopt;
 }
 
-void item::set_reserved_tile( std::optional<tripoint_abs_ms> tile )
+void ccb::domains::items::set_reserved_tile( item &item_self,  std::optional<tripoint_abs_ms> tile )
 {
-    cata_assert( craft_data_ );
-    craft_data_->reserved_tile = tile;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->reserved_tile = tile;
 }
 
-int64_t item::reservation_owner_token()
+int64_t ccb::domains::items::reservation_owner_token( item &item_self )
 {
-    cata_assert( craft_data_ );
-    if( craft_data_->reservation_owner == 0 ) {
+    cata_assert( item_self.runtime_state().craft_data_ );
+    if( item_self.runtime_state().craft_data_->reservation_owner == 0 ) {
         // From the persisted uid counter, so this cannot collide with a restored token.
-        craft_data_->reservation_owner = generate_next_item_uid();
+        item_self.runtime_state().craft_data_->reservation_owner = generate_next_item_uid();
     }
-    return craft_data_->reservation_owner;
+    return item_self.runtime_state().craft_data_->reservation_owner;
 }
 
-int64_t item::peek_reservation_owner_token() const
+int64_t ccb::domains::items::peek_reservation_owner_token( const item &item_self )
 {
-    return craft_data_ ? craft_data_->reservation_owner : 0;
+    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_owner : 0;
 }
 
-time_point item::get_reservation_expiry() const
+time_point ccb::domains::items::get_reservation_expiry( const item &item_self )
 {
-    return craft_data_ ? craft_data_->reservation_expires_at : calendar::before_time_starts;
+    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_expires_at : calendar::before_time_starts;
 }
 
-void item::set_reservation_expiry( time_point t )
+void ccb::domains::items::set_reservation_expiry( item &item_self,  time_point t )
 {
-    cata_assert( craft_data_ );
-    craft_data_->reservation_expires_at = t;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->reservation_expires_at = t;
 }
 
-uint8_t item::get_reservation_search_attempts() const
+uint8_t ccb::domains::items::get_reservation_search_attempts( const item &item_self )
 {
-    return craft_data_ ? craft_data_->reservation_search_attempts : 0;
+    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_search_attempts : 0;
 }
 
-void item::set_reservation_search_attempts( uint8_t n )
+void ccb::domains::items::set_reservation_search_attempts( item &item_self,  uint8_t n )
 {
-    cata_assert( craft_data_ );
-    craft_data_->reservation_search_attempts = n;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->reservation_search_attempts = n;
 }
 
-uint64_t item::get_reservation_pool_fingerprint() const
+uint64_t ccb::domains::items::get_reservation_pool_fingerprint( const item &item_self )
 {
-    return craft_data_ ? craft_data_->reservation_pool_fingerprint : 0;
+    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_pool_fingerprint : 0;
 }
 
-void item::set_reservation_pool_fingerprint( uint64_t f )
+void ccb::domains::items::set_reservation_pool_fingerprint( item &item_self,  uint64_t f )
 {
-    cata_assert( craft_data_ );
-    craft_data_->reservation_pool_fingerprint = f;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->reservation_pool_fingerprint = f;
 }
 
-uint8_t item::get_reservation_pause_reason() const
+uint8_t ccb::domains::items::get_reservation_pause_reason( const item &item_self )
 {
-    return craft_data_ ? craft_data_->reservation_pause_reason : 0;
+    return item_self.runtime_state().craft_data_ ? item_self.runtime_state().craft_data_->reservation_pause_reason : 0;
 }
 
-void item::set_reservation_pause_reason( uint8_t r )
+void ccb::domains::items::set_reservation_pause_reason( item &item_self,  uint8_t r )
 {
-    cata_assert( craft_data_ );
-    craft_data_->reservation_pause_reason = r;
+    cata_assert( item_self.runtime_state().craft_data_ );
+    item_self.runtime_state().craft_data_->reservation_pause_reason = r;
 }
 
 const cata::value_ptr<islot_comestible> &item::get_comestible() const
 {
-    if( is_craft() && !craft_data_->disassembly ) {
-        return find_type( craft_data_->making->result() )->comestible;
+    if( is_craft() && !runtime_state_.craft_data_->disassembly ) {
+        return find_type( runtime_state_.craft_data_->making->result() )->comestible;
     } else {
         return type->comestible;
     }
 }
 
-int item::get_recursive_disassemble_moves( const Character &guy ) const
+int ccb::domains::items::get_recursive_disassemble_moves( const item &item_self,  const Character &guy )
 {
-    int moves = recipe_dictionary::get_uncraft( type->get_id() ).time_to_craft_moves( guy,
+    int moves = recipe_dictionary::get_uncraft( item_self.type->get_id() ).time_to_craft_moves( guy,
         {}, recipe_time_flag::ignore_proficiencies );
-    std::vector<item_comp> to_be_disassembled = get_uncraft_components();
+    std::vector<item_comp> to_be_disassembled = ccb::domains::items::get_uncraft_components( item_self );
     while( !to_be_disassembled.empty() ) {
         item_comp current_comp = to_be_disassembled.back();
         to_be_disassembled.pop_back();
@@ -510,7 +512,7 @@ int item::get_recursive_disassemble_moves( const Character &guy ) const
         if( r.ident() != recipe_id::NULL_ID() ) {
             moves += r.time_to_craft_moves( guy,
                                             crafting_cost_context::for_proficiencies( guy ) ) * current_comp.count;
-            std::vector<item_comp> components = item( current_comp.type->get_id() ).get_uncraft_components();
+            std::vector<item_comp> components = ccb::domains::items::get_uncraft_components( item( current_comp.type->get_id() ) );
             for( item_comp &component : components ) {
                 component.count *= current_comp.count;
                 to_be_disassembled.push_back( component );
@@ -520,9 +522,9 @@ int item::get_recursive_disassemble_moves( const Character &guy ) const
     return moves;
 }
 
-size_t item::num_item_stacks() const
+size_t ccb::domains::items::num_item_stacks( const item &item_self )
 {
-    return contents.num_item_stacks();
+    return item_self.get_contents().num_item_stacks();
 }
 
 bool is_preferred_component( const item &component )
@@ -533,7 +535,7 @@ bool is_preferred_component( const item &component )
 bool is_preferred_component( const item &component, const Character &crafter )
 {
     const float survival = ccb::domains::character::get_greater_skill_or_knowledge_level( crafter,  skill_survival );
-    return component.is_container_empty() &&
+    return ccb::domains::items::is_container_empty( component ) &&
            ( survival < 3 || !component.has_flag( flag_HIDDEN_POISON ) ) &&
            ( survival < 5 || !component.has_flag( flag_HIDDEN_HALLU ) );
 }

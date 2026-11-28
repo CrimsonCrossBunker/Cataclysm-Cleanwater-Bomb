@@ -34,6 +34,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 static const gun_mode_id gun_mode_BURST( "BURST" );
@@ -141,7 +142,7 @@ const std::vector<pocket_consumption_entry> *resolve_firing_entries(
     // for host-owned modes, so a same-id override never splits def from cost.
     bool mod_owns = false;
     if( host.is_gun() ) {
-        for( const item *mod : host.gunmods() ) {
+        for( const item *mod : ccb::domains::items::gunmods( host ) ) {
             if( mod->type == nullptr || !mod->type->gunmod ) {
                 continue;
             }
@@ -173,15 +174,15 @@ const std::vector<pocket_consumption_entry> *resolve_firing_entries(
 
 bool consumption_uses_battery( const item &host, const std::string &pocket_id )
 {
-    if( const item_pocket *pocket = host.pocket_by_id( pocket_id ) ) {
-        return host.pocket_accepts_battery( pocket );
+    if( const item_pocket *pocket = ccb::domains::items::pocket_by_id( host,  pocket_id ) ) {
+        return ccb::domains::items::pocket_accepts_battery( host,  pocket );
     }
     if( host.is_tool() && ( host.has_flag( flag_USE_UPS ) ||
                             host.has_flag( flag_USES_BIONIC_POWER ) ) ) {
         for( const pocket_data &definition : host.type->pockets ) {
             if( definition.pocket_id == pocket_id ) {
                 const item_pocket base_pocket( &definition );
-                return host.pocket_accepts_battery( &base_pocket );
+                return ccb::domains::items::pocket_accepts_battery( host,  &base_pocket );
             }
         }
     }
@@ -202,11 +203,11 @@ int feasible_uses( const item &host,
     };
     std::vector<battery_entry> battery;
     for( const pocket_consumption_entry &e : entries ) {
-        const int q = host.effective_qty( e );
+        const int q = ccb::domains::items::effective_qty( host,  e );
         if( q <= 0 ) {
             continue;
         }
-        const int local = host.ammo_remaining_in_pocket( e.pocket );
+        const int local = ccb::domains::items::ammo_remaining_in_pocket( host,  e.pocket );
         if( consumption_uses_battery( host, e.pocket ) ) {
             battery.push_back( { q, local } );
         } else {
@@ -256,9 +257,9 @@ int feasible_uses( const item &host,
 
 static bool uses_firing_requirement_external_power( const item &host )
 {
-    return host.uses_firing_requirements() &&
+    return ccb::domains::items::uses_firing_requirements( host ) &&
            host.has_flag( flag_FIRING_EXT_POWER ) &&
-           host.get_gun_energy_drain() > 0_kJ;
+           ccb::domains::items::get_gun_energy_drain( host ) > 0_kJ;
 }
 
 static units::energy firing_requirement_external_power_available( const item &host,
@@ -308,7 +309,7 @@ static external_power_reservation reserve_firing_requirement_external_power(
     if( carrier == nullptr || uses <= 0 || !uses_firing_requirement_external_power( host ) ) {
         return reservation;
     }
-    int remaining = ceil_kilojoules( host.get_gun_energy_drain() * uses );
+    int remaining = ceil_kilojoules( ccb::domains::items::get_gun_energy_drain( host ) * uses );
     if( host.has_flag( flag_USE_UPS ) ) {
         reservation.ups_kj = static_cast<int>( std::min<int64_t>(
                 remaining, units::to_kilojoule( ccb::domains::character::available_ups( *(carrier) ) ) ) );
@@ -329,7 +330,7 @@ static bool consume_firing_requirement_external_power( item &host, Character *ca
     if( carrier == nullptr ) {
         return false;
     }
-    units::energy qty = host.get_gun_energy_drain() * uses;
+    units::energy qty = ccb::domains::items::get_gun_energy_drain( host ) * uses;
     if( host.has_flag( flag_USE_UPS ) ) {
         qty -= ccb::domains::character::consume_ups( *(carrier),  qty );
     }
@@ -345,16 +346,16 @@ int feasible_uses_with_external_power(
     const item &host, const std::vector<pocket_consumption_entry> &entries,
     int requested, map &here, const Character *carrier )
 {
-    const int cable = host.available_cable_charges( here );
-    const int ups = host.available_ups_charges( carrier );
-    const int bionic = host.available_bionic_charges( carrier );
+    const int cable = ccb::domains::items::available_cable_charges( host,  here );
+    const int ups = ccb::domains::items::available_ups_charges( host,  carrier );
+    const int bionic = ccb::domains::items::available_bionic_charges( host,  carrier );
     if( !uses_firing_requirement_external_power( host ) ) {
         return feasible_uses( host, entries, requested, cable + ups + bionic );
     }
     if( carrier == nullptr ) {
         return 0;
     }
-    const units::energy drain = host.get_gun_energy_drain();
+    const units::energy drain = ccb::domains::items::get_gun_energy_drain( host );
     if( drain <= 0_kJ ) {
         return feasible_uses( host, entries, requested, cable + ups + bionic );
     }
@@ -386,9 +387,9 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
                     int requested, map &here, const tripoint_bub_ms &pos,
                     Character *carrier )
 {
-    const int cable_initial = host.available_cable_charges( here );
-    const int ups_initial = host.available_ups_charges( carrier );
-    const int bionic_initial = host.available_bionic_charges( carrier );
+    const int cable_initial = ccb::domains::items::available_cable_charges( host,  here );
+    const int ups_initial = ccb::domains::items::available_ups_charges( host,  carrier );
+    const int bionic_initial = ccb::domains::items::available_bionic_charges( host,  carrier );
 
     const int allowed = feasible_uses_with_external_power( host, entries, requested, here, carrier );
     if( allowed <= 0 ) {
@@ -402,7 +403,7 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
     int bionic_left = std::max( 0, bionic_initial - reservation.bionic_kj );
 
     for( const pocket_consumption_entry &e : entries ) {
-        int qty = host.effective_qty( e ) * allowed;
+        int qty = ccb::domains::items::effective_qty( host,  e ) * allowed;
         if( qty <= 0 ) {
             continue;
         }
@@ -413,7 +414,7 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
             qty        -= from_cable;
         }
         if( qty > 0 ) {
-            const int from_local = host.ammo_consume_in_pocket( e.pocket, qty, here, pos );
+            const int from_local = ccb::domains::items::ammo_consume_in_pocket( host,  e.pocket, qty, here, pos );
             qty -= from_local;
         }
         if( battery && qty > 0 ) {
@@ -433,10 +434,10 @@ int multimag_drain( item &host, const std::vector<pocket_consumption_entry> &ent
     const int cable_used = cable_initial - cable_left;
     const int ups_used = ups_initial - reservation.ups_kj - ups_left;
     const int bionic_used = bionic_initial - reservation.bionic_kj - bionic_left;
-    if( cable_used > 0 && host.has_link_data() ) {
-        if( host.link().t_veh && host.link().efficiency >= MIN_LINK_EFFICIENCY ) {
-            host.link().t_veh->discharge_battery( here, cable_used, true );
-        } else if( const optional_vpart_position vp = here.veh_at( host.link().t_abs_pos ) ) {
+    if( cable_used > 0 && ccb::domains::items::has_link_data( host ) ) {
+        if( ccb::domains::items::link( host ).t_veh && ccb::domains::items::link( host ).efficiency >= MIN_LINK_EFFICIENCY ) {
+            ccb::domains::items::link( host ).t_veh->discharge_battery( here, cable_used, true );
+        } else if( const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( host ).t_abs_pos ) ) {
             vp->vehicle().discharge_battery( here, cable_used, true );
         }
     }

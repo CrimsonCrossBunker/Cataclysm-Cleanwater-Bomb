@@ -80,6 +80,7 @@
 #include "vitamin.h"
 #include "weighted_list.h"
 #include "item_core_internal.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const ammo_effect_str_id ammo_effect_COOKOFF( "COOKOFF" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
@@ -656,7 +657,7 @@ void Item_factory::finalize_pre( itype &obj )
     if( obj.book ) {
         if( obj.ememory_size == 0_KB ) {
             //PDF size varies wildly depending on page:image ratio
-            obj.ememory_size = 20_KB * item::pages_in_book( obj );
+            obj.ememory_size = 20_KB * ccb::domains::items::pages_in_book( obj );
         }
     }
 

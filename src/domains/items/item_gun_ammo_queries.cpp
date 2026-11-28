@@ -79,32 +79,35 @@
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const ammotype ammo_battery( "battery" );
 
-bool item::has_ammo() const
+bool ccb::domains::items::has_ammo( const item &item_self )
 {
-    const item *mag = ammo_identity_mag();
+    const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return mag->has_ammo();
+        return ccb::domains::items::has_ammo( *(mag) );
     }
     // Multimag gun identity is anchored to the projectile pocket; never
     // borrow sibling-pocket ammo (e.g. battery wells) when it is empty.
-    if( uses_firing_requirements() && is_gun() ) {
+    if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.is_gun() ) {
         return false;
     }
 
-    if( is_ammo() ) {
+    if( item_self.is_ammo() ) {
         return true;
     }
 
-    if( is_magazine() ) {
-        return !contents.empty() && contents.first_ammo().has_ammo();
+    if( item_self.is_magazine() ) {
+        return !item_self.get_contents().empty() && ccb::domains::items::has_ammo( item_self.get_contents().first_ammo() );
     }
 
-    auto mods = is_gun() ? gunmods() : toolmods();
+    auto mods = item_self.is_gun() ? ccb::domains::items::gunmods( item_self ) : ccb::domains::items::toolmods( item_self );
     for( const item *e : mods ) {
-        if( !e->type->mod->ammo_modifier.empty() && e->has_ammo() ) {
+        if( !e->type->mod->ammo_modifier.empty() && ccb::domains::items::has_ammo( *(e) ) ) {
             return true;
         }
     }
@@ -112,27 +115,27 @@ bool item::has_ammo() const
     return false;
 }
 
-bool item::has_ammo_data() const
+bool ccb::domains::items::has_ammo_data( const item &item_self )
 {
-    const item *mag = ammo_identity_mag();
+    const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return mag->has_ammo_data();
+        return ccb::domains::items::has_ammo_data( *(mag) );
     }
-    if( uses_firing_requirements() && is_gun() ) {
+    if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.is_gun() ) {
         return false;
     }
 
-    if( is_ammo() ) {
+    if( item_self.is_ammo() ) {
         return true;
     }
 
-    if( is_magazine() ) {
-        return !contents.empty() && contents.first_ammo().has_ammo_data();
+    if( item_self.is_magazine() ) {
+        return !item_self.get_contents().empty() && ccb::domains::items::has_ammo_data( item_self.get_contents().first_ammo() );
     }
 
-    auto mods = is_gun() ? gunmods() : toolmods();
+    auto mods = item_self.is_gun() ? ccb::domains::items::gunmods( item_self ) : ccb::domains::items::toolmods( item_self );
     for( const item *e : mods ) {
-        if( !e->type->mod->ammo_modifier.empty() && e->has_ammo_data() ) {
+        if( !e->type->mod->ammo_modifier.empty() && ccb::domains::items::has_ammo_data( *(e) ) ) {
             return true;
         }
     }
@@ -140,25 +143,25 @@ bool item::has_ammo_data() const
     return false;
 }
 
-const itype *item::ammo_data() const
+const itype *ccb::domains::items::ammo_data( const item &item_self )
 {
-    const item *mag = ammo_identity_mag();
+    const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
-        return mag->ammo_data();
+        return ccb::domains::items::ammo_data( *(mag) );
     }
-    if( uses_firing_requirements() && is_gun() ) {
+    if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.is_gun() ) {
         return nullptr;
     }
 
-    if( is_ammo() ) {
-        return type;
+    if( item_self.is_ammo() ) {
+        return item_self.type;
     }
 
-    if( is_magazine() ) {
-        return !contents.empty() ? contents.first_ammo().ammo_data() : nullptr;
+    if( item_self.is_magazine() ) {
+        return !item_self.get_contents().empty() ? ccb::domains::items::ammo_data( item_self.get_contents().first_ammo() ) : nullptr;
     }
 
-    auto mods = is_gun() ? gunmods() : toolmods();
+    auto mods = item_self.is_gun() ? ccb::domains::items::gunmods( item_self ) : ccb::domains::items::toolmods( item_self );
     for( const item *e : mods ) {
         if( !e->type->mod->ammo_modifier.empty() && !e->ammo_current().is_null() &&
             item_controller->has_template( e->ammo_current() ) ) {
@@ -171,7 +174,7 @@ const itype *item::ammo_data() const
 
 itype_id item::ammo_current() const
 {
-    const itype *ammo = ammo_data();
+    const itype *ammo = ccb::domains::items::ammo_data( *this );
     if( ammo ) {
         return ammo->get_id();
     }
@@ -182,35 +185,35 @@ itype_id item::ammo_current() const
     return itype_id::NULL_ID();
 }
 
-const item &item::loaded_ammo() const
+const item &ccb::domains::items::loaded_ammo( const item &item_self )
 {
-    const item *mag = ammo_identity_mag();
+    const item *mag = ccb::domains::items::ammo_identity_mag( item_self );
     if( mag ) {
         // Integral MAGAZINE primary returns the bare ammo item itself, not
         // a containing magazine; recursing on bare ammo lands at null.
         if( mag->is_ammo() ) {
             return *mag;
         }
-        return mag->loaded_ammo();
+        return ccb::domains::items::loaded_ammo( *(mag) );
     }
-    if( uses_firing_requirements() && is_gun() ) {
+    if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.is_gun() ) {
         return null_item_reference();
     }
 
-    if( is_magazine() ) {
-        return !contents.empty() ? contents.first_ammo() : null_item_reference();
+    if( item_self.is_magazine() ) {
+        return !item_self.get_contents().empty() ? item_self.get_contents().first_ammo() : null_item_reference();
     }
 
-    auto mods = is_gun() ? gunmods() : toolmods();
+    auto mods = item_self.is_gun() ? ccb::domains::items::gunmods( item_self ) : ccb::domains::items::toolmods( item_self );
     for( const item *e : mods ) {
-        const item &mod_ammo = e->loaded_ammo();
+        const item &mod_ammo = ccb::domains::items::loaded_ammo( *(e) );
         if( !mod_ammo.is_null() ) {
             return mod_ammo;
         }
     }
 
-    if( is_gun() && ammo_remaining( ) != 0 ) {
-        return contents.first_ammo();
+    if( item_self.is_gun() && item_self.ammo_remaining( ) != 0 ) {
+        return item_self.get_contents().first_ammo();
     }
     return null_item_reference();
 }
@@ -218,7 +221,7 @@ const item &item::loaded_ammo() const
 std::set<ammotype> item::ammo_types( bool conversion ) const
 {
     if( conversion ) {
-        const std::vector<const item *> &mods = is_gun() ? gunmods() : toolmods();
+        const std::vector<const item *> &mods = is_gun() ? ccb::domains::items::gunmods( *this ) : ccb::domains::items::toolmods( *this );
         for( const item *e : mods ) {
             if( !e->type->mod->ammo_modifier.empty() ) {
                 return e->type->mod->ammo_modifier;
@@ -265,46 +268,46 @@ itype_id item::ammo_default( bool conversion ) const
     return itype_id::NULL_ID();
 }
 
-std::string item::print_ammo( ammotype at, const item *gun ) const
+std::string ccb::domains::items::print_ammo( const item &item_self,  ammotype at, const item *gun )
 {
-    const item *mag = magazine_current();
+    const item *mag = ccb::domains::items::magazine_current( item_self );
     if( mag ) {
-        return mag->print_ammo( at, this );
-    } else if( has_flag( flag_USES_BIONIC_POWER ) ) {
+        return ccb::domains::items::print_ammo( *(mag),  at, (&item_self) );
+    } else if( item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
         return _( "energy" );
     }
 
     // for magazines if we have a gun in mind display damage as well
-    if( type->magazine ) {
+    if( item_self.type->magazine ) {
         if( gun ) {
-            return enumerate_as_string( type->magazine->cached_ammos[at],
+            return enumerate_as_string( item_self.type->magazine->cached_ammos[at],
             [gun]( const itype_id & id ) {
                 return string_format( "<info>%s</info>(%d)", id->nname( 1 ),
-                                      static_cast<int>( gun->gun_damage( id ).total_damage() ) );
+                                      static_cast<int>( ccb::domains::items::gun_damage( *(gun),  id ).total_damage() ) );
             } );
         } else {
-            return enumerate_as_string( type->magazine->cached_ammos[at],
+            return enumerate_as_string( item_self.type->magazine->cached_ammos[at],
             []( const itype_id & id ) {
                 return string_format( "<info>%s</info>", id->nname( 1 ) );
             } );
         }
     }
 
-    if( type->gun ) {
-        return enumerate_as_string( type->gun->cached_ammos[at],
-        [this]( const itype_id & id ) {
+    if( item_self.type->gun ) {
+        return enumerate_as_string( item_self.type->gun->cached_ammos[at],
+        [&item_self]( const itype_id & id ) {
             return string_format( "<info>%s(%d)</info>", id->nname( 1 ),
-                                  static_cast<int>( gun_damage( id ).total_damage() ) );
+                                  static_cast<int>( ccb::domains::items::gun_damage( item_self,  id ).total_damage() ) );
         } );
     }
 
     return "";
 }
 
-itype_id item::common_ammo_default( bool conversion ) const
+itype_id ccb::domains::items::common_ammo_default( const item &item_self,  bool conversion )
 {
-    for( const ammotype &at : ammo_types( conversion ) ) {
-        const item *mag = magazine_current();
+    for( const ammotype &at : item_self.ammo_types( conversion ) ) {
+        const item *mag = ccb::domains::items::magazine_current( item_self );
         if( mag && mag->type->magazine->type.count( at ) ) {
             itype_id res = at->default_ammotype();
             if( !res.is_empty() ) {
@@ -315,54 +318,54 @@ itype_id item::common_ammo_default( bool conversion ) const
     return itype_id::NULL_ID();
 }
 
-std::set<ammo_effect_str_id> item::ammo_effects( bool with_ammo ) const
+std::set<ammo_effect_str_id> ccb::domains::items::ammo_effects( const item &item_self,  bool with_ammo )
 {
-    if( !is_gun() ) {
+    if( !item_self.is_gun() ) {
         return std::set<ammo_effect_str_id>();
     }
 
-    std::set<ammo_effect_str_id> res = type->gun->ammo_effects;
-    if( with_ammo && has_ammo() ) {
-        res.insert( ammo_data()->ammo->ammo_effects.begin(), ammo_data()->ammo->ammo_effects.end() );
+    std::set<ammo_effect_str_id> res = item_self.type->gun->ammo_effects;
+    if( with_ammo && ccb::domains::items::has_ammo( item_self ) ) {
+        res.insert( ccb::domains::items::ammo_data( item_self )->ammo->ammo_effects.begin(), ccb::domains::items::ammo_data( item_self )->ammo->ammo_effects.end() );
     }
 
-    for( const item *mod : gunmods() ) {
+    for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
         res.insert( mod->type->gunmod->ammo_effects.begin(), mod->type->gunmod->ammo_effects.end() );
     }
 
     return res;
 }
 
-std::string item::ammo_sort_name() const
+std::string ccb::domains::items::ammo_sort_name( const item &item_self )
 {
-    if( is_magazine() || is_gun() || is_tool() ) {
-        const std::set<ammotype> &types = ammo_types();
+    if( item_self.is_magazine() || item_self.is_gun() || item_self.is_tool() ) {
+        const std::set<ammotype> &types = item_self.ammo_types();
         if( !types.empty() ) {
             return ammotype( *types.begin() )->name();
         }
     }
-    if( is_ammo() ) {
-        return ammo_type()->name();
+    if( item_self.is_ammo() ) {
+        return item_self.ammo_type()->name();
     }
     return "";
 }
 
-bool item::magazine_integral() const
+bool ccb::domains::items::magazine_integral( const item &item_self )
 {
-    return contents.has_pocket_type( pocket_type::MAGAZINE );
+    return item_self.get_contents().has_pocket_type( pocket_type::MAGAZINE );
 }
 
-bool item::uses_magazine() const
+bool ccb::domains::items::uses_magazine( const item &item_self )
 {
-    return contents.has_pocket_type( pocket_type::MAGAZINE_WELL );
+    return item_self.get_contents().has_pocket_type( pocket_type::MAGAZINE_WELL );
 }
 
-itype_id item::magazine_default( bool conversion ) const
+itype_id ccb::domains::items::magazine_default( const item &item_self,  bool conversion )
 {
     // consider modded ammo types
     itype_id ammo;
-    if( conversion && ( ammo = ammo_default(), !ammo.is_null() ) ) {
-        for( const itype_id &mag : contents.magazine_compatible() ) {
+    if( conversion && ( ammo = item_self.ammo_default(), !ammo.is_null() ) ) {
+        for( const itype_id &mag : item_self.get_contents().magazine_compatible() ) {
             auto mag_types = mag->magazine->type;
             if( mag_types.find( ammo->ammo->type ) != mag_types.end() ) {
                 return mag;
@@ -371,38 +374,38 @@ itype_id item::magazine_default( bool conversion ) const
     }
 
     // otherwise return the default
-    return contents.magazine_default();
+    return item_self.get_contents().magazine_default();
 }
 
-std::set<itype_id> item::magazine_compatible() const
+std::set<itype_id> ccb::domains::items::magazine_compatible( const item &item_self )
 {
-    return contents.magazine_compatible();
+    return item_self.get_contents().magazine_compatible();
 }
 
-std::vector<itype_id> item::magazines_default() const
+std::vector<itype_id> ccb::domains::items::magazines_default( const item &item_self )
 {
-    return contents.magazines_default();
+    return item_self.get_contents().magazines_default();
 }
 
-std::vector<item_pocket *> item::all_magazine_well_pockets()
+std::vector<item_pocket *> ccb::domains::items::all_magazine_well_pockets( item &item_self )
 {
-    return get_pockets(
+    return ccb::domains::items::get_pockets( item_self, 
     []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE_WELL );
     } );
 }
 
-std::vector<const item_pocket *> item::all_magazine_well_pockets() const
+std::vector<const item_pocket *> ccb::domains::items::all_magazine_well_pockets( const item &item_self )
 {
-    return get_pockets(
+    return ccb::domains::items::get_pockets( item_self, 
     []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE_WELL );
     } );
 }
 
-void item::dress_magazine_wells( bool insert_default_mag, bool fill_with_default_ammo )
+void ccb::domains::items::dress_magazine_wells( item &item_self,  bool insert_default_mag, bool fill_with_default_ammo )
 {
-    for( item_pocket *well : all_magazine_well_pockets() ) {
+    for( item_pocket *well : ccb::domains::items::all_magazine_well_pockets( item_self ) ) {
         item *current_mag = well->magazine_current();
         if( current_mag != nullptr ) {
             if( fill_with_default_ammo && current_mag->ammo_remaining() == 0 &&
@@ -418,7 +421,7 @@ void item::dress_magazine_wells( bool insert_default_mag, bool fill_with_default
         if( mag_id.is_null() ) {
             continue;
         }
-        item mag( mag_id, birthday() );
+        item mag( mag_id, ccb::domains::items::birthday( item_self ) );
         if( fill_with_default_ammo && !mag.ammo_default().is_null() ) {
             mag.ammo_set( mag.ammo_default() );
         }
@@ -426,53 +429,53 @@ void item::dress_magazine_wells( bool insert_default_mag, bool fill_with_default
     }
 }
 
-item *item::magazine_current()
+item *ccb::domains::items::magazine_current( item &item_self )
 {
-    return contents.magazine_current();
+    return item_self.get_contents().magazine_current();
 }
 
-const item *item::magazine_current() const
+const item *ccb::domains::items::magazine_current( const item &item_self )
 {
-    return contents.magazine_current();
+    return item_self.get_contents().magazine_current();
 }
 
-std::vector<item *> item::magazines_current()
+std::vector<item *> ccb::domains::items::magazines_current( item &item_self )
 {
-    return contents.magazines_current();
+    return item_self.get_contents().magazines_current();
 }
 
-std::vector<const item *> item::magazines_current() const
+std::vector<const item *> ccb::domains::items::magazines_current( const item &item_self )
 {
-    return contents.magazines_current();
+    return item_self.get_contents().magazines_current();
 }
 
-item_pocket *item::pocket_by_id( const std::string &id )
+item_pocket *ccb::domains::items::pocket_by_id( item &item_self,  const std::string &id )
 {
     if( id.empty() ) {
         return nullptr;
     }
-    std::vector<item_pocket *> hits = get_pockets(
+    std::vector<item_pocket *> hits = ccb::domains::items::get_pockets( item_self, 
     [&id]( const item_pocket & p ) {
         return p.get_pocket_data() && p.get_pocket_data()->pocket_id == id;
     } );
     return hits.empty() ? nullptr : hits.front();
 }
 
-const item_pocket *item::pocket_by_id( const std::string &id ) const
+const item_pocket *ccb::domains::items::pocket_by_id( const item &item_self,  const std::string &id )
 {
     if( id.empty() ) {
         return nullptr;
     }
-    std::vector<const item_pocket *> hits = get_pockets(
+    std::vector<const item_pocket *> hits = ccb::domains::items::get_pockets( item_self, 
     [&id]( const item_pocket & p ) {
         return p.get_pocket_data() && p.get_pocket_data()->pocket_id == id;
     } );
     return hits.empty() ? nullptr : hits.front();
 }
 
-int item::ammo_remaining_in_pocket( const std::string &id ) const
+int ccb::domains::items::ammo_remaining_in_pocket( const item &item_self,  const std::string &id )
 {
-    const item_pocket *p = pocket_by_id( id );
+    const item_pocket *p = ccb::domains::items::pocket_by_id( item_self,  id );
     if( p == nullptr ) {
         return 0;
     }
@@ -496,29 +499,29 @@ int item::ammo_remaining_in_pocket( const std::string &id ) const
     return 0;
 }
 
-int item::ammo_consume_in_pocket( const std::string &id, int qty, map &here,
+int ccb::domains::items::ammo_consume_in_pocket( item &item_self,  const std::string &id, int qty, map &here,
                                   const tripoint_bub_ms &pos )
 {
-    return contents.ammo_consume_in_pocket( id, qty, &here, pos );
+    return item_self.get_contents().ammo_consume_in_pocket( id, qty, &here, pos );
 }
 
-bool item::uses_firing_requirements() const
+bool ccb::domains::items::uses_firing_requirements( const item &item_self )
 {
     // itype-level firing_requirements is the item's own consumption, empty for a bare gunmod.
-    return type && !type->firing_requirements.empty();
+    return item_self.type && !item_self.type->firing_requirements.empty();
 }
 
-bool item::needs_charges_to_use() const
+bool ccb::domains::items::needs_charges_to_use( const item &item_self )
 {
-    return ammo_required() > 0 || get_gun_energy_drain() > 0_kJ ||
-           uses_firing_requirements();
+    return ccb::domains::items::ammo_required( item_self ) > 0 || ccb::domains::items::get_gun_energy_drain( item_self ) > 0_kJ ||
+           ccb::domains::items::uses_firing_requirements( item_self );
 }
 
-const item_pocket *item::primary_ammo_pocket() const
+const item_pocket *ccb::domains::items::primary_ammo_pocket( const item &item_self )
 {
     // MAGAZINE pockets count too: the schema accepts integral-mag items as
     // multimag primaries (e.g. integral cartridge well + battery well).
-    const std::vector<const item_pocket *> wells = get_pockets(
+    const std::vector<const item_pocket *> wells = ccb::domains::items::get_pockets( item_self, 
     []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE_WELL ) ||
                p.is_type( pocket_type::MAGAZINE );
@@ -527,8 +530,8 @@ const item_pocket *item::primary_ammo_pocket() const
         return nullptr;
     }
     const std::set<ammotype> *gun_ammo = nullptr;
-    if( type && type->gun ) {
-        gun_ammo = &type->gun->ammo;
+    if( item_self.type && item_self.type->gun ) {
+        gun_ammo = &item_self.type->gun->ammo;
     }
     auto matches_gun_ammo = [&gun_ammo]( const item_pocket * p ) {
         if( gun_ammo == nullptr || gun_ammo->empty() ) {
@@ -575,12 +578,12 @@ const item_pocket *item::primary_ammo_pocket() const
     return wells.front();
 }
 
-const item_pocket *item::pocket_for_ammo( const ammotype &at ) const
+const item_pocket *ccb::domains::items::pocket_for_ammo( const item &item_self,  const ammotype &at )
 {
     if( at.is_null() ) {
         return nullptr;
     }
-    const std::vector<const item_pocket *> wells = get_pockets(
+    const std::vector<const item_pocket *> wells = ccb::domains::items::get_pockets( item_self, 
     []( const item_pocket & p ) {
         return p.is_type( pocket_type::MAGAZINE_WELL ) ||
                p.is_type( pocket_type::MAGAZINE );
@@ -623,10 +626,10 @@ const item_pocket *item::pocket_for_ammo( const ammotype &at ) const
     return nullptr;
 }
 
-const item *item::ammo_identity_mag() const
+const item *ccb::domains::items::ammo_identity_mag( const item &item_self )
 {
-    if( uses_firing_requirements() && type && type->gun ) {
-        const item_pocket *p = primary_ammo_pocket();
+    if( ccb::domains::items::uses_firing_requirements( item_self ) && item_self.type && item_self.type->gun ) {
+        const item_pocket *p = ccb::domains::items::primary_ammo_pocket( item_self );
         if( p == nullptr ) {
             return nullptr;
         }
@@ -643,10 +646,10 @@ const item *item::ammo_identity_mag() const
         }
         return nullptr;
     }
-    return magazine_current();
+    return ccb::domains::items::magazine_current( item_self );
 }
 
-bool item::pocket_accepts_battery( const item_pocket *p ) const
+bool ccb::domains::items::pocket_accepts_battery( const item & /*item_self*/,  const item_pocket *p )
 {
     if( p == nullptr ) {
         return false;
@@ -674,13 +677,13 @@ bool item::pocket_accepts_battery( const item_pocket *p ) const
     return false;
 }
 
-bool item::pocket_is_primary_ammo( const item_pocket *p ) const
+bool ccb::domains::items::pocket_is_primary_ammo( const item &item_self,  const item_pocket *p )
 {
-    if( p == nullptr || !type || !type->gun || type->gun->ammo.empty() ) {
+    if( p == nullptr || !item_self.type || !item_self.type->gun || item_self.type->gun->ammo.empty() ) {
         return false;
     }
     for( const ammotype &at : p->ammo_types() ) {
-        if( type->gun->ammo.count( at ) ) {
+        if( item_self.type->gun->ammo.count( at ) ) {
             return true;
         }
     }
@@ -689,7 +692,7 @@ bool item::pocket_is_primary_ammo( const item_pocket *p ) const
             continue;
         }
         for( const ammotype &slot : allowed->magazine->type ) {
-            if( type->gun->ammo.count( slot ) ) {
+            if( item_self.type->gun->ammo.count( slot ) ) {
                 return true;
             }
         }

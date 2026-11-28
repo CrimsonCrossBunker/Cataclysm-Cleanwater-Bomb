@@ -26,6 +26,8 @@
 #include "martialarts.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const json_character_flag json_flag_NUMB( "NUMB" );
@@ -197,7 +199,7 @@ bool mounted_charge_activity_actor::valid_state( Character &who, const item *&we
     const item_location wielded = who.get_wielded_item();
     if( !wielded || wielded->uid().get_value() != weapon_uid ||
         wielded->typeId() != charge_item_type ||
-        !wielded->has_technique( tec_mounted_charge ) ||
+        !ccb::domains::items::has_technique( *(wielded),  tec_mounted_charge ) ||
         !wielded->type->mounted_charge || !wielded->type->mounted_charge->valid() ) {
         return false;
     }
@@ -344,7 +346,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         }
         if( struck_monster->is_dead() ) {
             for( item &ground_item : here.i_at( next ) ) {
-                if( ground_item.is_corpse() && ground_item.get_corpse_mon() == struck_monster->type &&
+                if( ground_item.is_corpse() && ccb::domains::items::get_corpse_mon( ground_item ) == struck_monster->type &&
                     std::find( existing_corpse_uids.begin(), existing_corpse_uids.end(),
                                ground_item.uid().get_value() ) == existing_corpse_uids.end() ) {
                     item corpse = ground_item;

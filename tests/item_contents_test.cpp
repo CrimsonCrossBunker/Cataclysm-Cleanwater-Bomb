@@ -23,6 +23,8 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "units.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -76,7 +78,7 @@ TEST_CASE( "removed_ammo_pockets_migrate_saved_items_without_debug_errors",
     contained.set_var( "legacy_pocket_test", "preserved" );
     const int64_t original_uid = contained.uid().get_value();
     item loaded( itype_mask_bunker );
-    REQUIRE_FALSE( loaded.has_pocket_type( removed_type ) );
+    REQUIRE_FALSE( ccb::domains::items::has_pocket_type( loaded,  removed_type ) );
 
     const std::string saved = saved_item_with_legacy_pocket( itype_mask_bunker, removed_type,
                               contained );
@@ -106,14 +108,14 @@ TEST_CASE( "removed_ammo_pockets_migrate_saved_items_without_debug_errors",
     map &here = get_map();
     const tripoint_bub_ms origin{ 60, 60, 0 };
     here.i_clear( origin );
-    reloaded.overflow( here, origin );
+    ccb::domains::items::overflow( reloaded,  here, origin );
     CHECK( reloaded.all_items_top( pocket_type::MIGRATION ).empty() );
     REQUIRE( here.i_at( origin ).size() == 1 );
     CHECK( here.i_at( origin ).begin()->typeId() == contained.typeId() );
     CHECK( here.i_at( origin ).begin()->ammo_remaining() == contained.ammo_remaining() );
     CHECK( here.i_at( origin ).begin()->get_owner() == contained.get_owner() );
     CHECK( here.i_at( origin ).begin()->get_var( "legacy_pocket_test" ) == "preserved" );
-    reloaded.overflow( here, origin );
+    ccb::domains::items::overflow( reloaded,  here, origin );
     CHECK( here.i_at( origin ).size() == 1 );
 }
 
@@ -126,18 +128,18 @@ TEST_CASE( "removed_integral_battery_loads_into_replacement_magazine", "[item][p
     charge.set_var( "legacy_pocket_test", "preserved" );
     const int64_t original_uid = charge.uid().get_value();
     item loaded( itype_rm13_armor );
-    REQUIRE_FALSE( loaded.has_pocket_type( pocket_type::MAGAZINE ) );
+    REQUIRE_FALSE( ccb::domains::items::has_pocket_type( loaded,  pocket_type::MAGAZINE ) );
     const std::string saved = saved_item_with_legacy_pocket( itype_rm13_armor, pocket_type::MAGAZINE,
                               charge );
     CHECK( capture_debugmsg_during( [&]() {
         loaded.deserialize( json_loader::from_string( saved ).get_object() );
     } ).empty() );
-    REQUIRE( loaded.magazine_current() != nullptr );
-    CHECK( loaded.magazine_current()->typeId() == itype_rm13_battery );
-    CHECK( loaded.magazine_current()->ammo_remaining() == saved_charges );
-    CHECK( loaded.magazine_current()->first_ammo().uid().get_value() == original_uid );
-    CHECK( loaded.magazine_current()->first_ammo().get_owner() == charge.get_owner() );
-    CHECK( loaded.magazine_current()->first_ammo().get_var( "legacy_pocket_test" ) == "preserved" );
+    REQUIRE( ccb::domains::items::magazine_current( loaded ) != nullptr );
+    CHECK( ccb::domains::items::magazine_current( loaded )->typeId() == itype_rm13_battery );
+    CHECK( ccb::domains::items::magazine_current( loaded )->ammo_remaining() == saved_charges );
+    CHECK( ccb::domains::items::first_ammo( *(ccb::domains::items::magazine_current( loaded )) ).uid().get_value() == original_uid );
+    CHECK( ccb::domains::items::first_ammo( *(ccb::domains::items::magazine_current( loaded )) ).get_owner() == charge.get_owner() );
+    CHECK( ccb::domains::items::first_ammo( *(ccb::domains::items::magazine_current( loaded )) ).get_var( "legacy_pocket_test" ) == "preserved" );
     CHECK( loaded.all_items_top( pocket_type::MIGRATION ).empty() );
 
     std::ostringstream roundtrip;
@@ -148,18 +150,18 @@ TEST_CASE( "removed_integral_battery_loads_into_replacement_magazine", "[item][p
         reloaded.deserialize( json_loader::from_string( roundtrip.str() ).get_object() );
     } ).empty() );
     REQUIRE( reloaded.all_items_top( pocket_type::MAGAZINE_WELL ).size() == 1 );
-    REQUIRE( reloaded.magazine_current() != nullptr );
-    CHECK( reloaded.magazine_current()->ammo_remaining() == saved_charges );
-    CHECK( reloaded.magazine_current()->first_ammo().uid().get_value() == original_uid );
+    REQUIRE( ccb::domains::items::magazine_current( reloaded ) != nullptr );
+    CHECK( ccb::domains::items::magazine_current( reloaded )->ammo_remaining() == saved_charges );
+    CHECK( ccb::domains::items::first_ammo( *(ccb::domains::items::magazine_current( reloaded )) ).uid().get_value() == original_uid );
 
     clear_map_without_vision();
     map &here = get_map();
     const tripoint_bub_ms origin{ 60, 60, 0 };
     here.i_clear( origin );
-    reloaded.overflow( here, origin );
+    ccb::domains::items::overflow( reloaded,  here, origin );
     CHECK( here.i_at( origin ).empty() );
-    REQUIRE( reloaded.magazine_current() != nullptr );
-    CHECK( reloaded.magazine_current()->ammo_remaining() == saved_charges );
+    REQUIRE( ccb::domains::items::magazine_current( reloaded ) != nullptr );
+    CHECK( ccb::domains::items::magazine_current( reloaded )->ammo_remaining() == saved_charges );
 }
 
 TEST_CASE( "existing_filter_pocket_keeps_saved_filter_installed", "[item][pocket][savegame]" )
@@ -173,9 +175,9 @@ TEST_CASE( "existing_filter_pocket_keeps_saved_filter_installed", "[item][pocket
     CHECK( capture_debugmsg_during( [&]() {
         loaded.deserialize( json_loader::from_string( saved ).get_object() );
     } ).empty() );
-    REQUIRE( loaded.magazine_current() != nullptr );
-    CHECK( loaded.magazine_current()->uid() == filter.uid() );
-    CHECK( loaded.magazine_current()->ammo_remaining() == 37 );
+    REQUIRE( ccb::domains::items::magazine_current( loaded ) != nullptr );
+    CHECK( ccb::domains::items::magazine_current( loaded )->uid() == filter.uid() );
+    CHECK( ccb::domains::items::magazine_current( loaded )->ammo_remaining() == 37 );
     CHECK( loaded.all_items_top( pocket_type::MIGRATION ).empty() );
 }
 
@@ -221,7 +223,7 @@ TEST_CASE( "item_contents" )
     }
 
     // check the items actually got added to the tool belt
-    REQUIRE( tool_belt.num_item_stacks() == 4 );
+    REQUIRE( ccb::domains::items::num_item_stacks( tool_belt ) == 4 );
     // tool belts are non-rigid
     CHECK( tool_belt.volume() == tool_belt_vol +
            hammer.volume() + tongs.volume() + wrench.volume() + crowbar.volume() );
@@ -231,23 +233,23 @@ TEST_CASE( "item_contents" )
     // check that individual (not including contained items) weight is correct
     CHECK( tool_belt.weight( false ) == tool_belt.type->weight );
     // check that the tool belt is "full"
-    CHECK( !tool_belt.can_contain( crowbar ).success() );
+    CHECK( !ccb::domains::items::can_contain( tool_belt,  crowbar ).success() );
 
-    tool_belt.force_insert_item( crowbar, pocket_type::CONTAINER );
-    CHECK( tool_belt.num_item_stacks() == 5 );
-    tool_belt.force_insert_item( crowbar, pocket_type::CONTAINER );
-    tool_belt.overflow( here, tripoint_bub_ms::zero );
-    CHECK( tool_belt.num_item_stacks() == 4 );
-    tool_belt.overflow( here, tripoint_bub_ms::zero );
+    ccb::domains::items::force_insert_item( tool_belt,  crowbar, pocket_type::CONTAINER );
+    CHECK( ccb::domains::items::num_item_stacks( tool_belt ) == 5 );
+    ccb::domains::items::force_insert_item( tool_belt,  crowbar, pocket_type::CONTAINER );
+    ccb::domains::items::overflow( tool_belt,  here, tripoint_bub_ms::zero );
+    CHECK( ccb::domains::items::num_item_stacks( tool_belt ) == 4 );
+    ccb::domains::items::overflow( tool_belt,  here, tripoint_bub_ms::zero );
     // overflow should only spill items if they can't fit
-    CHECK( tool_belt.num_item_stacks() == 4 );
+    CHECK( ccb::domains::items::num_item_stacks( tool_belt ) == 4 );
 
     tool_belt.remove_items_with( []( const item & it ) {
         return it.typeId() == itype_crowbar_pocket_test;
     } );
     // check to see that removing an item works
-    CHECK( tool_belt.num_item_stacks() == 3 );
-    tool_belt.spill_contents( tripoint_bub_ms::zero );
+    CHECK( ccb::domains::items::num_item_stacks( tool_belt ) == 3 );
+    ccb::domains::items::spill_contents( tool_belt,  tripoint_bub_ms::zero );
     CHECK( tool_belt.empty() );
 }
 
@@ -260,11 +262,11 @@ TEST_CASE( "overflow_on_combine", "[item]" )
     item_contents overfull_contents( purse.type->pockets );
     overfull_contents.force_insert_item( log, pocket_type::CONTAINER );
     capture_debugmsg_during( [&purse, &overfull_contents]() {
-        purse.combine( overfull_contents );
+        ccb::domains::items::combine( purse,  overfull_contents );
     } );
     map &here = get_map();
     here.i_clear( origin );
-    purse.overflow( here, origin );
+    ccb::domains::items::overflow( purse,  here, origin );
     CHECK( here.i_at( origin ).size() == 1 );
 }
 
@@ -274,9 +276,9 @@ TEST_CASE( "overflow_test", "[item]" )
     tripoint_bub_ms origin{ 60, 60, 0 };
     item purse( itype_purse );
     item log( itype_log );
-    purse.force_insert_item( log, pocket_type::MIGRATION );
+    ccb::domains::items::force_insert_item( purse,  log, pocket_type::MIGRATION );
     map &here = get_map();
-    purse.overflow( here, origin );
+    ccb::domains::items::overflow( purse,  here, origin );
     CHECK( here.i_at( origin ).size() == 1 );
 }
 
@@ -288,7 +290,7 @@ TEST_CASE( "overflow_test_into_parent_item", "[item]" )
     tripoint_bub_ms origin{ 60, 60, 0 };
     item jar( itype_jar_glass_sealed );
     item pickle( itype_pickle );
-    pickle.force_insert_item( pickle, pocket_type::MIGRATION );
+    ccb::domains::items::force_insert_item( pickle,  pickle, pocket_type::MIGRATION );
     jar.put_in( pickle, pocket_type::CONTAINER );
     int contents_pre = 0;
     for( item *it : jar.all_items_top() ) {

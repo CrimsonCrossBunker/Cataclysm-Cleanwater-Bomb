@@ -30,6 +30,7 @@
 #include "vehicle_selector.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace item_repair
 {
@@ -43,10 +44,10 @@ bool mending_choice_available( Character &who, const item &target, const mending
         return false;
     }
     if( choice.debug_toggle ) {
-        return who.has_trait( trait_DEBUG_HS ) && target.faults_potential().count( choice.fault ) &&
-               target.has_fault( choice.fault ) == choice.expected_fault;
+        return who.has_trait( trait_DEBUG_HS ) && ccb::domains::items::faults_potential( target ).count( choice.fault ) &&
+               ccb::domains::items::has_fault( target,  choice.fault ) == choice.expected_fault;
     }
-    return target.has_fault( choice.fault ) && choice.fix.is_valid() &&
+    return ccb::domains::items::has_fault( target,  choice.fault ) && choice.fix.is_valid() &&
            choice.fault->get_fixes().count( choice.fix ) && can_mend_fault( who, *choice.fix );
 }
 } // namespace
@@ -264,9 +265,9 @@ bool start_owned_mending( Character &who, map &here, mending_selection selection
 
     if( selection.debug_toggle ) {
         if( selection.expected_fault ) {
-            target->remove_fault( selection.fault );
+            ccb::domains::items::remove_fault( *(target),  selection.fault );
         } else {
-            target->set_fault( selection.fault, true, nullptr, true );
+            ccb::domains::items::set_fault( *(target),  selection.fault, true, nullptr, true );
         }
         target.on_contents_changed();
         who.set_moves( 0 );
@@ -285,7 +286,7 @@ std::vector<tool_option> tools_for( Character &you, const item_location &target 
     if( !target || target->damage() <= target->degradation() ) {
         return result;
     }
-    const std::set<itype_id> &supported = target->repaired_with();
+    const std::set<itype_id> &supported = ccb::domains::items::repaired_with( *(target) );
     const std::vector<item_location> tools = ccb::domains::character::nearby( you,  [&supported, &target]( const item * it,
     const item * ) {
         return it != target.get_item() && supported.count( it->typeId() ) > 0;

@@ -68,6 +68,8 @@
 #include "weather.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -831,7 +833,7 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
     creature_tracker &creatures = get_creature_tracker();
     for( auto pushee = items.begin(); pushee != items.end(); ) {
         if( pushee->typeId() != itype_rock ||
-            pushee->age() < 1_turns ) {
+            ccb::domains::items::age( *(pushee) ) < 1_turns ) {
             pushee++;
         } else {
             std::vector<tripoint_bub_ms> valid;
@@ -842,7 +844,7 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
             }
             if( !valid.empty() ) {
                 item tmp = *pushee;
-                tmp.set_age( 0_turns );
+                ccb::domains::items::set_age( tmp,  0_turns );
                 pushee = items.erase( pushee );
                 tripoint_bub_ms newp = random_entry( valid );
                 pd.here.add_item_or_charges( newp, tmp );
@@ -1035,11 +1037,11 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
         map_stack items_here = here.i_at( p );
         std::vector<item> new_content;
         for( auto it = items_here.begin(); it != items_here.end(); ) {
-            if( it->will_explode_in_fire() ) {
+            if( ccb::domains::items::will_explode_in_fire( *(it) ) ) {
                 // We need to make a copy because the iterator validity is not predictable
                 item copy = *it;
                 it = items_here.erase( it );
-                if( copy.detonate( p, new_content ) ) {
+                if( ccb::domains::items::detonate( copy,  p, new_content ) ) {
                     // Need to restart, iterators may not be valid
                     it = items_here.begin();
                 }
@@ -1057,7 +1059,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
             // destroyed by the fire, this changes the item weight, but may not actually
             // destroy it. We need to spawn products anyway.
             const units::mass old_weight = fuel->weight( false );
-            bool destroyed = fuel->burn( frd );
+            bool destroyed = ccb::domains::items::burn( *(fuel),  frd );
             // If the item is considered destroyed, it may have negative charge count,
             // see `item::burn?. This in turn means `item::weight` returns a negative value,
             // which we can not use, so only call `weight` when it's still an existing item.
@@ -1072,7 +1074,7 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
                 if( !fuel->has_flag( json_flag_NO_UNLOAD ) ) {
                     const std::list<item *> content_list = fuel->all_items_top();
                     for( item *it : content_list ) {
-                        if( !it->is_irremovable() ) {
+                        if( !ccb::domains::items::is_irremovable( *(it) ) ) {
                             new_content.emplace_back( *it );
                         }
                     }

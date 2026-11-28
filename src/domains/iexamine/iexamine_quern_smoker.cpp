@@ -134,6 +134,7 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const itype_id itype_charcoal( "charcoal" );
 
@@ -169,7 +170,7 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
         }
         const int available = entry->count_by_charges() ? combined.charges_of( type ) :
                               combined.amount_of( type );
-        const units::volume unit_volume = entry->base_volume();
+        const units::volume unit_volume = ccb::domains::items::base_volume( *(entry) );
         const int fitting = unit_volume > 0_ml ? std::min<int>( available, remaining / unit_volume ) :
                             available;
         choice_labels.push_back( string_format( "%d %s", available, item::nname( type, available ) ) );

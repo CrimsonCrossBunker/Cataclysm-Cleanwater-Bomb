@@ -54,6 +54,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_HEAVY_HIT( "HEAVY_HIT" );
@@ -176,7 +177,7 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
         return std::nullopt;
     }
     if( ammo->count_by_charges() && ammo->charges > 1 ) {
-        ammo->mod_charges( -1 );
+        ccb::domains::items::mod_charges( *(ammo),  -1 );
         ammo.on_contents_changed();
     } else {
         ammo.remove_item();

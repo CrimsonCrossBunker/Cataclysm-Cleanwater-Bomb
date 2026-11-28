@@ -21,6 +21,12 @@
 #include "value_ptr.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 #if defined(LOCALIZE)
     #include "translation_manager.h"
@@ -619,7 +625,7 @@ TEST_CASE( "weapon_fouling", "[item][tname][fouling][dirt]" )
         Character &player_character = get_player_character();
         // Ensure the player and gun are normal size to prevent "too big" or "too small" suffix in tname
         ccb::domains::character::clear_mutations( player_character );
-        REQUIRE( gun.get_sizing( player_character ) == item::sizing::ignore );
+        REQUIRE( ccb::domains::items::get_sizing( gun,  player_character ) == item::sizing::ignore );
         REQUIRE_FALSE( gun.has_flag( flag_OVERSIZE ) );
         REQUIRE_FALSE( gun.has_flag( flag_UNDERSIZE ) );
 
@@ -629,8 +635,8 @@ TEST_CASE( "weapon_fouling", "[item][tname][fouling][dirt]" )
         }
 
         WHEN( "it is fouled" ) {
-            gun.set_fault( fault_gun_dirt );
-            REQUIRE( gun.has_fault( fault_gun_dirt ) );
+            ccb::domains::items::set_fault( gun,  fault_gun_dirt );
+            REQUIRE( ccb::domains::items::has_fault( gun,  fault_gun_dirt ) );
 
             // Max dirt is 10,000
 
@@ -691,7 +697,7 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
     item bag( itype_bag_plastic );
     item bag_garbage( itype_bag_garbage );
     item hammer( itype_hammer );
-    rock.clear_itype_variant();
+    ccb::domains::items::clear_itype_variant( rock );
     item rock2( itype_rock );
     const std::string color_pref =
         "<color_c_green>++</color>\u00A0";
@@ -702,9 +708,9 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
 
         backpack_hiking.put_in( rock, pocket_type::CONTAINER );
 
-        std::string const rock_nested_tname = colorize( rock.tname(), rock.color_in_inventory() );
-        std::string const hammers_nested_tname = colorize( hammer.tname( 2 ), rock.color_in_inventory() );
-        std::string const rocks_nested_tname = colorize( rock.tname( 2 ), rock.color_in_inventory() );
+        std::string const rock_nested_tname = colorize( rock.tname(), ccb::domains::items::color_in_inventory( rock ) );
+        std::string const hammers_nested_tname = colorize( hammer.tname( 2 ), ccb::domains::items::color_in_inventory( rock ) );
+        std::string const rocks_nested_tname = colorize( rock.tname( 2 ), ccb::domains::items::color_in_inventory( rock ) );
         REQUIRE( rock_nested_tname == "<color_c_light_gray>TEST rock</color>" );
         SECTION( "single rock" ) {
             CHECK( backpack_hiking.tname( 1 ) == color_pref + "hiking backpack " + nesting_sym + " " +
@@ -716,31 +722,31 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
                    " 2 " + rocks_nested_tname );
         }
         SECTION( "several stacks" ) {
-            REQUIRE( rock.get_category_shallow().id != purse.get_category_shallow().id );
+            REQUIRE( ccb::domains::items::get_category_shallow( rock ).id != ccb::domains::items::get_category_shallow( purse ).id );
             backpack_hiking.put_in( rock, pocket_type::CONTAINER );
             backpack_hiking.put_in( purse, pocket_type::CONTAINER );
             CHECK( backpack_hiking.tname( 1 ) == color_pref + "hiking backpack " + nesting_sym + " 2 items" );
         }
         SECTION( "several stacks of same category" ) {
-            REQUIRE( rock.get_category_shallow().id == rock2.get_category_shallow().id );
+            REQUIRE( ccb::domains::items::get_category_shallow( rock ).id == ccb::domains::items::get_category_shallow( rock2 ).id );
             backpack_hiking.put_in( rock, pocket_type::CONTAINER );
             backpack_hiking.put_in( rock2, pocket_type::CONTAINER );
             CHECK( backpack_hiking.tname( 1 ) ==
                    color_pref + "hiking backpack " + nesting_sym + " 2 " +
-                   colorize( rock.get_category_shallow().name_noun( 2 ), c_magenta ) );
+                   colorize( ccb::domains::items::get_category_shallow( rock ).name_noun( 2 ), c_magenta ) );
         }
         SECTION( "several stacks of variants" ) {
             item rock_blue( itype_test_rock );
             item rock_green( itype_test_rock );
-            rock_blue.set_itype_variant( "test_rock_blue" );
-            rock_green.set_itype_variant( "test_rock_green" );
+            ccb::domains::items::set_itype_variant( rock_blue,  "test_rock_blue" );
+            ccb::domains::items::set_itype_variant( rock_green,  "test_rock_green" );
             backpack_hiking.put_in( rock_blue, pocket_type::CONTAINER );
             backpack_hiking.put_in( rock_green, pocket_type::CONTAINER );
             CHECK( backpack_hiking.tname( 1 ) == color_pref + "hiking backpack " + nesting_sym +
                    " 3 " + rocks_nested_tname );
         }
         SECTION( "dominant type" ) {
-            backpack_hiking.clear_items();
+            ccb::domains::items::clear_items( backpack_hiking );
             REQUIRE( backpack_hiking.put_in( hammer, pocket_type::CONTAINER ).success() );
             REQUIRE( backpack_hiking.put_in( hammer, pocket_type::CONTAINER ).success() );
             REQUIRE( backpack_hiking.put_in( bag, pocket_type::CONTAINER ).success() );
@@ -748,35 +754,35 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
                    hammers_nested_tname + " / 3 items" );
         }
         SECTION( "dominant category" ) {
-            backpack_hiking.clear_items();
-            REQUIRE( rock.get_category_shallow().id == rock2.get_category_shallow().id );
+            ccb::domains::items::clear_items( backpack_hiking );
+            REQUIRE( ccb::domains::items::get_category_shallow( rock ).id == ccb::domains::items::get_category_shallow( rock2 ).id );
             REQUIRE( backpack_hiking.put_in( rock, pocket_type::CONTAINER ).success() );
             REQUIRE( backpack_hiking.put_in( rock2, pocket_type::CONTAINER ).success() );
-            REQUIRE( rock.get_category_of_contents().id == rock2.get_category_of_contents().id );
-            REQUIRE( rock.get_category_of_contents().id != purse.get_category_of_contents().id );
+            REQUIRE( ccb::domains::items::get_category_of_contents( rock ).id == ccb::domains::items::get_category_of_contents( rock2 ).id );
+            REQUIRE( ccb::domains::items::get_category_of_contents( rock ).id != ccb::domains::items::get_category_of_contents( purse ).id );
             REQUIRE( backpack_hiking.put_in( purse, pocket_type::CONTAINER ).success() );
             CHECK( backpack_hiking.tname( 1 ) ==
                    color_pref + "hiking backpack " + nesting_sym + " 2 " +
-                   colorize( rock.get_category_shallow().name_noun( 2 ), c_magenta ) + " / 3 items" );
+                   colorize( ccb::domains::items::get_category_shallow( rock ).name_noun( 2 ), c_magenta ) + " / 3 items" );
         }
         SECTION( "container has whitelist" ) {
             std::string const wlmark = "⁺";
-            REQUIRE( backpack_hiking.get_container_pockets().size() >= 2 );
-            backpack_hiking.get_container_pockets().front()->settings.whitelist_item(
+            REQUIRE( ccb::domains::items::get_container_pockets( backpack_hiking ).size() >= 2 );
+            ccb::domains::items::get_container_pockets( backpack_hiking ).front()->settings.whitelist_item(
                 itype_rock );
             CHECK( backpack_hiking.tname( 1 ) == color_pref + "hiking backpack" +
                    colorize( wlmark, c_dark_gray ) + " " + nesting_sym + " " + rock_nested_tname );
-            backpack_hiking.get_container_pockets()[1]->settings.set_was_edited();
+            ccb::domains::items::get_container_pockets( backpack_hiking )[1]->settings.set_was_edited();
             // different pocket was edited
             CHECK( backpack_hiking.tname( 1 ) == color_pref + "hiking backpack" +
                    colorize( wlmark, c_dark_gray ) + " " + nesting_sym + " " + rock_nested_tname );
-            backpack_hiking.get_container_pockets()[0]->settings.set_was_edited();
+            ccb::domains::items::get_container_pockets( backpack_hiking )[0]->settings.set_was_edited();
             CHECK( backpack_hiking.tname( 1 ) == color_pref + "hiking backpack" +
                    colorize( wlmark, c_light_gray ) + " " + nesting_sym + " " + rock_nested_tname );
         }
     }
 
-    std::string const purse_color = get_tag_from_color( purse.color_in_inventory() );
+    std::string const purse_color = get_tag_from_color( ccb::domains::items::color_in_inventory( purse ) );
     std::string const color_end_tag = "</color>";
     SECTION( "multi-level nesting" ) {
         purse.put_in( rock, pocket_type::CONTAINER );
@@ -812,17 +818,17 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
         SECTION( "dominant nested category" ) {
             REQUIRE( bag.put_in( rock, pocket_type::CONTAINER ).success() );
             REQUIRE( bag_garbage.put_in( rock, pocket_type::CONTAINER ).success() );
-            REQUIRE( bag.get_category_of_contents().id == rock.get_category_of_contents().id );
-            REQUIRE( bag_garbage.get_category_of_contents().id == rock.get_category_of_contents().id );
+            REQUIRE( ccb::domains::items::get_category_of_contents( bag ).id == ccb::domains::items::get_category_of_contents( rock ).id );
+            REQUIRE( ccb::domains::items::get_category_of_contents( bag_garbage ).id == ccb::domains::items::get_category_of_contents( rock ).id );
             REQUIRE( backpack_hiking.put_in( bag_garbage, pocket_type::CONTAINER ).success() );
             REQUIRE( backpack_hiking.put_in( bag, pocket_type::CONTAINER ).success() );
             item bag2( itype_bag_plastic );
             REQUIRE( bag2.put_in( hammer, pocket_type::CONTAINER ).success() );
-            REQUIRE( bag.get_category_of_contents().id != bag2.get_category_of_contents().id );
+            REQUIRE( ccb::domains::items::get_category_of_contents( bag ).id != ccb::domains::items::get_category_of_contents( bag2 ).id );
             REQUIRE( backpack_hiking.put_in( bag2, pocket_type::CONTAINER ).success() );
             CHECK( backpack_hiking.tname( 1 ) ==
                    color_pref + "hiking backpack " + nesting_sym + " 2 " +
-                   colorize( rock.get_category_shallow().name_noun( 2 ), c_magenta ) + " / 3 items" );
+                   colorize( ccb::domains::items::get_category_shallow( rock ).name_noun( 2 ), c_magenta ) + " / 3 items" );
         }
     }
     tname::segment_bitset type_only;
@@ -830,7 +836,7 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
     SECTION( "aggregated food stats" ) {
         avatar &u = get_avatar();
         item salt( itype_salt_test );
-        std::string const cat_food_str = salt.get_category_shallow().name_noun( 2 );
+        std::string const cat_food_str = ccb::domains::items::get_category_shallow( salt ).name_noun( 2 );
         item pepper( itype_pepper_test );
         item juniper( itype_juniper );
         item ration( itype_protein_bar_evac );
@@ -851,7 +857,7 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
         }
 
         SECTION( "non-perishable" ) {
-            REQUIRE( ( !juniper.goes_bad() && !ration.goes_bad() ) );
+            REQUIRE( ( !ccb::domains::items::goes_bad( juniper ) && !ccb::domains::items::goes_bad( ration ) ) );
             REQUIRE( ( ccb::domains::character::will_eat( u,  juniper ).value() == edible_rating::EDIBLE &&
                        ccb::domains::character::will_eat( u,  ration ).value() == edible_rating::EDIBLE ) );
             REQUIRE( bag.put_in( juniper, pocket_type::CONTAINER ).success() );
@@ -875,17 +881,17 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
             std::string fresh_str( " (fresh)" );
             std::string frozen_str;
 
-            REQUIRE( ( carrot.goes_bad() && second_food.goes_bad() ) );
+            REQUIRE( ( ccb::domains::items::goes_bad( carrot ) && ccb::domains::items::goes_bad( second_food ) ) );
             REQUIRE( ( ccb::domains::character::will_eat( u,  carrot ).value() == edible_rating::EDIBLE &&
                        ccb::domains::character::will_eat( u,  second_food ).value() == edible_rating::EDIBLE ) );
-            REQUIRE( ( carrot.is_fresh() && second_food.is_fresh() ) );
+            REQUIRE( ( ccb::domains::items::is_fresh( carrot ) && ccb::domains::items::is_fresh( second_food ) ) );
 
             if( rotten ) {
-                carrot.set_relative_rot( 99 );
-                REQUIRE_FALSE( carrot.is_fresh() );
+                ccb::domains::items::set_relative_rot( carrot,  99 );
+                REQUIRE_FALSE( ccb::domains::items::is_fresh( carrot ) );
                 fresh_str = std::string{};
                 if( both_rotten ) {
-                    second_food.set_relative_rot( 99 );
+                    ccb::domains::items::set_relative_rot( second_food,  99 );
                     fresh_str = " (rotten)";
                     color = c_brown;
                 }
@@ -921,11 +927,11 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
 
     SECTION( "aggregated clothing stats" ) {
         item pants( itype_pants );
-        pants.clear_itype_variant();
+        ccb::domains::items::clear_itype_variant( pants );
         pants.set_flag( flag_FIT );
         bool same_item = GENERATE( true, false );
         item second_item( same_item ? itype_pants : itype_jeans );
-        second_item.clear_itype_variant();
+        ccb::domains::items::clear_itype_variant( second_item );
         second_item.set_flag( flag_FIT );
         REQUIRE( ( pants.has_flag( flag_VARSIZE ) && second_item.has_flag( flag_VARSIZE ) ) );
 
@@ -935,17 +941,17 @@ TEST_CASE( "nested_items_tname", "[item][tname]" )
         bool both_unfit = unfit ? GENERATE( true, false ) : false;
         CAPTURE( same_item, damaged, both_damaged, unfit, both_unfit );
 
-        std::string const cat_cl_str = pants.get_category_shallow().name_noun( 2 );
+        std::string const cat_cl_str = ccb::domains::items::get_category_shallow( pants ).name_noun( 2 );
         std::string const pants_tname = pants.tname( 2, type_only );
-        std::string dura_str = pants.durability_indicator();
+        std::string dura_str = ccb::domains::items::durability_indicator( pants );
         std::string fit_str;
 
         if( damaged ) {
-            pants.inc_damage();
+            ccb::domains::items::inc_damage( pants );
             dura_str = std::string{};
             if( both_damaged ) {
-                second_item.inc_damage();
-                dura_str = pants.durability_indicator();
+                ccb::domains::items::inc_damage( second_item );
+                dura_str = ccb::domains::items::durability_indicator( pants );
             }
         }
         if( unfit ) {

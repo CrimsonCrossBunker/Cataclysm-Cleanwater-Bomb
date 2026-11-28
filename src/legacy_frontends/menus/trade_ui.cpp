@@ -35,6 +35,7 @@
 #include "string_formatter.h"
 #include "type_id.h"
 #include "vehicle.h"
+#include "domains/items/item_combat_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -120,7 +121,7 @@ trade_preset::trade_preset( Character const &you, Character const &trader )
 bool trade_preset::is_shown( item_location const &loc ) const
 {
     if( !loc->has_var( VAR_TRADE_IGNORE ) && inventory_selector_preset::is_shown( loc ) &&
-        loc->is_owned_by( _u ) && loc->made_of( phase_id::SOLID ) && !loc->is_frozen_liquid() &&
+        loc->is_owned_by( _u ) && loc->made_of( phase_id::SOLID ) && !ccb::domains::items::is_frozen_liquid( *(loc) ) &&
         !craft_reservation::contains_reserved_or_live_craft( *loc ) &&
         ( !_u.is_wielding( *loc ) || !loc->has_flag( json_flag_NO_UNWIELD ) ) ) {
         const npc *buyer = npc_trading::merchant( _trader );

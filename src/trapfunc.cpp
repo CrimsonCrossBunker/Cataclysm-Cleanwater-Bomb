@@ -47,6 +47,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
 
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 
@@ -832,13 +833,13 @@ bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *critter, item 
 
     item trap_item = item( item::find_type( laid_trap.trap_item_type.value() ) );
 
-    if( !trap_item.has_property( "capture_species" ) ) {
+    if( !ccb::domains::items::has_property( trap_item,  "capture_species" ) ) {
         debugmsg( "placed trap's item type %s has no \"capture_species\" property!" );
         here.remove_trap( p );
         return false;
     }
 
-    const std::string spec = trap_item.get_property_string( "capture_species" );
+    const std::string spec = ccb::domains::items::get_property_string( trap_item,  "capture_species" );
     const species_id species_to_capture = species_id( spec );
 
     if( !critter->in_species( species_to_capture ) ) {

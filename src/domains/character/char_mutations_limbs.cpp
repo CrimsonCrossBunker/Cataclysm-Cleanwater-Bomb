@@ -147,6 +147,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 
 static const efftype_id effect_masked_scent( "masked_scent" );
@@ -349,12 +350,12 @@ void Character::recalculate_enchantment_cache( bool update_body )
     enchantment_cache->clear();
 
     ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this]( const item_location & it ) {
-        for( const enchant_cache &ench : it->get_proc_enchantments() ) {
+        for( const enchant_cache &ench : ccb::domains::items::get_proc_enchantments( *(it) ) ) {
             if( ench.is_active( *this, *it ) ) {
                 enchantment_cache->force_add( ench );
             }
         }
-        for( const enchantment &ench : it->get_defined_enchantments() ) {
+        for( const enchantment &ench : ccb::domains::items::get_defined_enchantments( *(it) ) ) {
             if( ench.is_active( *this, *it ) ) {
                 enchantment_cache->force_add( ench, *this );
             }

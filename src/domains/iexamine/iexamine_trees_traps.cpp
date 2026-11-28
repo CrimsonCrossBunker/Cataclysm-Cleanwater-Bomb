@@ -135,6 +135,8 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_maple_sap( "maple_sap" );
 static const proficiency_id proficiency_prof_disarming( "prof_disarming" );
@@ -224,7 +226,7 @@ item_location maple_tree_sap_container()
 {
     const item maple_sap( itype_maple_sap, calendar::turn_zero );
     return g->inv_map_splice( [&]( const item & it ) {
-        return it.get_remaining_capacity_for_liquid( maple_sap, true ) > 0;
+        return ccb::domains::items::get_remaining_capacity_for_liquid( it,  maple_sap, true ) > 0;
     }, _( "Use which container to collect sap?" ), pickup_range,
     _( "You don't have a container at hand." ) );
 }
@@ -260,7 +262,7 @@ std::optional<farming_command> query_maple_work( Character &who,
             return std::nullopt;
         }
         item_location tap = g->inv_map_splice( [&here]( const item_location & it ) {
-            return it->get_quality_nonrecursive( qual_TREE_TAP ) > 0 &&
+            return ccb::domains::items::get_quality_nonrecursive( *(it),  qual_TREE_TAP ) > 0 &&
                    !( here.ter( it.pos_bub( here ) ) == ter_t_tree_maple_tapped );
         }, _( "Use which tapping tool?" ), pickup_range,
         _( "You don't have a tapping tool at hand." ) );

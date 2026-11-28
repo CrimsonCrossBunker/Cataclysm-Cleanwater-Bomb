@@ -1,3 +1,4 @@
+#include "item_reload.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_snapshots.h"
 
@@ -74,7 +75,7 @@ std::string season_id( season_type season )
 
 sol::table snapshot_item( sol::state_view &state, const Character &player, const item &entry )
 {
-    const item_category &category = entry.get_category_shallow();
+    const item_category &category = ccb::domains::items::get_category_shallow( entry );
     sol::table snapshot = state.create_table();
     snapshot["uid"] = entry.uid().get_value();
     snapshot["id"] = entry.typeId().str();
@@ -85,7 +86,7 @@ sol::table snapshot_item( sol::state_view &state, const Character &player, const
     snapshot["count_by_charges"] = entry.count_by_charges();
     snapshot["weight_grams"] = units::to_gram( entry.weight() );
     snapshot["volume_ml"] = units::to_milliliter( entry.volume() );
-    snapshot["contents_count"] = entry.num_item_stacks();
+    snapshot["contents_count"] = ccb::domains::items::num_item_stacks( entry );
     snapshot["worn"] = player.is_worn( entry );
     snapshot["wielded"] = player.is_wielding( entry );
     return snapshot;

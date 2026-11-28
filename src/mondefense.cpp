@@ -31,6 +31,8 @@
 #include "translations.h"
 #include "type_id.h"
 #include "viewer.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammo_effect_str_id ammo_effect_DRAW_AS_LINE( "DRAW_AS_LINE" );
 static const ammo_effect_str_id ammo_effect_NO_DAMAGE_SCALING( "NO_DAMAGE_SCALING" );
@@ -63,7 +65,7 @@ void mdefense::zapback( monster &m, Creature *const source,
             return;
         }
         // Players/NPCs can avoid the shock by using non-conductive weapons
-        if( foe->get_wielded_item() && !foe->get_wielded_item()->conductive() ) {
+        if( foe->get_wielded_item() && !ccb::domains::items::conductive( *(foe->get_wielded_item()) ) ) {
             if( foe->body_state().reach_attacking ) {
                 return;
             }
@@ -114,7 +116,7 @@ void mdefense::acidsplash( monster &m, Creature *const source,
     } else {
         if( const Character *const foe = dynamic_cast<Character *>( source ) ) {
             const item_location weapon = foe->get_wielded_item();
-            if( weapon && weapon->has_edged_damage() ) {
+            if( weapon && ccb::domains::items::has_edged_damage( *(weapon) ) ) {
                 num_drops += rng( 3, 4 );
             }
             if( foe->unarmed_attack() ) {
@@ -169,7 +171,7 @@ void mdefense::return_fire( monster &m, Creature *source, const dealt_projectile
     const Character *const foe = dynamic_cast<Character *>( source );
     // No return fire for quiet or completely silent projectiles (bows, throwing etc).
     if( foe == nullptr || !foe->get_wielded_item() ||
-        foe->get_wielded_item()->gun_noise().volume < rl_dist( m.pos_bub(), source->pos_bub() ) ) {
+        ccb::domains::items::gun_noise( *(foe->get_wielded_item()) ).volume < rl_dist( m.pos_bub(), source->pos_bub() ) ) {
         return;
     }
 

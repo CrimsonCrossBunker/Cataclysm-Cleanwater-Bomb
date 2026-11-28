@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::dialogue_split;
 
@@ -583,7 +584,7 @@ bool json_talk_topic::gen_responses( dialogue &d )
             const auto items_with = actor->items_with( [category_id,
             include_containers]( const item & it ) {
                 if( include_containers ) {
-                    return it.get_category_of_contents().get_id() == category_id;
+                    return ccb::domains::items::get_category_of_contents( it ).get_id() == category_id;
                 }
                 return it.type && it.type->category_force == category_id;
             } );

@@ -3,6 +3,9 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -39,8 +42,8 @@ bool npc::find_corpse_to_pulp()
         const item *found = nullptr;
         for( const item &it : items )
         {
-            if( it.can_revive() ) {
-                const mtype &corpse = *it.get_corpse_mon();
+            if( ccb::domains::items::can_revive( it ) ) {
+                const mtype &corpse = *ccb::domains::items::get_corpse_mon( it );
                 if( !g->can_pulp_corpse( *this, corpse ) ) {
                     continue;
                 }
@@ -490,7 +493,7 @@ void npc::heal_self()
             std::vector<item *> inv_filtered = items_with( [&filter]( const item & itm )
             {
                 return craft_reservation::usable_by_automation( itm ) &&
-                ( itm.type->get_use( filter ) != nullptr ) && itm.ammo_sufficient( nullptr );
+                ( itm.type->get_use( filter ) != nullptr ) && ccb::domains::items::ammo_sufficient( itm,  nullptr );
             } );
             return inv_filtered;
         };
@@ -517,7 +520,7 @@ void npc::heal_self()
 
         if( treatment != nullptr ) {
             treatment->get_use( iusage )->call( this, *treatment, pos_bub() );
-            treatment->ammo_consume( treatment->ammo_required(), pos_bub(), this );
+            ccb::domains::items::ammo_consume( *(treatment),  ccb::domains::items::ammo_required( *(treatment) ), pos_bub(), this );
             return;
         }
     }

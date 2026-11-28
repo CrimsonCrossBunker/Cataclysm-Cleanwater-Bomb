@@ -49,6 +49,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const bionic_id bio_memory( "bio_memory" );
 
@@ -92,7 +93,7 @@ void Character::identify( const item &item )
     if( has_identified( item.typeId() ) ) {
         return;
     }
-    if( !item.is_identifiable() ) {
+    if( !ccb::domains::items::is_identifiable( item ) ) {
         debugmsg( "tried to identify non-book item" );
         return;
     }
@@ -515,7 +516,7 @@ int ccb::domains::character::book_fun_for( const Character & /*char_self*/, cons
         }
     }
 
-    if( fun_bonus > 1 && book.get_chapters() > 0 && book.get_remaining_chapters( p ) == 0 ) {
+    if( fun_bonus > 1 && ccb::domains::items::get_chapters( book ) > 0 && ccb::domains::items::get_remaining_chapters( book,  p ) == 0 ) {
         fun_bonus /= 2;
     }
 

@@ -3,6 +3,10 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_mending( "mending" );
 static const item_group_id Item_spawn_data_guns_pistol_common( "guns_pistol_common" );
@@ -129,7 +133,7 @@ void npc::starting_weapon( const npc_class_id &type )
     item_location weapon = get_wielded_item();
     if( weapon ) {
         if( weapon->is_gun() ) {
-            const std::vector<itype_id> well_defaults = weapon->magazines_default();
+            const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( *(weapon) );
             const bool is_multi_well = well_defaults.size() > 1;
             bool any_well_default = false;
             for( const itype_id &mag_id : well_defaults ) {
@@ -139,9 +143,9 @@ void npc::starting_weapon( const npc_class_id &type )
                 }
             }
             if( is_multi_well && any_well_default ) {
-                weapon->dress_magazine_wells( /*insert_default_mag=*/true, /*fill_with_default_ammo=*/true );
-            } else if( !weapon->magazine_default().is_null() ) {
-                weapon->ammo_set( weapon->magazine_default()->magazine->default_ammo );
+                ccb::domains::items::dress_magazine_wells( *(weapon),  /*insert_default_mag=*/true, /*fill_with_default_ammo=*/true );
+            } else if( !ccb::domains::items::magazine_default( *(weapon) ).is_null() ) {
+                weapon->ammo_set( ccb::domains::items::magazine_default( *(weapon) )->magazine->default_ammo );
             } else if( !weapon->ammo_default().is_null() ) {
                 weapon->ammo_set( weapon->ammo_default() );
             } else {
@@ -149,8 +153,8 @@ void npc::starting_weapon( const npc_class_id &type )
             }
             //You should be able to wield your starting weapon
             if( !ccb::domains::character::meets_stat_requirements( *this,  *weapon ) ) {
-                if( weapon->get_min_str() > get_str() ) {
-                    set_str_base( weapon->get_min_str() );
+                if( ccb::domains::items::get_min_str( *(weapon) ) > get_str() ) {
+                    set_str_base( ccb::domains::items::get_min_str( *(weapon) ) );
                 }
                 if( weapon->type->min_dex > get_dex() ) {
                     set_dex_base( weapon->type->min_dex );
@@ -299,7 +303,7 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
     if( it.has_flag( flag_SPLINT ) ) {
         for( const bodypart_id &bp : get_all_body_parts( get_body_part_flags::only_main ) ) {
             if( is_limb_broken( bp ) && !has_effect( effect_mending, bp.id() ) &&
-                it.covers( bp ) ) {
+                ccb::domains::items::covers( it,  bp ) ) {
                 reason = chat_snippets().snip_wear.translated();
                 return put_on();
             }
@@ -324,7 +328,7 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
         // Otherwise, maybe we should take off one or more items and replace them
         bool took_off = false;
         for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( !it.covers( bp ) ) {
+            if( !ccb::domains::items::covers( it,  bp ) ) {
                 continue;
             }
             // Find an item that covers the same body part as the new item
@@ -520,7 +524,7 @@ bool npc::wield_offered_item( item_location &source, Character &donor )
                     mod_moves( -wear_cost );
                 }
             } else {
-                const bool can_stash_old = ccb::domains::character::can_stash( *this,  *old ) && !old->will_spill();
+                const bool can_stash_old = ccb::domains::character::can_stash( *this,  *old ) && !ccb::domains::items::will_spill( *(old) );
                 const item_disposition disposition{ can_stash_old ? "inventory" : "drop", 0, 0 };
                 if( !execute_item_disposition( *this, old, disposition ) ) {
                     return false;
@@ -562,7 +566,7 @@ void npc::invalidate_range_cache()
         confident_range_cache = confident_shoot_range( *weapon,
             ccb::domains::character::most_accurate_aiming_method_limit( *this,  *weapon ) );
     } else {
-        confident_range_cache = weapon->reach_range( *this ).first;
+        confident_range_cache = ccb::domains::items::reach_range( *(weapon),  *this ).first;
     }
 }
 
@@ -617,7 +621,7 @@ bool npc::will_accept_from_player( const item &it, const Character &donor ) cons
     }
 
     if( it.is_comestible() ) {
-        if( it.get_comestible_fun() < 0 || it.poison > 0 ) {
+        if( ccb::domains::items::get_comestible_fun( it ) < 0 || it.poison > 0 ) {
             return false;
         }
     }

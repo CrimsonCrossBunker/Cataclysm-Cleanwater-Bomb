@@ -1,4 +1,10 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -9,7 +15,7 @@ std::vector<std::pair<const item *, int>> get_item_duplicate_counts(
     for( const item *contents_item : items ) {
         bool found = false;
         for( std::pair<const item *, int> &content : counted_items ) {
-            if( content.first->display_stacked_with( *contents_item ) ) {
+            if( ccb::domains::items::display_stacked_with( *(content.first),  *contents_item ) ) {
                 content.second += 1;
                 found = true;
             }
@@ -23,19 +29,19 @@ std::vector<std::pair<const item *, int>> get_item_duplicate_counts(
 }
 
 
-void item::contents_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                          bool /*debug*/ ) const
+void ccb::domains::items::contents_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                          bool /*debug*/ )
 {
-    if( ( toolmods().empty() && gunmods().empty() && contents.empty() ) ||
+    if( ( ccb::domains::items::toolmods( item_self ).empty() && ccb::domains::items::gunmods( item_self ).empty() && item_self.get_contents().empty() ) ||
         !parts->test( iteminfo_parts::DESCRIPTION_CONTENTS ) ) {
         return;
     }
     const std::string space = "  ";
 
-    for( const item *mod : is_gun() ? gunmods() : toolmods() ) {
+    for( const item *mod : item_self.is_gun() ? ccb::domains::items::gunmods( item_self ) : ccb::domains::items::toolmods( item_self ) ) {
         // mod_str = "(Integrated) Mod: %mod_name% (%mod_location%) "
         std::string mod_str;
-        if( mod->is_irremovable() ) {
+        if( ccb::domains::items::is_irremovable( *(mod) ) ) {
             mod_str = _( "Integrated mod: " );
         } else {
             mod_str = _( "Mod: " );
@@ -49,7 +55,7 @@ void item::contents_info( std::vector<iteminfo> &info, const iteminfo_query *par
         info.emplace_back( "DESCRIPTION", mod->type->description.translated() );
     }
 
-    const std::list<const item *> all_contents = contents.all_items_top();
+    const std::list<const item *> all_contents = item_self.get_contents().all_items_top();
     const std::vector<std::pair<item const *, int>> counted_contents = get_item_duplicate_counts(
             all_contents );
     bool contents_header = false;
@@ -70,24 +76,24 @@ void item::contents_info( std::vector<iteminfo> &info, const iteminfo_query *par
         if( contents_item->made_of_from_type( phase_id::LIQUID ) ) {
             units::volume contents_volume = contents_item->volume() * batch;
             info.emplace_back( "DESCRIPTION",
-                               colorize( contents_item->display_name(), contents_item->color_in_inventory() ) );
+                               colorize( contents_item->display_name(), ccb::domains::items::color_in_inventory( *(contents_item) ) ) );
             info.emplace_back( vol_to_info( "CONTAINER", description + space, contents_volume ) );
         } else {
             std::string name;
             if( count > 1 ) {
                 name += std::to_string( count ) + " ";
             }
-            name += colorize( contents_item->display_name( count ), contents_item->color_in_inventory() );
+            name += colorize( contents_item->display_name( count ), ccb::domains::items::color_in_inventory( *(contents_item) ) );
             info.emplace_back( "DESCRIPTION", name );
             info.emplace_back( "DESCRIPTION", description.translated() );
         }
     }
 }
 
-void item::throwing_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                          bool /*debug*/ ) const
+void ccb::domains::items::throwing_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
+                          bool /*debug*/ )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return;
     }
 
@@ -95,7 +101,7 @@ void item::throwing_info( std::vector<iteminfo> &info, const iteminfo_query *par
         return;
     }
 
-    const itype *t = type;
+    const itype *t = item_self.type;
     const throw_correction_data *base_correction = t->throw_correction ?
         &*t->throw_correction : nullptr;
     const bool has_bonus = base_correction &&
@@ -225,10 +231,10 @@ void item::throwing_info( std::vector<iteminfo> &info, const iteminfo_query *par
     }
 }
 
-void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                            bool debug ) const
+void ccb::domains::items::properties_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                            bool debug )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return;
     }
 
@@ -236,7 +242,7 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
 
     if( parts->test( iteminfo_parts::BASE_RIGIDITY ) ) {
         bool not_rigid = false;
-        if( const islot_armor *t = find_armor_data() ) {
+        if( const islot_armor *t = ccb::domains::items::find_armor_data( item_self ) ) {
             bool any_encumb_increase = std::any_of( t->data.begin(), t->data.end(),
             []( const armor_portion_data & data ) {
                 return data.encumber != data.max_encumber;
@@ -248,7 +254,7 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
                 not_rigid = true;
             }
         }
-        if( !not_rigid && !all_pockets_rigid() && !is_corpse() ) {
+        if( !not_rigid && !ccb::domains::items::all_pockets_rigid( item_self ) && !item_self.is_corpse() ) {
             info.emplace_back( "BASE",
                                _( "* This item's pockets are <info>not rigid</info>.  Its"
                                   " volume increases with contents." ) );
@@ -256,10 +262,10 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
     }
 
     if( parts->test( iteminfo_parts::DESCRIPTION_CONDUCTIVITY ) ) {
-        if( !conductive() ) {
+        if( !ccb::domains::items::conductive( item_self ) ) {
             info.emplace_back( "BASE", _( "* This item <good>does not "
                                "conduct</good> electricity." ) );
-        } else if( has_flag( flag_CONDUCTIVE ) ) {
+        } else if( item_self.has_flag( flag_CONDUCTIVE ) ) {
             info.emplace_back( "BASE",
                                _( "* This item effectively <bad>conducts</bad> "
                                   "electricity, as it has no guard." ) );
@@ -269,8 +275,8 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
     }
 
     if( parts->test( iteminfo_parts::DESCRIPTION_WEAPON_CATEGORY ) ) {
-        if( !typeId()->weapon_category.empty() ) {
-            std::string weapon_category_list = enumerate_as_string( typeId()->weapon_category,
+        if( !item_self.typeId()->weapon_category.empty() ) {
+            std::string weapon_category_list = enumerate_as_string( item_self.typeId()->weapon_category,
             []( const weapon_category_id & e ) {
                 return e->name().translated();
             }, enumeration_conjunction::and_ );
@@ -282,9 +288,9 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
     if( parts->test( iteminfo_parts::DESCRIPTION_FLAGS ) ) {
         // concatenate base and acquired flags...
         cata::flat_set<flag_id> flags;
-        flags.insert( get_flags().begin(), get_flags().end() );
-        flags.insert( type->get_flags().begin(), type->get_flags().end() );
-        flags.insert( inherited_tags_cache.begin(), inherited_tags_cache.end() );
+        flags.insert( item_self.get_flags().begin(), item_self.get_flags().end() );
+        flags.insert( item_self.type->get_flags().begin(), item_self.type->get_flags().end() );
+        flags.insert( item_self.tags_state().inherited_tags_cache.begin(), item_self.tags_state().inherited_tags_cache.end() );
 
         // ...and display those which have an info description
         for( const flag_id &e : sorted_lex( flags ) ) {
@@ -295,16 +301,16 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
         }
     }
 
-    armor_fit_info( info, parts, batch, debug );
+    ccb::domains::items::armor_fit_info( item_self,  info, parts, batch, debug );
 
-    if( ethereal ) {
+    if( item_self.ethereal ) {
         info.emplace_back( "DESCRIPTION",
                            _( "This item disappears as soon as its timer runs out, unless it is permanent or a comestible." ) );
     }
 
-    if( has_flag( flag_RADIO_ACTIVATION ) &&
+    if( item_self.has_flag( flag_RADIO_ACTIVATION ) &&
         parts->test( iteminfo_parts::DESCRIPTION_RADIO_ACTIVATION ) ) {
-        if( has_flag( flag_RADIO_MOD ) ) {
+        if( item_self.has_flag( flag_RADIO_MOD ) ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* This item has been modified to listen to <info>radio "
                                   "signals</info>.  It can still be activated manually." ) );
@@ -315,11 +321,11 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
         }
 
         std::string signame;
-        if( has_flag( flag_RADIOSIGNAL_1 ) ) {
+        if( item_self.has_flag( flag_RADIOSIGNAL_1 ) ) {
             signame = _( "<color_c_red>red</color> radio signal" );
-        } else if( has_flag( flag_RADIOSIGNAL_2 ) ) {
+        } else if( item_self.has_flag( flag_RADIOSIGNAL_2 ) ) {
             signame = _( "<color_c_blue>blue</color> radio signal" );
-        } else if( has_flag( flag_RADIOSIGNAL_3 ) ) {
+        } else if( item_self.has_flag( flag_RADIOSIGNAL_3 ) ) {
             signame = _( "<color_c_green>green</color> radio signal" );
         }
         if( parts->test( iteminfo_parts::DESCRIPTION_RADIO_ACTIVATION_CHANNEL ) ) {
@@ -328,7 +334,7 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
                                               signame ) );
         }
 
-        if( has_flag( flag_BOMB ) && has_flag( flag_RADIO_INVOKE_PROC ) &&
+        if( item_self.has_flag( flag_BOMB ) && item_self.has_flag( flag_RADIO_INVOKE_PROC ) &&
             parts->test( iteminfo_parts::DESCRIPTION_RADIO_ACTIVATION_PROC ) ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* Activating this item with a <info>radio signal</info> will "
@@ -336,14 +342,14 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
         }
     }
 
-    if( parts->test( iteminfo_parts::DESCRIPTION_DIE ) && this->get_var( "die_num_sides", 0 ) != 0 ) {
+    if( parts->test( iteminfo_parts::DESCRIPTION_DIE ) && item_self.get_var( "die_num_sides", 0 ) != 0 ) {
         info.emplace_back( "DESCRIPTION",
                            string_format( _( "* This item can be used as a <info>die</info>, "
                                              "and has <info>%d</info> sides." ),
-                                          static_cast<int>( this->get_var( "die_num_sides",
+                                          static_cast<int>( item_self.get_var( "die_num_sides",
                                                   0 ) ) ) );
     }
-    diag_value const *activity_var_may = maybe_get_value( "activity_var" );
+    diag_value const *activity_var_may = item_self.maybe_get_value( "activity_var" );
     if( activity_var_may != nullptr && activity_var_may->is_str() ) {
         info.emplace_back( "DESCRIPTION",
                            string_format(
@@ -351,9 +357,9 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
                                activity_var_may->str() ) );
     }
 
-    if( get_craft_reservations().is_reserved_uid( uid().get_value() ) ) {
+    if( get_craft_reservations().is_reserved_uid( item_self.uid().get_value() ) ) {
         const craft_reservation_index::record *rec =
-            get_craft_reservations().record_for_item_uid( uid().get_value() );
+            get_craft_reservations().record_for_item_uid( item_self.uid().get_value() );
         const character_id claimant = rec != nullptr ? rec->crafter : character_id();
         if( claimant.is_valid() && claimant == get_player_character().getID() ) {
             info.emplace_back( "DESCRIPTION",
@@ -367,11 +373,11 @@ void item::properties_info( std::vector<iteminfo> &info, const iteminfo_query *p
             info.emplace_back( "DESCRIPTION",
                                _( "* This item is <info>reserved</info> by a craft left running." ) );
         }
-        if( has_flag( flag_USE_UPS ) ) {
+        if( item_self.has_flag( flag_USE_UPS ) ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* Its <bad>UPS charge is not protected</bad> and may be drained by anything." ) );
         }
-    } else if( craft_reservation::contains_reserved( *this ) ) {
+    } else if( craft_reservation::contains_reserved( item_self ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This holds an item <info>reserved</info> by a craft, so it cannot be used for crafting." ) );
     }

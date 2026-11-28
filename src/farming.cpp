@@ -34,6 +34,10 @@
 #include "translations.h"
 #include "weather.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 maple_tree_items inspect_maple_tree( map &here, const tripoint_abs_ms &position )
 {
@@ -42,10 +46,10 @@ maple_tree_items inspect_maple_tree( map &here, const tripoint_abs_ms &position 
         return result;
     }
     for( item &value : here.i_at( here.get_bub( position ) ) ) {
-        if( !result.tap && value.get_quality_nonrecursive( quality_id( "TREE_TAP" ) ) > 0 ) {
+        if( !result.tap && ccb::domains::items::get_quality_nonrecursive( value,  quality_id( "TREE_TAP" ) ) > 0 ) {
             result.tap = item_location( map_cursor( position ), &value );
         }
-        if( !result.container && ( value.will_spill() || value.is_watertight_container() ) ) {
+        if( !result.container && ( ccb::domains::items::will_spill( value ) || ccb::domains::items::is_watertight_container( value ) ) ) {
             result.container = item_location( map_cursor( position ), &value );
             for( item *contained : value.all_items_top() ) {
                 if( contained->typeId() == itype_id( "maple_sap" ) && contained->charges > 0 ) {
@@ -62,7 +66,7 @@ namespace
 {
 bool maple_container_accepts_sap( const item_location &container )
 {
-    return container && container->get_remaining_capacity_for_liquid(
+    return container && ccb::domains::items::get_remaining_capacity_for_liquid( *(container), 
                item( itype_id( "maple_sap" ), calendar::turn_zero ), true ) > 0;
 }
 
@@ -110,7 +114,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
     }
     if( installing ) {
         if( installed.tap || installed.container ||
-            tap->get_quality_nonrecursive( quality_id( "TREE_TAP" ) ) <= 0 ||
+            ccb::domains::items::get_quality_nonrecursive( *(tap),  quality_id( "TREE_TAP" ) ) <= 0 ||
             ( tap.where_recursive() == item_location::type::map &&
               here.ter( tap.pos_bub( here ) ) == ter_str_id( "t_tree_maple_tapped" ) ) ||
             !who.crafting_inventory().has_quality( quality_id( "DRILL" ) ) ||
@@ -166,14 +170,14 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
         const bool handled = liquid.charges < before;
         if( handled && ( destination.dest_opt == LD_KEG ||
                          ( destination.dest_opt == LD_ITEM && destination.item_loc &&
-                           destination.item_loc->is_watertight_container() ) ) ) {
+                           ccb::domains::items::is_watertight_container( *(destination.item_loc) ) ) ) ) {
             liquid.unset_flag( flag_id( "FROM_FROZEN_LIQUID" ) );
         }
         // A destination callback may remove or fill the original container.
         // Restore only what still fits; any remainder stays on the tree tile.
         if( context && liquid.charges > 0 ) {
             if( container ) {
-                liquid.charges -= container->fill_with( liquid, liquid.charges, true );
+                liquid.charges -= ccb::domains::items::fill_with( *(container),  liquid, liquid.charges, true );
             }
             if( liquid.charges > 0 ) {
                 here.add_item_unprocessed( tile, std::move( liquid ), true );
@@ -232,8 +236,8 @@ void stage_vegetation_product( map &here, const tripoint_abs_ms &origin,
         std::optional<item> value;
         if( collect ) {
             value.emplace( type );
-            if( value->has_temperature() ) {
-                value->set_item_temperature( get_weather().get_temperature( tile ) );
+            if( ccb::domains::items::has_temperature( *(value) ) ) {
+                ccb::domains::items::set_item_temperature( *(value),  get_weather().get_temperature( tile ) );
             }
         } else {
             value = here.prepare_spawn_item( tile, type, charges, calendar::turn );

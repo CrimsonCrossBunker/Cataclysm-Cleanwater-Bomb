@@ -43,6 +43,8 @@
 #include "type_id.h"
 #include "units.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const flag_id json_flag_NO_UNWIELD( "NO_UNWIELD" );
 static const skill_id skill_speech( "speech" );
@@ -65,7 +67,7 @@ bool valid_selection( const trade_selector::select_t &sales,
             const item *entry = loc.get_item();
             if( !loc || !entry || count <= 0 || count > entry->count() ||
                 craft_reservation::contains_reserved_or_live_craft( *entry ) ||
-                ( count < entry->count() && !entry->container_type_pockets_empty() ) ||
+                ( count < entry->count() && !ccb::domains::items::container_type_pockets_empty( *(entry) ) ) ||
                 !selected.insert( entry ).second ) {
                 return false;
             }
@@ -237,7 +239,7 @@ double npc_trading::net_price_adjustment( const Character &buyer, const Characte
 int npc_trading::bionic_install_price( Character &installer, Character &patient,
                                        item_location const &bionic )
 {
-    return bionic->price( true ) * 2 +
+    return ccb::domains::items::price( *(bionic),  true ) * 2 +
            ( bionic->is_owned_by( patient )
              ? 0
              : npc_trading::trading_price( patient, installer, { bionic, 1 } ) );
@@ -253,7 +255,7 @@ int npc_trading::adjusted_price( item const *it, int amount, Character const &bu
     const faction_price_rule *fpr = faction_party ? faction_party->get_price_rules( *it,
                                     &customer ) : nullptr;
 
-    double price = it->price_no_contents( true, fpr != nullptr ? fpr->price : std::nullopt );
+    double price = ccb::domains::items::price_no_contents( *(it),  true, fpr != nullptr ? fpr->price : std::nullopt );
     if( fpr != nullptr ) {
         price *= fpr->premium;
         if( seller_npc ) {
@@ -303,7 +305,7 @@ int _trading_price( Character const &buyer, Character const &seller, item_locati
         }
     }
     int64_t ret = npc_trading::adjusted_price( it.get_item(), amount, buyer, seller );
-    for( item_pocket const *pk : it->get_standard_pockets() ) {
+    for( item_pocket const *pk : ccb::domains::items::get_standard_pockets( *(it) ) ) {
         for( item const *pkit : pk->all_items_top() ) {
             ret += _trading_price( buyer, seller, item_location{ it, const_cast<item *>( pkit ) },
                                    -1 );
@@ -354,7 +356,7 @@ int npc_trading::trading_price_for_order( Character const &buyer, Character cons
 void item_pricing::set_values( int ip_count )
 {
     const item *i_p = loc.get_item();
-    is_container = i_p->is_container() || i_p->is_ammo_container();
+    is_container = i_p->is_container() || ccb::domains::items::is_ammo_container( *(i_p) );
     vol = i_p->volume();
     weight = i_p->weight();
     if( is_container || i_p->count() == 1 ) {
@@ -559,8 +561,8 @@ bool npc_trading::npc_can_fit_items( npc const &np, trade_selector::select_t con
             i.charges = it.second;
         }
         for( item &pkt : avail_pockets ) {
-            const units::volume pvol = pkt.max_containable_volume();
-            if( pkt.can_holster( i ) || ( pkt.can_contain( i ).success() && pvol > i.volume() ) ) {
+            const units::volume pvol = ccb::domains::items::max_containable_volume( pkt );
+            if( ccb::domains::items::can_holster( pkt,  i ) || ( ccb::domains::items::can_contain( pkt,  i ).success() && pvol > i.volume() ) ) {
                 pkt.put_in( i, pocket_type::CONTAINER );
                 item_stored = true;
                 break;

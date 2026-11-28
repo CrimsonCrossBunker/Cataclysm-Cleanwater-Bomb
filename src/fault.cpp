@@ -16,6 +16,7 @@
 #include "lua_platform_content.h"
 #include "requirements.h"
 #include "rng.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace io
 {
@@ -127,7 +128,7 @@ const fault_id &faults::random_of_type_item_has( const item &it, const std::stri
 
     // not actually random
     for( const fault_id &fid : typed ) {
-        if( it.has_fault( fid ) ) {
+        if( ccb::domains::items::has_fault( it,  fid ) ) {
             return fid;
         }
     }

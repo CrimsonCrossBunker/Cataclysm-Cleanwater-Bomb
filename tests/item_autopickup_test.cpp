@@ -39,6 +39,9 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "type_id.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 static const itype_id itype_1l_bronze( "1l_bronze" );
@@ -106,7 +109,7 @@ class unique_item
             instance = item( type );
             instance.set_var( "uid", random_string( 10 ) );
             for( const unique_item *entry : content ) {
-                instance.force_insert_item( *entry->get(), pocket_type_container );
+                ccb::domains::items::force_insert_item( instance,  *entry->get(), pocket_type_container );
             }
         }
         // Returns the UID value assigned to this item.
@@ -279,7 +282,7 @@ TEST_CASE( "adjacent_auto_pickup_diverse_items_performance", "[.][performance][a
         item candidate( type->id, calendar::turn );
         if( candidate.is_null() ||
             candidate.made_of( phase_id::LIQUID ) ||
-            candidate.has_temperature() ||
+            ccb::domains::items::has_temperature( candidate ) ||
             candidate.is_corpse()
           ) {
             continue;
@@ -498,9 +501,9 @@ TEST_CASE( "auto_pickup_should_improve_your_life", "[autopickup][item]" )
         REQUIRE_FALSE( item_light_battery->is_null() );
 
         // insert light battery into flashlight by reloading the item
-        item_flashlight.reload( they, item_location( location, item_light_battery ), 1 );
+        ccb::domains::items::reload( item_flashlight,  they, item_location( location, item_light_battery ), 1 );
         // battery was removed from ground so update variable
-        item_light_battery = item_flashlight.magazine_current();
+        item_light_battery = ccb::domains::items::magazine_current( item_flashlight );
 
         unique_item uitem_light_battery = unique_item( *item_light_battery, true );
         unique_item uitem_flashlight = unique_item( item_flashlight );
@@ -576,7 +579,7 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
         // construct and fill bottle with clean water
         item item_plastic_bottle = item( itype_bottle_plastic );
         unique_item item_clean_water = unique_item( itype_water_clean, 2 );
-        REQUIRE( item_plastic_bottle.fill_with( *item_clean_water.get() ) == 2 );
+        REQUIRE( ccb::domains::items::fill_with( item_plastic_bottle,  *item_clean_water.get() ) == 2 );
 
         // spawm bottle filled with clean water in the world
         unique_item item_bottled_water = unique_item( item_plastic_bottle );
@@ -597,9 +600,9 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
         unique_item item_canned_meat = unique_item( itype_meat_canned, true );
 
         // insert items inside can and seal it
-        item_medium_tin_can.force_insert_item( *item_canned_tuna.get(), pocket_type_container );
-        item_medium_tin_can.force_insert_item( *item_canned_meat.get(), pocket_type_container );
-        item_medium_tin_can.seal();
+        ccb::domains::items::force_insert_item( item_medium_tin_can,  *item_canned_tuna.get(), pocket_type_container );
+        ccb::domains::items::force_insert_item( item_medium_tin_can,  *item_canned_meat.get(), pocket_type_container );
+        ccb::domains::items::seal( item_medium_tin_can );
 
         unique_item item_sealed_tuna = unique_item( item_medium_tin_can );
         REQUIRE( item_sealed_tuna.spawn_item( ground ) );
@@ -609,7 +612,7 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
             simulate_auto_pickup( ground, they );
             expect_to_find( backpack, { &item_sealed_tuna } );
             // make sure the item seal was not broken
-            REQUIRE( item_sealed_tuna.find_in_container( backpack )->all_pockets_sealed() );
+            REQUIRE( ccb::domains::items::all_pockets_sealed( *(item_sealed_tuna.find_in_container( backpack )) ) );
         }
     }
     // small tin can (sealed) > canned tuna fish (WL), canned meat
@@ -620,9 +623,9 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
         unique_item item_canned_meat = unique_item( itype_meat_canned, true );
 
         // insert items inside can and seal it
-        item_medium_tin_can.force_insert_item( *item_canned_tuna.get(), pocket_type_container );
-        item_medium_tin_can.force_insert_item( *item_canned_meat.get(), pocket_type_container );
-        item_medium_tin_can.seal();
+        ccb::domains::items::force_insert_item( item_medium_tin_can,  *item_canned_tuna.get(), pocket_type_container );
+        ccb::domains::items::force_insert_item( item_medium_tin_can,  *item_canned_meat.get(), pocket_type_container );
+        ccb::domains::items::seal( item_medium_tin_can );
 
         unique_item item_sealed_tuna = unique_item( item_medium_tin_can );
         REQUIRE( item_sealed_tuna.spawn_item( ground ) );
@@ -634,7 +637,7 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
             expect_to_find( backpack, {} );
             // make sure the item seal was not broken
             REQUIRE( item_sealed_tuna.is_on_ground( ground ) );
-            REQUIRE( item_sealed_tuna.find_on_ground( ground )->all_pockets_sealed() );
+            REQUIRE( ccb::domains::items::all_pockets_sealed( *(item_sealed_tuna.find_on_ground( ground )) ) );
         }
     }
 }
@@ -877,8 +880,8 @@ TEST_CASE( "auto_pickup_should_not_implicitly_pickup_corpses", "[autopickup][ite
                 unique_item item_rolling_paper = unique_item( itype_rolling_paper );
 
                 item *found = item_corpse.find_on_ground( ground );
-                found->force_insert_item( *item_cigarette.get(), pocket_type_container );
-                found->force_insert_item( *item_rolling_paper.get(), pocket_type_container );
+                ccb::domains::items::force_insert_item( *(found),  *item_cigarette.get(), pocket_type_container );
+                ccb::domains::items::force_insert_item( *(found),  *item_rolling_paper.get(), pocket_type_container );
 
                 add_autopickup_rules( { &item_cigarette, &item_rolling_paper }, true );
                 THEN( "whitelisted items should be picked up without the corpse" ) {

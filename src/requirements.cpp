@@ -49,6 +49,8 @@
 #include "visitable.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const flag_id json_flag_UNRECOVERABLE( "UNRECOVERABLE" );
 
@@ -131,7 +133,7 @@ int quality_for_crafter( const item &it, const quality_id &qual, const Character
                          const bool strict_boiling )
 {
     // Matches item::get_quality_nonrecursive: BOIL counts only while empty.
-    if( strict_boiling && qual == qual_BOIL && !it.empty_container() ) {
+    if( strict_boiling && qual == qual_BOIL && !ccb::domains::items::empty_container( it ) ) {
         return INT_MIN;
     }
 
@@ -142,7 +144,7 @@ int quality_for_crafter( const item &it, const quality_id &qual, const Character
     }
     const auto cit = it.type->charged_qualities.find( qual );
     if( cit != it.type->charged_qualities.end() && cit->second.level > result &&
-        it.ammo_sufficient( who ) ) {
+        ccb::domains::items::ammo_sufficient( it,  who ) ) {
         result = cit->second.level;
     }
     return result;
@@ -157,10 +159,10 @@ int provider_quality_level( const item &cand, const quality_id &id, const Charac
     // screwdriver is not part of the backpack.
     for( int pk = 0; pk < static_cast<int>( pocket_type::LAST ); ++pk ) {
         const pocket_type pk_type = static_cast<pocket_type>( pk );
-        if( pk_type == pocket_type::CONTAINER || !cand.has_pocket_type( pk_type ) ) {
+        if( pk_type == pocket_type::CONTAINER || !ccb::domains::items::has_pocket_type( cand,  pk_type ) ) {
             continue;
         }
-        for( const item *nested : cand.all_items_ptr( pk_type ) ) {
+        for( const item *nested : ccb::domains::items::all_items_ptr( cand,  pk_type ) ) {
             best = std::max( best, quality_for_crafter( *nested, id, who, strict_boiling ) );
         }
     }

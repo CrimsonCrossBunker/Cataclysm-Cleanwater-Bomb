@@ -66,6 +66,9 @@
 #include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -1658,7 +1661,7 @@ bool zone_manager::custom_loot_has( const tripoint_abs_ms &where, const item *it
     if( zones.empty() || !it ) {
         return false;
     }
-    item const *const check_it = it->this_or_single_content();
+    item const *const check_it = ccb::domains::items::this_or_single_content( *(it) );
     for( zone_data const *zone : zones ) {
         if( !zone->get_enabled() ) {
             continue;
@@ -1815,7 +1818,7 @@ zone_type_id zone_manager::get_near_zone_type_for_item( const item &it,
         const tripoint_abs_ms &where, int range, const faction_id &fac,
         const float base_spoil_multiplier, const zone_query_context *query ) const
 {
-    const item_category &cat = it.get_category_of_contents();
+    const item_category &cat = ccb::domains::items::get_category_of_contents( it );
 
     if( has_near( zone_type_LOOT_CUSTOM, where, range, fac, query ) ) {
         if( !get_near( zone_type_LOOT_CUSTOM, where, range, &it, fac, query ).empty() ) {
@@ -1864,10 +1867,10 @@ zone_type_id zone_manager::get_near_zone_type_for_item( const item &it,
             if( node && node->is_food() ) {
                 it_food = node;
 
-                if( node->goes_bad() ) {
+                if( ccb::domains::items::goes_bad( *(node) ) ) {
                     float spoil_multiplier = base_spoil_multiplier;
                     if( parent ) {
-                        const item_pocket *parent_pocket = parent->contained_where( *node );
+                        const item_pocket *parent_pocket = ccb::domains::items::contained_where( *(parent),  *node );
                         if( parent_pocket ) {
                             spoil_multiplier = std::min( spoil_multiplier,
                                                          parent_pocket->spoil_multiplier() );

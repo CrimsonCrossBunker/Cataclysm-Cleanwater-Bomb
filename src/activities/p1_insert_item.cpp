@@ -58,6 +58,7 @@
 #include "vpart_range.h"
 #include "weather_type.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 
@@ -96,13 +97,13 @@ static bool is_bulk_load( const item_location &lhs, const item_location &rhs )
 static bool is_empty_stackable_container_stack( const item_location &loc )
 {
     return loc && loc->count_by_charges() && loc->charges > 1 &&
-           loc->is_container() && loc->container_type_pockets_empty();
+           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *(loc) );
 }
 
 static bool is_empty_stackable_container( const item_location &loc )
 {
     return loc && loc->count_by_charges() && loc->charges > 0 &&
-           loc->is_container() && loc->container_type_pockets_empty();
+           loc->is_container() && ccb::domains::items::container_type_pockets_empty( *(loc) );
 }
 
 static item_location single_container_from_stack( item_location &loc )
@@ -173,7 +174,7 @@ void insert_item_activity_actor::start( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    all_pockets_rigid = holster->all_pockets_rigid();
+    all_pockets_rigid = ccb::domains::items::all_pockets_rigid( *(holster) );
     const int total_moves = item_move_cost( who, items.front().first, false );
     act.moves_left = total_moves;
     act.moves_total = total_moves;
@@ -191,11 +192,11 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
     }
 
     if( charges_added == nullptr ) {
-        if( it.is_bucket_nonempty() ) {
+        if( ccb::domains::items::is_bucket_nonempty( it ) ) {
             debugmsg( "ACT_INSERT_ITEM tried to stash a spillable container without spilling its contents first" );
             return ret_val<void>::make_failure( _( "item would spill" ) );
         }
-        ret = holster->can_contain_directly( it );
+        ret = ccb::domains::items::can_contain_directly( *(holster),  it );
         if( !ret.success() ) {
             return ret;
         }
@@ -238,7 +239,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         ret_val<void> last_ret = ret_val<void>::make_failure( _( "item can't be stored there" ) );
         while( is_empty_stackable_container( stack ) &&
                holstered_item.second > total_added ) {
-            last_ret = stack->can_contain_partial_directly( it );
+            last_ret = ccb::domains::items::can_contain_partial_directly( *(stack),  it );
             if( !last_ret.success() ) {
                 break;
             }
@@ -256,7 +257,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
             if( !target ) {
                 break;
             }
-            const int added = target->fill_with( it, charges_to_insert, /*unseal_pockets=*/true,
+            const int added = ccb::domains::items::fill_with( *(target),  it, charges_to_insert, /*unseal_pockets=*/true,
                                                  /*allow_sealed=*/true, /*ignore_settings*/true, /*into_bottom*/true,
                                                  /*allow_nested*/allow_fill_charge_item_nested, carrier );
             if( added <= 0 ) {
@@ -279,7 +280,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         return last_ret;
     }
 
-    ret = holster->can_contain_partial_directly( it );
+    ret = ccb::domains::items::can_contain_partial_directly( *(holster),  it );
     if( !ret.success() ) {
         return ret;
     }
@@ -303,7 +304,7 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         }
     }
     int charges_to_insert = std::min( holstered_item.second, max_parent_charges.value() );
-    *charges_added = holster->fill_with( it, charges_to_insert, /*unseal_pockets=*/true,
+    *charges_added = ccb::domains::items::fill_with( *(holster),  it, charges_to_insert, /*unseal_pockets=*/true,
                                          /*allow_sealed=*/true, /*ignore_settings*/true, /*into_bottom*/true, /*allow_nested*/allow_fill_charge_item_nested,
                                          carrier );
     if( *charges_added <= 0 ) {

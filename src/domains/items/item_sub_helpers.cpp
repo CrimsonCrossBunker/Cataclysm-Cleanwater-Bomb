@@ -1,4 +1,5 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 namespace ccb::internal::item_sub_split
 {
@@ -53,7 +54,7 @@ void armor_protect_dmg_info( int dmg, std::vector<iteminfo> &info )
  */
 bool is_pocket_in_item( const item *haystack, const item_pocket *needle )
 {
-    for( const item_pocket *pocket : haystack->get_standard_pockets() ) {
+    for( const item_pocket *pocket : ccb::domains::items::get_standard_pockets( *(haystack) ) ) {
         if( needle == pocket ) {
             return true;
         }

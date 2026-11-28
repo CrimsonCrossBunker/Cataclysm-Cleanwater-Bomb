@@ -93,6 +93,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -177,7 +179,7 @@ static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_
     for( item &elem : items ) {
         if( elem.is_corpse() &&
             !activity_helpers::activity_item_reserved_for_other( elem, you ) ) {
-            const mtype corpse = *elem.get_mtype();
+            const mtype corpse = *ccb::domains::items::get_mtype( elem );
             if( corpse.size > creature_size::medium && reason != do_activity_reason::NEEDS_BIG_BUTCHERING ) {
                 continue;
             }
@@ -211,7 +213,7 @@ static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc 
             return false;
         }
         if( lifetime && tool && tool->type->can_have_charges() ) {
-            tool->consume_tool_uses( 1, get_map(), you.pos_bub(), &you );
+            ccb::domains::items::consume_tool_uses( *(tool),  1, get_map(), you.pos_bub(), &you );
         }
         return true;
     }
@@ -227,7 +229,7 @@ static bool mine_activity( Character &you, const tripoint_bub_ms &src_loc )
     std::vector<item *> mining_inv = you.items_with( [&you, is_wall_mining]( const item & itm ) {
         return craft_reservation::usable_by_automation( itm ) &&
                ( ( itm.has_flag( flag_DIG_TOOL ) && !itm.type->can_use( "JACKHAMMER" ) ) ||
-                 ( itm.type->can_use( "JACKHAMMER" ) && itm.ammo_sufficient( &you ) &&
+                 ( itm.type->can_use( "JACKHAMMER" ) && ccb::domains::items::ammo_sufficient( itm,  &you ) &&
                    ( !is_wall_mining || itm.has_flag( flag_MULTI_DRILL ) ) ) );
     } );
     // All other failure conditions are handled in subsequent calls to dig_tool() with specific messaging for the player. This is just an early short circuit.
@@ -288,7 +290,7 @@ static bool chop_tree_activity( Character &you, const tripoint_bub_ms &src_loc )
         return false;
     }
     if( lifetime && tool && tool->type->can_have_charges() ) {
-        tool->consume_tool_uses( 1, get_map(), you.pos_bub(), &you );
+        ccb::domains::items::consume_tool_uses( *(tool),  1, get_map(), you.pos_bub(), &you );
     }
     return true;
 }
@@ -552,7 +554,7 @@ bool multi_craft_activity_actor::multi_activity_do( Character &you,
         if( p ) {
             item_location to_craft = p->get_item_to_craft();
             if( to_craft && to_craft->is_craft() &&
-                ccb::domains::character::lighting_craft_speed_multiplier( you,  to_craft->get_making() ) > 0 ) {
+                ccb::domains::character::lighting_craft_speed_multiplier( you,  ccb::domains::items::get_making( *(to_craft) ) ) > 0 ) {
                 player_activity act = player_activity( craft_activity_actor( to_craft, false ) );
                 you.assign_activity( act );
                 return false;
@@ -572,12 +574,12 @@ bool multi_disassemble_activity_actor::multi_activity_do( Character &you,
     if( reason == do_activity_reason::NEEDS_DISASSEMBLE ) {
         map_stack items = here.i_at( src_loc );
         for( item &elem : items ) {
-            if( elem.is_disassemblable() ) {
+            if( ccb::domains::items::is_disassemblable( elem ) ) {
                 // Disassemble the checked one.
                 if( activity_helpers::activity_item_owned_by( elem, you ) ) {
-                    const recipe &r = ( elem.typeId() == itype_disassembly ) ? elem.get_making() :
+                    const recipe &r = ( elem.typeId() == itype_disassembly ) ? ccb::domains::items::get_making( elem ) :
                                       recipe_dictionary::get_uncraft( elem.typeId() );
-                    int const qty = std::max( 1, elem.typeId() == itype_disassembly ? elem.get_making_batch_size() :
+                    int const qty = std::max( 1, elem.typeId() == itype_disassembly ? ccb::domains::items::get_making_batch_size( elem ) :
                                               elem.charges );
                     player_activity act = player_activity( disassemble_activity_actor( r.time_to_craft_moves( you, {},
                         recipe_time_flag::ignore_proficiencies ) * qty ) );

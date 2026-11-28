@@ -1,4 +1,7 @@
 #include "map_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const item_group_id Item_spawn_data_default_zombie_clothes( "default_zombie_clothes" );
 static const item_group_id Item_spawn_data_default_zombie_items( "default_zombie_items" );
@@ -242,7 +245,7 @@ std::optional<item> map::prepare_spawn_item( const tripoint_bub_ms &p, const ity
     // migrate and spawn the item
     itype_id mig_type_id = item_controller->migrate_id( type_id );
     item new_item( mig_type_id, birthday );
-    new_item.set_itype_variant( variant );
+    ccb::domains::items::set_itype_variant( new_item,  variant );
     new_item.set_owner( faction_id( faction ) );
     if( one_in( 3 ) && new_item.has_flag( flag_VARSIZE ) ) {
         new_item.set_flag( flag_FIT );
@@ -252,7 +255,7 @@ std::optional<item> map::prepare_spawn_item( const tripoint_bub_ms &p, const ity
         //let's fail silently if we specify charges for an item that doesn't support it
         new_item.charges = charges;
     }
-    new_item = new_item.in_its_container();
+    new_item = ccb::domains::items::in_its_container( new_item );
     new_item.set_owner( faction_id( faction ) ); // Set faction to the container as well
     if( ( new_item.made_of( phase_id::LIQUID ) && has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) ) ||
         has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, p ) ) {
@@ -260,7 +263,7 @@ std::optional<item> map::prepare_spawn_item( const tripoint_bub_ms &p, const ity
     }
 
     new_item.set_damage( damlevel );
-    new_item.rand_degradation();
+    ccb::domains::items::rand_degradation( new_item );
     for( const flag_id &flag : flags ) {
         new_item.set_flag( flag );
     }

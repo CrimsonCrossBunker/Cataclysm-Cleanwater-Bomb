@@ -77,6 +77,11 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 
@@ -339,10 +344,10 @@ TEST_CASE( "craft_data_persists_passive_counter_bounds",
     item built( &recipe_cudgel_test_unattended_simple.obj(), 1, ingredient );
 
     REQUIRE( built.is_craft() );
-    built.set_passive_started_at( calendar::turn );
-    built.set_ready_at( calendar::turn + 10_minutes );
-    built.set_passive_start_counter( 3000000 );
-    built.set_passive_end_counter( 7000000 );
+    ccb::domains::items::set_passive_started_at( built,  calendar::turn );
+    ccb::domains::items::set_ready_at( built,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_passive_start_counter( built,  3000000 );
+    ccb::domains::items::set_passive_end_counter( built,  7000000 );
 
     std::ostringstream ss;
     JsonOut jsout( ss );
@@ -352,10 +357,10 @@ TEST_CASE( "craft_data_persists_passive_counter_bounds",
     restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
 
     REQUIRE( restored.is_craft() );
-    CHECK( restored.get_passive_started_at() == calendar::turn );
-    CHECK( restored.get_ready_at() == calendar::turn + 10_minutes );
-    CHECK( restored.get_passive_start_counter() == 3000000 );
-    CHECK( restored.get_passive_end_counter() == 7000000 );
+    CHECK( ccb::domains::items::get_passive_started_at( restored ) == calendar::turn );
+    CHECK( ccb::domains::items::get_ready_at( restored ) == calendar::turn + 10_minutes );
+    CHECK( ccb::domains::items::get_passive_start_counter( restored ) == 3000000 );
+    CHECK( ccb::domains::items::get_passive_end_counter( restored ) == 7000000 );
 }
 
 TEST_CASE( "craft_data_default_passive_counters_are_zero",
@@ -364,8 +369,8 @@ TEST_CASE( "craft_data_default_passive_counters_are_zero",
     item ingredient( itype_2x4, calendar::turn );
     item built( &recipe_cudgel_test_unattended_simple.obj(), 1, ingredient );
     REQUIRE( built.is_craft() );
-    CHECK( built.get_passive_start_counter() == 0 );
-    CHECK( built.get_passive_end_counter() == 0 );
+    CHECK( ccb::domains::items::get_passive_start_counter( built ) == 0 );
+    CHECK( ccb::domains::items::get_passive_end_counter( built ) == 0 );
 }
 
 TEST_CASE( "craft_data_serialize_omits_zero_passive_counters",
@@ -392,10 +397,10 @@ TEST_CASE( "craft_tname_projects_progress_during_passive_step",
 
     const time_point t0 = calendar::turn;
     built.item_counter = 1000000; // 10%
-    built.set_passive_started_at( t0 - 5_minutes );
-    built.set_ready_at( t0 + 5_minutes );
-    built.set_passive_start_counter( 1000000 );
-    built.set_passive_end_counter( 9000000 );
+    ccb::domains::items::set_passive_started_at( built,  t0 - 5_minutes );
+    ccb::domains::items::set_ready_at( built,  t0 + 5_minutes );
+    ccb::domains::items::set_passive_start_counter( built,  1000000 );
+    ccb::domains::items::set_passive_end_counter( built,  9000000 );
 
     const std::string name = built.tname();
     // halfway between 10% and 90% = 50%
@@ -411,18 +416,18 @@ TEST_CASE( "craft_tname_clamps_projection_at_step_boundaries",
 
     const time_point t0 = calendar::turn;
     built.item_counter = 0;
-    built.set_passive_start_counter( 1000000 );
-    built.set_passive_end_counter( 9000000 );
+    ccb::domains::items::set_passive_start_counter( built,  1000000 );
+    ccb::domains::items::set_passive_end_counter( built,  9000000 );
 
     SECTION( "before passive_started_at" ) {
-        built.set_passive_started_at( t0 + 5_minutes );
-        built.set_ready_at( t0 + 15_minutes );
+        ccb::domains::items::set_passive_started_at( built,  t0 + 5_minutes );
+        ccb::domains::items::set_ready_at( built,  t0 + 15_minutes );
         const std::string name = built.tname();
         CHECK( name.find( "10%" ) != std::string::npos );
     }
     SECTION( "after ready_at" ) {
-        built.set_passive_started_at( t0 - 20_minutes );
-        built.set_ready_at( t0 - 10_minutes );
+        ccb::domains::items::set_passive_started_at( built,  t0 - 20_minutes );
+        ccb::domains::items::set_ready_at( built,  t0 - 10_minutes );
         const std::string name = built.tname();
         CHECK( name.find( "90%" ) != std::string::npos );
     }
@@ -449,10 +454,10 @@ TEST_CASE( "craft_tname_never_decreases_below_item_counter",
 
     const time_point t0 = calendar::turn;
     built.item_counter = 8500000; // 85%
-    built.set_passive_started_at( t0 );
-    built.set_ready_at( t0 + 10_minutes );
-    built.set_passive_start_counter( 1000000 );
-    built.set_passive_end_counter( 9000000 );
+    ccb::domains::items::set_passive_started_at( built,  t0 );
+    ccb::domains::items::set_ready_at( built,  t0 + 10_minutes );
+    ccb::domains::items::set_passive_start_counter( built,  1000000 );
+    ccb::domains::items::set_passive_end_counter( built,  9000000 );
 
     const std::string name = built.tname();
     CHECK( name.find( "85%" ) != std::string::npos );
@@ -467,14 +472,14 @@ TEST_CASE( "craft_tname_uses_saved_ready_at_during_pause",
 
     const time_point t0 = calendar::turn;
     built.item_counter = 1000000;
-    built.set_passive_started_at( t0 - 5_minutes );
-    built.set_passive_start_counter( 1000000 );
-    built.set_passive_end_counter( 9000000 );
+    ccb::domains::items::set_passive_started_at( built,  t0 - 5_minutes );
+    ccb::domains::items::set_passive_start_counter( built,  1000000 );
+    ccb::domains::items::set_passive_end_counter( built,  9000000 );
 
     // While paused, ready_at is repurposed as polling cursor; saved_ready_at
     // holds the original deadline.  Display must use the saved value.
-    built.set_ready_at( t0 + 1_minutes );
-    built.set_saved_ready_at( t0 + 5_minutes );
+    ccb::domains::items::set_ready_at( built,  t0 + 1_minutes );
+    ccb::domains::items::set_saved_ready_at( built,  t0 + 5_minutes );
 
     const std::string name = built.tname();
     CHECK( name.find( "50%" ) != std::string::npos );
@@ -490,17 +495,17 @@ TEST_CASE( "craft_data_persists_attention_runtime_fields",
     std::vector<attention_plan> plans( 2 );
     plans[1].choice = step_choice::set_timer;
     plans[1].alarm_offset = 7_minutes;
-    built.set_step_plans( plans );
+    ccb::domains::items::set_step_plans( built,  plans );
 
-    built.set_passive_started_at( calendar::turn );
-    built.set_ready_at( calendar::turn + 10_minutes );
-    built.set_alarm_at( calendar::turn + 7_minutes );
-    built.set_fail_at( calendar::turn + 25_minutes );
-    built.set_pause_started_at( calendar::turn + 2_minutes );
-    built.set_saved_ready_at( calendar::turn + 11_minutes );
-    built.set_saved_alarm_at( calendar::turn + 8_minutes );
-    built.set_saved_fail_at( calendar::turn + 26_minutes );
-    built.set_crafter_id( character_id( 42 ) );
+    ccb::domains::items::set_passive_started_at( built,  calendar::turn );
+    ccb::domains::items::set_ready_at( built,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_alarm_at( built,  calendar::turn + 7_minutes );
+    ccb::domains::items::set_fail_at( built,  calendar::turn + 25_minutes );
+    ccb::domains::items::set_pause_started_at( built,  calendar::turn + 2_minutes );
+    ccb::domains::items::set_saved_ready_at( built,  calendar::turn + 11_minutes );
+    ccb::domains::items::set_saved_alarm_at( built,  calendar::turn + 8_minutes );
+    ccb::domains::items::set_saved_fail_at( built,  calendar::turn + 26_minutes );
+    ccb::domains::items::set_crafter_id( built,  character_id( 42 ) );
 
     std::ostringstream ss;
     JsonOut jsout( ss );
@@ -510,17 +515,17 @@ TEST_CASE( "craft_data_persists_attention_runtime_fields",
     restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
 
     REQUIRE( restored.is_craft() );
-    REQUIRE( restored.get_step_plans().size() == 2 );
-    CHECK( restored.get_step_plans()[1].choice == step_choice::set_timer );
-    REQUIRE( restored.get_step_plans()[1].alarm_offset.has_value() );
-    CHECK( *restored.get_step_plans()[1].alarm_offset == 7_minutes );
-    CHECK( restored.get_alarm_at() == calendar::turn + 7_minutes );
-    CHECK( restored.get_fail_at() == calendar::turn + 25_minutes );
-    CHECK( restored.get_pause_started_at() == calendar::turn + 2_minutes );
-    CHECK( restored.get_saved_ready_at() == calendar::turn + 11_minutes );
-    CHECK( restored.get_saved_alarm_at() == calendar::turn + 8_minutes );
-    CHECK( restored.get_saved_fail_at() == calendar::turn + 26_minutes );
-    CHECK( restored.get_crafter_id() == character_id( 42 ) );
+    REQUIRE( ccb::domains::items::get_step_plans( restored ).size() == 2 );
+    CHECK( ccb::domains::items::get_step_plans( restored )[1].choice == step_choice::set_timer );
+    REQUIRE( ccb::domains::items::get_step_plans( restored )[1].alarm_offset.has_value() );
+    CHECK( *ccb::domains::items::get_step_plans( restored )[1].alarm_offset == 7_minutes );
+    CHECK( ccb::domains::items::get_alarm_at( restored ) == calendar::turn + 7_minutes );
+    CHECK( ccb::domains::items::get_fail_at( restored ) == calendar::turn + 25_minutes );
+    CHECK( ccb::domains::items::get_pause_started_at( restored ) == calendar::turn + 2_minutes );
+    CHECK( ccb::domains::items::get_saved_ready_at( restored ) == calendar::turn + 11_minutes );
+    CHECK( ccb::domains::items::get_saved_alarm_at( restored ) == calendar::turn + 8_minutes );
+    CHECK( ccb::domains::items::get_saved_fail_at( restored ) == calendar::turn + 26_minutes );
+    CHECK( ccb::domains::items::get_crafter_id( restored ) == character_id( 42 ) );
 }
 
 TEST_CASE( "craft_data_persists_step_tool_allocs", "[craft][attention][persist]" )
@@ -560,7 +565,7 @@ TEST_CASE( "craft_data_resets_stale_step_tool_allocs_on_size_mismatch",
     item built( &recipe_cudgel_test_unattended_simple.obj(), 1, comps,
                 std::vector<item_comp> {} );
     REQUIRE( built.is_craft() );
-    REQUIRE( built.get_making().steps().size() == 2 );
+    REQUIRE( ccb::domains::items::get_making( built ).steps().size() == 2 );
 
     // A save whose allocation rows do not match the recipe's step count (a
     // legacy flat save deserializes to zero rows the same way).
@@ -570,8 +575,8 @@ TEST_CASE( "craft_data_resets_stale_step_tool_allocs_on_size_mismatch",
     alloc.sel.comp.count = 8;
     alloc.step_count_units = 8;
     alloc.consumed_buckets = 3;
-    built.set_step_tool_allocs( { { alloc } } );
-    built.set_tools_to_continue( true );
+    ccb::domains::items::set_step_tool_allocs( built,  { { alloc } } );
+    ccb::domains::items::set_tools_to_continue( built,  true );
 
     std::ostringstream ss;
     JsonOut jsout( ss );
@@ -581,9 +586,9 @@ TEST_CASE( "craft_data_resets_stale_step_tool_allocs_on_size_mismatch",
     restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
 
     REQUIRE( restored.is_craft() );
-    REQUIRE( restored.get_making().steps().size() == 2 );
-    CHECK( restored.get_step_tool_allocs().empty() );
-    CHECK_FALSE( restored.has_tools_to_continue() );
+    REQUIRE( ccb::domains::items::get_making( restored ).steps().size() == 2 );
+    CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+    CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
 }
 
 TEST_CASE( "craft_data_resets_step_tool_allocs_on_tool_shape_change",
@@ -595,7 +600,7 @@ TEST_CASE( "craft_data_resets_step_tool_allocs_on_tool_shape_change",
     item built( &recipe_cudgel_test_unattended_simple.obj(), 1, comps,
                 std::vector<item_comp> {} );
     REQUIRE( built.is_craft() );
-    REQUIRE( built.get_making().steps().size() == 2 );
+    REQUIRE( ccb::domains::items::get_making( built ).steps().size() == 2 );
 
     // Right row count, but the allocation references a tool the recipe's steps
     // no longer list (a tool-group edit that preserved the step count).
@@ -604,12 +609,12 @@ TEST_CASE( "craft_data_resets_step_tool_allocs_on_tool_shape_change",
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = 8;
     alloc.step_count_units = 8;
-    built.set_step_tool_allocs( { {}, { alloc } } );
-    built.set_tools_to_continue( true );
+    ccb::domains::items::set_step_tool_allocs( built,  { {}, { alloc } } );
+    ccb::domains::items::set_tools_to_continue( built,  true );
     // Mid-flight on the unattended step, with live passive timers.
-    built.set_current_step( 1 );
-    built.set_passive_started_at( calendar::turn );
-    built.set_ready_at( calendar::turn + 10_minutes );
+    ccb::domains::items::set_current_step( built,  1 );
+    ccb::domains::items::set_passive_started_at( built,  calendar::turn );
+    ccb::domains::items::set_ready_at( built,  calendar::turn + 10_minutes );
 
     std::ostringstream ss;
     JsonOut jsout( ss );
@@ -619,13 +624,13 @@ TEST_CASE( "craft_data_resets_step_tool_allocs_on_tool_shape_change",
     restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
 
     REQUIRE( restored.is_craft() );
-    REQUIRE( restored.get_making().steps().size() == 2 );
-    CHECK( restored.get_step_tool_allocs().empty() );
-    CHECK_FALSE( restored.has_tools_to_continue() );
+    REQUIRE( ccb::domains::items::get_making( restored ).steps().size() == 2 );
+    CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+    CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
     // Scrubbing the allocs also drops the passive timers, so the step cannot
     // finish unmetered on load.
-    CHECK( restored.get_passive_started_at() == calendar::before_time_starts );
-    CHECK( restored.get_ready_at() == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_passive_started_at( restored ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_ready_at( restored ) == calendar::before_time_starts );
 }
 
 TEST_CASE( "craft_data_validates_step_tool_alloc_shape_on_load",
@@ -639,8 +644,8 @@ TEST_CASE( "craft_data_validates_step_tool_alloc_shape_on_load",
         comps.add( ingredient );
         item built( &recipe_cudgel_test_steps_charged.obj(), 1, comps,
         std::vector<item_comp> {} );
-        built.set_step_tool_allocs( allocs );
-        built.set_tools_to_continue( true );
+        ccb::domains::items::set_step_tool_allocs( built,  allocs );
+        ccb::domains::items::set_tools_to_continue( built,  true );
         std::ostringstream ss;
         JsonOut jsout( ss );
         built.serialize( jsout );
@@ -661,10 +666,10 @@ TEST_CASE( "craft_data_validates_step_tool_alloc_shape_on_load",
         REQUIRE( restored.is_craft() );
 
         THEN( "they are preserved on load" ) {
-            REQUIRE( restored.get_step_tool_allocs().size() == 3 );
-            REQUIRE_FALSE( restored.get_step_tool_allocs()[1].empty() );
-            CHECK( restored.get_step_tool_allocs()[1][0].consumed_buckets == 4 );
-            CHECK( restored.has_tools_to_continue() );
+            REQUIRE( ccb::domains::items::get_step_tool_allocs( restored ).size() == 3 );
+            REQUIRE_FALSE( ccb::domains::items::get_step_tool_allocs( restored )[1].empty() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored )[1][0].consumed_buckets == 4 );
+            CHECK( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -675,8 +680,8 @@ TEST_CASE( "craft_data_validates_step_tool_alloc_shape_on_load",
         REQUIRE( restored.is_craft() );
 
         THEN( "the allocations are dropped for a rebuild" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -687,8 +692,8 @@ TEST_CASE( "craft_data_validates_step_tool_alloc_shape_on_load",
         REQUIRE( restored.is_craft() );
 
         THEN( "the allocations are dropped for a rebuild" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -699,8 +704,8 @@ TEST_CASE( "craft_data_validates_step_tool_alloc_shape_on_load",
         REQUIRE( restored.is_craft() );
 
         THEN( "the allocations are dropped for a rebuild" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -711,8 +716,8 @@ TEST_CASE( "craft_data_validates_step_tool_alloc_shape_on_load",
         REQUIRE( restored.is_craft() );
 
         THEN( "the allocations are dropped for a rebuild" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 }
@@ -730,8 +735,8 @@ TEST_CASE( "craft_data_validates_stepless_step_tool_allocs_on_load",
         item_components comps;
         comps.add( ingredient );
         item built( &rec, 1, comps, std::vector<item_comp> {} );
-        built.set_step_tool_allocs( allocs );
-        built.set_tools_to_continue( true );
+        ccb::domains::items::set_step_tool_allocs( built,  allocs );
+        ccb::domains::items::set_tools_to_continue( built,  true );
         std::ostringstream ss;
         JsonOut jsout( ss );
         built.serialize( jsout );
@@ -754,10 +759,10 @@ TEST_CASE( "craft_data_validates_stepless_step_tool_allocs_on_load",
         item restored = round_trip( { { alloc_for( tool.count, 4 ) } } );
         REQUIRE( restored.is_craft() );
         THEN( "it is preserved" ) {
-            REQUIRE( restored.get_step_tool_allocs().size() == 1 );
-            REQUIRE( restored.get_step_tool_allocs()[0].size() == 1 );
-            CHECK( restored.get_step_tool_allocs()[0][0].consumed_buckets == 4 );
-            CHECK( restored.has_tools_to_continue() );
+            REQUIRE( ccb::domains::items::get_step_tool_allocs( restored ).size() == 1 );
+            REQUIRE( ccb::domains::items::get_step_tool_allocs( restored )[0].size() == 1 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored )[0][0].consumed_buckets == 4 );
+            CHECK( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -767,8 +772,8 @@ TEST_CASE( "craft_data_validates_stepless_step_tool_allocs_on_load",
         item restored = round_trip( { { sourceless } } );
         REQUIRE( restored.is_craft() );
         THEN( "the unsourced allocation is dropped for a rebuild" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -776,8 +781,8 @@ TEST_CASE( "craft_data_validates_stepless_step_tool_allocs_on_load",
         item restored = round_trip( { { alloc_for( tool.count + 1, 4 ) } } );
         REQUIRE( restored.is_craft() );
         THEN( "the stale allocation is dropped for a rebuild" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -785,8 +790,8 @@ TEST_CASE( "craft_data_validates_stepless_step_tool_allocs_on_load",
         item restored = round_trip( { { alloc_for( tool.count, 4 ), alloc_for( tool.count, 4 ) } } );
         REQUIRE( restored.is_craft() );
         THEN( "the mismatched shape is dropped for a rebuild" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -794,8 +799,8 @@ TEST_CASE( "craft_data_validates_stepless_step_tool_allocs_on_load",
         item restored = round_trip( {} );
         REQUIRE( restored.is_craft() );
         THEN( "the unmetered shape is dropped for a rebuild" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 }
@@ -811,8 +816,8 @@ TEST_CASE( "craft_data_resets_step_tool_allocs_on_group_reorder",
         comps.add( ingredient );
         item built( &recipe_cudgel_test_steps_two_tools.obj(), 1, comps,
         std::vector<item_comp> {} );
-        built.set_step_tool_allocs( allocs );
-        built.set_tools_to_continue( true );
+        ccb::domains::items::set_step_tool_allocs( built,  allocs );
+        ccb::domains::items::set_tools_to_continue( built,  true );
         std::ostringstream ss;
         JsonOut jsout( ss );
         built.serialize( jsout );
@@ -834,9 +839,9 @@ TEST_CASE( "craft_data_resets_step_tool_allocs_on_group_reorder",
         REQUIRE( restored.is_craft() );
 
         THEN( "they are preserved" ) {
-            REQUIRE( restored.get_step_tool_allocs().size() == 1 );
-            CHECK( restored.get_step_tool_allocs()[0].size() == 2 );
-            CHECK( restored.has_tools_to_continue() );
+            REQUIRE( ccb::domains::items::get_step_tool_allocs( restored ).size() == 1 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored )[0].size() == 2 );
+            CHECK( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -845,8 +850,8 @@ TEST_CASE( "craft_data_resets_step_tool_allocs_on_group_reorder",
         REQUIRE( restored.is_craft() );
 
         THEN( "the stale shape is dropped" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 }
@@ -869,8 +874,8 @@ TEST_CASE( "craft_data_root_alloc_shape_follows_timed_steps",
         item_components comps;
         comps.add( ingredient );
         item built( &rec, 1, comps, std::vector<item_comp> {} );
-        built.set_step_tool_allocs( allocs );
-        built.set_tools_to_continue( true );
+        ccb::domains::items::set_step_tool_allocs( built,  allocs );
+        ccb::domains::items::set_tools_to_continue( built,  true );
         std::ostringstream ss;
         JsonOut jsout( ss );
         built.serialize( jsout );
@@ -896,10 +901,10 @@ TEST_CASE( "craft_data_root_alloc_shape_follows_timed_steps",
         REQUIRE( restored.is_craft() );
 
         THEN( "it is preserved" ) {
-            REQUIRE( restored.get_step_tool_allocs().size() == 2 );
-            CHECK( restored.get_step_tool_allocs()[0].size() == 1 );
-            CHECK( restored.get_step_tool_allocs()[1].size() == 1 );
-            CHECK( restored.has_tools_to_continue() );
+            REQUIRE( ccb::domains::items::get_step_tool_allocs( restored ).size() == 2 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored )[0].size() == 1 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored )[1].size() == 1 );
+            CHECK( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 
@@ -908,8 +913,8 @@ TEST_CASE( "craft_data_root_alloc_shape_follows_timed_steps",
         REQUIRE( restored.is_craft() );
 
         THEN( "the stale shape is dropped" ) {
-            CHECK( restored.get_step_tool_allocs().empty() );
-            CHECK_FALSE( restored.has_tools_to_continue() );
+            CHECK( ccb::domains::items::get_step_tool_allocs( restored ).empty() );
+            CHECK_FALSE( ccb::domains::items::has_tools_to_continue( restored ) );
         }
     }
 }
@@ -922,7 +927,7 @@ TEST_CASE( "craft_data_default_step_plan_serializes_minimally",
     REQUIRE( built.is_craft() );
 
     std::vector<attention_plan> plans( 2 );  // all defaults: do_wait, no alarm_offset
-    built.set_step_plans( plans );
+    ccb::domains::items::set_step_plans( built,  plans );
 
     std::ostringstream ss;
     JsonOut jsout( ss );
@@ -932,9 +937,9 @@ TEST_CASE( "craft_data_default_step_plan_serializes_minimally",
     restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
 
     REQUIRE( restored.is_craft() );
-    REQUIRE( restored.get_step_plans().size() == 2 );
-    CHECK( restored.get_step_plans()[0].choice == step_choice::do_wait );
-    CHECK_FALSE( restored.get_step_plans()[0].alarm_offset.has_value() );
+    REQUIRE( ccb::domains::items::get_step_plans( restored ).size() == 2 );
+    CHECK( ccb::domains::items::get_step_plans( restored )[0].choice == step_choice::do_wait );
+    CHECK_FALSE( ccb::domains::items::get_step_plans( restored )[0].alarm_offset.has_value() );
 }
 
 TEST_CASE( "craft_data_resets_stale_passive_state_on_step_plan_size_mismatch",
@@ -952,13 +957,13 @@ TEST_CASE( "craft_data_resets_stale_passive_state_on_step_plan_size_mismatch",
     std::vector<attention_plan> stale( 3 );
     stale[1].choice = step_choice::set_timer;
     stale[1].alarm_offset = 5_minutes;
-    built.set_step_plans( stale );
-    built.set_passive_started_at( calendar::turn );
-    built.set_ready_at( calendar::turn + 10_minutes );
-    built.set_alarm_at( calendar::turn + 5_minutes );
-    built.set_fail_at( calendar::turn + 25_minutes );
-    built.set_passive_start_counter( 1000000 );
-    built.set_passive_end_counter( 5000000 );
+    ccb::domains::items::set_step_plans( built,  stale );
+    ccb::domains::items::set_passive_started_at( built,  calendar::turn );
+    ccb::domains::items::set_ready_at( built,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_alarm_at( built,  calendar::turn + 5_minutes );
+    ccb::domains::items::set_fail_at( built,  calendar::turn + 25_minutes );
+    ccb::domains::items::set_passive_start_counter( built,  1000000 );
+    ccb::domains::items::set_passive_end_counter( built,  5000000 );
 
     std::ostringstream ss;
     JsonOut jsout( ss );
@@ -968,13 +973,13 @@ TEST_CASE( "craft_data_resets_stale_passive_state_on_step_plan_size_mismatch",
     restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
 
     REQUIRE( restored.is_craft() );
-    CHECK( restored.get_step_plans().empty() );
-    CHECK( restored.get_passive_started_at() == calendar::before_time_starts );
-    CHECK( restored.get_ready_at() == calendar::before_time_starts );
-    CHECK( restored.get_alarm_at() == calendar::before_time_starts );
-    CHECK( restored.get_fail_at() == calendar::before_time_starts );
-    CHECK( restored.get_passive_start_counter() == 0 );
-    CHECK( restored.get_passive_end_counter() == 0 );
+    CHECK( ccb::domains::items::get_step_plans( restored ).empty() );
+    CHECK( ccb::domains::items::get_passive_started_at( restored ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_ready_at( restored ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_alarm_at( restored ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_fail_at( restored ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_passive_start_counter( restored ) == 0 );
+    CHECK( ccb::domains::items::get_passive_end_counter( restored ) == 0 );
 }
 
 TEST_CASE( "craft_apply_resume_replan_targets_correct_alarm_slot",
@@ -987,51 +992,51 @@ TEST_CASE( "craft_apply_resume_replan_targets_correct_alarm_slot",
     item placed( &recipe_cudgel_test_unattended_simple.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
+    ccb::domains::items::set_current_step( on_map,  1 );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     SECTION( "live passive step: arms alarm_at" ) {
-        on_map.set_passive_started_at( calendar::turn );
-        on_map.set_ready_at( calendar::turn + 10_minutes );
+        ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+        ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
         std::vector<attention_plan> plans( 2 );
         plans[1].choice = step_choice::set_timer;
         plans[1].alarm_offset = 8_minutes;
-        on_map.set_step_plans( plans );
+        ccb::domains::items::set_step_plans( on_map,  plans );
 
         craft_apply_resume_replan( loc );
 
-        CHECK( on_map.get_alarm_at() == calendar::turn + 8_minutes );
-        CHECK( on_map.get_saved_alarm_at() == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_alarm_at( on_map ) == calendar::turn + 8_minutes );
+        CHECK( ccb::domains::items::get_saved_alarm_at( on_map ) == calendar::before_time_starts );
     }
 
     SECTION( "env-paused passive step: arms saved_alarm_at" ) {
-        on_map.set_passive_started_at( calendar::turn );
-        on_map.set_ready_at( calendar::turn + 1_minutes );
-        on_map.set_saved_ready_at( calendar::turn + 10_minutes );
+        ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+        ccb::domains::items::set_ready_at( on_map,  calendar::turn + 1_minutes );
+        ccb::domains::items::set_saved_ready_at( on_map,  calendar::turn + 10_minutes );
         std::vector<attention_plan> plans( 2 );
         plans[1].choice = step_choice::set_timer;
         plans[1].alarm_offset = 8_minutes;
-        on_map.set_step_plans( plans );
+        ccb::domains::items::set_step_plans( on_map,  plans );
 
         craft_apply_resume_replan( loc );
 
-        CHECK( on_map.get_alarm_at() == calendar::before_time_starts );
-        CHECK( on_map.get_saved_alarm_at() == calendar::turn + 8_minutes );
+        CHECK( ccb::domains::items::get_alarm_at( on_map ) == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_saved_alarm_at( on_map ) == calendar::turn + 8_minutes );
     }
 
     SECTION( "removing timer clears both alarm slots" ) {
-        on_map.set_passive_started_at( calendar::turn );
-        on_map.set_ready_at( calendar::turn + 10_minutes );
-        on_map.set_alarm_at( calendar::turn + 8_minutes );
-        on_map.set_saved_alarm_at( calendar::turn + 8_minutes );
+        ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+        ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+        ccb::domains::items::set_alarm_at( on_map,  calendar::turn + 8_minutes );
+        ccb::domains::items::set_saved_alarm_at( on_map,  calendar::turn + 8_minutes );
         std::vector<attention_plan> plans( 2 );
         plans[1].choice = step_choice::do_wait;
-        on_map.set_step_plans( plans );
+        ccb::domains::items::set_step_plans( on_map,  plans );
 
         craft_apply_resume_replan( loc );
 
-        CHECK( on_map.get_alarm_at() == calendar::before_time_starts );
-        CHECK( on_map.get_saved_alarm_at() == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_alarm_at( on_map ) == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_saved_alarm_at( on_map ) == calendar::before_time_starts );
     }
 
     SECTION( "before passive entry: no-op" ) {
@@ -1039,12 +1044,12 @@ TEST_CASE( "craft_apply_resume_replan_targets_correct_alarm_slot",
         std::vector<attention_plan> plans( 2 );
         plans[1].choice = step_choice::set_timer;
         plans[1].alarm_offset = 8_minutes;
-        on_map.set_step_plans( plans );
+        ccb::domains::items::set_step_plans( on_map,  plans );
 
         craft_apply_resume_replan( loc );
 
-        CHECK( on_map.get_alarm_at() == calendar::before_time_starts );
-        CHECK( on_map.get_saved_alarm_at() == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_alarm_at( on_map ) == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_saved_alarm_at( on_map ) == calendar::before_time_starts );
     }
 }
 
@@ -1069,26 +1074,26 @@ TEST_CASE( "craft_unattended_charged_tool_debits_at_step_completion",
     REQUIRE( on_map.is_craft() );
 
     // Position at the unattended Cure step (idx 1) carrying its charged tool.
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::both;
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = 20;
     alloc.step_count_units = 20;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u,  on_map, calendar::turn + 10_minutes, loc ) );
 
     u.invalidate_crafting_inventory();
     CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 30 );
-    REQUIRE( on_map.get_step_tool_allocs().size() == 2 );
-    REQUIRE_FALSE( on_map.get_step_tool_allocs()[1].empty() );
-    CHECK( on_map.get_step_tool_allocs()[1][0].consumed_buckets == 20 );
+    REQUIRE( ccb::domains::items::get_step_tool_allocs( on_map ).size() == 2 );
+    REQUIRE_FALSE( ccb::domains::items::get_step_tool_allocs( on_map )[1].empty() );
+    CHECK( ccb::domains::items::get_step_tool_allocs( on_map )[1][0].consumed_buckets == 20 );
 }
 
 TEST_CASE( "craft_unattended_charged_tool_drains_per_tick_and_pauses",
@@ -1104,17 +1109,17 @@ TEST_CASE( "craft_unattended_charged_tool_drains_per_tick_and_pauses",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_charged.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::both;
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = 20;
     alloc.step_count_units = 20;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     get_item_wakeups().rebuild_for_item( loc );
 
@@ -1129,7 +1134,7 @@ TEST_CASE( "craft_unattended_charged_tool_drains_per_tick_and_pauses",
 
             THEN( "the buckets so far are drained and the step keeps running" ) {
                 CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 39 );
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -1142,9 +1147,9 @@ TEST_CASE( "craft_unattended_charged_tool_drains_per_tick_and_pauses",
                                        calendar::turn + 5_minutes, loc );
 
             THEN( "the step pauses with its real deadline parked" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
-                CHECK( on_map.get_ready_at() == calendar::turn + 6_minutes );
-                CHECK( on_map.get_saved_ready_at() == calendar::turn + 10_minutes );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_ready_at( on_map ) == calendar::turn + 6_minutes );
+                CHECK( ccb::domains::items::get_saved_ready_at( on_map ) == calendar::turn + 10_minutes );
             }
 
             AND_WHEN( "the tool returns and the polling tick fires" ) {
@@ -1154,11 +1159,11 @@ TEST_CASE( "craft_unattended_charged_tool_drains_per_tick_and_pauses",
                                            calendar::turn + 6_minutes, loc );
 
                 THEN( "the step unpauses and slides its deadline forward" ) {
-                    CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
-                    CHECK( on_map.get_ready_at() == calendar::turn + 11_minutes );
+                    CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
+                    CHECK( ccb::domains::items::get_ready_at( on_map ) == calendar::turn + 11_minutes );
                     // Entry slides with the deadline so the paused minute is not
                     // counted as progress by the passive debit fraction.
-                    CHECK( on_map.get_passive_started_at() == calendar::turn + 1_minutes );
+                    CHECK( ccb::domains::items::get_passive_started_at( on_map ) == calendar::turn + 1_minutes );
                 }
             }
 
@@ -1167,8 +1172,8 @@ TEST_CASE( "craft_unattended_charged_tool_drains_per_tick_and_pauses",
                                            calendar::turn + 6_minutes, loc );
 
                 THEN( "the step stays paused instead of resuming on the quality gate" ) {
-                    CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
-                    CHECK( on_map.get_current_step() == 1 );
+                    CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
+                    CHECK( ccb::domains::items::get_current_step( on_map ) == 1 );
                 }
             }
         }
@@ -1194,26 +1199,26 @@ TEST_CASE( "craft_unattended_charged_tool_offset_crafter_uses_map_source",
     item placed( &recipe_cudgel_test_unattended_charged.obj(), 1, ingredient );
     item &on_map = here.add_item( craft_pos, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::map;
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = 20;
     alloc.step_count_units = 20;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
 
     item_location loc( map_cursor( here.get_abs( craft_pos ) ), &on_map );
 
     REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u,  on_map, calendar::turn + 10_minutes, loc ) );
 
     CHECK( map_iron.ammo_remaining() == 30 );
-    REQUIRE( on_map.get_step_tool_allocs().size() == 2 );
-    REQUIRE_FALSE( on_map.get_step_tool_allocs()[1].empty() );
-    CHECK( on_map.get_step_tool_allocs()[1][0].consumed_buckets == 20 );
+    REQUIRE( ccb::domains::items::get_step_tool_allocs( on_map ).size() == 2 );
+    REQUIRE_FALSE( ccb::domains::items::get_step_tool_allocs( on_map )[1].empty() );
+    CHECK( ccb::domains::items::get_step_tool_allocs( on_map )[1][0].consumed_buckets == 20 );
 }
 
 TEST_CASE( "recipe_unattended_charged_tool_finalizes_without_reject",
@@ -1250,10 +1255,10 @@ TEST_CASE( "craft_unattended_or_group_uses_noncharged_alternative_free",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_charged.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "the pinned selection is a non-charged OR alternative" ) {
@@ -1262,7 +1267,7 @@ TEST_CASE( "craft_unattended_or_group_uses_noncharged_alternative_free",
         alloc.sel.comp.type = itype_soldering_iron_portable;
         alloc.sel.comp.count = -1;
         alloc.step_count_units = 0;
-        on_map.set_step_tool_allocs( { {}, { alloc } } );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
 
         WHEN( "the step completes" ) {
             REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u, 
@@ -1271,7 +1276,7 @@ TEST_CASE( "craft_unattended_or_group_uses_noncharged_alternative_free",
 
             THEN( "no charges are drained but the step still trues up" ) {
                 CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 50 );
-                CHECK( on_map.get_step_tool_allocs()[1][0].consumed_buckets == 20 );
+                CHECK( ccb::domains::items::get_step_tool_allocs( on_map )[1][0].consumed_buckets == 20 );
             }
         }
     }
@@ -1282,7 +1287,7 @@ TEST_CASE( "craft_unattended_or_group_uses_noncharged_alternative_free",
         alloc.sel.comp.type = itype_soldering_iron_portable;
         alloc.sel.comp.count = 20;
         alloc.step_count_units = 20;
-        on_map.set_step_tool_allocs( { {}, { alloc } } );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
 
         WHEN( "the step completes" ) {
             REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u, 
@@ -1312,17 +1317,17 @@ TEST_CASE( "craft_unattended_charged_tools_shared_pool_no_partial_debit",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_charged.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::both;
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = 20;
     alloc.step_count_units = 20;
-    on_map.set_step_tool_allocs( { {}, { alloc, alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc, alloc } } );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -1331,9 +1336,9 @@ TEST_CASE( "craft_unattended_charged_tools_shared_pool_no_partial_debit",
 
     u.invalidate_crafting_inventory();
     CHECK( get_remaining_charges( itype_soldering_iron_portable ) == 30 );
-    REQUIRE( on_map.get_step_tool_allocs()[1].size() == 2 );
-    CHECK( on_map.get_step_tool_allocs()[1][0].consumed_buckets == 0 );
-    CHECK( on_map.get_step_tool_allocs()[1][1].consumed_buckets == 0 );
+    REQUIRE( ccb::domains::items::get_step_tool_allocs( on_map )[1].size() == 2 );
+    CHECK( ccb::domains::items::get_step_tool_allocs( on_map )[1][0].consumed_buckets == 0 );
+    CHECK( ccb::domains::items::get_step_tool_allocs( on_map )[1][1].consumed_buckets == 0 );
 }
 
 TEST_CASE( "craft_unattended_charged_tool_completion_pauses_on_partial_charges",
@@ -1353,18 +1358,18 @@ TEST_CASE( "craft_unattended_charged_tool_completion_pauses_on_partial_charges",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_charged_big.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::both;
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = 40;
     alloc.step_count_units = 40;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -1372,9 +1377,9 @@ TEST_CASE( "craft_unattended_charged_tool_completion_pauses_on_partial_charges",
                                calendar::turn + 10_minutes, loc );
 
     REQUIRE( loc.get_item() != nullptr );
-    CHECK( on_map.get_current_step() == 1 );
-    CHECK( on_map.get_pause_started_at() == calendar::turn + 10_minutes );
-    CHECK( on_map.get_saved_ready_at() == calendar::turn + 10_minutes );
+    CHECK( ccb::domains::items::get_current_step( on_map ) == 1 );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::turn + 10_minutes );
+    CHECK( ccb::domains::items::get_saved_ready_at( on_map ) == calendar::turn + 10_minutes );
 }
 
 TEST_CASE( "craft_unattended_charged_tool_overdue_load_pauses_when_drained",
@@ -1391,26 +1396,26 @@ TEST_CASE( "craft_unattended_charged_tool_overdue_load_pauses_when_drained",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_charged.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::both;
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = 20;
     alloc.step_count_units = 20;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     craft_resolve_overdue_passive( on_map, calendar::turn + 20_minutes, loc );
 
     REQUIRE( loc.get_item() != nullptr );
-    CHECK( on_map.get_current_step() == 1 );
-    CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_current_step( on_map ) == 1 );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
 }
 
 TEST_CASE( "craft_unattended_noncharged_tool_offset_crafter_uses_map_source",
@@ -1426,17 +1431,17 @@ TEST_CASE( "craft_unattended_noncharged_tool_offset_crafter_uses_map_source",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_charged.obj(), 1, ingredient );
     item &on_map = here.add_item( craft_pos, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::map;
     alloc.sel.comp.type = itype_soldering_iron_portable;
     alloc.sel.comp.count = -1;
     alloc.step_count_units = 0;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
     item_location loc( map_cursor( here.get_abs( craft_pos ) ), &on_map );
 
     GIVEN( "the non-charged tool sits on the map at the craft" ) {
@@ -1444,7 +1449,7 @@ TEST_CASE( "craft_unattended_noncharged_tool_offset_crafter_uses_map_source",
 
         THEN( "the step trues up without pausing" ) {
             CHECK( ccb::domains::character::craft_consume_passive_step_tools( u,  on_map, calendar::turn + 10_minutes, loc ) );
-            CHECK( on_map.get_step_tool_allocs()[1][0].consumed_buckets == 20 );
+            CHECK( ccb::domains::items::get_step_tool_allocs( on_map )[1][0].consumed_buckets == 20 );
         }
     }
 
@@ -1460,26 +1465,26 @@ TEST_CASE( "craft_unattended_noncharged_tool_offset_crafter_uses_map_source",
         // A near-end tick reaches bucket 20 while the tool is still present.
         REQUIRE( ccb::domains::character::craft_consume_passive_step_tools( u, 
                      on_map, calendar::turn + 9_minutes + 30_seconds, loc ) );
-        REQUIRE( on_map.get_step_tool_allocs()[1][0].consumed_buckets == 20 );
+        REQUIRE( ccb::domains::items::get_step_tool_allocs( on_map )[1][0].consumed_buckets == 20 );
 
         WHEN( "the tool is gone at the completion true-up" ) {
             here.i_rem( craft_pos, &tool );
-            on_map.set_tools_to_continue( true );
+            ccb::domains::items::set_tools_to_continue( on_map,  true );
 
             THEN( "the verifier fails and clears tools_to_continue" ) {
                 CHECK_FALSE( ccb::domains::character::verify_step_tools( u,  on_map, 1, craft_pos, pickup_range,
                                                   /*pin_to_map=*/true ) );
-                CHECK_FALSE( on_map.has_tools_to_continue() );
+                CHECK_FALSE( ccb::domains::items::has_tools_to_continue( on_map ) );
             }
         }
     }
 
     GIVEN( "ready dispatch fires with the non-charged tool missing" ) {
-        on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
-        on_map.set_tools_to_continue( true );
-        std::vector<std::vector<step_tool_alloc>> drift_allocs = on_map.get_step_tool_allocs();
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
+        ccb::domains::items::set_tools_to_continue( on_map,  true );
+        std::vector<std::vector<step_tool_alloc>> drift_allocs = ccb::domains::items::get_step_tool_allocs( on_map );
         drift_allocs[1][0].consumed_buckets = 20;
-        on_map.set_step_tool_allocs( drift_allocs );
+        ccb::domains::items::set_step_tool_allocs( on_map,  drift_allocs );
 
         WHEN( "craft_actualize_scheduled runs the ready_check handler" ) {
             craft_actualize_scheduled( on_map, item_wakeup_kind::ready_check,
@@ -1487,9 +1492,9 @@ TEST_CASE( "craft_unattended_noncharged_tool_offset_crafter_uses_map_source",
 
             THEN( "the step pauses without closing and tools_to_continue clears" ) {
                 REQUIRE( loc.get_item() != nullptr );
-                CHECK( on_map.get_current_step() == 1 );
-                CHECK( on_map.get_pause_started_at() == calendar::turn + 10_minutes );
-                CHECK_FALSE( on_map.has_tools_to_continue() );
+                CHECK( ccb::domains::items::get_current_step( on_map ) == 1 );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::turn + 10_minutes );
+                CHECK_FALSE( ccb::domains::items::has_tools_to_continue( on_map ) );
             }
         }
     }
@@ -1512,12 +1517,12 @@ TEST_CASE( "craft_resolve_overdue_passive_chains_preserve_wall_time",
     // Position at the first unattended step (Cure A, idx 1) with passive
     // state stamped manually.  Step 2 (Cure B) is also unattended; step 3
     // (Finish) is active.
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
     std::vector<attention_plan> plans( 4 );
-    on_map.set_step_plans( plans );
+    ccb::domains::items::set_step_plans( on_map,  plans );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -1526,8 +1531,8 @@ TEST_CASE( "craft_resolve_overdue_passive_chains_preserve_wall_time",
         // Now at turn+25m: both overdue, both should drain.
         craft_resolve_overdue_passive( on_map, calendar::turn + 25_minutes, loc );
 
-        CHECK( on_map.get_current_step() == 3 );
-        CHECK( on_map.get_passive_started_at() == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_current_step( on_map ) == 3 );
+        CHECK( ccb::domains::items::get_passive_started_at( on_map ) == calendar::before_time_starts );
     }
 
     SECTION( "now past first deadline only: chain stops at second step alive" ) {
@@ -1535,9 +1540,9 @@ TEST_CASE( "craft_resolve_overdue_passive_chains_preserve_wall_time",
         // Now at turn+15m: step 2 is mid-flight, not overdue.
         craft_resolve_overdue_passive( on_map, calendar::turn + 15_minutes, loc );
 
-        CHECK( on_map.get_current_step() == 2 );
-        CHECK( on_map.get_passive_started_at() == calendar::turn + 10_minutes );
-        CHECK( on_map.get_ready_at() == calendar::turn + 20_minutes );
+        CHECK( ccb::domains::items::get_current_step( on_map ) == 2 );
+        CHECK( ccb::domains::items::get_passive_started_at( on_map ) == calendar::turn + 10_minutes );
+        CHECK( ccb::domains::items::get_ready_at( on_map ) == calendar::turn + 20_minutes );
     }
 }
 
@@ -1557,16 +1562,16 @@ TEST_CASE( "chained_unattended_step_stays_live_without_resolvable_crafter",
 
     // Cure A (idx 1) in flight with Cure B (idx 2) unattended behind it, so
     // closing Cure A has to chain into another passive step.
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_passive_start_counter( 2500000 );
-    on_map.set_passive_end_counter( 5000000 );
-    on_map.set_step_plans( std::vector<attention_plan>( 4 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_passive_start_counter( on_map,  2500000 );
+    ccb::domains::items::set_passive_end_counter( on_map,  5000000 );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 4 ) );
     // Crafter cannot be looked up: an NPC that left the bubble, or a craft
     // that never got a crafter stamped onto it.
-    on_map.set_crafter_id( character_id() );
-    REQUIRE_FALSE( on_map.get_crafter_id().is_valid() );
+    ccb::domains::items::set_crafter_id( on_map,  character_id() );
+    REQUIRE_FALSE( ccb::domains::items::get_crafter_id( on_map ).is_valid() );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -1577,24 +1582,24 @@ TEST_CASE( "chained_unattended_step_stays_live_without_resolvable_crafter",
             REQUIRE( loc.get_item() != nullptr );
 
             THEN( "the craft still carries a completion deadline" ) {
-                CAPTURE( on_map.get_current_step() );
-                CHECK( on_map.get_ready_at() != calendar::before_time_starts );
+                CAPTURE( ccb::domains::items::get_current_step( on_map ) );
+                CHECK( ccb::domains::items::get_ready_at( on_map ) != calendar::before_time_starts );
             }
 
             // Equal bounds switch the tname projection off, which pins the
             // displayed percentage to the step that just closed.
             THEN( "progress bounds still span a range" ) {
-                CAPTURE( on_map.get_current_step() );
-                CAPTURE( on_map.get_passive_start_counter() );
-                CAPTURE( on_map.get_passive_end_counter() );
-                CHECK( on_map.get_passive_end_counter() >
-                       on_map.get_passive_start_counter() );
+                CAPTURE( ccb::domains::items::get_current_step( on_map ) );
+                CAPTURE( ccb::domains::items::get_passive_start_counter( on_map ) );
+                CAPTURE( ccb::domains::items::get_passive_end_counter( on_map ) );
+                CHECK( ccb::domains::items::get_passive_end_counter( on_map ) >
+                       ccb::domains::items::get_passive_start_counter( on_map ) );
             }
 
             THEN( "waiting out the remaining passive time reaches the active step" ) {
                 craft_resolve_overdue_passive( on_map, calendar::turn + 3_hours, loc );
                 REQUIRE( loc.get_item() != nullptr );
-                CHECK( on_map.get_current_step() == 3 );
+                CHECK( ccb::domains::items::get_current_step( on_map ) == 3 );
             }
         }
     }
@@ -1614,17 +1619,17 @@ TEST_CASE( "chained_unattended_step_holds_for_absent_npc_crafter",
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
 
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_passive_start_counter( 2500000 );
-    on_map.set_passive_end_counter( 5000000 );
-    on_map.set_step_plans( std::vector<attention_plan>( 4 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_passive_start_counter( on_map,  2500000 );
+    ccb::domains::items::set_passive_end_counter( on_map,  5000000 );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 4 ) );
     // A recorded crafter who is not the avatar and is not a loaded NPC: an
     // NPC that walked out of the reality bubble mid-craft.
     const character_id absent_npc( u.getID().get_value() + 1000 );
-    on_map.set_crafter_id( absent_npc );
-    REQUIRE( on_map.get_crafter_id().is_valid() );
+    ccb::domains::items::set_crafter_id( on_map,  absent_npc );
+    REQUIRE( ccb::domains::items::get_crafter_id( on_map ).is_valid() );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -1635,11 +1640,11 @@ TEST_CASE( "chained_unattended_step_holds_for_absent_npc_crafter",
             REQUIRE( loc.get_item() != nullptr );
 
             THEN( "the step is held rather than advanced" ) {
-                CHECK( on_map.get_current_step() == 1 );
+                CHECK( ccb::domains::items::get_current_step( on_map ) == 1 );
             }
 
             THEN( "a retry deadline keeps the craft reachable" ) {
-                CHECK( on_map.get_ready_at() == calendar::turn + 11_minutes );
+                CHECK( ccb::domains::items::get_ready_at( on_map ) == calendar::turn + 11_minutes );
             }
         }
     }
@@ -1659,13 +1664,13 @@ TEST_CASE( "craft_actualize_ready_fail_at_precedes_ready",
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
 
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_fail_at( calendar::turn + 25_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_fail_at( on_map,  calendar::turn + 25_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
     std::vector<attention_plan> plans( 2 );
-    on_map.set_step_plans( plans );
+    ccb::domains::items::set_step_plans( on_map,  plans );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -1692,17 +1697,17 @@ TEST_CASE( "craft_stamp_passive_entry_batch_scales_fail_at",
         item placed( &rec, 1, ingredient );
         item &on_map = here.add_item( origin, placed );
         REQUIRE( on_map.is_craft() );
-        REQUIRE( on_map.get_making_batch_size() == 1 );
-        on_map.set_current_step( 1 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+        REQUIRE( ccb::domains::items::get_making_batch_size( on_map ) == 1 );
+        ccb::domains::items::set_current_step( on_map,  1 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
         item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
         // Cure: time 10m -> ready; max_time 20m + grace 5m -> fail 25m.
-        CHECK( on_map.get_ready_at() == calendar::turn + 10_minutes );
-        CHECK( on_map.get_fail_at() == calendar::turn + 25_minutes );
+        CHECK( ccb::domains::items::get_ready_at( on_map ) == calendar::turn + 10_minutes );
+        CHECK( ccb::domains::items::get_fail_at( on_map ) == calendar::turn + 25_minutes );
     }
 
     // Batch of eight (no batch_time_factors -> none -> x8):
@@ -1714,18 +1719,18 @@ TEST_CASE( "craft_stamp_passive_entry_batch_scales_fail_at",
         item placed( &rec, batch, ingredient );
         item &on_map = here.add_item( origin, placed );
         REQUIRE( on_map.is_craft() );
-        REQUIRE( on_map.get_making_batch_size() == batch );
-        on_map.set_current_step( 1 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+        REQUIRE( ccb::domains::items::get_making_batch_size( on_map ) == batch );
+        ccb::domains::items::set_current_step( on_map,  1 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
         item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
-        CHECK( on_map.get_ready_at() == calendar::turn + 80_minutes );
-        CHECK( on_map.get_fail_at() == calendar::turn + 200_minutes );
+        CHECK( ccb::domains::items::get_ready_at( on_map ) == calendar::turn + 80_minutes );
+        CHECK( ccb::domains::items::get_fail_at( on_map ) == calendar::turn + 200_minutes );
         // Ruin deadline must stay strictly after completion.
-        CHECK( on_map.get_fail_at() > on_map.get_ready_at() );
+        CHECK( ccb::domains::items::get_fail_at( on_map ) > ccb::domains::items::get_ready_at( on_map ) );
     }
 }
 
@@ -1745,9 +1750,9 @@ TEST_CASE( "craft_batch_completes_instead_of_vanishing",
     item placed( &rec, batch, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
@@ -1784,12 +1789,12 @@ TEST_CASE( "craft_terminal_unattended_liquid_parks_for_collection",
         item &on_map = here.add_item( craft_pos, placed );
         REQUIRE( on_map.is_craft() );
 
-        on_map.set_current_step( 0 );
-        on_map.set_passive_started_at( calendar::turn );
-        on_map.set_ready_at( calendar::turn + 10_minutes );
-        on_map.set_crafter_id( u.getID() );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+        ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
         std::vector<attention_plan> plans( 1 );
-        on_map.set_step_plans( plans );
+        ccb::domains::items::set_step_plans( on_map,  plans );
 
         item_location loc( map_cursor( here.get_abs( craft_pos ) ), &on_map );
         get_item_wakeups().rebuild_for_item( loc );
@@ -1813,12 +1818,12 @@ TEST_CASE( "craft_terminal_unattended_liquid_parks_for_collection",
         item &on_map = here.add_item( craft_pos, placed );
         REQUIRE( on_map.is_craft() );
 
-        on_map.set_current_step( 0 );
-        on_map.set_passive_started_at( calendar::turn );
-        on_map.set_ready_at( calendar::turn + 10_minutes );
-        on_map.set_crafter_id( u.getID() );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+        ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
         std::vector<attention_plan> plans( 1 );
-        on_map.set_step_plans( plans );
+        ccb::domains::items::set_step_plans( on_map,  plans );
 
         item_location loc( map_cursor( here.get_abs( craft_pos ) ), &on_map );
 
@@ -1843,34 +1848,34 @@ TEST_CASE( "craft_stamp_passive_entry_carries_step_progress_fraction",
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
 
-    on_map.set_current_step( 1 );
+    ccb::domains::items::set_current_step( on_map,  1 );
     std::vector<attention_plan> plans( 2 );
-    on_map.set_step_plans( plans );
+    ccb::domains::items::set_step_plans( on_map,  plans );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     SECTION( "no prior progress: fresh full-duration stamp" ) {
-        on_map.set_step_progress( 0.0 );
+        ccb::domains::items::set_step_progress( on_map,  0.0 );
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        CHECK( on_map.get_passive_started_at() == calendar::turn );
-        CHECK( on_map.get_ready_at() > calendar::turn );
+        CHECK( ccb::domains::items::get_passive_started_at( on_map ) == calendar::turn );
+        CHECK( ccb::domains::items::get_ready_at( on_map ) > calendar::turn );
     }
 
     SECTION( "half-step prior progress: passive entry back-dated half-step" ) {
         const recipe &rec = recipe_cudgel_test_unattended_simple.obj();
         const crafting_cost_context ctx = crafting_cost_context::for_recipe( u, rec );
         const double active_budget = rec.step_budget_moves(
-                                         u, 1, on_map.get_making_batch_size(), ctx );
+                                         u, 1, ccb::domains::items::get_making_batch_size( on_map ), ctx );
         REQUIRE( active_budget > 0.0 );
-        on_map.set_step_progress( active_budget * 0.5 );
+        ccb::domains::items::set_step_progress( on_map,  active_budget * 0.5 );
 
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
         // Entry back-dated; full passive duration preserved.
-        CHECK( on_map.get_passive_started_at() < calendar::turn );
-        const time_duration step_dur = on_map.get_ready_at() -
-                                       on_map.get_passive_started_at();
+        CHECK( ccb::domains::items::get_passive_started_at( on_map ) < calendar::turn );
+        const time_duration step_dur = ccb::domains::items::get_ready_at( on_map ) -
+                                       ccb::domains::items::get_passive_started_at( on_map );
         const time_duration elapsed = calendar::turn -
-                                      on_map.get_passive_started_at();
+                                      ccb::domains::items::get_passive_started_at( on_map );
         CHECK( elapsed > 0_seconds );
         CHECK( elapsed < step_dur );
     }
@@ -1879,14 +1884,14 @@ TEST_CASE( "craft_stamp_passive_entry_carries_step_progress_fraction",
         const recipe &rec = recipe_cudgel_test_unattended_simple.obj();
         const crafting_cost_context ctx = crafting_cost_context::for_recipe( u, rec );
         const double active_budget = rec.step_budget_moves(
-                                         u, 1, on_map.get_making_batch_size(), ctx );
+                                         u, 1, ccb::domains::items::get_making_batch_size( on_map ), ctx );
         REQUIRE( active_budget > 0.0 );
-        on_map.set_step_progress( active_budget * 2.0 );
+        ccb::domains::items::set_step_progress( on_map,  active_budget * 2.0 );
 
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
         // Fraction clamps at 1.0; ready_at lands at now.
-        CHECK( on_map.get_ready_at() == calendar::turn );
+        CHECK( ccb::domains::items::get_ready_at( on_map ) == calendar::turn );
     }
 }
 
@@ -1899,15 +1904,15 @@ TEST_CASE( "craft_tname_freezes_projection_during_env_pause",
 
     const time_point t0 = calendar::turn;
     built.item_counter = 0;
-    built.set_passive_start_counter( 1000000 );
-    built.set_passive_end_counter( 9000000 );
+    ccb::domains::items::set_passive_start_counter( built,  1000000 );
+    ccb::domains::items::set_passive_end_counter( built,  9000000 );
 
     // Entered 5m ago, paused 2m ago.  Elapsed clamps to 3m of 10m = 30%
     // of the 1M..9M window -> 3.4M -> 34%.
-    built.set_passive_started_at( t0 - 5_minutes );
-    built.set_pause_started_at( t0 - 2_minutes );
-    built.set_ready_at( t0 + 1_minutes );
-    built.set_saved_ready_at( t0 + 5_minutes );
+    ccb::domains::items::set_passive_started_at( built,  t0 - 5_minutes );
+    ccb::domains::items::set_pause_started_at( built,  t0 - 2_minutes );
+    ccb::domains::items::set_ready_at( built,  t0 + 1_minutes );
+    ccb::domains::items::set_saved_ready_at( built,  t0 + 5_minutes );
 
     const std::string name = built.tname();
     CHECK( name.find( "34%" ) != std::string::npos );
@@ -1927,18 +1932,18 @@ TEST_CASE( "craft_terminal_removal_cancels_pending_wakeups",
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
 
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_fail_at( calendar::turn + 25_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_fail_at( on_map,  calendar::turn + 25_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
     std::vector<attention_plan> plans( 2 );
     plans[1].choice = step_choice::set_timer;
     plans[1].alarm_offset = 5_minutes;
-    on_map.set_step_plans( plans );
+    ccb::domains::items::set_step_plans( on_map,  plans );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
-    on_map.set_alarm_at( calendar::turn + 5_minutes );
+    ccb::domains::items::set_alarm_at( on_map,  calendar::turn + 5_minutes );
     get_item_wakeups().rebuild_for_item( loc );
     const int64_t uid = on_map.uid().get_value();
     REQUIRE( get_item_wakeups().is_scheduled( uid, item_wakeup_kind::ready_check ) );
@@ -1967,30 +1972,30 @@ TEST_CASE( "craft_env_unpause_alarm_clears_when_already_due",
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
 
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
     std::vector<attention_plan> plans( 2 );
     plans[1].choice = step_choice::set_timer;
     plans[1].alarm_offset = 5_minutes;
-    on_map.set_step_plans( plans );
+    ccb::domains::items::set_step_plans( on_map,  plans );
 
     // saved_alarm_at < pause_started_at: slid alarm_at lands in the past
     // after restore; must fire inline.
     const time_point t0 = calendar::turn;
-    on_map.set_passive_started_at( t0 );
-    on_map.set_ready_at( t0 + 1_minutes );
-    on_map.set_saved_ready_at( t0 + 30_minutes );
-    on_map.set_pause_started_at( t0 + 5_minutes );
-    on_map.set_saved_alarm_at( t0 + 2_minutes );
-    on_map.set_alarm_at( calendar::before_time_starts );
+    ccb::domains::items::set_passive_started_at( on_map,  t0 );
+    ccb::domains::items::set_ready_at( on_map,  t0 + 1_minutes );
+    ccb::domains::items::set_saved_ready_at( on_map,  t0 + 30_minutes );
+    ccb::domains::items::set_pause_started_at( on_map,  t0 + 5_minutes );
+    ccb::domains::items::set_saved_alarm_at( on_map,  t0 + 2_minutes );
+    ccb::domains::items::set_alarm_at( on_map,  calendar::before_time_starts );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     craft_actualize_scheduled( on_map, item_wakeup_kind::ready_check,
                                t0 + 10_minutes, loc );
 
-    CHECK( on_map.get_alarm_at() == calendar::before_time_starts );
-    CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_alarm_at( on_map ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
 }
 
 TEST_CASE( "craft_stamp_keeps_max_time_as_entry_deadline",
@@ -2008,18 +2013,18 @@ TEST_CASE( "craft_stamp_keeps_max_time_as_entry_deadline",
     item placed( &recipe_cudgel_test_timeout_recipe.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
     // max_time is a hard deadline measured from entry.  Batch scaling and the
     // ready_at clamp prevent a large batch from expiring before completion.
-    REQUIRE( on_map.get_passive_started_at() == calendar::turn );
-    CHECK( on_map.get_fail_at() == calendar::turn + 20_minutes + 5_minutes );
-    CHECK( on_map.get_fail_at() > on_map.get_ready_at() );
+    REQUIRE( ccb::domains::items::get_passive_started_at( on_map ) == calendar::turn );
+    CHECK( ccb::domains::items::get_fail_at( on_map ) == calendar::turn + 20_minutes + 5_minutes );
+    CHECK( ccb::domains::items::get_fail_at( on_map ) > ccb::domains::items::get_ready_at( on_map ) );
 }
 
 
@@ -2038,18 +2043,18 @@ TEST_CASE( "craft_stamp_arms_env_check_when_step_has_env_requirements",
     item placed( &recipe_cudgel_test_unattended_with_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
     // Step has OVEN quality requirement -> env_check_at armed at now+1min,
     // clamped under ready_at.
-    REQUIRE( on_map.get_passive_started_at() == calendar::turn );
-    CHECK( on_map.get_env_check_at() != calendar::before_time_starts );
-    CHECK( on_map.get_env_check_at() <= on_map.get_ready_at() );
+    REQUIRE( ccb::domains::items::get_passive_started_at( on_map ) == calendar::turn );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) <= ccb::domains::items::get_ready_at( on_map ) );
     CHECK( get_item_wakeups().is_scheduled( on_map.uid().get_value(),
                                             item_wakeup_kind::env_check ) );
 }
@@ -2068,18 +2073,18 @@ TEST_CASE( "craft_stamp_arms_env_check_for_a_grounded_step_with_no_env_requireme
     item placed( &recipe_cudgel_test_unattended_simple.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
-    REQUIRE( on_map.get_passive_started_at() == calendar::turn );
+    REQUIRE( ccb::domains::items::get_passive_started_at( on_map ) == calendar::turn );
     // A grounded step holds a craft-site lock even with nothing to bind, and the lock
     // needs a poll to refresh it before the lease expires.
-    CHECK( on_map.get_reserved_tile() == here.get_abs( origin ) );
-    CHECK( on_map.get_env_check_at() != calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_reserved_tile( on_map ) == here.get_abs( origin ) );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
     CHECK( get_item_wakeups().is_scheduled( on_map.uid().get_value(),
                                             item_wakeup_kind::env_check ) );
 }
@@ -2099,9 +2104,9 @@ TEST_CASE( "craft_stamp_arms_env_check_and_debits_entry_for_charged_alloc",
     item placed( &recipe_cudgel_test_unattended_simple.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     // A charged (root-derived) allocation on a step with no step-level env
     // requirements still needs metering.
@@ -2111,17 +2116,17 @@ TEST_CASE( "craft_stamp_arms_env_check_and_debits_entry_for_charged_alloc",
     alloc.sel.comp.count = 20;
     alloc.step_count_units = 20;
     alloc.root_derived = true;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
-    REQUIRE( on_map.get_passive_started_at() == calendar::turn );
-    CHECK( on_map.get_env_check_at() != calendar::before_time_starts );
+    REQUIRE( ccb::domains::items::get_passive_started_at( on_map ) == calendar::turn );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
     CHECK( get_item_wakeups().is_scheduled( on_map.uid().get_value(),
                                             item_wakeup_kind::env_check ) );
     u.invalidate_crafting_inventory();
-    CHECK( on_map.get_step_tool_allocs()[1][0].consumed_buckets >= 1 );
+    CHECK( ccb::domains::items::get_step_tool_allocs( on_map )[1][0].consumed_buckets >= 1 );
     CHECK( get_remaining_charges( itype_soldering_iron_portable ) < 50 );
 }
 
@@ -2140,10 +2145,10 @@ TEST_CASE( "craft_env_check_rearms_for_charged_only_step",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_simple.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_passive_started_at( calendar::turn );
-    on_map.set_ready_at( calendar::turn + 10_minutes );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_passive_started_at( on_map,  calendar::turn );
+    ccb::domains::items::set_ready_at( on_map,  calendar::turn + 10_minutes );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::both;
@@ -2151,7 +2156,7 @@ TEST_CASE( "craft_env_check_rearms_for_charged_only_step",
     alloc.sel.comp.count = 20;
     alloc.step_count_units = 20;
     alloc.root_derived = true;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     // A mid-step env tick on a step with only a charged allocation (no
@@ -2160,8 +2165,8 @@ TEST_CASE( "craft_env_check_rearms_for_charged_only_step",
                                calendar::turn + 5_minutes, loc );
     u.invalidate_crafting_inventory();
 
-    CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
-    CHECK( on_map.get_env_check_at() != calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
     CHECK( get_item_wakeups().is_scheduled( on_map.uid().get_value(),
                                             item_wakeup_kind::env_check ) );
 }
@@ -2181,8 +2186,8 @@ TEST_CASE( "craft_env_check_restore_rearms_for_charged_only_step",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_simple.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::both;
@@ -2190,22 +2195,22 @@ TEST_CASE( "craft_env_check_restore_rearms_for_charged_only_step",
     alloc.sel.comp.count = 20;
     alloc.step_count_units = 20;
     alloc.root_derived = true;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
 
     // Installed pause state, as if a prior shortfall paused the step.
     const time_point t0 = calendar::turn;
-    on_map.set_passive_started_at( t0 - 2_minutes );
-    on_map.set_ready_at( t0 + 1_minutes );
-    on_map.set_saved_ready_at( t0 + 8_minutes );
-    on_map.set_pause_started_at( t0 - 1_minutes );
+    ccb::domains::items::set_passive_started_at( on_map,  t0 - 2_minutes );
+    ccb::domains::items::set_ready_at( on_map,  t0 + 1_minutes );
+    ccb::domains::items::set_saved_ready_at( on_map,  t0 + 8_minutes );
+    ccb::domains::items::set_pause_started_at( on_map,  t0 - 1_minutes );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     // Restoring from pause on a charged-only step must keep polling.
     craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0, loc );
 
-    CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
-    CHECK( on_map.get_env_check_at() != calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
     CHECK( get_item_wakeups().is_scheduled( on_map.uid().get_value(),
                                             item_wakeup_kind::env_check ) );
 }
@@ -2225,13 +2230,13 @@ TEST_CASE( "craft_env_check_dispatch_pauses_when_quality_missing",
     item placed( &recipe_cudgel_test_unattended_with_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     const time_point t0 = calendar::turn;
-    on_map.set_passive_started_at( t0 );
-    on_map.set_ready_at( t0 + 10_minutes );
+    ccb::domains::items::set_passive_started_at( on_map,  t0 );
+    ccb::domains::items::set_ready_at( on_map,  t0 + 10_minutes );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -2239,10 +2244,10 @@ TEST_CASE( "craft_env_check_dispatch_pauses_when_quality_missing",
     craft_actualize_scheduled( on_map, item_wakeup_kind::env_check,
                                fire_time, loc );
 
-    CHECK( on_map.get_pause_started_at() == fire_time );
-    CHECK( on_map.get_saved_ready_at() == t0 + 10_minutes );
-    CHECK( on_map.get_ready_at() == fire_time + 1_minutes );
-    CHECK( on_map.get_env_check_at() == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) == fire_time );
+    CHECK( ccb::domains::items::get_saved_ready_at( on_map ) == t0 + 10_minutes );
+    CHECK( ccb::domains::items::get_ready_at( on_map ) == fire_time + 1_minutes );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) == calendar::before_time_starts );
 }
 
 TEST_CASE( "unattended_craft_missing_fire_warns_only_when_first_paused",
@@ -2258,18 +2263,18 @@ TEST_CASE( "unattended_craft_missing_fire_warns_only_when_first_paused",
     item ingredient( itype_2x4, calendar::turn );
     item placed( &recipe_cudgel_test_unattended_simple.obj(), 1, ingredient );
     item &on_map = here.add_item( craft_pos, placed );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
     const time_point start = calendar::turn;
-    on_map.set_passive_started_at( start );
-    on_map.set_ready_at( start + 1_minutes );
+    ccb::domains::items::set_passive_started_at( on_map,  start );
+    ccb::domains::items::set_ready_at( on_map,  start + 1_minutes );
 
     step_tool_alloc fire;
     fire.sel.use_from = usage_from::map;
     fire.sel.comp.type = itype_fire;
     fire.sel.comp.count = -1;
-    on_map.set_step_tool_allocs( { {}, { fire } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { fire } } );
     item_location loc( map_cursor( here.get_abs( craft_pos ) ), &on_map );
 
     Messages::clear_messages();
@@ -2283,7 +2288,7 @@ TEST_CASE( "unattended_craft_missing_fire_warns_only_when_first_paused",
     };
     craft_actualize_scheduled( on_map, item_wakeup_kind::ready_check,
                                start + 1_minutes, loc );
-    REQUIRE( on_map.get_pause_started_at() == start + 1_minutes );
+    REQUIRE( ccb::domains::items::get_pause_started_at( on_map ) == start + 1_minutes );
     const auto first_warning_count = warning_count();
     REQUIRE( first_warning_count == 1 );
 
@@ -2291,7 +2296,7 @@ TEST_CASE( "unattended_craft_missing_fire_warns_only_when_first_paused",
     // player works elsewhere; another poll must not repeat the same warning.
     craft_actualize_scheduled( on_map, item_wakeup_kind::ready_check,
                                start + 2_minutes, loc );
-    CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
     CHECK( warning_count() == first_warning_count );
 
     REQUIRE( here.add_field( craft_pos, fd_fire, 1 ) );
@@ -2299,7 +2304,7 @@ TEST_CASE( "unattended_craft_missing_fire_warns_only_when_first_paused",
                                start + 3_minutes, loc );
     CHECK( warning_count() == first_warning_count );
     if( item *remaining = loc.get_item() ) {
-        CHECK( remaining->get_pause_started_at() == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_pause_started_at( *(remaining) ) == calendar::before_time_starts );
     }
     Messages::clear_messages();
 }
@@ -2318,16 +2323,16 @@ TEST_CASE( "craft_env_check_dispatch_restores_when_quality_returns",
     item placed( &recipe_cudgel_test_unattended_with_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     // Manually install a pause state, then satisfy env and dispatch env_check.
     const time_point t0 = calendar::turn;
-    on_map.set_passive_started_at( t0 - 2_minutes );
-    on_map.set_ready_at( t0 + 1_minutes ); // pause polling cursor
-    on_map.set_saved_ready_at( t0 + 8_minutes );
-    on_map.set_pause_started_at( t0 - 1_minutes );
+    ccb::domains::items::set_passive_started_at( on_map,  t0 - 2_minutes );
+    ccb::domains::items::set_ready_at( on_map,  t0 + 1_minutes ); // pause polling cursor
+    ccb::domains::items::set_saved_ready_at( on_map,  t0 + 8_minutes );
+    ccb::domains::items::set_pause_started_at( on_map,  t0 - 1_minutes );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -2335,11 +2340,11 @@ TEST_CASE( "craft_env_check_dispatch_restores_when_quality_returns",
     u.i_add( item( itype_microwave, calendar::turn ) );
     craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0, loc );
 
-    CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
-    CHECK( on_map.get_ready_at() == t0 + 8_minutes + 1_minutes );
-    CHECK( on_map.get_saved_ready_at() == calendar::before_time_starts );
-    CHECK( on_map.get_env_check_at() != calendar::before_time_starts );
-    CHECK( on_map.get_env_check_at() <= on_map.get_ready_at() );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_ready_at( on_map ) == t0 + 8_minutes + 1_minutes );
+    CHECK( ccb::domains::items::get_saved_ready_at( on_map ) == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) <= ccb::domains::items::get_ready_at( on_map ) );
 }
 
 TEST_CASE( "craft_env_check_dispatch_clamps_cursor_under_ready_at",
@@ -2357,20 +2362,20 @@ TEST_CASE( "craft_env_check_dispatch_clamps_cursor_under_ready_at",
     item placed( &recipe_cudgel_test_unattended_with_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     // Short remaining: ready_at is 30s away.  Cursor must clamp to ready_at,
     // not now+1min which would poll past completion.
     const time_point t0 = calendar::turn;
-    on_map.set_passive_started_at( t0 - 9_minutes - 30_seconds );
-    on_map.set_ready_at( t0 + 30_seconds );
+    ccb::domains::items::set_passive_started_at( on_map,  t0 - 9_minutes - 30_seconds );
+    ccb::domains::items::set_ready_at( on_map,  t0 + 30_seconds );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0, loc );
 
-    CHECK( on_map.get_env_check_at() == t0 + 30_seconds );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) == t0 + 30_seconds );
 }
 
 TEST_CASE( "craft_actualize_ready_via_helper_still_pauses_on_env_loss",
@@ -2387,13 +2392,13 @@ TEST_CASE( "craft_actualize_ready_via_helper_still_pauses_on_env_loss",
     item placed( &recipe_cudgel_test_unattended_with_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     const time_point t0 = calendar::turn;
-    on_map.set_passive_started_at( t0 );
-    on_map.set_ready_at( t0 + 10_minutes );
+    ccb::domains::items::set_passive_started_at( on_map,  t0 );
+    ccb::domains::items::set_ready_at( on_map,  t0 + 10_minutes );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
@@ -2401,10 +2406,10 @@ TEST_CASE( "craft_actualize_ready_via_helper_still_pauses_on_env_loss",
     craft_actualize_scheduled( on_map, item_wakeup_kind::ready_check,
                                t0 + 10_minutes, loc );
 
-    CHECK( on_map.get_pause_started_at() == t0 + 10_minutes );
-    CHECK( on_map.get_saved_ready_at() == t0 + 10_minutes );
-    CHECK( on_map.get_ready_at() == t0 + 11_minutes );
-    CHECK( on_map.get_env_check_at() == calendar::before_time_starts );
+    CHECK( ccb::domains::items::get_pause_started_at( on_map ) == t0 + 10_minutes );
+    CHECK( ccb::domains::items::get_saved_ready_at( on_map ) == t0 + 10_minutes );
+    CHECK( ccb::domains::items::get_ready_at( on_map ) == t0 + 11_minutes );
+    CHECK( ccb::domains::items::get_env_check_at( on_map ) == calendar::before_time_starts );
 }
 
 TEST_CASE( "craft_activity_do_wait_env_check_fires_when_cursor_due",
@@ -2424,18 +2429,18 @@ TEST_CASE( "craft_activity_do_wait_env_check_fires_when_cursor_due",
     item placed( &recipe_cudgel_test_unattended_with_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
     std::vector<attention_plan> plans( 2 );
     plans[1].choice = step_choice::do_wait;
-    on_map.set_step_plans( plans );
+    ccb::domains::items::set_step_plans( on_map,  plans );
 
     const time_point t0 = calendar::turn;
-    on_map.set_passive_started_at( t0 );
-    on_map.set_ready_at( t0 + 10_minutes );
+    ccb::domains::items::set_passive_started_at( on_map,  t0 );
+    ccb::domains::items::set_ready_at( on_map,  t0 + 10_minutes );
 
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
-    REQUIRE( on_map.get_pause_started_at() == calendar::before_time_starts );
+    REQUIRE( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
 
     craft_activity_actor craft_actor( loc, /*is_long=*/false );
     u.mind().activity = player_activity( craft_actor );
@@ -2443,17 +2448,17 @@ TEST_CASE( "craft_activity_do_wait_env_check_fires_when_cursor_due",
 
     SECTION( "cursor not yet due: env_check is throttled, no pause this turn" ) {
         // Cursor armed one minute out (as craft_stamp_passive_entry would).
-        on_map.set_env_check_at( t0 + 1_minutes );
+        ccb::domains::items::set_env_check_at( on_map,  t0 + 1_minutes );
         u.mind().activity.do_turn( u );
-        CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
     }
 
     SECTION( "cursor due: env_check fires and pauses on the missing quality" ) {
         // Cursor due now -> the throttled fast-path runs the env check.
-        on_map.set_env_check_at( t0 );
+        ccb::domains::items::set_env_check_at( on_map,  t0 );
         u.mind().activity.do_turn( u );
-        CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
-        CHECK( on_map.get_saved_ready_at() == t0 + 10_minutes );
+        CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
+        CHECK( ccb::domains::items::get_saved_ready_at( on_map ) == t0 + 10_minutes );
     }
 }
 
@@ -2467,14 +2472,14 @@ TEST_CASE( "reconcile_walks_avatar_inventory_for_env_check",
 
     item ingredient( itype_2x4, calendar::turn );
     item carried( &recipe_cudgel_test_unattended_with_qual.obj(), 1, ingredient );
-    carried.set_current_step( 1 );
-    carried.set_crafter_id( u.getID() );
-    carried.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( carried,  1 );
+    ccb::domains::items::set_crafter_id( carried,  u.getID() );
+    ccb::domains::items::set_step_plans( carried,  std::vector<attention_plan>( 2 ) );
 
     const time_point t0 = calendar::turn;
-    carried.set_passive_started_at( t0 );
-    carried.set_ready_at( t0 + 10_minutes );
-    carried.set_env_check_at( t0 + 1_minutes );
+    ccb::domains::items::set_passive_started_at( carried,  t0 );
+    ccb::domains::items::set_ready_at( carried,  t0 + 10_minutes );
+    ccb::domains::items::set_env_check_at( carried,  t0 + 1_minutes );
 
     item_location placed = u.i_add( carried );
     REQUIRE( placed );
@@ -2595,11 +2600,11 @@ TEST_CASE( "provider_quality_level_ignores_merely_contained_items",
     GIVEN( "a qualifying tool inside a backpack" ) {
         item backpack( itype_backpack );
         item tool( itype_test_reserve_tool_a );
-        REQUIRE( tool.get_quality( qual_TEST_RESERVE_A ) >= 1 );
+        REQUIRE( ccb::domains::items::get_quality( tool,  qual_TEST_RESERVE_A ) >= 1 );
         REQUIRE( backpack.put_in( tool, pocket_type::CONTAINER ).success() );
 
         THEN( "the backpack is credited with the tool's quality by the recursive accessor" ) {
-            CHECK( backpack.get_quality( qual_TEST_RESERVE_A ) >= 1 );
+            CHECK( ccb::domains::items::get_quality( backpack,  qual_TEST_RESERVE_A ) >= 1 );
         }
 
         THEN( "but it supplies none of that quality in its own right" ) {
@@ -3077,7 +3082,7 @@ TEST_CASE( "reservation_predicates_differ_on_ancestry", "[craft][attention][rese
     item tool( itype_test_reserve_tool_a );
     REQUIRE( backpack.put_in( tool, pocket_type::CONTAINER ).success() );
     item &on_map = here.add_item( origin, backpack );
-    REQUIRE( on_map.num_item_stacks() == 1 );
+    REQUIRE( ccb::domains::items::num_item_stacks( on_map ) == 1 );
 
     item &nested = *on_map.all_items_top( pocket_type::CONTAINER ).front();
     const int64_t nested_uid = nested.uid().get_value();
@@ -3130,13 +3135,13 @@ TEST_CASE( "craft_data_persists_reservation_fields", "[craft][attention][reserva
     intrinsic_binding.intrinsic_owner = get_avatar().getID();
     intrinsic_binding.occurrence_slot = 0;
 
-    built.set_reservations( { item_binding, intrinsic_binding } );
-    built.set_reserved_tile( tile );
-    built.set_reservation_expiry( expiry );
-    built.set_reservation_search_attempts( 3 );
-    built.set_reservation_pool_fingerprint( 0x1234abcdULL );
-    built.set_reservation_pause_reason( 2 );
-    const int64_t token = built.reservation_owner_token();
+    ccb::domains::items::set_reservations( built,  { item_binding, intrinsic_binding } );
+    ccb::domains::items::set_reserved_tile( built,  tile );
+    ccb::domains::items::set_reservation_expiry( built,  expiry );
+    ccb::domains::items::set_reservation_search_attempts( built,  3 );
+    ccb::domains::items::set_reservation_pool_fingerprint( built,  0x1234abcdULL );
+    ccb::domains::items::set_reservation_pause_reason( built,  2 );
+    const int64_t token = ccb::domains::items::reservation_owner_token( built );
     REQUIRE( token != 0 );
 
     std::ostringstream ss;
@@ -3147,22 +3152,22 @@ TEST_CASE( "craft_data_persists_reservation_fields", "[craft][attention][reserva
     restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
     REQUIRE( restored.is_craft() );
 
-    CHECK( restored.peek_reservation_owner_token() == token );
-    CHECK( restored.get_reserved_tile() == tile );
-    CHECK( restored.get_reservation_expiry() == expiry );
-    CHECK( restored.get_reservation_search_attempts() == 3 );
-    CHECK( restored.get_reservation_pool_fingerprint() == 0x1234abcdULL );
-    CHECK( restored.get_reservation_pause_reason() == 2 );
+    CHECK( ccb::domains::items::peek_reservation_owner_token( restored ) == token );
+    CHECK( ccb::domains::items::get_reserved_tile( restored ) == tile );
+    CHECK( ccb::domains::items::get_reservation_expiry( restored ) == expiry );
+    CHECK( ccb::domains::items::get_reservation_search_attempts( restored ) == 3 );
+    CHECK( ccb::domains::items::get_reservation_pool_fingerprint( restored ) == 0x1234abcdULL );
+    CHECK( ccb::domains::items::get_reservation_pause_reason( restored ) == 2 );
 
-    REQUIRE( restored.get_reservations().size() == 2 );
-    const craft_reservation::binding &r_item = restored.get_reservations()[0];
+    REQUIRE( ccb::domains::items::get_reservations( restored ).size() == 2 );
+    const craft_reservation::binding &r_item = ccb::domains::items::get_reservations( restored )[0];
     CHECK( r_item.kind == craft_reservation::provider_kind::item );
     CHECK( r_item.provider_uid == 4242 );
     CHECK( r_item.qual == qual_BOIL );
     CHECK( r_item.level == 1 );
     CHECK( r_item.occurrence_slot == -1 );
 
-    const craft_reservation::binding &r_intrinsic = restored.get_reservations()[1];
+    const craft_reservation::binding &r_intrinsic = ccb::domains::items::get_reservations( restored )[1];
     CHECK( r_intrinsic.kind == craft_reservation::provider_kind::intrinsic );
     CHECK( r_intrinsic.intrinsic_owner == get_avatar().getID() );
     CHECK( r_intrinsic.occurrence_slot == 0 );
@@ -3196,28 +3201,28 @@ TEST_CASE( "craft_data_reservation_owner_token_is_stable_and_unique",
     REQUIRE( second.is_craft() );
 
     GIVEN( "a craft that has been asked for its token" ) {
-        const int64_t token = first.reservation_owner_token();
+        const int64_t token = ccb::domains::items::reservation_owner_token( first );
 
         THEN( "asking again returns the same value" ) {
-            CHECK( first.reservation_owner_token() == token );
+            CHECK( ccb::domains::items::reservation_owner_token( first ) == token );
         }
 
         THEN( "another craft gets a different one" ) {
-            CHECK( second.reservation_owner_token() != token );
+            CHECK( ccb::domains::items::reservation_owner_token( second ) != token );
         }
 
         THEN( "the token survives the copy that picking a craft up performs" ) {
             // The copy is the subject: item_uid regenerates, the token must not.
             // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
             item copied( first );
-            CHECK( copied.peek_reservation_owner_token() == token );
+            CHECK( ccb::domains::items::peek_reservation_owner_token( copied ) == token );
             CHECK( copied.uid().get_value() != first.uid().get_value() );
         }
     }
 
     GIVEN( "a craft nobody has claimed" ) {
         THEN( "peeking does not allocate" ) {
-            CHECK( second.peek_reservation_owner_token() == 0 );
+            CHECK( ccb::domains::items::peek_reservation_owner_token( second ) == 0 );
         }
     }
 }
@@ -3254,10 +3259,10 @@ TEST_CASE( "reservation_index_rebuilds_from_craft_state",
     shared_binding.kind = craft_reservation::provider_kind::environment;
     shared_binding.occurrence_slot = 0;
 
-    on_map.set_reservations( { item_binding, same_provider, furn_binding, shared_binding } );
-    on_map.set_reserved_tile( abs_origin );
-    on_map.set_reservation_expiry( calendar::turn + 1_hours );
-    const int64_t token = on_map.reservation_owner_token();
+    ccb::domains::items::set_reservations( on_map,  { item_binding, same_provider, furn_binding, shared_binding } );
+    ccb::domains::items::set_reserved_tile( on_map,  abs_origin );
+    ccb::domains::items::set_reservation_expiry( on_map,  calendar::turn + 1_hours );
+    const int64_t token = ccb::domains::items::reservation_owner_token( on_map );
 
     item_location loc( map_cursor( abs_origin ), &on_map );
     idx.rebuild_for_craft( loc );
@@ -3278,13 +3283,13 @@ TEST_CASE( "reservation_index_rebuilds_from_craft_state",
         const craft_reservation_index::record *rec = idx.find( token );
         REQUIRE( rec != nullptr );
         CHECK( rec->provider_part_uids.empty() );
-        CHECK( on_map.get_reservations().size() == 4 );
+        CHECK( ccb::domains::items::get_reservations( on_map ).size() == 4 );
     }
 
     THEN( "the record copies the craft's lease rather than minting one" ) {
         const craft_reservation_index::record *rec = idx.find( token );
         REQUIRE( rec != nullptr );
-        CHECK( rec->expires_at == on_map.get_reservation_expiry() );
+        CHECK( rec->expires_at == ccb::domains::items::get_reservation_expiry( on_map ) );
     }
 }
 
@@ -3307,9 +3312,9 @@ TEST_CASE( "reservation_index_rebuild_honours_a_lapsed_lease",
     craft_reservation::binding b;
     b.kind = craft_reservation::provider_kind::item;
     b.provider_uid = 4242;
-    on_map.set_reservations( { b } );
-    on_map.set_reservation_expiry( calendar::turn - 1_minutes );
-    on_map.reservation_owner_token();
+    ccb::domains::items::set_reservations( on_map,  { b } );
+    ccb::domains::items::set_reservation_expiry( on_map,  calendar::turn - 1_minutes );
+    ccb::domains::items::reservation_owner_token( on_map );
 
     item_location loc( map_cursor( abs_origin ), &on_map );
     idx.rebuild_for_craft( loc );
@@ -3405,8 +3410,8 @@ TEST_CASE( "craft_bindings_survive_a_batched_reload", "[craft][attention][reserv
     b.group_count = quals[0][0].count;
     b.kind = craft_reservation::provider_kind::item;
     b.provider_uid = 4242;
-    built.set_reservations( { b } );
-    built.set_reservation_expiry( calendar::turn + 1_hours );
+    ccb::domains::items::set_reservations( built,  { b } );
+    ccb::domains::items::set_reservation_expiry( built,  calendar::turn + 1_hours );
 
     std::ostringstream ss;
     JsonOut jsout( ss );
@@ -3417,12 +3422,12 @@ TEST_CASE( "craft_bindings_survive_a_batched_reload", "[craft][attention][reserv
     REQUIRE( restored.is_craft() );
 
     THEN( "the binding is kept rather than dropped as stale" ) {
-        CHECK( restored.get_reservations().size() == 1 );
+        CHECK( ccb::domains::items::get_reservations( restored ).size() == 1 );
     }
 
     THEN( "the recorded count is the unscaled one" ) {
-        REQUIRE( restored.get_reservations().size() == 1 );
-        CHECK( restored.get_reservations()[0].group_count == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( restored ).size() == 1 );
+        CHECK( ccb::domains::items::get_reservations( restored )[0].group_count == 1 );
     }
 }
 
@@ -3507,16 +3512,16 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
     item placed( &recipe_cudgel_test_only_unattended.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
     // Without storage, obtain falls through i_add to wield, which carries a re-key hook
     // of its own; every obtain below would then pass whatever the wrapper does.
     u.wear_item( item( itype_debug_backpack ) );
 
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-    REQUIRE( on_map.get_reservations().empty() );
+    REQUIRE( ccb::domains::items::get_reservations( on_map ).empty() );
     REQUIRE( get_craft_reservations().craft_site_reserved( here.get_abs( origin ) ) );
 
     GIVEN( "the craft is carried to another tile and put down" ) {
@@ -3534,7 +3539,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
         }
 
         THEN( "the tile it landed on is locked" ) {
-            CHECK( dropped->get_reserved_tile() == here.get_abs( landing ) );
+            CHECK( ccb::domains::items::get_reserved_tile( *(dropped) ) == here.get_abs( landing ) );
             CHECK( get_craft_reservations().craft_site_reserved( here.get_abs( landing ) ) );
         }
 
@@ -3548,7 +3553,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
         const tripoint_bub_ms drop_pos( 61, 61, 0 );
         item_location carried = loc.obtain( u );
         REQUIRE( carried );
-        REQUIRE_FALSE( carried->get_reserved_tile().has_value() );
+        REQUIRE_FALSE( ccb::domains::items::get_reserved_tile( *(carried) ).has_value() );
         const std::list<item> to_drop{ *carried };
         carried.remove_item();
         const std::vector<item_location> dropped =
@@ -3558,7 +3563,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
         THEN( "the landing site re-keys itself with no explicit call" ) {
             CHECK( get_item_wakeups().is_scheduled( dropped.front()->uid().get_value(),
                                                     item_wakeup_kind::env_check ) );
-            CHECK( dropped.front()->get_reserved_tile() == here.get_abs( drop_pos ) );
+            CHECK( ccb::domains::items::get_reserved_tile( *(dropped.front()) ) == here.get_abs( drop_pos ) );
             CHECK( get_craft_reservations().craft_site_reserved( here.get_abs( drop_pos ) ) );
         }
     }
@@ -3586,7 +3591,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
         THEN( "the site lock names the container's tile, not the character" ) {
             CHECK( get_item_wakeups().is_scheduled( inside->uid().get_value(),
                                                     item_wakeup_kind::env_check ) );
-            CHECK( inside->get_reserved_tile() == here.get_abs( crate_pos ) );
+            CHECK( ccb::domains::items::get_reserved_tile( *(inside) ) == here.get_abs( crate_pos ) );
         }
     }
 
@@ -3614,7 +3619,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
         THEN( "the landing re-keys the schedule and the site lock" ) {
             CHECK( get_item_wakeups().is_scheduled( landed->uid().get_value(),
                                                     item_wakeup_kind::env_check ) );
-            CHECK( landed->get_reserved_tile() == here.get_abs( landing_tile ) );
+            CHECK( ccb::domains::items::get_reserved_tile( *(landed) ) == here.get_abs( landing_tile ) );
         }
     }
 
@@ -3638,7 +3643,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
         craft_relocated( cargo_loc );
         REQUIRE( get_item_wakeups().is_scheduled( cargo_loc->uid().get_value(),
                 item_wakeup_kind::env_check ) );
-        REQUIRE( cargo_loc->get_reserved_tile() == here.get_abs( cart_pos ) );
+        REQUIRE( ccb::domains::items::get_reserved_tile( *(cargo_loc) ) == here.get_abs( cart_pos ) );
 
         WHEN( "it is obtained out of the cargo" ) {
             item_location taken = cargo_loc.obtain( u );
@@ -3648,7 +3653,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
             THEN( "it polls under its new identity and holds no site lock" ) {
                 CHECK( get_item_wakeups().is_scheduled( taken->uid().get_value(),
                                                         item_wakeup_kind::env_check ) );
-                CHECK_FALSE( taken->get_reserved_tile().has_value() );
+                CHECK_FALSE( ccb::domains::items::get_reserved_tile( *(taken) ).has_value() );
             }
         }
 
@@ -3681,7 +3686,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
                                            calendar::turn + 1_minutes, moved_loc );
 
                 THEN( "the site lock follows to the tile the craft now occupies" ) {
-                    CHECK( riding->get_reserved_tile() == moved_abs );
+                    CHECK( ccb::domains::items::get_reserved_tile( *(riding) ) == moved_abs );
                     CHECK( get_craft_reservations().craft_site_reserved( moved_abs ) );
                     CHECK_FALSE( get_craft_reservations().craft_site_reserved( old_abs ) );
                 }
@@ -3723,7 +3728,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
             THEN( "the craft is found through the ascent and re-keyed" ) {
                 CHECK( get_item_wakeups().is_scheduled( nested_craft->uid().get_value(),
                                                         item_wakeup_kind::env_check ) );
-                CHECK( nested_craft->get_reserved_tile() == here.get_abs( bag_pos ) );
+                CHECK( ccb::domains::items::get_reserved_tile( *(nested_craft) ) == here.get_abs( bag_pos ) );
             }
         }
     }
@@ -3734,14 +3739,14 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
         item boil_placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
         item &boiling = here.add_item( boil_pos, boil_placed );
         REQUIRE( boiling.is_craft() );
-        boiling.set_current_step( 0 );
-        boiling.set_crafter_id( u.getID() );
-        boiling.set_step_plans( std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_current_step( boiling,  0 );
+        ccb::domains::items::set_crafter_id( boiling,  u.getID() );
+        ccb::domains::items::set_step_plans( boiling,  std::vector<attention_plan>( 1 ) );
         item_location boil_loc( map_cursor( here.get_abs( boil_pos ) ), &boiling );
         here.add_item( pot_pos, item( itype_pot ) );
         craft_stamp_passive_entry( boiling, u, calendar::turn, boil_loc );
-        REQUIRE( !boiling.get_reservations().empty() );
-        const int64_t bound_token = boiling.peek_reservation_owner_token();
+        REQUIRE( !ccb::domains::items::get_reservations( boiling ).empty() );
+        const int64_t bound_token = ccb::domains::items::peek_reservation_owner_token( boiling );
         const int64_t bound_uid = boiling.uid().get_value();
         REQUIRE( get_item_wakeups().is_scheduled( bound_uid, item_wakeup_kind::env_check ) );
         REQUIRE( get_craft_reservations().craft_site_reserved( here.get_abs( boil_pos ) ) );
@@ -3758,11 +3763,11 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
             }
 
             THEN( "it keeps its owner token, so the index record is not orphaned" ) {
-                CHECK( carried->peek_reservation_owner_token() == bound_token );
+                CHECK( ccb::domains::items::peek_reservation_owner_token( *(carried) ) == bound_token );
             }
 
             THEN( "a carried craft holds no site lock" ) {
-                CHECK_FALSE( carried->get_reserved_tile().has_value() );
+                CHECK_FALSE( ccb::domains::items::get_reserved_tile( *(carried) ).has_value() );
                 CHECK_FALSE( get_craft_reservations().craft_site_reserved(
                                  here.get_abs( boil_pos ) ) );
             }
@@ -3776,7 +3781,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
                 craft_relocated( dropped );
 
                 THEN( "the site lock follows it to the tile it landed on" ) {
-                    CHECK( dropped->get_reserved_tile() == here.get_abs( boil_landing ) );
+                    CHECK( ccb::domains::items::get_reserved_tile( *(dropped) ) == here.get_abs( boil_landing ) );
                     CHECK( get_craft_reservations().craft_site_reserved(
                                here.get_abs( boil_landing ) ) );
                     CHECK_FALSE( get_craft_reservations().craft_site_reserved(
@@ -3840,7 +3845,7 @@ TEST_CASE( "craft_relocation_rekeys_its_schedule_and_site_lock",
                     return VisitResponse::NEXT;
                 } );
                 REQUIRE( nested != nullptr );
-                CHECK( nested->peek_reservation_owner_token() == bound_token );
+                CHECK( ccb::domains::items::peek_reservation_owner_token( *(nested) ) == bound_token );
                 CHECK( get_item_wakeups().is_scheduled( nested->uid().get_value(),
                                                         item_wakeup_kind::env_check ) );
             }
@@ -3862,28 +3867,28 @@ TEST_CASE( "reservation_keeps_polling_a_site_only_step",
     item placed( &recipe_cudgel_test_only_unattended.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     const time_point t0 = calendar::turn;
 
     GIVEN( "a grounded step holding only its craft site" ) {
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().empty() );
-        REQUIRE( on_map.get_reserved_tile().has_value() );
-        REQUIRE( on_map.get_env_check_at() != calendar::before_time_starts );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).empty() );
+        REQUIRE( ccb::domains::items::get_reserved_tile( on_map ).has_value() );
+        REQUIRE( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
 
         WHEN( "the first check runs" ) {
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the poll is armed again so the lease keeps sliding" ) {
-                CHECK( on_map.get_env_check_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
             }
 
             THEN( "the lease itself advanced with the completed tick" ) {
-                CHECK( on_map.get_reservation_expiry() == t0 + 1_minutes + 1_hours );
+                CHECK( ccb::domains::items::get_reservation_expiry( on_map ) == t0 + 1_minutes + 1_hours );
             }
         }
     }
@@ -3903,9 +3908,9 @@ TEST_CASE( "reservation_binds_a_quality_provider_on_step_entry",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "one pot on the ground beside the craft" ) {
@@ -3917,15 +3922,15 @@ TEST_CASE( "reservation_binds_a_quality_provider_on_step_entry",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the step holds a binding naming that pot" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                const craft_reservation::binding &b = on_map.get_reservations()[0];
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                const craft_reservation::binding &b = ccb::domains::items::get_reservations( on_map )[0];
                 CHECK( b.kind == craft_reservation::provider_kind::item );
                 CHECK( b.provider_uid == pot_uid );
             }
 
             THEN( "the binding carries the descriptor it was made against" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                const craft_reservation::binding &b = on_map.get_reservations()[0];
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                const craft_reservation::binding &b = ccb::domains::items::get_reservations( on_map )[0];
                 CHECK( b.req == craft_reservation::requirement_kind::quality );
                 CHECK( b.qual == qual_BOIL );
                 CHECK( b.level == 1 );
@@ -3937,13 +3942,13 @@ TEST_CASE( "reservation_binds_a_quality_provider_on_step_entry",
             }
 
             THEN( "the craft holds a live lease and a site lock" ) {
-                CHECK( on_map.get_reservation_expiry() > calendar::turn );
-                CHECK( on_map.get_reserved_tile() == here.get_abs( origin ) );
+                CHECK( ccb::domains::items::get_reservation_expiry( on_map ) > calendar::turn );
+                CHECK( ccb::domains::items::get_reserved_tile( on_map ) == here.get_abs( origin ) );
                 CHECK( get_craft_reservations().craft_site_reserved( here.get_abs( origin ) ) );
             }
 
             THEN( "the poll is armed, so the binding will be revalidated" ) {
-                CHECK( on_map.get_env_check_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_env_check_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -3961,8 +3966,8 @@ TEST_CASE( "reservation_binds_a_quality_provider_on_step_entry",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "it binds nothing and pauses" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -3973,15 +3978,15 @@ TEST_CASE( "reservation_binds_a_quality_provider_on_step_entry",
 
         WHEN( "the passive step is entered twice from the same world" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-            REQUIRE( on_map.get_reservations().size() == 1 );
-            const int64_t first_choice = on_map.get_reservations()[0].provider_uid;
+            REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+            const int64_t first_choice = ccb::domains::items::get_reservations( on_map )[0].provider_uid;
 
             THEN( "the choice is stable rather than enumeration-order dependent" ) {
-                get_craft_reservations().erase( on_map.peek_reservation_owner_token() );
-                on_map.set_reservations( {} );
+                get_craft_reservations().erase( ccb::domains::items::peek_reservation_owner_token( on_map ) );
+                ccb::domains::items::set_reservations( on_map,  {} );
                 craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].provider_uid == first_choice );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].provider_uid == first_choice );
             }
         }
     }
@@ -4001,9 +4006,9 @@ TEST_CASE( "reservation_binds_non_item_providers", "[craft][attention][reservati
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "furniture supplying the quality through a pseudo item" ) {
@@ -4014,8 +4019,8 @@ TEST_CASE( "reservation_binds_non_item_providers", "[craft][attention][reservati
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the step binds the furniture by tile" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                const craft_reservation::binding &b = on_map.get_reservations()[0];
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                const craft_reservation::binding &b = ccb::domains::items::get_reservations( on_map )[0];
                 CHECK( b.kind == craft_reservation::provider_kind::furniture );
                 CHECK( b.tile == here.get_abs( furn_pos ) );
                 CHECK( b.furn == furn_test_f_reserve_qual );
@@ -4038,8 +4043,8 @@ TEST_CASE( "reservation_binds_non_item_providers", "[craft][attention][reservati
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the furniture is preferred, leaving the portable tool to the player" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].kind ==
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].kind ==
                        craft_reservation::provider_kind::furniture );
             }
         }
@@ -4053,21 +4058,21 @@ TEST_CASE( "reservation_binds_non_item_providers", "[craft][attention][reservati
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "an intrinsic binding covers the group" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                const craft_reservation::binding &b = on_map.get_reservations()[0];
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                const craft_reservation::binding &b = ccb::domains::items::get_reservations( on_map )[0];
                 CHECK( b.kind == craft_reservation::provider_kind::intrinsic );
                 CHECK( b.intrinsic_owner == u.getID() );
                 CHECK( b.occurrence_slot >= 0 );
             }
 
             THEN( "it carries no item type, being keyed by capability" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].pseudo_type.is_null() );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].pseudo_type.is_null() );
             }
 
             THEN( "nothing is taken from anyone, so no index entry appears" ) {
                 const craft_reservation_index::record *rec =
-                    get_craft_reservations().find( on_map.peek_reservation_owner_token() );
+                    get_craft_reservations().find( ccb::domains::items::peek_reservation_owner_token( on_map ) );
                 REQUIRE( rec != nullptr );
                 CHECK( rec->provider_item_uids.empty() );
                 CHECK( rec->provider_tiles.empty() );
@@ -4092,30 +4097,30 @@ TEST_CASE( "reservation_pauses_when_a_bound_provider_disappears",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     here.add_item( pot_pos, item( itype_pot ) );
     const time_point t0 = calendar::turn;
     craft_stamp_passive_entry( on_map, u, t0, loc );
-    REQUIRE( on_map.get_reservations().size() == 1 );
-    const int64_t bound_uid = on_map.get_reservations()[0].provider_uid;
-    const time_point lease_at_entry = on_map.get_reservation_expiry();
+    REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+    const int64_t bound_uid = ccb::domains::items::get_reservations( on_map )[0].provider_uid;
+    const time_point lease_at_entry = ccb::domains::items::get_reservation_expiry( on_map );
 
     GIVEN( "the bound pot is still there" ) {
         WHEN( "the step polls" ) {
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "it keeps running and slides its lease" ) {
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
-                CHECK( on_map.get_reservation_expiry() > lease_at_entry );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservation_expiry( on_map ) > lease_at_entry );
             }
 
             THEN( "it still holds the same provider" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].provider_uid == bound_uid );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].provider_uid == bound_uid );
             }
         }
     }
@@ -4127,16 +4132,16 @@ TEST_CASE( "reservation_pauses_when_a_bound_provider_disappears",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "it pauses rather than silently rebinding" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
 
             THEN( "it keeps the binding, so the identity is not forgotten" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].provider_uid == bound_uid );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].provider_uid == bound_uid );
             }
 
             THEN( "the lease is not slid, so a permanently paused craft still expires" ) {
-                CHECK( on_map.get_reservation_expiry() == lease_at_entry );
+                CHECK( ccb::domains::items::get_reservation_expiry( on_map ) == lease_at_entry );
             }
         }
     }
@@ -4144,14 +4149,14 @@ TEST_CASE( "reservation_pauses_when_a_bound_provider_disappears",
     GIVEN( "the bound pot goes out of range and comes back" ) {
         here.i_clear( pot_pos );
         craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
-        REQUIRE( on_map.get_pause_started_at() != calendar::before_time_starts );
+        REQUIRE( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
 
         WHEN( "a different pot appears" ) {
             here.add_item( pot_pos, item( itype_pot ) );
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 2_minutes, loc );
 
             THEN( "the step stays paused, since the replacement is a different identity" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -4205,25 +4210,25 @@ TEST_CASE( "reservation_ready_path_revalidates_before_completing",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     here.add_item( pot_pos, item( itype_pot ) );
     const time_point t0 = calendar::turn;
     craft_stamp_passive_entry( on_map, u, t0, loc );
-    REQUIRE( on_map.get_reservations().size() == 1 );
+    REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
 
     GIVEN( "the bound pot is destroyed just before the step comes due" ) {
         here.i_clear( pot_pos );
 
         WHEN( "the ready dispatch fires" ) {
             craft_actualize_scheduled( on_map, item_wakeup_kind::ready_check,
-                                       on_map.get_ready_at(), loc );
+                                       ccb::domains::items::get_ready_at( on_map ), loc );
 
             THEN( "the step pauses rather than completing with a provider that is gone" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -4244,9 +4249,9 @@ TEST_CASE( "reservation_revalidates_non_item_providers",
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     const time_point t0 = calendar::turn;
@@ -4254,8 +4259,8 @@ TEST_CASE( "reservation_revalidates_non_item_providers",
     GIVEN( "a step bound to furniture" ) {
         here.furn_set( furn_pos, furn_test_f_reserve_qual );
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
-        REQUIRE( on_map.get_reservations()[0].kind ==
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map )[0].kind ==
                  craft_reservation::provider_kind::furniture );
 
         WHEN( "the furniture is removed" ) {
@@ -4263,7 +4268,7 @@ TEST_CASE( "reservation_revalidates_non_item_providers",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
 
@@ -4271,7 +4276,7 @@ TEST_CASE( "reservation_revalidates_non_item_providers",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step keeps running" ) {
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -4279,8 +4284,8 @@ TEST_CASE( "reservation_revalidates_non_item_providers",
     GIVEN( "a step bound to the crafter's mutation" ) {
         u.set_mutation( trait_TEST_RESERVE_QUALITIES );
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
-        REQUIRE( on_map.get_reservations()[0].kind ==
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map )[0].kind ==
                  craft_reservation::provider_kind::intrinsic );
 
         WHEN( "the crafter walks out of range" ) {
@@ -4288,7 +4293,7 @@ TEST_CASE( "reservation_revalidates_non_item_providers",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses, since an intrinsic source is admitted by range too" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
 
@@ -4297,7 +4302,7 @@ TEST_CASE( "reservation_revalidates_non_item_providers",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -4325,7 +4330,7 @@ TEST_CASE( "reservation_item_info_names_the_crafter_holding_it",
         REQUIRE( get_craft_reservations().is_reserved_uid( pot.uid().get_value() ) );
 
         THEN( "the description says whose craft holds it" ) {
-            const std::string text = pot.info( true );
+            const std::string text = ccb::domains::items::info( pot,  true );
             CHECK( text.find( "a craft of yours" ) != std::string::npos );
         }
     }
@@ -4346,16 +4351,16 @@ TEST_CASE( "reservation_pause_reports_itself_once_per_transition",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     here.add_item( pot_pos, item( itype_pot ) );
     const time_point t0 = calendar::turn;
     craft_stamp_passive_entry( on_map, u, t0, loc );
-    REQUIRE( on_map.get_reservations().size() == 1 );
-    REQUIRE( on_map.get_reservation_pause_reason() == 0 );
+    REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+    REQUIRE( ccb::domains::items::get_reservation_pause_reason( on_map ) == 0 );
 
     GIVEN( "the bound pot destroyed under a running step" ) {
         here.i_clear( pot_pos );
@@ -4365,14 +4370,14 @@ TEST_CASE( "reservation_pause_reports_itself_once_per_transition",
         THEN( "the pause explains itself" ) {
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
-            CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
-            CHECK( on_map.get_reservation_pause_reason() != 0 );
+            CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
+            CHECK( ccb::domains::items::get_reservation_pause_reason( on_map ) != 0 );
             CHECK( Messages::size() == 1 );
         }
 
         THEN( "the next check fails the same way and stays quiet" ) {
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
-            REQUIRE( on_map.get_reservation_pause_reason() != 0 );
+            REQUIRE( ccb::domains::items::get_reservation_pause_reason( on_map ) != 0 );
             Messages::clear_messages();
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 2_minutes, loc );
 
@@ -4396,14 +4401,14 @@ TEST_CASE( "reserved_tiles_refuse_construction", "[craft][attention][reservation
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     here.furn_set( furn_pos, furn_test_f_reserve_qual );
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-    REQUIRE( on_map.get_reservations().size() == 1 );
+    REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
 
     THEN( "the craft site is refused" ) {
         CHECK( get_craft_reservations().craft_site_reserved( here.get_abs( origin ) ) );
@@ -4439,9 +4444,9 @@ TEST_CASE( "reservation_leaves_the_charged_pool_feasible",
     item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "two charged tools, either of which could supply the quality" ) {
@@ -4454,8 +4459,8 @@ TEST_CASE( "reservation_leaves_the_charged_pool_feasible",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "one is bound and the other is left drainable" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                const int64_t bound = on_map.get_reservations()[0].provider_uid;
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                const int64_t bound = ccb::domains::items::get_reservations( on_map )[0].provider_uid;
                 int free_charges = 0;
                 for( const item &it : here.i_at( origin ) ) {
                     if( it.typeId() == itype_test_reserve_charged_tool &&
@@ -4483,9 +4488,9 @@ TEST_CASE( "reservation_preflight_counts_the_power_a_bound_tool_takes_with_it",
     item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     // The recipe names the magazine-fed tool; this draw is of the bionic-powered one,
     // whose charges sit outside the item and vanish along with it.
@@ -4494,7 +4499,7 @@ TEST_CASE( "reservation_preflight_counts_the_power_a_bound_tool_takes_with_it",
     alloc.sel.comp.type = itype_test_reserve_bionic_powered_tool;
     alloc.sel.comp.count = 50;
     alloc.step_count_units = 50;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     ccb::domains::character::set_max_power_level( u,  units::from_kilojoule( 100 ) );
@@ -4509,8 +4514,8 @@ TEST_CASE( "reservation_preflight_counts_the_power_a_bound_tool_takes_with_it",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "nothing is bound, since hiding it would take the power with it" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
                 CHECK( u.get_power_level() == units::from_kilojoule( 100 ) );
             }
         }
@@ -4525,8 +4530,8 @@ TEST_CASE( "reservation_preflight_counts_the_power_a_bound_tool_takes_with_it",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "one is bound and the other still reaches the shared pool" ) {
-                CHECK( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -4534,7 +4539,7 @@ TEST_CASE( "reservation_preflight_counts_the_power_a_bound_tool_takes_with_it",
     GIVEN( "the only tool wielded and impossible to drop" ) {
         step_tool_alloc bolted = alloc;
         bolted.sel.comp.type = itype_test_reserve_bolted_powered_tool;
-        on_map.set_step_tool_allocs( { { bolted } } );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { { bolted } } );
         u.set_wielded_item( item( itype_test_reserve_bolted_powered_tool ) );
         REQUIRE( u.get_wielded_item() );
         REQUIRE( !u.can_drop( *u.get_wielded_item() ).success() );
@@ -4545,8 +4550,8 @@ TEST_CASE( "reservation_preflight_counts_the_power_a_bound_tool_takes_with_it",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "it is still counted as taking its own power with it" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
                 CHECK( u.get_power_level() == units::from_kilojoule( 100 ) );
             }
         }
@@ -4568,9 +4573,9 @@ TEST_CASE( "reservation_discovery_admits_providers_beside_a_sealed_craft_tile",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "a pot on an accessible tile and the craft on a sealed one" ) {
@@ -4584,8 +4589,8 @@ TEST_CASE( "reservation_discovery_admits_providers_beside_a_sealed_craft_tile",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the pot is bound, since accessibility is judged per provider tile" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].provider_uid == pot_uid );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].provider_uid == pot_uid );
             }
         }
     }
@@ -4605,10 +4610,10 @@ TEST_CASE( "reservation_binds_a_fire_with_an_occurrence_slot",
     item placed( &recipe_cudgel_test_unattended_fire_tool.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
-    on_map.set_step_tool_allocs( { { fire_presence_alloc() } } );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { fire_presence_alloc() } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "a fire beside the craft" ) {
@@ -4619,10 +4624,10 @@ TEST_CASE( "reservation_binds_a_fire_with_an_occurrence_slot",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the fire is bound as an abstract provider holding a slot" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].kind ==
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].kind ==
                        craft_reservation::provider_kind::environment );
-                CHECK( on_map.get_reservations()[0].occurrence_slot >= 0 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].occurrence_slot >= 0 );
             }
 
             THEN( "the binding survives a reload rather than reading as stale" ) {
@@ -4633,7 +4638,7 @@ TEST_CASE( "reservation_binds_a_fire_with_an_occurrence_slot",
                 item restored;
                 restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
                 REQUIRE( restored.is_craft() );
-                CHECK( restored.get_reservations().size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( restored ).size() == 1 );
             }
         }
     }
@@ -4654,9 +4659,9 @@ TEST_CASE( "reservation_lease_slides_when_a_restored_step_is_not_yet_ready",
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     const time_point t0 = calendar::turn;
@@ -4664,25 +4669,25 @@ TEST_CASE( "reservation_lease_slides_when_a_restored_step_is_not_yet_ready",
     GIVEN( "a step that paused when its furniture went away and now has it back" ) {
         here.furn_set( furn_pos, furn_test_f_reserve_qual );
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
-        const time_point entry_expiry = on_map.get_reservation_expiry();
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+        const time_point entry_expiry = ccb::domains::items::get_reservation_expiry( on_map );
 
         here.furn_set( furn_pos, furn_str_id::NULL_ID() );
         craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
-        REQUIRE( on_map.get_pause_started_at() != calendar::before_time_starts );
-        REQUIRE( on_map.get_reservation_expiry() == entry_expiry );
+        REQUIRE( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
+        REQUIRE( ccb::domains::items::get_reservation_expiry( on_map ) == entry_expiry );
 
         here.furn_set( furn_pos, furn_test_f_reserve_qual );
 
         WHEN( "the ready path restores it and pushes the deadline out" ) {
-            const time_point due = on_map.get_saved_ready_at();
+            const time_point due = ccb::domains::items::get_saved_ready_at( on_map );
             REQUIRE( due != calendar::before_time_starts );
             craft_actualize_scheduled( on_map, item_wakeup_kind::ready_check, due, loc );
-            REQUIRE( on_map.get_pause_started_at() == calendar::before_time_starts );
-            REQUIRE( due < on_map.get_ready_at() );
+            REQUIRE( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
+            REQUIRE( due < ccb::domains::items::get_ready_at( on_map ) );
 
             THEN( "the lease slid, since the tick got past every gate" ) {
-                CHECK( on_map.get_reservation_expiry() > entry_expiry );
+                CHECK( ccb::domains::items::get_reservation_expiry( on_map ) > entry_expiry );
             }
         }
     }
@@ -4706,16 +4711,16 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
         item placed( &recipe_cudgel_test_unattended_fire_tool.obj(), 1, ingredient );
         item &on_map = here.add_item( origin, placed );
         REQUIRE( on_map.is_craft() );
-        on_map.set_current_step( 0 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
-        on_map.set_step_tool_allocs( { { fire_presence_alloc() } } );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { { fire_presence_alloc() } } );
         item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
         here.add_field( beside, field_fd_fire, 1 );
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
-        REQUIRE( on_map.get_reservations()[0].kind ==
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map )[0].kind ==
                  craft_reservation::provider_kind::environment );
 
         WHEN( "the fire goes out" ) {
@@ -4724,7 +4729,7 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
 
@@ -4732,7 +4737,7 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step keeps running" ) {
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -4742,9 +4747,9 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
         item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
         item &on_map = here.add_item( origin, placed );
         REQUIRE( on_map.is_craft() );
-        on_map.set_current_step( 0 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
         item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
         vehicle *veh = here.add_vehicle( vehicle_prototype_none, beside, 0_degrees, 0,
@@ -4758,8 +4763,8 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
         here.add_vehicle_to_cache( veh );
 
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
-        REQUIRE( on_map.get_reservations()[0].kind ==
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map )[0].kind ==
                  craft_reservation::provider_kind::vehicle_part );
 
         WHEN( "the part is removed" ) {
@@ -4768,7 +4773,7 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
 
@@ -4776,7 +4781,7 @@ TEST_CASE( "reservation_revalidates_abstract_and_vehicle_providers",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step keeps running" ) {
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -4796,9 +4801,9 @@ TEST_CASE( "reservation_pauses_when_an_abstract_multiset_shrinks",
     item placed( &recipe_cudgel_test_unattended_two_of_a.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     const time_point t0 = calendar::turn;
@@ -4809,9 +4814,9 @@ TEST_CASE( "reservation_pauses_when_an_abstract_multiset_shrinks",
         REQUIRE( ccb::domains::character::has_intrinsic_quality( u,  qual_TEST_RESERVE_A, 1, 2 ) );
 
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 2 );
-        REQUIRE( on_map.get_reservations()[0].occurrence_slot !=
-                 on_map.get_reservations()[1].occurrence_slot );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map )[0].occurrence_slot !=
+                 ccb::domains::items::get_reservations( on_map )[1].occurrence_slot );
 
         WHEN( "one occurrence goes away and a single one remains" ) {
             u.unset_mutation( trait_TEST_RESERVE_QUALITIES_2 );
@@ -4820,7 +4825,7 @@ TEST_CASE( "reservation_pauses_when_an_abstract_multiset_shrinks",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses, since two slots cannot share one source" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
 
@@ -4828,7 +4833,7 @@ TEST_CASE( "reservation_pauses_when_an_abstract_multiset_shrinks",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step keeps running" ) {
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -4858,10 +4863,10 @@ TEST_CASE( "reservation_binds_the_presence_tool_the_allocation_chose",
         item placed( &recipe_cudgel_test_unattended_presence_or.obj(), 1, ingredient );
         item &on_map = here.add_item( origin, placed );
         REQUIRE( on_map.is_craft() );
-        on_map.set_current_step( 0 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
-        on_map.set_step_tool_allocs( { { presence( itype_test_reserve_tool_a, false ) } } );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { { presence( itype_test_reserve_tool_a, false ) } } );
         item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
         here.add_item( origin, item( itype_hammer ) );
@@ -4872,9 +4877,9 @@ TEST_CASE( "reservation_binds_the_presence_tool_the_allocation_chose",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the chosen alternative is bound and the other stays free" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].tool_type == itype_test_reserve_tool_a );
-                CHECK( on_map.get_reservations()[0].provider_uid == chosen_uid );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].tool_type == itype_test_reserve_tool_a );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].provider_uid == chosen_uid );
             }
         }
     }
@@ -4884,10 +4889,10 @@ TEST_CASE( "reservation_binds_the_presence_tool_the_allocation_chose",
         item placed( &recipe_cudgel_test_unattended_root_presence.obj(), 1, ingredient );
         item &on_map = here.add_item( origin, placed );
         REQUIRE( on_map.is_craft() );
-        on_map.set_current_step( 0 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
-        on_map.set_step_tool_allocs( { { presence( itype_hammer, true ) } } );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { { presence( itype_hammer, true ) } } );
         item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
         item &hammer = here.add_item( origin, item( itype_hammer ) );
@@ -4897,9 +4902,9 @@ TEST_CASE( "reservation_binds_the_presence_tool_the_allocation_chose",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the root-derived tool is bound too" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].tool_type == itype_hammer );
-                CHECK( on_map.get_reservations()[0].provider_uid == hammer_uid );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].tool_type == itype_hammer );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].provider_uid == hammer_uid );
             }
 
             THEN( "the binding survives a reload" ) {
@@ -4910,7 +4915,7 @@ TEST_CASE( "reservation_binds_the_presence_tool_the_allocation_chose",
                 item restored;
                 restored.deserialize( json_loader::from_string( ss.str() ).get_object() );
                 REQUIRE( restored.is_craft() );
-                CHECK( restored.get_reservations().size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( restored ).size() == 1 );
             }
         }
     }
@@ -4930,9 +4935,9 @@ TEST_CASE( "reservation_binds_a_terrain_pseudo_tool", "[craft][attention][reserv
     item placed( &recipe_cudgel_test_unattended_tree_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "a tree beside the craft supplying the quality" ) {
@@ -4943,8 +4948,8 @@ TEST_CASE( "reservation_binds_a_terrain_pseudo_tool", "[craft][attention][reserv
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the terrain is bound by tile" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                const craft_reservation::binding &b = on_map.get_reservations()[0];
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                const craft_reservation::binding &b = ccb::domains::items::get_reservations( on_map )[0];
                 CHECK( b.kind == craft_reservation::provider_kind::terrain );
                 CHECK( b.tile == here.get_abs( tree_pos ) );
                 CHECK( b.ter == ter_t_tree );
@@ -4957,13 +4962,13 @@ TEST_CASE( "reservation_binds_a_terrain_pseudo_tool", "[craft][attention][reserv
 
         WHEN( "the tree is felled after the step bound it" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-            REQUIRE( on_map.get_reservations().size() == 1 );
+            REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
             here.ter_set( tree_pos, ter_t_dirt );
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check,
                                        calendar::turn + 1_minutes, loc );
 
             THEN( "the step pauses" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -4992,10 +4997,10 @@ TEST_CASE( "reservation_preflight_models_the_charge_debit",
         item ingredient( itype_2x4, calendar::turn );
         item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
         item &on_map = here.add_item( origin, placed );
-        on_map.set_current_step( 0 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
-        on_map.set_step_tool_allocs( { { alloc } } );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
         return on_map;
     };
 
@@ -5014,8 +5019,8 @@ TEST_CASE( "reservation_preflight_models_the_charge_debit",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "nothing is bound, since binding hides the whole container" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -5033,8 +5038,8 @@ TEST_CASE( "reservation_preflight_models_the_charge_debit",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the step pauses rather than committing a draw it cannot make" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -5053,8 +5058,8 @@ TEST_CASE( "reservation_preflight_models_the_charge_debit",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the step pauses, since the crafter carries none of them" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -5074,8 +5079,8 @@ TEST_CASE( "reservation_preflight_models_the_charge_debit",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the quality provider binds and the charges stay drawable" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].qual == qual_TEST_RESERVE_A );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].qual == qual_TEST_RESERVE_A );
             }
         }
     }
@@ -5095,16 +5100,16 @@ TEST_CASE( "reservation_search_terminates_on_a_shared_abstract_provider",
     item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::map;
     alloc.sel.comp.type = itype_test_reserve_charged_tool;
     alloc.sel.comp.count = 50;
     alloc.step_count_units = 50;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "a shared intrinsic provider and a charge demand nothing can meet" ) {
@@ -5116,8 +5121,8 @@ TEST_CASE( "reservation_search_terminates_on_a_shared_abstract_provider",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the search gives up instead of retrying the shared provider forever" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
                 CHECK( craft_reservation::search_expansions_total() <
                        craft_reservation::search_budget_initial );
             }
@@ -5139,10 +5144,10 @@ TEST_CASE( "reservation_pool_and_root_claims_span_the_whole_unit",
         item ingredient( itype_2x4, calendar::turn );
         item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
         item &on_map = here.add_item( origin, placed );
-        on_map.set_current_step( 0 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
-        on_map.set_step_tool_allocs( { allocs } );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { allocs } );
         return on_map;
     };
     const auto charged = []( usage_from from, int units ) -> step_tool_alloc {
@@ -5170,8 +5175,8 @@ TEST_CASE( "reservation_pool_and_root_claims_span_the_whole_unit",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the step pauses, since the two draws share one supply" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -5207,8 +5212,8 @@ TEST_CASE( "reservation_pool_and_root_claims_span_the_whole_unit",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the sibling is unavailable too, since the whole root is claimed" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -5228,9 +5233,9 @@ TEST_CASE( "reservation_reuses_one_provider_across_groups",
     item placed( &recipe_cudgel_test_unattended_two_qualities.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "one multitool covering both quality groups" ) {
@@ -5241,11 +5246,11 @@ TEST_CASE( "reservation_reuses_one_provider_across_groups",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "both groups bind it, since reuse across groups costs nothing" ) {
-                REQUIRE( on_map.get_reservations().size() == 2 );
-                CHECK( on_map.get_reservations()[0].provider_uid == multitool_uid );
-                CHECK( on_map.get_reservations()[1].provider_uid == multitool_uid );
-                CHECK( on_map.get_reservations()[0].group_index !=
-                       on_map.get_reservations()[1].group_index );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].provider_uid == multitool_uid );
+                CHECK( ccb::domains::items::get_reservations( on_map )[1].provider_uid == multitool_uid );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].group_index !=
+                       ccb::domains::items::get_reservations( on_map )[1].group_index );
             }
         }
     }
@@ -5259,9 +5264,9 @@ TEST_CASE( "reservation_reuses_one_provider_across_groups",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the group only the multitool can serve still gets it" ) {
-                REQUIRE( on_map.get_reservations().size() == 2 );
-                CHECK( std::any_of( on_map.get_reservations().begin(),
-                                    on_map.get_reservations().end(),
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
+                CHECK( std::any_of( ccb::domains::items::get_reservations( on_map ).begin(),
+                                    ccb::domains::items::get_reservations( on_map ).end(),
                 [multitool_uid]( const craft_reservation::binding & b ) {
                     return b.provider_uid == multitool_uid;
                 } ) );
@@ -5285,9 +5290,9 @@ TEST_CASE( "reservation_measures_a_synthesized_provider_as_prepared",
     item placed( &recipe_cudgel_test_unattended_powered_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "a powered vehicle rig whose quality depends on its charges" ) {
@@ -5307,8 +5312,8 @@ TEST_CASE( "reservation_measures_a_synthesized_provider_as_prepared",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the part binds, since the prepared tool carries the charges" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].kind ==
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].kind ==
                        craft_reservation::provider_kind::vehicle_part );
             }
         }
@@ -5329,9 +5334,9 @@ TEST_CASE( "reservation_shares_one_abstract_source_across_groups",
     item placed( &recipe_cudgel_test_unattended_two_qualities.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "one mutation supplying both groups' qualities" ) {
@@ -5342,13 +5347,13 @@ TEST_CASE( "reservation_shares_one_abstract_source_across_groups",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "both groups bind it without claiming a second occurrence" ) {
-                REQUIRE( on_map.get_reservations().size() == 2 );
-                CHECK( on_map.get_reservations()[0].kind ==
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].kind ==
                        craft_reservation::provider_kind::intrinsic );
-                CHECK( on_map.get_reservations()[1].kind ==
+                CHECK( ccb::domains::items::get_reservations( on_map )[1].kind ==
                        craft_reservation::provider_kind::intrinsic );
-                CHECK( on_map.get_reservations()[0].group_index !=
-                       on_map.get_reservations()[1].group_index );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].group_index !=
+                       ccb::domains::items::get_reservations( on_map )[1].group_index );
             }
         }
     }
@@ -5369,9 +5374,9 @@ TEST_CASE( "reservation_discovery_skips_an_unreachable_provider",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "the only pot sealed inside a ring of walls" ) {
@@ -5395,7 +5400,7 @@ TEST_CASE( "reservation_discovery_skips_an_unreachable_provider",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "nothing binds, since the gate cannot reach it either" ) {
-                CHECK( on_map.get_reservations().empty() );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
             }
         }
     }
@@ -5417,22 +5422,22 @@ TEST_CASE( "reservation_binds_an_intrinsic_presence_tool",
         item placed( &recipe_cudgel_test_unattended_intrinsic_tool.obj(), 1, component );
         item &on_map = here.add_item( origin, placed );
         REQUIRE( on_map.is_craft() );
-        on_map.set_current_step( 0 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
         step_tool_alloc alloc;
         alloc.sel.use_from = usage_from::player;
         alloc.sel.comp.type = itype_test_reserve_bionic_tool_1;
         alloc.sel.comp.count = -1;
-        on_map.set_step_tool_allocs( { { alloc } } );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
         item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
         WHEN( "the passive step is entered" ) {
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the binding names the pseudo item type" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                const craft_reservation::binding &b = on_map.get_reservations()[0];
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                const craft_reservation::binding &b = ccb::domains::items::get_reservations( on_map )[0];
                 CHECK( b.kind == craft_reservation::provider_kind::intrinsic );
                 CHECK( b.req == craft_reservation::requirement_kind::presence_tool );
                 CHECK( b.pseudo_type == itype_test_reserve_bionic_tool_1 );
@@ -5440,7 +5445,7 @@ TEST_CASE( "reservation_binds_an_intrinsic_presence_tool",
             }
 
             THEN( "the step is not paused for want of a provider" ) {
-                CHECK( on_map.get_reservation_pause_reason() == 0 );
+                CHECK( ccb::domains::items::get_reservation_pause_reason( on_map ) == 0 );
             }
         }
     }
@@ -5460,9 +5465,9 @@ TEST_CASE( "reservation_sizes_a_group_by_the_alternative_it_chose",
     item placed( &recipe_cudgel_test_unattended_qual_or_counts.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "one provider of the alternative that asks for one" ) {
@@ -5472,9 +5477,9 @@ TEST_CASE( "reservation_sizes_a_group_by_the_alternative_it_chose",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the group is covered by that single provider" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].qual == qual_TEST_RESERVE_A );
-                CHECK( on_map.get_reservation_pause_reason() == 0 );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].qual == qual_TEST_RESERVE_A );
+                CHECK( ccb::domains::items::get_reservation_pause_reason( on_map ) == 0 );
             }
         }
     }
@@ -5486,8 +5491,8 @@ TEST_CASE( "reservation_sizes_a_group_by_the_alternative_it_chose",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the step pauses rather than covering the group half way" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_reservation_pause_reason() != 0 );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_reservation_pause_reason( on_map ) != 0 );
             }
         }
     }
@@ -5506,9 +5511,9 @@ TEST_CASE( "reservation_refuses_a_broken_provider", "[craft][attention][reservat
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "the only candidate is broken" ) {
@@ -5520,8 +5525,8 @@ TEST_CASE( "reservation_refuses_a_broken_provider", "[craft][attention][reservat
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "nothing is bound, since a broken tool satisfies no requirement" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_reservation_pause_reason() != 0 );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_reservation_pause_reason( on_map ) != 0 );
             }
         }
     }
@@ -5544,9 +5549,9 @@ TEST_CASE( "reservation_counts_liquid_providers_post_merge",
     item placed( &recipe_cudgel_test_unattended_two_of_a.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "two kegs holding the same liquid" ) {
@@ -5562,8 +5567,8 @@ TEST_CASE( "reservation_counts_liquid_providers_post_merge",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the generated rows are one provider and nothing is bound" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -5582,15 +5587,15 @@ TEST_CASE( "reservation_counts_liquid_providers_post_merge",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the merge class spans both kinds and nothing is bound" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
 
     GIVEN( "two carried liquids that do not merge" ) {
         item marked( itype_test_reserve_liquid, calendar::turn, 10 );
-        marked.set_favorite( true );
+        ccb::domains::items::set_favorite( marked,  true );
         REQUIRE( !craft_reservation::merge_equivalent(
                      item( itype_test_reserve_liquid, calendar::turn, 10 ), marked ) );
 
@@ -5606,8 +5611,8 @@ TEST_CASE( "reservation_counts_liquid_providers_post_merge",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "they are two providers and the step keeps running" ) {
-                CHECK( on_map.get_reservations().size() == 2 );
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).size() == 2 );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -5628,16 +5633,16 @@ TEST_CASE( "reservation_pauses_when_two_bound_liquids_become_merge_equivalent",
     item placed( &recipe_cudgel_test_unattended_two_of_a.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     const time_point t0 = calendar::turn;
 
     GIVEN( "two bound liquids kept apart by one being a favorite" ) {
         item marked( itype_test_reserve_liquid, calendar::turn, 10 );
-        marked.set_favorite( true );
+        ccb::domains::items::set_favorite( marked,  true );
         item first( itype_canteen, calendar::turn );
         REQUIRE( first.put_in( item( itype_test_reserve_liquid, calendar::turn, 10 ),
                                pocket_type::CONTAINER ).success() );
@@ -5647,14 +5652,14 @@ TEST_CASE( "reservation_pauses_when_two_bound_liquids_become_merge_equivalent",
         item_location held = u.i_add( second );
 
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 2 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
 
         WHEN( "the two become merge-equivalent" ) {
-            held->only_item().set_favorite( false );
+            ccb::domains::items::set_favorite( held->only_item(),  false );
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses, since two bindings cannot share one entry" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
 
@@ -5662,7 +5667,7 @@ TEST_CASE( "reservation_pauses_when_two_bound_liquids_become_merge_equivalent",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step keeps running" ) {
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -5683,9 +5688,9 @@ TEST_CASE( "reservation_prefers_a_free_member_of_a_liquid_merge_class",
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "two equivalent carried liquids, one claimed by another craft" ) {
@@ -5710,8 +5715,8 @@ TEST_CASE( "reservation_prefers_a_free_member_of_a_liquid_merge_class",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the unclaimed member represents the class" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].provider_uid ==
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].provider_uid ==
                        free_one->only_item().uid().get_value() );
             }
         }
@@ -5732,14 +5737,14 @@ TEST_CASE( "reservation_lets_one_liquid_cover_two_groups",
     item placed( &recipe_cudgel_test_unattended_liquid_reuse.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::player;
     alloc.sel.comp.type = itype_test_reserve_liquid;
     alloc.sel.comp.count = -1;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     const time_point t0 = calendar::turn;
@@ -5751,15 +5756,15 @@ TEST_CASE( "reservation_lets_one_liquid_cover_two_groups",
         u.i_add( canteen );
 
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 2 );
-        REQUIRE( on_map.get_reservations()[0].provider_uid ==
-                 on_map.get_reservations()[1].provider_uid );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map )[0].provider_uid ==
+                 ccb::domains::items::get_reservations( on_map )[1].provider_uid );
 
         WHEN( "the step revalidates" ) {
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "two bindings naming one provider are one occupied class" ) {
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -5779,9 +5784,9 @@ TEST_CASE( "reservation_keeps_group_slots_distinct_across_an_abstract_source",
     item placed( &recipe_cudgel_test_unattended_two_groups_of_a.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "two intrinsic occurrences shared by a one-provider and a two-provider group" ) {
@@ -5793,9 +5798,9 @@ TEST_CASE( "reservation_keeps_group_slots_distinct_across_an_abstract_source",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the two-provider group holds two distinct slots" ) {
-                REQUIRE( on_map.get_reservations().size() == 3 );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 3 );
                 std::set<int> wide_slots;
-                for( const craft_reservation::binding &b : on_map.get_reservations() ) {
+                for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( on_map ) ) {
                     if( b.group_count == 2 ) {
                         wide_slots.insert( b.occurrence_slot );
                     }
@@ -5813,8 +5818,8 @@ TEST_CASE( "reservation_keeps_group_slots_distinct_across_an_abstract_source",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the wide group is not covered by reusing the narrow group's slot" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -5834,9 +5839,9 @@ TEST_CASE( "reservation_offers_a_tried_provider_to_the_next_alternative",
     item placed( &recipe_cudgel_test_unattended_qual_or_wide_first.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "one tool covering both alternatives, too few for the wide one" ) {
@@ -5846,8 +5851,8 @@ TEST_CASE( "reservation_offers_a_tried_provider_to_the_next_alternative",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the narrow alternative binds it" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].qual == qual_TEST_RESERVE_B );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].qual == qual_TEST_RESERVE_B );
             }
         }
     }
@@ -5867,15 +5872,15 @@ TEST_CASE( "reservation_preflight_ignores_charges_another_craft_holds",
     item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::player;
     alloc.sel.comp.type = itype_test_reserve_charged_tool;
     alloc.sel.comp.count = 50;
     alloc.step_count_units = 50;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "the only charge source carried and claimed by another craft" ) {
@@ -5894,8 +5899,8 @@ TEST_CASE( "reservation_preflight_ignores_charges_another_craft_holds",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the preflight refuses rather than committing against them" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
     }
@@ -5916,9 +5921,9 @@ TEST_CASE( "reservation_search_escalates_then_defers_on_an_unchanged_pool",
     item placed( &recipe_cudgel_test_unattended_three_of_a.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     // Enough charges left over for any two providers to be hidden and not for any three,
     // so every complete assignment fails and the search has to walk the whole space.
@@ -5927,7 +5932,7 @@ TEST_CASE( "reservation_search_escalates_then_defers_on_an_unchanged_pool",
     alloc.sel.comp.type = itype_test_reserve_charged_tool;
     alloc.sel.comp.count = 2050;
     alloc.step_count_units = 2050;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     // Distinct charge loads, so no two collapse into one equivalence class and the
@@ -5946,12 +5951,12 @@ TEST_CASE( "reservation_search_escalates_then_defers_on_an_unchanged_pool",
         craft_stamp_passive_entry( on_map, u, t0, loc );
 
         THEN( "the first attempt spends its budget and concludes nothing" ) {
-            CHECK( on_map.get_reservations().empty() );
-            CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+            CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+            CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             CHECK( craft_reservation::search_expansions_total() ==
                    craft_reservation::search_budget_for_attempt( 0 ) );
-            CHECK( on_map.get_reservation_search_attempts() == 1 );
-            CHECK( on_map.get_reservation_pool_fingerprint() != 0 );
+            CHECK( ccb::domains::items::get_reservation_search_attempts( on_map ) == 1 );
+            CHECK( ccb::domains::items::get_reservation_pool_fingerprint( on_map ) != 0 );
         }
 
         WHEN( "the next check runs against the same pool" ) {
@@ -5961,12 +5966,12 @@ TEST_CASE( "reservation_search_escalates_then_defers_on_an_unchanged_pool",
             THEN( "the budget doubles rather than repeating the identical search" ) {
                 CHECK( craft_reservation::search_expansions_total() ==
                        craft_reservation::search_budget_for_attempt( 1 ) );
-                CHECK( on_map.get_reservation_search_attempts() == 2 );
+                CHECK( ccb::domains::items::get_reservation_search_attempts( on_map ) == 2 );
             }
         }
 
         WHEN( "the craft sits at the escalation cap" ) {
-            on_map.set_reservation_search_attempts( craft_reservation::search_escalation_cap );
+            ccb::domains::items::set_reservation_search_attempts( on_map,  craft_reservation::search_escalation_cap );
 
             THEN( "an untouched pool costs no expansion at all" ) {
                 craft_reservation::reset_search_expansions();
@@ -5974,7 +5979,7 @@ TEST_CASE( "reservation_search_escalates_then_defers_on_an_unchanged_pool",
                 craft_actualize_scheduled( on_map, item_wakeup_kind::env_check,
                                            t0 + 1_minutes, loc );
                 CHECK( craft_reservation::search_expansions_total() == 0 );
-                CHECK( on_map.get_reservation_search_attempts() ==
+                CHECK( ccb::domains::items::get_reservation_search_attempts( on_map ) ==
                        craft_reservation::search_escalation_cap );
                 // No search ran and the world has not moved, so there is nothing new to
                 // report and the stored reason stands.
@@ -5990,8 +5995,8 @@ TEST_CASE( "reservation_search_escalates_then_defers_on_an_unchanged_pool",
                 craft_actualize_scheduled( on_map, item_wakeup_kind::env_check,
                                            t0 + 1_minutes, loc );
                 CHECK( craft_reservation::search_expansions_total() > 0 );
-                CHECK( on_map.get_reservations().size() == 3 );
-                CHECK( on_map.get_reservation_search_attempts() == 0 );
+                CHECK( ccb::domains::items::get_reservations( on_map ).size() == 3 );
+                CHECK( ccb::domains::items::get_reservation_search_attempts( on_map ) == 0 );
             }
         }
 
@@ -5999,8 +6004,8 @@ TEST_CASE( "reservation_search_escalates_then_defers_on_an_unchanged_pool",
             craft_apply_resume_replan( loc );
 
             THEN( "the next search runs regardless of what the last one concluded" ) {
-                CHECK( on_map.get_reservation_search_attempts() == 0 );
-                CHECK( on_map.get_reservation_pool_fingerprint() == 0 );
+                CHECK( ccb::domains::items::get_reservation_search_attempts( on_map ) == 0 );
+                CHECK( ccb::domains::items::get_reservation_pool_fingerprint( on_map ) == 0 );
             }
         }
     }
@@ -6031,9 +6036,9 @@ TEST_CASE( "reservation_preflight_counts_one_shared_battery_once",
     item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     // More than the one battery holds and less than two tools would report between them.
     step_tool_alloc alloc;
@@ -6041,16 +6046,16 @@ TEST_CASE( "reservation_preflight_counts_one_shared_battery_once",
     alloc.sel.comp.type = itype_test_reserve_cabled_tool;
     alloc.sel.comp.count = 150;
     alloc.step_count_units = 150;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "three empty tools plugged into one vehicle battery" ) {
         for( int i = 0; i < 3; ++i ) {
             item &tool = here.add_item( origin, item( itype_test_reserve_cabled_tool ) );
             REQUIRE( tool.can_link_up() );
-            REQUIRE( tool.link_to( here.veh_at( beside ), link_state::automatic ).success() );
+            REQUIRE( ccb::domains::items::link_to( tool,  here.veh_at( beside ), link_state::automatic ).success() );
             REQUIRE( tool.ammo_remaining() == 0 );
-            REQUIRE( tool.ammo_remaining_linked( here ) == 100 );
+            REQUIRE( ccb::domains::items::ammo_remaining_linked( tool,  here ) == 100 );
         }
         u.invalidate_crafting_inventory();
 
@@ -6058,8 +6063,8 @@ TEST_CASE( "reservation_preflight_counts_one_shared_battery_once",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "the shared charge is not counted once per tool" ) {
-                CHECK( on_map.get_reservations().empty() );
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
                 CHECK( veh->battery_left( here ) == 100 );
             }
         }
@@ -6081,9 +6086,9 @@ TEST_CASE( "reservation_fingerprint_reads_the_power_behind_a_carried_tool",
     item placed( &recipe_cudgel_test_unattended_three_of_a.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     // Sized so two hidden providers still clear the draw and any three fall short,
     // which is what makes the search walk the whole space before refusing the step.
@@ -6092,7 +6097,7 @@ TEST_CASE( "reservation_fingerprint_reads_the_power_behind_a_carried_tool",
     alloc.sel.comp.type = itype_test_reserve_bionic_powered_tool;
     alloc.sel.comp.count = 3300;
     alloc.step_count_units = 3300;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     // Distinct charge loads, so no two collapse into one class and the branching factor
@@ -6114,7 +6119,7 @@ TEST_CASE( "reservation_fingerprint_reads_the_power_behind_a_carried_tool",
 
     GIVEN( "a capped craft whose candidate set has stopped changing" ) {
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        on_map.set_reservation_search_attempts( craft_reservation::search_escalation_cap );
+        ccb::domains::items::set_reservation_search_attempts( on_map,  craft_reservation::search_escalation_cap );
         craft_reservation::reset_search_expansions();
         craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
         REQUIRE( craft_reservation::search_expansions_total() == 0 );
@@ -6127,7 +6132,7 @@ TEST_CASE( "reservation_fingerprint_reads_the_power_behind_a_carried_tool",
 
             THEN( "the next check searches again and clears the escalation" ) {
                 CHECK( craft_reservation::search_expansions_total() > 0 );
-                CHECK( on_map.get_reservation_search_attempts() == 0 );
+                CHECK( ccb::domains::items::get_reservation_search_attempts( on_map ) == 0 );
             }
         }
     }
@@ -6148,15 +6153,15 @@ TEST_CASE( "reservation_released_when_an_edit_makes_the_step_attended",
     item placed( &recipe_cudgel_test_unattended_presence_tool.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 1 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 2 ) );
+    ccb::domains::items::set_current_step( on_map,  1 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 2 ) );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::map;
     alloc.sel.comp.type = itype_hammer;
     alloc.sel.comp.count = -1;
-    on_map.set_step_tool_allocs( { {}, { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { {}, { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     item &hammer = here.add_item( tool_pos, item( itype_hammer ) );
@@ -6166,16 +6171,16 @@ TEST_CASE( "reservation_released_when_an_edit_makes_the_step_attended",
 
     GIVEN( "a live unattended step holding a bound tool" ) {
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE_FALSE( on_map.get_reservations().empty() );
+        REQUIRE_FALSE( ccb::domains::items::get_reservations( on_map ).empty() );
         REQUIRE( get_craft_reservations().is_reserved_uid( hammer_uid ) );
 
         WHEN( "a recipe edit leaves the craft on a step that is now attended" ) {
-            on_map.set_current_step( 0 );
+            ccb::domains::items::set_current_step( on_map,  0 );
             craft_actualize_scheduled( on_map, item_wakeup_kind::ready_check,
-                                       on_map.get_ready_at(), loc );
+                                       ccb::domains::items::get_ready_at( on_map ), loc );
 
             THEN( "the claims go with the step rather than waiting out the lease" ) {
-                CHECK( on_map.get_reservations().empty() );
+                CHECK( ccb::domains::items::get_reservations( on_map ).empty() );
                 CHECK_FALSE( get_craft_reservations().is_reserved_uid( hammer_uid ) );
             }
         }
@@ -6197,9 +6202,9 @@ TEST_CASE( "reservation_reuses_a_held_provider_across_groups",
     item placed( &recipe_cudgel_test_unattended_two_qualities.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     // Met by hiding one multitool and not by hiding two.
     step_tool_alloc alloc;
@@ -6207,7 +6212,7 @@ TEST_CASE( "reservation_reuses_a_held_provider_across_groups",
     alloc.sel.comp.type = itype_test_reserve_multitool_ab_charged;
     alloc.sel.comp.count = 90;
     alloc.step_count_units = 90;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     item &first = here.add_item( tool_pos, item( itype_test_reserve_multitool_ab_charged ) );
@@ -6221,16 +6226,16 @@ TEST_CASE( "reservation_reuses_a_held_provider_across_groups",
 
     GIVEN( "a craft holding one group on the second of two equivalent multitools" ) {
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 2 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
 
-        std::vector<craft_reservation::binding> held = on_map.get_reservations();
+        std::vector<craft_reservation::binding> held = ccb::domains::items::get_reservations( on_map );
         held.erase( std::remove_if( held.begin(), held.end(),
         []( const craft_reservation::binding & b ) {
             return b.group_index != 0;
         } ), held.end() );
         REQUIRE( held.size() == 1 );
         held[0].provider_uid = second_uid;
-        on_map.set_reservations( held );
+        ccb::domains::items::set_reservations( on_map,  held );
         get_craft_reservations().rebuild_for_craft( loc );
         u.invalidate_crafting_inventory();
 
@@ -6238,8 +6243,8 @@ TEST_CASE( "reservation_reuses_a_held_provider_across_groups",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "it reuses the held provider rather than opening one it cannot afford" ) {
-                REQUIRE( on_map.get_reservations().size() == 2 );
-                for( const craft_reservation::binding &b : on_map.get_reservations() ) {
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
+                for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( on_map ) ) {
                     CHECK( b.provider_uid == second_uid );
                 }
             }
@@ -6266,16 +6271,16 @@ TEST_CASE( "reservation_fingerprint_reads_the_unit_spread_of_a_class",
         item placed( &recipe_cudgel_test_unattended_three_of_a_four_of_b.obj(), 1, ingredient );
         item &on_map = here.add_item( origin, placed );
         REQUIRE( on_map.is_craft() );
-        on_map.set_current_step( 0 );
-        on_map.set_crafter_id( u.getID() );
-        on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+        ccb::domains::items::set_current_step( on_map,  0 );
+        ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+        ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
         step_tool_alloc alloc;
         alloc.sel.use_from = usage_from::map;
         alloc.sel.comp.type = itype_test_reserve_charged_tool;
         alloc.sel.comp.count = 2050;
         alloc.step_count_units = 2050;
-        on_map.set_step_tool_allocs( { { alloc } } );
+        ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
         item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
         // Distinct charge loads, so the wide group branches over the whole pool and the
@@ -6299,9 +6304,9 @@ for( const int members : spread )
         u.invalidate_crafting_inventory();
 
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_reservations().empty() );
-        REQUIRE( on_map.get_reservation_search_attempts() == 1 );
-        const uint64_t hash = on_map.get_reservation_pool_fingerprint();
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).empty() );
+        REQUIRE( ccb::domains::items::get_reservation_search_attempts( on_map ) == 1 );
+        const uint64_t hash = ccb::domains::items::get_reservation_pool_fingerprint( on_map );
         REQUIRE( hash != 0 );
         return hash;
     };
@@ -6336,16 +6341,16 @@ TEST_CASE( "reservation_excludes_a_whole_provider_tile_across_both_kinds",
     item placed( &recipe_cudgel_test_unattended_tree_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::map;
     alloc.sel.comp.type = itype_test_reserve_pseudo_kiln_charged;
     alloc.sel.comp.count = 60;
     alloc.step_count_units = 60;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "two qualifying trees, one sharing its tile with the only charge source" ) {
@@ -6359,9 +6364,9 @@ TEST_CASE( "reservation_excludes_a_whole_provider_tile_across_both_kinds",
             craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
 
             THEN( "it binds the bare tile and keeps the charges it still needs" ) {
-                REQUIRE( on_map.get_reservations().size() == 1 );
-                CHECK( on_map.get_reservations()[0].tile == here.get_abs( bare_tile ) );
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+                CHECK( ccb::domains::items::get_reservations( on_map )[0].tile == here.get_abs( bare_tile ) );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -6381,9 +6386,9 @@ TEST_CASE( "reservation_does_not_renew_a_lapsed_site_lease",
     item placed( &recipe_cudgel_test_only_unattended.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     // Charges nothing in range can pay, so every tick pauses and none of them completes.
     step_tool_alloc alloc;
@@ -6391,28 +6396,28 @@ TEST_CASE( "reservation_does_not_renew_a_lapsed_site_lease",
     alloc.sel.comp.type = itype_test_reserve_charged_tool;
     alloc.sel.comp.count = 50;
     alloc.step_count_units = 50;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     const time_point t0 = calendar::turn;
 
     GIVEN( "a site-only step that pauses on its entry debit" ) {
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().empty() );
-        REQUIRE( on_map.get_reserved_tile().has_value() );
-        REQUIRE( on_map.get_pause_started_at() != calendar::before_time_starts );
-        REQUIRE( on_map.get_reservation_expiry() == t0 + 1_hours );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).empty() );
+        REQUIRE( ccb::domains::items::get_reserved_tile( on_map ).has_value() );
+        REQUIRE( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
+        REQUIRE( ccb::domains::items::get_reservation_expiry( on_map ) == t0 + 1_hours );
 
         WHEN( "a check runs after the lease has lapsed" ) {
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 2_hours, loc );
 
             THEN( "the deadline stands rather than being minted again" ) {
-                CHECK( on_map.get_reservation_expiry() == t0 + 1_hours );
+                CHECK( ccb::domains::items::get_reservation_expiry( on_map ) == t0 + 1_hours );
             }
 
             THEN( "the index copy stands with it" ) {
                 const craft_reservation_index::record *rec =
-                    get_craft_reservations().find( on_map.peek_reservation_owner_token() );
+                    get_craft_reservations().find( ccb::domains::items::peek_reservation_owner_token( on_map ) );
                 REQUIRE( rec != nullptr );
                 CHECK( rec->expires_at == t0 + 1_hours );
             }
@@ -6435,9 +6440,9 @@ TEST_CASE( "reservation_counts_a_carried_held_provider_once",
     item placed( &recipe_cudgel_test_unattended_two_qualities.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     // Met by hiding one multitool and not by hiding two.
     step_tool_alloc alloc;
@@ -6445,7 +6450,7 @@ TEST_CASE( "reservation_counts_a_carried_held_provider_once",
     alloc.sel.comp.type = itype_test_reserve_multitool_ab_charged;
     alloc.sel.comp.count = 90;
     alloc.step_count_units = 90;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     // Separate roots, or hiding either one hides the pack holding both.
@@ -6464,16 +6469,16 @@ TEST_CASE( "reservation_counts_a_carried_held_provider_once",
 
     GIVEN( "a craft holding one carried group on the second of two multitools" ) {
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 2 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
 
-        std::vector<craft_reservation::binding> held = on_map.get_reservations();
+        std::vector<craft_reservation::binding> held = ccb::domains::items::get_reservations( on_map );
         held.erase( std::remove_if( held.begin(), held.end(),
         []( const craft_reservation::binding & b ) {
             return b.group_index != 0;
         } ), held.end() );
         REQUIRE( held.size() == 1 );
         held[0].provider_uid = second_uid;
-        on_map.set_reservations( held );
+        ccb::domains::items::set_reservations( on_map,  held );
         get_craft_reservations().rebuild_for_craft( loc );
         u.invalidate_crafting_inventory();
 
@@ -6481,11 +6486,11 @@ TEST_CASE( "reservation_counts_a_carried_held_provider_once",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the held provider is charged against the pool once, so the step runs" ) {
-                REQUIRE( on_map.get_reservations().size() == 2 );
-                for( const craft_reservation::binding &b : on_map.get_reservations() ) {
+                REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 2 );
+                for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( on_map ) ) {
                     CHECK( b.provider_uid == second_uid );
                 }
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -6506,9 +6511,9 @@ TEST_CASE( "reservation_checks_the_pseudo_tool_a_provider_tile_supplies",
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     here.furn_set( bench_pos, furn_test_f_reserve_qual );
@@ -6516,18 +6521,18 @@ TEST_CASE( "reservation_checks_the_pseudo_tool_a_provider_tile_supplies",
 
     GIVEN( "a step bound to a furniture pseudo tool" ) {
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
-        REQUIRE( on_map.get_reservations()[0].kind ==
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map )[0].kind ==
                  craft_reservation::provider_kind::furniture );
 
         WHEN( "the tile keeps its furniture but supplies a different tool" ) {
-            std::vector<craft_reservation::binding> bound = on_map.get_reservations();
+            std::vector<craft_reservation::binding> bound = ccb::domains::items::get_reservations( on_map );
             bound[0].pseudo_type = itype_test_reserve_pseudo_kiln_b;
-            on_map.set_reservations( bound );
+            ccb::domains::items::set_reservations( on_map,  bound );
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step pauses rather than validating the tool it no longer has" ) {
-                CHECK( on_map.get_pause_started_at() != calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) != calendar::before_time_starts );
             }
         }
 
@@ -6535,7 +6540,7 @@ TEST_CASE( "reservation_checks_the_pseudo_tool_a_provider_tile_supplies",
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "the step keeps running" ) {
-                CHECK( on_map.get_pause_started_at() == calendar::before_time_starts );
+                CHECK( ccb::domains::items::get_pause_started_at( on_map ) == calendar::before_time_starts );
             }
         }
     }
@@ -6556,9 +6561,9 @@ TEST_CASE( "reserved_providers_are_hidden_from_crafting_inventory",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "ground pot bound by a live step" ) {
@@ -6566,7 +6571,7 @@ TEST_CASE( "reserved_providers_are_hidden_from_crafting_inventory",
         REQUIRE( u.crafting_inventory( origin, pickup_range ).has_quality( qual_BOIL, 1, 1 ) );
 
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
 
         THEN( "it is gone from the crafting inventory, including the owner's own" ) {
             u.invalidate_crafting_inventory();
@@ -6581,7 +6586,7 @@ TEST_CASE( "reserved_providers_are_hidden_from_crafting_inventory",
         REQUIRE( u.crafting_inventory( origin, pickup_range ).has_quality( qual_BOIL, 1, 1 ) );
 
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
 
         THEN( "crafter's own carried provider is hidden too" ) {
             u.invalidate_crafting_inventory();
@@ -6598,7 +6603,7 @@ TEST_CASE( "reserved_providers_are_hidden_from_crafting_inventory",
         REQUIRE( u.crafting_inventory( origin, pickup_range ).has_quality( qual_BOIL, 1, 1 ) );
 
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
 
         THEN( "whole container is pruned, since the guard cuts at the root" ) {
             u.invalidate_crafting_inventory();
@@ -6612,7 +6617,7 @@ TEST_CASE( "reserved_providers_are_hidden_from_crafting_inventory",
         here.add_item( pot_pos, item( itype_pot ) );
 
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
 
         THEN( "the free one is still offered" ) {
             u.invalidate_crafting_inventory();
@@ -6636,16 +6641,16 @@ TEST_CASE( "reserved_providers_are_hidden_from_automation_sources",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "a bound pot on the ground" ) {
         item &pot = here.add_item( pot_pos, item( itype_pot ) );
         const int64_t pot_uid = pot.uid().get_value();
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
         REQUIRE( get_craft_reservations().is_reserved_uid( pot_uid ) );
 
         THEN( "zone sorting leaves it alone" ) {
@@ -6659,7 +6664,7 @@ TEST_CASE( "reserved_providers_are_hidden_from_automation_sources",
     GIVEN( "a live unattended craft in a sort zone" ) {
         here.add_item( pot_pos, item( itype_pot ) );
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_passive_started_at() != calendar::before_time_starts );
+        REQUIRE( ccb::domains::items::get_passive_started_at( on_map ) != calendar::before_time_starts );
 
         THEN( "the craft itself is not sorted away from its providers" ) {
             std::vector<item_location> no_activity_items;
@@ -6683,9 +6688,9 @@ TEST_CASE( "automation_leaves_a_container_holding_a_live_craft",
     item ingredient( itype_2x4, calendar::turn );
     item craft( &recipe_cudgel_test_only_unattended.obj(), 1, ingredient );
     REQUIRE( craft.is_craft() );
-    craft.set_current_step( 0 );
-    craft.set_crafter_id( u.getID() );
-    craft.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( craft,  0 );
+    ccb::domains::items::set_crafter_id( craft,  u.getID() );
+    ccb::domains::items::set_step_plans( craft,  std::vector<attention_plan>( 1 ) );
 
     item bag( itype_backpack );
     bag.put_in( craft, pocket_type::CONTAINER );
@@ -6704,10 +6709,10 @@ TEST_CASE( "automation_leaves_a_container_holding_a_live_craft",
 
     GIVEN( "a live site-only craft inside a container" ) {
         craft_stamp_passive_entry( *nested, u, calendar::turn, craft_loc );
-        REQUIRE( nested->get_passive_started_at() != calendar::before_time_starts );
+        REQUIRE( ccb::domains::items::get_passive_started_at( *(nested) ) != calendar::before_time_starts );
         // site-only recipe binds nothing, so contains_reserved can't stand in for
         // craft check here.
-        REQUIRE( nested->get_reservations().empty() );
+        REQUIRE( ccb::domains::items::get_reservations( *(nested) ).empty() );
         REQUIRE_FALSE( craft_reservation::contains_reserved( bag_on_map ) );
 
         THEN( "the container reads as holding a live craft" ) {
@@ -6722,7 +6727,7 @@ TEST_CASE( "automation_leaves_a_container_holding_a_live_craft",
     }
 
     GIVEN( "same container when craft is not running" ) {
-        REQUIRE( nested->get_passive_started_at() == calendar::before_time_starts );
+        REQUIRE( ccb::domains::items::get_passive_started_at( *(nested) ) == calendar::before_time_starts );
 
         THEN( "nothing about it is off limits" ) {
             CHECK_FALSE( craft_reservation::contains_live_craft( bag_on_map ) );
@@ -6809,9 +6814,9 @@ TEST_CASE( "reservation_keeps_npc_pickup_off_a_bound_provider",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     item &reserved_pot = here.add_item( stack_pos, item( itype_pot ) );
@@ -6819,8 +6824,8 @@ TEST_CASE( "reservation_keeps_npc_pickup_off_a_bound_provider",
     const int64_t reserved_uid = reserved_pot.uid().get_value();
     const int64_t free_uid = free_pot.uid().get_value();
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-    REQUIRE( on_map.get_reservations().size() == 1 );
-    const int64_t bound_uid = on_map.get_reservations().front().provider_uid;
+    REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+    const int64_t bound_uid = ccb::domains::items::get_reservations( on_map ).front().provider_uid;
     // Binding picks one, the other is the free instance for the whole case
     const int64_t loose_uid = bound_uid == reserved_uid ? free_uid : reserved_uid;
     REQUIRE( get_craft_reservations().is_reserved_uid( bound_uid ) );
@@ -6858,7 +6863,7 @@ TEST_CASE( "reservation_keeps_npc_pickup_off_a_bound_provider",
         }
         REQUIRE( in_cargo != nullptr );
         craft_reservation_index::record rec;
-        rec.craft_uid = on_map.peek_reservation_owner_token();
+        rec.craft_uid = ccb::domains::items::peek_reservation_owner_token( on_map );
         rec.provider_item_uids.push_back( in_cargo->uid().get_value() );
         rec.expires_at = calendar::turn + 1_hours;
         get_craft_reservations().set( rec );
@@ -6891,7 +6896,7 @@ TEST_CASE( "reservation_keeps_npc_pickup_off_a_bound_provider",
         item *inner = grounded.all_items_top( pocket_type::CONTAINER ).front();
         REQUIRE( inner != nullptr );
         craft_reservation_index::record rec;
-        rec.craft_uid = on_map.peek_reservation_owner_token();
+        rec.craft_uid = ccb::domains::items::peek_reservation_owner_token( on_map );
         rec.provider_item_uids.push_back( inner->uid().get_value() );
         rec.expires_at = calendar::turn + 1_hours;
         get_craft_reservations().set( rec );
@@ -6942,20 +6947,20 @@ TEST_CASE( "reservation_blocks_npc_pickup_and_bashing",
     item placed( &recipe_water_clean_test_unattended_boil.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     here.add_item( pot_pos, item( itype_pot ) );
     craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-    REQUIRE( on_map.get_reservations().size() == 1 );
+    REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
 
     GIVEN( "reserved furniture in NPC's way" ) {
         const tripoint_bub_ms wall_pos( 62, 60, 0 );
         here.furn_set( wall_pos, furn_test_f_reserve_qual );
         craft_reservation_index::record rec;
-        rec.craft_uid = on_map.peek_reservation_owner_token();
+        rec.craft_uid = ccb::domains::items::peek_reservation_owner_token( on_map );
         rec.provider_tiles.push_back( here.get_abs( wall_pos ) );
         rec.expires_at = calendar::turn + 1_hours;
         get_craft_reservations().set( rec );
@@ -6971,7 +6976,7 @@ TEST_CASE( "reservation_blocks_npc_pickup_and_bashing",
         here.furn_set( blocked, furn_test_f_reserve_qual );
         item &stashed = here.add_item( blocked, item( itype_hammer ) );
         craft_reservation_index::record rec;
-        rec.craft_uid = on_map.peek_reservation_owner_token();
+        rec.craft_uid = ccb::domains::items::peek_reservation_owner_token( on_map );
         rec.provider_item_uids.push_back( stashed.uid().get_value() );
         rec.expires_at = calendar::turn + 1_hours;
         get_craft_reservations().set( rec );
@@ -6986,7 +6991,7 @@ TEST_CASE( "reservation_blocks_npc_pickup_and_bashing",
         const tripoint_bub_ms sited( 62, 62, 0 );
         here.furn_set( sited, furn_test_f_reserve_qual );
         craft_reservation_index::record rec;
-        rec.craft_uid = on_map.peek_reservation_owner_token();
+        rec.craft_uid = ccb::domains::items::peek_reservation_owner_token( on_map );
         rec.craft_tile = here.get_abs( sited );
         rec.expires_at = calendar::turn + 1_hours;
         get_craft_reservations().set( rec );
@@ -7016,7 +7021,7 @@ TEST_CASE( "reservation_blocks_npc_pickup_and_bashing",
         const tripoint_bub_ms door_pos( 60, 61, 0 );
         here.ter_set( door_pos, ter_t_door_c );
         craft_reservation_index::record rec;
-        rec.craft_uid = on_map.peek_reservation_owner_token();
+        rec.craft_uid = ccb::domains::items::peek_reservation_owner_token( on_map );
         rec.provider_tiles.push_back( here.get_abs( door_pos ) );
         rec.expires_at = calendar::turn + 1_hours;
         get_craft_reservations().set( rec );
@@ -7153,15 +7158,15 @@ TEST_CASE( "reservation_keeps_farm_actors_off_a_bound_consumable",
     item placed( &recipe_cudgel_test_unattended_presence_or.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::player;
     alloc.sel.comp.type = itype_test_reserve_tool_a;
     alloc.sel.comp.count = -1;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     const auto plant_a_seed = [&]() {
@@ -7229,9 +7234,9 @@ TEST_CASE( "reservation_keeps_direct_quality_selection_off_a_bound_tool",
     item placed( &recipe_cudgel_test_unattended_furn_qual.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     GIVEN( "a bound high-level provider beside a free lower-level one" ) {
@@ -7239,10 +7244,10 @@ TEST_CASE( "reservation_keeps_direct_quality_selection_off_a_bound_tool",
         REQUIRE( u.wield( better ) );
         // Establish the high-level binding before offering a cheaper provider.
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
         REQUIRE( get_craft_reservations().is_reserved_uid(
-                     on_map.get_reservations()[0].provider_uid ) );
-        REQUIRE( on_map.get_reservations()[0].provider_uid ==
+                     ccb::domains::items::get_reservations( on_map )[0].provider_uid ) );
+        REQUIRE( ccb::domains::items::get_reservations( on_map )[0].provider_uid ==
                  u.get_wielded_item()->uid().get_value() );
         item_location worse = u.i_add( item( itype_test_reserve_tool_a ) );
         REQUIRE( worse );
@@ -7266,7 +7271,7 @@ TEST_CASE( "reservation_keeps_direct_quality_selection_off_a_bound_tool",
         item only( itype_test_reserve_tool_a );
         REQUIRE( u.wield( only ) );
         craft_stamp_passive_entry( on_map, u, calendar::turn, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
 
         THEN( "planning declines rather than selection returning nothing" ) {
             CHECK_FALSE( ccb::domains::character::has_unreserved_quality( u,  qual_TEST_RESERVE_A, 1, 1 ) );
@@ -7336,7 +7341,7 @@ TEST_CASE( "reservation_keeps_npc_selectors_off_a_bound_provider",
 
     GIVEN( "a free container in the NPC's pack whose contents are reserved" ) {
         item backpack( itype_backpack );
-        backpack.force_insert_item( item( itype_bat ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( backpack,  item( itype_bat ), pocket_type::CONTAINER );
         hostile.i_add( backpack );
 
         int64_t inner_uid = 0;
@@ -7377,7 +7382,7 @@ TEST_CASE( "reservation_keeps_npc_selectors_off_a_bound_provider",
 
     GIVEN( "same container with nothing reserved in it" ) {
         item backpack( itype_backpack );
-        backpack.force_insert_item( item( itype_bat ), pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( backpack,  item( itype_bat ), pocket_type::CONTAINER );
         hostile.i_add( backpack );
         hostile.regen_ai_cache();
         REQUIRE( hostile.danger_assessment() > 1.0f );
@@ -7637,16 +7642,16 @@ TEST_CASE( "reservation_keeps_a_lapsed_binding_out_of_its_own_debit",
     item placed( &recipe_cudgel_test_unattended_qual_and_charges.obj(), 1, ingredient );
     item &on_map = here.add_item( origin, placed );
     REQUIRE( on_map.is_craft() );
-    on_map.set_current_step( 0 );
-    on_map.set_crafter_id( u.getID() );
-    on_map.set_step_plans( std::vector<attention_plan>( 1 ) );
+    ccb::domains::items::set_current_step( on_map,  0 );
+    ccb::domains::items::set_crafter_id( on_map,  u.getID() );
+    ccb::domains::items::set_step_plans( on_map,  std::vector<attention_plan>( 1 ) );
 
     step_tool_alloc alloc;
     alloc.sel.use_from = usage_from::map;
     alloc.sel.comp.type = itype_test_reserve_charged_tool;
     alloc.sel.comp.count = 50;
     alloc.step_count_units = 50;
-    on_map.set_step_tool_allocs( { { alloc } } );
+    ccb::domains::items::set_step_tool_allocs( on_map,  { { alloc } } );
     item_location loc( map_cursor( here.get_abs( origin ) ), &on_map );
 
     item bound_tool( itype_test_reserve_charged_tool );
@@ -7661,15 +7666,15 @@ TEST_CASE( "reservation_keeps_a_lapsed_binding_out_of_its_own_debit",
 
     GIVEN( "a step whose quality binding and charge draw share a tool type" ) {
         craft_stamp_passive_entry( on_map, u, t0, loc );
-        REQUIRE( on_map.get_reservations().size() == 1 );
-        const int64_t bound_uid = on_map.get_reservations()[0].provider_uid;
+        REQUIRE( ccb::domains::items::get_reservations( on_map ).size() == 1 );
+        const int64_t bound_uid = ccb::domains::items::get_reservations( on_map )[0].provider_uid;
         item &bound = first.uid().get_value() == bound_uid ? first : second;
         item &free_one = first.uid().get_value() == bound_uid ? second : first;
         const int bound_charges = bound.ammo_remaining();
 
         WHEN( "free tool is empty, lease lapsed" ) {
             free_one.ammo_set( itype_battery, 0 );
-            on_map.set_reservation_expiry( t0 - 1_minutes );
+            ccb::domains::items::set_reservation_expiry( on_map,  t0 - 1_minutes );
             get_craft_reservations().rebuild_for_craft( loc );
             u.invalidate_crafting_inventory();
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
@@ -7680,18 +7685,18 @@ TEST_CASE( "reservation_keeps_a_lapsed_binding_out_of_its_own_debit",
         }
 
         WHEN( "draw is sourced from both pools" ) {
-            std::vector<std::vector<step_tool_alloc>> both_allocs = on_map.get_step_tool_allocs();
+            std::vector<std::vector<step_tool_alloc>> both_allocs = ccb::domains::items::get_step_tool_allocs( on_map );
             both_allocs[0][0].sel.use_from = usage_from::both;
-            on_map.set_step_tool_allocs( both_allocs );
+            ccb::domains::items::set_step_tool_allocs( on_map,  both_allocs );
             free_one.ammo_set( itype_battery, 0 );
-            on_map.set_reservation_expiry( t0 - 1_minutes );
+            ccb::domains::items::set_reservation_expiry( on_map,  t0 - 1_minutes );
             get_craft_reservations().rebuild_for_craft( loc );
-            const int paid = on_map.get_step_tool_allocs()[0][0].consumed_buckets;
+            const int paid = ccb::domains::items::get_step_tool_allocs( on_map )[0][0].consumed_buckets;
             craft_actualize_scheduled( on_map, item_wakeup_kind::env_check, t0 + 1_minutes, loc );
 
             THEN( "shortfall is seen, not the bucket recorded unpaid" ) {
                 CHECK( bound.ammo_remaining() == bound_charges );
-                CHECK( on_map.get_step_tool_allocs()[0][0].consumed_buckets == paid );
+                CHECK( ccb::domains::items::get_step_tool_allocs( on_map )[0][0].consumed_buckets == paid );
             }
         }
     }

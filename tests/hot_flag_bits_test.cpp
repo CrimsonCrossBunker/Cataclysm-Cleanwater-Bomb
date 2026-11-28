@@ -11,6 +11,7 @@
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "type_id.h"
+#include "domains/items/item_combat_ops.h"
 
 static const itype_id itype_attachable_ear_muffs( "attachable_ear_muffs" );
 static const itype_id itype_helmet_army( "helmet_army" );
@@ -41,7 +42,7 @@ TEST_CASE( "hot_flag_bits_unset_flags_clears_all_own_bits", "[item][flag]" )
     it.set_flag( flag_DIRTY );
     REQUIRE( ( it.own_hot_flags() & ( bit_fit | bit_dirty ) ) == ( bit_fit | bit_dirty ) );
 
-    it.unset_flags();
+    ccb::domains::items::unset_flags( it );
     CHECK( it.own_hot_flags() == 0 );
 }
 

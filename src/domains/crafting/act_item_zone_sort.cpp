@@ -92,6 +92,9 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const zone_type_id zone_type_LOOT_CUSTOM( "LOOT_CUSTOM" );
 static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
@@ -120,7 +123,7 @@ bool sort_skip_item( Character &you, const item *it,
     // skip nonempty spillable containers -- picking them up triggers the
     // interactive liquid dialog, which is inappropriate during automated
     // sorting.  Normal pickup also refuses these (pickup.cpp, ACT_INSERT_ITEM).
-    if( it->is_bucket_nonempty() ) {
+    if( ccb::domains::items::is_bucket_nonempty( *(it) ) ) {
         if( spillable_skipped ) {
             *spillable_skipped = true;
         }
@@ -440,7 +443,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
         if( zone_unload_options.unload_all || ( zone_unload_options.unload_corpses && it->is_corpse() ) ) {
             if( dest_set.empty() || zone_unload_options.unload_always ) {
                 if( ccb::domains::character::rate_action_unload( you,  *it ) == hint_rating::good &&
-                    !it->any_pockets_sealed() ) {
+                    !ccb::domains::items::any_pockets_sealed( *(it) ) ) {
                     //we can unload this item, so stop here
                     return true;
                 }
@@ -448,8 +451,8 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
                 // if unloading mods
                 if( zone_unload_options.unload_mods ) {
                     // remove each mod, skip irremovable
-                    for( const item *mod : it->gunmods() ) {
-                        if( mod->is_irremovable() ) {
+                    for( const item *mod : ccb::domains::items::gunmods( *(it) ) ) {
+                        if( ccb::domains::items::is_irremovable( *(mod) ) ) {
                             continue;
                         }
                         // we can remove a mod, so stop here
@@ -522,7 +525,7 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
         if( dest_set.empty() || zone_unload_options.unload_always ) {
 
             if( ccb::domains::character::rate_action_unload( you,  *it ) == hint_rating::good &&
-                !it->any_pockets_sealed() ) {
+                !ccb::domains::items::any_pockets_sealed( *(it) ) ) {
 
                 //first, count items by type at top-level
                 std::unordered_map<itype_id, int> item_counts;
@@ -561,7 +564,7 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                     if( zone_sorting::can_unload( contained ) ) {
                         // Ammo belt linkage: create one link item per magazine,
                         // keeping the same individual-dispersion behavior as before.
-                        if( it->is_ammo_belt() && it->type->magazine->linkage ) {
+                        if( ccb::domains::items::is_ammo_belt( *(it) ) && it->type->magazine->linkage ) {
                             item link( *it->type->magazine->linkage, calendar::turn, contained->count() );
                             zone_sorting::add_item( vpr_src, src_bub, link );
                         }
@@ -624,8 +627,8 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
             // if unloading mods
             if( zone_unload_options.unload_mods ) {
                 // remove each mod, skip irremovable
-                for( item *mod : it->gunmods() ) {
-                    if( mod->is_irremovable() ) {
+                for( item *mod : ccb::domains::items::gunmods( *(it) ) ) {
+                    if( ccb::domains::items::is_irremovable( *(mod) ) ) {
                         continue;
                     }
                     const item_location gun_loc = vpr_src ?

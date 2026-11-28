@@ -1,6 +1,11 @@
 #include "item_sub_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -27,8 +32,8 @@ static std::string get_freshness_description( const item &food_item )
     // So, skilled characters looking at food that is neither super-fresh nor about to rot
     // can guess its age as one of {quite fresh,midlife,past midlife,old soon}, and also
     // guess about how long until it spoils.
-    const double rot_progress = food_item.get_relative_rot();
-    const time_duration shelf_life = food_item.get_shelf_life();
+    const double rot_progress = ccb::domains::items::get_relative_rot( food_item );
+    const time_duration shelf_life = ccb::domains::items::get_shelf_life( food_item );
     time_duration time_left = shelf_life - ( shelf_life * rot_progress );
 
     // Correct for an estimate that exceeds shelf life -- this happens especially with
@@ -38,7 +43,7 @@ static std::string get_freshness_description( const item &food_item )
     }
 
     Character &player_character = get_player_character();
-    if( food_item.is_fresh() ) {
+    if( ccb::domains::items::is_fresh( food_item ) ) {
         // Fresh food is assumed to be obviously so regardless of skill.
         if( ccb::domains::character::can_estimate_rot( player_character ) ) {
             return string_format( _( "* This food looks as <good>fresh</good> as it can be.  "
@@ -47,7 +52,7 @@ static std::string get_freshness_description( const item &food_item )
         } else {
             return _( "* This food looks as <good>fresh</good> as it can be." );
         }
-    } else if( food_item.is_going_bad() ) {
+    } else if( ccb::domains::items::is_going_bad( food_item ) ) {
         // Old food likewise is assumed to be fairly obvious.
         if( ccb::domains::character::can_estimate_rot( player_character ) ) {
             return string_format( _( "* This food looks <bad>old</bad>.  "
@@ -89,8 +94,8 @@ static std::string get_freshness_description( const item &food_item )
     }
 }
 
-void item::med_info( const item *med_item, std::vector<iteminfo> &info, const iteminfo_query *parts,
-                     int batch, bool debug ) const
+void ccb::domains::items::med_info( const item &item_self,  const item *med_item, std::vector<iteminfo> &info, const iteminfo_query *parts,
+                     int batch, bool debug )
 {
     const cata::value_ptr<islot_comestible> &med_com = med_item->get_comestible();
     if( med_com->quench != 0 && parts->test( iteminfo_parts::MED_QUENCH ) ) {
@@ -98,7 +103,7 @@ void item::med_info( const item *med_item, std::vector<iteminfo> &info, const it
     }
 
     Character &player_character = get_player_character();
-    if( med_item->get_comestible_fun() != 0 && parts->test( iteminfo_parts::MED_JOY ) ) {
+    if( ccb::domains::items::get_comestible_fun( *(med_item) ) != 0 && parts->test( iteminfo_parts::MED_JOY ) ) {
         info.emplace_back( "MED", _( "Enjoyability: " ),
                            ccb::domains::character::fun_for( player_character,  *med_item ).first );
     }
@@ -139,17 +144,17 @@ void item::med_info( const item *med_item, std::vector<iteminfo> &info, const it
         info.emplace_back( "DESCRIPTION", _( "* Consuming this item is <bad>addicting</bad>." ) );
     }
 
-    rot_info( med_item, info, parts, batch, debug );
+    ccb::domains::items::rot_info( item_self,  med_item, info, parts, batch, debug );
 }
 
-void item::food_info( const item *food_item, std::vector<iteminfo> &info,
-                      const iteminfo_query *parts, int batch, bool debug ) const
+void ccb::domains::items::food_info( const item &item_self,  const item *food_item, std::vector<iteminfo> &info,
+                      const iteminfo_query *parts, int batch, bool debug )
 {
     nutrients min_nutr;
     nutrients max_nutr;
 
     Character &player_character = get_player_character();
-    std::string recipe_exemplar = get_var( "recipe_exemplar", std::string{} );
+    std::string recipe_exemplar = item_self.get_var( "recipe_exemplar", std::string{} );
     if( recipe_exemplar.empty() ) {
         min_nutr = max_nutr = ccb::domains::character::compute_effective_nutrients( player_character,  *food_item );
     } else {
@@ -221,9 +226,9 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
         info.emplace_back( "FOOD", _( "Portions: " ),
                            std::abs( static_cast<int>( food_item->count() ) * batch ) );
     }
-    if( food_item->corpse != nullptr && parts->test( iteminfo_parts::FOOD_SMELL ) &&
+    if( food_item->runtime_state().corpse_ptr() != nullptr && parts->test( iteminfo_parts::FOOD_SMELL ) &&
         ( debug || ( g != nullptr && player_character.has_flag( json_flag_CARNIVORE_DIET ) ) ) ) {
-        info.emplace_back( "FOOD", _( "Smells like: " ) + food_item->corpse->nname() );
+        info.emplace_back( "FOOD", _( "Smells like: " ) + food_item->runtime_state().corpse_ptr()->nname() );
     }
 
     if( parts->test( iteminfo_parts::FOOD_CONSUME_TIME ) ) {
@@ -294,7 +299,7 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
                            _( "* This food will cause an <bad>allergic reaction</bad>." ) );
     }
 
-    if( food_item->has_vitamin( vitamin_human_flesh_vitamin ) &&
+    if( ccb::domains::items::has_vitamin( *(food_item),  vitamin_human_flesh_vitamin ) &&
         parts->test( iteminfo_parts::FOOD_CANNIBALISM ) ) {
         if( !player_character.has_flag( json_flag_CANNIBAL ) &&
             !player_character.has_flag( json_flag_PSYCHOPATH ) &&
@@ -307,7 +312,7 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
         }
     }
 
-    if( food_item->is_tainted() && parts->test( iteminfo_parts::FOOD_CANNIBALISM ) ) {
+    if( ccb::domains::items::is_tainted( *(food_item) ) && parts->test( iteminfo_parts::FOOD_CANNIBALISM ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This food is <bad>tainted</bad> and will poison you." ) );
     }
@@ -330,32 +335,32 @@ void item::food_info( const item *food_item, std::vector<iteminfo> &info,
                               "<neutral>hallucinogenic</neutral>." ) );
     }
 
-    rot_info( food_item, info, parts, batch, debug );
+    ccb::domains::items::rot_info( item_self,  food_item, info, parts, batch, debug );
 }
 
-void item::rot_info( const item *const food_item, std::vector<iteminfo> &info,
-                     const iteminfo_query *const parts, const int /*batch*/, const bool /*debug*/ ) const
+void ccb::domains::items::rot_info( const item & /*item_self*/,  const item *const food_item, std::vector<iteminfo> &info,
+                     const iteminfo_query *const parts, const int /*batch*/, const bool /*debug*/ )
 {
     Character &player_character = get_player_character();
 
-    if( food_item->goes_bad() && parts->test( iteminfo_parts::FOOD_ROT ) ) {
-        const std::string rot_time = to_string_clipped( food_item->get_shelf_life() );
+    if( ccb::domains::items::goes_bad( *(food_item) ) && parts->test( iteminfo_parts::FOOD_ROT ) ) {
+        const std::string rot_time = to_string_clipped( ccb::domains::items::get_shelf_life( *(food_item) ) );
         info.emplace_back( "DESCRIPTION",
                            string_format( _( "* This item is <neutral>perishable</neutral>, "
                                              "and at room temperature has an estimated nominal "
                                              "shelf life of <info>%s</info>." ), rot_time ) );
 
-        if( !food_item->rotten() ) {
+        if( !ccb::domains::items::rotten( *(food_item) ) ) {
             info.emplace_back( "DESCRIPTION", get_freshness_description( *food_item ) );
         }
 
-        if( food_item->has_flag( flag_FREEZERBURN ) && !food_item->rotten() &&
+        if( food_item->has_flag( flag_FREEZERBURN ) && !ccb::domains::items::rotten( *(food_item) ) &&
             !food_item->has_flag( flag_MUSHY ) ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* Quality of this food suffers when it's frozen, and it "
                                   "<neutral>will become mushy after thawing out</neutral>." ) );
         }
-        if( food_item->has_flag( flag_MUSHY ) && !food_item->rotten() ) {
+        if( food_item->has_flag( flag_MUSHY ) && !ccb::domains::items::rotten( *(food_item) ) ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* It was frozen once and after thawing became <bad>mushy and "
                                   "tasteless</bad>.  It will rot quickly if thawed again." ) );
@@ -366,7 +371,7 @@ void item::rot_info( const item *const food_item, std::vector<iteminfo> &info,
                                _( "* It seems that deep freezing <good>killed all "
                                   "parasites</good>." ) );
         }
-        if( food_item->rotten() ) {
+        if( ccb::domains::items::rotten( *(food_item) ) ) {
             if( player_character.has_bionic( bio_digestion ) ) {
                 info.emplace_back( "DESCRIPTION",
                                    _( "This item has started to <neutral>rot</neutral>, "
@@ -386,21 +391,21 @@ void item::rot_info( const item *const food_item, std::vector<iteminfo> &info,
     }
 }
 
-void item::magazine_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                          bool /*debug*/ ) const
+void ccb::domains::items::magazine_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
+                          bool /*debug*/ )
 {
-    if( !is_magazine() || has_flag( flag_NO_RELOAD ) || is_tool() ) {
+    if( !item_self.is_magazine() || item_self.has_flag( flag_NO_RELOAD ) || item_self.is_tool() ) {
         return;
     }
 
     if( parts->test( iteminfo_parts::MAGAZINE_COMPATIBLE_GUNS ) &&
-        islot_magazine::compatible_guns.find( this->typeId() ) != islot_magazine::compatible_guns.end() ) {
+        islot_magazine::compatible_guns.find( item_self.typeId() ) != islot_magazine::compatible_guns.end() ) {
         const auto compare = []( const auto & lhs, const auto & rhs ) {
             return localized_compare( lhs, rhs );
         };
         std::set<std::string, decltype( compare )> compatible_guns( compare );
 
-        for( const itype_id &gun_type_id : islot_magazine::compatible_guns[this->typeId()] ) {
+        for( const itype_id &gun_type_id : islot_magazine::compatible_guns[item_self.typeId()] ) {
             const itype &gun_type = gun_type_id.obj();
             if( get_option<bool>( "SHOW_GUN_VARIANTS" ) ) {
                 if( gun_type.variants.empty() ) {
@@ -421,26 +426,26 @@ void item::magazine_info( std::vector<iteminfo> &info, const iteminfo_query *par
         }
     }
     if( parts->test( iteminfo_parts::MAGAZINE_CAPACITY ) ) {
-        for( const ammotype &at : ammo_types() ) {
+        for( const ammotype &at : item_self.ammo_types() ) {
             const std::string fmt = string_format( n_gettext( "<num> round of %s",
-                "<num> rounds of %s", ammo_capacity( at ) ),
+                "<num> rounds of %s", ccb::domains::items::ammo_capacity( item_self,  at ) ),
                                                    at->name() );
             info.emplace_back( "MAGAZINE", _( "Capacity: " ), fmt, iteminfo::no_flags,
-                               ammo_capacity( at ) );
+                               ccb::domains::items::ammo_capacity( item_self,  at ) );
         }
     }
     if( parts->test( iteminfo_parts::MAGAZINE_COMPATABILITY ) ) {
-        for( const ammotype &at : ammo_types() ) {
-            std::string ammo_details = print_ammo( at );
+        for( const ammotype &at : item_self.ammo_types() ) {
+            std::string ammo_details = ccb::domains::items::print_ammo( item_self,  at );
             if( !ammo_details.empty() ) {
                 info.emplace_back( "MAGAZINE", _( "Variants: " ), ammo_details, iteminfo::no_flags );
             }
 
         }
     }
-    if( parts->test( iteminfo_parts::MAGAZINE_RELOAD ) && type->magazine ) {
+    if( parts->test( iteminfo_parts::MAGAZINE_RELOAD ) && item_self.type->magazine ) {
         info.emplace_back( "MAGAZINE", _( "Reload time: " ), _( "<num> moves per round" ),
-                           iteminfo::lower_is_better, type->magazine->reload_time );
+                           iteminfo::lower_is_better, item_self.type->magazine->reload_time );
     }
     insert_separation_line( info );
 }
@@ -509,22 +514,22 @@ static std::string ammo_by_barrel_info( const islot_ammo &ammo )
     return info;
 }
 
-void item::ammo_info( std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
-                      bool /* debug */ ) const
+void ccb::domains::items::ammo_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
+                      bool /* debug */ )
 {
     // Skip this section for guns and items without ammo data
-    if( is_gun() || !has_ammo_data() ||
+    if( item_self.is_gun() || !ccb::domains::items::has_ammo_data( item_self ) ||
         !parts->test( iteminfo_parts::AMMO_REMAINING_OR_TYPES ) ) {
         return;
     }
 
-    const islot_ammo &ammo = *ammo_data()->ammo;
+    const islot_ammo &ammo = *ccb::domains::items::ammo_data( item_self )->ammo;
     if( !ammo.damage.empty() || ammo.force_stat_display ) {
-        if( is_ammo() ) {
-            info.emplace_back( "AMMO", _( "<bold>Ammunition type</bold>: " ), ammo_type()->name() );
-        } else if( ammo_remaining( ) > 0 ) {
+        if( item_self.is_ammo() ) {
+            info.emplace_back( "AMMO", _( "<bold>Ammunition type</bold>: " ), item_self.ammo_type()->name() );
+        } else if( item_self.ammo_remaining( ) > 0 ) {
             info.emplace_back( "AMMO", _( "<bold>Ammunition</bold>: " ),
-                               ammo_data()->nname( ammo_remaining( ) ) );
+                               ccb::domains::items::ammo_data( item_self )->nname( item_self.ammo_remaining( ) ) );
         }
 
         if( ( !ammo.damage.empty() && ammo.damage.damage_units.front().amount > 0 )

@@ -101,6 +101,9 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace multi_activity_actor
 {
@@ -126,8 +129,8 @@ static bool same_type( const std::list<item> &items )
 // for contents handling with item_location.
 static bool handle_spillable_contents( Character &c, item &it, map &m )
 {
-    if( it.is_bucket_nonempty() ) {
-        it.spill_open_pockets( c, /*avoid=*/&it );
+    if( ccb::domains::items::is_bucket_nonempty( it ) ) {
+        ccb::domains::items::spill_open_pockets( it,  c, /*avoid=*/&it );
 
         // If bucket is still not empty then player opted not to handle the
         // rest of the contents
@@ -181,7 +184,7 @@ static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_dr
             if( it.count_by_charges() ) {
                 // Maybe we can add a few charges in the trunk and the rest on the ground.
                 const int charges_added = veh.add_charges( here, vp, it );
-                it.mod_charges( -charges_added );
+                ccb::domains::items::mod_charges( it,  -charges_added );
                 into_vehicle_count += charges_added;
             }
             items_did_not_fit_count += it.count();
@@ -205,7 +208,7 @@ static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_dr
                 craft_relocated( result.back() );
             }
         }
-        it.handle_pickup_ownership( c );
+        ccb::domains::items::handle_pickup_ownership( it,  c );
     }
 
     if( same_type( items ) ) {
@@ -341,7 +344,7 @@ std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
 
         if( get_option<bool>( "AUTO_NOTES_DROPPED_FAVORITES" )
             && ( it.is_favorite
-        || it.has_any_with( []( const item & it ) {
+        || ccb::domains::items::has_any_with( it,  []( const item & it ) {
         return it.is_favorite;
     }, pocket_type::CONTAINER ) ) ) {
             const tripoint_abs_omt your_pos = you.pos_abs_omt();
@@ -385,7 +388,8 @@ std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
             items_dropped.push_back( std::move( dropped_loc ) );
         }
         // Create a new temporary, handle pickup ownership on it, immediately throw away the temporary??
-        item( it ).handle_pickup_ownership( you );
+        item owner_tmp( it );
+        ccb::domains::items::handle_pickup_ownership( owner_tmp, you );
     }
 
     you.body_state().recoil = MAX_RECOIL;

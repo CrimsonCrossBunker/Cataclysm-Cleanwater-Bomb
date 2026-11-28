@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/world/world_internal.h"
+#include "item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -54,7 +55,7 @@ static bool map_item_matches_filter( const item &entry, const sol::table &descri
     if( std::find( excluded_ids.begin(), excluded_ids.end(), id ) != excluded_ids.end() ) {
         return false;
     }
-    const std::string category = entry.get_category_shallow().get_id().str();
+    const std::string category = ccb::domains::items::get_category_shallow( entry ).get_id().str();
     if( !categories.empty() &&
         std::find( categories.begin(), categories.end(), category ) == categories.end() ) {
         return false;
@@ -86,7 +87,7 @@ static bool map_item_matches_filter( const item &entry, const sol::table &descri
                 throw std::invalid_argument( "services.world.items_nearby filter booleans are required" );
             }
             const bool actual = std::string_view( key ) == "uses_energy" ?
-                                entry.uses_energy() : entry.is_chargeable();
+                                ccb::domains::items::uses_energy( entry ) : ccb::domains::items::is_chargeable( entry );
             if( actual != raw.as<bool>() ) {
                 return false;
             }

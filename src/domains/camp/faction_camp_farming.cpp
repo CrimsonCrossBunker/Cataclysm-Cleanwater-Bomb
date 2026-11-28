@@ -37,6 +37,7 @@
 #include "mapgen.h"
 #include "mission_companion.h"
 #include "npctalk.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
 static const itype_id itype_fungal_seeds( "fungal_seeds" );
@@ -159,7 +160,7 @@ std::pair<size_t, std::string> basecamp::farm_action( const point_rel_omt &dir, 
                                 seed_inv.push_back( tmp_seed );
                             }
                         }
-                        used_seed.front().set_age( 0_turns );
+                        ccb::domains::items::set_age( used_seed.front(),  0_turns );
                         farm_map.add_item_or_charges( pos, used_seed.front() );
                         farm_map.set( pos, north_america::planted_soil( farm_map.ter( pos ) ), furn_f_plant_seed );
                         if( !tmp_seed->count_by_charges() ) {

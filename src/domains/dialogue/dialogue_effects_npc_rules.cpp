@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );
@@ -528,7 +529,7 @@ talk_effect_fun_t::func f_set_browsed( const JsonObject &jo, std::string_view me
         item_location *it = d.actor( true )->get_item();
 
         if( it && it->get_item() ) {
-            ( *it )->set_browsed( desired_browse_state );
+            ccb::domains::items::set_browsed( *(( *it )),  desired_browse_state );
         } else {
             debugmsg( "beta talker must be Item." );
         }

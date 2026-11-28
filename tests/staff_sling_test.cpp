@@ -26,6 +26,7 @@
 #include "ret_val.h"
 #include "type_id.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const ammo_effect_str_id ammo_effect_STOP_ON_CONTACT( "STOP_ON_CONTACT" );
 static const itype_id itype_test_backpack( "test_backpack" );
@@ -119,9 +120,9 @@ TEST_CASE( "sling_launch_uses_one_round_and_retains_fuse", "[ranged][sling]" )
     REQUIRE( stack.size() == 1 );
     item &landed = *stack.begin();
     CHECK( landed.typeId() == itype_test_sling_payload_active );
-    CHECK_FALSE( landed.process( get_map(), nullptr, attack->end_point ) );
+    CHECK_FALSE( ccb::domains::items::process( landed,  get_map(), nullptr, attack->end_point ) );
     calendar::turn += 5_seconds;
-    CHECK( landed.process( get_map(), nullptr, attack->end_point ) );
+    CHECK( ccb::domains::items::process( landed,  get_map(), nullptr, attack->end_point ) );
     explosion_handler::process_explosions();
 }
 

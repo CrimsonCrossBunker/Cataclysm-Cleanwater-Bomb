@@ -101,6 +101,10 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "weighted_list.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const ammotype ammo_battery( "battery" );
@@ -108,28 +112,28 @@ static const fault_id fault_emp_reboot( "fault_emp_reboot" );
 static const item_category_id item_category_container( "container" );
 static const std::string flag_BLACKPOWDER_FOULING_DAMAGE( "BLACKPOWDER_FOULING_DAMAGE" );
 
-bool item::affects_fall() const
+bool ccb::domains::items::affects_fall( const item &item_self )
 {
-    return type ? type->fall_damage_reduction != 0 : false;
+    return item_self.type ? item_self.type->fall_damage_reduction != 0 : false;
 }
-int item::fall_damage_reduction() const
+int ccb::domains::items::fall_damage_reduction( const item &item_self )
 {
-    return type->fall_damage_reduction;
+    return item_self.type->fall_damage_reduction;
 }
-bool item::getlight( float &luminance, units::angle &width, units::angle &direction ) const
+bool ccb::domains::items::getlight( const item &item_self,  float &luminance, units::angle &width, units::angle &direction )
 {
     luminance = 0;
     width = 0_degrees;
     direction = 0_degrees;
-    if( light.luminance > 0 ) {
-        luminance = static_cast<float>( light.luminance );
-        if( light.width > 0 ) {  // width > 0 is a light arc
-            width = units::from_degrees( light.width );
-            direction = units::from_degrees( light.direction );
+    if( item_self.runtime_state().light.luminance > 0 ) {
+        luminance = static_cast<float>( item_self.runtime_state().light.luminance );
+        if( item_self.runtime_state().light.width > 0 ) {  // width > 0 is a light arc
+            width = units::from_degrees( item_self.runtime_state().light.width );
+            direction = units::from_degrees( item_self.runtime_state().light.direction );
         }
         return true;
     } else {
-        const int lumint = getlight_emit();
+        const int lumint = ccb::domains::items::getlight_emit( item_self );
         if( lumint > 0 ) {
             luminance = static_cast<float>( lumint );
             return true;
@@ -141,50 +145,50 @@ bool item::getlight( float &luminance, units::angle &width, units::angle &direct
 // TODO(multimag): a multimag light-emitting tool with empty pockets will
 // emit free light because this gates on ammo_required(). Fixing this needs
 // a carrier-aware overload + recursive forwarding into gunmod-light path.
-int item::getlight_emit() const
+int ccb::domains::items::getlight_emit( const item &item_self )
 {
     const map &here = get_map();
 
-    float lumint = type->light_emission;
+    float lumint = item_self.type->light_emission;
 
     if( lumint == 0 ) {
         // gunmods can create light, but cache_visit_items_with() do not check items inside mod pockets
         // we will check it here
-        if( is_gun() && !gunmods().empty() ) {
-            for( const item *maybe_flashlight : gunmods() ) {
+        if( item_self.is_gun() && !ccb::domains::items::gunmods( item_self ).empty() ) {
+            for( const item *maybe_flashlight : ccb::domains::items::gunmods( item_self ) ) {
                 if( maybe_flashlight->type->light_emission != 0 ) {
-                    return maybe_flashlight->getlight_emit();
+                    return ccb::domains::items::getlight_emit( *(maybe_flashlight) );
                 }
             }
             return 0;
         }
     }
 
-    if( ammo_required() == 0 || ( has_flag( flag_USE_UPS ) && ammo_capacity( ammo_battery ) == 0 ) ||
-        has_flag( flag_USES_BIONIC_POWER ) ) {
+    if( ccb::domains::items::ammo_required( item_self ) == 0 || ( item_self.has_flag( flag_USE_UPS ) && ccb::domains::items::ammo_capacity( item_self,  ammo_battery ) == 0 ) ||
+        item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
         return lumint;
     }
-    if( ammo_remaining_linked( here ) == 0 ) {
+    if( ccb::domains::items::ammo_remaining_linked( item_self,  here ) == 0 ) {
         return 0;
     }
-    if( has_flag( flag_CHARGEDIM ) && is_tool() && !has_flag( flag_USE_UPS ) ) {
+    if( item_self.has_flag( flag_CHARGEDIM ) && item_self.is_tool() && !item_self.has_flag( flag_USE_UPS ) ) {
         // check if there's a link and it has a charge rate or charge interval
         // if so, use its power supply
-        if( has_link_data() && ( link().charge_rate > 0 || link().charge_interval > 0 ) ) {
+        if( ccb::domains::items::has_link_data( item_self ) && ( ccb::domains::items::link( item_self ).charge_rate > 0 || ccb::domains::items::link( item_self ).charge_interval > 0 ) ) {
             return lumint;
         }
 
         // If we somehow got this far without a battery/power,
         // return an illumination value of 0
-        if( !has_ammo() ) {
+        if( !ccb::domains::items::has_ammo( item_self ) ) {
             return 0;
         }
 
         // Falloff starts at 1/5 total charge and scales linearly from there to 0.
-        const ammotype &loaded_ammo = ammo_data()->ammo->type;
-        if( ammo_capacity( loaded_ammo ) &&
-            ammo_remaining_linked( here ) < ( ammo_capacity( loaded_ammo ) / 5 ) ) {
-            lumint *= ammo_remaining_linked( here ) * 5.0 / ammo_capacity( loaded_ammo );
+        const ammotype &loaded_ammo = ccb::domains::items::ammo_data( item_self )->ammo->type;
+        if( ccb::domains::items::ammo_capacity( item_self,  loaded_ammo ) &&
+            ccb::domains::items::ammo_remaining_linked( item_self,  here ) < ( ccb::domains::items::ammo_capacity( item_self,  loaded_ammo ) / 5 ) ) {
+            lumint *= ccb::domains::items::ammo_remaining_linked( item_self,  here ) * 5.0 / ccb::domains::items::ammo_capacity( item_self,  loaded_ammo );
         }
     }
     return lumint;
@@ -199,7 +203,7 @@ bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
     // Remember quantity so that we can unseal self
     int old_quantity = quantity;
     std::vector<item *> removed_items;
-    const std::list<item *> temp_contained_list = all_items_ptr( pocket_type::CONTAINER );
+    const std::list<item *> temp_contained_list = ccb::domains::items::all_items_ptr( *this,  pocket_type::CONTAINER );
     std::list<item *> contained_list;
     // Reverse the list, as it's created from the top down, but we have to remove items
     // from the bottom up in order for the references to remain valid until used.
@@ -207,7 +211,7 @@ bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
         contained_list.emplace_front( contained );
     }
     for( item *contained : contained_list ) {
-        if( contained->use_amount_internal( it, quantity, used, filter ) ) {
+        if( ccb::domains::items::use_amount_internal( *(contained),  it, quantity, used, filter ) ) {
             removed_items.push_back( contained );
         }
     }
@@ -215,7 +219,7 @@ bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
     for( item *removed : removed_items ) {
         // Handle cases where items are removed but the pocket isn't emptied
         item *parent = this->find_parent( *removed );
-        for( item_pocket *pocket : parent->get_standard_pockets() ) {
+        for( item_pocket *pocket : ccb::domains::items::get_standard_pockets( *(parent) ) ) {
             if( pocket->has_item( *removed ) ) {
                 pocket->unseal();
             }
@@ -226,18 +230,18 @@ bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
     if( quantity != old_quantity ) {
         on_contents_changed();
     }
-    return use_amount_internal( it, quantity, used, filter );
+    return ccb::domains::items::use_amount_internal( *this,  it, quantity, used, filter );
 }
 
 // NOLINTNEXTLINE(readability-make-member-function-const)
-bool item::use_amount_internal( const itype_id &it, int &quantity, std::list<item> &used,
+bool ccb::domains::items::use_amount_internal( item &item_self,  const itype_id &it, int &quantity, std::list<item> &used,
                                 const std::function<bool( const item & )> &filter )
 {
-    if( typeId().is_null() ) {
+    if( item_self.typeId().is_null() ) {
         return false;
     }
-    if( typeId() == it && quantity > 0 && filter( *this ) ) {
-        used.push_back( *this );
+    if( item_self.typeId() == it && quantity > 0 && filter( item_self ) ) {
+        used.push_back( item_self );
         quantity--;
         return true;
     } else {
@@ -245,25 +249,25 @@ bool item::use_amount_internal( const itype_id &it, int &quantity, std::list<ite
     }
 }
 
-bool item::allow_crafting_component() const
+bool ccb::domains::items::allow_crafting_component( const item &item_self )
 {
-    if( has_flag( flag_PSEUDO ) ) {
+    if( item_self.has_flag( flag_PSEUDO ) ) {
         return false;
     }
 
     // vehicle batteries are implemented as magazines of charge
-    if( is_magazine() && ammo_types().count( ammo_battery ) ) {
+    if( item_self.is_magazine() && item_self.ammo_types().count( ammo_battery ) ) {
         return true;
     }
 
     // fixes #18886 - turret installation may require items with irremovable mods
-    if( is_gun() ) {
+    if( item_self.is_gun() ) {
         bool valid = true;
-        visit_items( [&]( const item * it, item * ) {
-            if( this == it ) {
+        item_self.visit_items( [&]( const item * it, item * ) {
+            if( (&item_self) == it ) {
                 return VisitResponse::NEXT;
             }
-            if( !( it->is_magazine() || ( it->is_gunmod() && it->is_irremovable() ) ) ) {
+            if( !( it->is_magazine() || ( it->is_gunmod() && ccb::domains::items::is_irremovable( *(it) ) ) ) ) {
                 valid = false;
                 return VisitResponse::ABORT;
             }
@@ -275,13 +279,13 @@ bool item::allow_crafting_component() const
     return true;
 }
 
-void item::set_item_specific_energy( const units::specific_energy &new_specific_energy )
+void ccb::domains::items::set_item_specific_energy( item &item_self,  const units::specific_energy &new_specific_energy )
 {
     const float float_new_specific_energy = units::to_joule_per_gram( new_specific_energy );
-    const float specific_heat_liquid = get_specific_heat_liquid(); // J/g K
-    const float specific_heat_solid = get_specific_heat_solid(); // J/g K
-    const float latent_heat = get_latent_heat(); // J/g
-    const float freezing_temperature = units::to_kelvin( get_freeze_point() );
+    const float specific_heat_liquid = ccb::domains::items::get_specific_heat_liquid( item_self ); // J/g K
+    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid( item_self ); // J/g K
+    const float latent_heat = ccb::domains::items::get_latent_heat( item_self ); // J/g
+    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point( item_self ) );
     // Energy that the item would have if it was completely solid at freezing temperature
     const float completely_frozen_specific_energy = specific_heat_solid * freezing_temperature; // J/g
     // Energy that the item would have if it was completely liquid at freezing temperature
@@ -305,19 +309,19 @@ void item::set_item_specific_energy( const units::specific_energy &new_specific_
                             ( completely_liquid_specific_energy - completely_frozen_specific_energy );
     }
 
-    temperature = units::from_kelvin( new_item_temperature );
-    specific_energy = new_specific_energy;
-    set_temp_flags( temperature, freeze_percentage );
-    reset_temp_check();
+    item_self.temperature = units::from_kelvin( new_item_temperature );
+    item_self.specific_energy = new_specific_energy;
+    ccb::domains::items::set_temp_flags( item_self,  item_self.temperature, freeze_percentage );
+    ccb::domains::items::reset_temp_check( item_self );
 }
 
-units::specific_energy item::get_specific_energy_from_temperature( const units::temperature
-        &new_temperature ) const
+units::specific_energy ccb::domains::items::get_specific_energy_from_temperature( const item &item_self,  const units::temperature
+        &new_temperature )
 {
-    const float specific_heat_liquid = get_specific_heat_liquid(); // J/g K
-    const float specific_heat_solid = get_specific_heat_solid(); // J/g K
-    const float latent_heat = get_latent_heat(); // J/g
-    const float freezing_temperature = units::to_kelvin( get_freeze_point() );
+    const float specific_heat_liquid = ccb::domains::items::get_specific_heat_liquid( item_self ); // J/g K
+    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid( item_self ); // J/g K
+    const float latent_heat = ccb::domains::items::get_latent_heat( item_self ); // J/g
+    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point( item_self ) );
     // Energy that the item would have if it was completely solid at freezing temperature
     const float completely_frozen_energy = specific_heat_solid * freezing_temperature;
     // Energy that the item would have if it was completely liquid at freezing temperature
@@ -333,18 +337,18 @@ units::specific_energy item::get_specific_energy_from_temperature( const units::
     return units::from_joule_per_gram( new_specific_energy );
 }
 
-void item::set_item_temperature( units::temperature new_temperature )
+void ccb::domains::items::set_item_temperature( item &item_self,  units::temperature new_temperature )
 {
-    const float freezing_temperature = units::to_kelvin( get_freeze_point() );
-    const float specific_heat_solid = get_specific_heat_solid(); // J/g K
-    const float latent_heat = get_latent_heat(); // J/g
+    const float freezing_temperature = units::to_kelvin( ccb::domains::items::get_freeze_point( item_self ) );
+    const float specific_heat_solid = ccb::domains::items::get_specific_heat_solid( item_self ); // J/g K
+    const float latent_heat = ccb::domains::items::get_latent_heat( item_self ); // J/g
 
-    units::specific_energy new_specific_energy = get_specific_energy_from_temperature(
+    units::specific_energy new_specific_energy = ccb::domains::items::get_specific_energy_from_temperature( item_self, 
             new_temperature );
     float freeze_percentage = 0.0f;
 
-    temperature = new_temperature;
-    specific_energy = new_specific_energy ;
+    item_self.temperature = new_temperature;
+    item_self.specific_energy = new_specific_energy ;
 
     // Energy that the item would have if it was completely solid at freezing temperature
     const float completely_frozen_specific_energy = specific_heat_solid * freezing_temperature;
@@ -360,21 +364,21 @@ void item::set_item_temperature( units::temperature new_temperature )
                                   new_specific_energy ) ) /
                             ( completely_liquid_specific_energy - completely_frozen_specific_energy );
     }
-    set_temp_flags( new_temperature, freeze_percentage );
-    reset_temp_check();
+    ccb::domains::items::set_temp_flags( item_self,  new_temperature, freeze_percentage );
+    ccb::domains::items::reset_temp_check( item_self );
 }
 
-void item::set_countdown( int num_turns )
+void ccb::domains::items::set_countdown( item &item_self,  int num_turns )
 {
     if( num_turns < 0 ) {
         debugmsg( "Tried to set a negative countdown value %d.", num_turns );
         return;
     }
-    if( !ammo_types().empty() ) {
+    if( !item_self.ammo_types().empty() ) {
         debugmsg( "Tried to set countdown on an item with ammo." );
         return;
     }
-    charges = num_turns;
+    item_self.charges = num_turns;
 }
 
 bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
@@ -412,7 +416,7 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
             !e->count_by_charges() ) {
             if( e->typeId() == what || ( in_tools && e->ammo_current() == what ) ) {
                 int n = 0;
-                if( e->uses_firing_requirements() ) {
+                if( ccb::domains::items::uses_firing_requirements( *(e) ) ) {
                     // Translate raw charges to uses; hard-fail on
                     // non-divisible to surface mis-baselined recipes.
                     const int factor = e->type ? e->type->legacy_charges_per_use_factor : 1;
@@ -424,12 +428,12 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
                         return VisitResponse::NEXT;
                     }
                     const int wanted_uses = qty / factor;
-                    const int got_uses = e->consume_tool_uses( wanted_uses, get_map(), pos, carrier );
+                    const int got_uses = ccb::domains::items::consume_tool_uses( *(e),  wanted_uses, get_map(), pos, carrier );
                     n = got_uses * factor;
                 } else if( carrier ) {
-                    n = e->ammo_consume( qty, pos, carrier );
+                    n = ccb::domains::items::ammo_consume( *(e),  qty, pos, carrier );
                 } else {
-                    n = e->ammo_consume( qty, pos, nullptr );
+                    n = ccb::domains::items::ammo_consume( *(e),  qty, pos, nullptr );
                 }
 
                 if( n > 0 ) {
@@ -446,7 +450,7 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
                 // if can supply excess charges split required off leaving remainder in-situ
                 item obj = e->split( qty );
                 if( parent ) {
-                    parent->contained_where( *e )->on_contents_changed();
+                    ccb::domains::items::contained_where( *(parent),  *e )->on_contents_changed();
                     parent->on_contents_changed();
                 }
                 if( !obj.is_null() ) {
@@ -479,46 +483,46 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
     return destroy;
 }
 
-void item::set_snippet( const snippet_id &id )
+void ccb::domains::items::set_snippet( item &item_self,  const snippet_id &id )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return;
     }
     if( !id.is_valid() ) {
         debugmsg( "there's no snippet with id %s", id.str() );
         return;
     }
-    snip_id = id;
+    item_self.snip_id = id;
 }
 
-const item_category &item::get_category_shallow() const
+const item_category &ccb::domains::items::get_category_shallow( const item &item_self )
 {
     static item_category null_category;
-    return type->category_force.is_valid() ? type->category_force.obj() : null_category;
+    return item_self.type->category_force.is_valid() ? item_self.type->category_force.obj() : null_category;
 }
 
-const item_category &item::get_category_of_contents( int depth, int maxdepth ) const
+const item_category &ccb::domains::items::get_category_of_contents( const item &item_self,  int depth, int maxdepth )
 {
-    if( depth < maxdepth && type->category_force == item_category_container ) {
-        if( cached_category.timestamp == calendar::turn ) {
-            return cached_category.id.obj();
+    if( depth < maxdepth && item_self.type->category_force == item_category_container ) {
+        if( item_self.runtime_state().cached_category.timestamp == calendar::turn ) {
+            return item_self.runtime_state().cached_category.id.obj();
         }
         ++depth;
-        if( item::aggregate_t const aggi = aggregated_contents( depth, maxdepth ); aggi ) {
-            item_category const &cat = aggi.header->get_category_of_contents( depth, maxdepth );
-            cached_category = { cat.get_id(), calendar::turn };
+        if( item::aggregate_t const aggi = ccb::domains::items::aggregated_contents( item_self,  depth, maxdepth ); aggi ) {
+            item_category const &cat = ccb::domains::items::get_category_of_contents( *(aggi.header),  depth, maxdepth );
+            item_self.runtime_state().cached_category = { cat.get_id(), calendar::turn };
             return cat;
         }
-        item_category const &cat = this->get_category_shallow();
-        cached_category = { cat.get_id(), calendar::turn };
+        item_category const &cat = ccb::domains::items::get_category_shallow( item_self );
+        item_self.runtime_state().cached_category = { cat.get_id(), calendar::turn };
         return cat;
     }
-    return this->get_category_shallow();
+    return ccb::domains::items::get_category_shallow( item_self );
 }
 
-bool item::is_smokable() const
+bool ccb::domains::items::is_smokable( const item &item_self )
 {
-    return is_comestible() && get_comestible()->smoking_result != itype_id::NULL_ID();
+    return item_self.is_comestible() && item_self.get_comestible()->smoking_result != itype_id::NULL_ID();
 }
 
 bool item_ptr_compare_by_charges( const item *left, const item *right )
@@ -538,10 +542,10 @@ bool item_compare_by_charges( const item &left, const item &right )
 }
 
 static const std::string USED_BY_IDS( "USED_BY_IDS" );
-bool item::already_used_by_player( const Character &p ) const
+bool ccb::domains::items::already_used_by_player( const item &item_self,  const Character &p )
 {
-    const auto it = item_vars.find( USED_BY_IDS );
-    if( it == item_vars.end() ) {
+    const auto it = item_self.tags_state().item_vars.find( USED_BY_IDS );
+    if( it == item_self.tags_state().item_vars.end() ) {
         return false;
     }
     // USED_BY_IDS always starts *and* ends with a ';', the search string
@@ -551,23 +555,23 @@ bool item::already_used_by_player( const Character &p ) const
     return it->second.str().find( needle ) != std::string::npos;
 }
 
-void item::mark_as_used_by_player( const Character &p )
+void ccb::domains::items::mark_as_used_by_player( item &item_self,  const Character &p )
 {
-    std::string used_by_ids = get_value( USED_BY_IDS ).str();
+    std::string used_by_ids = item_self.get_value( USED_BY_IDS ).str();
     if( used_by_ids.empty() ) {
         // *always* start with a ';'
         used_by_ids = ";";
     }
     // and always end with a ';'
     used_by_ids += string_format( "%d;", p.getID().get_value() );
-    set_var( USED_BY_IDS, used_by_ids );
+    item_self.set_var( USED_BY_IDS, used_by_ids );
 }
 
-std::string item::components_to_string() const
+std::string ccb::domains::items::components_to_string( const item &item_self )
 {
     using t_count_map = std::map<std::string, int>;
     t_count_map counts;
-    for( const item_components::type_vector_pair &tvp : components ) {
+    for( const item_components::type_vector_pair &tvp : item_self.components ) {
         for( const item &it : tvp.second ) {
             if( !it.has_flag( flag_BYPRODUCT ) ) {
                 const std::string name = it.display_name();
@@ -583,10 +587,10 @@ std::string item::components_to_string() const
     }, enumeration_conjunction::none );
 }
 
-uint64_t item::make_component_hash() const
+uint64_t ccb::domains::items::make_component_hash( const item &item_self )
 {
     std::string concatenated_ids;
-    for( const item_components::type_vector_pair &tvp : components ) {
+    for( const item_components::type_vector_pair &tvp : item_self.components ) {
         for( size_t i = 0; i < tvp.second.size(); ++i ) {
             concatenated_ids += tvp.first.str();
         }
@@ -596,21 +600,21 @@ uint64_t item::make_component_hash() const
     return hasher( concatenated_ids );
 }
 
-bool item::needs_processing() const
+bool ccb::domains::items::needs_processing( const item &item_self )
 {
-    return processing_speed() != NO_PROCESSING;
+    return ccb::domains::items::processing_speed( item_self ) != item::NO_PROCESSING;
 }
 
-int item::processing_speed() const
+int ccb::domains::items::processing_speed( const item &item_self )
 {
-    if( is_corpse() || is_comestible() ) {
+    if( item_self.is_corpse() || item_self.is_comestible() ) {
         return to_turns<int>( 10_minutes );
     }
 
-    if( active || ethereal || wetness || has_link_data() ||
-        has_flag( flag_RADIO_ACTIVATION ) || has_relic_recharge() ||
-        has_fault_flag( flag_BLACKPOWDER_FOULING_DAMAGE ) || get_var( "gun_heat", 0 ) > 0 ||
-        has_fault( fault_emp_reboot ) ) {
+    if( item_self.active || item_self.ethereal || item_self.wetness || ccb::domains::items::has_link_data( item_self ) ||
+        item_self.has_flag( flag_RADIO_ACTIVATION ) || ccb::domains::items::has_relic_recharge( item_self ) ||
+        ccb::domains::items::has_fault_flag( item_self,  flag_BLACKPOWDER_FOULING_DAMAGE ) || item_self.get_var( "gun_heat", 0 ) > 0 ||
+        ccb::domains::items::has_fault( item_self,  fault_emp_reboot ) ) {
         // Unless otherwise indicated, update every turn.
         return 1;
     }

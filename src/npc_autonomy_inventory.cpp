@@ -25,6 +25,9 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -54,7 +57,7 @@ item *corresponding_item( const item &original, item &copy, const item *wanted, 
 
 bool store_directly( item &container, const item &payload )
 {
-    auto pockets = container.get_container_pockets();
+    auto pockets = ccb::domains::items::get_container_pockets( container );
     std::stable_sort( pockets.begin(), pockets.end(), []( const item_pocket * a,
     const item_pocket * b ) {
         return a->settings.priority() > b->settings.priority();
@@ -86,8 +89,8 @@ std::map<const item *, item_location> bounded_locations( npc &who )
 
 bool accessible_source( npc &who, item_location loc )
 {
-    if( !loc || !loc.held_by( who ) || loc->is_favorite || loc->is_dangerous() || loc->active ||
-        loc->has_link_data() || !loc->is_owned_by( who, true ) ||
+    if( !loc || !loc.held_by( who ) || loc->is_favorite || ccb::domains::items::is_dangerous( *(loc) ) || loc->active ||
+        ccb::domains::items::has_link_data( *(loc) ) || !loc->is_owned_by( who, true ) ||
         craft_reservation::contains_reserved( *loc ) || craft_reservation::contains_live_craft( *loc ) ) {
         return false;
     }
@@ -98,7 +101,7 @@ bool accessible_source( npc &who, item_location loc )
             return false;
         }
         loc = loc.parent_item();
-        if( !loc || !loc->is_owned_by( who, true ) || loc->has_link_data() ||
+        if( !loc || !loc->is_owned_by( who, true ) || ccb::domains::items::has_link_data( *(loc) ) ||
             craft_reservation::contains_reserved( *loc ) || craft_reservation::contains_live_craft( *loc ) ) {
             return false;
         }
@@ -113,25 +116,25 @@ bool pack_retired( npc &who, item &prepared, item &retired, const item *avoid,
     if( cargo.size() > 128 ) {
         return false;
     }
-    for( const item_pocket *pocket : retired.get_container_pockets() ) {
+    for( const item_pocket *pocket : ccb::domains::items::get_container_pockets( retired ) ) {
         if( !pocket->empty() && ( pocket->sealed() || !pocket->settings.is_unloadable() ||
                                   pocket->settings.was_edited() ) ) {
             return false;
         }
     }
     for( const item *it : cargo ) {
-        const int insertion_cost = prepared.insert_cost( *it );
-        if( it->is_dangerous() || it->has_link_data() || !store_directly( prepared, *it ) ) {
+        const int insertion_cost = ccb::domains::items::insert_cost( prepared,  *it );
+        if( ccb::domains::items::is_dangerous( *(it) ) || ccb::domains::items::has_link_data( *(it) ) || !store_directly( prepared, *it ) ) {
             return false;
         }
-        cost += ccb::domains::character::item_handling_cost( who,  *it, true, retired.obtain_cost( *it ) ) +
+        cost += ccb::domains::character::item_handling_cost( who,  *it, true, ccb::domains::items::obtain_cost( retired,  *it ) ) +
                 ccb::domains::character::item_handling_cost( who,  *it, true, insertion_cost );
     }
     retired.get_contents().clear_pockets_if( []( const item_pocket & p ) {
         return p.is_type( pocket_type::CONTAINER );
     } );
     retired.on_contents_changed();
-    const int storage_cost = prepared.insert_cost( retired );
+    const int storage_cost = ccb::domains::items::insert_cost( prepared,  retired );
     retired_inside = store_directly( prepared, retired );
     cost += ccb::domains::character::item_handling_cost( who,  retired, true, retired_inside ? storage_cost : 100 );
     return retired_inside || ccb::domains::character::best_pocket( who,  retired, avoid ).second;
@@ -150,7 +153,7 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
                      item &prepared, item &retired, bool &retired_inside, int &cost )
 {
     if( !accessible_source( who, candidate ) || who.is_worn( *candidate ) ||
-        !candidate->is_owned_by( who, true ) || candidate->is_filthy() || candidate->is_dangerous() ||
+        !candidate->is_owned_by( who, true ) || candidate->is_filthy() || ccb::domains::items::is_dangerous( *(candidate) ) ||
         ( candidate->count_by_charges() && candidate->charges != 1 ) ||
         craft_reservation::contains_reserved( *candidate ) ||
         craft_reservation::contains_live_craft( *candidate ) ||
@@ -168,7 +171,7 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
     }
     if( !previous.held_by( who ) || !previous->is_owned_by( who, true ) ||
         !who.is_worn( *previous ) || previous->is_favorite ||
-        previous->any_pockets_sealed() || previous->has_link_data() || previous->active ||
+        ccb::domains::items::any_pockets_sealed( *(previous) ) || ccb::domains::items::has_link_data( *(previous) ) || previous->active ||
         previous->has_flag( flag_id( "SPLINT" ) ) || !who.can_takeoff( *previous ).success() ||
         craft_reservation::contains_reserved( *previous ) ||
         craft_reservation::contains_live_craft( *previous ) ) {
@@ -191,7 +194,7 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
 int spare_quantity( npc &who, const item &it, bool sharing = false )
 {
     who.refresh_autonomous_inventory();
-    if( it.is_favorite || it.is_dangerous() || it.is_filthy() || it.active ||
+    if( it.is_favorite || ccb::domains::items::is_dangerous( it ) || it.is_filthy() || it.active ||
         !it.is_owned_by( who, true ) || craft_reservation::contains_reserved( it ) ||
         craft_reservation::contains_live_craft( it ) ) {
         return 0;
@@ -458,7 +461,7 @@ bool npc::autonomous_continue_plan()
             !craft_reservation::contains_reserved( *plan.source ) &&
             !craft_reservation::contains_live_craft( *plan.source ) ) {
             item_location target = plan.target;
-            auto pocket = target->best_pocket( *plan.source, target, &*plan.source, false, false,
+            auto pocket = ccb::domains::items::best_pocket( *(target),  *plan.source, target, &*plan.source, false, false,
                                                false, false, false );
             if( pocket.second && pocket.second != plan.source.parent_pocket() &&
                 pocket.second->insert_item( *plan.source ).success() ) {
@@ -531,7 +534,7 @@ item::reload_option npc::autonomous_reload_option( const item_location &base, bo
             continue;
         }
         if( combat && opt.ammo->is_ammo() && opt.target->ammo_remaining() == 0 ) {
-            opt.qty( std::min( opt.qty(), std::max( 1, base->ammo_required() ) ) );
+            opt.qty( std::min( opt.qty(), std::max( 1, ccb::domains::items::ammo_required( *(base) ) ) ) );
         }
         const bool ready = opt.ammo->is_magazine() && opt.ammo->ammo_remaining() > 0;
         const bool best_ready = best && best.ammo->is_magazine() && best.ammo->ammo_remaining() > 0;
@@ -547,15 +550,15 @@ bool npc::autonomous_gun_readiness( const item_location &gun, item &prepared,
 {
     move_cost = 0;
     if( !gun || !gun->is_gun() || !rules.has_flag( ally_rule::use_guns ) ||
-        ( rules.has_flag( ally_rule::use_silent ) && !gun->is_silent() ) ) {
+        ( rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *(gun) ) ) ) {
         return false;
     }
     prepared = *gun;
-    if( prepared.ammo_sufficient( this ) ) {
+    if( ccb::domains::items::ammo_sufficient( prepared,  this ) ) {
         return true;
     }
     const item::reload_option opt = autonomous_reload_option( gun, combat );
-    if( !opt || ( opt.target != gun && &*opt.target != gun->magazine_current() ) ||
+    if( !opt || ( opt.target != gun && &*opt.target != ccb::domains::items::magazine_current( *(gun) ) ) ||
         opt.ammo->ammo_current().is_null() ) {
         return false;
     }
@@ -563,7 +566,7 @@ bool npc::autonomous_gun_readiness( const item_location &gun, item &prepared,
     // This copy only estimates readiness; native reload consumes the actual ammunition later.
     prepared.ammo_set( opt.ammo->ammo_current(), rounds );
     move_cost = std::max( 1, opt.moves() );
-    return prepared.ammo_sufficient( this );
+    return ccb::domains::items::ammo_sufficient( prepared,  this );
 }
 
 bool npc::autonomous_carried_weapon_step()
@@ -595,10 +598,10 @@ bool npc::autonomous_carried_weapon_step()
     }
     const int distance = rl_dist( pos_bub(), target->pos_bub() );
     const auto range = [this]( const item & weapon ) {
-        return weapon.is_gun() && weapon.ammo_sufficient( this ) ?
+        return weapon.is_gun() && ccb::domains::items::ammo_sufficient( weapon,  this ) ?
                std::max( 1, confident_shoot_range( weapon,
                    ccb::domains::character::most_accurate_aiming_method_limit( *this,  weapon ) ) ) :
-               std::max( 1, weapon.reach_range( *this ).first );
+               std::max( 1, ccb::domains::items::reach_range( weapon,  *this ).first );
     };
     mind_.cached_info.erase( "weapon_value" );
     const double current = npc_autonomy::combat_weapon_value(
@@ -611,10 +614,10 @@ bool npc::autonomous_carried_weapon_step()
         const item_location &loc = entry.second;
         if( loc == held || ( calendar::turn < autonomy.failed_weapon_until &&
                              loc == autonomy.failed_weapon ) ||
-            !loc->is_gun() || !loc->ammo_sufficient( this ) ||
+            !loc->is_gun() || !ccb::domains::items::ammo_sufficient( *(loc),  this ) ||
             !accessible_source( *this, loc ) || !can_wield( *loc ).success() ||
             !rules.has_flag( ally_rule::use_guns ) ||
-            ( rules.has_flag( ally_rule::use_silent ) && !loc->is_silent() ) ) {
+            ( rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *(loc) ) ) ) {
             continue;
         }
         const int cost = loc.obtain_cost( *this ) + ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 );
@@ -659,13 +662,13 @@ bool npc::autonomous_reload_step()
     std::vector<item_location> guns;
     const item_location held = get_wielded_item();
     if( held && held->is_gun() && accessible_source( *this, held ) &&
-        ( !rules.has_flag( ally_rule::use_silent ) || held->is_silent() ) ) {
+        ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( *(held) ) ) ) {
         guns.push_back( held );
     }
     for( const auto &entry : locations ) {
         const item_location &loc = entry.second;
         if( loc != held && loc->is_gun() && accessible_source( *this, loc ) &&
-            ( !rules.has_flag( ally_rule::use_silent ) || loc->is_silent() ) ) {
+            ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( *(loc) ) ) ) {
             guns.push_back( loc );
         }
     }
@@ -674,18 +677,18 @@ bool npc::autonomous_reload_step()
         const item_location &loc = entry.second;
         if( loc->is_magazine() && accessible_source( *this, loc ) &&
         std::any_of( guns.begin(), guns.end(), [&loc]( const item_location & gun ) {
-        return gun->can_reload_with( *loc, false );
+        return ccb::domains::items::can_reload_with( *(gun),  *loc, false );
         } ) ) {
             targets.push_back( loc );
         }
     }
     for( const item_location &base : targets ) {
-        int required_rounds = std::max( 1, base->ammo_required() );
+        int required_rounds = std::max( 1, ccb::domains::items::ammo_required( *(base) ) );
         if( combat && base->is_magazine() ) {
             required_rounds = 0;
             for( const item_location &gun : guns ) {
-                if( gun->can_reload_with( *base, false ) ) {
-                    const int required = std::max( 1, gun->ammo_required() );
+                if( ccb::domains::items::can_reload_with( *(gun),  *base, false ) ) {
+                    const int required = std::max( 1, ccb::domains::items::ammo_required( *(gun) ) );
                     required_rounds = required_rounds == 0 ? required : std::min( required_rounds, required );
                 }
             }
@@ -693,9 +696,9 @@ bool npc::autonomous_reload_step()
                 continue;
             }
         }
-        if( combat && ( ( base->is_gun() && base->ammo_sufficient( this ) ) ||
+        if( combat && ( ( base->is_gun() && ccb::domains::items::ammo_sufficient( *(base),  this ) ) ||
                         ( base->is_magazine() && base->ammo_remaining() >= required_rounds ) ||
-                        ( held && held->is_gun() && held->ammo_sufficient( this ) ) ) ) {
+                        ( held && held->is_gun() && ccb::domains::items::ammo_sufficient( *(held),  this ) ) ) ) {
             continue;
         }
         item::reload_option opt = autonomous_reload_option( base, combat );
@@ -718,7 +721,7 @@ bool npc::autonomous_reload_step()
             // A filled spare is not useful until it is inserted into a compatible gun.
             int insertion = -1;
             for( const item_location &gun : guns ) {
-                if( gun->can_reload_with( *base, false ) ) {
+                if( ccb::domains::items::can_reload_with( *(gun),  *base, false ) ) {
                     const int moves = ccb::domains::character::item_reload_cost( *this,  *gun, *base, 1 ) +
                                       ( gun == held ? 0 : gun.obtain_cost( *this ) );
                     insertion = insertion < 0 ? moves : std::min( insertion, moves );
@@ -733,7 +736,7 @@ bool npc::autonomous_reload_step()
             continue;
         }
         autonomous_announce( "reload", _( "我先准备弹药，再掩护你。" ) );
-        if( opt.target->reload( *this, opt.ammo, opt.qty(), opt.pocket_index ) ) {
+        if( ccb::domains::items::reload( *(opt.target),  *this, opt.ammo, opt.qty(), opt.pocket_index ) ) {
             mod_moves( -cost );
             body_state_.recoil = MAX_RECOIL;
             invalidate_range_cache();
@@ -762,7 +765,7 @@ bool npc::autonomous_organize_step()
             return VisitResponse::ABORT;
         }
         if( ( !node->is_ammo() && !node->get_use( "heal" ) ) || node->is_favorite || node->active ||
-            node->is_dangerous() || craft_reservation::contains_reserved( *node ) ||
+            ccb::domains::items::is_dangerous( *(node) ) || craft_reservation::contains_reserved( *node ) ||
             craft_reservation::contains_live_craft( *node ) || !node->is_owned_by( *this, true ) ) {
             return VisitResponse::NEXT;
         }
@@ -791,7 +794,7 @@ bool npc::autonomous_organize_step()
         autonomy.plan.source = source;
         autonomy.plan.target = target.first;
         autonomy.plan.target_required = true;
-        autonomy.plan.work_required = std::max( 1, old_cost + target.first->insert_cost( *node ) );
+        autonomy.plan.work_required = std::max( 1, old_cost + ccb::domains::items::insert_cost( *(target.first),  *node ) );
         autonomy.plan.expires = calendar::turn + 5_minutes;
         return VisitResponse::ABORT;
     } );
@@ -824,7 +827,7 @@ bool npc::autonomous_supply_step()
             return VisitResponse::ABORT;
         }
         if( is_worn( *node ) || ( get_wielded_item() && &*get_wielded_item() == node ) ||
-            !node->made_of_from_type( phase_id::SOLID ) || !node->empty_container() ) {
+            !node->made_of_from_type( phase_id::SOLID ) || !ccb::domains::items::empty_container( *(node) ) ) {
             return VisitResponse::NEXT;
         }
         const int spare = spare_quantity( *this, *node, true );

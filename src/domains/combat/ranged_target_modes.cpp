@@ -101,6 +101,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const trait_id trait_BRAWLER( "BRAWLER" );
@@ -128,13 +130,13 @@ target_handler::trajectory target_handler::mode_fire( avatar &you, aim_activity_
     ui.abort_if_no_targets = activity.abort_if_no_targets;
     ui.sweeping = activity.sweeping;
     ui.relevant = &*activity.get_weapon();
-    gun_mode gun = ui.relevant->gun_current_mode();
+    gun_mode gun = ccb::domains::items::gun_current_mode( *(ui.relevant) );
     if( !gun || ( activity.sweeping && !gun.full_auto() ) ) {
         activity.aborted = true;
         return {};
     }
-    ui.range = gun.target->gun_range( &you );
-    ui.ammo = gun->ammo_data();
+    ui.range = ccb::domains::items::gun_range( *(gun.target),  &you );
+    ui.ammo = ccb::domains::items::ammo_data( *(gun) );
 
     return ui.run();
 }
@@ -182,7 +184,7 @@ target_handler::trajectory target_handler::mode_reach( avatar &you, item_locatio
     ui.you = &you;
     ui.mode = target_ui::TargetMode::Reach;
     ui.relevant = weapon.get_item();
-    ui.range = weapon ? weapon->current_reach_range( you ).first : 1;
+    ui.range = weapon ? ccb::domains::items::current_reach_range( *(weapon),  you ).first : 1;
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return ui.run();
@@ -324,7 +326,7 @@ bool gunmode_checks_common( Character &you, const map &m, std::vector < std::str
         result = false;
     }
 
-    if( you.has_trait( trait_GUNSHY ) && gmode->is_firearm() ) {
+    if( you.has_trait( trait_GUNSHY ) && ccb::domains::items::is_firearm( *(gmode) ) ) {
         messages.push_back( string_format( _( "You're too gun-shy to use this." ) ) );
         result = false;
     }
@@ -337,7 +339,7 @@ bool gunmode_checks_common( Character &you, const map &m, std::vector < std::str
     }
 
     const optional_vpart_position vp = m.veh_at( you.pos_bub() );
-    if( vp && vp->vehicle().player_in_control( m, you ) && ( gmode->is_two_handed( you ) ||
+    if( vp && vp->vehicle().player_in_control( m, you ) && ( ccb::domains::items::is_two_handed( *(gmode),  you ) ||
             gmode->has_flag( flag_FIRE_TWOHAND ) ) ) {
         messages.push_back( string_format( _( "You can't fire your %s while driving." ),
                                            gmode->tname() ) );
@@ -358,26 +360,26 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
                             const gun_mode &gmode )
 {
     bool result = true;
-    if( !gmode->ammo_sufficient( &you ) &&
+    if( !ccb::domains::items::ammo_sufficient( *(gmode),  &you ) &&
         !gmode->has_flag( flag_RELOAD_AND_SHOOT ) ) {
         if( !gmode->ammo_remaining( ) ) {
             messages.push_back( string_format( _( "Your %s is empty!" ), gmode->tname() ) );
-        } else if( gmode->uses_firing_requirements() ) {
+        } else if( ccb::domains::items::uses_firing_requirements( *(gmode) ) ) {
             messages.push_back( string_format( _( "Your %s needs to fire: %s." ),
                                                gmode->tname(),
-                                               gmode->format_consumption_requirements(
-                                                   /*method=*/"", gmode->gun_get_mode_id() ) ) );
+                                               ccb::domains::items::format_consumption_requirements( *(gmode), 
+                                                   /*method=*/"", ccb::domains::items::gun_get_mode_id( *(gmode) ) ) ) );
         } else {
             messages.push_back( string_format( _( "Your %s needs %i charges to fire!" ),
-                                               gmode->tname(), gmode->ammo_required() ) );
+                                               gmode->tname(), ccb::domains::items::ammo_required( *(gmode) ) ) );
         }
         result = false;
     }
 
-    if( gmode->get_gun_energy_drain() > 0_kJ &&
-        ( !gmode->uses_firing_requirements() ||
+    if( ccb::domains::items::get_gun_energy_drain( *(gmode) ) > 0_kJ &&
+        ( !ccb::domains::items::uses_firing_requirements( *(gmode) ) ||
           gmode->has_flag( flag_FIRING_EXT_POWER ) ) ) {
-        const units::energy energy_drain = gmode->get_gun_energy_drain();
+        const units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( *(gmode) );
         bool is_mech_weapon = false;
         if( you.is_mounted() ) {
             monster *mons = get_player_character().body_state().mounted_creature.get();
@@ -386,8 +388,8 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
             }
         }
 
-        units::energy available_energy = gmode->energy_remaining( &you );
-        if( gmode->uses_firing_requirements() ) {
+        units::energy available_energy = ccb::domains::items::energy_remaining( *(gmode),  &you );
+        if( ccb::domains::items::uses_firing_requirements( *(gmode) ) ) {
             available_energy = 0_kJ;
             if( gmode->has_flag( flag_USE_UPS ) ) {
                 available_energy += ccb::domains::character::available_ups( you );

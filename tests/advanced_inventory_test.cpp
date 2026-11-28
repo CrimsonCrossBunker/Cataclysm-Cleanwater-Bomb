@@ -38,6 +38,8 @@
 #include "units.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 
 static const itype_id itype_9mm( "9mm" );
@@ -80,14 +82,14 @@ TEST_CASE( "AIM_quantity_counts_items_not_internal_charges", "[items][advanced_i
         CHECK( stored.display_name( 1, true, false ).find( "5000" ) == std::string::npos );
         inventory_selector_preset preset;
         inventory_entry entry( std::vector<item_location> {loc} );
-        CHECK( preset.get_cell_text( entry, 0 ) == stored.display_name_with_count( expected, true ) );
+        CHECK( preset.get_cell_text( entry, 0 ) == ccb::domains::items::display_name_with_count( stored,  expected, true ) );
         CHECK( stored.display_name() == stored.display_name( 1, false, false ) +
                " (" + type->item_measure_prefix( expected ) + ")" );
-        CHECK( stored.display_name_with_count( 300000 ).find( "300000" ) != std::string::npos );
+        CHECK( ccb::domains::items::display_name_with_count( stored,  300000 ).find( "300000" ) != std::string::npos );
         item &extra = here.add_item( pos, item( type, calendar::turn, 7 ) );
         const item_location extra_loc( map_cursor( pos ), &extra );
         inventory_entry multiple( std::vector<item_location> {loc, extra_loc} );
-        CHECK( preset.get_cell_text( multiple, 0 ) == stored.display_name_with_count( 5007, true ) );
+        CHECK( preset.get_cell_text( multiple, 0 ) == ccb::domains::items::display_name_with_count( stored,  5007, true ) );
     }
 }
 
@@ -114,11 +116,11 @@ TEST_CASE( "quantity_name_respects_measure_prefix_options", "[items][advanced_in
                  1U, 123U
              } ) {
             CAPTURE( prefix_mode, id, quantity );
-            CHECK( resource.display_name_with_count( quantity ) ==
+            CHECK( ccb::domains::items::display_name_with_count( resource,  quantity ) ==
                    resource.display_name( quantity, false, false ) + " (" +
                    resource.type->item_measure_prefix( quantity ) + ")" );
             if( prefix_mode == "count" ) {
-                CHECK( resource.display_name_with_count( quantity ) ==
+                CHECK( ccb::domains::items::display_name_with_count( resource,  quantity ) ==
                        resource.display_name( quantity, false, false ) + " (" +
                        std::to_string( quantity ) + ")" );
             }
@@ -135,22 +137,22 @@ TEST_CASE( "quantity_name_distinguishes_merged_and_separate_items",
          } ) {
         item resource( id, calendar::turn, 123 );
         REQUIRE( resource.count_by_charges() );
-        CHECK( resource.display_name_with_count( 123 ) ==
+        CHECK( ccb::domains::items::display_name_with_count( resource,  123 ) ==
                resource.display_name( 123, false, false ) + " (" +
                resource.type->item_measure_prefix( 123 ) + ")" );
-        CHECK( resource.display_name_with_count( 1 ) ==
+        CHECK( ccb::domains::items::display_name_with_count( resource,  1 ) ==
                resource.display_name( 1, false, false ) + " (" +
                resource.type->item_measure_prefix( 1 ) + ")" );
     }
     item knife( itype_knife_combat );
     REQUIRE_FALSE( knife.count_by_charges() );
-    CHECK( knife.display_name_with_count( 123 ) ==
+    CHECK( ccb::domains::items::display_name_with_count( knife,  123 ) ==
            "123 " + knife.display_name( 123 ) );
-    CHECK( knife.display_name_with_count( 1 ) == knife.display_name() );
+    CHECK( ccb::domains::items::display_name_with_count( knife,  1 ) == knife.display_name() );
 
     item magazine( itype_glockmag );
     magazine.ammo_set( itype_9mm, 10 );
-    CHECK( magazine.display_name_with_count( 2 ) == "2 " + magazine.display_name( 2 ) );
+    CHECK( ccb::domains::items::display_name_with_count( magazine,  2 ) == "2 " + magazine.display_name( 2 ) );
 }
 
 /*
@@ -342,7 +344,7 @@ TEST_CASE( "AIM_unload_nested_container_from_container_view", "[items][advanced_
     REQUIRE( spane.get_area() == aim_location::AIM_CONTAINER );
     REQUIRE( spane.get_cur_item_ptr() );
     REQUIRE( spane.get_cur_item_ptr()->items.front()->typeId() == itype_bag_plastic );
-    REQUIRE_FALSE( spane.get_cur_item_ptr()->items.front()->empty_container() );
+    REQUIRE_FALSE( ccb::domains::items::empty_container( *(spane.get_cur_item_ptr()->items.front()) ) );
 
     advinv.process_action( "UNLOAD_CONTAINER" );
     REQUIRE( u.mind().activity );
@@ -350,7 +352,7 @@ TEST_CASE( "AIM_unload_nested_container_from_container_view", "[items][advanced_
 
     REQUIRE_FALSE( u.mind().activity );
     REQUIRE( u.has_amount( itype_test_9mm_ammo, 1 ) );
-    REQUIRE( outer_on_map.all_items_top().front()->empty_container() );
+    REQUIRE( ccb::domains::items::empty_container( *(outer_on_map.all_items_top().front()) ) );
 }
 
 
@@ -542,8 +544,8 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
             }
 
             GIVEN( "items are charges" ) {
-                const int num_charges = std::min( i_9mm_ammo.charges_per_volume( here.free_volume( pos ) ),
-                                                  i_9mm_ammo.charges_per_weight( units::mass::max() ) );
+                const int num_charges = std::min( ccb::domains::items::charges_per_volume( i_9mm_ammo,  here.free_volume( pos ) ),
+                                                  ccb::domains::items::charges_per_weight( i_9mm_ammo,  units::mass::max() ) );
                 i_9mm_ammo.charges = num_charges;
                 item &map_i_9mm_ammo = here.add_item_or_charges( pos, i_9mm_ammo );
                 recalc_panes( advinv );
@@ -595,7 +597,7 @@ TEST_CASE( "AIM_basic_move_items", "[items][advanced_inv]" )
                         const units::mass overburden_capacity = ccb::domains::character::max_pickup_capacity( u ) -
                                                                 u.weight_carried();
                         REQUIRE( map_i_9mm_ammo.weight() > overburden_capacity );
-                        const int num_until_overburden = map_i_9mm_ammo.charges_per_weight( overburden_capacity );
+                        const int num_until_overburden = ccb::domains::items::charges_per_weight( map_i_9mm_ammo,  overburden_capacity );
 
                         // sanity check that u_carry_amount considers overburdening
                         REQUIRE( num_until_overburden == expected_transfered );

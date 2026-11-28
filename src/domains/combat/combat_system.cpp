@@ -23,6 +23,7 @@
 #include "sim/world/world_mutation_log.h"
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace ccb::domains::combat
 {
@@ -132,7 +133,7 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
         if( weapon && !actor.used_weapon() && !weapon->is_gun() ) {
             return protocol::CommandResult::rejected( "invalid_reach_weapon" );
         }
-        const int reach = weapon ? weapon->current_reach_range( actor ).first : std::max( 1,
+        const int reach = weapon ? ccb::domains::items::current_reach_range( *(weapon),  actor ).first : std::max( 1,
                           static_cast<int>( actor.calculate_by_enchantment( 1,
                                             enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
         if( rl_dist( intent.origin, intent.target ) > reach ||

@@ -16,6 +16,7 @@
 #include "scenario.h"
 #include "start_location.h"
 #include "type_id.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_jeans( "jeans" );
 static const start_location_id start_location_sloc_ocean_shore( "sloc_ocean_shore" );
@@ -56,7 +57,7 @@ TEST_CASE( "start_location_prepare_map_spills_decayed_corpse_contents_onto_tinym
         setup_map.i_clear( corpse_pos );
 
         item corpse = item::make_corpse( mtype_id::NULL_ID(), calendar::start_of_cataclysm );
-        corpse.force_insert_item( item( itype_jeans, calendar::start_of_cataclysm ),
+        ccb::domains::items::force_insert_item( corpse,  item( itype_jeans, calendar::start_of_cataclysm ),
                                   pocket_type::CONTAINER );
         setup_map.add_item( corpse_pos, corpse );
         setup_map.save();

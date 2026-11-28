@@ -72,6 +72,9 @@
 #include "weather.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const efftype_id effect_pet( "pet" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
@@ -363,8 +366,8 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
         const int count = std::min<int>( entry.max, std::round( rng_float( minimum, maximum ) ) );
         for( int i = 0; i < count; ++i ) {
             item value( itype_id( entry.drop ) );
-            if( value.has_temperature() ) {
-                value.set_item_temperature( get_weather().get_temperature( here.get_bub( origin ) ) );
+            if( ccb::domains::items::has_temperature( value ) ) {
+                ccb::domains::items::set_item_temperature( value,  get_weather().get_temperature( here.get_bub( origin ) ) );
             }
             item &stored = here.add_item_unprocessed( here.get_bub( origin ), std::move( value ) );
             if( !stored.is_null() ) {
@@ -473,7 +476,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     item &seed = used_seed.front();
-    seed.set_age( 0_turns );
+    ccb::domains::items::set_age( seed,  0_turns );
     if( seed.has_var( "activity_var" ) ) {
         activity_helpers::clear_activity_item( seed );
     }
@@ -549,7 +552,7 @@ std::unique_ptr<activity_actor> plant_seed_activity_actor::deserialize( JsonValu
 
 static void stash_on_pet( const std::list<item> &items, monster &pet, Character &who )
 {
-    units::volume remaining_volume = pet.storage_item->get_volume_capacity() - pet.get_carried_volume();
+    units::volume remaining_volume = ccb::domains::items::get_volume_capacity( *(pet.storage_item) ) - pet.get_carried_volume();
     units::mass remaining_weight = pet.weight_capacity() - pet.get_carried_weight();
     map &here = get_map();
 
@@ -569,7 +572,8 @@ static void stash_on_pet( const std::list<item> &items, monster &pet, Character 
         }
         // TODO: if NPCs can have pets or move items onto pets
         // Create a new temporary, handle pickup ownership on it, immediately throw away the temporary??
-        item( it ).handle_pickup_ownership( who );
+        item owner_tmp( it );
+        ccb::domains::items::handle_pickup_ownership( owner_tmp, who );
     }
 }
 

@@ -99,6 +99,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_blood_anal( "bio_blood_anal" );
 static const bionic_id bio_cqb( "bio_cqb" );
@@ -311,9 +312,9 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
                       bio.info().id.str() );
             return false;
         }
-        if( bio.get_weapon().get_gun_bionic_drain() > get_power_level() ) {
+        if( ccb::domains::items::get_gun_bionic_drain( bio.get_weapon() ) > get_power_level() ) {
             add_msg_if_player( m_info, _( "You need at least %s of bionic power to fire the %s!" ),
-                               units::display( bio.get_weapon().get_gun_bionic_drain() ), bio.get_weapon().tname() );
+                               units::display( ccb::domains::items::get_gun_bionic_drain( bio.get_weapon() ) ), bio.get_weapon().tname() );
             return false;
         }
 
@@ -658,33 +659,33 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
                                _( "You need a jumper cable connected to a power source to drain power from it." ) );
         } else {
             for( const item_location &cable : cables ) {
-                if( cable->has_no_links() ) {
+                if( ccb::domains::items::has_no_links( *(cable) ) ) {
                     free_cable = true;
-                } else if( cable->link_has_states( link_state::no_link, link_state::bio_cable ) ) {
+                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::no_link, link_state::bio_cable ) ) {
                     add_msg_if_player( m_info,
                                        _( "You have a cable attached to your CBM but it also has to be connected to a power source." ) );
-                } else if( cable->link_has_states( link_state::solarpack, link_state::bio_cable ) ) {
+                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::solarpack, link_state::bio_cable ) ) {
                     add_msg_activate();
                     success = true;
                     add_msg_if_player( m_info,
                                        _( "You are attached to a solar pack.  It will charge you if it's unfolded and in sunlight." ) );
-                } else if( cable->link_has_states( link_state::ups, link_state::bio_cable ) ) {
+                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::ups, link_state::bio_cable ) ) {
                     add_msg_activate();
                     success = true;
                     add_msg_if_player( m_info,
                                        _( "You are attached to a UPS.  It will charge you if it has some juice in it." ) );
-                } else if( cable->link_has_states( link_state::bio_cable, link_state::vehicle_battery ) ||
-                           cable->link_has_states( link_state::bio_cable, link_state::vehicle_port ) ) {
+                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::bio_cable, link_state::vehicle_battery ) ||
+                           ccb::domains::items::link_has_states( *(cable),  link_state::bio_cable, link_state::vehicle_port ) ) {
                     add_msg_activate();
                     success = true;
                     add_msg_if_player( m_info,
                                        _( "You are attached to a vehicle.  It will charge you if it has some juice in it." ) );
-                } else if( cable->link_has_states( link_state::solarpack, link_state::automatic ) ||
-                           cable->link_has_states( link_state::ups, link_state::automatic ) ) {
+                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::solarpack, link_state::automatic ) ||
+                           ccb::domains::items::link_has_states( *(cable),  link_state::ups, link_state::automatic ) ) {
                     add_msg_if_player( m_info,
                                        _( "You have a cable attached to a portable power source, but you also need to connect it to your CBM." ) );
-                } else if( cable->link_has_states( link_state::automatic, link_state::vehicle_battery ) ||
-                           cable->link_has_states( link_state::automatic, link_state::vehicle_port ) ) {
+                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::automatic, link_state::vehicle_battery ) ||
+                           ccb::domains::items::link_has_states( *(cable),  link_state::automatic, link_state::vehicle_port ) ) {
                     add_msg_if_player( m_info,
                                        _( "You have a cable attached to a vehicle, but you also need to connect it to your CBM." ) );
                 }

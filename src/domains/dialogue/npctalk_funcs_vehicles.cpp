@@ -1,6 +1,8 @@
 #include "dialogue_internal.h"
 #include "legacy_frontends/menus/trade_ui.h"
 #include "legacy_frontends/menus/veh_interact.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );
@@ -166,7 +168,7 @@ static void restore_vehicle_part_to_pristine( vehicle_part &part )
     item restored_base( part.get_base() );
     restored_base.faults.clear();
     restored_base.set_degradation( 0 );
-    restored_base.force_set_damage( 0 );
+    ccb::domains::items::force_set_damage( restored_base,  0 );
     part.set_base( std::move( restored_base ) );
 }
 
@@ -667,7 +669,7 @@ void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_cha
     const auto protect_location_tree = [&]( item_location protected_location ) {
         while( protected_location ) {
             protect_item( &*protected_location );
-            for( item *contained : protected_location->all_items_ptr() ) {
+            for( item *contained : ccb::domains::items::all_items_ptr( *(protected_location) ) ) {
                 protect_item( contained );
             }
             if( protected_location.where() != item_location::type::container ) {

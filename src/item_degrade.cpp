@@ -60,6 +60,12 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "weighted_list.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const item_category_id item_category_drugs( "drugs" );
 static const item_category_id item_category_food( "food" );
@@ -75,7 +81,7 @@ static bool goes_bad_cache_fetch()
 }
 static void goes_bad_cache_set( const item *i )
 {
-    goes_bad_temp_cache = i->goes_bad();
+    goes_bad_temp_cache = ccb::domains::items::goes_bad( *(i) );
     goes_bad_temp_cache_for = i;
 }
 static void goes_bad_cache_unset()
@@ -105,12 +111,12 @@ static const item *get_most_rotten_component( const item &craft )
 {
     const item *most_rotten = nullptr;
     for( const item_components::type_vector_pair &tvp : craft.components ) {
-        if( !tvp.second.front().goes_bad() || !tvp.second.front().is_comestible() ) {
+        if( !ccb::domains::items::goes_bad( tvp.second.front() ) || !tvp.second.front().is_comestible() ) {
             // they're all the same type, so this should be the same for all
             continue;
         }
         for( const item &it : tvp.second ) {
-            if( !most_rotten || it.get_relative_rot() > most_rotten->get_relative_rot() ) {
+            if( !most_rotten || ccb::domains::items::get_relative_rot( it ) > ccb::domains::items::get_relative_rot( *(most_rotten) ) ) {
                 most_rotten = &it;
             }
         }
@@ -143,7 +149,7 @@ static std::optional<component_rot_blend> get_mass_weighted_rot( const item &cra
     double total_weight = 0.0;
     double bad_weight = 0.0;
     for( const item_components::type_vector_pair &tvp : craft.components ) {
-        if( !tvp.second.front().goes_bad() || !tvp.second.front().is_comestible() ) {
+        if( !ccb::domains::items::goes_bad( tvp.second.front() ) || !tvp.second.front().is_comestible() ) {
             // they're all the same type, so this should be the same for all
             continue;
         }
@@ -152,9 +158,9 @@ static std::optional<component_rot_blend> get_mass_weighted_rot( const item &cra
             if( weight <= 0.0 ) {
                 continue;
             }
-            const bool going_bad = it.is_going_bad();
+            const bool going_bad = ccb::domains::items::is_going_bad( it );
             const double seed_mult = going_bad ? ROT_SEED_MASS_MULT : 1.0;
-            blend.weighted_rot += it.get_relative_rot() * weight * seed_mult;
+            blend.weighted_rot += ccb::domains::items::get_relative_rot( it ) * weight * seed_mult;
             total_weight += weight * seed_mult;
             if( going_bad ) {
                 bad_weight += weight;
@@ -169,16 +175,16 @@ static std::optional<component_rot_blend> get_mass_weighted_rot( const item &cra
     return blend;
 }
 
-double item::max_components_relative_rot() const
+double ccb::domains::items::max_components_relative_rot( const item &item_self )
 {
     double max_rot = 0.0;
-    for( const item_components::type_vector_pair &tvp : components ) {
-        if( !tvp.second.front().goes_bad() || !tvp.second.front().is_comestible() ) {
+    for( const item_components::type_vector_pair &tvp : item_self.components ) {
+        if( !ccb::domains::items::goes_bad( tvp.second.front() ) || !tvp.second.front().is_comestible() ) {
             // they're all the same type, so this should be the same for all
             continue;
         }
         for( const item &it : tvp.second ) {
-            max_rot = std::max( max_rot, it.get_relative_rot() );
+            max_rot = std::max( max_rot, ccb::domains::items::get_relative_rot( it ) );
         }
     }
     return max_rot;
@@ -189,16 +195,16 @@ static time_duration get_shortest_lifespan_from_components( const item &craft )
     const item *shortest_lifespan_component = nullptr;
     time_duration shortest_lifespan = 0_turns;
     for( const item_components::type_vector_pair &tvp : craft.components ) {
-        if( !tvp.second.front().goes_bad() || !tvp.second.front().is_comestible() ) {
+        if( !ccb::domains::items::goes_bad( tvp.second.front() ) || !tvp.second.front().is_comestible() ) {
             // they're all the same type, so this should be the same for all
             continue;
         }
         for( const item &it : tvp.second ) {
-            time_duration lifespan = it.get_shelf_life() - it.get_rot();
+            time_duration lifespan = ccb::domains::items::get_shelf_life( it ) - ccb::domains::items::get_rot( it );
             if( !shortest_lifespan_component || ( lifespan < shortest_lifespan ) ) {
                 shortest_lifespan_component = &it;
-                shortest_lifespan = shortest_lifespan_component->get_shelf_life() -
-                                    shortest_lifespan_component->get_rot();
+                shortest_lifespan = ccb::domains::items::get_shelf_life( *(shortest_lifespan_component) ) -
+                                    ccb::domains::items::get_rot( *(shortest_lifespan_component) );
             }
         }
     }
@@ -208,12 +214,12 @@ static time_duration get_shortest_lifespan_from_components( const item &craft )
 static bool shelf_life_less_than_each_component( const item &craft )
 {
     for( const item_components::type_vector_pair &tvp : craft.components ) {
-        if( !tvp.second.front().goes_bad() || !tvp.second.front().is_comestible() ) {
+        if( !ccb::domains::items::goes_bad( tvp.second.front() ) || !tvp.second.front().is_comestible() ) {
             // they're all the same type, so this should be the same for all
             continue;
         }
         for( const item &it : tvp.second ) {
-            if( it.get_shelf_life() < craft.get_shelf_life() ) {
+            if( ccb::domains::items::get_shelf_life( it ) < ccb::domains::items::get_shelf_life( craft ) ) {
                 return false;
             }
         }
@@ -236,11 +242,11 @@ static bool shelf_life_less_than_each_component( const item &craft )
 // average.
 // An explicit "rot_inherit" recipe setting overrides the automatic choice;
 // "fresh" skips inheritance entirely so the in-progress craft does not rot.
-void item::inherit_rot_from_components( item &it )
+void ccb::domains::items::inherit_rot_from_components( item & /*item_self*/,  item &it )
 {
     rot_inherit_mode mode = rot_inherit_mode::MAX;
-    if( it.is_craft() && it.craft_data_ && it.craft_data_->making ) {
-        mode = it.craft_data_->making->get_rot_inherit();
+    if( it.is_craft() && it.runtime_state().craft_data_ && it.runtime_state().craft_data_->making ) {
+        mode = it.runtime_state().craft_data_->making->get_rot_inherit();
     }
     if( mode == rot_inherit_mode::FRESH ) {
         return;
@@ -249,36 +255,36 @@ void item::inherit_rot_from_components( item &it )
     if( mode == rot_inherit_mode::SHORTEST ) {
         const time_duration shortest_lifespan = get_shortest_lifespan_from_components( it );
         if( shortest_lifespan > 0_turns ) {
-            it.set_rot( std::max( 0_turns, it.get_shelf_life() - shortest_lifespan ) );
+            ccb::domains::items::set_rot( it,  std::max( 0_turns, ccb::domains::items::get_shelf_life( it ) - shortest_lifespan ) );
             return;
         }
         // Fallthrough: all components are rotten
     } else if( mode == rot_inherit_mode::DEFAULT &&
                shelf_life_less_than_each_component( it ) ) {
         const time_duration shortest_lifespan = get_shortest_lifespan_from_components( it );
-        if( shortest_lifespan > 0_turns && shortest_lifespan < it.get_shelf_life() ) {
-            it.set_rot( it.get_shelf_life() - shortest_lifespan );
+        if( shortest_lifespan > 0_turns && shortest_lifespan < ccb::domains::items::get_shelf_life( it ) ) {
+            ccb::domains::items::set_rot( it,  ccb::domains::items::get_shelf_life( it ) - shortest_lifespan );
             return;
         }
         // Fallthrough: shortest_lifespan <= 0_turns (all components are rotten)
     }
 
-    if( mode == rot_inherit_mode::DEFAULT && it.is_craft() && it.craft_data_ &&
-        it.craft_data_->making && !it.craft_data_->disassembly ) {
-        const recipe &making = *it.craft_data_->making;
+    if( mode == rot_inherit_mode::DEFAULT && it.is_craft() && it.runtime_state().craft_data_ &&
+        it.runtime_state().craft_data_->making && !it.runtime_state().craft_data_->disassembly ) {
+        const recipe &making = *it.runtime_state().craft_data_->making;
         if( making.hot_result() || making.removes_raw() ) {
             mode = rot_inherit_mode::PRESERVE_BLEND;
         }
     }
 
     const item *most_rotten = get_most_rotten_component( it );
-    const double max_rot = most_rotten ? most_rotten->get_relative_rot() : 0.0;
+    const double max_rot = most_rotten ? ccb::domains::items::get_relative_rot( *(most_rotten) ) : 0.0;
     switch( mode ) {
         case rot_inherit_mode::SHORTEST:
         case rot_inherit_mode::MAX:
         default:
             if( most_rotten ) {
-                it.set_relative_rot( max_rot );
+                ccb::domains::items::set_relative_rot( it,  max_rot );
             }
             break;
         case rot_inherit_mode::WEIGHTED:
@@ -290,9 +296,9 @@ void item::inherit_rot_from_components( item &it )
                                                  PRESERVE_FLOOR_COEFF * max_rot *
                                                  blend->bad_mass_fraction ) :
                                        blend->weighted_rot;
-                it.set_relative_rot( blended );
+                ccb::domains::items::set_relative_rot( it,  blended );
             } else if( most_rotten ) {
-                it.set_relative_rot( max_rot );
+                ccb::domains::items::set_relative_rot( it,  max_rot );
             }
             break;
         }
@@ -303,44 +309,44 @@ void item::inherit_rot_from_components( item &it )
 
 int item::damage() const
 {
-    return damage_;
+    return runtime_state_.damage_;
 }
 
 int item::degradation() const
 {
-    int ret = degradation_;
+    int ret = runtime_state_.degradation_;
     for( fault_id f : faults ) {
         ret += f.obj().degradation_mod();
     }
     return ret;
 }
 
-void item::rand_degradation()
+void ccb::domains::items::rand_degradation( item &item_self )
 {
-    if( type->degrade_increments() == 0 ) {
+    if( item_self.type->degrade_increments() == 0 ) {
         return; // likely count_by_charges
     }
-    set_degradation( rng( 0, damage() ) * 50.0f / type->degrade_increments() );
+    item_self.set_degradation( rng( 0, item_self.damage() ) * 50.0f / item_self.type->degrade_increments() );
 }
 
 int item::damage_level( bool precise ) const
 {
-    return precise ? damage_ : type->damage_level( damage_ );
+    return precise ? runtime_state_.damage_ : type->damage_level( runtime_state_.damage_ );
 }
 
-bool item::activation_success() const
+bool ccb::domains::items::activation_success( const item &item_self )
 {
     // Should be itype::damage_max_ - 1, but for some reason it's private.
-    return rng( 0, 3999 ) - damage_ >= 0;
+    return rng( 0, 3999 ) - item_self.runtime_state().damage_ >= 0;
 }
 
-float item::damage_adjusted_melee_weapon_damage( float value, const damage_type_id &dt ) const
+float ccb::domains::items::damage_adjusted_melee_weapon_damage( const item &item_self,  float value, const damage_type_id &dt )
 {
-    if( max_damage() == 0 ) {
+    if( item_self.max_damage() == 0 ) {
         return value; // items without a damage range don't have partial damage
     }
 
-    for( fault_id fault : faults ) {
+    for( fault_id fault : item_self.faults ) {
         for( const std::tuple<int, float, damage_type_id> &damage_mod : fault.obj().melee_damage_mod() ) {
             const damage_type_id dmg_type_of_fault = std::get<2>( damage_mod );
             if( dt == dmg_type_of_fault ) {
@@ -351,24 +357,24 @@ float item::damage_adjusted_melee_weapon_damage( float value, const damage_type_
         }
     }
 
-    return std::max( 0.0f, value * ( 1.0f - 0.1f * std::max( 0, damage_level() - 1 ) ) );
+    return std::max( 0.0f, value * ( 1.0f - 0.1f * std::max( 0, item_self.damage_level() - 1 ) ) );
 }
 
-float item::damage_adjusted_gun_damage( float value ) const
+float ccb::domains::items::damage_adjusted_gun_damage( const item &item_self,  float value )
 {
-    if( max_damage() == 0 ) {
+    if( item_self.max_damage() == 0 ) {
         return value; // items without a damage range don't have partial damage
     }
-    return value - 2 * std::max( 0, damage_level() - 1 );
+    return value - 2 * std::max( 0, item_self.damage_level() - 1 );
 }
 
-float item::damage_adjusted_armor_resist( float value, const damage_type_id &dmg_type ) const
+float ccb::domains::items::damage_adjusted_armor_resist( const item &item_self,  float value, const damage_type_id &dmg_type )
 {
-    if( max_damage() == 0 ) {
+    if( item_self.max_damage() == 0 ) {
         return value; // items without a damage range don't have partial damage
     }
 
-    for( fault_id fault : faults ) {
+    for( fault_id fault : item_self.faults ) {
         for( const std::tuple<int, float, damage_type_id> &damage_mod : fault.obj().armor_mod() ) {
             const damage_type_id dmg_type_of_fault = std::get<2>( damage_mod );
             if( dmg_type == dmg_type_of_fault ) {
@@ -379,36 +385,36 @@ float item::damage_adjusted_armor_resist( float value, const damage_type_id &dmg
         }
     }
 
-    return std::max( 0.0f, value * ( 1.0f - std::max( 0, damage_level() - 1 ) * 0.125f ) );
+    return std::max( 0.0f, value * ( 1.0f - std::max( 0, item_self.damage_level() - 1 ) * 0.125f ) );
 }
 
 void item::set_damage( int qty )
 {
-    const int target_damage = std::clamp( qty, degradation_, max_damage() );
-    const int delta = target_damage - damage_;
-    mod_damage( delta );
+    const int target_damage = std::clamp( qty, runtime_state_.degradation_, max_damage() );
+    const int delta = target_damage - runtime_state_.damage_;
+    ccb::domains::items::mod_damage( *this,  delta );
 }
 
-void item::force_set_damage( int qty )
+void ccb::domains::items::force_set_damage( item &item_self,  int qty )
 {
-    damage_ = std::clamp( qty, degradation_, max_damage() );
+    item_self.runtime_state().damage_ = std::clamp( qty, item_self.runtime_state().degradation_, item_self.max_damage() );
 }
 
 void item::set_degradation( int qty )
 {
     if( type->degrade_increments() > 0 ) {
-        degradation_ = std::clamp( qty, 0, max_damage() );
+        runtime_state_.degradation_ = std::clamp( qty, 0, max_damage() );
     } else {
-        degradation_ = 0;
+        runtime_state_.degradation_ = 0;
     }
     // maybe should use set_damage() instead, but we trust damage is set before the degradation
-    force_set_damage( damage_ );
+    ccb::domains::items::force_set_damage( *this,  runtime_state_.damage_ );
 }
 
-std::string item::degradation_symbol() const
+std::string ccb::domains::items::degradation_symbol( const item &item_self )
 {
-    const int inc = max_damage() / 5;
-    const int dgr_lvl = degradation() / ( inc > 0 ? inc : 1 );
+    const int inc = item_self.max_damage() / 5;
+    const int dgr_lvl = item_self.degradation() / ( inc > 0 ? inc : 1 );
     std::string dgr_symbol;
 
     switch( dgr_lvl ) {
@@ -428,17 +434,17 @@ std::string item::degradation_symbol() const
             dgr_symbol = colorize( "\u2581", c_red );
             break;
     }
-    return type->degrade_increments() == 0 ? "" : dgr_symbol;
+    return item_self.type->degrade_increments() == 0 ? "" : dgr_symbol;
 }
 
-bool item::has_fault( const fault_id &fault ) const
+bool ccb::domains::items::has_fault( const item &item_self,  const fault_id &fault )
 {
-    return faults.count( fault );
+    return item_self.faults.count( fault );
 }
 
-bool item::has_fault_of_type( const std::string &fault_type ) const
+bool ccb::domains::items::has_fault_of_type( const item &item_self,  const std::string &fault_type )
 {
-    for( const fault_id &f : faults ) {
+    for( const fault_id &f : item_self.faults ) {
         if( f.obj().type() == fault_type ) {
             return true;
         }
@@ -446,9 +452,9 @@ bool item::has_fault_of_type( const std::string &fault_type ) const
     return false;
 }
 
-bool item::has_fault_flag( const std::string &searched_flag ) const
+bool ccb::domains::items::has_fault_flag( const item &item_self,  const std::string &searched_flag )
 {
-    for( const fault_id &fault : faults ) {
+    for( const fault_id &fault : item_self.faults ) {
         if( fault->has_flag( searched_flag ) ) {
             return true;
         }
@@ -456,20 +462,20 @@ bool item::has_fault_flag( const std::string &searched_flag ) const
     return false;
 }
 
-std::string item::get_fault_description( const fault_id &f_id ) const
+std::string ccb::domains::items::get_fault_description( const item &item_self,  const fault_id &f_id )
 {
-    return string_format( f_id.obj().description(), type->nname( 1 ) );
+    return string_format( f_id.obj().description(), item_self.type->nname( 1 ) );
 }
 
-bool item::can_have_fault( const fault_id &f_id )
+bool ccb::domains::items::can_have_fault( item &item_self,  const fault_id &f_id )
 {
     // f_id fault is not defined in itype
-    if( type->faults.get_specific_weight( f_id ) == 0 ) {
+    if( item_self.type->faults.get_specific_weight( f_id ) == 0 ) {
         return false;
     }
 
     // f_id is blocked by some another fault
-    for( const fault_id &faults_of_item : faults ) {
+    for( const fault_id &faults_of_item : item_self.faults ) {
         for( const fault_id &blocked_fault : faults_of_item.obj().get_block_faults() ) {
             if( f_id == blocked_fault ) {
                 return false;
@@ -505,14 +511,14 @@ float fault_rate_multiplier( const item &it )
 }
 } // namespace
 
-bool item::set_fault( const fault_id &f_id, bool force, const Character *holder,
+bool ccb::domains::items::set_fault( item &item_self,  const fault_id &f_id, bool force, const Character *holder,
                       bool skip_rate_mult )
 {
-    if( !force && !can_have_fault( f_id ) ) {
+    if( !force && !ccb::domains::items::can_have_fault( item_self,  f_id ) ) {
         return false;
     }
     if( !skip_rate_mult ) {
-        const float mult = fault_rate_multiplier( *this );
+        const float mult = fault_rate_multiplier( item_self );
         if( mult < 1.0f && !x_in_y( mult, 1.0 ) ) {
             return false;
         }
@@ -521,26 +527,26 @@ bool item::set_fault( const fault_id &f_id, bool force, const Character *holder,
     // if f_id fault blocks fault A, we should remove fault A before applying fault f_id
     // can't have chipped blade if the blade is gone
     for( const fault_id &f_blocked : f_id.obj().get_block_faults() ) {
-        remove_fault( f_blocked );
+        ccb::domains::items::remove_fault( item_self,  f_blocked );
     }
 
-    if( holder != nullptr && holder->capabilities().requires_prompts && holder->has_item( *this ) ) {
+    if( holder != nullptr && holder->capabilities().requires_prompts && holder->has_item( item_self ) ) {
         const std::string raw = f_id.obj().message();
         if( !raw.empty() ) {
-            holder->add_msg_if_player( m_bad, string_format( raw, tname() ) );
+            holder->add_msg_if_player( m_bad, string_format( raw, item_self.tname() ) );
         }
     }
 
-    faults.insert( f_id );
-    mod_damage( f_id->instant_damage(), holder );
+    item_self.faults.insert( f_id );
+    ccb::domains::items::mod_damage( item_self,  f_id->instant_damage(), holder );
     return true;
 }
 
-void item::set_random_fault_of_type( const std::string &fault_type, bool force,
+void ccb::domains::items::set_random_fault_of_type( item &item_self,  const std::string &fault_type, bool force,
                                      const Character *holder, bool skip_rate_mult )
 {
     if( force ) {
-        set_fault( random_entry( faults::all_of_type( fault_type ) ), true, holder,
+        ccb::domains::items::set_fault( item_self,  random_entry( faults::all_of_type( fault_type ) ), true, holder,
                    skip_rate_mult );
         return;
     }
@@ -548,15 +554,15 @@ void item::set_random_fault_of_type( const std::string &fault_type, bool force,
     weighted_int_list<fault_id> faults_by_type;
     // Fresh items (damage_level 0, e.g. crafting defect rolls) draw from the full
     // pool; higher severities unlock as the item takes further damage.
-    const int lvl = damage_level();
+    const int lvl = item_self.damage_level();
     fault_severity max_allowed = fault_severity::critical;
     if( lvl == 1 ) {
         max_allowed = fault_severity::minor;
     } else if( lvl == 2 ) {
         max_allowed = fault_severity::major;
     }
-    for( const std::pair<fault_id, int> &f : type->faults ) {
-        if( f.first.obj().type() == fault_type && can_have_fault( f.first ) &&
+    for( const std::pair<fault_id, int> &f : item_self.type->faults ) {
+        if( f.first.obj().type() == fault_type && ccb::domains::items::can_have_fault( item_self,  f.first ) &&
             f.first->severity() <= max_allowed ) {
             faults_by_type.add( f.first, f.second );
         }
@@ -564,128 +570,128 @@ void item::set_random_fault_of_type( const std::string &fault_type, bool force,
     }
 
     if( !faults_by_type.empty() ) {
-        set_fault( *faults_by_type.pick(), force, holder, skip_rate_mult );
+        ccb::domains::items::set_fault( item_self,  *faults_by_type.pick(), force, holder, skip_rate_mult );
     }
 
 }
 
-bool item::remove_fault( const fault_id &fault_id )
+bool ccb::domains::items::remove_fault( item &item_self,  const fault_id &fault_id )
 {
-    size_t count = faults.size();
-    faults.erase( fault_id );
-    return count != faults.size();
+    size_t count = item_self.faults.size();
+    item_self.faults.erase( fault_id );
+    return count != item_self.faults.size();
 }
 
-void item::remove_single_fault_of_type( const std::string &fault_type )
+void ccb::domains::items::remove_single_fault_of_type( item &item_self,  const std::string &fault_type )
 {
-    for( const fault_id f : faults ) {
+    for( const fault_id f : item_self.faults ) {
         if( f.obj().type() == fault_type ) {
-            faults.erase( f );
+            item_self.faults.erase( f );
             return;
         }
     }
 }
 
-bool item::goes_bad() const
+bool ccb::domains::items::goes_bad( const item &item_self )
 {
-    if( item_internal::goes_bad_cache_is_for( this ) ) {
+    if( item_internal::goes_bad_cache_is_for( (&item_self) ) ) {
         return item_internal::goes_bad_cache_fetch();
     }
-    if( has_flag( flag_PROCESSING ) ) {
+    if( item_self.has_flag( flag_PROCESSING ) ) {
         return false;
     }
-    if( is_corpse() ) {
+    if( item_self.is_corpse() ) {
         // Corpses rot only if they are made of rotting materials
         // They also only rot if they are not dormant
-        if( corpse->has_flag( mon_flag_DORMANT ) ) {
+        if( item_self.runtime_state().corpse_ptr()->has_flag( mon_flag_DORMANT ) ) {
             return false;
         }
-        return made_of_any( materials::get_rotting() );
+        return ccb::domains::items::made_of_any( item_self,  materials::get_rotting() );
     }
-    return is_comestible() && get_comestible()->spoils != 0_turns;
+    return item_self.is_comestible() && item_self.get_comestible()->spoils != 0_turns;
 }
 
-time_duration item::get_shelf_life() const
+time_duration ccb::domains::items::get_shelf_life( const item &item_self )
 {
-    if( goes_bad() ) {
-        if( is_comestible() ) {
-            return get_comestible()->spoils;
-        } else if( is_corpse() ) {
+    if( ccb::domains::items::goes_bad( item_self ) ) {
+        if( item_self.is_comestible() ) {
+            return item_self.get_comestible()->spoils;
+        } else if( item_self.is_corpse() ) {
             return 24_hours;
         }
     }
     return 0_turns;
 }
 
-double item::get_relative_rot() const
+double ccb::domains::items::get_relative_rot( const item &item_self )
 {
-    if( goes_bad() ) {
-        return rot / get_shelf_life();
+    if( ccb::domains::items::goes_bad( item_self ) ) {
+        return item_self.runtime_state().rot / ccb::domains::items::get_shelf_life( item_self );
     }
     return 0;
 }
 
-void item::set_relative_rot( double val )
+void ccb::domains::items::set_relative_rot( item &item_self,  double val )
 {
-    if( goes_bad() ) {
-        rot = get_shelf_life() * val;
+    if( ccb::domains::items::goes_bad( item_self ) ) {
+        item_self.runtime_state().rot = ccb::domains::items::get_shelf_life( item_self ) * val;
         // calc_rot uses last_temp_check (when it's not turn_zero) instead of bday.
         // this makes sure the rotting starts from now, not from bday.
         // if this item is the result of smoking or milling don't do this, we want to start from bday.
-        if( !has_flag( flag_PROCESSING_RESULT ) ) {
-            last_temp_check = calendar::turn;
+        if( !item_self.has_flag( flag_PROCESSING_RESULT ) ) {
+            item_self.runtime_state().last_temp_check = calendar::turn;
         }
     }
 }
 
-void item::set_rot( time_duration val )
+void ccb::domains::items::set_rot( item &item_self,  time_duration val )
 {
-    rot = val;
+    item_self.runtime_state().rot = val;
 }
 
-void item::randomize_rot()
+void ccb::domains::items::randomize_rot( item &item_self )
 {
-    if( is_comestible() && get_comestible()->spoils > 0_turns ) {
+    if( item_self.is_comestible() && item_self.get_comestible()->spoils > 0_turns ) {
         const time_duration age_from_zero = calendar::turn - calendar::start_of_cataclysm;
-        const time_duration cap = get_shelf_life() * 2;
+        const time_duration cap = ccb::domains::items::get_shelf_life( item_self ) * 2;
         time_duration base_rot = std::min( age_from_zero, cap );
         const double x_input = rng_float( 0.0, 1.0 );
         const double k_rot = ( 1.0 - x_input ) / ( 1.0 + 2.0 * x_input );
-        time_duration extra = get_shelf_life() * 0.25 * k_rot;
-        set_rot( std::min( base_rot + extra, cap ) );
+        time_duration extra = ccb::domains::items::get_shelf_life( item_self ) * 0.25 * k_rot;
+        ccb::domains::items::set_rot( item_self,  std::min( base_rot + extra, cap ) );
         // Applied historical rot up to now, future rot calculations should
         // continue from the current turn (unless this is a processing result).
-        if( !has_flag( flag_PROCESSING_RESULT ) ) {
-            last_temp_check = calendar::turn;
+        if( !item_self.has_flag( flag_PROCESSING_RESULT ) ) {
+            item_self.runtime_state().last_temp_check = calendar::turn;
         }
     }
 
-    for( item_pocket *pocket : contents.get_container_pockets() ) {
+    for( item_pocket *pocket : item_self.get_contents().get_container_pockets() ) {
         if( pocket->spoil_multiplier() > 0.0f ) {
             for( item *subitem : pocket->all_items_top() ) {
-                subitem->randomize_rot();
+                ccb::domains::items::randomize_rot( *(subitem) );
             }
         }
     }
 }
 
-int item::spoilage_sort_order( const float base_spoil_multiplier ) const
+int ccb::domains::items::spoilage_sort_order( const item &item_self,  const float base_spoil_multiplier )
 {
     int bottom = std::numeric_limits<int>::max();
 
     bool any_goes_bad = false;
     time_duration min_spoil_time = calendar::INDEFINITELY_LONG_DURATION;
-    visit_items( [&]( item * const node, item * const parent ) {
-        if( node && node->goes_bad() ) {
+    item_self.visit_items( [&]( item * const node, item * const parent ) {
+        if( node && ccb::domains::items::goes_bad( *(node) ) ) {
             float spoil_multiplier = base_spoil_multiplier;
             if( parent ) {
-                const item_pocket *const parent_pocket = parent->contained_where( *node );
+                const item_pocket *const parent_pocket = ccb::domains::items::contained_where( *(parent),  *node );
                 if( parent_pocket ) {
                     spoil_multiplier *= parent_pocket->spoil_multiplier();
                 }
             }
             if( spoil_multiplier > 0.0f ) {
-                time_duration remaining_shelf_life = node->get_shelf_life() - node->rot;
+                time_duration remaining_shelf_life = ccb::domains::items::get_shelf_life( *(node) ) - node->runtime_state().rot;
                 if( !any_goes_bad || min_spoil_time * spoil_multiplier > remaining_shelf_life ) {
                     any_goes_bad = true;
                     min_spoil_time = remaining_shelf_life / spoil_multiplier;
@@ -698,10 +704,10 @@ int item::spoilage_sort_order( const float base_spoil_multiplier ) const
         return to_turns<int>( min_spoil_time );
     }
 
-    if( get_comestible() ) {
-        if( get_category_shallow().get_id() == item_category_food ) {
+    if( item_self.get_comestible() ) {
+        if( ccb::domains::items::get_category_shallow( item_self ).get_id() == item_category_food ) {
             return bottom - 3;
-        } else if( get_category_shallow().get_id() == item_category_drugs ) {
+        } else if( ccb::domains::items::get_category_shallow( item_self ).get_id() == item_category_drugs ) {
             return bottom - 2;
         } else {
             return bottom - 1;
@@ -720,14 +726,14 @@ int item::spoilage_sort_order( const float base_spoil_multiplier ) const
  * Above 145°F (63°C), the rate of rot decreases to ~636 rot/hour
  * Rot stops below 32 F (0C)
  */
-float item::calc_hourly_rotpoints_at_temp( const units::temperature &temp ) const
+float ccb::domains::items::calc_hourly_rotpoints_at_temp( const item &item_self,  const units::temperature &temp )
 {
     const units::temperature dropoff = units::from_fahrenheit( 38 ); // F, ~3 C
     const float max_rot_temp = 105; // F, ~41 C, Maximum rotting rate is at this temperature
     const float safe_temp = 145; // F, ~63 C, threshold above which rot is severely slowed
 
     // Cryogenic rot is much simpler, rot simply idicates how many turns the item might survive outside of cryogenic storage, so they rot as if temperature was 65F.
-    if( has_flag( flag_CRYOGENIC_ROT ) && temp > units::from_fahrenheit( -320 ) ) {
+    if( item_self.has_flag( flag_CRYOGENIC_ROT ) && temp > units::from_fahrenheit( -320 ) ) {
         return 3600.f;
     }
     if( temp <= temperatures::freezing ) {
@@ -750,27 +756,27 @@ float item::calc_hourly_rotpoints_at_temp( const units::temperature &temp ) cons
     }
 }
 
-void item::calc_rot( units::temperature temp, const float spoil_modifier,
+void ccb::domains::items::calc_rot( item &item_self,  units::temperature temp, const float spoil_modifier,
                      const time_duration &time_delta )
 {
     // Avoid needlessly calculating already rotten things.  Corpses should
     // always rot away and food rots away at twice the shelf life.  If the food
     // is in a sealed container they won't rot away, this avoids needlessly
     // calculating their rot in that case.
-    if( !is_corpse() && get_relative_rot() > 2.0 ) {
+    if( !item_self.is_corpse() && ccb::domains::items::get_relative_rot( item_self ) > 2.0 ) {
         return;
     }
 
-    if( has_own_flag( flag_FROZEN ) ) {
+    if( item_self.has_own_flag( flag_FROZEN ) ) {
         return;
     }
 
     // rot modifier
     float factor = spoil_modifier;
-    if( is_corpse() && has_flag( flag_FIELD_DRESS ) ) {
+    if( item_self.is_corpse() && item_self.has_flag( flag_FIELD_DRESS ) ) {
         factor *= 0.75;
     }
-    if( has_own_flag( flag_MUSHY ) ) {
+    if( item_self.has_own_flag( flag_MUSHY ) ) {
         factor *= 3.0;
     }
     // Food irradiation can quadruple the shelf life.
@@ -779,51 +785,51 @@ void item::calc_rot( units::temperature temp, const float spoil_modifier,
     // > patties treated at 5.0 kGy did not spoil until 42 days.
     // > The nonirradiated control samples for both batches of ground beef spoiled within 7 days
     // We get 0.5, 0.33, and 0.167. 0.25 seems reasonable for irradiation
-    if( has_own_flag( flag_IRRADIATED ) ) {
+    if( item_self.has_own_flag( flag_IRRADIATED ) ) {
         factor *= 0.25;
     }
 
-    if( has_own_flag( flag_COLD ) ) {
+    if( item_self.has_own_flag( flag_COLD ) ) {
         temp = std::min( temperatures::fridge, temp );
     }
 
-    rot += factor * time_delta / 1_seconds * calc_hourly_rotpoints_at_temp( temp ) * 1_turns /
+    item_self.runtime_state().rot += factor * time_delta / 1_seconds * ccb::domains::items::calc_hourly_rotpoints_at_temp( item_self,  temp ) * 1_turns /
            ( 1_hours / 1_seconds );
 }
 
-double item::get_relative_rot_after( const units::temperature temp,
+double ccb::domains::items::get_relative_rot_after( const item &item_self,  const units::temperature temp,
                                      const float spoil_modifier,
-                                     const time_duration &time_delta ) const
+                                     const time_duration &time_delta )
 {
-    item simulated = *this;
-    simulated.calc_rot( temp, spoil_modifier, time_delta );
-    return simulated.get_relative_rot();
+    item simulated = item_self;
+    ccb::domains::items::calc_rot( simulated,  temp, spoil_modifier, time_delta );
+    return ccb::domains::items::get_relative_rot( simulated );
 }
 
-void item::calc_rot_while_processing( time_duration processing_duration )
+void ccb::domains::items::calc_rot_while_processing( item &item_self,  time_duration processing_duration )
 {
-    if( !has_own_flag( flag_PROCESSING ) ) {
-        debugmsg( "calc_rot_while_processing called on non smoking item: %s", tname() );
+    if( !item_self.has_own_flag( flag_PROCESSING ) ) {
+        debugmsg( "calc_rot_while_processing called on non smoking item: %s", item_self.tname() );
         return;
     }
 
     // Apply no rot or temperature while smoking
-    last_temp_check += processing_duration;
+    item_self.runtime_state().last_temp_check += processing_duration;
 }
 
-bool item::process_decay_in_air( map &here, Character *carrier, const tripoint_bub_ms &pos,
+bool ccb::domains::items::process_decay_in_air( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos,
                                  int max_air_exposure_hours,
                                  time_duration time_delta )
 {
-    if( !has_own_flag( flag_FROZEN ) ) {
+    if( !item_self.has_own_flag( flag_FROZEN ) ) {
         double environment_multiplier = here.is_outside( pos ) ? 2.0 : 1.0;
-        time_duration new_air_exposure = time_duration::from_seconds( item_counter ) + time_delta *
+        time_duration new_air_exposure = time_duration::from_seconds( item_self.item_counter ) + time_delta *
                                          rng_normal( 0.9, 1.1 ) * environment_multiplier;
         if( new_air_exposure >= time_duration::from_hours( max_air_exposure_hours ) ) {
-            type->transform_into.value().transform( carrier, *this, true );
+            item_self.type->transform_into.value().transform( carrier, item_self, true );
             return true;
         }
-        item_counter = to_seconds<int>( new_air_exposure );
+        item_self.item_counter = to_seconds<int>( new_air_exposure );
     }
     return false;
 }
@@ -833,17 +839,17 @@ bool item::process_decay_in_air( map &here, Character *carrier, const tripoint_b
     #pragma optimize( "", off )
 #endif
 
-bool item::damage_type_can_damage_items( const damage_type_id &dmg_type ) const
+bool ccb::domains::items::damage_type_can_damage_items( const item & /*item_self*/,  const damage_type_id &dmg_type )
 {
     return dmg_type->physical;
 }
 
 template<typename bodypart_target>
-float item::resist( const damage_type_id &dmg_type, const bool to_self,
+float ccb::domains::items::resist( const item &item_self,  const damage_type_id &dmg_type, const bool to_self,
                     const bodypart_target &bp,
-                    const int resist_value ) const
+                    const int resist_value )
 {
-    if( is_null() ) {
+    if( item_self.is_null() ) {
         return 0.0f;
     }
 
@@ -859,27 +865,27 @@ float item::resist( const damage_type_id &dmg_type, const bool to_self,
     // Implicit item damage immunity for damage types listed prior to bash
     // Acid/fire immunity would be handled in _environmental_resist, but there are more
     // dmg types that do not affect items such as PURE/COLD etc..
-    if( to_self && !damage_type_can_damage_items( dmg_type ) ) {
+    if( to_self && !ccb::domains::items::damage_type_can_damage_items( item_self,  dmg_type ) ) {
         return std::numeric_limits<float>::max();
     }
 
     const bool bp_null = bp == bodypart_target();
-    const std::vector<const part_material *> &armor_mats = armor_made_of( bp );
-    const float avg_thickness = bp_null ? get_thickness() : get_thickness( bp );
-    return _resist( dmg_type, to_self, resist_value, bp_null, armor_mats, avg_thickness );
+    const std::vector<const part_material *> &armor_mats = ccb::domains::items::armor_made_of( item_self, bp );
+    const float avg_thickness = bp_null ? ccb::domains::items::get_thickness( item_self ) : ccb::domains::items::get_thickness( item_self, bp );
+    return ccb::domains::items::_resist( item_self,  dmg_type, to_self, resist_value, bp_null, armor_mats, avg_thickness );
 }
-template float item::resist<bodypart_id>( const damage_type_id &dmg_type,
-        const bool to_self, const bodypart_id &bp, const int resist_value ) const;
-template float item::resist<sub_bodypart_id>( const damage_type_id &dmg_type,
-        const bool to_self, const sub_bodypart_id &bp, const int resist_value ) const;
+template float ccb::domains::items::resist<bodypart_id>( const item &item_self, const damage_type_id &dmg_type,
+        const bool to_self, const bodypart_id &bp, const int resist_value );
+template float ccb::domains::items::resist<sub_bodypart_id>( const item &item_self, const damage_type_id &dmg_type,
+        const bool to_self, const sub_bodypart_id &bp, const int resist_value );
 
-float item::_resist( const damage_type_id &dmg_type, bool to_self, int resist_value,
+float ccb::domains::items::_resist( const item &item_self,  const damage_type_id &dmg_type, bool to_self, int resist_value,
                      const bool bp_null,
                      const std::vector<const part_material *> &armor_mats,
-                     const float avg_thickness ) const
+                     const float avg_thickness )
 {
     if( dmg_type->env ) {
-        return _environmental_resist( dmg_type, to_self, resist_value, bp_null, armor_mats );
+        return ccb::domains::items::_environmental_resist( item_self,  dmg_type, to_self, resist_value, bp_null, armor_mats );
     }
 
     std::optional<std::pair<damage_type_id, float>> derived;
@@ -888,9 +894,9 @@ float item::_resist( const damage_type_id &dmg_type, bool to_self, int resist_va
     }
 
     float resist = 0.0f;
-    float mod = get_clothing_mod_val_for_damage_type( dmg_type );
+    float mod = ccb::domains::items::get_clothing_mod_val_for_damage_type( item_self,  dmg_type );
 
-    const float damage_scale = damage_adjusted_armor_resist( 1.0f, dmg_type );
+    const float damage_scale = ccb::domains::items::damage_adjusted_armor_resist( item_self,  1.0f, dmg_type );
 
     if( !bp_null ) {
         // If we have armour portion materials for this body part, use that instead
@@ -916,9 +922,9 @@ float item::_resist( const damage_type_id &dmg_type, bool to_self, int resist_va
     }
 
     // base resistance
-    const std::map<material_id, int> mats = made_of();
+    const std::map<material_id, int> mats = item_self.made_of();
     if( !mats.empty() ) {
-        const int total = type->mat_portion_total == 0 ? 1 : type->mat_portion_total;
+        const int total = item_self.type->mat_portion_total == 0 ? 1 : item_self.type->mat_portion_total;
         for( const auto &m : mats ) {
             float tmp_add = 0.f;
             if( derived.has_value() && !m.first->has_dedicated_resist( dmg_type ) ) {
@@ -935,10 +941,10 @@ float item::_resist( const damage_type_id &dmg_type, bool to_self, int resist_va
     return ( resist * avg_thickness + mod ) * damage_scale;
 }
 
-float item::_environmental_resist( const damage_type_id &dmg_type, const bool to_self,
+float ccb::domains::items::_environmental_resist( const item &item_self,  const damage_type_id &dmg_type, const bool to_self,
                                    int base_env_resist,
                                    const bool bp_null,
-                                   const std::vector<const part_material *> &armor_mats ) const
+                                   const std::vector<const part_material *> &armor_mats )
 {
     if( to_self ) {
         // Currently no items are damaged by acid, and fire is handled elsewhere
@@ -951,7 +957,7 @@ float item::_environmental_resist( const damage_type_id &dmg_type, const bool to
     }
 
     float resist = 0.0f;
-    float mod = get_clothing_mod_val_for_damage_type( dmg_type );
+    float mod = ccb::domains::items::get_clothing_mod_val_for_damage_type( item_self,  dmg_type );
 
     if( !bp_null ) {
         // If we have armour portion materials for this body part, use that instead
@@ -965,7 +971,7 @@ float item::_environmental_resist( const damage_type_id &dmg_type, const bool to
                 }
                 resist += tmp_add;
             }
-            const int env = get_env_resist( base_env_resist );
+            const int env = ccb::domains::items::get_env_resist( item_self,  base_env_resist );
             if( env < 10 ) {
                 resist *= env / 10.0f;
             }
@@ -973,9 +979,9 @@ float item::_environmental_resist( const damage_type_id &dmg_type, const bool to
         return resist + mod;
     }
 
-    const std::map<material_id, int> mats = made_of();
+    const std::map<material_id, int> mats = item_self.made_of();
     if( !mats.empty() ) {
-        const int total = type->mat_portion_total == 0 ? 1 : type->mat_portion_total;
+        const int total = item_self.type->mat_portion_total == 0 ? 1 : item_self.type->mat_portion_total;
         // Not sure why cut and bash get an armor thickness bonus but acid/fire doesn't,
         // but such is the way of the code.
         for( const auto &m : mats ) {
@@ -991,7 +997,7 @@ float item::_environmental_resist( const damage_type_id &dmg_type, const bool to
         resist /= total;
     }
 
-    const int env = get_env_resist( base_env_resist );
+    const int env = ccb::domains::items::get_env_resist( item_self,  base_env_resist );
     if( env < 10 ) {
         // Low env protection means it doesn't prevent acid seeping in.
         resist *= env / 10.0f;
@@ -1009,13 +1015,13 @@ int item::max_damage() const
     return type->damage_max();
 }
 
-float item::get_relative_health() const
+float ccb::domains::items::get_relative_health( const item &item_self )
 {
-    const int max_dmg = max_damage();
+    const int max_dmg = item_self.max_damage();
     if( max_dmg == 0 ) { // count_by_charges items
         return 1.0f;
     }
-    return 1.0f - static_cast<float>( damage() ) / max_dmg;
+    return 1.0f - static_cast<float>( item_self.damage() ) / max_dmg;
 }
 
 static int get_degrade_amount( const item &it, int dmgNow_, int dmgPrev )
@@ -1031,38 +1037,38 @@ static int get_degrade_amount( const item &it, int dmgNow_, int dmgPrev )
     return std::max( facNow_ - facPrev, 0 ) * max_dmg / degrade_increments;
 }
 
-bool item::mod_damage( int qty, const Character *holder )
+bool ccb::domains::items::mod_damage( item &item_self,  int qty, const Character *holder )
 {
-    if( has_flag( flag_UNBREAKABLE ) ) {
+    if( item_self.has_flag( flag_UNBREAKABLE ) ) {
         return false;
     }
-    if( has_flag( flag_DURABLE ) && qty > 0 ) {
+    if( item_self.has_flag( flag_DURABLE ) && qty > 0 ) {
         qty = std::max( static_cast<int>( qty * DURABLE_DAMAGE_MULT ), 1 );
     }
-    if( max_damage() == 0 ) {
+    if( item_self.max_damage() == 0 ) {
         // Items with no damage range (ammo, liquid/gas comestibles) lose units
         // when damaged instead of accumulating damage. Stackable resources have
         // a real damage range and fall through to the normal damage path below,
         // so the whole stack shares a single damage value.
-        charges -= std::min( type->stack_size * qty / itype::damage_scale, charges );
-        const bool destroy = charges == 0;
+        item_self.charges -= std::min( item_self.type->stack_size * qty / itype::damage_scale, item_self.charges );
+        const bool destroy = item_self.charges == 0;
         return destroy; // return destroy = true if no charges
     } else {
-        const int dmg_before = damage_;
-        const bool destroy = ( damage_ + qty ) > max_damage();
-        force_set_damage( damage_ + qty );
-        if( damage_ != dmg_before ) {
+        const int dmg_before = item_self.runtime_state().damage_;
+        const bool destroy = ( item_self.runtime_state().damage_ + qty ) > item_self.max_damage();
+        ccb::domains::items::force_set_damage( item_self,  item_self.runtime_state().damage_ + qty );
+        if( item_self.runtime_state().damage_ != dmg_before ) {
         }
 
-        if( qty > 0 && !destroy && ( get_category_shallow().get_id() != item_category_veh_parts ||
+        if( qty > 0 && !destroy && ( ccb::domains::items::get_category_shallow( item_self ).get_id() != item_category_veh_parts ||
                                      get_option<bool>( "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) ) { // apply automatic degradation
-            set_degradation( degradation_ + get_degrade_amount( *this, damage_, dmg_before ) );
+            item_self.set_degradation( item_self.runtime_state().degradation_ + get_degrade_amount( item_self, item_self.runtime_state().damage_, dmg_before ) );
         }
 
         // TODO: think about better way to telling the game what faults should be applied when
         if( qty > 0 ) {
             for( int i = 0; i < qty; i += itype::damage_scale ) {
-                set_random_fault_of_type( "mechanical_damage", false, holder );
+                ccb::domains::items::set_random_fault_of_type( item_self,  "mechanical_damage", false, holder );
             }
         }
 
@@ -1070,49 +1076,49 @@ bool item::mod_damage( int qty, const Character *holder )
     }
 }
 
-bool item::inc_damage( const Character *holder )
+bool ccb::domains::items::inc_damage( item &item_self,  const Character *holder )
 {
-    return mod_damage( itype::damage_scale, holder );
+    return ccb::domains::items::mod_damage( item_self,  itype::damage_scale, holder );
 }
 
-int item::repairable_levels() const
+int ccb::domains::items::repairable_levels( const item &item_self )
 {
-    const int levels = type->damage_level( damage_ ) - type->damage_level( degradation_ );
+    const int levels = item_self.type->damage_level( item_self.runtime_state().damage_ ) - item_self.type->damage_level( item_self.runtime_state().degradation_ );
 
     return levels > 0
            ? levels                    // full integer levels of damage
-           : damage() > degradation(); // partial level of damage can still be repaired
+           : item_self.damage() > item_self.degradation(); // partial level of damage can still be repaired
 }
 
-item::armor_status item::damage_armor_durability( damage_unit &du, damage_unit &premitigated,
+item::armor_status ccb::domains::items::damage_armor_durability( item &item_self,  damage_unit &du, damage_unit &premitigated,
         const bodypart_id &bp,
         double enchant_multiplier,
         const Character *holder )
 {
     //Energy shields aren't damaged by attacks but do get their health variable reduced.  They are also only
     //damaged by the damage types they actually protect against.
-    if( has_var( "ENERGY_SHIELD_HP" ) && resist( du.type, false, bp ) > 0.0f ) {
-        double shield_hp = get_var( "ENERGY_SHIELD_HP", 0.0 );
+    if( item_self.has_var( "ENERGY_SHIELD_HP" ) && ccb::domains::items::resist( item_self,  du.type, false, bp ) > 0.0f ) {
+        double shield_hp = item_self.get_var( "ENERGY_SHIELD_HP", 0.0 );
         shield_hp -= premitigated.amount;
-        set_var( "ENERGY_SHIELD_HP", shield_hp );
+        item_self.set_var( "ENERGY_SHIELD_HP", shield_hp );
         if( shield_hp > 0 ) {
-            return armor_status::UNDAMAGED;
+            return item::armor_status::UNDAMAGED;
         } else {
             //Shields deliberately ignore the enchantment multiplier, as the health mechanic wouldn't make sense otherwise.
-            mod_damage( itype::damage_scale * 6, holder );
-            return armor_status::DESTROYED;
+            ccb::domains::items::mod_damage( item_self,  itype::damage_scale * 6, holder );
+            return item::armor_status::DESTROYED;
         }
     }
 
-    if( has_flag( flag_UNBREAKABLE ) || enchant_multiplier <= 0.0f ) {
-        return armor_status::UNDAMAGED;
+    if( item_self.has_flag( flag_UNBREAKABLE ) || enchant_multiplier <= 0.0f ) {
+        return item::armor_status::UNDAMAGED;
     }
 
     // We want armor's own resistance to this type, not the resistance it grants
-    double armors_own_resist = resist( du.type, true, bp );
+    double armors_own_resist = ccb::domains::items::resist( item_self,  du.type, true, bp );
     if( armors_own_resist > 1000.0 ) {
         // This is some weird type that doesn't damage armors
-        return armor_status::UNDAMAGED;
+        return item::armor_status::UNDAMAGED;
     }
     /*
     * Armor damage chance is calculated using the logistics function.
@@ -1126,43 +1132,43 @@ item::armor_status item::damage_armor_durability( damage_unit &du, damage_unit &
     *  Fragile items have a smaller growth rate for damage chance (k) and are more likely to be damaged
     *  even at low damage absorbed.
     */
-    armors_own_resist = has_flag( flag_FRAGILE ) ? armors_own_resist * 0.6666 : std::max( 10.0,
+    armors_own_resist = item_self.has_flag( flag_FRAGILE ) ? armors_own_resist * 0.6666 : std::max( 10.0,
                         armors_own_resist * 1.3333 );
-    double k = has_flag( flag_FRAGILE ) ? 0.1 : 1.0;
+    double k = item_self.has_flag( flag_FRAGILE ) ? 0.1 : 1.0;
     double damage_chance = 0.8 / ( 1.0 + std::exp( -k * ( premitigated.amount - armors_own_resist ) ) )
                            * enchant_multiplier;
 
     // Scale chance of article taking damage based on the number of parts it covers.
     // This represents large articles being able to take more punishment
     // before becoming ineffective or being destroyed
-    if( !has_flag( flag_FRAGILE ) ) {
-        damage_chance = damage_chance / get_covered_body_parts().count();
+    if( !item_self.has_flag( flag_FRAGILE ) ) {
+        damage_chance = damage_chance / ccb::domains::items::get_covered_body_parts( item_self ).count();
     }
     add_msg_debug( debugmode::DF_CREATURE, "Chance to degrade armor %s: %.2f%%",
-                   tname(), damage_chance * 100.0 );
-    if( has_flag( flag_STURDY ) && premitigated.amount < armors_own_resist ) {
-        return armor_status::UNDAMAGED;
+                   item_self.tname(), damage_chance * 100.0 );
+    if( item_self.has_flag( flag_STURDY ) && premitigated.amount < armors_own_resist ) {
+        return item::armor_status::UNDAMAGED;
     } else if( x_in_y( damage_chance, 1.0 ) ) {
-        return mod_damage( itype::damage_scale * enchant_multiplier, holder ) ? armor_status::DESTROYED :
-               armor_status::DAMAGED;
+        return ccb::domains::items::mod_damage( item_self,  itype::damage_scale * enchant_multiplier, holder ) ? item::armor_status::DESTROYED :
+               item::armor_status::DAMAGED;
     }
-    return armor_status::UNDAMAGED;
+    return item::armor_status::UNDAMAGED;
 }
 
 
-item::armor_status item::damage_armor_transforms( damage_unit &du, double enchant_multiplier ) const
+item::armor_status ccb::domains::items::damage_armor_transforms( const item &item_self,  damage_unit &du, double enchant_multiplier )
 {
     if( enchant_multiplier <= 0.0f ) {
-        return armor_status::UNDAMAGED;
+        return item::armor_status::UNDAMAGED;
     }
 
     // We want armor's own resistance to this type, not the resistance it grants
-    const float armors_own_resist = resist( du.type, true );
+    const float armors_own_resist = ccb::domains::items::resist( item_self,  du.type, true );
 
     // to avoid dumb chip damage plates shouldn't ever transform if they take less than
     // 20% of their protection in damage
     if( du.amount / armors_own_resist < 0.2f ) {
-        return armor_status::UNDAMAGED;
+        return item::armor_status::UNDAMAGED;
     }
 
     // plates are rated to survive 3 shots at the caliber they protect
@@ -1173,17 +1179,17 @@ item::armor_status item::damage_armor_transforms( damage_unit &du, double enchan
 
     if( roll_to_break < break_chance ) {
         //the plate is broken
-        return armor_status::TRANSFORMED;
+        return item::armor_status::TRANSFORMED;
     }
-    return armor_status::UNDAMAGED;
+    return item::armor_status::UNDAMAGED;
 }
 
-std::string item::damage_indicator() const
+std::string ccb::domains::items::damage_indicator( const item &item_self )
 {
-    return cata::options::damage_indicators[damage_level()];
+    return cata::options::damage_indicators[item_self.damage_level()];
 }
 
-std::string item::durability_indicator( bool include_intact ) const
+std::string ccb::domains::items::durability_indicator( const item &item_self,  bool include_intact )
 {
     const std::string item_health_option = get_option<std::string>( "ITEM_HEALTH" );
     const bool show_bars_only = item_health_option == "bars";
@@ -1194,11 +1200,11 @@ std::string item::durability_indicator( bool include_intact ) const
     std::string bars;
     std::string description;
     if( show_bars ) {
-        bars = damage_indicator() + degradation_symbol() + "\u00A0";
+        bars = ccb::domains::items::damage_indicator( item_self ) + ccb::domains::items::degradation_symbol( item_self ) + "\u00A0";
     }
-    if( damage() < 0 ) {
+    if( item_self.damage() < 0 ) {
         if( show_description ) {
-            if( is_gun() ) {
+            if( item_self.is_gun() ) {
                 description = pgettext( "damage adjective", "accurized " );
             } else {
                 description = pgettext( "damage adjective", "reinforced " );
@@ -1212,9 +1218,9 @@ std::string item::durability_indicator( bool include_intact ) const
         }
         return bars + description;
     }
-    if( has_flag( flag_CORPSE ) ) {
-        if( damage() > 0 ) {
-            switch( damage_level() ) {
+    if( item_self.has_flag( flag_CORPSE ) ) {
+        if( item_self.damage() > 0 ) {
+            switch( item_self.damage_level() ) {
                 case 1:
                     return pgettext( "damage adjective", "bruised " );
                 case 2:
@@ -1229,7 +1235,7 @@ std::string item::durability_indicator( bool include_intact ) const
     if( show_bars_only ) {
         return bars;
     }
-    description = string_format( "%s ", get_base_material().dmg_adj( damage_level() ) );
+    description = string_format( "%s ", ccb::domains::items::get_base_material( item_self ).dmg_adj( item_self.damage_level() ) );
     if( description == " " ) {
         if( include_intact ) {
             description = _( "fully intact " );
@@ -1243,24 +1249,24 @@ std::string item::durability_indicator( bool include_intact ) const
     return bars + description;
 }
 
-const std::set<itype_id> &item::repaired_with() const
+const std::set<itype_id> &ccb::domains::items::repaired_with( const item &item_self )
 {
     static std::set<itype_id> no_repair;
     static std::set<itype_id> tools;
     tools.clear();
 
-    std::copy_if( type->repair.begin(), type->repair.end(), std::inserter( tools, tools.begin() ),
+    std::copy_if( item_self.type->repair.begin(), item_self.type->repair.end(), std::inserter( tools, tools.begin() ),
     []( const itype_id & i ) {
         return !item_is_blacklisted( i );
     } );
 
-    return has_flag( flag_NO_REPAIR ) ? no_repair : tools;
+    return item_self.has_flag( flag_NO_REPAIR ) ? no_repair : tools;
 }
 
-bool item::can_repair_with( const material_id &mat_ident ) const
+bool ccb::domains::items::can_repair_with( const item &item_self,  const material_id &mat_ident )
 {
-    auto mat = type->repairs_with.find( mat_ident );
-    return mat != type->repairs_with.end();
+    auto mat = item_self.type->repairs_with.find( mat_ident );
+    return mat != item_self.type->repairs_with.end();
 }
 
 bool item::is_broken() const
@@ -1269,34 +1275,34 @@ bool item::is_broken() const
     if( combined_hot_flags() & bit ) {
         return true;
     }
-    return has_fault_flag( std::string( "ITEM_BROKEN" ) );
+    return ccb::domains::items::has_fault_flag( *this,  std::string( "ITEM_BROKEN" ) );
 }
 
-bool item::is_broken_on_active() const
+bool ccb::domains::items::is_broken_on_active( const item &item_self )
 {
     constexpr uint64_t bit = static_cast<uint64_t>( hot_flag_bit::ITEM_BROKEN );
-    if( combined_hot_flags() & bit ) {
+    if( item_self.combined_hot_flags() & bit ) {
         return true;
     }
-    if( has_fault_flag( std::string( "ITEM_BROKEN" ) ) ) {
+    if( ccb::domains::items::has_fault_flag( item_self,  std::string( "ITEM_BROKEN" ) ) ) {
         return true;
     }
-    return wetness && has_flag( flag_WATER_BREAK_ACTIVE );
+    return item_self.wetness && item_self.has_flag( flag_WATER_BREAK_ACTIVE );
 }
 
-std::set<fault_id> item::faults_potential() const
+std::set<fault_id> ccb::domains::items::faults_potential( const item &item_self )
 {
     std::set<fault_id> res;
-    for( const std::pair<fault_id, int> &fault_pair : type->faults ) {
+    for( const std::pair<fault_id, int> &fault_pair : item_self.type->faults ) {
         res.insert( fault_pair.first );
     }
     return res;
 }
 
-std::set<fault_id> item::faults_potential_of_type( const std::string &fault_type ) const
+std::set<fault_id> ccb::domains::items::faults_potential_of_type( const item &item_self,  const std::string &fault_type )
 {
     std::set<fault_id> res;
-    for( const std::pair<fault_id, int> &some_fault : type->faults ) {
+    for( const std::pair<fault_id, int> &some_fault : item_self.type->faults ) {
         if( some_fault.first->type() == fault_type ) {
             res.emplace( some_fault.first );
         }
@@ -1304,13 +1310,13 @@ std::set<fault_id> item::faults_potential_of_type( const std::string &fault_type
     return res;
 }
 
-float item::simulate_burn( fire_data &frd ) const
+float ccb::domains::items::simulate_burn( const item &item_self,  fire_data &frd )
 {
-    const std::map<material_id, int> &mats = made_of();
+    const std::map<material_id, int> &mats = item_self.made_of();
     float smoke_added = 0.0f;
     float time_added = 0.0f;
     float burn_added = 0.0f;
-    const units::volume vol = base_volume();
+    const units::volume vol = ccb::domains::items::base_volume( item_self );
     const int effective_intensity = frd.contained ? 3 : frd.fire_intensity;
     for( const auto &m : mats ) {
         const mat_burn_data &bd = m.first->burn_data( effective_intensity );
@@ -1331,7 +1337,7 @@ float item::simulate_burn( fire_data &frd ) const
             burn_added += bd.burn * volume_burn_rate * m.second;
         }
     }
-    const int mat_total = type->mat_portion_total == 0 ? 1 : type->mat_portion_total;
+    const int mat_total = item_self.type->mat_portion_total == 0 ? 1 : item_self.type->mat_portion_total;
 
     // Liquids that don't burn well smother fire well instead.
     // Compare current_phase directly instead of made_of( phase_id::LIQUID ):
@@ -1339,7 +1345,7 @@ float item::simulate_burn( fire_data &frd ) const
     // avoids an out-of-line call plus its is_null() check. current_phase is only
     // ever set from type->phase, so a null item can never be LIQUID and this
     // stays equivalent to made_of( phase_id::LIQUID ).
-    if( current_phase == phase_id::LIQUID && time_added < 200 ) {
+    if( item_self.runtime_state().current_phase == phase_id::LIQUID && time_added < 200 ) {
         time_added -= rng( 400.0 * to_liter( vol ), 1200.0 * to_liter( vol ) );
     } else if( mats.size() > 1 ) {
         // Average the materials
@@ -1352,8 +1358,8 @@ float item::simulate_burn( fire_data &frd ) const
     }
 
     // Fire will depend on amount of fuel if stackable
-    if( count_by_charges() ) {
-        int stack_burnt = std::max( 1, count() / type->stack_size );
+    if( item_self.count_by_charges() ) {
+        int stack_burnt = std::max( 1, item_self.count() / item_self.type->stack_size );
         time_added *= stack_burnt;
         smoke_added *= stack_burnt;
         burn_added *= stack_burnt;
@@ -1364,54 +1370,54 @@ float item::simulate_burn( fire_data &frd ) const
     return burn_added;
 }
 
-bool item::burn( fire_data &frd )
+bool ccb::domains::items::burn( item &item_self,  fire_data &frd )
 {
     constexpr uint64_t unbreakable_bit = static_cast<uint64_t>( hot_flag_bit::UNBREAKABLE );
-    if( combined_hot_flags() & unbreakable_bit ) {
+    if( item_self.combined_hot_flags() & unbreakable_bit ) {
         return false;
     }
-    float burn_added = simulate_burn( frd );
+    float burn_added = ccb::domains::items::simulate_burn( item_self,  frd );
 
     if( burn_added <= 0 ) {
         return false;
     }
 
-    if( count_by_charges() ) {
-        if( type->volume == 0_ml ) {
-            charges = 0;
+    if( item_self.count_by_charges() ) {
+        if( item_self.type->volume == 0_ml ) {
+            item_self.charges = 0;
         } else {
-            charges -= roll_remainder( burn_added * 250_ml * type->stack_size /
-                                       ( 3.0 * type->volume ) );
+            item_self.charges -= roll_remainder( burn_added * 250_ml * item_self.type->stack_size /
+                                       ( 3.0 * item_self.type->volume ) );
         }
 
-        return charges <= 0;
+        return item_self.charges <= 0;
     }
 
-    if( is_corpse() ) {
-        const mtype *mt = get_mtype();
-        if( active && mt != nullptr && burnt + burn_added > mt->hp &&
+    if( item_self.is_corpse() ) {
+        const mtype *mt = ccb::domains::items::get_mtype( item_self );
+        if( item_self.active && mt != nullptr && item_self.burnt + burn_added > mt->hp &&
             !mt->burn_into.is_null() && mt->burn_into.is_valid() ) {
-            corpse = &get_mtype()->burn_into.obj();
+            item_self.runtime_state().ensure_corpse_data().corpse = &ccb::domains::items::get_mtype( item_self )->burn_into.obj();
             // Delay rezing
-            set_age( 0_turns );
-            burnt = 0;
+            ccb::domains::items::set_age( item_self,  0_turns );
+            item_self.burnt = 0;
             return false;
         }
-    } else if( has_temperature() ) {
-        heat_up();
+    } else if( ccb::domains::items::has_temperature( item_self ) ) {
+        ccb::domains::items::heat_up( item_self );
     }
 
-    contents.heat_up();
+    item_self.get_contents().heat_up();
 
-    burnt += roll_remainder( burn_added );
+    item_self.burnt += roll_remainder( burn_added );
 
-    const int vol = base_volume() / 250_ml;
-    return burnt >= vol * 3;
+    const int vol = ccb::domains::items::base_volume( item_self ) / 250_ml;
+    return item_self.burnt >= vol * 3;
 }
 
-bool item::flammable( int threshold ) const
+bool ccb::domains::items::flammable( const item &item_self,  int threshold )
 {
-    const std::map<material_id, int> &mats = made_of();
+    const std::map<material_id, int> &mats = item_self.made_of();
     if( mats.empty() ) {
         // Don't know how to burn down something made of nothing.
         return false;
@@ -1429,7 +1435,7 @@ bool item::flammable( int threshold ) const
         flammability += bd.fuel * m.second;
         volume_per_turn += bd.volume_per_turn * m.second;
     }
-    const int total = type->mat_portion_total == 0 ? 1 : type->mat_portion_total;
+    const int total = item_self.type->mat_portion_total == 0 ? 1 : item_self.type->mat_portion_total;
     flammability /= total;
     volume_per_turn /= total;
 
@@ -1437,7 +1443,7 @@ bool item::flammable( int threshold ) const
         return flammability > 0;
     }
 
-    units::volume vol = base_volume();
+    units::volume vol = ccb::domains::items::base_volume( item_self );
     if( volume_per_turn > 0_ml && volume_per_turn < vol ) {
         flammability = flammability * volume_per_turn / vol;
     } else {
@@ -1448,52 +1454,52 @@ bool item::flammable( int threshold ) const
     return flammability > threshold;
 }
 
-bool item::will_explode_in_fire() const
+bool ccb::domains::items::will_explode_in_fire( const item &item_self )
 {
-    if( type->explode_in_fire ) {
+    if( item_self.type->explode_in_fire ) {
         return true;
     }
 
-    if( type->ammo && ( type->ammo->special_cookoff || type->ammo->cookoff ) ) {
+    if( item_self.type->ammo && ( item_self.type->ammo->special_cookoff || item_self.type->ammo->cookoff ) ) {
         return true;
     }
 
     return false;
 }
 
-bool item::has_rotten_away() const
+bool ccb::domains::items::has_rotten_away( const item &item_self )
 {
-    if( is_corpse() && !can_revive() ) {
-        return get_rot() > 10_days;
+    if( item_self.is_corpse() && !ccb::domains::items::can_revive( item_self ) ) {
+        return ccb::domains::items::get_rot( item_self ) > 10_days;
     } else {
-        return get_relative_rot() > 2.0;
+        return ccb::domains::items::get_relative_rot( item_self ) > 2.0;
     }
 }
 
-void item::apply_freezerburn()
+void ccb::domains::items::apply_freezerburn( item &item_self )
 {
-    if( !has_flag( flag_FREEZERBURN ) ) {
+    if( !item_self.has_flag( flag_FREEZERBURN ) ) {
         return;
     }
-    set_flag( flag_MUSHY );
+    item_self.set_flag( flag_MUSHY );
 }
 
-bool item::process_temperature_rot( float insulation, const tripoint_bub_ms &pos, map &here,
+bool ccb::domains::items::process_temperature_rot( item &item_self,  float insulation, const tripoint_bub_ms &pos, map &here,
                                     Character *carrier, const temperature_flag flag, float spoil_modifier, bool watertight_container )
 {
     const time_point now = calendar::turn;
 
     // if player debug menu'd the time backward it breaks stuff, just reset the
     // last_temp_check in this case
-    if( now - last_temp_check < 0_turns ) {
-        reset_temp_check();
+    if( now - item_self.runtime_state().last_temp_check < 0_turns ) {
+        ccb::domains::items::reset_temp_check( item_self );
         return false;
     }
 
     // process temperature and rot at most once every 100_turns (10 min)
     // note we're also gated by item::processing_speed
     time_duration smallest_interval = 10_minutes;
-    if( now - last_temp_check < smallest_interval && units::to_joule_per_gram( specific_energy ) > 0 ) {
+    if( now - item_self.runtime_state().last_temp_check < smallest_interval && units::to_joule_per_gram( item_self.specific_energy ) > 0 ) {
         return false;
     }
 
@@ -1526,12 +1532,12 @@ bool item::process_temperature_rot( float insulation, const tripoint_bub_ms &pos
         temp += units::from_fahrenheit_delta( 5 );
     }
 
-    time_point time = last_temp_check;
-    item_internal::scoped_goes_bad_cache _cache( this );
-    const bool process_rot = goes_bad() && spoil_modifier != 0;
-    const bool decays_in_air = !watertight_container && has_flag( flag_DECAYS_IN_AIR ) &&
-                               type->transform_into;
-    int64_t max_air_exposure_hours = decays_in_air ? get_property_int64_t( "max_air_exposure_hours" ) :
+    time_point time = item_self.runtime_state().last_temp_check;
+    item_internal::scoped_goes_bad_cache _cache( (&item_self) );
+    const bool process_rot = ccb::domains::items::goes_bad( item_self ) && spoil_modifier != 0;
+    const bool decays_in_air = !watertight_container && item_self.has_flag( flag_DECAYS_IN_AIR ) &&
+                               item_self.type->transform_into;
+    int64_t max_air_exposure_hours = decays_in_air ? ccb::domains::items::get_property_int64_t( item_self,  "max_air_exposure_hours" ) :
                                      0;
 
     if( now - time > 1_hours ) {
@@ -1593,20 +1599,20 @@ bool item::process_temperature_rot( float insulation, const tripoint_bub_ms &pos
             // Calculate item temperature from environment temperature
             // If the time was more than 2 d ago we do not care about item temperature.
             if( now - time < 2_days ) {
-                calc_temp( env_temperature, insulation, time_delta );
+                ccb::domains::items::calc_temp( item_self,  env_temperature, insulation, time_delta );
             }
-            last_temp_check = time;
+            item_self.runtime_state().last_temp_check = time;
 
             if( decays_in_air &&
-                process_decay_in_air( here, carrier, pos, max_air_exposure_hours, time_delta ) ) {
+                ccb::domains::items::process_decay_in_air( item_self,  here, carrier, pos, max_air_exposure_hours, time_delta ) ) {
                 return false;
             }
 
             // Calculate item rot
             if( process_rot ) {
-                calc_rot( env_temperature, spoil_modifier, time_delta );
+                ccb::domains::items::calc_rot( item_self,  env_temperature, spoil_modifier, time_delta );
 
-                if( has_rotten_away() && carrier == nullptr ) {
+                if( ccb::domains::items::has_rotten_away( item_self ) && carrier == nullptr ) {
                     // No need to track item that will be gone
                     return true;
                 }
@@ -1617,23 +1623,23 @@ bool item::process_temperature_rot( float insulation, const tripoint_bub_ms &pos
     // Remaining <1 h from above
     // and items that are held near the player
     if( now - time > smallest_interval ) {
-        calc_temp( temp, insulation, now - time );
-        last_temp_check = now;
+        ccb::domains::items::calc_temp( item_self,  temp, insulation, now - time );
+        item_self.runtime_state().last_temp_check = now;
 
         if( decays_in_air &&
-            process_decay_in_air( here, carrier, pos, max_air_exposure_hours, now - time ) ) {
+            ccb::domains::items::process_decay_in_air( item_self,  here, carrier, pos, max_air_exposure_hours, now - time ) ) {
             return false;
         }
 
         if( process_rot ) {
-            calc_rot( temp, spoil_modifier, now - time );
-            return has_rotten_away() && carrier == nullptr;
+            ccb::domains::items::calc_rot( item_self,  temp, spoil_modifier, now - time );
+            return ccb::domains::items::has_rotten_away( item_self ) && carrier == nullptr;
         }
     }
 
     // Just now created items will get here.
-    if( units::to_joule_per_gram( specific_energy ) < 0 ) {
-        set_item_temperature( temp );
+    if( units::to_joule_per_gram( item_self.specific_energy ) < 0 ) {
+        ccb::domains::items::set_item_temperature( item_self,  temp );
     }
     return false;
 }
@@ -1643,24 +1649,24 @@ bool item::is_filthy() const
     return has_flag( flag_FILTHY );
 }
 
-time_duration item::age() const
+time_duration ccb::domains::items::age( const item &item_self )
 {
-    return calendar::turn - birthday();
+    return calendar::turn - ccb::domains::items::birthday( item_self );
 }
 
-void item::set_age( const time_duration &age )
+void ccb::domains::items::set_age( item &item_self,  const time_duration &age )
 {
-    set_birthday( time_point( calendar::turn ) - age );
+    ccb::domains::items::set_birthday( item_self,  time_point( calendar::turn ) - age );
 }
 
-time_point item::birthday() const
+time_point ccb::domains::items::birthday( const item &item_self )
 {
-    return bday;
+    return item_self.runtime_state().bday;
 }
 
-void item::set_birthday( const time_point &bday )
+void ccb::domains::items::set_birthday( item &item_self,  const time_point &bday )
 {
-    this->bday = std::max( calendar::turn_zero, bday );
+    item_self.runtime_state().bday = std::max( calendar::turn_zero, bday );
 }
 
 void rot_spawn_data::load( const JsonObject &jo, bool was_loaded )

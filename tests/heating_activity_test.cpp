@@ -25,6 +25,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const flag_id json_flag_HOT( "HOT" );
 
@@ -65,7 +66,7 @@ TEST_CASE( "chemistry_set_can_heat_with_its_hotplate", "[activity][heating]" )
     item_location kit = you.i_add( item( itype_chemistry_set ) );
     REQUIRE( kit );
     REQUIRE( kit->type->get_use( "HEAT_ALL_ITEMS" ) );
-    const auto connection = kit->link_to( here.veh_at( pos ), link_state::vehicle_port );
+    const auto connection = ccb::domains::items::link_to( *(kit),  here.veh_at( pos ), link_state::vehicle_port );
     INFO( connection.str() );
     REQUIRE( connection.success() );
     const heater source = find_heater( &you, kit.get_item(), false );

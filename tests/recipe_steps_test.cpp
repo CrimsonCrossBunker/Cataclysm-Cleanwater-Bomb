@@ -43,6 +43,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 
@@ -943,7 +945,7 @@ static void advance_until_step( avatar &guy, int target_step )
                 craft = &*guy.get_wielded_item();
             }
         }
-        if( craft && craft->get_current_step() >= target_step ) {
+        if( craft && ccb::domains::items::get_current_step( *(craft) ) >= target_step ) {
             break;
         }
         guy.set_moves( 100 );
@@ -1030,18 +1032,18 @@ TEST_CASE( "step_transitions_exact_boundaries", "[recipe][steps][crafting]" )
 
     // Just before step 0 boundary
     advance_turns( guy, step_0_turns - 1 );
-    CHECK( craft->get_current_step() == 0 );
+    CHECK( ccb::domains::items::get_current_step( *(craft) ) == 0 );
 
     // Cross step 0 boundary
     advance_turns( guy, 1 );
-    CHECK( craft->get_current_step() == 1 );
+    CHECK( ccb::domains::items::get_current_step( *(craft) ) == 1 );
     // Remainder should be small (at most one turn's worth of work)
-    CHECK( craft->get_step_progress() >= 0.0 );
-    CHECK( craft->get_step_progress() < 200.0 );
+    CHECK( ccb::domains::items::get_step_progress( *(craft) ) >= 0.0 );
+    CHECK( ccb::domains::items::get_step_progress( *(craft) ) < 200.0 );
 
     // Cross step 1 boundary
     advance_turns( guy, step_1_turns );
-    CHECK( craft->get_current_step() == 2 );
+    CHECK( ccb::domains::items::get_current_step( *(craft) ) == 2 );
 
     // Complete
     run_craft_to_completion( guy );
@@ -1061,8 +1063,8 @@ TEST_CASE( "step_multi_boundary_single_turn", "[recipe][steps][crafting]" )
     guy.set_moves( 100000 );
     guy.mind().activity.do_turn( guy );
 
-    CHECK( craft->get_current_step() == 2 );
-    CHECK( craft->get_step_progress() == Approx( 100000.0 - 60000.0 - 30000.0 ).margin( 100.0 ) );
+    CHECK( ccb::domains::items::get_current_step( *(craft) ) == 2 );
+    CHECK( ccb::domains::items::get_step_progress( *(craft) ) == Approx( 100000.0 - 60000.0 - 30000.0 ).margin( 100.0 ) );
     // Should NOT have completed (need 120000 total)
     CHECK( guy.mind().activity.id() == ACT_CRAFT );
 }
@@ -1112,7 +1114,7 @@ TEST_CASE( "step_exertion_correct_on_resume", "[recipe][steps][crafting]" )
     // Resume
     item *craft = find_craft_item( guy );
     REQUIRE( craft );
-    REQUIRE( craft->get_current_step() == 1 );
+    REQUIRE( ccb::domains::items::get_current_step( *(craft) ) == 1 );
 
     set_time( calendar::turn_zero + 12_hours );
     guy.use( ccb::domains::character::get_item_position( guy,  craft ) );
@@ -1147,7 +1149,7 @@ TEST_CASE( "step_proficiency_learning_targeted", "[recipe][steps][crafting]" )
 
     // Run in step 1 (Sand, no profs) past a 5% tick boundary.
     const int counter_at_step1_entry = craft->item_counter;
-    while( craft->get_current_step() == 1 &&
+    while( ccb::domains::items::get_current_step( *(craft) ) == 1 &&
            craft->item_counter / 500000 == counter_at_step1_entry / 500000 ) {
         guy.set_moves( 100 );
         guy.mind().activity.do_turn( guy );
@@ -1166,7 +1168,7 @@ TEST_CASE( "step_proficiency_learning_targeted", "[recipe][steps][crafting]" )
     // Advance into step 2 (Finish, prof_B). Run past a 5% tick.
     advance_until_step( guy, 2 );
     const int counter_at_step2_entry = craft->item_counter;
-    while( craft->get_current_step() == 2 &&
+    while( ccb::domains::items::get_current_step( *(craft) ) == 2 &&
            craft->item_counter / 500000 == counter_at_step2_entry / 500000 ) {
         guy.set_moves( 100 );
         guy.mind().activity.do_turn( guy );
@@ -1190,7 +1192,7 @@ TEST_CASE( "step_retroactive_repricing", "[recipe][steps][crafting]" )
     // Run 800 turns (2/3 of doubled budget).
     advance_turns( guy, 800 );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
-    CHECK( craft->get_current_step() == 0 );
+    CHECK( ccb::domains::items::get_current_step( *(craft) ) == 0 );
 
     // Grant prof_A. Budget drops to 60000mv. step_progress (~80000) > new budget.
     guy.add_proficiency( proficiency_prof_test_step_a, true );
@@ -1198,7 +1200,7 @@ TEST_CASE( "step_retroactive_repricing", "[recipe][steps][crafting]" )
     // Next turn should transition past step 0.
     guy.set_moves( 100 );
     guy.mind().activity.do_turn( guy );
-    CHECK( craft->get_current_step() == 1 );
+    CHECK( ccb::domains::items::get_current_step( *(craft) ) == 1 );
 }
 
 // progress message contains step name
@@ -1237,14 +1239,14 @@ TEST_CASE( "step_item_state_round_trip", "[recipe][steps][crafting]" )
 
     item *craft = find_craft_item( guy );
     REQUIRE( craft );
-    REQUIRE( craft->get_current_step() == 1 );
-    REQUIRE( craft->get_step_progress() >= 0.0 );
+    REQUIRE( ccb::domains::items::get_current_step( *(craft) ) == 1 );
+    REQUIRE( ccb::domains::items::get_step_progress( *(craft) ) >= 0.0 );
 
     // Advance a few more turns to accumulate some step_progress
     advance_turns( guy, 10 );
 
-    const int saved_step = craft->get_current_step();
-    const double saved_progress = craft->get_step_progress();
+    const int saved_step = ccb::domains::items::get_current_step( *(craft) );
+    const double saved_progress = ccb::domains::items::get_step_progress( *(craft) );
     const int saved_counter = craft->item_counter;
 
     // Serialize
@@ -1264,8 +1266,8 @@ TEST_CASE( "step_item_state_round_trip", "[recipe][steps][crafting]" )
         loaded_item.deserialize( jsin );
     }
 
-    CHECK( loaded_item.get_current_step() == saved_step );
-    CHECK( loaded_item.get_step_progress() == Approx( saved_progress ) );
+    CHECK( ccb::domains::items::get_current_step( loaded_item ) == saved_step );
+    CHECK( ccb::domains::items::get_step_progress( loaded_item ) == Approx( saved_progress ) );
     CHECK( loaded_item.item_counter == saved_counter );
 }
 
@@ -1380,8 +1382,8 @@ TEST_CASE( "step_legacy_migration", "[recipe][steps][crafting]" )
         legacy_item.deserialize( jsin );
     }
     REQUIRE( legacy_item.is_craft() );
-    CHECK( legacy_item.get_current_step() == 0 );
-    CHECK( legacy_item.get_step_progress() == 0.0 );
+    CHECK( ccb::domains::items::get_current_step( legacy_item ) == 0 );
+    CHECK( ccb::domains::items::get_step_progress( legacy_item ) == 0.0 );
     CHECK( legacy_item.item_counter == saved_counter );
 
     // Swap: remove the current craft, add the legacy item
@@ -1406,8 +1408,8 @@ TEST_CASE( "step_legacy_migration", "[recipe][steps][crafting]" )
     guy.mind().activity.do_turn( guy );
 
     // At 60% progress: step 0 is 50% of total, so migration should land in step 1
-    CHECK( legacy_craft->get_current_step() == 1 );
-    CHECK( legacy_craft->get_step_progress() > 0.0 );
+    CHECK( ccb::domains::items::get_current_step( *(legacy_craft) ) == 1 );
+    CHECK( ccb::domains::items::get_step_progress( *(legacy_craft) ) > 0.0 );
 }
 
 // stepless recipe is unaffected by step iteration
@@ -1427,8 +1429,8 @@ TEST_CASE( "stepless_recipe_step_state_unchanged", "[recipe][steps][crafting]" )
     advance_turns( guy, 50 );
     REQUIRE( guy.mind().activity.id() == ACT_CRAFT );
 
-    CHECK( craft->get_current_step() == 0 );
-    CHECK( craft->get_step_progress() == 0.0 );
+    CHECK( ccb::domains::items::get_current_step( *(craft) ) == 0 );
+    CHECK( ccb::domains::items::get_step_progress( *(craft) ) == 0.0 );
 
     // Exertion is recipe-level
     CHECK( guy.mind().activity.exertion_level() == Approx( r.exertion_level() ) );
@@ -2015,7 +2017,7 @@ TEST_CASE( "best_speed_charged_quality_when_charged", "[recipe][steps][tool_spee
     item battery( itype_heavy_battery_cell );
     battery.ammo_set( itype_battery, 100 );
     tool.put_in( battery, pocket_type::MAGAZINE_WELL );
-    REQUIRE( tool.ammo_sufficient( &guy ) );
+    REQUIRE( ccb::domains::items::ammo_sufficient( tool,  &guy ) );
 
     here.add_item( origin, tool );
     guy.invalidate_crafting_inventory();
@@ -2276,7 +2278,7 @@ TEST_CASE( "compute_tool_speeds_charged_quality_npc_crafter", "[recipe][steps][t
     item battery( itype_heavy_battery_cell );
     battery.ammo_set( itype_battery, 100 );
     tool.put_in( battery, pocket_type::MAGAZINE_WELL );
-    REQUIRE( tool.ammo_sufficient( &crafter_npc ) );
+    REQUIRE( ccb::domains::items::ammo_sufficient( tool,  &crafter_npc ) );
     here.add_item( npc_pos, tool );
 
     const recipe &r = recipe_cudgel_test_steps_basic.obj();

@@ -75,6 +75,7 @@
 #include "weather.h"
 #include "widget.h"
 #include "worldfactory.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 namespace conditional_fun
@@ -435,7 +436,7 @@ conditional_t::func f_has_item_category( const JsonObject &jo, std::string_view 
         const_talker const *actor = d.const_actor( is_npc );
         const item_category_id cat_id = item_category_id( category_id.evaluate( d ) );
         const auto items_with = actor->const_items_with( [cat_id]( const item & it ) {
-            return it.get_category_shallow().get_id() == cat_id;
+            return ccb::domains::items::get_category_shallow( it ).get_id() == cat_id;
         } );
         return items_with.size() >= count;
     };

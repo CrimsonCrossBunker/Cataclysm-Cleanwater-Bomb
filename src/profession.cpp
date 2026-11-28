@@ -36,6 +36,10 @@
 #include "type_id.h"
 #include "value_ptr.h"
 #include "visitable.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 struct bionic_data;
 
@@ -634,9 +638,9 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
         for( const itypedec &elem : vec ) {
             item it( elem.type_id, advanced_spawn_time(), item::default_charges_tag {} );
             if( !elem.snip_id.is_null() ) {
-                it.set_snippet( elem.snip_id );
+                ccb::domains::items::set_snippet( it,  elem.snip_id );
             }
-            it = it.in_its_container();
+            it = ccb::domains::items::in_its_container( it );
             result.push_back( it );
         }
     };
@@ -692,7 +696,7 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
         }
         for( auto inner = std::next( outer ); inner != result.end(); ) {
             if( outer->stacks_with( *inner ) ) {
-                outer->merge_charges( *inner );
+                ccb::domains::items::merge_charges( *(outer),  *inner );
                 inner = result.erase( inner );
             } else {
                 ++inner;
@@ -701,7 +705,7 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
     }
 
     result.sort( []( const item & first, const item & second ) {
-        return first.get_layer() < second.get_layer();
+        return ccb::domains::items::get_layer( first ) < ccb::domains::items::get_layer( second );
     } );
     return result;
 }
@@ -1233,11 +1237,11 @@ std::vector<item> json_item_substitution::get_substitution( const item &it,
 
         if( !result.count_by_charges() ) {
             for( int i = 0; i < new_amount; i++ ) {
-                ret.push_back( result.in_its_container() );
+                ret.push_back( ccb::domains::items::in_its_container( result ) );
             }
         } else {
             while( new_amount > 0 ) {
-                const item pushed = result.in_its_container( new_amount );
+                const item pushed = ccb::domains::items::in_its_container( result,  new_amount );
                 new_amount -= pushed.charges_of( inf.new_item );
                 ret.push_back( pushed );
             }

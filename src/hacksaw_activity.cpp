@@ -25,6 +25,8 @@
 #include "translations.h"
 #include "vehicle_tool_use.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 namespace
 {
@@ -34,7 +36,7 @@ std::optional<player_activity> proposed_work( Character &who, const item_locatio
     map &here = get_map();
     if( who.is_dead_state() || who.has_effect( efftype_id( "incorporeal" ) ) ||
         !valid_adjacent_tool_target( adjacent_tool_action::saw, who, here, tool, target ) ||
-        !tool.ammo_sufficient( mounted ? nullptr : &who, "HACKSAW" ) ||
+        !ccb::domains::items::ammo_sufficient( tool,  mounted ? nullptr : &who, "HACKSAW" ) ||
         ( !mounted && ( !portable || portable->is_broken() ||
                         resolve_item_source( who, here, capture_item_source( who, portable ) ) != portable ) ) ) {
         return std::nullopt;
@@ -74,16 +76,16 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
     const time_duration duration = time_duration::from_turns( remaining * weariness / who.get_speed() );
     query += "\n" + std::string( _( "Time to complete: " ) ) +
              colorize( to_string( duration, true ), c_light_gray );
-    if( tool.uses_firing_requirements() ) {
+    if( ccb::domains::items::uses_firing_requirements( tool ) ) {
         const int per_turn = std::max( 1, static_cast<int>( who.get_speed() * weariness ) );
         const int first = std::min( remaining, std::max( 1,
                                     static_cast<int>( who.get_moves() * weariness ) ) );
         const int rest = std::max( 0, remaining - first );
         const int turns = 1 + ( rest + per_turn - 1 ) / per_turn;
         query += "\n" + string_format( _( "This will require: %s." ),
-                                       tool.format_consumption_requirements( "HACKSAW", gun_mode_id( "DEFAULT" ), turns ) );
-    } else if( tool.ammo_required() ) {
-        const int charges = tool.ammo_required() * remaining / 100;
+                                       ccb::domains::items::format_consumption_requirements( tool,  "HACKSAW", gun_mode_id( "DEFAULT" ), turns ) );
+    } else if( ccb::domains::items::ammo_required( tool ) ) {
+        const int charges = ccb::domains::items::ammo_required( tool ) * remaining / 100;
         query += "\n" + ( tool.ammo_current()->ammo->type == ammotype( "battery" ) ?
                           string_format( _( "This will require %d kJ." ), charges ) :
                           string_format( _( "This will require %d %s." ), charges, tool.ammo_current()->nname( charges ) ) );
@@ -109,7 +111,7 @@ bool start_hacksaw_work( Character &who, const item_location &tool,
     if( !proposed ) {
         return false;
     }
-    if( !used->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(used) ) ) {
         who.add_msg_if_player( m_bad,
                                _( "The blade of your %s disconnects at one end, so you put it back into place." ), used->tname() );
         return false;

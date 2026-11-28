@@ -30,6 +30,10 @@
 #include "units_utility.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace smoking_rack
 {
@@ -164,7 +168,7 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
             source = resolve_item_source( who, here, selected.source, pickup_range );
             if( !available_to_load( who, here, source, request.target.position ) ||
                 source->count() < selected.quantity ||
-                ( loading_food && ( !source->is_smokable() || source->rotten() ) ) ||
+                ( loading_food && ( !ccb::domains::items::is_smokable( *(source) ) || ccb::domains::items::rotten( *(source) ) ) ) ||
                 ( loading_fuel && source->typeId() != charcoal ) ) {
                 continue;
             }
@@ -174,7 +178,7 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
             item moved( *source );
             const tripoint_abs_ms source_pos = source.pos_abs();
             if( moved.count_by_charges() ) {
-                const int fits = loading_food ? moved.charges_per_volume( std::max( remaining_food, 0_ml ) ) :
+                const int fits = loading_food ? ccb::domains::items::charges_per_volume( moved,  std::max( remaining_food, 0_ml ) ) :
                                  remaining_fuel;
                 moved.charges = std::min( selected.quantity, fits );
             }
@@ -270,7 +274,7 @@ int fuel_capacity( const furn_id &furniture )
 {
     const itype *pseudo = furniture->crafting_pseudo_item_type();
     const itype *fuel = item::find_type( charcoal );
-    return pseudo && fuel->ammo ? item( pseudo ).ammo_capacity( fuel->ammo->type ) : 0;
+    return pseudo && fuel->ammo ? ccb::domains::items::ammo_capacity( item( pseudo ),  fuel->ammo->type ) : 0;
 }
 
 int fuel_required( units::volume food )
@@ -291,7 +295,7 @@ preparation prepare( Character &who, map &here, const tripoint_bub_ms &pos, bool
     for( item &it : here.i_at( pos ) ) {
         if( it.typeId() == charcoal ) {
             fuel += std::max( it.charges, 0 );
-        } else if( it.is_smokable() ) {
+        } else if( ccb::domains::items::is_smokable( it ) ) {
             food += it.volume();
             if( eject_invalid && it.has_flag( flag_SMOKED ) ) {
                 who.add_msg_if_player(
@@ -362,8 +366,8 @@ bool ignite( Character &who, map &here, const tripoint_bub_ms &pos )
     map_stack items = here.i_at( pos );
     units::volume food = 0_ml;
     for( item &it : items ) {
-        if( it.is_smokable() ) {
-            it.process_temperature_rot( 1, pos, here, nullptr );
+        if( ccb::domains::items::is_smokable( it ) ) {
+            ccb::domains::items::process_temperature_rot( it,  1, pos, here, nullptr );
             it.set_flag( flag_PROCESSING );
             food += it.volume();
         }
@@ -418,11 +422,11 @@ void finish( map &here, const tripoint_bub_ms &examp,
     }
 
     for( item &it : items ) {
-        if( it.is_smokable() && it.has_flag( flag_PROCESSING ) ) {
+        if( ccb::domains::items::is_smokable( it ) && it.has_flag( flag_PROCESSING ) ) {
             if( it.get_comestible()->smoking_result == itype_id::NULL_ID() ) {
                 it.unset_flag( flag_PROCESSING );
             } else {
-                it.calc_rot_while_processing( 6_hours );
+                ccb::domains::items::calc_rot_while_processing( it,  6_hours );
 
                 item result( it.get_comestible()->smoking_result, start_time + 6_hours );
                 if( it.count_by_charges() ) {
@@ -431,21 +435,21 @@ void finish( map &here, const tripoint_bub_ms &examp,
 
                 // Set flag to tell set_relative_rot() to calc from bday not now
                 result.set_flag( flag_PROCESSING_RESULT );
-                result.set_relative_rot( it.get_relative_rot() );
+                ccb::domains::items::set_relative_rot( result,  ccb::domains::items::get_relative_rot( it ) );
                 result.unset_flag( flag_PROCESSING_RESULT );
 
                 recipe rec;
-                result.inherit_flags( it, rec );
+                ccb::domains::items::inherit_flags( result,  it, rec );
                 if( !result.has_flag( flag_NUTRIENT_OVERRIDE ) ) {
                     // If the item has "cooks_like" it will be replaced by that item as a component.
                     if( !it.get_comestible()->cooks_like.is_empty() ) {
                         // Set charges to 1 for stacking purposes.
-                        it = item( it.get_comestible()->cooks_like, it.birthday(), 1 );
+                        it = item( it.get_comestible()->cooks_like, ccb::domains::items::birthday( it ), 1 );
                     }
                     result.components.add( it );
                     // Smoking is always 1:1, so these must be equal for correct kcal/vitamin calculation.
                     result.recipe_charges = it.count();
-                    result.set_flag_recursive( flag_COOKED );
+                    ccb::domains::items::set_flag_recursive( result,  flag_COOKED );
                 }
 
                 it = result;

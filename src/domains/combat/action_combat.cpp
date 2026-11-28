@@ -120,6 +120,7 @@
 #include "mp_melee.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 enum class direction : unsigned int;
 
@@ -336,7 +337,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             const int pre_burst_moves = player_character.get_moves();
 #endif
             if( weapon ) {
-                if( weapon->gun_set_mode( gun_mode_BURST ) || weapon->gun_set_mode( gun_mode_AUTO ) ) {
+                if( ccb::domains::items::gun_set_mode( *(weapon),  gun_mode_BURST ) || ccb::domains::items::gun_set_mode( *(weapon),  gun_mode_AUTO ) ) {
                     avatar_action::fire_wielded_weapon( player_character );
                 }
             }
@@ -348,8 +349,8 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 
         case ACTION_SELECT_FIRE_MODE:
             if( weapon && weapon->is_gun() && !weapon->is_gunmod() ) {
-                if( weapon->gun_all_modes().size() > 1 ) {
-                    weapon->gun_cycle_mode();
+                if( ccb::domains::items::gun_all_modes( *(weapon) ).size() > 1 ) {
+                    ccb::domains::items::gun_cycle_mode( *(weapon) );
                 } else {
                     add_msg( m_info, _( "Your %s has only one firing mode." ), weapon->tname() );
                 }

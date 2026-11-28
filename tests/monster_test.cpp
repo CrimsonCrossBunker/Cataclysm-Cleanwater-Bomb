@@ -72,6 +72,7 @@
 #include "monster_local_cache.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 using move_statistics = statistics<int>;
 
@@ -983,7 +984,7 @@ TEST_CASE( "pet_cargo_uses_all_equipped_storage", "[monster][pet_equipment]" )
     const item cargo( itype_rock );
     REQUIRE( horse.find_pet_storage( cargo ) == backpack );
     int stored = 0;
-    while( backpack->can_contain_directly( cargo ).success() ) {
+    while( ccb::domains::items::can_contain_directly( *(backpack),  cargo ).success() ) {
         REQUIRE( ++stored < 200 );
         REQUIRE( backpack->put_in( cargo, pocket_type::CONTAINER ).success() );
     }

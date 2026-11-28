@@ -1,5 +1,7 @@
 #include "item_pocket.h"
 #include "domains/items/item_sub_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_water( "water" );
 
@@ -218,7 +220,7 @@ bool item_pocket::same_contents( const item_pocket &rhs ) const
     []( const item & a, const item & b ) {
         return a.typeId() == b.typeId() &&
                a.charges == b.charges &&
-               a.same_contents( b );
+               ccb::domains::items::same_contents( a,  b );
     } );
 }
 
@@ -246,7 +248,7 @@ item *restack_charge_items( std::list<item> &contents, item *tracked )
         bool rescan = false;
         size_t previous = end;
         for( size_t inner = head; inner != end; ) {
-            if( inner == outer || !stackable[outer].iter->combine( *stackable[inner].iter ) ) {
+            if( inner == outer || !ccb::domains::items::combine( *(stackable[outer].iter),  *stackable[inner].iter ) ) {
                 previous = inner;
                 inner = stackable[inner].next;
                 continue;
@@ -292,7 +294,7 @@ item *item_pocket::restack( /*const*/ item *it )
                 break;
             }
 
-            if( iter->combine( *next ) ) {
+            if( ccb::domains::items::combine( *(iter),  *next ) ) {
                 // next was placed in iter, check if next was the item that we track
                 if( &( *next ) == ret ) {
                     ret = &( *iter );
@@ -359,13 +361,13 @@ bool item_pocket::better_pocket( const item_pocket &rhs, const item &it, bool ne
         return rhs.spoil_multiplier() < spoil_multiplier();
     }
 
-    if( it.made_of( phase_id::SOLID ) && !it.is_frozen_liquid() ) {
+    if( it.made_of( phase_id::SOLID ) && !ccb::domains::items::is_frozen_liquid( it ) ) {
         if( data->watertight != rhs.data->watertight ) {
             return !rhs.data->watertight;
         }
     }
 
-    if( it.is_frozen_liquid() ) {
+    if( ccb::domains::items::is_frozen_liquid( it ) ) {
         if( data->watertight != rhs.data->watertight ) {
             return rhs.data->watertight;
         }

@@ -39,6 +39,10 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_camera( "camera" );
 static const itype_id itype_camera_pro( "camera_pro" );
@@ -92,9 +96,11 @@ void item::io( Archive &archive, item_load_context context )
     const auto load_corpse = [this]( const std::string & id ) {
         if( itype_id( id ).is_null() ) {
             // backwards compatibility, nullptr should not be stored at all
-            corpse = nullptr;
+            if( runtime_state_.corpse_data_ ) {
+                runtime_state_.corpse_data_->corpse = nullptr;
+            }
         } else {
-            corpse = &mtype_id( id ).obj();
+            runtime_state_.ensure_corpse_data().corpse = &mtype_id( id ).obj();
         }
     };
     archive.template io<const itype>( "typeid", type, load_type, []( const itype & i ) {
@@ -119,23 +125,23 @@ void item::io( Archive &archive, item_load_context context )
 
     archive.io( "energy", energy, 0_mJ );
 
-    int cur_phase = static_cast<int>( current_phase );
+    int cur_phase = static_cast<int>( runtime_state_.current_phase );
     archive.io( "burnt", burnt, 0 );
     archive.io( "poison", poison, 0 );
     archive.io( "frequency", frequency, 0 );
     archive.io( "snip_id", snip_id, snippet_id::NULL_ID() );
     // NB! field is named `irridation` in legacy files
     archive.io( "irridation", irradiation, 0 );
-    archive.io( "bday", bday, calendar::start_of_cataclysm );
+    archive.io( "bday", runtime_state_.bday, calendar::start_of_cataclysm );
     archive.io( "mission_id", mission_id, -1 );
     archive.io( "player_id", player_id, -1 );
     // item variables
-    archive.io( "item_vars", item_vars, io::empty_default_tag() );
+    archive.io( "item_vars", tags_state_.item_vars, io::empty_default_tag() );
     // archive.io fills item_vars without touching has_item_vars_; set it now so
     // the var accessors are correct for the load-time migrations that run below.
     // (The final resync near the end of this function fixes the post-erase state.)
     if constexpr( Archive::is_input::value ) {
-        has_item_vars_ = !item_vars.empty();
+        tags_state_.has_item_vars_ = !tags_state_.item_vars.empty();
     }
 
     // game::legacy_migrate_npctalk_var_prefix( item_vars );
@@ -144,12 +150,12 @@ void item::io( Archive &archive, item_load_context context )
     if( Archive::is_input::value && context == item_load_context::saved_game &&
         savegame_loading_version < 36 ) {
         const std::string prefix = "npctalk_var_";
-        for( auto i = item_vars.begin(); i != item_vars.end(); ) {
+        for( auto i = tags_state_.item_vars.begin(); i != tags_state_.item_vars.end(); ) {
             if( i->first.rfind( prefix, 0 ) == 0 ) {
-                global_variables::impl_t::node_type extracted = ( *item_vars ).extract( i++ );
+                global_variables::impl_t::node_type extracted = ( *tags_state_.item_vars ).extract( i++ );
                 std::string new_key = extracted.key().substr( prefix.size() );
                 extracted.key() = new_key;
-                item_vars.insert( std::move( extracted ) );
+                tags_state_.item_vars.insert( std::move( extracted ) );
             } else {
                 ++i;
             }
@@ -157,7 +163,7 @@ void item::io( Archive &archive, item_load_context context )
     }
 
     if( Archive::is_input::value && context == item_load_context::saved_game ) {
-        if( auto var = item_vars.find( TIED_DOWN_FURNITURE ); var != item_vars.end() ) {
+        if( auto var = tags_state_.item_vars.find( TIED_DOWN_FURNITURE ); var != tags_state_.item_vars.end() ) {
             const furn_str_id furnstr( var->second.str() );
             if( auto it = ccb::internal::savegame_split::furn_migrations().find( furnstr );
                 it != ccb::internal::savegame_split::furn_migrations().end() ) {
@@ -167,24 +173,36 @@ void item::io( Archive &archive, item_load_context context )
     }
 
     // TODO: change default to empty string
-    archive.io( "name", corpse_name, std::string() );
-    archive.io( "owner", owner, faction_id::NULL_ID() );
-    archive.io( "old_owner", old_owner, faction_id::NULL_ID() );
+    std::string tmp_corpse_name = runtime_state_.corpse_name_ref();
+    archive.io( "name", tmp_corpse_name, std::string() );
+    if constexpr( Archive::is_input::value ) {
+        if( !tmp_corpse_name.empty() || runtime_state_.corpse_data_ ) {
+            runtime_state_.ensure_corpse_data().corpse_name = std::move( tmp_corpse_name );
+        }
+    }
+    archive.io( "owner", runtime_state_.owner, faction_id::NULL_ID() );
+    archive.io( "old_owner", runtime_state_.old_owner, faction_id::NULL_ID() );
     archive.io( "invlet", invlet, '\0' );
-    archive.io( "damaged", damage_, 0 );
-    archive.io( "degradation", degradation_, 0 );
+    archive.io( "damaged", runtime_state_.damage_, 0 );
+    archive.io( "degradation", runtime_state_.degradation_, 0 );
     archive.io( "active", active, false );
     archive.io( "is_favorite", is_favorite, false );
     archive.io( "item_counter", item_counter, static_cast<decltype( item_counter )>( 0 ) );
     archive.io( "countdown_point", countdown_point, calendar::turn_max );
     archive.io( "wetness", wetness, 0 );
-    archive.io( "dropped_from", dropped_from, harvest_drop_type_id::NULL_ID() );
-    archive.io( "rot", rot, 0_turns );
-    archive.io( "last_temp_check", last_temp_check, calendar::start_of_cataclysm );
+    harvest_drop_type_id tmp_dropped_from = runtime_state_.dropped_from_id();
+    archive.io( "dropped_from", tmp_dropped_from, harvest_drop_type_id::NULL_ID() );
+    if constexpr( Archive::is_input::value ) {
+        if( !tmp_dropped_from.is_null() || runtime_state_.corpse_data_ ) {
+            runtime_state_.ensure_corpse_data().dropped_from = tmp_dropped_from;
+        }
+    }
+    archive.io( "rot", runtime_state_.rot, 0_turns );
+    archive.io( "last_temp_check", runtime_state_.last_temp_check, calendar::start_of_cataclysm );
     archive.io( "current_phase", cur_phase, static_cast<int>( type->phase ) );
-    archive.io( "techniques", techniques, io::empty_default_tag() );
+    archive.io( "techniques", tags_state_.techniques, io::empty_default_tag() );
     archive.io( "faults", faults, io::empty_default_tag() );
-    archive.io( "item_tags", item_tags, io::empty_default_tag() );
+    archive.io( "item_tags", tags_state_.item_tags, io::empty_default_tag() );
     if( !has_flag( flag_NUTRIENT_OVERRIDE ) ) {
         if constexpr( Archive::is_input::value ) {
             if( context == item_load_context::current_state ) {
@@ -208,14 +226,22 @@ void item::io( Archive &archive, item_load_context context )
     if( Archive::is_input::value && context == item_load_context::saved_game ) {
         unset_flag( flag_ETHEREAL_ITEM );
     }
-    archive.template io<const mtype>( "corpse", corpse, load_corpse,
+    const mtype *tmp_corpse = runtime_state_.corpse_ptr();
+    archive.template io<const mtype>( "corpse", tmp_corpse, load_corpse,
     []( const mtype & i ) {
         return i.id.str();
     } );
-    archive.io( "craft_data", craft_data_, decltype( craft_data_ )() );
+    if constexpr( Archive::is_input::value ) {
+        if( runtime_state_.corpse_data_ && runtime_state_.corpse_data_->corpse == nullptr &&
+            runtime_state_.corpse_data_->corpse_name.empty() &&
+            runtime_state_.corpse_data_->dropped_from.is_null() ) {
+            runtime_state_.corpse_data_.reset();
+        }
+    }
+    archive.io( "craft_data", runtime_state_.craft_data_, decltype( runtime_state_.craft_data_ )() );
     const auto ivload = [this, context]( const std::string & variant ) {
-        if( possible_itype_variant( variant ) ) {
-            set_itype_variant( variant );
+        if( ccb::domains::items::possible_itype_variant( *this,  variant ) ) {
+            ccb::domains::items::set_itype_variant( *this,  variant );
         } else if( context == item_load_context::saved_game ) {
             item_controller->migrate_item_from_variant( *this, variant );
         }
@@ -223,10 +249,10 @@ void item::io( Archive &archive, item_load_context context )
     const auto ivsave = []( const itype_variant_data * iv ) {
         return iv->id;
     };
-    archive.io( "variant", _itype_variant, ivload, ivsave, false );
-    archive.io( "light", light.luminance, nolight.luminance );
-    archive.io( "light_width", light.width, nolight.width );
-    archive.io( "light_dir", light.direction, nolight.direction );
+    archive.io( "variant", runtime_state_._itype_variant, ivload, ivsave, false );
+    archive.io( "light", runtime_state_.light.luminance, nolight.luminance );
+    archive.io( "light_width", runtime_state_.light.width, nolight.width );
+    archive.io( "light_dir", runtime_state_.light.direction, nolight.direction );
 
     static const cata::value_ptr<relic> null_relic_ptr = nullptr;
     archive.io( "relic_data", relic_data, null_relic_ptr );
@@ -235,11 +261,11 @@ void item::io( Archive &archive, item_load_context context )
         relic_data->restore_template_behaviors( *type->relic_data );
     }
     static const cata::value_ptr<link_data> null_link_ptr = nullptr;
-    archive.io( "link_data", link_, null_link_ptr );
-    if( Archive::is_input::value && has_link_data() ) {
-        const optional_vpart_position vp = get_map().veh_at( link().t_abs_pos );
+    archive.io( "link_data", runtime_state_.link_, null_link_ptr );
+    if( Archive::is_input::value && ccb::domains::items::has_link_data( *this ) ) {
+        const optional_vpart_position vp = get_map().veh_at( ccb::domains::items::link( *this ).t_abs_pos );
         if( vp ) {
-            link().t_veh = vp.value().vehicle().get_safe_reference();
+            ccb::domains::items::link( *this ).t_veh = vp.value().vehicle().get_safe_reference();
         }
     }
 
@@ -251,13 +277,13 @@ void item::io( Archive &archive, item_load_context context )
         return;
     }
     if( context == item_load_context::current_state ) {
-        current_phase = static_cast<phase_id>( cur_phase );
-        requires_tags_processing = true;
+        runtime_state_.current_phase = static_cast<phase_id>( cur_phase );
+        tags_state_.requires_tags_processing = true;
         return;
     }
     /* Loading has finished, following code is to ensure consistency and fixes bugs in saves. */
 
-    load_legacy_craft_data( archive, craft_data_ );
+    load_legacy_craft_data( archive, runtime_state_.craft_data_ );
 
     int note = 0;
     const bool note_read = archive.read( "note", note );
@@ -284,14 +310,14 @@ void item::io( Archive &archive, item_load_context context )
 
     // erase all invalid flags (not defined in flags.json)
     // warning was generated earlier on load
-    erase_if( item_tags, [&]( const flag_id & f ) {
+    erase_if( tags_state_.item_tags, [&]( const flag_id & f ) {
         return !f.is_valid();
     } );
 
-    hot_flags_own = 0;
-    const item::FlagsSetType &owned = item_tags;
+    tags_state_.hot_flags_own = 0;
+    const item::FlagsSetType &owned = tags_state_.item_tags;
     for( const flag_id &f : owned ) {
-        hot_flags_own |= hot_bit_for( f );
+        tags_state_.hot_flags_own |= hot_bit_for( f );
     }
 
     if( note_read ) {
@@ -311,7 +337,7 @@ void item::io( Archive &archive, item_load_context context )
     }
 
     // Items from old saves before those items were temperature tracked need activating.
-    if( has_temperature() ) {
+    if( ccb::domains::items::has_temperature( *this ) ) {
         active = true;
     }
     if( !active && ( has_own_flag( flag_HOT ) || has_own_flag( flag_COLD ) ||
@@ -321,7 +347,7 @@ void item::io( Archive &archive, item_load_context context )
     }
 
     // Former comestibles that no longer need temperature tracking
-    if( !has_temperature() && ( last_temp_check != calendar::turn_zero || has_own_flag( flag_HOT ) ||
+    if( !ccb::domains::items::has_temperature( *this ) && ( runtime_state_.last_temp_check != calendar::turn_zero || has_own_flag( flag_HOT ) ||
                                 has_own_flag( flag_COLD ) || has_own_flag( flag_FROZEN ) ) ) {
         bool abort = false;
         if( active ) {
@@ -338,7 +364,7 @@ void item::io( Archive &archive, item_load_context context )
             }
         }
         if( !abort ) {
-            last_temp_check = calendar::turn_zero;
+            runtime_state_.last_temp_check = calendar::turn_zero;
             unset_flag( flag_HOT );
             unset_flag( flag_COLD );
             unset_flag( flag_FROZEN );
@@ -348,15 +374,15 @@ void item::io( Archive &archive, item_load_context context )
     std::string mode;
     if( archive.read( "mode", mode ) ) {
         // only for backward compatibility (nowadays mode is stored in item_vars)
-        gun_set_mode( gun_mode_id( mode ) );
+        ccb::domains::items::gun_set_mode( *this,  gun_mode_id( mode ) );
     }
 
     // Books without any chapters don't need to store a remaining-chapters
     // counter, it will always be 0 and it prevents proper stacking.
-    if( get_chapters() == 0 ) {
-        for( auto it = item_vars.begin(); it != item_vars.end(); ) {
+    if( ccb::domains::items::get_chapters( *this ) == 0 ) {
+        for( auto it = tags_state_.item_vars.begin(); it != tags_state_.item_vars.end(); ) {
             if( it->first.compare( 0, 19, "remaining-chapters-" ) == 0 ) {
-                item_vars.erase( it++ );
+                tags_state_.item_vars.erase( it++ );
             } else {
                 ++it;
             }
@@ -371,21 +397,21 @@ void item::io( Archive &archive, item_load_context context )
     };
 
     for( const std::string &var : removed_item_vars ) {
-        item_vars.erase( var );
+        tags_state_.item_vars.erase( var );
     }
     // The legacy erase loops above may have emptied item_vars; keep the flag exact.
-    has_item_vars_ = !item_vars.empty();
+    tags_state_.has_item_vars_ = !tags_state_.item_vars.empty();
 
-    current_phase = static_cast<phase_id>( cur_phase );
+    runtime_state_.current_phase = static_cast<phase_id>( cur_phase );
     // Liquids that no longer track temperature cannot thaw themselves after loading.
     // Restore their declared phase even if an older save recorded them as frozen.
-    if( !has_temperature() && type->phase == phase_id::LIQUID ) {
+    if( !ccb::domains::items::has_temperature( *this ) && type->phase == phase_id::LIQUID ) {
         unset_flag( flag_FROZEN );
-        current_phase = type->phase;
+        runtime_state_.current_phase = type->phase;
     }
     // override phase if frozen, needed for legacy save
-    if( has_own_flag( flag_FROZEN ) && current_phase == phase_id::LIQUID ) {
-        current_phase = phase_id::SOLID;
+    if( has_own_flag( flag_FROZEN ) && runtime_state_.current_phase == phase_id::LIQUID ) {
+        runtime_state_.current_phase = phase_id::SOLID;
     }
 
     // Activate corpses from old saves
@@ -423,23 +449,23 @@ void item::io( Archive &archive, item_load_context context )
     }
 }
 
-void item::migrate_content_item( const item &contained )
+void ccb::domains::items::migrate_content_item( item &item_self,  const item &contained )
 {
-    if( contained.is_gunmod() || contained.is_toolmod() ) {
-        put_in( contained, pocket_type::MOD );
-    } else if( typeId() == itype_usb_drive ) {
+    if( contained.is_gunmod() || ccb::domains::items::is_toolmod( contained ) ) {
+        item_self.put_in( contained, pocket_type::MOD );
+    } else if( item_self.typeId() == itype_usb_drive ) {
         // as of this migration, only usb_drive has any software in it.
-        put_in( contained, pocket_type::E_FILE_STORAGE );
-    } else if( contents.insert_item( contained, pocket_type::MAGAZINE ).success() ||
-               contents.insert_item( contained, pocket_type::MAGAZINE_WELL ).success() ) {
+        item_self.put_in( contained, pocket_type::E_FILE_STORAGE );
+    } else if( item_self.get_contents().insert_item( contained, pocket_type::MAGAZINE ).success() ||
+               item_self.get_contents().insert_item( contained, pocket_type::MAGAZINE_WELL ).success() ) {
         // left intentionally blank
-    } else if( is_corpse() ) {
-        put_in( contained, pocket_type::CORPSE );
-    } else if( can_contain( contained ).success() ) {
-        put_in( contained, pocket_type::CONTAINER );
+    } else if( item_self.is_corpse() ) {
+        item_self.put_in( contained, pocket_type::CORPSE );
+    } else if( ccb::domains::items::can_contain( item_self,  contained ).success() ) {
+        item_self.put_in( contained, pocket_type::CONTAINER );
     } else {
         // we want this to silently fail - the contents will fall out later
-        put_in( contained, pocket_type::MIGRATION );
+        item_self.put_in( contained, pocket_type::MIGRATION );
     }
 }
 
@@ -458,7 +484,7 @@ void item::deserialize( const JsonObject &data, item_load_context context )
         item_contents read_contents;
         read_contents.deserialize( data.get_object( "contents" ), context );
         contents.read_mods( read_contents );
-        update_modified_pockets();
+        ccb::domains::items::update_modified_pockets( *this );
         contents.combine( std::move( read_contents ), false, true, false, true );
 
         if( context == item_load_context::saved_game ) {
@@ -491,25 +517,25 @@ void item::deserialize( const JsonObject &data, item_load_context context )
     }
 
     if( context == item_load_context::current_state ) {
-        update_inherited_flags();
-        update_prefix_suffix_flags();
+        ccb::domains::items::update_inherited_flags( *this );
+        ccb::domains::items::update_prefix_suffix_flags( *this );
         return;
     }
 
     // Restore the separate second tube in saves from the combined-magazine KSG.
     // Do this after reading saved mods so an existing tube is never duplicated.
-    if( typeId() == itype_ksg && !gunmod_find( itype_ksg_aux_shotgun ) ) {
-        put_in( item( itype_ksg_aux_shotgun, birthday() ), pocket_type::MOD );
-        item *second_tube = gunmod_find( itype_ksg_aux_shotgun );
+    if( typeId() == itype_ksg && !ccb::domains::items::gunmod_find( *this,  itype_ksg_aux_shotgun ) ) {
+        put_in( item( itype_ksg_aux_shotgun, ccb::domains::items::birthday( *this ) ), pocket_type::MOD );
+        item *second_tube = ccb::domains::items::gunmod_find( *this,  itype_ksg_aux_shotgun );
         if( second_tube && ammo_remaining() > 0 &&
-            ammo_remaining() > ammo_capacity( first_ammo().ammo_type() ) ) {
+            ammo_remaining() > ccb::domains::items::ammo_capacity( *this,  ccb::domains::items::first_ammo( *this ).ammo_type() ) ) {
             // Preserve rounds loaded into the former 14-round combined magazine.
-            const int excess = ammo_remaining() - ammo_capacity( first_ammo().ammo_type() );
-            const int transfer = std::min( excess, second_tube->remaining_ammo_capacity() );
-            item rounds = first_ammo();
+            const int excess = ammo_remaining() - ccb::domains::items::ammo_capacity( *this,  ccb::domains::items::first_ammo( *this ).ammo_type() );
+            const int transfer = std::min( excess, ccb::domains::items::remaining_ammo_capacity( *(second_tube) ) );
+            item rounds = ccb::domains::items::first_ammo( *this );
             rounds.charges = transfer;
             if( transfer > 0 && second_tube->put_in( rounds, pocket_type::MAGAZINE ).success() ) {
-                first_ammo().charges -= transfer;
+                ccb::domains::items::first_ammo( *this ).charges -= transfer;
             }
         }
     }
@@ -519,33 +545,33 @@ void item::deserialize( const JsonObject &data, item_load_context context )
                                                  };
     if( migrated_edevice_itypes.find( typeId() ) != migrated_edevice_itypes.end() ) {
         //move recipes to E_FILE_STORAGE
-        item *recipe_catalog = get_recipe_catalog();
-        std::set<recipe_id> recipes = get_saved_recipes();
+        item *recipe_catalog = ccb::domains::items::get_recipe_catalog( *this );
+        std::set<recipe_id> recipes = ccb::domains::items::get_saved_recipes( *this );
         if( !recipes.empty() && recipe_catalog == nullptr ) {
             item new_recipe_catalog( itype_efile_recipes );
-            new_recipe_catalog.set_saved_recipes( recipes );
+            ccb::domains::items::set_saved_recipes( new_recipe_catalog,  recipes );
             put_in( new_recipe_catalog, pocket_type::E_FILE_STORAGE );
         }
         //move photos to E_FILE_STORAGE
         std::vector<item::extended_photo_def> extended_photos;
-        read_extended_photos( extended_photos, "CAMERA_EXTENDED_PHOTOS", true );
-        read_extended_photos( extended_photos, "MC_EXTENDED_PHOTOS", true );
-        read_extended_photos( extended_photos, "EIPC_EXTENDED_PHOTOS", true );
-        item *photo_gallery = get_photo_gallery();
+        ccb::domains::items::read_extended_photos( *this,  extended_photos, "CAMERA_EXTENDED_PHOTOS", true );
+        ccb::domains::items::read_extended_photos( *this,  extended_photos, "MC_EXTENDED_PHOTOS", true );
+        ccb::domains::items::read_extended_photos( *this,  extended_photos, "EIPC_EXTENDED_PHOTOS", true );
+        item *photo_gallery = ccb::domains::items::get_photo_gallery( *this );
         if( !extended_photos.empty() && photo_gallery == nullptr ) {
             item new_photo_gallery( itype_efile_photos );
-            new_photo_gallery.write_extended_photos( extended_photos, "CAMERA_EXTENDED_PHOTOS" );
+            ccb::domains::items::write_extended_photos( new_photo_gallery,  extended_photos, "CAMERA_EXTENDED_PHOTOS" );
             put_in( new_photo_gallery, pocket_type::E_FILE_STORAGE );
         }
     }
-    if( !has_itype_variant( false ) && can_have_itype_variant() ) {
-        if( possible_itype_variant( typeId().str() ) ) {
-            set_itype_variant( typeId().str() );
+    if( !ccb::domains::items::has_itype_variant( *this,  false ) && ccb::domains::items::can_have_itype_variant( *this ) ) {
+        if( ccb::domains::items::possible_itype_variant( *this,  typeId().str() ) ) {
+            ccb::domains::items::set_itype_variant( *this,  typeId().str() );
         } else {
-            select_itype_variant();
+            ccb::domains::items::select_itype_variant( *this );
         }
     }
-    update_inherited_flags();
+    ccb::domains::items::update_inherited_flags( *this );
 }
 
 item item::from_current_state( const JsonObject &data )
@@ -586,7 +612,7 @@ void item::apply_current_state( item &&state, bool include_contents )
     data.allow_omitted_members();
     contents = std::move( retained_contents );
     on_contents_changed();
-    update_prefix_suffix_flags();
+    ccb::domains::items::update_prefix_suffix_flags( *this );
 }
 
 void item::store_current_state( JsonOut &json ) const

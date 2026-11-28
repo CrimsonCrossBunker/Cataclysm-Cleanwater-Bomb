@@ -27,6 +27,8 @@
 #include "vehicle_control.h"
 #include "vpart_range.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace
 {
@@ -108,7 +110,7 @@ std::string start_failure( map &here, vehicle &target, vehicle_part &part )
             return _( "You need to remove all filthy items from the autoclave to start the sterilizing cycle." );
         }
         if( !std::all_of( items.begin(), items.end(), []( const item & i ) {
-        return i.is_bionic();
+        return ccb::domains::items::is_bionic( i );
         } ) ) {
             return _( "Only CBMs can be sterilized in an autoclave." );
         }
@@ -137,14 +139,14 @@ std::string start_failure( map &here, vehicle &target, vehicle_part &part )
                    _( "You need to remove all non-filthy items from the dishwasher to start the washing program." );
         }
         if( washing && std::any_of( items.begin(), items.end(), []( const item & i ) {
-        return i.is_bionic();
+        return ccb::domains::items::is_bionic( i );
         } ) ) {
             return _( "CBMs can't be cleaned in a washing machine.  You need to remove them." );
         }
         if( !washing ) {
             std::string soft;
             for( const item &i : items ) {
-                if( i.is_soft() ) {
+                if( ccb::domains::items::is_soft( i ) ) {
                     soft += " " + i.tname();
                 }
             }
@@ -394,7 +396,7 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
         if( kind == "AUTO_COOKER" ) {
             reset_cooking( i );
         } else {
-            i.set_age( 0_turns );
+            ccb::domains::items::set_age( i,  0_turns );
         }
     }
     if( kind == "AUTOCLAVE" || needs_detergent( kind ) ) {

@@ -6,6 +6,7 @@
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "type_id.h"
+#include "domains/items/item_pockets_ops.h"
 
 TEST_CASE( "large_grenade_bandoliers_hold_molotovs", "[item][pocket][bandolier][upstream_ports]" )
 {
@@ -18,9 +19,9 @@ TEST_CASE( "large_grenade_bandoliers_hold_molotovs", "[item][pocket][bandolier][
     const item grenade{ itype_id( grenade_id ) };
     CAPTURE( bandolier_id, grenade_id, capacity );
     for( int i = 0; i < capacity; ++i ) {
-        REQUIRE( bandolier.can_contain( grenade ).success() );
+        REQUIRE( ccb::domains::items::can_contain( bandolier,  grenade ).success() );
         REQUIRE( bandolier.put_in( grenade, pocket_type::CONTAINER ).success() );
     }
-    CHECK_FALSE( bandolier.can_contain( grenade ).success() );
-    CHECK( bandolier.num_item_stacks() == static_cast<size_t>( capacity ) );
+    CHECK_FALSE( ccb::domains::items::can_contain( bandolier,  grenade ).success() );
+    CHECK( ccb::domains::items::num_item_stacks( bandolier ) == static_cast<size_t>( capacity ) );
 }

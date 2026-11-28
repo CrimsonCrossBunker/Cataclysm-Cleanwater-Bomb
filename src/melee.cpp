@@ -103,6 +103,9 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const character_modifier_id
@@ -204,8 +207,8 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
                 continue;
             }
             for( item &comp : tvp.second ) {
-                if( weak_chip > comp.chip_resistance() ) {
-                    weak_chip = comp.chip_resistance();
+                if( weak_chip > ccb::domains::items::chip_resistance( comp ) ) {
+                    weak_chip = ccb::domains::items::chip_resistance( comp );
                     weak_comp = comp.typeId();
                 }
                 if( comp.volume() > big_vol ) {
@@ -214,9 +217,9 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
                 }
             }
         }
-        material_factor = ( weak_chip < INT_MAX ? weak_chip : shield->chip_resistance() ) / fragile_factor;
+        material_factor = ( weak_chip < INT_MAX ? weak_chip : ccb::domains::items::chip_resistance( *(shield) ) ) / fragile_factor;
     } else {
-        material_factor = shield->chip_resistance();
+        material_factor = ccb::domains::items::chip_resistance( *(shield) );
     }
     int damage_chance = static_cast<int>( ( stat_factor * material_factor /
                                             ( wear_multiplier * enchant_multiplier ) ) );
@@ -236,7 +239,7 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
     // Pass nullptr (default): the bespoke "Your %s is damaged" message below already
     // notifies the player; threading holder would double-report alongside the
     // per-fault "%s was dented!" message.
-    if( !shield->inc_damage() ) {
+    if( !ccb::domains::items::inc_damage( *(shield) ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged by the force of the blow!" ),
                                _( "<npcname>'s %s is damaged by the force of the blow!" ),
                                str );
@@ -246,8 +249,8 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
     // Dump its contents on the ground
     // Destroy irremovable mods, if any
 
-    for( item *mod : shield->gunmods() ) {
-        if( mod->is_irremovable() ) {
+    for( item *mod : ccb::domains::items::gunmods( *(shield) ) ) {
+        if( ccb::domains::items::is_irremovable( *(mod) ) ) {
             char_self.remove_item( *mod );
         }
     }
@@ -307,7 +310,7 @@ float ccb::domains::character::get_hit_weapon( const Character &char_self,  cons
     /** @EFFECT_BASHING improves hit chance for bashing weapons */
     /** @EFFECT_CUTTING improves hit chance for cutting weapons */
     /** @EFFECT_STABBING improves hit chance for piercing weapons */
-    float skill = char_self.get_skill_level( weap.melee_skill() );
+    float skill = char_self.get_skill_level( ccb::domains::items::melee_skill( weap ) );
 
     // CQB bionic acts as a lower bound providing item uses a weapon skill
     if( skill < BIO_CQB_LEVEL && ccb::domains::character::has_active_bionic( char_self,  bio_cqb ) ) {
@@ -315,7 +318,7 @@ float ccb::domains::character::get_hit_weapon( const Character &char_self,  cons
     }
 
     /** @EFFECT_MELEE improves hit chance for all items (including non-weapons) */
-    return ( skill / 3.0f ) + ( char_self.get_skill_level( skill_melee ) / 2.0f ) + weap.get_to_hit();
+    return ( skill / 3.0f ) + ( char_self.get_skill_level( skill_melee ) / 2.0f ) + ccb::domains::items::get_to_hit( weap );
 }
 
 float ccb::domains::character::get_melee_hit_base( const Character &char_self )

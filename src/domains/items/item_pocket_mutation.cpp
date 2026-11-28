@@ -1,4 +1,7 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -83,7 +86,7 @@ bool item_pocket::remove_internal( const std::function<bool( item & )> &filter,
                 return true;
             }
         } else {
-            it->remove_internal( filter, count, res );
+            ccb::domains::items::remove_internal( *(it),  filter, count, res );
             ++it;
         }
     }
@@ -106,7 +109,7 @@ static void move_to_parent_pocket_recursive( map &here, const tripoint_bub_ms &p
         if( parent_pocket && parent_pocket->can_contain( it ).success() ) {
             if( carrier ) {
                 carrier->add_msg_if_player( m_bad, _( "Your %1$s falls into your %2$s." ),
-                                            it.display_name(), loc.parent_item()->label( 1 ) );
+                                            it.display_name(), ccb::domains::items::label( *(loc.parent_item()),  1 ) );
             }
             parent_pocket->insert_item( it );
             return;
@@ -148,7 +151,7 @@ void item_pocket::overflow( map &here, const tripoint_bub_ms &pos, const item_lo
             item_location content_loc( loc, &it );
             content_loc.overflow( here );
         } else {
-            it.overflow( here, pos );
+            ccb::domains::items::overflow( it,  here, pos );
         }
     }
 
@@ -204,7 +207,7 @@ void item_pocket::overflow( map &here, const tripoint_bub_ms &pos, const item_lo
             const int overflow_count = total_qty - ammo_iter->second;
             if( overflow_count > 0 ) {
                 ammo.charges -= overflow_count;
-                item dropped_ammo( ammo.typeId(), ammo.birthday(), overflow_count );
+                item dropped_ammo( ammo.typeId(), ccb::domains::items::birthday( ammo ), overflow_count );
                 move_to_parent_pocket_recursive( here, pos, *iter, loc, carrier );
                 total_qty -= overflow_count;
             }
@@ -324,11 +327,11 @@ void item_pocket::process( map &here, Character *carrier, const tripoint_bub_ms 
                            temperature_flag flag, float spoil_multiplier_parent, bool watertight_container )
 {
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( iter->process( here, carrier, pos, insulation, flag,
+        if( ccb::domains::items::process( *(iter),  here, carrier, pos, insulation, flag,
                            // spoil multipliers on pockets are not additive or multiplicative, they choose the best
                            std::min( spoil_multiplier_parent, spoil_multiplier() ),
                            watertight_container || can_contain_liquid( false ) ) ) {
-            iter->spill_contents( &here, pos );
+            ccb::domains::items::spill_contents( *(iter),  &here, pos );
             iter = contents.erase( iter );
         } else {
             ++iter;
@@ -341,7 +344,7 @@ void item_pocket::leak( map &here, Character *carrier, const tripoint_bub_ms &po
 {
     std::vector<item *> erases;
     for( auto iter = contents.begin(); iter != contents.end(); ) {
-        if( iter->leak( here, carrier, pos, this ) ) {
+        if( ccb::domains::items::leak( *(iter),  here, carrier, pos, this ) ) {
             if( watertight() ) {
                 ++iter;
                 continue;
@@ -356,7 +359,7 @@ void item_pocket::leak( map &here, Character *carrier, const tripoint_bub_ms &po
                 pocke->add( *it );
             } else {
                 iter->unset_flag( flag_FROM_FROZEN_LIQUID );
-                iter->on_drop( pos );
+                ccb::domains::items::on_drop( *(iter),  pos );
                 here.add_item_or_charges( pos, *iter );
                 if( carrier != nullptr ) {
                     carrier->invalidate_weight_carried_cache();
@@ -481,7 +484,7 @@ const pocket_data *item_pocket::get_pocket_data() const
 static bool is_invalid_stackable_container_payload( const item &it )
 {
     return it.count_by_charges() && it.charges > 1 &&
-           it.is_container() && !it.container_type_pockets_empty();
+           it.is_container() && !ccb::domains::items::container_type_pockets_empty( it );
 }
 
 void item_pocket::add( const item &it, item **ret )
@@ -564,7 +567,7 @@ int item_pocket::fill_with( const item &contained, Character &guy, int amount,
         return 0;
     }
 
-    contained_item.handle_pickup_ownership( guy );
+    ccb::domains::items::handle_pickup_ownership( contained_item,  guy );
     ret_val<item *> result = insert_item( contained_item );
     if( !result.success() ) {
         debugmsg( "charges per remaining pocket volume does not fit in that very volume" );
@@ -575,7 +578,7 @@ int item_pocket::fill_with( const item &contained, Character &guy, int amount,
     if( allow_unseal ) {
         unseal();
     }
-    result.value()->on_pickup( guy );
+    ccb::domains::items::on_pickup( *(result.value()),  guy );
     return num_contained;
 }
 

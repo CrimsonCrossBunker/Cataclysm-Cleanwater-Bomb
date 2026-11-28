@@ -110,6 +110,7 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 namespace ccb::internal::crafting_split
 {
@@ -132,7 +133,7 @@ static bool liquid_classes_hold( const item &craft,
     std::set < int64_t > bound_uids;
     // Bindings sharing a slot are one demand; distinct slots need distinct classes.
     std::set < std::pair < itype_id, int>> slots;
-    for( const craft_reservation::binding &b : craft.get_reservations() ) {
+    for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         if( b.kind == craft_reservation::provider_kind::item ) {
             bound_uids.insert( b.provider_uid );
         } else if( b.kind == craft_reservation::provider_kind::environment &&
@@ -208,7 +209,7 @@ static bool abstract_capacity_holds( const item &craft, const step_source_contex
     std::map < itype_id, std::set < int>> intrinsic_tool_slots;
     std::map < itype_id, std::set < int>> environment_slots;
 
-    for( const craft_reservation::binding &b : craft.get_reservations() ) {
+    for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         if( b.kind == craft_reservation::provider_kind::intrinsic ) {
             if( b.req == craft_reservation::requirement_kind::quality ) {
                 intrinsic_quality_slots[ { b.qual, b.level } ].insert( b.occurrence_slot );
@@ -263,8 +264,8 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     if( !craft.is_craft() ) {
         return acquire_outcome::ok;
     }
-    const recipe &rec = craft.get_making();
-    const int idx = craft.get_current_step();
+    const recipe &rec = ccb::domains::items::get_making( craft );
+    const int idx = ccb::domains::items::get_current_step( craft );
     if( !rec.has_steps() || idx < 0 || idx >= static_cast < int >( rec.steps().size() ) ) {
         return acquire_outcome::ok;
     }
@@ -275,12 +276,12 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
         // Only the initial lease is written here.  A lapsed one is left lapsed and
         // refreshed by a tick that reaches its end, or a step paused for charges would
         // mint itself another hour on every check and never expire.
-        const bool no_lease = craft.get_reservation_expiry() == calendar::before_time_starts;
-        craft.set_reserved_tile( craft_site_tile( loc ) );
-        if( craft.get_reserved_tile() ) {
-            craft.reservation_owner_token();
+        const bool no_lease = ccb::domains::items::get_reservation_expiry( craft ) == calendar::before_time_starts;
+        ccb::domains::items::set_reserved_tile( craft,  craft_site_tile( loc ) );
+        if( ccb::domains::items::get_reserved_tile( craft ) ) {
+            ccb::domains::items::reservation_owner_token( craft );
             if( no_lease ) {
-                craft.set_reservation_expiry( now + 1_hours );
+                ccb::domains::items::set_reservation_expiry( craft,  now + 1_hours );
             }
             get_craft_reservations().rebuild_for_craft( loc );
         }
@@ -290,7 +291,7 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     const step_source_context src = resolve_step_source( craft, loc );
     const std::vector < provider_candidate > admitted = enumerate_admitted_providers( src );
 
-    for( const craft_reservation::binding &b : craft.get_reservations() ) {
+    for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         if( !b.established() ) {
             continue;
         }
@@ -312,7 +313,7 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
                       : found->it->typeId() == b.tool_type );
                 if( !still_qualifies ||
                     get_craft_reservations().item_claimed_by_other( b.provider_uid,
-                            craft.peek_reservation_owner_token() ) ) {
+                            ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
                     return acquire_outcome::provider_lost;
                 }
                 break;
@@ -328,7 +329,7 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
                 } );
                 if( found == admitted.end() || !b.tile ||
                     get_craft_reservations().provider_tile_claimed_by_other( *b.tile,
-                            craft.peek_reservation_owner_token() ) ) {
+                            ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
                     return acquire_outcome::provider_lost;
                 }
                 if( b.req == craft_reservation::requirement_kind::quality &&
@@ -346,7 +347,7 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
                 } );
                 if( found == admitted.end() ||
                     get_craft_reservations().part_claimed_by_other( b.provider_uid,
-                            craft.peek_reservation_owner_token() ) ) {
+                            ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
                     return acquire_outcome::provider_lost;
                 }
                 if( b.req == craft_reservation::requirement_kind::quality &&
@@ -393,7 +394,7 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
 
     // Distinct within a group, reusable across groups.
     std::map < int, int > covered;
-    for( const craft_reservation::binding &b : craft.get_reservations() ) {
+    for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         ++covered[b.group_index];
     }
     // A group is an OR whose alternatives may demand different counts: the target is the
@@ -405,7 +406,7 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
         const auto seen = needed.find( r.group_index );
         needed[r.group_index] = seen == needed.end() ? target : std::min( seen->second, target );
     }
-    for( const craft_reservation::binding &b : craft.get_reservations() ) {
+    for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         needed[b.group_index] = std::max( 1, b.group_count );
     }
 
@@ -419,8 +420,8 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     }
     if( all_covered ) {
         // A craft may hold a site lock without holding any binding.
-        craft.set_reserved_tile( craft_site_tile( loc ) );
-        if( craft.peek_reservation_owner_token() != 0 ) {
+        ccb::domains::items::set_reserved_tile( craft,  craft_site_tile( loc ) );
+        if( ccb::domains::items::peek_reservation_owner_token( craft ) != 0 ) {
             get_craft_reservations().rebuild_for_craft( loc );
         }
         return acquire_outcome::ok;
@@ -429,10 +430,10 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     const std::vector < provider_candidate > available =
         filter_available_for_binding( admitted, craft );
     const std::vector < provider_candidate > bindable =
-        collapse_merge_classes( available, craft.get_reservations(), requests, src.present_char );
+        collapse_merge_classes( available, ccb::domains::items::get_reservations( craft ), requests, src.present_char );
 
     const std::vector < candidate_class > classes =
-        build_candidate_classes( bindable, available, requests, craft.get_reservations(),
+        build_candidate_classes( bindable, available, requests, ccb::domains::items::get_reservations( craft ),
                                  src.present_char );
 
     selection_context ctx;
@@ -474,75 +475,75 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     for( size_t c = 0; c < classes.size(); ++c ) {
         state.usage[c] = classes[c].held;
     }
-    state.selected = craft.get_reservations();
+    state.selected = ccb::domains::items::get_reservations( craft );
     for( const craft_reservation::binding &b : state.selected ) {
         state.next_abstract_slot = std::max( state.next_abstract_slot, b.occurrence_slot + 1 );
     }
     const uint64_t fingerprint = pool_fingerprint( classes, available, src.present_char );
-    if( craft.get_reservation_search_attempts() >= craft_reservation::search_escalation_cap ) {
-        if( craft.get_reservation_pool_fingerprint() == fingerprint ) {
+    if( ccb::domains::items::get_reservation_search_attempts( craft ) >= craft_reservation::search_escalation_cap ) {
+        if( ccb::domains::items::get_reservation_pool_fingerprint( craft ) == fingerprint ) {
             // Capped against a world that has not moved: repeating the same traversal
             // every minute would be a permanent stall rather than a permanent pause.
             return acquire_outcome::deferred;
         }
         // The world moved, so the escalation starts over rather than pinning every
         // later search at the largest budget.
-        craft.set_reservation_search_attempts( 0 );
+        ccb::domains::items::set_reservation_search_attempts( craft,  0 );
     }
 
     ctx.expansions_left = craft_reservation::search_budget_for_attempt(
-                              craft.get_reservation_search_attempts() );
+                              ccb::domains::items::get_reservation_search_attempts( craft ) );
     const selection_result found = assign_from( ctx, 0, ctx.groups[0].second, state );
     if( found == selection_result::undetermined ) {
-        craft.set_reservation_search_attempts(
+        ccb::domains::items::set_reservation_search_attempts( craft, 
             std::min < uint8_t > ( craft_reservation::search_escalation_cap,
-                                   craft.get_reservation_search_attempts() + 1 ) );
-        craft.set_reservation_pool_fingerprint( fingerprint );
+                                   ccb::domains::items::get_reservation_search_attempts( craft ) + 1 ) );
+        ccb::domains::items::set_reservation_pool_fingerprint( craft,  fingerprint );
         return acquire_outcome::undetermined;
     }
-    craft.set_reservation_search_attempts( 0 );
-    craft.set_reservation_pool_fingerprint( 0 );
+    ccb::domains::items::set_reservation_search_attempts( craft,  0 );
+    ccb::domains::items::set_reservation_pool_fingerprint( craft,  0 );
     if( found != selection_result::feasible ) {
         return acquire_outcome::infeasible;
     }
     std::vector < craft_reservation::binding > selected = std::move( state.selected );
 
-    craft.set_reservations( std::move( selected ) );
-    craft.set_reserved_tile( craft_site_tile( loc ) );
-    craft.set_reservation_expiry( now + 1_hours );
-    craft.reservation_owner_token();
+    ccb::domains::items::set_reservations( craft,  std::move( selected ) );
+    ccb::domains::items::set_reserved_tile( craft,  craft_site_tile( loc ) );
+    ccb::domains::items::set_reservation_expiry( craft,  now + 1_hours );
+    ccb::domains::items::reservation_owner_token( craft );
     get_craft_reservations().rebuild_for_craft( loc );
     return acquire_outcome::ok;
 }
 
 void craft_actualize_alarm( item &craft, time_point now, const item_location &loc )
 {
-    if( craft.get_alarm_at() == calendar::before_time_starts ) {
+    if( ccb::domains::items::get_alarm_at( craft ) == calendar::before_time_starts ) {
         return;
     }
     // Same-turn collision: ready_check fires next in (kind, when, uid) order
     // and will produce its own distraction.  Suppress redundant alarm.
-    if( craft.get_ready_at() != calendar::before_time_starts
-        && now >= craft.get_ready_at() ) {
-        craft.set_alarm_at( calendar::before_time_starts );
+    if( ccb::domains::items::get_ready_at( craft ) != calendar::before_time_starts
+        && now >= ccb::domains::items::get_ready_at( craft ) ) {
+        ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
         get_item_wakeups().rebuild_for_item( loc );
         return;
     }
-    craft.set_alarm_at( calendar::before_time_starts );
+    ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
 
-    const recipe &rec = craft.get_making();
-    const int step_idx = craft.get_current_step();
+    const recipe &rec = ccb::domains::items::get_making( craft );
+    const int step_idx = ccb::domains::items::get_current_step( craft );
     const std::string ready_msg = step_idx >= 0 && step_idx < static_cast < int >( rec.steps().size() )
                                   ? compose_unattend_message( craft, rec.steps()[step_idx] )
                                   : string_format( _( "%s is ready." ), rec.result_name() );
     const std::string alarm_msg = string_format( _( "Your timer goes off: %s" ), ready_msg );
 
     avatar &u = get_avatar();
-    if( craft.get_craft_results().owner_selects_destination && craft.get_crafter_id() != u.getID() ) {
-        Character *owner = resolve_crafter( craft.get_crafter_id() );
+    if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination && ccb::domains::items::get_crafter_id( craft ) != u.getID() ) {
+        Character *owner = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
         sounds::sound( owner ? owner->pos_bub() : loc.pos_bub( get_map() ), 16, sounds::sound_t::alarm,
                        _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
-        cata_mp::notify_craft_owner( craft.get_crafter_id(), alarm_msg, true );
+        cata_mp::notify_craft_owner( ccb::domains::items::get_crafter_id( craft ), alarm_msg, true );
         get_item_wakeups().rebuild_for_item( loc );
         return;
     }
@@ -573,7 +574,7 @@ void craft_relocated( const item_location &landed )
     std::vector < item * > crafts;
     root->visit_items( [&crafts]( item * node, item * ) {
         if( node->is_craft() &&
-            node->get_passive_started_at() != calendar::before_time_starts ) {
+            ccb::domains::items::get_passive_started_at( *(node) ) != calendar::before_time_starts ) {
             crafts.push_back( node );
         }
         return VisitResponse::NEXT;
@@ -586,15 +587,15 @@ void craft_relocated( const item_location &landed )
         const item_location craft_loc = craft == root.get_item()
                                         ? root
                                         : item_location( root, craft );
-        craft->set_reserved_tile( ccb::internal::crafting_split::craft_site_tile( craft_loc ) );
+        ccb::domains::items::set_reserved_tile( *(craft),  ccb::internal::crafting_split::craft_site_tile( craft_loc ) );
         // A craft that had nothing to poll for gains a site lock when dropped, and the
         // lease needs a poll to refresh it.
-        if( craft->get_reserved_tile() &&
-            craft->get_env_check_at() == calendar::before_time_starts ) {
-            craft->set_env_check_at( calendar::turn + 1_minutes );
+        if( ccb::domains::items::get_reserved_tile( *(craft) ) &&
+            ccb::domains::items::get_env_check_at( *(craft) ) == calendar::before_time_starts ) {
+            ccb::domains::items::set_env_check_at( *(craft),  calendar::turn + 1_minutes );
         }
         get_item_wakeups().rebuild_for_item( craft_loc );
-        if( craft->peek_reservation_owner_token() != 0 ) {
+        if( ccb::domains::items::peek_reservation_owner_token( *(craft) ) != 0 ) {
             get_craft_reservations().rebuild_for_craft( craft_loc );
         }
     }

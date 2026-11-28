@@ -118,6 +118,8 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const fault_id fault_bionic_salvaged( "fault_bionic_salvaged" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -166,11 +168,11 @@ ret_val<void> saw_barrel_actor::can_use_on( const Character &, const item &,
         return ret_val<void>::make_failure( _( "The barrel is too small." ) );
     }
 
-    if( target.gunmod_find( itype_barrel_small ) ) {
+    if( ccb::domains::items::gunmod_find( target,  itype_barrel_small ) ) {
         return ret_val<void>::make_failure( _( "The barrel is already sawn-off." ) );
     }
 
-    const auto gunmods = target.gunmods();
+    const auto gunmods = ccb::domains::items::gunmods( target );
     const bool modified_barrel = std::any_of( gunmods.begin(), gunmods.end(),
     []( const item * mod ) {
         return mod->type->gunmod->location == gunmod_location( "barrel" );
@@ -223,15 +225,15 @@ ret_val<void> saw_stock_actor::can_use_on( const Character &, const item &,
         return ret_val<void>::make_failure( _( "It's not a gun." ) );
     }
 
-    if( target.gunmod_find( itype_stock_none ) ) {
+    if( ccb::domains::items::gunmod_find( target,  itype_stock_none ) ) {
         return ret_val<void>::make_failure( _( "The stock is already sawn-off." ) );
     }
 
-    if( target.gun_type() == gun_type_type( "pistol" ) ) {
+    if( ccb::domains::items::gun_type( target ) == gun_type_type( "pistol" ) ) {
         return ret_val<void>::make_failure( _( "This gun doesn't have a stock." ) );
     }
 
-    const auto gunmods = target.gunmods();
+    const auto gunmods = ccb::domains::items::gunmods( target );
     const bool modified_stock = std::any_of( gunmods.begin(), gunmods.end(),
     []( const item * mod ) {
         return mod->type->gunmod->location == gunmod_location( "stock" );
@@ -242,7 +244,7 @@ ret_val<void> saw_stock_actor::can_use_on( const Character &, const item &,
         return mod->type->gunmod->location == gunmod_location( "stock accessory" );
     } );
 
-    if( target.get_free_mod_locations( gunmod_location( "stock mount" ) ) < 1 ) {
+    if( ccb::domains::items::get_free_mod_locations( target,  gunmod_location( "stock mount" ) ) < 1 ) {
         return ret_val<void>::make_failure(
                    _( "Can't cut off modern composite stocks (must have an empty stock mount)." ) );
     }
@@ -357,7 +359,7 @@ std::optional<int> install_bionic_actor::use( Character *p, item &it,
 ret_val<void> install_bionic_actor::can_use( const Character &p, const item &it,
         map *, const tripoint_bub_ms & ) const
 {
-    if( !it.is_bionic() ) {
+    if( !ccb::domains::items::is_bionic( it ) ) {
         return ret_val<void>::make_failure();
     }
     const bionic_id &bid = it.type->bionic->id;
@@ -371,7 +373,7 @@ ret_val<void> install_bionic_actor::can_use( const Character &p, const item &it,
             return ret_val<void>::make_failure( _( "You can't install a filthy CBM!" ) );
         } else if( it.has_flag( flag_NO_STERILE ) ) {
             return ret_val<void>::make_failure( _( "This CBM is not sterile, you can't install it." ) );
-        } else if( it.has_fault( fault_bionic_salvaged ) ) {
+        } else if( ccb::domains::items::has_fault( it,  fault_bionic_salvaged ) ) {
             return ret_val<void>::make_failure(
                        _( "This CBM is already deployed.  You need to reset it to factory state." ) );
         } else if( units::energy( std::numeric_limits<int>::max(), units::energy::unit_type{} ) -
@@ -418,14 +420,14 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
         gunmods.erase(
             std::remove_if(
         gunmods.begin(), gunmods.end(), []( const item * i ) {
-            return i->is_irremovable();
+            return ccb::domains::items::is_irremovable( *(i) );
         } ),
         gunmods.end() );
     };
 
     item gun_copy = item( it );
-    std::vector<item *> mods = it.gunmods();
-    std::vector<item *> mods_copy = gun_copy.gunmods();
+    std::vector<item *> mods = ccb::domains::items::gunmods( it );
+    std::vector<item *> mods_copy = ccb::domains::items::gunmods( gun_copy );
 
     filter_irremovable( mods );
     filter_irremovable( mods_copy );
@@ -472,7 +474,7 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
 ret_val<void> detach_gunmods_actor::can_use( const Character &p, const item &it,
         map *, const tripoint_bub_ms & ) const
 {
-    const std::vector<const item *> mods = it.gunmods();
+    const std::vector<const item *> mods = ccb::domains::items::gunmods( it );
 
     if( mods.empty() ) {
         return ret_val<void>::make_failure( _( "Doesn't appear to be modded." ) );
@@ -481,7 +483,7 @@ ret_val<void> detach_gunmods_actor::can_use( const Character &p, const item &it,
     const bool no_removables =
         std::all_of( mods.begin(), mods.end(),
     []( const item * mod ) {
-        return mod->is_irremovable();
+        return ccb::domains::items::is_irremovable( *(mod) );
     } );
 
     if( no_removables ) {
@@ -513,8 +515,8 @@ std::optional<int> modify_gunmods_actor::use( Character *p, item &it,
 {
 
     std::vector<item *> mods;
-    for( item *mod : it.gunmods() ) {
-        if( mod->is_transformable() ) {
+    for( item *mod : ccb::domains::items::gunmods( it ) ) {
+        if( ccb::domains::items::is_transformable( *(mod) ) ) {
             mods.push_back( mod );
         }
     }
@@ -538,7 +540,7 @@ std::optional<int> modify_gunmods_actor::use( Character *p, item &it,
 
     if( ret >= 0 && static_cast<size_t>( ret ) < mods.size() ) {
         // set gun to default in case this changes anything
-        it.gun_set_mode( gun_mode_DEFAULT );
+        ccb::domains::items::gun_set_mode( it,  gun_mode_DEFAULT );
         // TODO: make 'invoke_item' map aware.
         p->invoke_item( mods[ret], "transform", pos );
         it.on_contents_changed();
@@ -555,7 +557,7 @@ ret_val<void> modify_gunmods_actor::can_use( const Character &p, const item &it,
     if( !p.is_wielding( it ) ) {
         return ret_val<void>::make_failure( _( "Need to be wielding." ) );
     }
-    const std::vector<const item *> mods = it.gunmods();
+    const std::vector<const item *> mods = ccb::domains::items::gunmods( it );
 
     if( mods.empty() ) {
         return ret_val<void>::make_failure( _( "Doesn't appear to be modded." ) );
@@ -563,7 +565,7 @@ ret_val<void> modify_gunmods_actor::can_use( const Character &p, const item &it,
 
     const bool modifiables = std::any_of( mods.begin(), mods.end(),
     []( const item * mod ) {
-        return mod->is_transformable();
+        return ccb::domains::items::is_transformable( *(mod) );
     } );
 
     if( !modifiables ) {

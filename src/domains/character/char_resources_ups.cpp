@@ -146,6 +146,11 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 
 static const bionic_id bio_targeting( "bio_targeting" );
@@ -185,8 +190,8 @@ units::energy ccb::domains::character::available_ups( const Character &char_self
     }
 
     ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&available_charges]( const item_location & it ) {
-        if( it->uses_energy() ) {
-            available_charges += it->energy_remaining( nullptr );
+        if( ccb::domains::items::uses_energy( *(it) ) ) {
+            available_charges += ccb::domains::items::energy_remaining( *(it),  nullptr );
             return;
         }
         available_charges += units::from_kilojoule( static_cast < std::int64_t >
@@ -224,14 +229,14 @@ units::energy ccb::domains::character::consume_ups( Character &char_self,  units
     if( qty != 0_kJ ) {
         ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&char_self, &qty]( item_location & it ) {
             if( it->is_tool() && it->type->tool->fuel_efficiency >= 0 ) {
-                qty -= it->energy_consume( qty, tripoint_bub_ms::zero, nullptr,
+                qty -= ccb::domains::items::energy_consume( *(it),  qty, tripoint_bub_ms::zero, nullptr,
                                            it->type->tool->fuel_efficiency );
-            } else if( !it->uses_energy() ) {
+            } else if( !ccb::domains::items::uses_energy( *(it) ) ) {
                 const int charges = divide_round_up( units::to_millijoule( qty ),
                                                      units::to_millijoule( 1_kJ ) );
-                qty -= std::min( qty, it->ammo_consume( charges, char_self.pos_bub(), nullptr ) * 1_kJ );
+                qty -= std::min( qty, ccb::domains::items::ammo_consume( *(it),  charges, char_self.pos_bub(), nullptr ) * 1_kJ );
             } else {
-                qty -= it->energy_consume( qty, tripoint_bub_ms::zero, nullptr );
+                qty -= ccb::domains::items::energy_consume( *(it),  qty, tripoint_bub_ms::zero, nullptr );
             }
         } );
     }
@@ -376,7 +381,7 @@ void ccb::domains::character::use_fire( Character &char_self,  const int quantit
         ccb::domains::character::mod_power_level( char_self,  -quantity * 5_kJ );
         return;
     }
-    if( firestarter.ammo_sufficient( (&char_self), quantity ) ) {
+    if( ccb::domains::items::ammo_sufficient( firestarter,  (&char_self), quantity ) ) {
         char_self.use_charges( firestarter.typeId(), quantity );
         return;
     }
@@ -401,11 +406,11 @@ ret_val < crush_tool_type > ccb::domains::character::can_crush_frozen_liquid( co
             for( item_location &tool : const_cast < Character * >( (&char_self) )->all_items_loc() ) {
                 bool can_hammer = false;
                 bool can_screw = false;
-                if( tool->has_quality_nonrecursive( qual_HAMMER ) ) {
+                if( ccb::domains::items::has_quality_nonrecursive( *(tool),  qual_HAMMER ) ) {
                     can_hammer = true;
                     num_hammer_tools++;
                 }
-                if( tool->has_quality_nonrecursive( qual_SCREW ) ) {
+                if( ccb::domains::items::has_quality_nonrecursive( *(tool),  qual_SCREW ) ) {
                     can_screw = true;
                     num_screw_tools++;
                 }
@@ -437,9 +442,9 @@ void ccb::domains::character::place_corpse( Character &char_self,  map *here )
     }
     std::vector < item * > tmp = char_self.inv_dump();
     item body = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, char_self.get_name() );
-    body.set_item_temperature( units::from_celsius( 37 ) );
+    ccb::domains::items::set_item_temperature( body,  units::from_celsius( 37 ) );
     for( item *itm : tmp ) {
-        body.force_insert_item( *itm, pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( body,  *itm, pocket_type::CONTAINER );
     }
     // One sample, as you would get from dissecting any other human.
     body.put_in( item( itype_human_sample ), pocket_type::CORPSE );
@@ -450,7 +455,7 @@ void ccb::domains::character::place_corpse( Character &char_self,  map *here )
             cbm.set_flag( flag_FILTHY );
             cbm.set_flag( flag_NO_STERILE );
             cbm.set_flag( flag_NO_PACKED );
-            cbm.set_fault( fault_bionic_salvaged, false, nullptr, true );
+            ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
             body.put_in( cbm, pocket_type::CORPSE );
         }
     }
@@ -483,7 +488,7 @@ void ccb::domains::character::place_corpse( Character &char_self,  const tripoin
     std::vector < item * > tmp = char_self.inv_dump();
     item body = item::make_corpse( mtype_id::NULL_ID(), calendar::turn, char_self.get_name() );
     for( item *itm : tmp ) {
-        body.force_insert_item( *itm, pocket_type::CONTAINER );
+        ccb::domains::items::force_insert_item( body,  *itm, pocket_type::CONTAINER );
     }
     // One sample, as you would get from dissecting any other human.
     body.put_in( item( itype_human_sample ), pocket_type::CORPSE );

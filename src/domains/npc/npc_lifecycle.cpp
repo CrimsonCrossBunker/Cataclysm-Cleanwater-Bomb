@@ -3,6 +3,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_crafting_ops.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );
@@ -418,8 +419,8 @@ void npc::die( map *here, Creature *nkiller )
         if( !is_fake() && !is_hallucination() ) {
             if( identity_.my_fac->members.size() == 1 ) {
                 for( const item *elem : inv_dump() ) {
-                    elem->remove_owner();
-                    elem->remove_old_owner();
+                    ccb::domains::items::remove_owner( *(elem) );
+                    ccb::domains::items::remove_old_owner( *(elem) );
                 }
             }
             identity_.my_fac->remove_member( getID() );

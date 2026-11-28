@@ -14,6 +14,7 @@
 #include "options.h"
 #include "options_helpers.h"
 #include "type_id.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_40x46mm_m1006( "40x46mm_m1006" );
 static const itype_id itype_glock_19( "glock_19" );
@@ -89,14 +90,14 @@ TEST_CASE( "spawn_with_default_charges_and_with_ammo", "[item_group]" )
         item matches( itype_matches );
         REQUIRE( matches.ammo_default() == itype_match );
         default_charges.modify( matches, "modifier test (matches ammo)" );
-        CHECK( matches.remaining_ammo_capacity() == 0 );
+        CHECK( ccb::domains::items::remaining_ammo_capacity( matches ) == 0 );
     }
 
     SECTION( "gun with ammo type" ) {
         item glock( itype_glock_19 );
-        REQUIRE( !glock.magazine_default().is_null() );
+        REQUIRE( !ccb::domains::items::magazine_default( glock ).is_null() );
         default_charges.modify( glock, "modifier test (glock ammo)" );
-        CHECK( glock.remaining_ammo_capacity() == 0 );
+        CHECK( ccb::domains::items::remaining_ammo_capacity( glock ) == 0 );
     }
 }
 

@@ -29,6 +29,7 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/items/item_armor_ops.h"
 
 static const efftype_id effect_meth( "meth" );
 static const efftype_id effect_npc_run_away( "npc_run_away" );
@@ -144,7 +145,7 @@ status_t character_oracle_t::can_wear_warmer_clothes( std::string_view ) const
     // Check inventory for wearable warmer clothes, greedily.
     // Don't consider swapping clothes yet, just evaluate adding clothes.
     bool found_clothes = subject->has_item_with( [this]( const item & candidate ) {
-        return candidate.get_warmth() > 0 && subject->can_wear( candidate ).success() &&
+        return ccb::domains::items::get_warmth( candidate ) > 0 && subject->can_wear( candidate ).success() &&
                !subject->is_worn( candidate );
     } );
     return found_clothes ? status_t::running : status_t::failure;
@@ -227,7 +228,7 @@ status_t character_oracle_t::can_obtain_warmth( std::string_view ) const
     // but the predicate must detect it now that legacy
     // can_wear_warmer_clothes is no longer a separate BT goal.
     if( subject->has_item_with( [this]( const item & it ) {
-    return it.get_warmth() > 0 && subject->can_wear( it ).success() &&
+    return ccb::domains::items::get_warmth( it ) > 0 && subject->can_wear( it ).success() &&
                !subject->is_worn( it );
     } ) ) {
         return status_t::running;

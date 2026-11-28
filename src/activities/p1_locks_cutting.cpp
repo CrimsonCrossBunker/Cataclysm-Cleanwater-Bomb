@@ -55,6 +55,9 @@
 #include "vpart_range.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const furn_str_id furn_f_gunsafe_mj( "f_gunsafe_mj" );
@@ -129,8 +132,8 @@ void boltcutting_activity_actor::do_turn( player_activity &act, Character &who )
 
     map &here = get_map();
 
-    if( tool->ammo_sufficient( &who ) ) {
-        tool->consume_tool_uses( 1, here, tool.pos_bub( here ), &who );
+    if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
+        ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
     } else {
         tool_out_of_charges( who, tool->tname() );
     }
@@ -293,7 +296,7 @@ int lockpick_activity_actor::lockpicking_moves(
         debugmsg( "Lost lockpick item for lockpicking activity." );
         qual = 1;
     } else {
-        qual = lockpick->get_quality( qual_LOCKPICK );
+        qual = ccb::domains::items::get_quality( *(lockpick),  qual_LOCKPICK );
     }
     if( qual < 1 ) {
         debugmsg( "Item %s with 'PICK_LOCK' use action requires LOCKPICK quality of at least 1.",
@@ -461,7 +464,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
                                           who.get_int() ) / 9.0f;
 
     // Get a bonus from your lockpick quality if the quality is higher than 3, or a penalty if it is lower. For a bobby pin this puts you at -2, for a locksmith kit, +2.
-    const float tool_effect = ( it->get_quality( qual_LOCKPICK ) - 3 ) - ( it->damage() / 2000.0 );
+    const float tool_effect = ( ccb::domains::items::get_quality( *(it),  qual_LOCKPICK ) - 3 ) - ( it->damage() / 2000.0 );
 
     // With both Proficiencies your skill is effectively 3 levels higher.
     int proficiency_effect = 3;
@@ -512,7 +515,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
         who.add_msg_if_player( m_bad, _( "Your clumsy attempt jams the lock!" ) );
         here.furn_set( target, furn_f_gunsafe_mj );
     } else if( lock_roll > ( 1.5 * pick_roll ) ) {
-        if( it->inc_damage() ) {
+        if( ccb::domains::items::inc_damage( *(it) ) ) {
             sounds::sound( target, 5, sounds::sound_t::combat, _( "Snap!" ),
                            true, "tool", "lockpick_break" );
             who.add_msg_if_player( m_bad,

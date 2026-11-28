@@ -84,6 +84,7 @@
 #include "walking.h"
 #include "weather.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_pockets_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -245,7 +246,7 @@ static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 
 hint_rating rate_action_insert( const avatar &you, const item_location &loc )
 {
-    if( loc->will_spill_if_unsealed()
+    if( ccb::domains::items::will_spill_if_unsealed( *(loc) )
         && loc.where() != item_location::type::map
         && !you.is_wielding( *loc ) ) {
 

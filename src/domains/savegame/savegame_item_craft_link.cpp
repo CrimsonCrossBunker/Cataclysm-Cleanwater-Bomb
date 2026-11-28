@@ -88,7 +88,7 @@ void craft_result_state::deserialize( const JsonObject &data )
     allow_wield = data.get_bool( "allow_wield" );
 }
 
-void item::craft_data::serialize( JsonOut &jsout ) const
+void ccb::domains::items::ItemCraftData::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();
     jsout.member( "making", making->ident().str() );
@@ -348,7 +348,7 @@ static bool step_tool_allocs_fit_recipe(
     return true;
 }
 
-void item::craft_data::deserialize( const JsonObject &obj )
+void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
 {
     obj.allow_omitted_members();
     std::string recipe_string = obj.get_string( "making" );
@@ -579,7 +579,7 @@ void item::craft_data::deserialize( const JsonObject &obj )
     }
 }
 
-void item::link_data::serialize( JsonOut &jsout ) const
+void ccb::domains::items::ItemLinkData::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();
     jsout.member( "link_i_state", source );
@@ -602,7 +602,7 @@ void item::link_data::serialize( JsonOut &jsout ) const
     jsout.end_object();
 }
 
-void item::link_data::deserialize( const JsonObject &data )
+void ccb::domains::items::ItemLinkData::deserialize( const JsonObject &data )
 {
     data.allow_omitted_members();
 

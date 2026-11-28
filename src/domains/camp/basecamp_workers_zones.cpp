@@ -15,6 +15,7 @@
 #include "overmapbuffer.h"
 #include "vehicle.h"
 #include "mapdata.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const flag_id json_flag_PSEUDO( "PSEUDO" );
 static const zone_type_id zone_type_CAMP_STORAGE( "CAMP_STORAGE" );
@@ -333,7 +334,7 @@ void basecamp::form_crafting_inventory( map &target_map )
             item camp_item = item( it );
             if( camp_item.is_magazine() ) {
                 for( basecamp_fuel &bcp_f : fuels ) {
-                    if( camp_item.can_reload_with( item( bcp_f.ammo_id ), false ) ) {
+                    if( ccb::domains::items::can_reload_with( camp_item,  item( bcp_f.ammo_id ), false ) ) {
                         if( bcp_f.available > 0 ) {
                             camp_item = camp_item.ammo_set( bcp_f.ammo_id, bcp_f.available );
                         }

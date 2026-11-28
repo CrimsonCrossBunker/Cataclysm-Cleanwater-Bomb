@@ -1,4 +1,7 @@
 #include "map_internal.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 static const itype_id itype_salt_water( "salt_water" );
 static const itype_id itype_water( "water" );
@@ -22,7 +25,7 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
             return true;
         }
         const int quantity = value.count();
-        const bool consumed = value.on_drop( tile, *this, dropper );
+        const bool consumed = ccb::domains::items::on_drop( value,  tile, *this, dropper );
         if( consumed && take_source ) {
             take_source( quantity );
         }
@@ -144,7 +147,7 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
             }
             item *placed = nullptr;
             for( item &it : i_at( e ) ) {
-                if( it.merge_charges( slice ) ) {
+                if( ccb::domains::items::merge_charges( it,  slice ) ) {
                     placed = &it;
                     break;
                 }
@@ -166,7 +169,7 @@ std::pair<item *, tripoint_bub_ms> map::_add_item_or_charges( const tripoint_bub
         // How many charges of obj fit in tile e's current free volume.
         auto charges_that_fit = [&]( const tripoint_bub_ms & e ) {
             const units::volume avail = std::max( free_volume( e ), 0_ml );
-            return std::min( obj.charges, obj.charges_per_volume( avail, true ) );
+            return std::min( obj.charges, ccb::domains::items::charges_per_volume( obj,  avail, true ) );
         };
 
         auto tile_accepts_items = [&]( const tripoint_bub_ms & e ) {
@@ -304,7 +307,7 @@ item &map::add_item_or_charges( const tripoint_bub_ms &pos, item obj, int &copie
 
 float map::item_category_spawn_rate( const item &itm )
 {
-    const item_category_id &cat = itm.get_category_of_contents().id;
+    const item_category_id &cat = ccb::domains::items::get_category_of_contents( itm ).id;
     const float spawn_rate = cat.obj().get_spawn_rate();
 
     return spawn_rate > 1.0f ? roll_remainder( spawn_rate ) : spawn_rate;
@@ -354,9 +357,9 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
 
     // Process foods and temperature tracked items when they are added to the map, here instead of add_item_at()
     // to avoid double processing food during active item processing.
-    if( process_item && new_item.has_temperature() && !new_item.is_corpse() ) {
+    if( process_item && ccb::domains::items::has_temperature( new_item ) && !new_item.is_corpse() ) {
         const auto context = get_context_reference();
-        new_item.process( *this, nullptr, p );
+        ccb::domains::items::process( new_item,  *this, nullptr, p );
         if( !context ) {
             return null_item_reference();
         }
@@ -372,7 +375,7 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
     }
 
     if( process_item && new_item.has_flag( flag_ACT_IN_FIRE ) && get_field( p, fd_fire ) != nullptr ) {
-        if( new_item.has_flag( flag_BOMB ) && new_item.is_transformable() ) {
+        if( new_item.has_flag( flag_BOMB ) && ccb::domains::items::is_transformable( new_item ) ) {
             //Convert a bomb item into its transformable version, e.g. incendiary grenade -> active incendiary grenade
             const use_function *use = new_item.type->get_use( "transform" );
             if( const std::optional<itype_id> target =
@@ -383,7 +386,7 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
         new_item.active = true;
     }
 
-    new_item.preserve_location( get_abs( p ) );
+    ccb::domains::items::preserve_location( new_item,  get_abs( p ) );
 
     if( process_item && new_item.has_flag( flag_ACTIVATE_ON_PLACE ) ) {
         new_item.activate();
@@ -439,7 +442,7 @@ item map::liquid_from( const tripoint_bub_ms &p ) const
     }
     if( infinite ) {
         item ret( source_terrain.liquid_source_item_id, calendar::turn, item::INFINITE_CHARGES );
-        ret.set_item_temperature( std::max( weather.get_temperature( p ),
+        ccb::domains::items::set_item_temperature( ret,  std::max( weather.get_temperature( p ),
                                             units::from_celsius( source_terrain.liquid_source_min_temp ) ) );
         return ret;
     }

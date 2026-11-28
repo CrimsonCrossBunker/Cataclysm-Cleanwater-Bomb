@@ -111,6 +111,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/items/item_pockets_ops.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
     #include "mp_melee.h"
@@ -601,7 +602,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
             }
             aid_paid = true;
             for( item &entry : used ) {
-                entry.spill_contents( you );
+                ccb::domains::items::spill_contents( entry,  you );
                 if( !still_at_ledge() ) {
                     return false;
                 }

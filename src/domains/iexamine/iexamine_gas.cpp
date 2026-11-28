@@ -134,6 +134,7 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const furn_str_id furn_f_diesel_tank( "f_diesel_tank" );
 static const furn_str_id furn_f_gas_tank( "f_gas_tank" );
@@ -575,7 +576,7 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
             if( amount_money == 0 ) {
                 break;
             }
-            const int transfer = std::min( amount_money, cc->remaining_ammo_capacity() );
+            const int transfer = std::min( amount_money, ccb::domains::items::remaining_ammo_capacity( *(cc) ) );
             cc->ammo_set( cc->ammo_default(), transfer + cc->ammo_remaining( ) );
             amount_money -= transfer;
         }

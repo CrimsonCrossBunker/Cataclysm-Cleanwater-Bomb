@@ -3,6 +3,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const npc_class_id NC_EVAC_SHOPKEEP( "NC_EVAC_SHOPKEEP" );
@@ -41,13 +42,13 @@ void npc::execute_action( npc_action action )
                 if( mount && ( !mount->vehicle().has_owner() || mount->vehicle().is_owned_by( *this ) ) ) {
                     turret_data turret = mount->vehicle().turret_query( pos_abs() );
                     if( turret && turret.query() == turret_data::status::ready ) {
-                        const gun_mode mode = turret.base()->gun_current_mode();
+                        const gun_mode mode = ccb::domains::items::gun_current_mode( *(turret.base()) );
                         const auto effects = turret.ammo_effects();
                         if( mode && mode.full_auto() && !mode.flags.count( "NPC_AVOID" ) &&
                             can_use( *mode ) && max_aoe_size( effects ) == 0 &&
                             !effects.count( ammo_effect_BOUNCE ) &&
                             ( !is_player_ally() || !rules.has_flag( ally_rule::use_silent ) ||
-                              mode->is_silent() ) ) {
+                              ccb::domains::items::is_silent( *(mode) ) ) ) {
                             const auto sweep = find_firearm_sweep( *this, here,
                                                                    ai_cache.current_attack_evaluation.target(), turret.range(), mode.rpm,
                                                                    mode.shots_available( calendar::turn ) );
@@ -262,7 +263,7 @@ void npc::execute_action( npc_action action )
             if( !get_wielded_item() ) {
                 debugmsg( "NPC tried to shoot without weapon" );
             }
-            gun_mode mode = get_wielded_item()->gun_current_mode();
+            gun_mode mode = ccb::domains::items::gun_current_mode( *(get_wielded_item()) );
             if( !mode ) {
                 debugmsg( "NPC tried to shoot without valid mode" );
                 break;

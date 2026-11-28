@@ -145,6 +145,9 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const efftype_id effect_bile_irritant( "bile_irritant" );
 static const efftype_id effect_boomered( "boomered" );
@@ -186,7 +189,7 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
     for( const item *water : liquids ) {
         charges_of_water += water->charges;
     }
-    if( !it->ammo_sufficient( p, charges_of_water ) ) {
+    if( !ccb::domains::items::ammo_sufficient( *(it),  p, charges_of_water ) ) {
         p->add_msg_if_player( m_info, _( "That volume of water is too large to purify." ) );
         return std::nullopt;
     }
@@ -247,7 +250,7 @@ std::optional<int> iuse::purify_water( Character *p, item *purifier, item_locati
 
     for( item *water : liquids ) {
         water->convert( itype_water_purifying_active, p ).poison = 0;
-        water->set_birthday( calendar::turn );
+        ccb::domains::items::set_birthday( *(water),  calendar::turn );
     }
     // We've already consumed the tablets, so don't try to consume them again
     return std::nullopt;
@@ -269,7 +272,7 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
         return std::nullopt;
     }
 
-    if( !it->activation_success() ) {
+    if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad,
                               _( "The handle of your %s disconnects, so you push it back into the socket." ), it->tname() );
         return std::nullopt;
@@ -464,7 +467,7 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
 
     const auto filter = [soft_items, hard_items]( const item_location & location ) {
         return location->has_flag( flag_FILTHY ) && !location->has_flag( flag_NO_CLEAN ) &&
-               ( ( soft_items && location->is_soft() ) || ( hard_items && !location->is_soft() ) );
+               ( ( soft_items && ccb::domains::items::is_soft( *(location) ) ) || ( hard_items && !ccb::domains::items::is_soft( *(location) ) ) );
     };
     auto make_raw_stats = [available_water,
                            available_cleanser]( const std::vector<std::pair<item_location, int>> &locs

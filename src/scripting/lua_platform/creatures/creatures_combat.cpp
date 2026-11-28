@@ -1,4 +1,6 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
+#include "item_reload.h"
+#include "ranged.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -325,9 +327,9 @@ sol::table ranged_attack_character(
     bool attempted = false;
     item_location wielded = attacker->get_wielded_item();
     if( wielded && wielded->is_gun() ) {
-        const gun_mode mode = wielded->gun_current_mode();
+        const gun_mode mode = ccb::domains::items::gun_current_mode( *(wielded) );
         const int available = mode.shots_available( calendar::turn );
-        if( available > 0 && wielded->ammo_sufficient( attacker, available * 2 ) ) {
+        if( available > 0 && ccb::domains::items::ammo_sufficient( *(wielded),  attacker, available * 2 ) ) {
             attempted = true;
             shots = attacker->fire_gun( get_map(), target.value->pos_bub(), mode );
         }

@@ -10,6 +10,9 @@
 #include "player_helpers.h"
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_38( "38" );
 static const ammotype ammo_9mm( "9mm" );
@@ -43,21 +46,21 @@ TEST_CASE( "full_gun_with_spare_mag_is_green", "[item][color][gun][inventory][re
     // Put a fully-loaded gun in the inventory.
     item_location gun = u.i_add( item( itype_glock_19 ) );
     item_location mag_for_gun = u.i_add( item( itype_glockmag ) );
-    const int mag_cap = mag_for_gun->ammo_capacity( ammo_9mm );
+    const int mag_cap = ccb::domains::items::ammo_capacity( *(mag_for_gun),  ammo_9mm );
     item_location ammo_for_gun = u.i_add( item( itype_9mm, calendar::turn, mag_cap ) );
-    REQUIRE( mag_for_gun->reload( u, ammo_for_gun, mag_cap ) );
-    REQUIRE( gun->reload( u, mag_for_gun, mag_cap ) );
-    REQUIRE( gun->remaining_ammo_capacity() == 0 );
+    REQUIRE( ccb::domains::items::reload( *(mag_for_gun),  u, ammo_for_gun, mag_cap ) );
+    REQUIRE( ccb::domains::items::reload( *(gun),  u, mag_for_gun, mag_cap ) );
+    REQUIRE( ccb::domains::items::remaining_ammo_capacity( *(gun) ) == 0 );
 
     // Player also carries a second loaded magazine.
     item_location spare_mag = u.i_add( item( itype_glockmag ) );
     item_location ammo_for_spare = u.i_add( item( itype_9mm, calendar::turn, mag_cap ) );
-    REQUIRE( spare_mag->reload( u, ammo_for_spare, mag_cap ) );
+    REQUIRE( ccb::domains::items::reload( *(spare_mag),  u, ammo_for_spare, mag_cap ) );
 
     // Gun is full, but the player still possesses a loaded magazine for it,
     // so the display color should signal "equipped" (green), not "missing
     // something" (light red).
-    CHECK( gun->color_in_inventory( &u ) == c_green );
+    CHECK( ccb::domains::items::color_in_inventory( *(gun),  &u ) == c_green );
 }
 
 TEST_CASE( "full_revolver_with_spare_ammo_is_green", "[item][color][gun][inventory][reload]" )
@@ -66,17 +69,17 @@ TEST_CASE( "full_revolver_with_spare_ammo_is_green", "[item][color][gun][invento
     prepare_avatar( u );
 
     item_location gun = u.i_add( item( itype_sw_619 ) );
-    const int cylinder_cap = gun->ammo_capacity( ammo_38 );
+    const int cylinder_cap = ccb::domains::items::ammo_capacity( *(gun),  ammo_38 );
     REQUIRE( cylinder_cap > 0 );
 
     // Two cylinders' worth of rounds: one to load the revolver, one to keep.
     item_location ammo =
         u.i_add( item( itype_38_special, calendar::turn, cylinder_cap * 2 ) );
-    REQUIRE( gun->reload( u, ammo, cylinder_cap ) );
-    REQUIRE( gun->remaining_ammo_capacity() == 0 );
+    REQUIRE( ccb::domains::items::reload( *(gun),  u, ammo, cylinder_cap ) );
+    REQUIRE( ccb::domains::items::remaining_ammo_capacity( *(gun) ) == 0 );
 
     // Integral-magazine gun is full but the player still has loose rounds.
-    CHECK( gun->color_in_inventory( &u ) == c_green );
+    CHECK( ccb::domains::items::color_in_inventory( *(gun),  &u ) == c_green );
 }
 
 TEST_CASE( "full_magazine_with_gun_and_spare_ammo_is_green",
@@ -87,14 +90,14 @@ TEST_CASE( "full_magazine_with_gun_and_spare_ammo_is_green",
 
     u.i_add( item( itype_glock_19 ) );
     item_location mag = u.i_add( item( itype_glockmag ) );
-    const int mag_cap = mag->ammo_capacity( ammo_9mm );
+    const int mag_cap = ccb::domains::items::ammo_capacity( *(mag),  ammo_9mm );
     item_location ammo = u.i_add( item( itype_9mm, calendar::turn, mag_cap * 2 ) );
-    REQUIRE( mag->reload( u, ammo, mag_cap ) );
-    REQUIRE( mag->remaining_ammo_capacity() == 0 );
+    REQUIRE( ccb::domains::items::reload( *(mag),  u, ammo, mag_cap ) );
+    REQUIRE( ccb::domains::items::remaining_ammo_capacity( *(mag) ) == 0 );
 
     // Magazine is full, but the player still has a compatible gun and spare
     // loose rounds, so it should color green.
-    CHECK( mag->color_in_inventory( &u ) == c_green );
+    CHECK( ccb::domains::items::color_in_inventory( *(mag),  &u ) == c_green );
 }
 
 TEST_CASE( "empty_gun_alone_is_uncolored", "[item][color][gun][inventory]" )
@@ -104,7 +107,7 @@ TEST_CASE( "empty_gun_alone_is_uncolored", "[item][color][gun][inventory]" )
 
     item_location gun = u.i_add( item( itype_glock_19 ) );
     // No ammo, no magazine in inventory: neither green nor light red (will be default).
-    const nc_color c = gun->color_in_inventory( &u );
+    const nc_color c = ccb::domains::items::color_in_inventory( *(gun),  &u );
     CHECK( c != c_green );
     CHECK( c != c_light_red );
 }
@@ -117,7 +120,7 @@ TEST_CASE( "gun_with_ammo_but_no_mag_is_light_red", "[item][color][gun][inventor
     item_location gun = u.i_add( item( itype_glock_19 ) );
     u.i_add( item( itype_9mm, calendar::turn, 10 ) );
     // Compatible loose ammo but no magazine -> light red.
-    CHECK( gun->color_in_inventory( &u ) == c_light_red );
+    CHECK( ccb::domains::items::color_in_inventory( *(gun),  &u ) == c_light_red );
 }
 
 TEST_CASE( "fault_severity_overrides_item_inventory_color", "[item][color][fault][inventory]" )
@@ -125,29 +128,29 @@ TEST_CASE( "fault_severity_overrides_item_inventory_color", "[item][color][fault
     item gun( itype_glock_19 );
 
     SECTION( "faults without severity preserve the base color" ) {
-        gun.set_fault( fault_overheat_venting, true, nullptr );
-        CHECK( gun.get_fault_color( c_green ) == c_green );
+        ccb::domains::items::set_fault( gun,  fault_overheat_venting, true, nullptr );
+        CHECK( ccb::domains::items::get_fault_color( gun,  c_green ) == c_green );
     }
 
     SECTION( "minor faults use red text" ) {
-        gun.set_fault( fault_fail_to_feed, true, nullptr );
-        CHECK( gun.get_fault_color( c_green ) == c_light_red );
+        ccb::domains::items::set_fault( gun,  fault_fail_to_feed, true, nullptr );
+        CHECK( ccb::domains::items::get_fault_color( gun,  c_green ) == c_light_red );
     }
 
     SECTION( "major faults preserve the foreground on a red background" ) {
-        gun.set_fault( fault_blade_cracked, true, nullptr );
-        CHECK( gun.get_fault_color( c_green ) == red_background( c_black ) );
+        ccb::domains::items::set_fault( gun,  fault_blade_cracked, true, nullptr );
+        CHECK( ccb::domains::items::get_fault_color( gun,  c_green ) == red_background( c_black ) );
     }
 
     SECTION( "critical faults use a brown background" ) {
-        gun.set_fault( fault_overheat_melting, true, nullptr );
-        CHECK( gun.get_fault_color( c_green ) == yellow_background( c_yellow ) );
+        ccb::domains::items::set_fault( gun,  fault_overheat_melting, true, nullptr );
+        CHECK( ccb::domains::items::get_fault_color( gun,  c_green ) == yellow_background( c_yellow ) );
     }
 
     SECTION( "the most severe fault wins" ) {
-        gun.set_fault( fault_fail_to_feed, true, nullptr );
-        gun.set_fault( fault_blade_cracked, true, nullptr );
-        gun.set_fault( fault_overheat_melting, true, nullptr );
-        CHECK( gun.get_fault_color( c_green ) == yellow_background( c_yellow ) );
+        ccb::domains::items::set_fault( gun,  fault_fail_to_feed, true, nullptr );
+        ccb::domains::items::set_fault( gun,  fault_blade_cracked, true, nullptr );
+        ccb::domains::items::set_fault( gun,  fault_overheat_melting, true, nullptr );
+        CHECK( ccb::domains::items::get_fault_color( gun,  c_green ) == yellow_background( c_yellow ) );
     }
 }

@@ -27,6 +27,7 @@
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_aspirin( "aspirin" );
 static const itype_id itype_backpack( "backpack" );
@@ -50,12 +51,12 @@ static void wield_check_from_inv( avatar &guy, const itype_id &item_name, const 
     ccb::domains::character::clear_worn( guy );
     item spawned_item( item_name, calendar::turn, 1 );
     item backpack( itype_backpack );
-    REQUIRE( backpack.can_contain( spawned_item ).success() );
+    REQUIRE( ccb::domains::items::can_contain( backpack,  spawned_item ).success() );
     auto item_iter = guy.inventory_state().worn.wear_item( guy, backpack, false, false );
 
     item_location backpack_loc( guy, & **item_iter );
     backpack_loc->put_in( spawned_item, pocket_type::CONTAINER );
-    REQUIRE( backpack_loc->num_item_stacks() == 1 );
+    REQUIRE( ccb::domains::items::num_item_stacks( *(backpack_loc) ) == 1 );
     item_location item_loc( backpack_loc, &backpack_loc->only_item() );
     CAPTURE( item_name );
     CAPTURE( item_loc->typeId() );
@@ -109,7 +110,7 @@ TEST_CASE( "Wield_test", "[wield]" )
     item sheath( itype_sheath );
     item ammo_9mm( itype_test_9mm_ammo );
 
-    REQUIRE( sheath.can_holster( knife_combat ) );
+    REQUIRE( ccb::domains::items::can_holster( sheath,  knife_combat ) );
 
     map &here = get_map();
 
@@ -417,19 +418,19 @@ TEST_CASE( "Wield_time_test", "[wield]" )
         auto item_iter = guy.inventory_state().worn.wear_item( guy, backpack, false, false );
         item_location backpack_loc( guy, & **item_iter );
         backpack_loc->put_in( plastic_bag, pocket_type::CONTAINER );
-        REQUIRE( backpack_loc->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(backpack_loc) ) == 1 );
 
         item_location plastic_bag_loc( backpack_loc, &backpack_loc->only_item() );
         plastic_bag_loc->put_in( cargo_pants, pocket_type::CONTAINER );
-        REQUIRE( plastic_bag_loc->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(plastic_bag_loc) ) == 1 );
 
         item_location cargo_pants_loc( plastic_bag_loc, &plastic_bag_loc->only_item() );
         cargo_pants_loc->put_in( sheath, pocket_type::CONTAINER );
-        REQUIRE( cargo_pants_loc->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(cargo_pants_loc) ) == 1 );
 
         item_location sheath_loc( cargo_pants_loc, &cargo_pants_loc->only_item() );
         sheath_loc->put_in( knife, pocket_type::CONTAINER );
-        REQUIRE( sheath_loc->num_item_stacks() == 1 );
+        REQUIRE( ccb::domains::items::num_item_stacks( *(sheath_loc) ) == 1 );
 
         item_location knife_loc( sheath_loc, &sheath_loc->only_item() );
 
@@ -470,7 +471,7 @@ TEST_CASE( "unwield_to_pocket_preserves_inventory_cache",
     REQUIRE( backpack_loc );
 
     item halligan( itype_halligan );
-    REQUIRE( backpack_loc->can_contain( halligan ).success() );
+    REQUIRE( ccb::domains::items::can_contain( *(backpack_loc),  halligan ).success() );
     REQUIRE( they.wield( halligan ) );
     REQUIRE( they.is_armed() );
 
@@ -482,11 +483,11 @@ TEST_CASE( "unwield_to_pocket_preserves_inventory_cache",
     // Mimic the exact call dispose_item makes for "Store in <worn bag>".
     item &wielded_ref = *they.get_wielded_item();
     they.store( *backpack_loc, wielded_ref, false,
-                backpack_loc->insert_cost( wielded_ref ),
+                ccb::domains::items::insert_cost( *(backpack_loc),  wielded_ref ),
                 pocket_type::CONTAINER, true );
 
     REQUIRE_FALSE( they.is_armed() );
-    REQUIRE( backpack_loc->num_item_stacks() == 1 );
+    REQUIRE( ccb::domains::items::num_item_stacks( *(backpack_loc) ) == 1 );
 
     CHECK( they.cache_has_item_with( itype_halligan ) );
 }

@@ -1,6 +1,7 @@
 #include "domains/creatures/mon_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "talker_monster.h"
+#include "domains/items/item_armor_ops.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_downed( "downed" );
@@ -90,7 +91,7 @@ std::string monster::name_with_armor() const
     }
     if( has_effect( effect_monster_armor ) && !inv.empty() ) {
         for( const item &armor : inv ) {
-            if( armor.is_pet_armor( true ) ) {
+            if( ccb::domains::items::is_pet_armor( armor,  true ) ) {
                 ret += string_format( _( "wearing %1$s" ), armor.tname( 1 ) );
                 break;
             }

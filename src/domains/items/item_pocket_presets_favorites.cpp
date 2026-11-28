@@ -1,4 +1,8 @@
 #include "item_sub_internal.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_thermal_ops.h"
 
 using namespace ccb::internal::item_sub_split;
 
@@ -18,18 +22,18 @@ std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(
     // item_contents::best_pocket only ever picks CONTAINER pockets, or E_FILE_STORAGE pockets
     // for estorable-exclusive items.  An item without such a pocket always yields nullptr, so
     // skip it before building an item_location (a heap allocation) and recursing into it.
-    const bool wants_estorage = it.is_estorable_exclusive();
+    const bool wants_estorage = ccb::domains::items::is_estorable_exclusive( it );
 
     for( item &contained_item : contents ) {
         if( &contained_item == &it || &contained_item == avoid ) {
             continue;
         }
-        if( !contained_item.has_pocket_type( pocket_type::CONTAINER ) &&
-            !( wants_estorage && contained_item.has_pocket_type( pocket_type::E_FILE_STORAGE ) ) ) {
+        if( !ccb::domains::items::has_pocket_type( contained_item,  pocket_type::CONTAINER ) &&
+            !( wants_estorage && ccb::domains::items::has_pocket_type( contained_item,  pocket_type::E_FILE_STORAGE ) ) ) {
             continue;
         }
         item_location new_loc( this_loc, &contained_item );
-        std::pair<item_location, item_pocket *> nested_pocket = contained_item.best_pocket( it, new_loc,
+        std::pair<item_location, item_pocket *> nested_pocket = ccb::domains::items::best_pocket( contained_item,  it, new_loc,
             avoid, allow_sealed, ignore_settings, /*nested=*/true, ignore_rigidity );
         if( nested_pocket.second != nullptr &&
             ( ret.second == nullptr ||
@@ -134,7 +138,7 @@ units::mass item_pocket::remaining_weight() const
 int item_pocket::charges_per_remaining_volume( const item &it ) const
 {
     if( !it.count_by_charges() ) {
-        return it.charges_per_volume( remaining_volume(), true );
+        return ccb::domains::items::charges_per_volume( it,  remaining_volume(), true );
     }
     // Single pass: subtract the volume of every item that doesn't stack with
     // `it`, and tally charges of those that do. When nothing stacks this
@@ -144,19 +148,19 @@ int item_pocket::charges_per_remaining_volume( const item &it ) const
     for( const item &contained : contents ) {
         if( contained.typeId() == it.typeId() &&
             ( contained.stacks_with( it ) ||
-              ( it.made_of( phase_id::LIQUID ) && contained.can_combine( it ) ) ) ) {
+              ( it.made_of( phase_id::LIQUID ) && ccb::domains::items::can_combine( contained,  it ) ) ) ) {
             contained_charges += contained.charges;
         } else {
             non_it_volume -= contained.volume();
         }
     }
-    return it.charges_per_volume( non_it_volume, true ) - contained_charges;
+    return ccb::domains::items::charges_per_volume( it,  non_it_volume, true ) - contained_charges;
 }
 
 int item_pocket::charges_per_remaining_weight( const item &it ) const
 {
     if( !it.count_by_charges() ) {
-        return it.charges_per_weight( remaining_weight(), true );
+        return ccb::domains::items::charges_per_weight( it,  remaining_weight(), true );
     }
     // Single pass: subtract the weight of every item that doesn't stack with
     // `it`, and tally charges of those that do. When nothing stacks this
@@ -166,20 +170,20 @@ int item_pocket::charges_per_remaining_weight( const item &it ) const
     for( const item &contained : contents ) {
         if( contained.typeId() == it.typeId() &&
             ( contained.stacks_with( it ) ||
-              ( it.made_of( phase_id::LIQUID ) && contained.can_combine( it ) ) ) ) {
+              ( it.made_of( phase_id::LIQUID ) && ccb::domains::items::can_combine( contained,  it ) ) ) ) {
             contained_charges += contained.charges;
         } else {
             non_it_weight -= contained.weight();
         }
     }
-    return it.charges_per_weight( non_it_weight, true ) - contained_charges;
+    return ccb::domains::items::charges_per_weight( it,  non_it_weight, true ) - contained_charges;
 }
 
 int item_pocket::best_quality( const quality_id &id ) const
 {
     int ret = 0;
     for( const item &it : contents ) {
-        ret = std::max( ret, it.get_quality( id ) );
+        ret = std::max( ret, ccb::domains::items::get_quality( it,  id ) );
     }
     return ret;
 }
@@ -187,8 +191,8 @@ int item_pocket::best_quality( const quality_id &id ) const
 void item_pocket::heat_up()
 {
     for( item &it : contents ) {
-        if( it.has_temperature() ) {
-            it.heat_up();
+        if( ccb::domains::items::has_temperature( it ) ) {
+            ccb::domains::items::heat_up( it );
         }
     }
 }
@@ -286,6 +290,14 @@ bool item_pocket::ok_default_containers( const item_pocket &pocket )
     return pocket.is_type( pocket_type::CONTAINER )
            && !pocket.is_forbidden();
 }
+
+namespace ccb::domains::items
+{
+bool default_container_pocket( const item_pocket &pocket )
+{
+    return item_pocket::ok_default_containers( pocket );
+}
+} // namespace ccb::domains::items
 
 bool item_pocket::ok_for_solids( const item_pocket &pocket )
 {
@@ -432,7 +444,7 @@ bool item_pocket::favorite_settings::accepts_item( const item &it ) const
     const itype_id &id = it.typeId();
     const item_category_id &cat = category_blacklist.empty() && category_whitelist.empty()
                                   ? item_category_id{} :
-                                  it.get_category_of_contents().id;
+                                  ccb::domains::items::get_category_of_contents( it ).id;
 
     // if the item is explicitly listed in either of the lists, then it's clear what to do with it
     if( item_blacklist.count( id ) ) {
@@ -452,7 +464,7 @@ bool item_pocket::favorite_settings::accepts_item( const item &it ) const
 
     // when the item is container then we are actually checking if pocket accepts
     // container content and not the container itself unless container is blacklisted
-    if( it.is_container() && !it.empty_container() ) {
+    if( it.is_container() && !ccb::domains::items::empty_container( it ) ) {
         const std::list<const item *> items = it.all_items_top();
         return std::all_of( items.begin(), items.end(), [this]( const item * it ) {
             return accepts_item( *it );

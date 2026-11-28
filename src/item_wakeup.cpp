@@ -24,6 +24,7 @@
 #include "type_id.h"
 #include "vehicle.h"
 #include "vehicle_selector.h"
+#include "domains/items/item_thermal_ops.h"
 
 namespace
 {
@@ -358,7 +359,7 @@ void item_wakeup_manager::rebuild_for_item( const item_location &loc )
     }
     const int64_t uid = it->uid().get_value();
     const item_locator_hint hint = hint_from_location( loc );
-    const std::vector<desired_wakeup> desired = it->enumerate_scheduled_wakeups( loc );
+    const std::vector<desired_wakeup> desired = ccb::domains::items::enumerate_scheduled_wakeups( *(it),  loc );
 
     for( int k = 0; k < static_cast<int>( item_wakeup_kind::last ); ++k ) {
         const item_wakeup_kind kind = static_cast<item_wakeup_kind>( k );
@@ -487,7 +488,7 @@ void item_wakeup_manager::process( time_point now )
                 context.emplace( *terrain );
             }
         }
-        loc->actualize_scheduled( e.kind, now, loc );
+        ccb::domains::items::actualize_scheduled( *(loc),  e.kind, now, loc );
     }
 
     clean_heap_top();
