@@ -84,6 +84,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         g->multiplayer_session().client_inventory_activity.active ) {
         return true;
     }
+    map &here = get_map();
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const auto &methods = source->type->use_methods;
     if( method.empty() && !methods.empty() ) {
@@ -95,7 +96,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
             options.reserve( methods.size() );
             int idx = 0;
             for( const auto &entry : methods ) {
-                const auto available = entry.second.can_call( who, *source, source.pos_bub( get_map() ) );
+                const auto available = entry.second.can_call( who, *source, source.pos_bub( here ) );
                 options.emplace_back( idx++, entry.first, entry.second.get_name(),
                                       available.success(), -1, available.str() );
             }
@@ -154,11 +155,11 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         const item *tool = source->get_usable_item( method );
         const use_function *use = tool ? tool->type->get_use( method ) : nullptr;
         const auto *fire = use ? dynamic_cast<const firestarter_actor *>( use->get_actor_ptr() ) : nullptr;
-        tripoint_bub_ms position = get_map().get_bub( explicit_target.value_or( target ) );
-        if( !fire || !fire->query_fire_choices( who, *tool, get_map(), position, choices ) || !source ) {
+        tripoint_bub_ms position = here.get_bub( explicit_target.value_or( target ) );
+        if( !fire || !fire->query_fire_choices( who, *tool, here, position, choices ) || !source ) {
             return true;
         }
-        target = get_map().get_abs( position );
+        target = here.get_abs( position );
     }
     const adjacent_tool_action action = adjacent_tool_method( method );
     if( action != adjacent_tool_action::none ) {
@@ -167,8 +168,8 @@ static bool client_activate_item_impl( const item_location &source, std::string 
             return true;
         }
         const auto selected = explicit_target ? explicit_target :
-                              query_adjacent_tool_target( action, who, get_map(), *tool );
-        if( !selected || !valid_adjacent_tool_target( action, who, get_map(), *tool, *selected ) ) {
+                              query_adjacent_tool_target( action, who, here, *tool );
+        if( !selected || !valid_adjacent_tool_target( action, who, here, *tool, *selected ) ) {
             return true;
         }
         target = *selected;
@@ -320,14 +321,15 @@ bool client_start_read( const item_location &book, const item_location &ereader,
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( view ) ) {
+        avatar &you = get_avatar();
         send_inventory_activity( "start", [&]( JsonOut & out ) {
             out.member( "kind", "read" );
-            out.member( "book", capture_item_source( get_avatar(), book ) );
+            out.member( "book", capture_item_source( you, book ) );
             if( ereader ) {
-                out.member( "ereader", capture_item_source( get_avatar(), ereader ) );
+                out.member( "ereader", capture_item_source( you, ereader ) );
             }
             out.member( "continuous", continuous );
-            out.member( "self", learner_id == get_avatar().getID().get_value() );
+            out.member( "self", learner_id == you.getID().get_value() );
             out.member( "learner", learner_id );
         } );
     }
@@ -341,11 +343,12 @@ void client_start_reload( const item_location &selected, const item_location &ta
     if( !begin_client_inventory_activity( reload_activity_actor::client_view() ) ) {
         return;
     }
+    avatar &you = get_avatar();
     send_inventory_activity( "start", [&]( JsonOut & out ) {
         out.member( "kind", "reload" );
-        out.member( "selected", capture_item_source( get_avatar(), selected ) );
-        out.member( "target", capture_item_source( get_avatar(), target ) );
-        out.member( "ammo", capture_item_source( get_avatar(), ammo ) );
+        out.member( "selected", capture_item_source( you, selected ) );
+        out.member( "target", capture_item_source( you, target ) );
+        out.member( "ammo", capture_item_source( you, ammo ) );
         out.member( "quantity", quantity );
         out.member( "pocket", pocket );
         out.member( "allow_theft", allow_theft );
@@ -472,11 +475,12 @@ bool client_auto_mine( const tripoint_abs_ms &target )
         return false;
     }
     avatar &who = get_avatar();
-    std::string method = automatic_mining_method( who, get_map(), target );
+    map &here = get_map();
+    std::string method = automatic_mining_method( who, here, target );
     if( method.empty() ) {
         return false;
     }
-    const auto automove = capture_automove_step( who, get_map(), target, true );
+    const auto automove = capture_automove_step( who, here, target, true );
     const int64_t sequence = g->multiplayer_session().client_inventory_activity.next_request;
     if( !client_activate_item_impl( who.get_wielded_item(), method, target, "auto_mine" ) ) {
         return false;
@@ -486,7 +490,7 @@ bool client_auto_mine( const tripoint_abs_ms &target )
         view.pending_automove = automove;
         view.automatic_mining = true;
     } else if( automove ) {
-        automove->finish( who, get_map(), true );
+        automove->finish( who, here, true );
     }
     return true;
 }
@@ -497,10 +501,11 @@ void client_start_firstaid( const item_location &source, Character &patient,
     if( !begin_client_inventory_activity( firstaid_activity_actor::client_view( reprompt ) ) ) {
         return;
     }
+    avatar &you = get_avatar();
     send_inventory_activity( "start", [&]( JsonOut & out ) {
         out.member( "kind", "firstaid" );
-        out.member( "source", capture_item_source( get_avatar(), source ) );
-        out.member( "self", &patient == &get_avatar() );
+        out.member( "source", capture_item_source( you, source ) );
+        out.member( "self", &patient == &you );
         out.member( "target", patient.pos_abs() );
         out.member( "target_player", partner_identity( patient.getID() ).str() );
         out.member( "target_npc", patient.getID().get_value() );

@@ -409,15 +409,15 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                 }
 
                 const int time = uncraft_recipe.time_to_craft_moves(
-                                     get_player_character(), {}, recipe_time_flag::ignore_proficiencies );
+                                     u, {}, recipe_time_flag::ignore_proficiencies );
                 time_to_disassemble_once += time * stack.second;
                 if( stack.first->typeId() == itype_disassembly ) {
                     item test( uncraft_recipe.result(), calendar::turn, 1 );
                     time_to_disassemble_recursive += test.get_recursive_disassemble_moves(
-                                                         get_player_character() ) * stack.second;
+                                                         u ) * stack.second;
                 } else {
                     time_to_disassemble_recursive += stack.first->get_recursive_disassemble_moves(
-                                                         get_player_character() ) * stack.second;
+                                                         u ) * stack.second;
                 }
 
             }

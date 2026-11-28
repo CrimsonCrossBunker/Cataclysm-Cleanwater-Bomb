@@ -162,7 +162,7 @@ input_context game::get_player_input( std::string &action )
                 -terrain_dims.y / 2 + pos.y() ) );
 
 #if defined(TILES)
-        if( g->is_tileset_isometric() ) {
+        if( is_tileset_isometric() ) {
             iStart.x = 0;
             iStart.y = 0;
             iEnd.x = MAPSIZE_X;
@@ -296,7 +296,7 @@ input_context game::get_player_input( std::string &action )
 
             // Remove asynchronous animations after animation delay if no input
             if( current_turn.async_anim_timeout() ) {
-                bool cleared = g->void_async_anim_curses();
+                bool cleared = void_async_anim_curses();
                 cleared |= ccb::legacy_frontends::void_tileset_async_anim_bridge();
                 if( cleared ) {
                     invalidate_main_ui_adaptor();
@@ -318,10 +318,10 @@ input_context game::get_player_input( std::string &action )
                 invalidate_main_ui_adaptor();
             }
 
-            if( g->has_blink_curses() && current_turn.blink_timeout() ) {
+            if( has_blink_curses() && current_turn.blink_timeout() ) {
                 // Toggle blink phase and redraw
-                g->blink_active_phase = !g->blink_active_phase;
-                g->invalidate_main_ui_adaptor();
+                blink_active_phase = !blink_active_phase;
+                invalidate_main_ui_adaptor();
             }
 
             // MP-HOOK: verify - MP process_mp_events/client_process_incoming hooks
@@ -340,7 +340,7 @@ input_context game::get_player_input( std::string &action )
                 if( uquit != QUIT_NO ) {
                     break;
                 }
-                g->invalidate_main_ui_adaptor();
+                invalidate_main_ui_adaptor();
             }
 #endif
 
@@ -353,7 +353,7 @@ input_context game::get_player_input( std::string &action )
             // exit the input poll on TIMEOUT regardless of TURN_DURATION so
             // the do_turn loop ticks the activity and dispatches a wait.
             if( cata_mp::is_client_mode() && action == "TIMEOUT" &&
-                get_avatar().activity ) {
+                u.activity ) {
                 break;
             }
             // Host symmetric escape: when wait_for_client_action() called us
@@ -393,8 +393,8 @@ input_context game::get_player_input( std::string &action )
                     if( uquit != QUIT_NO ) {
                         break;
                     }
-                    g->invalidate_main_ui_adaptor();
-                    if( get_avatar().activity ) {
+                    invalidate_main_ui_adaptor();
+                    if( u.activity ) {
                         break;
                     }
                 }
@@ -415,7 +415,7 @@ bool game::handle_action()
     input_context ctxt;
     action_id act = ACTION_NULL;
     ccb::internal::combat_split::user_turn current_turn;
-    avatar &player_character = get_avatar();
+    avatar &player_character = u;
     if( cata_mp::is_client_mode() &&
         player_character.is_auto_moving() &&
         ( cata_mp::is_client_waiting_for_ack() || player_character.get_moves() <= 0 ||
@@ -476,12 +476,12 @@ bool game::handle_action()
 
     // Remove asynchronous animations if any action taken before the input timeout
     // Otherwise repeated input can cause animations to accumulate as the timeout is never reached
-    g->void_async_anim_curses();
+    void_async_anim_curses();
     if( ccb::legacy_frontends::is_tileset_build_enabled() ) {
         ccb::legacy_frontends::void_tileset_async_anim_bridge();
     } else {
         // Curses does not redraw itself so do it here
-        g->invalidate_main_ui_adaptor();
+        invalidate_main_ui_adaptor();
     }
 
     bool veh_ctrl = ccb::internal::combat_split::has_vehicle_control( player_character );

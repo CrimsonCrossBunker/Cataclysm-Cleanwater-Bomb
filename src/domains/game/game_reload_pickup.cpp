@@ -278,7 +278,7 @@ void game::reload( item_location &loc, bool prompt, bool empty )
     const item_location selected = loc;
     const bool external = !u.has_item( *loc ) && !loc->has_flag( flag_ALLOWS_REMOTE_USE );
     if( external ) {
-        if( !avatar_action::check_stealing( get_player_character(), *loc.get_item() ) ) {
+        if( !avatar_action::check_stealing( u, *loc.get_item() ) ) {
             return;
         }
         if( !cata_mp::is_client_mode() ) {

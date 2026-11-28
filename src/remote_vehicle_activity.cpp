@@ -426,8 +426,9 @@ void remote_vehicle_activity_actor::complete_control( Character &who )
     if( !lifetime || !source ) {
         return;
     }
-    candidate = vehicle::find_vehicle_by_uid( get_map(), target_id );
-    if( !candidate || !reachable_vehicle( who, get_map(), *candidate, false ) ) {
+    map &here = get_map();
+    candidate = vehicle::find_vehicle_by_uid( here, target_id );
+    if( !candidate || !reachable_vehicle( who, here, *candidate, false ) ) {
         if( uid ) {
             settle_bionic_controller( who, uid, false, false );
         }
@@ -585,11 +586,12 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
     if( who.activity || !valid_remote_vehicle_choices( choices ) ) {
         return std::nullopt;
     }
+    map &here = get_map();
     vehicle *candidate = choices.remote_vehicle_uid ?
-                         vehicle::find_vehicle_by_uid( get_map(), *choices.remote_vehicle_uid ) : nullptr;
-    Character *other = candidate ? vehicle_operator( *candidate, get_map() ) : nullptr;
+                         vehicle::find_vehicle_by_uid( here, *choices.remote_vehicle_uid ) : nullptr;
+    Character *other = candidate ? vehicle_operator( *candidate, here ) : nullptr;
     if( choices.remote_vehicle_action != "stop" &&
-        ( !candidate || !reachable_vehicle( who, get_map(), *candidate,
+        ( !candidate || !reachable_vehicle( who, here, *candidate,
                                             choices.remote_vehicle_action == "action" ) ||
           ( other && other != &who ) ) ) {
         return std::nullopt;
@@ -601,7 +603,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
     }
     if( choices.remote_vehicle_action == "stop" ) {
         controller.active = false;
-        set_remote_vehicle( who, get_map(), nullptr );
+        set_remote_vehicle( who, here, nullptr );
         return 0;
     }
     if( who.activity.execution() != activity_execution::authoritative ) {
@@ -611,7 +613,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
         if( !lifetime ) {
             return 0;
         }
-        candidate = vehicle::find_vehicle_by_uid( get_map(), *choices.remote_vehicle_uid );
+        candidate = vehicle::find_vehicle_by_uid( here, *choices.remote_vehicle_uid );
         if( !candidate ) {
             return 0;
         }
@@ -623,7 +625,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
             if( !lifetime ) {
                 return 0;
             }
-            candidate = vehicle::find_vehicle_by_uid( get_map(), *choices.remote_vehicle_uid );
+            candidate = vehicle::find_vehicle_by_uid( here, *choices.remote_vehicle_uid );
             if( !candidate ) {
                 return 0;
             }
@@ -637,7 +639,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
         if( !lifetime || !granted ) {
             return 0;
         }
-        candidate = vehicle::find_vehicle_by_uid( get_map(), *choices.remote_vehicle_uid );
+        candidate = vehicle::find_vehicle_by_uid( here, *choices.remote_vehicle_uid );
         if( !candidate ) {
             return 0;
         }
@@ -668,10 +670,11 @@ bool valid_bionic_remote_vehicle_access( Character &who, unsigned int uid,
     if( choices.remote_vehicle_action == "stop" ) {
         return true;
     }
-    vehicle *candidate = vehicle::find_vehicle_by_uid( get_map(), *choices.remote_vehicle_uid );
+    map &here = get_map();
+    vehicle *candidate = vehicle::find_vehicle_by_uid( here, *choices.remote_vehicle_uid );
     const bool single = choices.remote_vehicle_action == "action";
-    Character *other = candidate ? vehicle_operator( *candidate, get_map() ) : nullptr;
-    if( !candidate || !reachable_vehicle( who, get_map(), *candidate, single ) ||
+    Character *other = candidate ? vehicle_operator( *candidate, here ) : nullptr;
+    if( !candidate || !reachable_vehicle( who, here, *candidate, single ) ||
         ( other && other != &who ) ) {
         return false;
     }

@@ -141,8 +141,8 @@ void computer_session::use()
         refresh();
     } );
 
+    map &here = get_map();
     avatar &player_character = get_avatar();
-    // Login
     print_line( _( "Logging into %s…" ), comp.name );
 
     auto build_context = [&]() {
@@ -156,7 +156,7 @@ void computer_session::use()
         ctx.options.reserve( comp.options.size() );
         ctx.option_securities.reserve( comp.options.size() );
         for( size_t i = 0; i < comp.options.size(); i++ ) {
-            const bool activatable = can_activate( comp.options[i].action );
+            const bool activatable = can_activate( comp.options[i].action, here, player_character );
             std::string action_name = comp.options[i].name;
             if( !activatable ) {
                 action_name = string_format( _( "%s (UNAVAILABLE)" ), action_name );
@@ -268,13 +268,13 @@ void computer_session::use()
                 if( step.option_index >= 0 &&
                     static_cast<size_t>( step.option_index ) < comp.options.size() ) {
                     const computer_action act = comp.options[step.option_index].action;
-                    activate_function( act );
+                    activate_function( act, here, player_character );
                 }
                 reset_terminal();
                 break;
 
             case ccb::domains::computer::computer_step_kind::trigger_failure:
-                activate_random_failure();
+                activate_random_failure( here, player_character );
                 reset_terminal();
                 return;
 
@@ -317,13 +317,13 @@ bool computer_session::hack_attempt( Character &you, int Security ) const
     return successful_attempt;
 }
 
-static item *pick_estorage( units::ememory can_hold_ememory )
+static item *pick_estorage( units::ememory can_hold_ememory, avatar &you )
 {
     auto filter = [&can_hold_ememory]( const item & it ) {
         return it.is_estorage() && it.remaining_ememory() >= can_hold_ememory;
     };
 
-    item_location loc = game_menus::inv::titled_filter_menu( filter, get_avatar(),
+    item_location loc = game_menus::inv::titled_filter_menu( filter, you,
         _( "Choose device:" ) );
     if( loc ) {
         return &*loc;
@@ -331,23 +331,21 @@ static item *pick_estorage( units::ememory can_hold_ememory )
     return nullptr;
 }
 
-static void remove_submap_turrets()
+static void remove_submap_turrets( const map &here, const avatar &you )
 {
-    Character &player_character = get_player_character();
-    map &here = get_map();
     for( monster &critter : g->all_monsters() ) {
         // Check 1) same overmap coords, 2) turret, 3) hostile
         if( coords::project_to<coords::omt>( here.get_abs( critter.pos_bub() ) ) ==
             coords::project_to<coords::omt>( here.get_abs(
-                    player_character.pos_bub() ) ) &&
+                    you.pos_bub() ) ) &&
             critter.has_flag( mon_flag_CONSOLE_DESPAWN ) &&
-            critter.attitude_to( player_character ) == Creature::Attitude::HOSTILE ) {
+            critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
             g->remove_zombie( critter );
         }
     }
 }
 
-const std::map<computer_action, void ( computer_session::* )()>
+const std::map<computer_action, void ( computer_session::* )( map &, avatar & )>
 computer_session::computer_action_functions = {
     { COMPACT_AMIGARA_LOG, &computer_session::action_amigara_log },
     { COMPACT_AMIGARA_START, &computer_session::action_amigara_start },
@@ -413,21 +411,19 @@ static bool has_terminate_terrain( const map &here, const tripoint_bub_ms &p )
              t_north == ter_t_concrete_wall );
 }
 
-bool computer_session::can_activate( computer_action action )
+bool computer_session::can_activate( computer_action action, const map &here, const avatar &you )
 {
-    map &here = get_map();
-
     switch( action ) {
         case COMPACT_LOCK:
-            return here.has_nearby_ter( get_player_character().pos_bub(), ter_t_door_metal_c, 8 );
+            return here.has_nearby_ter( you.pos_bub(), ter_t_door_metal_c, 8 );
 
         case COMPACT_RELEASE:
         case COMPACT_RELEASE_DISARM:
-            return here.has_nearby_ter( get_player_character().pos_bub(), ter_t_reinforced_glass_lab,
+            return here.has_nearby_ter( you.pos_bub(), ter_t_reinforced_glass_lab,
                                         25 );
 
         case COMPACT_RELEASE_BIONICS:
-            return here.has_nearby_ter( get_player_character().pos_bub(), ter_t_reinforced_glass_lab, 3 );
+            return here.has_nearby_ter( you.pos_bub(), ter_t_reinforced_glass_lab, 3 );
 
         case COMPACT_TERMINATE: {
             creature_tracker &creatures = get_creature_tracker();
@@ -445,50 +441,50 @@ bool computer_session::can_activate( computer_action action )
 
         case COMPACT_UNLOCK:
         case COMPACT_UNLOCK_DISARM:
-            return here.has_nearby_ter( get_player_character().pos_bub(), ter_t_door_metal_locked, 8 );
+            return here.has_nearby_ter( you.pos_bub(), ter_t_door_metal_locked, 8 );
 
         default:
             return true;
     }
 }
 
-void computer_session::activate_function( computer_action action )
+void computer_session::activate_function( computer_action action, map &here, avatar &you )
 {
     const auto it = computer_action_functions.find( action );
     if( it != computer_action_functions.end() ) {
         // Token move cost for any action, if an action takes longer decrement moves further.
-        get_player_character().mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
-        ( this->*( it->second ) )();
+        you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+        ( this->*( it->second ) )( here, you );
     }
 }
 
-void computer_session::action_open_disarm()
+void computer_session::action_open_disarm( map &here, avatar &you )
 {
-    remove_submap_turrets();
-    action_open();
+    remove_submap_turrets( here, you );
+    action_open( here, you );
 }
 
-void computer_session::action_open()
+void computer_session::action_open( map &here, avatar &you )
 {
-    get_map().translate_radius( ter_t_door_metal_locked, ter_t_floor, 25.0,
-                                get_player_character().pos_bub(),
-                                true );
+    here.translate_radius( ter_t_door_metal_locked, ter_t_floor, 25.0,
+                           you.pos_bub(),
+                           true );
     query_any( _( "Doors opened.  Press any key…" ) );
 }
 
-void computer_session::action_open_gate()
+void computer_session::action_open_gate( map &here, avatar &you )
 {
-    get_map().translate_radius( ter_t_wall_metal, ter_t_metal_floor, 8.0,
-                                get_player_character().pos_bub(),
-                                true );
+    here.translate_radius( ter_t_wall_metal, ter_t_metal_floor, 8.0,
+                           you.pos_bub(),
+                           true );
     query_any( _( "Gates opened.  Press any key…" ) );
 }
 
-void computer_session::action_close_gate()
+void computer_session::action_close_gate( map &here, avatar &you )
 {
-    get_map().translate_radius( ter_t_metal_floor, ter_t_wall_metal, 8.0,
-                                get_player_character().pos_bub(),
-                                true );
+    here.translate_radius( ter_t_metal_floor, ter_t_wall_metal, 8.0,
+                           you.pos_bub(),
+                           true );
     query_any( _( "Gates closed.  Press any key…" ) );
 }
 
@@ -497,30 +493,30 @@ void computer_session::action_close_gate()
 // unlocked by different computers.
 //Simply uses translate_radius which take a given radius and
 // player position to determine which terrain tiles to edit.
-void computer_session::action_lock()
+void computer_session::action_lock( map &here, avatar &you )
 {
-    get_map().translate_radius( ter_t_door_metal_c, ter_t_door_metal_locked, 8.0,
-                                get_player_character().pos_bub(),
-                                true );
+    here.translate_radius( ter_t_door_metal_c, ter_t_door_metal_locked, 8.0,
+                           you.pos_bub(),
+                           true );
     query_any( _( "Lock enabled.  Press any key…" ) );
 }
 
-void computer_session::action_unlock_disarm()
+void computer_session::action_unlock_disarm( map &here, avatar &you )
 {
-    remove_submap_turrets();
-    action_unlock();
+    remove_submap_turrets( here, you );
+    action_unlock( here, you );
 }
 
-void computer_session::action_unlock()
+void computer_session::action_unlock( map &here, avatar &you )
 {
-    get_map().translate_radius( ter_t_door_metal_locked, ter_t_door_metal_c, 8.0,
-                                get_player_character().pos_bub(),
-                                true );
+    here.translate_radius( ter_t_door_metal_locked, ter_t_door_metal_c, 8.0,
+                           you.pos_bub(),
+                           true );
     query_any( _( "Lock disabled.  Press any key…" ) );
 }
 
 //Toll is required for the church/school computer/mechanism to function
-void computer_session::action_toll()
+void computer_session::action_toll( map & /*here*/, avatar &you )
 {
     if( calendar::turn < comp.next_attempt ) {
         print_error( _( "[Bellsystem 1.2] is currently in use." ) );
@@ -528,7 +524,7 @@ void computer_session::action_toll()
         reset_terminal();
     } else {
         comp.next_attempt = calendar::turn + 1_minutes;
-        sounds::sound( get_player_character().pos_bub(), 120, sounds::sound_t::alarm,
+        sounds::sound( you.pos_bub(), 120, sounds::sound_t::alarm,
                        //~ the sound of a church bell ringing
                        _( "Bohm…  Bohm…  Bohm…" ), true, "environment", "church_bells" );
 
@@ -536,10 +532,9 @@ void computer_session::action_toll()
     }
 }
 
-void computer_session::action_sample()
+void computer_session::action_sample( map &here, avatar &you )
 {
-    get_player_character().mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
-    map &here = get_map();
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.ter( p ) != ter_t_sewage_pump ) {
             continue;
@@ -569,42 +564,39 @@ void computer_session::action_sample()
     }
 }
 
-void computer_session::helper_release( float radius )
+void computer_session::helper_release( float radius, map &here, const avatar &you )
 {
-    Character &player_character = get_player_character();
-    sounds::sound( player_character.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ),
+    sounds::sound( you.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ),
                    false,
                    "environment",
                    "alarm" );
-    get_map().translate_radius( ter_t_reinforced_glass_lab, ter_t_thconc_floor, radius,
-                                player_character.pos_bub(),
-                                true );
+    here.translate_radius( ter_t_reinforced_glass_lab, ter_t_thconc_floor, radius,
+                           you.pos_bub(),
+                           true );
     query_any( _( "Containment shields opened.  Press any key…" ) );
 }
 
 
-void computer_session::action_release()
+void computer_session::action_release( map &here, avatar &you )
 {
     get_event_bus().send<event_type::releases_subspace_specimens>();
-    helper_release( 25.0 );
+    helper_release( 25.0, here, you );
 }
 
-void computer_session::action_release_disarm()
+void computer_session::action_release_disarm( map &here, avatar &you )
 {
-    remove_submap_turrets();
-    action_release_bionics();
+    remove_submap_turrets( here, you );
+    action_release_bionics( here, you );
 }
 
-void computer_session::action_release_bionics()
+void computer_session::action_release_bionics( map &here, avatar &you )
 {
-    helper_release( 3.0 );
+    helper_release( 3.0, here, you );
 }
 
-void computer_session::action_terminate()
+void computer_session::action_terminate( map &here, avatar &you )
 {
     get_event_bus().send<event_type::terminates_subspace_specimens>();
-    Character &player_character = get_player_character();
-    map &here = get_map();
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         monster *const mon = creatures.creature_at<monster>( p );
@@ -612,16 +604,15 @@ void computer_session::action_terminate()
             continue;
         }
         if( has_terminate_terrain( here, p ) ) {
-            mon->die( &here, &player_character );
+            mon->die( &here, &you );
         }
     }
     query_any( _( "Subjects terminated.  Press any key…" ) );
 }
 
-void computer_session::action_portal()
+void computer_session::action_portal( map &here, avatar & /*you*/ )
 {
     get_event_bus().send<event_type::opens_portal>();
-    map &here = get_map();
     for( const tripoint_bub_ms &tmp : here.points_on_zlevel() ) {
         int numtowers = 0;
         for( const tripoint_bub_ms &tmp2 : here.points_in_radius( tmp, 2 ) ) {
@@ -639,14 +630,13 @@ void computer_session::action_portal()
     }
 }
 
-void computer_session::action_cascade()
+void computer_session::action_cascade( map &here, avatar &you )
 {
     if( !query_bool( _( "WARNING: Resonance cascade carries severe risk!  Continue?" ) ) ) {
         return;
     }
     get_event_bus().send<event_type::causes_resonance_cascade>();
-    tripoint_bub_ms player_pos = get_player_character().pos_bub();
-    map &here = get_map();
+    tripoint_bub_ms player_pos = you.pos_bub();
     std::vector<tripoint_bub_ms> cascade_points;
     for( const tripoint_bub_ms &dest : here.points_in_radius( player_pos, 10 ) ) {
         if( here.ter( dest ) == ter_t_radio_tower ) {
@@ -656,9 +646,8 @@ void computer_session::action_cascade()
     explosion_handler::resonance_cascade( random_entry( cascade_points, player_pos ) );
 }
 
-void computer_session::action_research()
+void computer_session::action_research( map &here, avatar &you )
 {
-    map &here = get_map();
     // TODO: seed should probably be a member of the computer, or better: of the computer action.
     // It is here to ensure one computer reporting the same text on each invocation.
     const int seed = std::hash<tripoint_abs_sm> {}( here.get_abs_sub() ) + comp.alerts;
@@ -666,7 +655,7 @@ void computer_session::action_research()
     if( !log.has_value() ) {
         log = to_translation( "No data found." );
     } else {
-        get_player_character().mod_moves( -to_moves<int>( 1_seconds ) * 0.7 );
+        you.mod_moves( -to_moves<int>( 1_seconds ) * 0.7 );
     }
 
     print_text( "%s", log.value() );
@@ -682,9 +671,9 @@ void computer_session::action_research()
     }
 }
 
-void computer_session::action_radio_archive()
+void computer_session::action_radio_archive( map & /*here*/, avatar &you )
 {
-    get_player_character().mod_moves( -to_moves<int>( 3_seconds ) );
+    you.mod_moves( -to_moves<int>( 3_seconds ) );
     sfx::fade_audio_channel( sfx::channel::radio, 100 );
     sfx::play_ambient_variant_sound( "radio", "inaudible_chatter", 100, sfx::channel::radio,
                                      2000 );
@@ -699,11 +688,10 @@ void computer_session::action_radio_archive()
     sfx::fade_audio_channel( sfx::channel::radio, 100 );
 }
 
-void computer_session::action_maps()
+void computer_session::action_maps( map & /*here*/, avatar &you )
 {
-    Character &player_character = get_player_character();
-    player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
-    const tripoint_abs_omt center = player_character.pos_abs_omt();
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    const tripoint_abs_omt center = you.pos_abs_omt();
     overmap_buffer.reveal( center.xy(), 40, 0 );
     query_any(
         _( "Surface map data downloaded.  Local anomalous-access error logged.  Press any key…" ) );
@@ -712,43 +700,43 @@ void computer_session::action_maps()
 }
 
 void computer_session::helper_map( bool ( *func )( const oter_id & ), const char *query,
-                                   enum computer_action action )
+                                   enum computer_action action, avatar &you )
 {
-    Character &player_character = get_player_character();
-    player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
-    const tripoint_abs_omt center = player_character.pos_abs_omt();
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    const tripoint_abs_omt center = you.pos_abs_omt();
     std::unordered_set<tripoint_abs_omt> visited;
-    const auto pred = [&center, &func]( const tripoint_abs_omt & p ) {
-        const oter_id &oter = overmap_buffer.ter( p );
+    overmapbuffer &omb = overmap_buffer;
+    const auto pred = [&center, &func, &omb]( const tripoint_abs_omt & p ) {
+        const oter_id &oter = omb.ter( p );
         return square_dist( center, p ) <= 90 && func( oter );
     };
     for( const auto p : ff::point_flood_fill_4_connected<std::vector>( center, visited, pred ) ) {
-        overmap_buffer.set_seen( p, om_vision_level::details );
+        omb.set_seen( p, om_vision_level::details );
     }
     query_any( query );
     comp.remove_option( action );
 }
 
-void computer_session::action_map_sewer()
+void computer_session::action_map_sewer( map & /*here*/, avatar &you )
 {
     helper_map(
     []( const oter_id & oter ) {
         return ( oter->get_type_id() == oter_type_sewer ) ||
                is_ot_match( "sewage", oter, ot_match_type::prefix );
     },
-    _( "Sewage map data downloaded.  Press any key…" ), COMPACT_MAP_SEWER );
+    _( "Sewage map data downloaded.  Press any key…" ), COMPACT_MAP_SEWER, you );
 }
 
-void computer_session::action_map_subway()
+void computer_session::action_map_subway( map & /*here*/, avatar &you )
 {
     helper_map(
     []( const oter_id & oter ) {
         return oter->get_type_id() == oter_type_subway;
     },
-    _( "Subway map data downloaded.  Press any key…" ), COMPACT_MAP_SUBWAY );
+    _( "Subway map data downloaded.  Press any key…" ), COMPACT_MAP_SUBWAY, you );
 }
 
-void computer_session::action_miss_disarm()
+void computer_session::action_miss_disarm( map &here, avatar &you )
 {
     // TODO: stop the nuke from creating radioactive clouds.
     const std::string prompt_msg = _( "Disarm missile." );
@@ -758,17 +746,15 @@ void computer_session::action_miss_disarm()
         add_msg( m_info, _( "Nuclear missile disarmed!" ) );
         //disable missile.
         comp.options.clear();
-        activate_failure( COMPFAIL_SHUTDOWN );
+        activate_failure( COMPFAIL_SHUTDOWN, here, you );
     } else {
         add_msg( m_neutral, _( "Nuclear missile remains active." ) );
         return;
     }
 }
 
-void computer_session::action_miss_launch()
+void computer_session::action_miss_launch( map &here, avatar &you )
 {
-    map &here = get_map();
-
     // Target Acquisition.
     const std::optional<tripoint_abs_omt> target_opt =
         ccb::legacy_frontends::menus::prompt_gameplay_omt_point(
@@ -790,7 +776,7 @@ void computer_session::action_miss_launch()
     }
 
     //Put some smoke gas and explosions at the nuke location.
-    const tripoint_bub_ms nuke_location = { get_player_character().pos_bub() - point( 12, 0 ) };
+    const tripoint_bub_ms nuke_location = { you.pos_bub() - point( 12, 0 ) };
     for( const tripoint_bub_ms &loc : here.points_in_radius( nuke_location, 5, 0 ) ) {
         if( one_in( 4 ) ) {
             here.add_field( loc, fd_smoke, rng( 1, 9 ) );
@@ -798,7 +784,7 @@ void computer_session::action_miss_launch()
     }
 
     //Only explode once. But make it large.
-    explosion_handler::explosion( &get_player_character(), nuke_location, 2000, 0.7, true );
+    explosion_handler::explosion( &you, nuke_location, 2000, 0.7, true );
 
     //...ERASE MISSILE, OPEN SILO, DISABLE COMPUTER
     // For each level between here and the surface, remove the missile
@@ -818,15 +804,14 @@ void computer_session::action_miss_launch()
     overmap_buffer.place_special( *overmap_special_Crater, *target_opt, om_direction::type::north,
                                   false, true );
 
-    activate_failure( COMPFAIL_SHUTDOWN );
+    activate_failure( COMPFAIL_SHUTDOWN, here, you );
 }
 
-void computer_session::action_list_bionics()
+void computer_session::action_list_bionics( map &here, avatar &you )
 {
-    get_player_character().mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     std::vector<std::string> names;
     int more = 0;
-    map &here = get_map();
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         for( item &elem : here.i_at( p ) ) {
             if( elem.is_bionic() ) {
@@ -856,7 +841,7 @@ void computer_session::action_list_bionics()
     query_any( _( "Press any key…" ) );
 }
 
-void computer_session::action_list_mutations()
+void computer_session::action_list_mutations( map & /*here*/, avatar & /*you*/ )
 {
     std::vector<std::pair<std::string, mutation_category_id>> mutation_categories_list;
     mutation_categories_list.reserve( mutations_category.size() );
@@ -929,9 +914,8 @@ void computer_session::action_list_mutations()
     }
 }
 
-void computer_session::action_elevator_on()
+void computer_session::action_elevator_on( map &here, avatar & /*you*/ )
 {
-    map &here = get_map();
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.ter( p ) == ter_t_elevator_control_off ) {
             here.ter_set( p, ter_t_elevator_control );
@@ -940,17 +924,16 @@ void computer_session::action_elevator_on()
     query_any( _( "Elevator activated.  Press any key…" ) );
 }
 
-void computer_session::action_amigara_log()
+void computer_session::action_amigara_log( map &here, avatar &you )
 {
     get_timed_events().add( timed_event_type::AMIGARA_WHISPERS, calendar::turn + 5_minutes );
 
-    Character &player_character = get_player_character();
-    tripoint_abs_sm abs_loc = get_map().get_abs_sub();
+    tripoint_abs_sm abs_loc = here.get_abs_sub();
     point_abs_sm abs_sub = abs_loc.xy();
 
     constexpr std::array amigara_categories = { "amigara1", "amigara2", "amigara3" };
     for( const std::string category : amigara_categories ) {
-        player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+        you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
         reset_terminal();
         print_line( _( "NEPower Mine%s Log" ), abs_sub.to_string() );
         print_text( "%s", SNIPPET.random_from_category( category ).value_or( translation() ) );
@@ -972,7 +955,7 @@ void computer_session::action_amigara_log()
     if( !query_bool( _( "Continue reading?" ) ) ) {
         return;
     }
-    player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     reset_terminal();
     print_line( _( "SITE %d%d%d\n"
                    "PERTINENT FOREMAN LOGS WILL BE PREPENDED TO NOTES" ),
@@ -986,7 +969,7 @@ void computer_session::action_amigara_log()
     reset_terminal();
 }
 
-void computer_session::action_amigara_start()
+void computer_session::action_amigara_start( map & /*here*/, avatar & /*you*/ )
 {
     get_timed_events().add( timed_event_type::AMIGARA, calendar::turn + 10_seconds );
     // Disable this action to prevent further amigara events, which would lead to
@@ -994,9 +977,9 @@ void computer_session::action_amigara_start()
     comp.remove_option( COMPACT_AMIGARA_START );
 }
 
-void computer_session::action_complete_disable_external_power()
+void computer_session::action_complete_disable_external_power( map & /*here*/, avatar &you )
 {
-    for( mission *miss : get_avatar().get_active_missions() ) {
+    for( mission *miss : you.get_active_missions() ) {
         static const mission_type_id commo_2 = mission_MISSION_OLD_GUARD_NEC_COMMO_2;
         if( miss->mission_id() == commo_2 ) {
             print_error( _( "--ACCESS GRANTED--" ) );
@@ -1010,31 +993,30 @@ void computer_session::action_complete_disable_external_power()
     query_any();
 }
 
-void computer_session::action_repeater_mod()
+void computer_session::action_repeater_mod( map &here, avatar &you )
 {
-    avatar &pc = get_avatar();
     static const mission_type_id commo_3 = mission_MISSION_OLD_GUARD_NEC_COMMO_3;
     static const mission_type_id commo_4 = mission_MISSION_OLD_GUARD_NEC_COMMO_4;
     static const mission_type_id repeat = mission_MISSION_OLD_GUARD_REPEATER;
     static const mission_type_id repeatb = mission_MISSION_OLD_GUARD_REPEATER_BEGIN;
-    if( pc.has_amount( itype_radio_repeater_mod, 1 ) ) {
-        if( !( pc.has_mission_id( commo_3 ) || pc.has_mission_id( commo_4 ) ||
-               pc.has_mission_id( repeat ) || pc.has_mission_id( repeatb ) ) ) {
+    if( you.has_amount( itype_radio_repeater_mod, 1 ) ) {
+        if( !( you.has_mission_id( commo_3 ) || you.has_mission_id( commo_4 ) ||
+               you.has_mission_id( repeat ) || you.has_mission_id( repeatb ) ) ) {
             print_error( _( "You wouldn't gain anything from installing this repeater.  "
                             "However, someone else in the wasteland might reward you "
                             "for doing so." ) );
             query_any();
         }
-        for( mission *miss : pc.get_active_missions() ) {
+        for( mission *miss : you.get_active_missions() ) {
             const mission_type_id id = miss->mission_id();
             if( id == commo_3 || id == commo_4 || id == repeat || id == repeatb ) {
                 miss->step_complete( 1 );
                 print_line( _( "Repeater mod installed…" ) );
                 print_line( _( "Mission Complete!" ) );
-                pc.use_amount( itype_radio_repeater_mod, 1 );
+                you.use_amount( itype_radio_repeater_mod, 1 );
                 query_any();
                 comp.options.clear();
-                activate_failure( COMPFAIL_SHUTDOWN );
+                activate_failure( COMPFAIL_SHUTDOWN, here, you );
                 break;
             }
         }
@@ -1045,7 +1027,7 @@ void computer_session::action_repeater_mod()
     }
 }
 
-void computer_session::action_download_software()
+void computer_session::action_download_software( map & /*here*/, avatar &you )
 {
     mission *miss = mission::find( comp.mission_id );
     if( miss == nullptr ) {
@@ -1055,8 +1037,8 @@ void computer_session::action_download_software()
     item software( miss->get_item_id(), calendar::turn_zero );
     units::ememory downloaded_size = software.ememory_size();
 
-    if( item *const estorage = pick_estorage( downloaded_size ) ) {
-        get_player_character().mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    if( item *const estorage = pick_estorage( downloaded_size, you ) ) {
+        you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
         software.mission_id = comp.mission_id;
         estorage->put_in( software, pocket_type::E_FILE_STORAGE );
         print_line( string_format( _( "%s downloaded." ), software.tname() ) );
@@ -1067,12 +1049,10 @@ void computer_session::action_download_software()
     query_any();
 }
 
-void computer_session::action_data_anal()
+void computer_session::action_data_anal( map &here, avatar &you )
 {
-    Character &player_character = get_player_character();
-    player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
-    map &here = get_map();
-    for( const tripoint_bub_ms &dest : here.points_in_radius( player_character.pos_bub(), 2 ) ) {
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 2 ) ) {
         if( here.ter( dest ) == ter_t_floor_blue ) {
             print_error( _( "PROCESSING DATA" ) );
             map_stack items = here.i_at( dest );
@@ -1090,7 +1070,7 @@ void computer_session::action_data_anal()
                 if( items.only_item().typeId() == itype_black_box ) {
                     print_line( _( "Memory Bank: Military Hexron Encryption\nPrinting Transcript\n" ) );
                     item transcript( itype_black_box_transcript, calendar::turn );
-                    here.add_item_or_charges( player_character.pos_bub(), transcript );
+                    here.add_item_or_charges( you.pos_bub(), transcript );
                 } else {
                     print_line( _( "Memory Bank: Unencrypted\nNothing of interest.\n" ) );
                 }
@@ -1100,7 +1080,7 @@ void computer_session::action_data_anal()
     query_any( _( "Press any key…" ) );
 }
 
-void computer_session::action_disconnect()
+void computer_session::action_disconnect( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_line( _( "\n"
@@ -1111,7 +1091,7 @@ void computer_session::action_disconnect()
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_emerg_mess()
+void computer_session::action_emerg_mess( map & /*here*/, avatar & /*you*/ )
 {
     print_line( _( "GREETINGS CITIZEN.  A BIOLOGICAL ATTACK HAS TAKEN PLACE AND A STATE OF\n"
                    "EMERGENCY HAS BEEN DECLARED.  EMERGENCY PERSONNEL WILL BE AIDING YOU\n"
@@ -1127,7 +1107,7 @@ void computer_session::action_emerg_mess()
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_tower_unresponsive()
+void computer_session::action_tower_unresponsive( map & /*here*/, avatar & /*you*/ )
 {
     print_line( _( "  WARNING, RADIO TOWER IS UNRESPONSIVE.\n"
                    "  \n"
@@ -1139,42 +1119,42 @@ void computer_session::action_tower_unresponsive()
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_sr1_mess()
+void computer_session::action_sr1_mess( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_text( "%s", SNIPPET.random_from_category( "sr1_mess" ).value_or( translation() ) );
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_sr2_mess()
+void computer_session::action_sr2_mess( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_text( "%s", SNIPPET.random_from_category( "sr2_mess" ).value_or( translation() ) );
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_sr3_mess()
+void computer_session::action_sr3_mess( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_text( "%s", SNIPPET.random_from_category( "sr3_mess" ).value_or( translation() ) );
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_sr4_mess()
+void computer_session::action_sr4_mess( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_text( "%s", SNIPPET.random_from_category( "sr4_mess" ).value_or( translation() ) );
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_srcf_1_mess()
+void computer_session::action_srcf_1_mess( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_text( "%s", SNIPPET.random_from_category( "scrf_1_mess" ).value_or( translation() ) );
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_srcf_2_mess()
+void computer_session::action_srcf_2_mess( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_text( "%s", SNIPPET.random_from_category( "scrf_2_1_mess" ).value_or( translation() ) );
@@ -1184,49 +1164,46 @@ void computer_session::action_srcf_2_mess()
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_srcf_3_mess()
+void computer_session::action_srcf_3_mess( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_text( "%s", SNIPPET.random_from_category( "scrf_3_mess" ).value_or( translation() ) );
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_srcf_seal_order()
+void computer_session::action_srcf_seal_order( map & /*here*/, avatar & /*you*/ )
 {
     reset_terminal();
     print_text( "%s", SNIPPET.random_from_category( "scrf_seal_order" ).value_or( translation() ) );
     query_any( _( "Press any key to continue…" ) );
 }
 
-void computer_session::action_srcf_seal()
+void computer_session::action_srcf_seal( map &here, avatar &you )
 {
     get_event_bus().send<event_type::seals_hazardous_material_sarcophagus>();
     print_line( _( "Charges Detonated" ) );
     print_line( _( "Backup Generator Power Failing" ) );
     print_line( _( "Evacuate Immediately" ) );
     add_msg( m_warning, _( "Evacuate Immediately!" ) );
-    map &here = get_map();
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         const ter_id &t = here.ter( p );
         if( t == ter_t_elevator || t == ter_t_vat ) {
             here.make_rubble( p, furn_f_rubble_rock, true );
-            explosion_handler::explosion( &get_player_character(), p, 40, 0.7, true );
+            explosion_handler::explosion( &you, p, 40, 0.7, true );
         } else if( t == ter_t_wall_glass || t == ter_t_sewage_pipe ||
                    t == ter_t_sewage || t == ter_t_grate ) {
             here.make_rubble( p, furn_f_rubble_rock, true );
         } else if( t == ter_t_sewage_pump ) {
             here.make_rubble( p, furn_f_rubble_rock, true );
-            explosion_handler::explosion( &get_player_character(), p, 50, 0.7, true );
+            explosion_handler::explosion( &you, p, 50, 0.7, true );
         }
     }
     comp.options.clear(); // Disable the terminal.
-    activate_failure( COMPFAIL_SHUTDOWN );
+    activate_failure( COMPFAIL_SHUTDOWN, here, you );
 }
 
-void computer_session::action_srcf_elevator()
+void computer_session::action_srcf_elevator( map &here, avatar &you )
 {
-    Character &player_character = get_player_character();
-    map &here = get_map();
     tripoint_bub_ms surface_elevator;
     tripoint_bub_ms underground_elevator;
     bool is_surface_elevator_on = false;
@@ -1260,10 +1237,10 @@ void computer_session::action_srcf_elevator()
 
     //If both are disabled try to enable
     else if( !is_surface_elevator_on && !is_underground_elevator_on ) {
-        if( !player_character.has_amount( itype_sarcophagus_access_code, 1 ) ) {
+        if( !you.has_amount( itype_sarcophagus_access_code, 1 ) ) {
             print_error( _( "Access code required!\n\n" ) );
         } else {
-            player_character.use_amount( itype_sarcophagus_access_code, 1 );
+            you.use_amount( itype_sarcophagus_access_code, 1 );
             here.ter_set( surface_elevator, ter_t_elevator_control );
             is_surface_elevator_on = true;
             here.ter_set( underground_elevator, ter_t_elevator_control );
@@ -1293,21 +1270,19 @@ void computer_session::action_srcf_elevator()
 }
 
 //irradiates food at ter_t_rad_platform, adds radiation
-void computer_session::action_irradiator()
+void computer_session::action_irradiator( map &here, avatar &you )
 {
-    Character &player_character = get_player_character();
-    player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     bool error = false;
     bool platform_exists = false;
-    map &here = get_map();
-    for( const tripoint_bub_ms &dest : here.points_in_radius( player_character.pos_bub(), 10 ) ) {
+    for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 10 ) ) {
         if( here.ter( dest ) == ter_t_rad_platform ) {
             platform_exists = true;
             map_stack ms = here.i_at( dest );
             if( ms.empty() ) {
                 print_error( _( "ERROR: Processing platform empty." ) );
             } else {
-                player_character.mod_moves( -to_moves<int>( 3_seconds ) );
+                you.mod_moves( -to_moves<int>( 3_seconds ) );
                 for( auto it = ms.begin(); it != ms.end(); ++it ) {
                     // actual food processing
                     if( !it->rotten() ) {
@@ -1319,14 +1294,14 @@ void computer_session::action_irradiator()
                     // critical failure - radiation spike sets off electronic detonators
                     if( it->typeId() == itype_mininuke || it->typeId() == itype_mininuke_act ||
                         it->typeId() == itype_c4 ) {
-                        explosion_handler::explosion( &get_player_character(), dest, 40 );
+                        explosion_handler::explosion( &you, dest, 40 );
                         reset_terminal();
                         print_error( _( "WARNING [409]: Primary sensors offline!" ) );
                         print_error( _( "  >> Initialize secondary sensors: Geiger profiling…" ) );
                         print_error( _( "  >> Radiation spike detected!\n" ) );
                         print_error( _( "WARNING [912]: Catastrophic malfunction!  Contamination detected!" ) );
                         print_error( _( "EMERGENCY PROCEDURE [1]:  Evacuate.  Evacuate.  Evacuate.\n" ) );
-                        sounds::sound( player_character.pos_bub(), 30, sounds::sound_t::alarm, _( "an alarm sound!" ),
+                        sounds::sound( you.pos_bub(), 30, sounds::sound_t::alarm, _( "an alarm sound!" ),
                                        false,
                                        "environment",
                                        "alarm" );
@@ -1340,14 +1315,14 @@ void computer_session::action_irradiator()
                                     dest ) > 0 ? rl_dist( radorigin, dest ) : 1 ) );
                         }
                         if( here.pl_sees( dest, 10 ) ) {
-                            player_character.irradiate( rng_float( 50, 250 ) / rl_dist( player_character.pos_bub(), dest ) );
+                            you.irradiate( rng_float( 50, 250 ) / rl_dist( you.pos_bub(), dest ) );
                         } else {
-                            player_character.irradiate( rng_float( 20, 100 ) / rl_dist( player_character.pos_bub(), dest ) );
+                            you.irradiate( rng_float( 20, 100 ) / rl_dist( you.pos_bub(), dest ) );
                         }
                         query_any( _( "EMERGENCY SHUTDOWN!  Press any key…" ) );
                         error = true;
                         comp.options.clear(); // Disable the terminal.
-                        activate_failure( COMPFAIL_SHUTDOWN );
+                        activate_failure( COMPFAIL_SHUTDOWN, here, you );
                         break;
                     }
                     here.adjust_radiation( dest, rng( 20, 50 ) );
@@ -1357,7 +1332,7 @@ void computer_session::action_irradiator()
                     }
                     // if unshielded, rad source irradiates player directly, reduced by distance to source
                     if( here.pl_sees( dest, 10 ) ) {
-                        player_character.irradiate( rng_float( 5, 25 ) / rl_dist( player_character.pos_bub(), dest ) );
+                        you.irradiate( rng_float( 5, 25 ) / rl_dist( you.pos_bub(), dest ) );
                     }
                 }
                 if( !error && platform_exists ) {
@@ -1377,18 +1352,16 @@ void computer_session::action_irradiator()
 }
 
 // geiger counter for irradiator, primary measurement at ter_t_rad_platform, secondary at player location
-void computer_session::action_geiger()
+void computer_session::action_geiger( map &here, avatar &you )
 {
-    Character &player_character = get_player_character();
-    player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     tripoint_bub_ms platform;
     bool source_exists = false;
     int sum_rads = 0;
     int peak_rad = 0;
     int tiles_counted = 0;
-    map &here = get_map();
     print_error( _( "RADIATION MEASUREMENTS:" ) );
-    for( const tripoint_bub_ms &dest : here.points_in_radius( player_character.pos_bub(), 10 ) ) {
+    for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 10 ) ) {
         if( here.ter( dest ) == ter_t_rad_platform ) {
             source_exists = true;
             platform = dest;
@@ -1412,26 +1385,24 @@ void computer_session::action_geiger()
         print_newline();
     }
     print_error( _( "GEIGER COUNTER @ CONSOLE:… %d mSv/h." ),
-                 here.get_radiation( player_character.pos_bub() ) );
-    print_error( _( "PERSONAL DOSIMETRY:… %d mSv." ), player_character.get_rad() );
+                 here.get_radiation( you.pos_bub() ) );
+    print_error( _( "PERSONAL DOSIMETRY:… %d mSv." ), you.get_rad() );
     print_newline();
     query_any( _( "Press any key…" ) );
 }
 
 // imitates item movement through conveyor belt through 3 different loading/unloading bays
 // ensure only bay of each type in range
-void computer_session::action_conveyor()
+void computer_session::action_conveyor( map &here, avatar &you )
 {
-    Character &player_character = get_player_character();
-    player_character.mod_moves( -to_moves<int>( 3_seconds ) );
+    you.mod_moves( -to_moves<int>( 3_seconds ) );
     tripoint_bub_ms loading; // red tile = loading bay
     tripoint_bub_ms unloading; // green tile = unloading bay
     tripoint_bub_ms platform; // radiation platform = middle point
     bool l_exists = false;
     bool u_exists = false;
     bool p_exists = false;
-    map &here = get_map();
-    for( const tripoint_bub_ms &dest : here.points_in_radius( player_character.pos_bub(), 10 ) ) {
+    for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 10 ) ) {
         const ter_id &t = here.ter( dest );
         if( t == ter_t_rad_platform ) {
             platform = dest;
@@ -1475,29 +1446,26 @@ void computer_session::action_conveyor()
 }
 
 // toggles reinforced glass shutters open->closed and closed->open depending on their current state
-void computer_session::action_shutters()
+void computer_session::action_shutters( map &here, avatar &you )
 {
-    Character &player_character = get_player_character();
-    player_character.mod_moves( -to_moves<int>( 3_seconds ) );
-    get_map().translate_radius( ter_t_reinforced_glass_shutter_open, ter_t_reinforced_glass_shutter,
-                                8.0,
-                                player_character.pos_bub(),
-                                true, true );
+    you.mod_moves( -to_moves<int>( 3_seconds ) );
+    here.translate_radius( ter_t_reinforced_glass_shutter_open, ter_t_reinforced_glass_shutter,
+                           8.0,
+                           you.pos_bub(),
+                           true, true );
     query_any( _( "Toggling shutters.  Press any key…" ) );
 }
 
 // extract radiation source material from irradiator
-void computer_session::action_extract_rad_source()
+void computer_session::action_extract_rad_source( map &here, avatar &you )
 {
-    Character &player_character = get_player_character();
     const std::string prompt_msg = _( "Operation irreversible.  Extract radioactive material?" );
     if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
             "computer_session::action_extract_rad_source", prompt_msg ) ) {
-        player_character.mod_moves( -to_moves<int>( 3_seconds ) );
+        you.mod_moves( -to_moves<int>( 3_seconds ) );
         tripoint_bub_ms platform;
         bool p_exists = false;
-        map &here = get_map();
-        for( const tripoint_bub_ms &dest : here.points_in_radius( player_character.pos_bub(), 10 ) ) {
+        for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 10 ) ) {
             if( here.ter( dest ) == ter_t_rad_platform ) {
                 platform = dest;
                 p_exists = true;
@@ -1505,7 +1473,7 @@ void computer_session::action_extract_rad_source()
         }
         if( p_exists ) {
             here.spawn_item( platform, itype_cobalt_60, rng( 8, 15 ) );
-            here.translate_radius( ter_t_rad_platform, ter_t_concrete, 8.0, player_character.pos_bub(), true );
+            here.translate_radius( ter_t_rad_platform, ter_t_concrete, 8.0, you.pos_bub(), true );
             comp.remove_option( COMPACT_IRRADIATOR );
             comp.remove_option( COMPACT_EXTRACT_RAD_SOURCE );
             query_any( _( "Extraction sequence complete…  Press any key." ) );
@@ -1516,13 +1484,11 @@ void computer_session::action_extract_rad_source()
 }
 
 // remove shock vent fields; check for existing plutonium generators in radius
-void computer_session::action_deactivate_shock_vent()
+void computer_session::action_deactivate_shock_vent( map &here, avatar &you )
 {
-    Character &player_character = get_player_character();
-    player_character.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
+    you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     bool has_vent = false;
-    map &here = get_map();
-    for( const tripoint_bub_ms &dest : here.points_in_radius( player_character.pos_bub(), 10 ) ) {
+    for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 10 ) ) {
         if( here.get_field( dest, fd_shock_vent ) != nullptr ) {
             has_vent = true;
         }
@@ -1543,15 +1509,15 @@ void computer_session::action_deactivate_shock_vent()
     query_any( _( "Press any key…" ) );
 }
 
-void computer_session::activate_random_failure()
+void computer_session::activate_random_failure( map &here, avatar &you )
 {
     comp.next_attempt = calendar::turn + 45_minutes;
     static const computer_failure default_failure( COMPFAIL_SHUTDOWN );
     const computer_failure &fail = random_entry( comp.failures, default_failure );
-    activate_failure( fail.type );
+    activate_failure( fail.type, here, you );
 }
 
-const std::map<computer_failure_type, void( computer_session::* )()>
+const std::map<computer_failure_type, void( computer_session::* )( map &, avatar & )>
 computer_session::computer_failure_functions = {
     { COMPFAIL_ALARM, &computer_session::failure_alarm },
     { COMPFAIL_AMIGARA, &computer_session::failure_amigara },
@@ -1564,19 +1530,18 @@ computer_session::computer_failure_functions = {
     { COMPFAIL_SHUTDOWN, &computer_session::failure_shutdown },
 };
 
-void computer_session::activate_failure( computer_failure_type fail )
+void computer_session::activate_failure( computer_failure_type fail, map &here, avatar &you )
 {
     const auto it = computer_failure_functions.find( fail );
     if( it != computer_failure_functions.end() ) {
-        ( this->*( it->second ) )();
+        ( this->*( it->second ) )( here, you );
     }
 }
 
-void computer_session::failure_shutdown()
+void computer_session::failure_shutdown( map &here, avatar &you )
 {
     bool found_tile = false;
-    map &here = get_map();
-    for( const tripoint_bub_ms &p : here.points_in_radius( get_player_character().pos_bub(), 1 ) ) {
+    for( const tripoint_bub_ms &p : here.points_in_radius( you.pos_bub(), 1 ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) {
             here.furn_set( p, furn_f_console_broken );
             add_msg( m_bad, _( "The console shuts down." ) );
@@ -1594,21 +1559,20 @@ void computer_session::failure_shutdown()
     }
 }
 
-void computer_session::failure_alarm()
+void computer_session::failure_alarm( map & /*here*/, avatar &you )
 {
-    Character &player_character = get_player_character();
-    get_event_bus().send<event_type::triggers_alarm>( player_character.getID() );
-    sounds::sound( player_character.pos_bub(), 60, sounds::sound_t::alarm, _( "an alarm sound!" ),
+    get_event_bus().send<event_type::triggers_alarm>( you.getID() );
+    sounds::sound( you.pos_bub(), 60, sounds::sound_t::alarm, _( "an alarm sound!" ),
                    false,
                    "environment",
                    "alarm" );
 }
 
-void computer_session::failure_manhacks()
+void computer_session::failure_manhacks( map &here, avatar &you )
 {
     int num_robots = rng( 4, 8 );
     const tripoint_range<tripoint_bub_ms> range =
-        get_map().points_in_radius( get_player_character().pos_bub(), 3 );
+        here.points_in_radius( you.pos_bub(), 3 );
     for( int i = 0; i < num_robots; i++ ) {
         if( g->place_critter_within( mon_manhack, range ) ) {
             add_msg( m_warning, _( "Manhacks drop from compartments in the ceiling." ) );
@@ -1616,43 +1580,40 @@ void computer_session::failure_manhacks()
     }
 }
 
-void computer_session::failure_secubots()
+void computer_session::failure_secubots( map &here, avatar &you )
 {
     const tripoint_range<tripoint_bub_ms> range =
-        get_map().points_in_radius( get_player_character().pos_bub(), 3 );
+        here.points_in_radius( you.pos_bub(), 3 );
     if( g->place_critter_within( mon_secubot, range ) ) {
         add_msg( m_warning, _( "A secubot emerges from a compartment in the floor." ) );
     }
 }
 
-void computer_session::failure_damage()
+void computer_session::failure_damage( map & /*here*/, avatar &you )
 {
     add_msg( m_neutral, _( "The console shocks you." ) );
-    Character &player_character = get_player_character();
-    if( player_character.is_elec_immune() ) {
+    if( you.is_elec_immune() ) {
         add_msg( m_good, _( "You're protected from electric shocks." ) );
     } else {
         add_msg( m_bad, _( "Your body is damaged by the electric shock!" ) );
-        player_character.hurtall( rng( 1, 10 ), nullptr );
+        you.hurtall( rng( 1, 10 ), nullptr );
     }
 }
 
-void computer_session::failure_pump_explode()
+void computer_session::failure_pump_explode( map &here, avatar &you )
 {
     add_msg( m_warning, _( "The pump explodes!" ) );
-    map &here = get_map();
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.ter( p ) == ter_t_sewage_pump ) {
             here.make_rubble( p );
-            explosion_handler::explosion( &get_player_character(), p, 10 );
+            explosion_handler::explosion( &you, p, 10 );
         }
     }
 }
 
-void computer_session::failure_pump_leak()
+void computer_session::failure_pump_leak( map &here, avatar & /*you*/ )
 {
     add_msg( m_warning, _( "Sewage leaks!" ) );
-    map &here = get_map();
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.ter( p ) != ter_t_sewage_pump ) {
             continue;
@@ -1680,25 +1641,23 @@ void computer_session::failure_pump_leak()
     }
 }
 
-void computer_session::failure_amigara()
+void computer_session::failure_amigara( map &here, avatar &you )
 {
     get_timed_events().add( timed_event_type::AMIGARA, calendar::turn + 30_seconds );
-    get_player_character().add_effect( effect_amigara, 2_minutes );
-    map &here = get_map();
-    explosion_handler::explosion( &get_player_character(),
+    you.add_effect( effect_amigara, 2_minutes );
+    explosion_handler::explosion( &you,
                                   tripoint_bub_ms( rng( 0, MAPSIZE_X ), rng( 0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
                                   10 );
-    explosion_handler::explosion( &get_player_character(),
+    explosion_handler::explosion( &you,
                                   tripoint_bub_ms( rng( 0, MAPSIZE_X ), rng( 0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
                                   10 );
     comp.remove_option( COMPACT_AMIGARA_START );
 }
 
-void computer_session::failure_destroy_data()
+void computer_session::failure_destroy_data( map &here, avatar &you )
 {
     print_error( _( "ERROR: ACCESSING DATA MALFUNCTION" ) );
-    map &here = get_map();
-    for( const tripoint_bub_ms &p : here.points_in_radius( get_player_character().pos_bub(), 2 ) ) {
+    for( const tripoint_bub_ms &p : here.points_in_radius( you.pos_bub(), 2 ) ) {
         if( here.ter( p ) == ter_t_floor_blue ) {
             map_stack items = here.i_at( p );
             if( items.empty() ) {
@@ -1718,16 +1677,15 @@ void computer_session::failure_destroy_data()
     query_any();
 }
 
-void computer_session::action_emerg_ref_center()
+void computer_session::action_emerg_ref_center( map & /*here*/, avatar &you )
 {
     reset_terminal();
     print_line( _( "SEARCHING FOR NEAREST REFUGEE CENTER, PLEASE WAIT…" ) );
 
     tripoint_abs_omt mission_target;
-    avatar &player_character = get_avatar();
     // Check completed missions too, so people can't repeatedly get the mission.
-    const std::vector<mission *> completed_missions = player_character.get_completed_missions();
-    std::vector<mission *> missions = player_character.get_active_missions();
+    const std::vector<mission *> completed_missions = you.get_completed_missions();
+    std::vector<mission *> missions = you.get_active_missions();
     missions.insert( missions.end(), completed_missions.begin(), completed_missions.end() );
 
     auto is_refugee_mission = [ &mission_target ]( mission * mission ) {
@@ -1744,7 +1702,7 @@ void computer_session::action_emerg_ref_center()
     if( !has_mission ) {
         mission *new_mission =
             mission::reserve_new( mission_MISSION_REACH_REFUGEE_CENTER, character_id() );
-        new_mission->assign( player_character );
+        new_mission->assign( you );
         mission_target = new_mission->get_target();
     }
 
@@ -1757,9 +1715,9 @@ void computer_session::action_emerg_ref_center()
                    "\n"
                    "IF YOU WOULD LIKE TO SPEAK WITH SOMEONE IN PERSON OR WOULD LIKE\n"
                    "TO WRITE US A LETTER PLEASE SEND IT TO…\n" ),
-                rl_dist( player_character.pos_abs_omt(), mission_target ),
+                rl_dist( you.pos_abs_omt(), mission_target ),
                 direction_name_short(
-                    direction_from( player_character.pos_abs_omt(), mission_target ) ) );
+                    direction_from( you.pos_abs_omt(), mission_target ) ) );
 
     query_any( _( "Press any key to continue…" ) );
     reset_terminal();

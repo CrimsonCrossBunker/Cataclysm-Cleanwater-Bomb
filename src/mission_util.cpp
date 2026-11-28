@@ -42,12 +42,13 @@
 
 static tripoint_abs_omt reveal_destination( const std::string &type, const Character &who )
 {
+    overmapbuffer &omb = overmap_buffer;
     const tripoint_abs_omt your_pos = who.pos_abs_omt();
     const tripoint_abs_omt center_pos =
-        overmap_buffer.find_random( your_pos, type, rng( 40, 80 ), false );
+        omb.find_random( your_pos, type, rng( 40, 80 ), false );
 
     if( !center_pos.is_invalid() ) {
-        overmap_buffer.reveal( center_pos, 2 );
+        omb.reveal( center_pos, 2 );
         return center_pos;
     }
 
@@ -63,11 +64,12 @@ static void reveal_route( mission *miss, const tripoint_abs_omt &destination, co
     }
 
     const tripoint_abs_omt source = who.pos_abs_omt();
+    overmapbuffer &omb = overmap_buffer;
 
-    const tripoint_abs_omt source_road = overmap_buffer.find_closest( source, "road", 3, false );
-    const tripoint_abs_omt dest_road = overmap_buffer.find_closest( destination, "road", 3, false );
+    const tripoint_abs_omt source_road = omb.find_closest( source, "road", 3, false );
+    const tripoint_abs_omt dest_road = omb.find_closest( destination, "road", 3, false );
 
-    if( overmap_buffer.reveal_route( source_road, dest_road ) ) {
+    if( omb.reveal_route( source_road, dest_road ) ) {
         who.add_msg_if_player( _( "%s also marks the road that leads to it…" ), p->get_name() );
     }
 }
@@ -101,8 +103,8 @@ static void reveal_any_target( mission *miss, const std::vector<std::string> &om
 bool mission_util::reveal_road( const tripoint_abs_omt &source, const tripoint_abs_omt &dest,
                                 overmapbuffer &omb )
 {
-    const tripoint_abs_omt source_road = overmap_buffer.find_closest( source, "road", 3, false );
-    const tripoint_abs_omt dest_road = overmap_buffer.find_closest( dest, "road", 3, false );
+    const tripoint_abs_omt source_road = omb.find_closest( source, "road", 3, false );
+    const tripoint_abs_omt dest_road = omb.find_closest( dest, "road", 3, false );
     return omb.reveal_route( source_road, dest_road );
 }
 
@@ -113,11 +115,12 @@ tripoint_abs_omt mission_util::reveal_om_ter( tripoint_abs_omt origin, const std
         int reveal_rad,
         bool must_see, int target_z )
 {
+    overmapbuffer &omb = overmap_buffer;
     // Missions are normally on z-level 0, but allow an optional argument.
     origin.z() = target_z;
-    const tripoint_abs_omt place = overmap_buffer.find_closest( origin, omter, 0, must_see );
+    const tripoint_abs_omt place = omb.find_closest( origin, omter, 0, must_see );
     if( !place.is_invalid() && reveal_rad >= 0 ) {
-        overmap_buffer.reveal( place, reveal_rad );
+        omb.reveal( place, reveal_rad );
     }
     return place;
 }
@@ -177,13 +180,14 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
     find_params.cant_see = params.cant_see;
     find_params.existing_only = true;
 
+    overmapbuffer &omb = overmap_buffer;
     if( params.overmap_special.has_value() ) {
         const overmap_special_id special_id = static_cast<overmap_special_id>(
                 ( *params.overmap_special ).evaluate( d ) );
         find_params.om_special = special_id;
 
-        if( overmap_buffer.contains_unique_special( special_id ) ) {
-            target_pos = overmap_buffer.find_existing_globally_unique( origin_pos, find_params );
+        if( omb.contains_unique_special( special_id ) ) {
+            target_pos = omb.find_existing_globally_unique( origin_pos, find_params );
             if( target_pos.is_invalid() ) {
                 debugmsg( "Couldn't find placed overmap special %s???", special_id.str() );
                 return std::nullopt;
@@ -194,9 +198,9 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
     auto get_target_position = [&]() {
         // Either find a random or closest match, based on the criteria.
         if( params.random ) {
-            target_pos = overmap_buffer.find_random( origin_pos, find_params );
+            target_pos = omb.find_random( origin_pos, find_params );
         } else {
-            target_pos = overmap_buffer.find_closest( origin_pos, find_params );
+            target_pos = omb.find_closest( origin_pos, find_params );
         }
 
         // If we didn't find a match, and we're allowed to create new terrain, and the player didn't
@@ -206,32 +210,32 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
             // If this terrain is part of an overmap special...
             if( params.overmap_special ) {
                 // ...then attempt to place the whole special.
-                const bool placed = overmap_buffer.place_special( static_cast<overmap_special_id >(
-                                        ( *params.overmap_special ).evaluate( d ) ), origin_pos,
-                                    params.search_range.evaluate( d ) );
+                const bool placed = omb.place_special( static_cast<overmap_special_id >(
+                        ( *params.overmap_special ).evaluate( d ) ), origin_pos,
+                                                       params.search_range.evaluate( d ) );
                 // If we succeeded in placing the special, then try and find the particular location
                 // we're interested in.
                 if( placed ) {
                     find_params.must_see = false;
-                    target_pos = overmap_buffer.find_closest( origin_pos, find_params );
+                    target_pos = omb.find_closest( origin_pos, find_params );
                 }
             } else if( params.replaceable_overmap_terrain ) {
                 // This terrain wasn't part of an overmap special, but we do have a replacement
                 // terrain specified. Find a random location of that replacement type.
                 find_params.must_see = false;
                 find_params.types.front().first = ( *params.replaceable_overmap_terrain ).evaluate( d );
-                target_pos = overmap_buffer.find_random( origin_pos, find_params );
+                target_pos = omb.find_random( origin_pos, find_params );
 
                 // We didn't find it, so allow this search to create new overmaps and try again.
                 find_params.existing_only = true;
                 if( target_pos.is_invalid() ) {
-                    target_pos = overmap_buffer.find_random( origin_pos, find_params );
+                    target_pos = omb.find_random( origin_pos, find_params );
                 }
 
                 // We found a match, so set this position (which was our replacement terrain)
                 // to our desired mission terrain.
                 if( !target_pos.is_invalid() ) {
-                    overmap_buffer.ter_set( target_pos, oter_id( params.overmap_terrain.evaluate( d ) ) );
+                    omb.ter_set( target_pos, oter_id( params.overmap_terrain.evaluate( d ) ) );
                 }
             }
         }
@@ -357,23 +361,24 @@ tripoint_abs_omt mission_util::target_om_ter_random( const std::string &omter, i
         loc = player_character.pos_abs_omt();
     }
 
-    auto places = overmap_buffer.find_all( loc, omter, range, must_see );
+    overmapbuffer &omb = overmap_buffer;
+    auto places = omb.find_all( loc, omter, range, must_see );
     if( places.empty() ) {
         return player_character.pos_abs_omt();
     }
-    const overmap *loc_om = overmap_buffer.get_existing_om_global( loc ).om;
+    const overmap *loc_om = omb.get_existing_om_global( loc ).om;
     cata_assert( loc_om );
 
     std::vector<tripoint_abs_omt> places_om;
     for( auto &i : places ) {
-        if( loc_om == overmap_buffer.get_existing_om_global( i ).om ) {
+        if( loc_om == omb.get_existing_om_global( i ).om ) {
             places_om.push_back( i );
         }
     }
 
     const tripoint_abs_omt place = random_entry( places_om );
     if( reveal_rad >= 0 ) {
-        overmap_buffer.reveal( place, reveal_rad );
+        omb.reveal( place, reveal_rad );
     }
     miss->set_target( place );
     return place;
@@ -478,7 +483,7 @@ bool mission_util::set_update_mapgen( const JsonObject &jo,
         auto mission_func = [update_map = std::move( update_map ), om_terrain]( mission * miss,
         Character & who ) {
             tripoint_abs_omt update_pos3 = mission_util::reveal_om_ter( miss->has_target() ? miss->get_target()
-                                           : who.pos_abs_omt(), om_terrain, 1, false );
+                : who.pos_abs_omt(), om_terrain, 1, false );
             update_map( update_pos3, miss );
         };
         funcs.emplace_back( std::move( mission_func ) );
@@ -558,7 +563,7 @@ bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
         } );
     };
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    const auto append_handler = [&]( const std::string &handler ) {
+    const auto append_handler = [&]( const std::string & handler ) {
         steps.emplace_back( [owner = std::string( src ), phase_name = std::string( phase ), handler](
         mission * miss, Character & who, ::dialogue & ) {
             cata::lua_platform::detail::invoke_mission_phase_handler(
@@ -603,7 +608,8 @@ bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
     append_handlers( "//ccb_lua_mission_handler" );
 #endif
     for( auto &map_action : map_actions ) {
-        steps.emplace_back( [run = std::move( map_action )]( mission * miss, Character & who, ::dialogue & ) {
+        steps.emplace_back( [run = std::move( map_action )]( mission * miss, Character & who,
+        ::dialogue & ) {
             run( miss, who );
         } );
     }

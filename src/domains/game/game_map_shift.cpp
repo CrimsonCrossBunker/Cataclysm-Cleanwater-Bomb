@@ -146,7 +146,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
         return false;
     }
     map &here = get_map();
-    avatar &player = get_avatar();
+    avatar &player = u;
     std::vector<npc_ptr> moving_npcs;
     moving_npcs.reserve( npc_travellers.size() );
     if( !npc_travellers.empty() ) {
@@ -314,27 +314,28 @@ void game::vertical_notes( int z_before, int z_after )
     // Figure out where we know there are up/down connectors
     // Fill in all the tiles we know about (e.g. subway stations)
     static const int REVEAL_RADIUS = 40;
+    overmapbuffer &omb = overmap_buffer;
     for( const tripoint_abs_omt &p : points_in_radius( u.pos_abs_omt(), REVEAL_RADIUS ) ) {
         const tripoint_abs_omt cursp_before( p.xy(), z_before );
         const tripoint_abs_omt cursp_after( p.xy(), z_after );
 
-        if( overmap_buffer.seen( cursp_before ) == om_vision_level::unseen ) {
+        if( omb.seen( cursp_before ) == om_vision_level::unseen ) {
             continue;
         }
-        if( overmap_buffer.has_note( cursp_after ) ) {
+        if( omb.has_note( cursp_after ) ) {
             // Already has a note -> never add an AUTO-note
             continue;
         }
-        const oter_id &ter = overmap_buffer.ter( cursp_before );
-        const oter_id &ter2 = overmap_buffer.ter( cursp_after );
+        const oter_id &ter = omb.ter( cursp_before );
+        const oter_id &ter2 = omb.ter( cursp_after );
         if( z_after > z_before && ter->has_flag( oter_flags::known_up ) &&
             !ter2->has_flag( oter_flags::known_down ) ) {
-            overmap_buffer.set_seen( cursp_after, om_vision_level::full );
-            overmap_buffer.add_note( cursp_after, string_format( ">:W;%s", _( "AUTO: goes down" ) ) );
+            omb.set_seen( cursp_after, om_vision_level::full );
+            omb.add_note( cursp_after, string_format( ">:W;%s", _( "AUTO: goes down" ) ) );
         } else if( z_after < z_before && ter->has_flag( oter_flags::known_down ) &&
                    !ter2->has_flag( oter_flags::known_up ) ) {
-            overmap_buffer.set_seen( cursp_after, om_vision_level::full );
-            overmap_buffer.add_note( cursp_after, string_format( "<:W;%s", _( "AUTO: goes up" ) ) );
+            omb.set_seen( cursp_after, om_vision_level::full );
+            omb.add_note( cursp_after, string_format( "<:W;%s", _( "AUTO: goes up" ) ) );
         }
     }
 }
@@ -560,8 +561,9 @@ void game::update_overmap_seen()
     const tripoint_abs_omt ompos = u.pos_abs_omt();
     const int dist = u.overmap_modified_sight_range( light_level( u.posz() ) );
     const int dist_squared = dist * dist;
+    overmapbuffer &omb = overmap_buffer;
     // We can always see where we're standing
-    overmap_buffer.set_seen( ompos, om_vision_level::full );
+    omb.set_seen( ompos, om_vision_level::full );
     for( const tripoint_abs_omt &p : points_in_radius( ompos, dist ) ) {
         const point_rel_omt delta = p.xy() - ompos.xy();
         const int h_squared = delta.x() * delta.x() + delta.y() * delta.y();
@@ -581,16 +583,16 @@ void game::update_overmap_seen()
         float sight_points = dist;
         for( auto it = line.begin();
              it != line.end() && sight_points >= 0; ++it ) {
-            const oter_id &ter = overmap_buffer.ter( *it );
+            const oter_id &ter = omb.ter( *it );
             sight_points -= static_cast<int>( ter->get_see_cost() ) * multiplier;
         }
         if( sight_points < 0 ) {
             continue;
         }
-        const auto set_seen = []( const tripoint_abs_omt & p, om_vision_level level ) {
+        const auto set_seen = [&omb]( const tripoint_abs_omt & p, om_vision_level level ) {
             tripoint_abs_omt seen( p );
             do {
-                overmap_buffer.set_seen( seen, level );
+                omb.set_seen( seen, level );
                 --seen.z();
             } while( seen.z() >= 0 );
         };

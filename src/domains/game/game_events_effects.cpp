@@ -658,7 +658,7 @@ std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tri
         return std::nullopt;
     }
     return ccb::legacy_frontends::menus::select_point_menu(
-               get_player_character().pos_bub(), pts, up );
+               u.pos_bub(), pts, up );
 }
 namespace cata_event_dispatch
 {
@@ -689,11 +689,12 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
     const tripoint_abs_omt new_abs_omt( coords::project_to<coords::omt>(
                                             new_abs_pos ) );
     if( old_abs_omt != new_abs_omt ) {
-        const oter_id &cur_ter = overmap_buffer.ter( new_abs_omt );
-        const oter_id &past_ter = overmap_buffer.ter( old_abs_omt );
+        overmapbuffer &omb = overmap_buffer;
+        const oter_id &cur_ter = omb.ter( new_abs_omt );
+        const oter_id &past_ter = omb.ter( old_abs_omt );
         if( who.is_avatar() ) {
             get_event_bus().send<event_type::avatar_enters_omt>( new_abs_omt.raw(), cur_ter );
-            overmap_buffer.add_extra_note( new_abs_omt );
+            omb.add_extra_note( new_abs_omt );
         }
         if( !lifetime ) {
             return;

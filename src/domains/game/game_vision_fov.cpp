@@ -376,7 +376,7 @@ void game::display_scent()
             ccb::legacy_frontends::menus::draw_scent_map_on_terrain(
                 *this, scent, div * 2, u.pos_bub() + u.view_offset );
         } );
-        g->add_draw_callback( scent_cb );
+        add_draw_callback( scent_cb );
 
         ccb::legacy_frontends::menus::redraw_gameplay_ui();
         ccb::legacy_frontends::menus::wait_gameplay_any_key();
@@ -391,8 +391,8 @@ void game::display_visibility()
             std::vector< tripoint_bub_ms > locations;
             std::vector<std::string> labels;
             labels.emplace_back( _( "You" ) );
-            locations.emplace_back( get_player_character().pos_bub() ); // add player first.
-            for( const Creature &critter : g->all_creatures() ) {
+            locations.emplace_back( u.pos_bub() ); // add player first.
+            for( const Creature &critter : all_creatures() ) {
                 if( critter.is_avatar() ) {
                     continue;
                 }
@@ -421,7 +421,7 @@ void game::display_lighting()
 {
     if( use_tiles ) {
         display_toggle_overlay( ACTION_DISPLAY_LIGHTING );
-        if( !g->display_overlay_state( ACTION_DISPLAY_LIGHTING ) ) {
+        if( !display_overlay_state( ACTION_DISPLAY_LIGHTING ) ) {
             return;
         }
         std::vector<std::string> lighting_menu_strings{
@@ -433,7 +433,7 @@ void game::display_lighting()
                                    lighting_menu_strings, {}, true );
         if( ( chosen_ret >= 0 ) &&
             ( static_cast<size_t>( chosen_ret ) < lighting_menu_strings.size() ) ) {
-            g->displaying_lighting_condition = chosen_ret;
+            displaying_lighting_condition = chosen_ret;
         }
     } else {
         const std::string msg = _( "No support for curses mode" );

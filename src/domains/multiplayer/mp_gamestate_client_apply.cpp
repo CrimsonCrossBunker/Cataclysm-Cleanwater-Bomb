@@ -75,13 +75,14 @@ bool client_apply_message( const std::string &msg )
         return false;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    avatar &you = get_avatar();
     if( msg.find( "player_resume" ) != std::string::npos ) {
         try {
             const JsonValue value = json_loader::from_string( msg );
             const JsonObject message = value.get_object();
             message.allow_omitted_members();
             if( message.get_string( "type", "" ) == "player_resume" ) {
-                apply_player_resume_result( get_avatar(), message, mp_session().client_pickup );
+                apply_player_resume_result( you, message, mp_session().client_pickup );
                 return true;
             }
         } catch( const JsonError & ) {
@@ -121,14 +122,14 @@ bool client_apply_message( const std::string &msg )
                 if( message.has_object( "combat" ) ) {
                     JsonObject combat = message.get_object( "combat" );
                     combat.allow_omitted_members();
-                    if( !apply_combat_result( get_avatar(), combat, mp_session().client_pickup ) ) {
+                    if( !apply_combat_result( you, combat, mp_session().client_pickup ) ) {
                         return true;
                     }
                 } else {
                     mp_session().client_pickup.revision = revision;
                 }
-                get_avatar().recoil = message.get_float( "recoil" );
-                get_avatar().mark_aim_cache_dirty();
+                you.recoil = message.get_float( "recoil" );
+                you.mark_aim_cache_dirty();
                 firearm_view_state &view = mp_session().client_firearm;
                 if( view.phase == firearm_view_phase::pending && view.weapon ==
                     message.get_int64( "weapon" ) &&
@@ -157,7 +158,7 @@ bool client_apply_message( const std::string &msg )
             JsonObject message = value.get_object();
             message.allow_omitted_members();
             if( message.get_string( "type", "" ) == "combat_result" ) {
-                apply_combat_result( get_avatar(), message, mp_session().client_pickup );
+                apply_combat_result( you, message, mp_session().client_pickup );
                 return true;
             }
         } catch( const JsonError & ) {
@@ -173,16 +174,16 @@ bool client_apply_message( const std::string &msg )
             JsonObject result = value.get_object();
             result.allow_omitted_members();
             if( result.get_string( "type", "" ) == "inventory_delta" ) {
-                apply_inventory_turn_update( get_avatar(), result, mp_session().client_pickup );
+                apply_inventory_turn_update( you, result, mp_session().client_pickup );
                 return true;
             }
             if( result.get_string( "type", "" ) == "inventory_update" ) {
-                apply_inventory_update( get_avatar(), result, mp_session().client_pickup );
+                apply_inventory_update( you, result, mp_session().client_pickup );
                 return true;
             }
             if( result.get_string( "type", "" ) == "pickup_result" ) {
                 const bool complete = result.get_bool( "complete" );
-                if( apply_pickup_result( get_avatar(), result, mp_session().client_pickup ) && !complete ) {
+                if( apply_pickup_result( you, result, mp_session().client_pickup ) && !complete ) {
                     add_msg( m_info, _( "Some selected items could not be moved." ) );
                 }
                 return true;
@@ -244,7 +245,7 @@ bool client_apply_message( const std::string &msg )
         out.start_object();
         out.member( "action", "player_create" );
         out.member( "player_state" );
-        get_avatar().store_player_state( out );
+        you.store_player_state( out );
         out.end_object();
         client_send( text.str() );
         return true;
@@ -335,7 +336,7 @@ bool client_apply_message( const std::string &msg )
     // really "your character died".
     if( msg.find( R"("type":"you_died")" ) != std::string::npos ) {
         add_msg( m_bad, "%s", _( "You died." ) );
-        get_avatar().die( &get_map(), nullptr );
+        you.die( &get_map(), nullptr );
         return true;
     }
 
@@ -426,7 +427,7 @@ bool client_apply_message( const std::string &msg )
             mp_cancel_help_if_partner_done();
         }
         if( jo.has_object( "missions" ) ) {
-            apply_mission_view( jo.get_object( "missions" ), get_avatar() );
+            apply_mission_view( jo.get_object( "missions" ), you );
         }
         if( jo.has_array( "radio_contacts" ) ) {
             apply_radio_contacts( jo.get_array( "radio_contacts" ), mp_session().client_radio_contacts );
@@ -497,7 +498,7 @@ bool client_apply_message( const std::string &msg )
                 }
             }
             mp_log( "[cdda-mp] DIAG cli-render: proxy='" + host_name + "' own_av='" +
-                    get_avatar().name + "'" );
+                    you.name + "'" );
             if( jo.has_bool( "partner_swapped" ) && jo.get_bool( "partner_swapped" ) ) {
                 add_msg( _( "%s swaps places with you." ), jo.get_string( "swap_from", host_name ) );
             }
@@ -567,11 +568,11 @@ bool client_apply_message( const std::string &msg )
                 updated_kills.emplace();
                 updated_kills->deserialize( jo.get_object( "kill_tracker" ) );
             }
-            get_avatar().load_turn_state( jo.get_object( "character_turn" ) );
+            you.load_turn_state( jo.get_object( "character_turn" ) );
             client_sync_rest_activity( jo );
             if( updated_kills ) {
-                get_avatar().get_kill_statistics().reset( updated_kills->monster_kills(),
-                        updated_kills->character_kills() );
+                you.get_kill_statistics().reset( updated_kills->monster_kills(),
+                                                 updated_kills->character_kills() );
             }
             mp_session().client_turn.last_character_revision = jo.get_int64( "character_revision" );
         }
@@ -597,7 +598,7 @@ bool client_apply_message( const std::string &msg )
             if( fresh || response ) {
                 turn.client_last_grant_seq = grant_seq;
                 turn.client_waiting_for_ack = false;
-                get_avatar().set_moves( moves );
+                you.set_moves( moves );
             }
         }
 
@@ -616,7 +617,7 @@ bool client_apply_message( const std::string &msg )
         }
         if( jo.has_string( "client_move_mode" ) ) {
             const move_mode_id mode_id( jo.get_string( "client_move_mode" ) );
-            get_avatar().move_mode = mode_id;
+            you.move_mode = mode_id;
             // Do NOT cancel desired_move_mode here — that would nuke a pending run/crouch
             // toggle the player just pressed before this state packet arrived.
             // The commit in handle_action already calls cancel_desired when set_movement_mode

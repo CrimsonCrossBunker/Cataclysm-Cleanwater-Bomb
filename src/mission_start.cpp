@@ -189,14 +189,15 @@ void mission_start::place_npc_software( mission *miss, Character &who )
         miss->item_id = itype_software_useless;
     }
 
+    overmapbuffer &omb = overmap_buffer;
     tripoint_abs_omt place;
     if( type == "house" ) {
         place = mission_util::random_house_in_closest_city( who );
     } else {
-        place = overmap_buffer.find_closest( dev->pos_abs_omt(), type, 0, false );
+        place = omb.find_closest( dev->pos_abs_omt(), type, 0, false );
     }
     miss->target = place;
-    overmap_buffer.reveal( place, 6 );
+    omb.reveal( place, 6 );
 
     tinymap compmap;
     compmap.load( place, false );
@@ -204,7 +205,7 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     swap_map swap( *compmap.cast_to_map() );
     tripoint_omt_ms comppoint;
 
-    oter_id oter = overmap_buffer.ter( place );
+    oter_id oter = omb.ter( place );
     if( is_ot_match( "house", oter, ot_match_type::prefix ) ||
         is_ot_match( "s_pharm", oter, ot_match_type::prefix ) || oter.id().is_empty() ) {
         comppoint = find_potential_computer_point( compmap );
@@ -213,7 +214,7 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     compmap.i_clear( comppoint );
     compmap.furn_set( comppoint, furn_f_console );
     computer *tmpcomp = compmap.add_computer( comppoint, string_format( _( "%s's Terminal" ),
-                        dev->get_name() ), 0 );
+        dev->get_name() ), 0 );
     tmpcomp->set_mission( miss->get_id() );
     tmpcomp->add_option( _( "Download Software" ), COMPACT_DOWNLOAD_SOFTWARE, 0 );
     compmap.save();
@@ -228,10 +229,11 @@ void mission_start::place_deposit_box( mission *miss, Character & )
     }
     // Npc joins you
     p->set_attitude( NPCATT_FOLLOW );
+    overmapbuffer &omb = overmap_buffer;
     tripoint_abs_omt site =
-        overmap_buffer.find_closest( p->pos_abs_omt(), "bank", 0, false );
+        omb.find_closest( p->pos_abs_omt(), "bank", 0, false );
     if( site.is_invalid() ) {
-        site = overmap_buffer.find_closest( p->pos_abs_omt(), "office_tower_1", 0, false );
+        site = omb.find_closest( p->pos_abs_omt(), "office_tower_1", 0, false );
     }
 
     if( site.is_invalid() ) {
@@ -240,7 +242,7 @@ void mission_start::place_deposit_box( mission *miss, Character & )
     }
 
     miss->target = site;
-    overmap_buffer.reveal( site, 2 );
+    omb.reveal( site, 2 );
 
     tinymap compmap;
     compmap.load( site, false );
@@ -335,19 +337,20 @@ void mission_start::reveal_refugee_center( mission *miss, Character &who )
         return;
     }
 
-    const tripoint_abs_omt source_road = overmap_buffer.find_closest(
+    overmapbuffer &omb = overmap_buffer;
+    const tripoint_abs_omt source_road = omb.find_closest(
             who.pos_abs_omt(), "road",
             3, false );
-    const tripoint_abs_omt dest_road = overmap_buffer.find_closest( *target_pos, "road", 3, false );
+    const tripoint_abs_omt dest_road = omb.find_closest( *target_pos, "road", 3, false );
 
-    if( overmap_buffer.reveal_route( source_road, dest_road, 1, true ) ) {
+    if( omb.reveal_route( source_road, dest_road, 1, true ) ) {
         //reset the mission target to the refugee center entrance and reveal path from the road
         t.overmap_terrain = "refctr_S3e";
         t.reveal_radius = 3;
         target_pos = mission_util::assign_mission_target( t, d );
-        const tripoint_abs_omt dest_refugee_center = overmap_buffer.find_closest( *target_pos,
-                "evac_center_18", 1, false );
-        overmap_buffer.reveal_route( dest_road, dest_refugee_center, 1, false );
+        const tripoint_abs_omt dest_refugee_center = omb.find_closest( *target_pos,
+            "evac_center_18", 1, false );
+        omb.reveal_route( dest_road, dest_refugee_center, 1, false );
 
         who.add_msg_if_player( _( "You mark the refugee center and the road that leads to it…" ) );
     } else {

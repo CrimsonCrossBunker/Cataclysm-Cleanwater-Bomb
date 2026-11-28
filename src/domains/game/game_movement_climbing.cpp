@@ -310,11 +310,12 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
 }
 void game::climb_down( const tripoint_bub_ms &examp )
 {
-    if( cata_mp::client_query_vertical_move( -1, get_map().get_abs( examp ) ) ) {
+    map &here = get_map();
+    if( cata_mp::client_query_vertical_move( -1, here.get_abs( examp ) ) ) {
         return;
     }
-    if( const auto choice = query_climb_down( u, get_map(), examp ) ) {
-        execute_vertical_move( u, get_map(), *choice );
+    if( const auto choice = query_climb_down( u, here, examp ) ) {
+        execute_vertical_move( u, here, *choice );
     }
 }
 
@@ -689,7 +690,8 @@ namespace ccb::internal::game_split
 
 bool slip_down( Character &who, const bool climbing_up, const climbing_aid_id &aid )
 {
-    return g->slip_down( who, climbing_up ? game::climb_maneuver::up : game::climb_maneuver::down, aid );
+    return g->slip_down( who, climbing_up ? game::climb_maneuver::up : game::climb_maneuver::down,
+                         aid );
 }
 
 std::optional<tripoint_bub_ms> find_or_make_stairs( Character &who, map &here, const int z_after,

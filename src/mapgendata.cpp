@@ -77,11 +77,12 @@ mapgendata::mapgendata( const tripoint_abs_omt &over, map &mp, const float densi
     , m( mp )
     , default_groundcover( region.default_groundcover )
 {
+    overmapbuffer &omb = overmap_buffer;
     bool ignore_rotation = terrain_type_->has_flag( oter_flags::ignore_rotation_for_adjacency );
     int rotation = ignore_rotation ? 0 : terrain_type_->get_rotation();
     auto set_neighbour = [&]( int index, direction dir ) {
         t_nesw[index] =
-            overmap_buffer.ter( over + displace( dir ).rotate( rotation ) );
+            omb.ter( over + displace( dir ).rotate( rotation ) );
     };
     set_neighbour( 0, direction::NORTH );
     set_neighbour( 1, direction::EAST );
@@ -91,18 +92,18 @@ mapgendata::mapgendata( const tripoint_abs_omt &over, map &mp, const float densi
     set_neighbour( 5, direction::SOUTHEAST );
     set_neighbour( 6, direction::SOUTHWEST );
     set_neighbour( 7, direction::NORTHWEST );
-    if( std::optional<mapgen_arguments> *maybe_args = overmap_buffer.mapgen_args( over ) ) {
-        if( *maybe_args && !overmap_buffer.externally_set_args ) {
+    if( std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( over ) ) {
+        if( *maybe_args && !omb.externally_set_args ) {
             mapgen_args_ = **maybe_args;
         } else {
             // We are the first omt from this overmap_special to be generated,
             // so now is the time to generate the arguments
-            if( std::optional<overmap_special_id> s = overmap_buffer.overmap_special_at( over ) ) {
+            if( std::optional<overmap_special_id> s = omb.overmap_special_at( over ) ) {
                 const overmap_special &special = **s;
                 mapgen_arguments internally_set_args = special.get_args( *this );
-                if( overmap_buffer.externally_set_args ) {
+                if( omb.externally_set_args ) {
                     maybe_args->value().map.merge( internally_set_args.map );
-                    overmap_buffer.externally_set_args = false;
+                    omb.externally_set_args = false;
                 } else {
                     *maybe_args = internally_set_args;
                 }
@@ -114,7 +115,7 @@ mapgendata::mapgendata( const tripoint_abs_omt &over, map &mp, const float densi
         }
     }
     for( cube_direction dir : all_enum_values<cube_direction>() ) {
-        if( std::string *join = overmap_buffer.join_used_at( { over, dir } ) ) {
+        if( std::string *join = omb.join_used_at( { over, dir } ) ) {
             cube_direction rotated_dir = dir - rotation;
             joins.emplace( rotated_dir, *join );
         }

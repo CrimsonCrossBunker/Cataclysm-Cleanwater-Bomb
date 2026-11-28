@@ -340,6 +340,7 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radiu
 bool game::spawn_hallucination( const tripoint_bub_ms &p )
 {
     map &here = get_map();
+    overmapbuffer &omb = overmap_buffer;
 
     //Don't spawn hallucinations on open air
     if( here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
@@ -352,7 +353,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
         tmp->randomize( NC_HALLU );
         tmp->spawn_at_precise( here.get_abs( p ) );
         if( !get_creature_tracker().creature_at( p, true ) ) {
-            overmap_buffer.insert_npc( tmp );
+            omb.insert_npc( tmp );
             load_npcs();
             cata::lua_platform::dispatch_native_npc_spawn(
                 *tmp, "hallucination" );
@@ -367,7 +368,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
     // If there's 'spawns' exist for player's current location, then
     // spawn random hallucination monster from 'spawns'-dependent monster group (90% chance)
     // or a completely random hallucination monster (10% chance)
-    const oter_id &terrain_type = overmap_buffer.ter( get_player_character().pos_abs_omt() );
+    const oter_id &terrain_type = omb.ter( get_player_character().pos_abs_omt() );
     const overmap_static_spawns &spawns = terrain_type->get_static_spawns();
     if( !spawns.group.is_null() && !one_in( 9 ) ) {
         hallu = MonsterGroupManager::GetRandomMonsterFromGroup( spawns.group );
@@ -426,7 +427,7 @@ void game::despawn_nonlocal_monsters()
     map &here = get_map();
     const cata_mp::world_session &session = multiplayer_session();
 
-    for( monster &critter : g->all_monsters() ) {
+    for( monster &critter : all_monsters() ) {
         if( session.has_regions() && session.loaded_map_at( here, critter.pos_abs_sm() ) ) {
             continue;
         }
@@ -436,7 +437,7 @@ void game::despawn_nonlocal_monsters()
             pos.y() < 0 - MAPSIZE_Y / 6 ||
             pos.x() > ( MAPSIZE_X * 7 ) / 6 ||
             pos.y() > ( MAPSIZE_Y * 7 ) / 6 ) {
-            g->despawn_monster( critter );
+            despawn_monster( critter );
         }
     }
 }
@@ -451,9 +452,9 @@ void game::shift_monsters( const tripoint_rel_sm &shift )
             critter.shift( shift.xy() );
         }
 
-        if( reality_bubble().inbounds( critter.pos_abs() ) ||
+        if( m.inbounds( critter.pos_abs() ) ||
             ( multiplayer_session().has_regions() &&
-              multiplayer_session().loaded_map_at( reality_bubble(), critter.pos_abs_sm() ) ) ) {
+              multiplayer_session().loaded_map_at( m, critter.pos_abs_sm() ) ) ) {
             // We're inbounds, so don't despawn after all.
             continue;
         }

@@ -161,14 +161,14 @@ void game::use_computer( const tripoint_bub_ms &p )
     const safe_reference<computer> terminal_reference = used->get_safe_reference();
     if( used->has_platform_access_handler() &&
         !cata::lua_platform::invoke_computer_access_handler(
-            *used, get_player_character() ).value_or( false ) ) {
+            *used, u ).value_or( false ) ) {
         return;
     }
     if( !terminal_reference ) {
         return;
     }
     if( used->dialogue_on_access ) {
-        get_avatar().talk_to( get_talker_for( used ) );
+        u.talk_to( get_talker_for( used ) );
     } else {
         computer_session( *used ).use();
     }
@@ -197,7 +197,7 @@ void game::open_gate( const tripoint_bub_ms &p )
 
 void game::moving_vehicle_dismount( const tripoint_bub_ms &dest_loc )
 {
-    moving_vehicle_dismount( get_avatar(), dest_loc );
+    moving_vehicle_dismount( u, dest_loc );
 }
 
 void game::moving_vehicle_dismount( Character &who, const tripoint_bub_ms &dest_loc )
@@ -420,7 +420,7 @@ std::string game::get_fire_fuel_string( const tripoint_bub_ms &examp ) const
             }
             time_duration fire_age = fire->get_field_age();
             // half-life inclusion
-            int mod = 5 - get_player_character().get_skill_level( skill_survival );
+            int mod = 5 - u.get_skill_level( skill_survival );
             mod = std::max( mod, 0 );
             if( fire_age >= 0_turns ) {
                 if( mod >= 4 ) { // = survival level 0-1
@@ -509,7 +509,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
                 } else if( mon->has_flag(
                                mon_flag_CONVERSATION ) &&
                            !mon->type->chat_topics.empty() ) {
-                    get_avatar().talk_to( get_talker_for( mon ) );
+                    u.talk_to( get_talker_for( mon ) );
                 }
             }
         } else {
@@ -529,7 +529,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
             if( !vp->vehicle().is_appliance() ) {
                 vp->vehicle().interact_with( &here, examp, with_pickup );
             } else {
-                g->exam_appliance( vp->vehicle(), vp->mount_pos() );
+                exam_appliance( vp->vehicle(), vp->mount_pos() );
             }
             return;
         } else {
@@ -537,7 +537,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
         }
     }
 
-    iexamine::part_con( get_avatar(), examp );
+    iexamine::part_con( u, examp );
     // trap::iexamine will handle the invisible traps.
     here.tr_at( examp ).examine( examp );
 

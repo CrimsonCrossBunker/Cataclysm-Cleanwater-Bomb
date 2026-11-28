@@ -385,7 +385,7 @@ void game::mon_info_update( )
                     critter.get_dest() == u.pos_abs() );
             }
             if( need_processing ) {
-                if( index < 8 && critter.sees( here, get_player_character() ) ) {
+                if( index < 8 && critter.sees( here, u ) ) {
                     dangerous[index] = true;
                 }
 
@@ -510,7 +510,7 @@ void game::cleanup_dead()
         if( n->is_dead() ) {
             const cata_mp::world_session &session = multiplayer_session();
             if( session.has_regions() ) {
-                map &owner = session.map_for( reality_bubble(), n->pos_abs_sm() );
+                map &owner = session.map_for( m, n->pos_abs_sm() );
                 const swap_map context( owner );
                 n->die( &owner, nullptr );
             } else {
@@ -528,7 +528,7 @@ void game::cleanup_dead()
     if( npc_is_dead ) {
         for( auto it = critter_tracker->active_npc.begin(); it != critter_tracker->active_npc.end(); ) {
             if( ( *it )->is_dead() ) {
-                get_avatar().get_mon_visible().remove_npc( ( *it ).get() );
+                u.get_mon_visible().remove_npc( ( *it ).get() );
                 remove_npc_follower( ( *it )->getID() );
                 overmap_buffer.remove_npc( ( *it )->getID() );
                 it = critter_tracker->active_npc.erase( it );

@@ -206,12 +206,12 @@ int spare_quantity( npc &who, const item &it, bool sharing = false )
         if( kcal > 0 ) {
             spare = std::min( spare,
                               std::max( 0, who.autonomy.food_kcal - ( sharing ? who.autonomy.food_target / 2 :
-                                        who.autonomy.food_target ) ) / kcal );
+                                  who.autonomy.food_target ) ) / kcal );
         }
         if( water > 0 ) {
             spare = std::min( spare,
                               std::max( 0, who.autonomy.water_quench - ( sharing ? who.autonomy.water_target / 2 :
-                                        who.autonomy.water_target ) ) / water );
+                                  who.autonomy.water_target ) ) / water );
         }
         if( kcal <= 0 && water <= 0 ) {
             spare = 0;
@@ -226,21 +226,21 @@ int team_transfer_quantity( npc &donor, npc &recipient, const item &it )
                              recipient.autonomous_pickup_quantity( it ) );
     if( it.get_use( "heal" ) ) {
         quantity = std::min( quantity, npc_autonomy::balanced_units( donor.autonomy.healing_units,
-                             recipient.autonomy.healing_units ) );
+            recipient.autonomy.healing_units ) );
     } else if( it.is_ammo() ) {
         quantity = std::min( quantity,
                              npc_autonomy::balanced_units( donor.autonomy.ammunition[it.ammo_type()],
-                                     recipient.autonomy.ammunition[it.ammo_type()] ) );
+                                 recipient.autonomy.ammunition[it.ammo_type()] ) );
     } else if( it.is_food() ) {
         const int kcal = donor.compute_effective_nutrients( it ).kcal();
         const int water = it.get_comestible()->quench;
         if( kcal > 0 ) {
             quantity = std::min( quantity, npc_autonomy::balanced_units( donor.autonomy.food_kcal,
-                                 recipient.autonomy.food_kcal, kcal ) );
+                recipient.autonomy.food_kcal, kcal ) );
         }
         if( water > 0 ) {
             quantity = std::min( quantity, npc_autonomy::balanced_units( donor.autonomy.water_quench,
-                                 recipient.autonomy.water_quench, water ) );
+                recipient.autonomy.water_quench, water ) );
         }
     }
     return quantity;
@@ -324,7 +324,8 @@ bool npc::autonomous_continue_plan()
         plan = {};
         return false;
     }
-    if( external && ( !leader || leader->in_vehicle || !sees( get_map(), *leader ) ||
+    map &here = get_map();
+    if( external && ( !leader || leader->in_vehicle || !sees( here, *leader ) ||
                       rl_dist( pos_bub(), leader->pos_bub() ) > 4 ) ) {
         return false;
     }
@@ -336,7 +337,7 @@ bool npc::autonomous_continue_plan()
         npc *recipient = nullptr;
         for( npc &other : g->all_npcs() ) {
             if( other.getID() == *plan.recipient && is_autonomy_teammate( other ) && !other.is_dead_state() &&
-                !other.in_vehicle && other.is_safe() && sees( get_map(), other ) &&
+                !other.in_vehicle && other.is_safe() && sees( here, other ) &&
                 other.rules.has_flag( ally_rule::share_supplies ) &&
                 rl_dist( pos_bub(), other.pos_bub() ) <= 3 ) {
                 recipient = &other;
@@ -349,17 +350,17 @@ bool npc::autonomous_continue_plan()
             return false;
         }
         if( rl_dist( pos_bub(), recipient->pos_bub() ) > 1 ) {
-            for( const tripoint_bub_ms &p : get_map().points_in_radius( recipient->pos_bub(), 1 ) ) {
+            for( const tripoint_bub_ms &p : here.points_in_radius( recipient->pos_bub(), 1 ) ) {
                 if( p == recipient->pos_bub() || p.z() != leader->posz() ||
                     rl_dist( p, leader->pos_bub() ) > 4 ||
-                    !get_map().inbounds( p ) || !g->is_empty( p ) ||
+                    !here.inbounds( p ) || !g->is_empty( p ) ||
                     !could_move_onto( p ) || sees_dangerous_field( p ) ||
-                    is_no_go_position( get_map().get_abs( p ) ) ||
+                    is_no_go_position( here.get_abs( p ) ) ||
                     !update_path( p, true ) || path.empty() ) {
                     continue;
                 }
-                if( std::any_of( path.begin(), path.end(), [this]( const auto & step ) {
-                return sees_dangerous_field( step ) || is_no_go_position( get_map().get_abs( step ) );
+                if( std::any_of( path.begin(), path.end(), [this, &here]( const auto & step ) {
+                return sees_dangerous_field( step ) || is_no_go_position( here.get_abs( step ) );
                 } ) ) {
                     continue;
                 }
@@ -465,7 +466,7 @@ bool npc::autonomous_continue_plan()
     } else {
         refresh_autonomous_inventory( true );
         const int quantity = std::min( plan.quantity, spare_quantity( *this, *plan.source,
-                                       plan.task == npc_autonomy_task::share ) );
+            plan.task == npc_autonomy_task::share ) );
         if( quantity > 0 ) {
             item part( *plan.source );
             if( part.count_by_charges() ) {
@@ -476,7 +477,7 @@ bool npc::autonomous_continue_plan()
                     if( other.getID() != *plan.recipient || !is_autonomy_teammate( other ) || other.is_dead() ||
                         other.in_vehicle || !other.is_safe() ||
                         !other.rules.has_flag( ally_rule::share_supplies ) ||
-                        rl_dist( pos_bub(), other.pos_bub() ) > 1 || !sees( get_map(), other ) ) {
+                        rl_dist( pos_bub(), other.pos_bub() ) > 1 || !sees( here, other ) ) {
                         continue;
                     }
                     other.refresh_autonomous_inventory( true );
@@ -489,7 +490,6 @@ bool npc::autonomous_continue_plan()
                     break;
                 }
             } else if( plan.task == npc_autonomy_task::deposit ) {
-                map &here = get_map();
                 const tripoint_bub_ms p = here.get_bub( plan.destination );
                 zone_manager &zones = zone_manager::get_manager();
                 const zone_type_id type = zones.get_near_zone_type_for_item( part, pos_abs(), 1, fac_id );
@@ -593,7 +593,7 @@ bool npc::autonomous_carried_weapon_step()
     const auto range = [this]( const item & weapon ) {
         return weapon.is_gun() && weapon.ammo_sufficient( this ) ?
                std::max( 1, confident_shoot_range( weapon,
-                         most_accurate_aiming_method_limit( weapon ) ) ) :
+                   most_accurate_aiming_method_limit( weapon ) ) ) :
                std::max( 1, weapon.reach_range( *this ).first );
     };
     cached_info.erase( "weapon_value" );
@@ -618,7 +618,7 @@ bool npc::autonomous_carried_weapon_step()
             continue;
         }
         const double score = npc_autonomy::combat_weapon_value( evaluate_weapon( *loc ),
-                             distance, range( *loc ), cost );
+            distance, range( *loc ), cost );
         if( score > best_score ) {
             best = loc;
             best_score = score;
@@ -890,15 +890,16 @@ bool npc::autonomous_supply_step()
             return VisitResponse::NEXT;
         }
         const auto destinations = zones.get_near( type, pos_abs(), 1, &part, fac_id );
-        for( const tripoint_bub_ms &p : get_map().points_in_radius( pos_bub(), 1 ) ) {
-            if( destinations.count( get_map().get_abs( p ) ) == 0 || get_map().veh_at( p ) ||
-                !get_map().can_put_items( p ) || sees_dangerous_field( p ) || !sees( get_map(), p ) ) {
+        map &here = get_map();
+        for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 1 ) ) {
+            if( destinations.count( here.get_abs( p ) ) == 0 || here.veh_at( p ) ||
+                !here.can_put_items( p ) || sees_dangerous_field( p ) || !sees( here, p ) ) {
                 continue;
             }
             autonomy.plan = {};
             autonomy.plan.task = npc_autonomy_task::deposit;
             autonomy.plan.source = source;
-            autonomy.plan.destination = get_map().get_abs( p );
+            autonomy.plan.destination = here.get_abs( p );
             autonomy.plan.quantity = deposit_quantity;
             autonomy.plan.work_required = std::max( 1, source.obtain_cost( *this, deposit_quantity ) +
                                                     item_handling_cost( part ) );

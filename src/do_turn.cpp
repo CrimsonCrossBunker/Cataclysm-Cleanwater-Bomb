@@ -461,14 +461,13 @@ void process_avatar_activity( avatar &u )
     }
 }
 
-static void monmove()
+static void monmove( game &g_inst, avatar &u )
 {
     CATA_PROFILE_SCOPE();
-    g->cleanup_dead();
+    g_inst.cleanup_dead();
     map &primary = get_map();
-    const cata_mp::world_session &session = g->multiplayer_session();
+    const cata_mp::world_session &session = g_inst.multiplayer_session();
     const bool regional = session.has_regions();
-    avatar &u = get_avatar();
 
     int mon_count = 0;
     std::string mon_slow_log;
@@ -478,7 +477,7 @@ static void monmove()
         cata::lua_platform::has_native_hook( "on_monster_do_turn" );
     const bool has_npc_do_turn =
         cata::lua_platform::has_native_hook( "on_npc_do_turn" );
-    for( monster &critter : g->all_monsters() ) {
+    for( monster &critter : g_inst.all_monsters() ) {
         map *const owner = regional ? session.loaded_map_at( primary, critter.pos_abs_sm() ) :
                            &primary;
         if( !owner || !owner->inbounds( critter.pos_abs() ) ) {
@@ -506,7 +505,7 @@ static void monmove()
                            critter_pos.x(), critter_pos.y(), critter_pos.z(), m.tername( critter_pos ) );
             bool okay = false;
             for( const tripoint_bub_ms &dest : m.points_in_radius( critter_pos, 3 ) ) {
-                if( critter.can_move_to( dest ) && g->is_empty( dest ) ) {
+                if( critter.can_move_to( dest ) && g_inst.is_empty( dest ) ) {
                     critter.setpos( m, dest );
                     okay = true;
                     break;
@@ -577,12 +576,12 @@ static void monmove()
             if( u.has_active_bionic( bio_alarm ) ) {
                 u.mod_power_level( -bio_alarm->power_trigger );
                 add_msg( m_warning, _( "Your motion alarm goes off!" ) );
-                g->cancel_activity_or_ignore_query( distraction_type::motion_alarm,
-                                                    _( "Your motion alarm goes off!" ) );
+                g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
+                                                        _( "Your motion alarm goes off!" ) );
             } else {
                 add_msg( m_warning, _( "You suddenly feel alerted!" ) );
-                g->cancel_activity_or_ignore_query( distraction_type::motion_alarm,
-                                                    _( "Your instincts warn you for danger!" ) );
+                g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
+                                                        _( "Your instincts warn you for danger!" ) );
             }
             if( u.has_effect( effect_sleep ) ) {
                 u.wake_up();
@@ -604,15 +603,15 @@ static void monmove()
                          std::to_string( mon_count ) + "):" + mon_slow_log );
     }
 
-    g->cleanup_dead();
+    g_inst.cleanup_dead();
 
     // The remaining monsters are all alive, but may be outside of the reality bubble.
     // If so, despawn them. This is not the same as dying, they will be stored for later and the
     // monster::die function is not called.
-    g->despawn_nonlocal_monsters();
+    g_inst.despawn_nonlocal_monsters();
 
     // Now, do active NPCs.
-    for( npc &guy : g->all_npcs() ) {
+    for( npc &guy : g_inst.all_npcs() ) {
         map *const owner = regional ? session.loaded_map_at( primary, guy.pos_abs_sm() ) :
                            &primary;
         if( !owner ) {
@@ -653,7 +652,7 @@ static void monmove()
         // Ownership, not transport membership, decides who supplies actions.
         // Keep physical phases in the existing NPC order; a local controller
         // must not also have its move budget consumed by autonomous NPC AI.
-        const bool player_controlled = g->player_controls().is_claimed( guy );
+        const bool player_controlled = g_inst.player_controls().is_claimed( guy );
         int turns = 0;
         int real_count = 0;
         const int count_limit = std::max( 10, guy.get_moves() / 64 );
@@ -662,7 +661,7 @@ static void monmove()
         }
         m.creature_in_field( guy );
         if( player_controlled ) {
-            g->player_controls().process_turn( guy );
+            g_inst.player_controls().process_turn( guy );
         } else if( !guy.has_effect( effect_npc_suspend ) ) {
             guy.process_turn();
         }
@@ -697,7 +696,7 @@ static void monmove()
 
         if( !guy.is_dead() ) {
             if( player_controlled ) {
-                if( g->player_controls().update_body( guy ) ) {
+                if( g_inst.player_controls().update_body( guy ) ) {
                     // Updates last_updated as well, so release/unload cannot
                     // replay this interval through NPC catch-up. AI schedules
                     // must not wake or redirect a player-controlled character.
@@ -724,15 +723,15 @@ static void monmove()
             }
         }
     }
-    g->cleanup_dead();
+    g_inst.cleanup_dead();
 }
 
-void overmap_npc_move()
+void overmap_npc_move( game &g_inst, const avatar &u )
 {
-    avatar &u = get_avatar();
     std::vector<npc *> travelling_npcs;
     static constexpr int move_search_radius = 600;
-    for( auto &elem : overmap_buffer.get_npcs_near_player( move_search_radius ) ) {
+    overmapbuffer &omb = overmap_buffer;
+    for( auto &elem : omb.get_npcs_near_player( move_search_radius ) ) {
         if( !elem ) {
             continue;
         }
@@ -759,8 +758,8 @@ void overmap_npc_move()
                 }
             }
             if( elem->omt_path.empty() ) {
-                elem->omt_path = overmap_buffer.get_travel_path( elem->pos_abs_omt(), elem->goal,
-                    overmap_path_params::for_npc() ).points;
+                elem->omt_path = omb.get_travel_path( elem->pos_abs_omt(), elem->goal,
+                                                      overmap_path_params::for_npc() ).points;
                 if( elem->omt_path.empty() ) { // goal is unreachable, or already reached goal, reset it
                     elem->goal = npc::no_goal_point;
                 }
@@ -775,7 +774,7 @@ void overmap_npc_move()
         }
     }
     if( npcs_need_reload ) {
-        g->reload_npcs();
+        g_inst.reload_npcs();
     }
 }
 
@@ -783,7 +782,6 @@ void overmap_npc_move()
 
 void game::handle_progress_ui()
 {
-    avatar &u = get_avatar();
 
     // handle activity/progress/waiting UI
     const bool player_is_sleeping = u.has_effect( effect_sleep );
@@ -898,10 +896,10 @@ bool game::do_turn()
         if( is_game_over() ) {
             return turn_handler::cleanup_at_end();
         }
-        avatar &u = get_avatar();
         cata_mp::client_finish_ready_firearm_activity();
         cata_mp::client_update_inventory_activity_view();
         const bool advance_view = cata_mp::client_begin_simulation_turn();
+        map &here = get_map();
         if( advance_view ) {
             if( new_game ) {
                 new_game = false;
@@ -911,7 +909,7 @@ bool game::do_turn()
             get_weather().update_weather();
             reset_light_level();
             for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-                get_map().set_lightmap_cache_dirty( z );
+                here.set_lightmap_cache_dirty( z );
             }
             const bool sleeping = u.has_effect( effect_sleep );
             const int moves = u.get_moves();
@@ -935,7 +933,7 @@ bool game::do_turn()
         }
         if( advance_view ) {
             update_avatar_memory( u );
-            get_map().invalidate_visibility_cache();
+            here.invalidate_visibility_cache();
             // Body, effects, item processing and recurring scripts belong to
             // the server. A new view clock only advances presentation/input.
             u.volume = 0;
@@ -979,7 +977,6 @@ bool game::step_headless_turn( bool process_avatar_activities )
         return true;
     }
 
-    avatar &u = get_avatar();
     if( process_avatar_activities && u.activity ) {
         process_avatar_activity( u );
         if( is_game_over() ) {
@@ -1031,7 +1028,6 @@ void game::simulate_turn_prefix()
         get_craft_reservations().sweep_expired_records();
     }
     mission::process_all();
-    avatar &u = get_avatar();
     map &m = get_map();
     if( calendar::once_every( 1_days ) && !u.in_sleep_state() ) {
         u.maybe_gain_insensitivity();
@@ -1058,15 +1054,16 @@ void game::simulate_turn_prefix()
     if( u.is_mounted() ) {
         u.check_mount_is_spooked();
     }
+    overmapbuffer &omb = overmap_buffer;
     if( calendar::once_every( 1_days ) ) {
-        overmap_buffer.process_mongroups();
+        omb.process_mongroups();
     }
 
     // Move hordes every turn, move_hordes has its own rate limiting
-    overmap_buffer.move_hordes();
+    omb.move_hordes();
     if( !cata_mp::is_client_mode() &&
         calendar::once_every( time_duration::from_minutes( 2.5 ) ) ) {
-        overmap_buffer.move_nemesis();
+        omb.move_nemesis();
     }
 
     debug_hour_timer.print_time();
@@ -1131,7 +1128,6 @@ void game::simulate_turn_prefix()
 bool game::do_avatar_action_loop()
 {
     CATA_PROFILE_SCOPE();
-    avatar &u = get_avatar();
     map &m = get_map();
 
     // Capture pre-loop state for MP client dispatch.
@@ -1281,7 +1277,6 @@ void game::simulate_turn_suffix()
     if( cata_mp::is_hosting() ) {
         cata_mp::refresh_resident_regions();
     }
-    avatar &u = get_avatar();
     map &m = get_map();
 
     if( driving_view_offset.x() != 0 || driving_view_offset.y() != 0 ) {
@@ -1294,10 +1289,11 @@ void game::simulate_turn_suffix()
     }
 
     scent_map &scent = get_scent();
+    overmapbuffer &omb = overmap_buffer;
     // No-scent debug mutation has to be processed here or else it takes time to start working
     if( !u.has_flag( json_flag_NO_SCENT ) ) {
         scent.set( u.pos_bub(), u.scent, u.get_type_of_scent() );
-        overmap_buffer.set_scent( u.pos_abs_omt(),  u.scent );
+        omb.set_scent( u.pos_abs_omt(), u.scent );
     }
     scent.update( u.pos_bub(), m );
 
@@ -1327,7 +1323,7 @@ void game::simulate_turn_suffix()
                 const tripoint_bub_ms position = actor->pos_bub( terrain );
                 if( !actor->has_flag( json_flag_NO_SCENT ) ) {
                     region.scent->set( position, actor->scent, actor->get_type_of_scent() );
-                    overmap_buffer.set_scent( actor->pos_abs_omt(), actor->scent );
+                    omb.set_scent( actor->pos_abs_omt(), actor->scent );
                 }
                 region.scent->update( position, terrain );
             }
@@ -1359,10 +1355,10 @@ void game::simulate_turn_suffix()
     if( cata_mp::is_hosting() ) {
         cata_mp::wait_for_client_action();
     }
-    monmove();
+    monmove( *this, u );
 
     if( calendar::once_every( time_between_npc_OM_moves ) ) {
-        overmap_npc_move();
+        overmap_npc_move( *this, u );
     }
     if( session.has_regions() ) {
         const map_simulation_regions regions = session.simulation_regions( m );
@@ -1408,7 +1404,6 @@ void game::simulate_turn_suffix()
 void game::present_turn()
 {
     CATA_PROFILE_SCOPE();
-    avatar &u = get_avatar();
 
     if( u.get_moves() < 0 && get_option<bool>( "FORCE_REDRAW" ) ) {
         ccb::legacy_frontends::menus::redraw_gameplay_ui();

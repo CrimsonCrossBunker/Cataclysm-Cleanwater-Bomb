@@ -99,10 +99,11 @@ void flush_client_craft_notices( inventory_activity_client_state &view )
 void handle_finished_client_inventory_activity( inventory_activity_client_state &view )
 {
     if( view.finished ) {
+        avatar &who = get_avatar();
         // A prompt result can arrive before the free AP grant in the following
         // player-state message. Keep it until its selected command can be sent.
         if( ( view.vertical_prompt || view.peek || view.pending_automove ) && !view.cancel_requested &&
-            ( is_client_waiting_for_ack() || get_avatar().get_moves() <= 0 ) ) {
+            ( is_client_waiting_for_ack() || who.get_moves() <= 0 ) ) {
             return;
         }
         const auto peek = view.peek;
@@ -114,27 +115,27 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         const bool zone_action_menu = view.zone_action_menu;
         const bool spellbook = view.spellbook_ready && !view.cancel_requested;
         const bool recast = view.spellbook_recast;
-        const activity_actor *actor = get_avatar().activity ? get_avatar().activity.actor.get() : nullptr;
+        const activity_actor *actor = who.activity ? who.activity.actor.get() : nullptr;
         const bool reprompt = !view.cancel_requested && actor && actor->should_reprompt_client_view();
         const bool blueprint = actor && actor->supports_blueprint_resume() &&
-                               !get_avatar().backlog.empty() &&
-                               get_avatar().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION;
+                               !who.backlog.empty() &&
+                               who.backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION;
         const bool resume_blueprint = blueprint && !view.cancel_requested && !view.activity.empty();
         if( blueprint && !resume_blueprint ) {
-            get_avatar().backlog.front().auto_resume = false;
+            who.backlog.front().auto_resume = false;
         }
-        if( inventory_activity_view( get_avatar().activity ) ) {
-            get_avatar().activity.set_to_null();
+        if( inventory_activity_view( who.activity ) ) {
+            who.activity.set_to_null();
         }
         const int64_t sequence = view.next_request;
         view = {};
         view.next_request = sequence;
         set_client_turn_activity( "" );
         if( automove ) {
-            automove->finish( get_avatar(), get_map(), cancelled || mining_failed );
+            automove->finish( who, get_map(), cancelled || mining_failed );
         }
         if( vertical_prompt ) {
-            if( const auto choice = vertical_prompt->query( get_avatar() ) ) {
+            if( const auto choice = vertical_prompt->query( who ) ) {
                 if( choice->action == "peek" ) {
                     client_peek( choice->origin, choice->target, choice->direction );
                 } else if( choice->action == "ledge_peek" ) {
@@ -144,8 +145,8 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                 } else {
                     client_vertical_move( *choice );
                 }
-            } else if( get_avatar().is_auto_moving() ) {
-                get_avatar().abort_automove();
+            } else if( who.is_auto_moving() ) {
+                who.abort_automove();
             }
             return;
         }
@@ -153,7 +154,6 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             const on_out_of_scope close_peek( [&]() {
                 client_close_peek( peek->request );
             } );
-            avatar &who = get_avatar();
             map &here = get_map();
             if( !cancelled && who.pos_abs() == peek->origin && here.inbounds( peek->viewpoint ) ) {
                 view.peek = peek;
@@ -179,7 +179,6 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         }
         if( spellbook ) {
             const restore_on_out_of_scope restore_rng( rng_get_engine() );
-            avatar &who = get_avatar();
             if( who.has_flag( json_flag_CANNOT_ATTACK ) ) {
                 add_msg( m_bad, _( "You cannot cast spells at this moment." ) );
             } else if( !who.magic->knows_spell() ) {
@@ -208,7 +207,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         if( resume_blueprint ) {
             // Client view actors skip native activity completion. Resume their
             // local blueprint planner explicitly, without running world effects.
-            get_avatar().resume_backlog_activity();
+            who.resume_backlog_activity();
         }
         if( reprompt && !uistate.open_menu ) {
             // The result has already replaced the carried items. Keep the menu's
@@ -224,8 +223,9 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
 
 bool handle_client_pre_construction_prompts( inventory_activity_client_state &view )
 {
+    avatar &who = get_avatar();
     if( !view.smash_prompt.empty() && !is_client_waiting_for_ack() &&
-        get_avatar().get_moves() > 0 ) {
+        who.get_moves() > 0 ) {
         const std::string activity = view.activity;
         const std::string prompt = view.smash_prompt;
         const std::string prompt_text = prompt == "long_pulp" ?
@@ -240,7 +240,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             } );
         }
     } else if( view.tree_direction_prompt && !is_client_waiting_for_ack() &&
-               get_avatar().get_moves() > 0 ) {
+               who.get_moves() > 0 ) {
         const std::optional<tripoint_rel_ms> direction =
             ccb::legacy_frontends::menus::is_mp_prompt_headless() ?
             std::nullopt :
@@ -253,8 +253,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             view.cancel_requested = true;
             send_inventory_activity( "cancel" );
         }
-    } else if( view.spell_prompt && !is_client_waiting_for_ack() && get_avatar().get_moves() > 0 ) {
-        const auto choice = view.spell_prompt->query( get_avatar() );
+    } else if( view.spell_prompt && !is_client_waiting_for_ack() && who.get_moves() > 0 ) {
+        const auto choice = view.spell_prompt->query( who );
         if( choice ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "spell_choice", *choice );
@@ -264,8 +264,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             send_inventory_activity( "cancel" );
         }
     } else if( view.disassembly_prompt && !is_client_waiting_for_ack() &&
-               get_avatar().get_moves() > 0 ) {
-        const auto choice = query_disassembly_preparation( get_avatar(), *view.disassembly_prompt );
+               who.get_moves() > 0 ) {
+        const auto choice = query_disassembly_preparation( who, *view.disassembly_prompt );
         if( choice ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "disassembly_choice", *choice );
@@ -274,8 +274,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             view.cancel_requested = true;
             send_inventory_activity( "cancel" );
         }
-    } else if( view.repair_prompt && !is_client_waiting_for_ack() && get_avatar().get_moves() > 0 ) {
-        const auto choice = view.repair_prompt->query_choice( get_avatar() );
+    } else if( view.repair_prompt && !is_client_waiting_for_ack() && who.get_moves() > 0 ) {
+        const auto choice = view.repair_prompt->query_choice( who );
         if( choice ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "repair_choice", *choice );
@@ -285,7 +285,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             send_inventory_activity( "cancel" );
         }
     } else if( view.remote_security_prompt && !is_client_waiting_for_ack() &&
-               get_avatar().get_moves() > 0 ) {
+               who.get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         const std::string msg = _( "Try to hack this car's security system?" );
         const bool consent = ccb::legacy_frontends::menus::confirm_mp_yn(
@@ -294,9 +294,8 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             out.member( "remote_security", consent );
         } );
     } else if( view.remote_vehicle_target > 0 && !is_client_waiting_for_ack() &&
-               get_avatar().get_moves() > 0 ) {
+               who.get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        avatar &who = get_avatar();
         map &here = get_map();
         vehicle *target = vehicle::find_vehicle_by_uid( here, view.remote_vehicle_target );
         const item_location source = view.remote_controller_preview ?
@@ -322,7 +321,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             send_inventory_activity( "cancel" );
         }
     } else if( view.liquid_source_uid > 0 && view.preview && !is_client_waiting_for_ack() &&
-               get_avatar().get_moves() > 0 ) {
+               who.get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         const item water = *view.preview;
         const unload_liquid_choice choice = query_liquid_destination(
@@ -330,7 +329,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         if( choice.kind == LD_NULL ) {
             view.cancel_requested = true;
             send_inventory_activity( "cancel" );
-        } else if( choice.kind != LD_CONSUME || get_avatar().will_eat( water, true ).success() ) {
+        } else if( choice.kind != LD_CONSUME || who.will_eat( water, true ).success() ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "liquid", choice );
                 out.member( "allow_consequences", true );
@@ -344,17 +343,18 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
 
 void handle_client_post_construction_prompts( inventory_activity_client_state &view )
 {
+    avatar &who = get_avatar();
     if( !view.craft_decision.empty() && !is_client_waiting_for_ack() ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         if( view.craft_decision == "repeat" ) {
-            if( get_avatar().get_moves() <= 0 ) {
+            if( who.get_moves() <= 0 ) {
                 return;
             }
             if( view.craft_recipe.is_valid() &&
-                get_avatar().making_would_work( view.craft_recipe, view.craft_batch ) ) {
+                who.making_would_work( view.craft_recipe, view.craft_batch ) ) {
                 const auto target = view.craft_location ?
                                     std::make_optional( get_map().get_bub( *view.craft_location ) ) : std::nullopt;
-                craft_command next( &view.craft_recipe.obj(), view.craft_batch, true, &get_avatar(), target );
+                craft_command next( &view.craft_recipe.obj(), view.craft_batch, true, &who, target );
                 next.execute();
             }
             if( view.pending_request == 0 ) {
@@ -368,7 +368,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
                 const item &craft = *view.preview;
                 plans = craft.get_step_plans();
                 if( craft.get_making().has_remaining_attention_steps( craft.get_current_step() ) ) {
-                    plans = show_craft_planning_modal( craft.get_making(), get_avatar(), craft.get_making_batch_size(),
+                    plans = show_craft_planning_modal( craft.get_making(), who, craft.get_making_batch_size(),
                                                        craft.get_current_step(), craft.get_step_plans(), &craft );
                     if( !plans ) {
                         view.cancel_requested = true;
@@ -377,7 +377,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
                     }
                 }
             }
-            const auto selection = craft_resume_selection::prepare( get_avatar(), *view.preview );
+            const auto selection = craft_resume_selection::prepare( who, *view.preview );
             if( !selection ) {
                 view.cancel_requested = true;
                 send_inventory_activity( "cancel" );
@@ -403,7 +403,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
                 out.member( stopping ? "stop" : "repeat", answer );
             } );
         } else if( ( view.craft_decision == "results" || view.craft_decision == "components" ) &&
-                   view.preview && get_avatar().get_moves() > 0 ) {
+                   view.preview && who.get_moves() > 0 ) {
             std::vector<unload_liquid_choice> liquids;
             bool canceled = false;
             const auto select = [&]( const item & result, const item * excluded ) {
@@ -446,7 +446,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             } );
         }
     } else if( view.needs_placement && view.preview && !is_client_waiting_for_ack() &&
-               get_avatar().get_moves() > 0 ) {
+               who.get_moves() > 0 ) {
         const std::string prompt_text = string_format(
                                             _( "The %s will no longer fit in your inventory after reloading." ),
                                             view.preview->tname() );
@@ -465,8 +465,8 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             return;
         }
         std::optional<item_disposition> disposition;
-        if( chosen_ret == 1 && get_avatar().has_wield_conflicts( *view.preview ) ) {
-            disposition = query_item_disposition( get_avatar(), get_avatar().get_wielded_item() );
+        if( chosen_ret == 1 && who.has_wield_conflicts( *view.preview ) ) {
+            disposition = query_item_disposition( who, who.get_wielded_item() );
             if( !disposition ) {
                 return;
             }
@@ -483,7 +483,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             }
         } );
     } else if( !view.activity.empty() && !inventory_activity_needs_input( view ) &&
-               inventory_activity_view( get_avatar().activity ) ) {
+               inventory_activity_view( who.activity ) ) {
         // A response can return unused AP in the current grant. Start
         // stepping before waiting for the host to advance the calendar.
         send_inventory_activity( "step" );

@@ -246,48 +246,49 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
                         break;
                     }
                 }
-                const tripoint_abs_omt closest_vitrified_farm = overmap_buffer.find_closest( veh_position,
+                overmapbuffer &omb = overmap_buffer;
+                const tripoint_abs_omt closest_vitrified_farm = omb.find_closest( veh_position,
                     "unvitrified_orchard", 10, false );
-                const tripoint_abs_omt closest_lixa = overmap_buffer.find_closest( veh_position, "LIXA_surface_1a",
+                const tripoint_abs_omt closest_lixa = omb.find_closest( veh_position, "LIXA_surface_1a",
                     10, false );
-                const tripoint_abs_omt closest_temple = overmap_buffer.find_closest( veh_position, "temple_stairs",
+                const tripoint_abs_omt closest_temple = omb.find_closest( veh_position, "temple_stairs",
                     10, false );
-                const tripoint_abs_omt closest_highlands = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_highlands = omb.find_closest( veh_position,
                     "highlands", 10, false );
-                const tripoint_abs_omt closest_exodii = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_exodii = omb.find_closest( veh_position,
                     "exodii_base_x0y0z0", 10, false );
-                const tripoint_abs_omt closest_labyrinth = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_labyrinth = omb.find_closest( veh_position,
                     "labyrinth_entrance", 10, false );
-                const tripoint_abs_omt closest_physics_lab = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_physics_lab = omb.find_closest( veh_position,
                     "microlab_portal_security1", 10, false );
-                const tripoint_abs_omt closest_amigara = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_amigara = omb.find_closest( veh_position,
                     "mine_amigara_finale_central", 10, false );
-                const tripoint_abs_omt closest_radiosphere = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_radiosphere = omb.find_closest( veh_position,
                     "radiosphere_radio_tower_top", 10, false );
-                const tripoint_abs_omt closest_barricaded_church = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_barricaded_church = omb.find_closest( veh_position,
                     "xedra_rural_church", 10, false );
-                const tripoint_abs_omt closest_morgantown = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_morgantown = omb.find_closest( veh_position,
                     "morgantown_2b", 10, false );
-                const tripoint_abs_omt closest_cabin_reverb = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_cabin_reverb = omb.find_closest( veh_position,
                     "cabin_3_reverberation", 10, false );
-                const tripoint_abs_omt closest_cabin_reverb_hint = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_cabin_reverb_hint = omb.find_closest( veh_position,
                     "cabin_3_reverberation_hint", 10, false );
-                const tripoint_abs_omt closest_monster_corpse = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_monster_corpse = omb.find_closest( veh_position,
                     "corpse_bowels_mid", 10, false );
-                const tripoint_abs_omt closest_spiral_mine = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_spiral_mine = omb.find_closest( veh_position,
                     "mine_spiral_finale_s", 10, false );
-                const tripoint_abs_omt closest_string_dimension = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_string_dimension = omb.find_closest( veh_position,
                     "string_dimension_crossroads", 10, false );
-                const tripoint_abs_omt closest_void_spider_lair = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_void_spider_lair = omb.find_closest( veh_position,
                     "void_spider_lair", 10, false );
-                const tripoint_abs_omt closest_inner_cabins_open_land = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_inner_cabins_open_land = omb.find_closest( veh_position,
                     "inner_cabins", 10, false );
-                const tripoint_abs_omt closest_inner_cabins_warped_cabin = overmap_buffer.find_closest(
+                const tripoint_abs_omt closest_inner_cabins_warped_cabin = omb.find_closest(
                         veh_position,
                         "inner_cabins_warped_cabin_10", 10, false );
-                const tripoint_abs_omt closest_inner_cabins_home_cabin = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_inner_cabins_home_cabin = omb.find_closest( veh_position,
                     "inner_cabins_cabin", 10, false );
-                const tripoint_abs_omt closest_portal_storm_dungeon = overmap_buffer.find_closest( veh_position,
+                const tripoint_abs_omt closest_portal_storm_dungeon = omb.find_closest( veh_position,
                     "default_portal_storm_dungeon_overmap", 10, false );
                 if( portal_nearby ) {
                     cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal, calendar::turn_zero ) );

@@ -436,7 +436,7 @@ bool game::is_game_over()
 void game::bury_screen() const
 {
     if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        const bool is_suicide = g->uquit == QUIT_SUICIDE;
+        const bool is_suicide = uquit == QUIT_SUICIDE;
         get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.name, is_suicide,
                 std::string() );
     } else {
@@ -444,7 +444,7 @@ void game::bury_screen() const
         new_instance.draw_end_screen_ui();
     }
 
-    sfx::do_player_death_hurt( get_player_character(), true );
+    sfx::do_player_death_hurt( u, true );
     sfx::fade_audio_group( sfx::group::weather, 2000 );
     sfx::fade_audio_group( sfx::group::time_of_day, 2000 );
     sfx::fade_audio_group( sfx::group::context_themes, 2000 );

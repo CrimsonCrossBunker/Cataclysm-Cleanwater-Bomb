@@ -573,7 +573,7 @@ bool game::load( const save_t &name )
                     validate_linked_vehicles();
                     update_map( u );
                     for( item *&e : u.inv_dump() ) {
-                        e->set_owner( get_player_character() );
+                        e->set_owner( u );
                     }
                     // legacy, needs to be here as we access the map.
                     if( !u.getID().is_valid() ) {
@@ -931,7 +931,7 @@ bool game::save_achievements()
     // Add world timestamp to distinguish characters from different worlds with the same name
     achievement_file_path << world_generator->active_world->timestamp << "-";
 
-    const int character_id = get_player_character().getID().get_value();
+    const int character_id = u.getID().get_value();
     const std::string json_path_string = achievement_file_path.str() + std::to_string(
             character_id ) + ".json";
 
@@ -991,8 +991,8 @@ bool game::save()
         return !u.has_guest_map_memory() || u.save_map_memory();
     }
     std::optional<swap_map> primary_context;
-    if( &get_map() != &reality_bubble() ) {
-        primary_context.emplace( reality_bubble() );
+    if( &get_map() != &m ) {
+        primary_context.emplace( m );
     }
     // total_time_played accumulates real wall-clock seconds, which is inherently
     // non-deterministic. Under input replay we freeze the delta at 0 so the

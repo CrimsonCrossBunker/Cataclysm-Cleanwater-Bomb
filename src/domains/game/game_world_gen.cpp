@@ -158,7 +158,8 @@ bool game::start_game()
     init_autosave();
     //Needs to be explicitly reset so a previously loaded world state doesn't leak into the new game
     dimension_prefix = dimension_world_default;
-    overmap_buffer.init_region_layout();
+    overmapbuffer &omb = overmap_buffer;
+    omb.init_region_layout();
 
     ccb::legacy_frontends::menus::scoped_gameplay_world_gen_wait world_gen_wait(
         _( "Please wait as we build your world" ) );
@@ -216,8 +217,8 @@ bool game::start_game()
         if( omtstart.is_invalid() ) {
 
             MAPBUFFER.clear();
-            overmap_buffer.clear();
-            overmap_buffer.init_region_layout();
+            omb.clear();
+            omb.init_region_layout();
 
             if( !ccb::internal::game_split::confirm_yn_or_headless(
                     "game::start_game_retry_loc",
@@ -254,30 +255,30 @@ bool game::start_game()
         it->preserve_location( player_pos );
         return VisitResponse::NEXT;
     } );
-    map &here = reality_bubble();
+    map &here = m;
     int level = here.get_abs_sub().z();
     // Rebuild map cache because we want visibility cache to avoid spawning monsters in sight
     here.invalidate_map_cache( level );
     here.build_map_cache( level );
     // Start the overmap with out immediate neighborhood visible, this needs to be after place_player
     const bool atlas_start = north_america::active();
-    const auto reveal_start = [atlas_start]( const tripoint_abs_omt & center, int radius ) {
-        overmap_buffer.reveal( center, radius, []( const oter_id & ) {
+    const auto reveal_start = [atlas_start, &omb]( const tripoint_abs_omt & center, int radius ) {
+        omb.reveal( center, radius, []( const oter_id & ) {
             return true;
         }, atlas_start );
     };
     reveal_start( tripoint_abs_omt( u.pos_abs_omt().xy(), 0 ),
                   get_scenario()->get_distance_initial_visibility() );
 
-    const int city_size = overmap_buffer.get_settings( u.pos_abs_omt() ).get_settings_city().city_size;
+    const int city_size = omb.get_settings( u.pos_abs_omt() ).get_settings_city().city_size;
     if( get_scenario()->get_reveal_locale() && city_size > 0 ) {
-        city_reference nearest_city = overmap_buffer.closest_city( here.get_abs_sub() );
+        city_reference nearest_city = omb.closest_city( here.get_abs_sub() );
         const tripoint_abs_omt city_center_omt = project_to<coords::omt>( nearest_city.abs_sm_pos );
         // Very necessary little hack: We look for roads around our start, and path from the closest. Because the most common start(evac shelter) cannot be pathed through...
-        const tripoint_abs_omt nearest_road = overmap_buffer.find_closest( omtstart, "road", 3, false,
+        const tripoint_abs_omt nearest_road = omb.find_closest( omtstart, "road", 3, false,
             ot_match_type::type, atlas_start );
         // Reveal route to closest city and a 3 tile radius around the route
-        overmap_buffer.reveal_route( nearest_road, city_center_omt, 3, false, atlas_start );
+        omb.reveal_route( nearest_road, city_center_omt, 3, false, atlas_start );
         // Reveal destination city (scaling with city size setting)
         reveal_start( city_center_omt, city_size );
     }
@@ -369,7 +370,7 @@ bool game::start_game()
         }
     }
     if( scen->has_flag( "BORDERED" ) ) {
-        const point_abs_omt p_player = get_player_character().pos_abs_omt().xy();
+        const point_abs_omt p_player = u.pos_abs_omt().xy();
         point_abs_om om;
         point_om_omt omt;
         std::tie( om, omt ) = project_remain<coords::om>( p_player );
@@ -412,7 +413,7 @@ bool game::start_game()
         }
     }
     for( item *&e : u.inv_dump() ) {
-        e->set_owner( get_player_character() );
+        e->set_owner( u );
     }
     // Now that we're done handling coordinates, ensure the player's submap is in the center of the map
     update_map( u );
@@ -463,7 +464,7 @@ bool game::start_game()
     time_played_at_last_load = std::chrono::seconds( 0 );
     time_of_last_load = std::chrono::steady_clock::now();
     tripoint_abs_omt abs_omt = u.pos_abs_omt();
-    const oter_id &cur_ter = overmap_buffer.ter( abs_omt );
+    const oter_id &cur_ter = omb.ter( abs_omt );
     get_event_bus().send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
 
     u.init_new_character();

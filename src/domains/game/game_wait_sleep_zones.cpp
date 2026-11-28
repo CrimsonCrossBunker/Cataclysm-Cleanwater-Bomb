@@ -214,7 +214,7 @@ bool game::cancel_activity_query( const std::string &text )
     if( !u.activity ) {
         return false;
     }
-    g->invalidate_main_ui_adaptor();
+    invalidate_main_ui_adaptor();
     if( ccb::internal::game_split::confirm_yn_or_headless( "game::cancel_activity_query",
             string_format( "%s %s", text, u.activity.get_stop_phrase() ) ) ) {
         u.cancel_activity();
@@ -340,7 +340,7 @@ std::optional<tripoint_bub_ms> game::find_stairs( const map &mp, int z_after,
 std::optional<tripoint_bub_ms> game::find_or_make_stairs( map &mp, const int z_after,
         bool &rope_ladder, bool peeking, const tripoint_bub_ms &pos )
 {
-    return find_or_make_stairs( get_avatar(), mp, z_after, rope_ladder, peeking, pos, nullptr );
+    return find_or_make_stairs( u, mp, z_after, rope_ladder, peeking, pos, nullptr );
 }
 
 std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &mp,

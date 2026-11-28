@@ -350,10 +350,10 @@ bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const trip
 
 int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
 {
-    if( !who.validate_grab( get_map() ) ) {
+    map &here = get_map();
+    if( !who.validate_grab( here ) ) {
         return 0;
     }
-    map &here = get_map();
 
     // Furniture: pull, push, or standing still and nudging object around.
     // Can push furniture out of reach.
@@ -718,7 +718,8 @@ bool phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const bool v
     return g->phasing_move( who, dest_loc, via_ramp );
 }
 
-bool phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc, const int phase_distance )
+bool phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc,
+                           const int phase_distance )
 {
     return g->phasing_move_enchant( who, dest_loc, phase_distance );
 }

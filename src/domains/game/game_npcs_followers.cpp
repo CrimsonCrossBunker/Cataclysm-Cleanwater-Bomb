@@ -219,14 +219,14 @@ void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &ne
 
 void game::on_witness_theft( const item &target )
 {
-    on_witness_theft( target, get_player_character() );
+    on_witness_theft( target, u );
 }
 
 void game::on_witness_theft( const item &target, Character &p )
 {
     const map &here = get_map();
     std::vector<npc *> witnesses;
-    for( npc &elem : g->all_npcs() ) {
+    for( npc &elem : all_npcs() ) {
         if( rl_dist( elem.pos_bub(), p.pos_bub() ) < MAX_VIEW_DISTANCE &&
             elem.sees( here, p ) &&
             target.is_owned_by( elem ) ) {
@@ -263,7 +263,7 @@ void game::remove_npc( character_id const &id )
         return n->getID() == id;
     } );
     if( it != active_npc.end() ) {
-        get_avatar().get_mon_visible().remove_npc( it->get() );
+        u.get_mon_visible().remove_npc( it->get() );
         retire_npc_lifetime( **it );
         active_npc.erase( it );
     }
@@ -286,7 +286,8 @@ void game::create_starting_npcs()
 {
     //We don't want more than one starting npc per starting location
     const int radius = 1;
-    if( !overmap_buffer.get_npcs_near_player( radius ).empty() ) {
+    overmapbuffer &omb = overmap_buffer;
+    if( !omb.get_npcs_near_player( radius ).empty() ) {
         return; //There is already an NPC in this starting location
     }
 
@@ -296,7 +297,7 @@ void game::create_starting_npcs()
     // hardcoded, consistent NPC position
     // start_loc::place_player relies on this and must be updated if this is changed
     tmp->spawn_at_precise( u.pos_abs() + point::north_west );
-    overmap_buffer.insert_npc( tmp );
+    omb.insert_npc( tmp );
     tmp->form_opinion( u );
     tmp->set_attitude( NPCATT_NULL );
     //This sets the NPC mission. This NPC remains in the starting location.
@@ -358,7 +359,7 @@ void game::validate_mounted_npcs()
 {
     for( monster &m : all_monsters() ) {
         if( m.has_effect( effect_ridden ) && m.mounted_player_id.is_valid() ) {
-            Character *mounted_pl = g->critter_by_id<Character>( m.mounted_player_id );
+            Character *mounted_pl = critter_by_id<Character>( m.mounted_player_id );
             if( !mounted_pl ) {
                 // Target no longer valid.
                 m.mounted_player_id = character_id();
@@ -400,27 +401,29 @@ void game::validate_npc_followers()
 void game::validate_camps()
 {
     map &here = get_map();
+    overmapbuffer &omb = overmap_buffer;
 
     basecamp camp = here.hoist_submap_camp( u.pos_bub() );
     if( camp.is_valid() ) {
-        overmap_buffer.add_camp( camp );
+        omb.add_camp( camp );
         here.remove_submap_camp( u.pos_bub() );
     } else if( camp.camp_omt_pos() != tripoint_abs_omt() ) {
         std::string camp_name = _( "Faction Camp" );
         camp.set_name( camp_name );
-        overmap_buffer.add_camp( camp );
+        omb.add_camp( camp );
         here.remove_submap_camp( u.pos_bub() );
     }
 }
 
 std::set<character_id> game::get_follower_list()
 {
-    return get_avatar().get_followers();
+    return u.get_followers();
 }
 void game::reset_npc_dispositions()
 {
+    overmapbuffer &omb = overmap_buffer;
     for( character_id elem : get_follower_list() ) {
-        shared_ptr_fast<npc> npc_to_get = overmap_buffer.find_npc( elem );
+        shared_ptr_fast<npc> npc_to_get = omb.find_npc( elem );
         if( !npc_to_get )  {
             continue;
         }
@@ -440,8 +443,9 @@ void game::reset_npc_dispositions()
 void game::disp_NPC_epilogues()
 {
     // TODO: This search needs to be expanded to all NPCs
+    overmapbuffer &omb = overmap_buffer;
     for( character_id elem : get_follower_list() ) {
-        shared_ptr_fast<npc> guy = overmap_buffer.find_npc( elem );
+        shared_ptr_fast<npc> guy = omb.find_npc( elem );
         if( !guy ) {
             continue;
         }
@@ -470,7 +474,7 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
                       std::string &unique_id,
                       std::vector<trait_id> &traits, std::optional<time_duration> lifespan )
 {
-    if( !unique_id.empty() && g->unique_npc_exists( unique_id ) ) {
+    if( !unique_id.empty() && unique_npc_exists( unique_id ) ) {
         add_msg_debug( debugmode::DF_NPC, "NPC with unique id %s already exists.", unique_id );
         return false;
     }
@@ -546,7 +550,7 @@ bool game::warn_character_maybe_anger_local_faction( Character &who, bool really
 bool game::warn_player_maybe_anger_local_faction( bool really_bad_offense,
         bool asking_for_public_goods ) const
 {
-    return warn_character_maybe_anger_local_faction( get_player_character(), really_bad_offense,
+    return warn_character_maybe_anger_local_faction( u, really_bad_offense,
             asking_for_public_goods, std::nullopt );
 }
 void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
@@ -556,7 +560,8 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     }
     // Create a new NPC?
 
-    const double spawn_time = overmap_buffer.get_settings( u.pos_abs_omt() ).npc_spawn_time *
+    overmapbuffer &omb = overmap_buffer;
+    const double spawn_time = omb.get_settings( u.pos_abs_omt() ).npc_spawn_time *
                               get_option<float>( "NPC_SPAWNTIME" ) / 4.0;
     if( !ignore_spawn_timers_and_rates && spawn_time == 0.0 ) {
         return;
@@ -567,7 +572,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     static constexpr double days_to_rate_factor = 100.0 / 24;
     double spawn_rate = days_to_rate_factor / spawn_time;
     static constexpr int radius_spawn_range = 90;
-    std::vector<shared_ptr_fast<npc>> npcs = overmap_buffer.get_npcs_near_player( radius_spawn_range );
+    std::vector<shared_ptr_fast<npc>> npcs = omb.get_npcs_near_player( radius_spawn_range );
     size_t npc_num = npcs.size();
     for( auto &npc : npcs ) {
         if( npc->has_trait( trait_NPC_STATIC_NPC ) || npc->has_trait( trait_NPC_STARTING_NPC ) ) {
@@ -595,7 +600,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
                                      rng( -radius_spawn_range, radius_spawn_range ) );
         // Only spawn random NPCs on z-level 0
         spawn_point.z() = 0;
-        const oter_id oter = overmap_buffer.ter( spawn_point );
+        const oter_id oter = omb.ter( spawn_point );
         // shouldn't spawn on bodies of water.
         if( !is_water_body( oter ) ) {
             spawn_allowed = true;
@@ -624,7 +629,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     tmp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     // adds the npc to the correct overmap.
     tmp->spawn_at_omt( spawn_point );
-    overmap_buffer.insert_npc( tmp );
+    omb.insert_npc( tmp );
     tmp->form_opinion( u );
     tmp->mission = NPC_MISSION_NULL;
     tmp->long_term_goal_action();

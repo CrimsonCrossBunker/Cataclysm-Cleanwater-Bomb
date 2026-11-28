@@ -205,10 +205,11 @@ struct owned_dialogue_session {
     void finish( Character &who ) {
         modal.emplace<std::monostate>();
         const character_action_guard actor( who );
-        const restore_on_out_of_scope restore_radio( get_avatar().dialogue_by_radio );
-        const restore_on_out_of_scope restore_remote_name( get_avatar().dialogue_remote_name );
-        get_avatar().dialogue_by_radio = radio_contact;
-        get_avatar().dialogue_remote_name = remote_name;
+        avatar &you = get_avatar();
+        const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
+        const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
+        you.dialogue_by_radio = radio_contact;
+        you.dialogue_remote_name = remote_name;
         const activity_execution previous = who.activity.execution();
         who.activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
@@ -225,10 +226,11 @@ struct owned_dialogue_session {
     void cancel() {
         modal.emplace<std::monostate>();
         if( session.conversation_active() ) {
-            const restore_on_out_of_scope restore_radio( get_avatar().dialogue_by_radio );
-            const restore_on_out_of_scope restore_remote_name( get_avatar().dialogue_remote_name );
-            get_avatar().dialogue_by_radio = radio_contact;
-            get_avatar().dialogue_remote_name = remote_name;
+            avatar &you = get_avatar();
+            const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
+            const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
+            you.dialogue_by_radio = radio_contact;
+            you.dialogue_remote_name = remote_name;
             if( session.reason.empty() ) {
                 session.reason = "cancelled";
             }
@@ -395,10 +397,11 @@ struct owned_dialogue_session {
 
     bool start( Character &who, const map &here ) {
         const character_action_guard actor( who );
-        const restore_on_out_of_scope restore_radio( get_avatar().dialogue_by_radio );
-        const restore_on_out_of_scope restore_remote_name( get_avatar().dialogue_remote_name );
-        get_avatar().dialogue_by_radio = radio_contact;
-        get_avatar().dialogue_remote_name = remote_name;
+        avatar &you = get_avatar();
+        const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
+        const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
+        you.dialogue_by_radio = radio_contact;
+        you.dialogue_remote_name = remote_name;
         const activity_execution previous = who.activity.execution();
         who.activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {
@@ -447,10 +450,11 @@ struct owned_dialogue_session {
         }
         const uint64_t revision = static_cast<uint64_t>( raw_revision );
         const character_action_guard actor( who );
-        const restore_on_out_of_scope restore_radio( get_avatar().dialogue_by_radio );
-        const restore_on_out_of_scope restore_remote_name( get_avatar().dialogue_remote_name );
-        get_avatar().dialogue_by_radio = radio_contact;
-        get_avatar().dialogue_remote_name = remote_name;
+        avatar &you = get_avatar();
+        const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
+        const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
+        you.dialogue_by_radio = radio_contact;
+        you.dialogue_remote_name = remote_name;
         const activity_execution previous = who.activity.execution();
         who.activity.set_execution( activity_execution::authoritative );
         const on_out_of_scope restore_execution( [&]() {

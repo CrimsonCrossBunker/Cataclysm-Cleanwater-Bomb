@@ -1998,13 +1998,14 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
                                          ? has_parts( {"CTRL_ELECTRONIC", "REMOTE_CONTROL"} ).any()
                                          : has_part_here( "CTRL_ELECTRONIC" );
     const bool controls_here = has_part_here( "CONTROLS" );
-    const bool player_is_driving = player_in_control( *here, get_player_character() );
-    const bool player_inside = here->veh_at( get_player_character().pos_abs() ) ?
-                               &here->veh_at( get_player_character().pos_abs() )->vehicle() == this :
+    Character &player_character = get_player_character();
+    const bool player_is_driving = player_in_control( *here, player_character );
+    const bool player_inside = here->veh_at( player_character.pos_abs() ) ?
+                               &here->veh_at( player_character.pos_abs() )->vehicle() == this :
                                false;
-    const auto control_action = [this, here, vppos,
+    const auto control_action = [this, here, vppos, &player_character,
     remote_source = menu.remote_controller]( const std::string & action ) {
-        Character &who = get_player_character();
+        Character &who = player_character;
         const auto selection = action == "autopilot" ?
                                query_vehicle_autopilot( who, *here, *this, here->get_abs( vppos ), remote_source ) :
                                action == "engines" ? query_vehicle_engines( who, *here, *this, here->get_abs( vppos ),
@@ -2059,7 +2060,7 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
     if( ( is_locked || has_immobilizer ) && controls_here ) {
         if( player_inside ) {
             ///\EFFECT_MECHANICS speeds up vehicle hotwiring
-            const float skill = std::max( 1.0f, get_player_character().get_skill_level( skill_mechanics ) );
+            const float skill = std::max( 1.0f, player_character.get_skill_level( skill_mechanics ) );
             const time_duration required_time = 6000_seconds / skill;
             const std::string time_string = colorize( to_string( required_time, true ), c_light_gray );
             std::string description = _( "Attempt to hotwire the car using a screwdriver." );
@@ -2069,7 +2070,7 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
 
             menu.add( _( "Hotwire" ) )
                 .skip_theft_check()
-                .enable( get_player_character().crafting_inventory().has_quality( qual_SCREW ) )
+                .enable( player_character.crafting_inventory().has_quality( qual_SCREW ) )
                 .desc( description )
                 .skip_locked_check()
                 .hotkey( "HOTWIRE" )
@@ -2096,9 +2097,9 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
     for( const vpart_reference &vp : this->get_avail_parts( "EOC_ACTIVATION" ) ) {
         vehicle_part &part = vp.part();
         menu.add( string_format( _( "Activate  %s" ), vp.part().name() ) )
-        .on_submit( [this, &part] {
+        .on_submit( [this, &part, &player_character] {
             cata::lua_platform::invoke_vehicle_part_activation_handler(
-            part.info().id.str(), *this, part, get_player_character() );
+            part.info().id.str(), *this, part, player_character );
         } );
     }
 
@@ -2204,9 +2205,9 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         menu.add( string_format( _( "Unload %s" ), turret.name() ) )
             .hotkey( "UNLOAD_TURRET" )
             .skip_locked_check()
-        .on_submit( [this, vppos, here] {
+        .on_submit( [this, vppos, here, &player_character] {
             item_location loc = turret_query( here, vppos ).base();
-            get_player_character().unload( loc );
+            player_character.unload( loc );
         } );
     }
 
@@ -2214,13 +2215,13 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         menu.add( string_format( _( "Reload %s" ), turret.name() ) )
             .hotkey( "RELOAD_TURRET" )
             .skip_locked_check()
-        .on_submit( [this, vppos, here] {
+        .on_submit( [this, vppos, here, &player_character] {
             item_location loc = turret_query( here, vppos ).base();
-            item::reload_option opt = get_player_character().select_ammo( loc, true );
+            item::reload_option opt = player_character.select_ammo( loc, true );
             if( opt )
             {
                 reload_activity_actor reload_act( std::move( opt ) );
-                get_player_character().assign_activity( reload_act );
+                player_character.assign_activity( reload_act );
             }
         } );
     }
@@ -2229,38 +2230,38 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         menu.add( _( "Set turret targeting modes" ) )
             .hotkey( "TURRET_TARGET_MODE" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos] {
-            use_vehicle_turrets( get_player_character(), *here, *this, here->get_abs( vppos ), "targeting" );
+        .on_submit( [this, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "targeting" );
         } );
 
         menu.add( _( "Set turret firing modes" ) )
             .hotkey( "TURRET_FIRE_MODE" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos] {
-            use_vehicle_turrets( get_player_character(), *here, *this, here->get_abs( vppos ), "mode" );
+        .on_submit( [this, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "mode" );
         } );
 
         // We can also fire manual turrets with ACTION_FIRE while standing at the controls.
         menu.add( _( "Aim turrets manually" ) )
             .hotkey( "TURRET_MANUAL_AIM" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos] {
-            use_vehicle_turrets( get_player_character(), *here, *this, here->get_abs( vppos ), "aim_manual" );
+        .on_submit( [this, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "aim_manual" );
         } );
 
         // This lets us manually override and set the target for the automatic turrets instead.
         menu.add( _( "Aim automatic turrets" ) )
             .hotkey( "TURRET_MANUAL_OVERRIDE" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos] {
-            use_vehicle_turrets( get_player_character(), *here, *this, here->get_abs( vppos ), "aim_auto" );
+        .on_submit( [this, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "aim_auto" );
         } );
 
         menu.add( _( "Aim individual turret" ) )
             .hotkey( "TURRET_SINGLE_FIRE" )
             .skip_theft_check()
-        .on_submit( [this, here, vppos] {
-            use_vehicle_turrets( get_player_character(), *here, *this, here->get_abs( vppos ), "aim_single" );
+        .on_submit( [this, here, vppos, &player_character] {
+            use_vehicle_turrets( player_character, *here, *this, here->get_abs( vppos ), "aim_single" );
         } );
     }
 
@@ -2280,9 +2281,9 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
             .desc( string_format( !item_linked && !tow_linked ? "" : _( "Remove other cables first" ) ) )
             .skip_locked_check()
             .hotkey( "DISCONNECT_CABLES" )
-        .on_submit( [here, this, vp] {
-            unlink_cables( *here, vp.mount_pos3(), get_player_character(), true, true, true );
-            get_player_character().pause();
+        .on_submit( [here, this, vp, &player_character] {
+            unlink_cables( *here, vp.mount_pos3(), player_character, true, true, true );
+            player_character.pause();
         } );
     }
     if( item_linked || tow_linked ) {
@@ -2291,9 +2292,9 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         menu.add( menu_text )
             .skip_locked_check()
             .hotkey( "DISCONNECT_CABLES" )
-        .on_submit( [here, this, vp] {
-            unlink_cables( *here, vp.mount_pos3(), get_player_character(), true, true, false );
-            get_player_character().pause();
+        .on_submit( [here, this, vp, &player_character] {
+            unlink_cables( *here, vp.mount_pos3(), player_character, true, true, false );
+            player_character.pause();
         } );
     }
 
@@ -2397,9 +2398,9 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         menu.add( string_format( _( "Craft at the %s" ), vp_workbench->part().name() ) )
             .hotkey( "USE_WORKBENCH" )
             .skip_locked_check()
-        .on_submit( [this, wb_idx, vppos] {
+        .on_submit( [this, wb_idx, vppos, &player_character] {
             const vpart_reference vp_workbench( *this, wb_idx );
-            iexamine::workbench_internal( get_player_character(), vppos, vp_workbench );
+            iexamine::workbench_internal( player_character, vppos, vp_workbench );
         } );
     }
 
@@ -2419,23 +2420,23 @@ for( const vpart_reference &vp : get_avail_parts( "SMART_ENGINE_CONTROLLER" ) )
         vp.avail_part_with_feature( "LOCKABLE_DOOR" );
     const std::optional<vpart_reference> vp_door_lock = vp.avail_part_with_feature( "DOOR_LOCKING" );
     if( vp_lockable_door && vp_door_lock && !vp_lockable_door->part().open ) {
-        if( doors::can_lock_door( *here, get_player_character(), p ) ) {
+        if( doors::can_lock_door( *here, player_character, p ) ) {
             menu.add( string_format( _( "Lock %s" ), vp_lockable_door->part().name() ) )
                 .hotkey( "LOCK_DOOR" )
-            .on_submit( [p, here] {
-                doors::lock_door( *here, get_player_character(), p );
+            .on_submit( [p, here, &player_character] {
+                doors::lock_door( *here, player_character, p );
             } );
-        } else if( doors::can_unlock_door( *here, get_player_character(), p ) ) {
+        } else if( doors::can_unlock_door( *here, player_character, p ) ) {
             menu.add( string_format( _( "Unlock %s" ), vp_lockable_door->part().name() ) )
                 .hotkey( "UNLOCK_DOOR" )
-            .on_submit( [p, here] {
-                doors::unlock_door( *here, get_player_character(), p );
+            .on_submit( [p, here, &player_character] {
+                doors::unlock_door( *here, player_character, p );
             } );
         } else if( vp_lockable_door->part().locked ) {
             menu.add( string_format( _( "Check the lock on %s" ), vp_lockable_door->part().name() ) )
                 .hotkey( "LOCKPICK" )
-            .on_submit( [p] {
-                iexamine::locked_object( get_player_character(), p );
+            .on_submit( [p, &player_character] {
+                iexamine::locked_object( player_character, p );
             } );
         }
     }
