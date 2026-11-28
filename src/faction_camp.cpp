@@ -1547,7 +1547,7 @@ void basecamp::player_eats_meal()
     if( food_available <= 0 ) {
         popup( _( "You check storage for some food, but there is nothing but dust and cobwebs…" ) );
         return;
-    } else if( food_available <= kcal_to_eat ) {
+    } else if( food_available < kcal_to_eat ) {
         add_msg( _( "There's only one meal left.  Guess that's dinner!" ) );
         kcal_to_eat = food_available;
     }
@@ -4381,7 +4381,9 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
         return;
     }
     // Time durations always subtract from camp food supply
-    camp_food_supply( 1_days * food_desire );
+    if( food_desire > 0 ) {
+        camp_food_supply( 1_days * food_desire );
+    }
     avatar &player_character = get_avatar();
     recruit->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
     overmap_buffer.insert_npc( recruit );
@@ -5516,13 +5518,13 @@ int basecamp::camp_food_supply_days( float exertion_level ) const
 nutrients basecamp::camp_food_supply( nutrients change )
 {
     if( !fac()->consumes_food ) {
-        return change;
+        return -change;
     }
     if( change.calories >= 0 ) {
         debugmsg( "camp_food_supply cannot add to stockpile" );
         return change;
     }
-    if( change.vitamins().empty() ) {
+    if( change.vitamins().empty() && fac()->food_supply().calories > 0 ) {
         // We've been passed a raw kcal value, we should also consume a proportional amount of vitamins
         // Kcals are used as a proxy to consume vitamins.
         // e.g. if you have a larder with 10k kcal, 100 vitamin A, 200 vitamin B then consuming 1000 kcal will
@@ -5536,7 +5538,7 @@ nutrients basecamp::camp_food_supply( nutrients change )
 
     // change is negative, so flip the sign
     nutrients left = fac()->consume_food_supply( -change );
-    if( left.calories >= 0 ) {
+    if( left.calories > 0 ) {
         //Whoops, we don't have enough food. Empty the larder! No crumb shall go un-eaten!
         faction *yours = get_player_character().get_faction();
         if( fac()->id == yours->id ) {
@@ -5547,7 +5549,7 @@ nutrients basecamp::camp_food_supply( nutrients change )
         }
     }
     // food consumed
-    return change - left;
+    return ( -change ) - left;
 }
 
 nutrients basecamp::camp_food_supply( int change )
@@ -5588,6 +5590,7 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         // Handle allergies and other stuff
         bool query_player = !worker.is_npc();
         const ret_val<edible_rating> rating = worker.will_eat( food_item, query_player );
+        bool refund_food = false;
         switch( rating.value() ) {
             case EDIBLE:
                 // I'd like to use consume_activity_actor here, but our little trick with make_fake_food() requires that the
@@ -5599,24 +5602,29 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
                 worker.add_msg_player_or_npc( m_neutral,
                                               _( "You are too full to eat right now, and put the meal back into storage." ),
                                               _( "<npcname> is too full to eat right now, and puts the meal back into storage." ) );
-                camp_food_supply( food );
+                refund_food = true;
                 break;
             case INEDIBLE:
-            case INEDIBLE_MUTATION:
                 debugmsg( "Always-edible food somehow inedible, please report this error." );
-                camp_food_supply( food );
+                refund_food = true;
+                break;
+            case INEDIBLE_MUTATION:
+                worker.add_msg_if_npc( m_bad,
+                                       _( "%s cannot eat the meal due to their mutations." ),
+                                       worker.get_name() );
+                refund_food = true;
                 break;
             case ALLERGY:
                 worker.add_msg_if_npc( m_bad,
                                        _( "%s takes one look at the food and declines, explaining they're allergic." ),
                                        worker.get_name() );
-                camp_food_supply( food );
+                refund_food = true;
                 break;
             case ALLERGY_WEAK:
                 worker.add_msg_if_npc( m_bad,
                                        _( "%s takes a bite but spits it out.  It seems something in the food disagrees with them." ),
                                        worker.get_name() );
-                camp_food_supply( food );
+                refund_food = true;
                 break;
             case CANNIBALISM:
                 worker.add_msg_if_npc( m_bad,
@@ -5634,6 +5642,9 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
             case NO_TOOL:
                 debugmsg( "Unexpected food condition encountered in camp larder" );
                 break;
+        }
+        if( refund_food && fac()->consumes_food ) {
+            fac()->add_to_food_supply( { { calendar::turn_zero, food } } );
         }
     }
 }
