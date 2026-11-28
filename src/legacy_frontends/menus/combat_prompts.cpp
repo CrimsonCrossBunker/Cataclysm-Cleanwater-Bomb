@@ -13,6 +13,7 @@
 #include "legacy_frontends/menus/input_popup.h"
 #include "messages.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "string_formatter.h"
 #include "translations.h"

@@ -12,12 +12,14 @@
 #include "cursesdef.h"
 #include "game.h"
 #include "imgui/imgui.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "rng.h"
@@ -26,6 +28,9 @@
 #include "translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
+
+game_frontend_windows::game_frontend_windows() = default;
+game_frontend_windows::~game_frontend_windows() = default;
 
 namespace ccb::legacy_frontends::menus
 {
@@ -619,18 +624,18 @@ void show_gameplay_wait_spinner( const std::string &msg )
     inp_mngr.pump_events();
 }
 
-void show_gameplay_progress_popup(
-    std::unique_ptr<static_popup> &wait_popup, const std::string &wait_message )
+void show_gameplay_progress_popup( game &g_inst, const std::string &wait_message )
 {
+    std::unique_ptr<static_popup> &wait_popup = game_windows( g_inst ).wait_popup;
     if( !wait_popup ) {
         wait_popup = std::make_unique<static_popup>();
     }
     wait_popup->on_top( true ).wait_message( "%s", wait_message );
 }
 
-void reset_gameplay_wait_popup( std::unique_ptr<static_popup> &wait_popup )
+void reset_gameplay_wait_popup( game &g_inst )
 {
-    wait_popup.reset();
+    game_windows( g_inst ).wait_popup.reset();
 }
 
 void redraw_gameplay_ui()
@@ -662,11 +667,10 @@ bool is_imgui_clear_pending()
 #endif
 }
 
-void show_gameplay_wait_overlay(
-    std::unique_ptr<static_popup> &wait_popup, const std::string &wait_message )
+void show_gameplay_wait_overlay( game &g_inst, const std::string &wait_message )
 {
     ui_adaptor dummy( ui_adaptor::disable_uis_below {} );
-    show_gameplay_progress_popup( wait_popup, wait_message );
+    show_gameplay_progress_popup( g_inst, wait_message );
     ui_manager::redraw();
     refresh_display();
 }
@@ -791,8 +795,3 @@ void show_gameplay_scrollable_text( const std::string &title, const std::string 
 }
 
 } // namespace ccb::legacy_frontends::menus
-
-bool avatar::query_yn( const std::string &mes ) const
-{
-    return ccb::legacy_frontends::menus::confirm_gameplay_yn( "avatar::query_yn", mes );
-}

@@ -28,6 +28,7 @@
 #include "npc.h"
 #include "npctalk.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmapbuffer.h"
 #include "player_activity.h"
 #include "point.h"

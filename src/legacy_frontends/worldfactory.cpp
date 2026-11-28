@@ -41,6 +41,7 @@
 #include "json_loader.h"
 #include "mod_manager.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "path_info.h"
 #include "point.h"
 #include "legacy_frontends/menus/popup.h"

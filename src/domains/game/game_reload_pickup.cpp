@@ -27,6 +27,7 @@
 #include "current_map.h"
 #include "damage.h"
 #include "legacy_frontends/menus/editmap.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "faction.h"
@@ -139,7 +140,7 @@ void game::pickup( const tripoint_bub_ms &p )
 
     // Highlight target
     shared_ptr_fast<game::draw_callback_t> hilite_cb = make_shared_fast<game::draw_callback_t>( [&]() {
-        here.drawsq( w_terrain, p, drawsq_params().highlight( true ) );
+        ccb::legacy_frontends::menus::draw_terrain_highlight_tile( *this, here, p );
     } );
     add_draw_callback( hilite_cb );
 

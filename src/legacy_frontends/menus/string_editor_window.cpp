@@ -25,6 +25,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "unicode.h"
 #include "wcwidth.h"

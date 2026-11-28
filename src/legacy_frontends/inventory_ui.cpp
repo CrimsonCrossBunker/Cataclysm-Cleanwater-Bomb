@@ -51,6 +51,7 @@
 #include "messages.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "pickup.h"
 #include "point.h"
 #include "ret_val.h"

@@ -36,6 +36,7 @@
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "pimpl.h"
 #include "proficiency.h"
 #include "requirements.h"

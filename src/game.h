@@ -25,7 +25,6 @@
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
-#include "cursesdef.h"
 #include "enums.h"
 #include "global_vars.h"
 #include "item_location.h"
@@ -111,15 +110,15 @@ class save_t;
 class scenario;
 class scent_map;
 class spell_events;
-class static_popup;
 class stats_tracker;
 class timed_event_manager;
 class item_wakeup_manager;
 class ui_adaptor;
-class uilist;
 class vehicle;
 class viewer;
 enum action_id : int;
+struct game_frontend_windows;
+struct game_tile_info_ui;
 struct special_game;
 struct mtype;
 struct visibility_variables;
@@ -148,13 +147,6 @@ struct look_around_params {
     bool select_zone;
     bool peeking;
     bool change_lv;
-};
-
-struct w_map {
-    int id;
-    std::string name;
-    bool toggle;
-    catacurses::window win;
 };
 
 struct pulp_data {
@@ -195,6 +187,7 @@ bool cleanup_at_end();
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding)
 class game
 {
+        friend struct game_tile_info_ui;
         friend class editmap_ui;
         friend class main_menu;
         friend class exosuit_interact;
@@ -849,15 +842,6 @@ class game
                                         bool change_lv = true );
         look_around_result look_around( look_around_params );
 
-        // Shared method to print "look around" info
-        void pre_print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_info,
-                                      int &line, int last_line, const visibility_variables &cache );
-
-        // Shared method to print "look around" info
-        void print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                                  std::string_view area_name, int column,
-                                  int &line, int last_line, const visibility_variables &cache );
-
         void draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache );
 
         void draw_trail_to_square( const tripoint_rel_ms &t, bool bDrawX );
@@ -1175,32 +1159,6 @@ class game
         void chat( const std::optional<tripoint_bub_ms> &p = std::nullopt ); // Talk to a nearby NPC  'C'
     private:
 
-        // Internal methods to show "look around" info
-        void print_fields_info( const tripoint_bub_ms &lp, const catacurses::window &w_look, int column,
-                                int &line );
-        void print_terrain_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                                 std::string_view area_name, int column, int &line, bool visible );
-        void print_furniture_info( const tripoint_bub_ms &lp, const catacurses::window &w_look, int column,
-                                   int &line, bool visible );
-        void print_trap_info( const tripoint_bub_ms &lp, const catacurses::window &w_look, int column,
-                              int &line );
-        void print_part_con_info( const tripoint_bub_ms &lp, const catacurses::window &w_look, int column,
-                                  int &line );
-        void print_creature_info( const Creature *creature, const catacurses::window &w_look, int column,
-                                  int &line, int last_line );
-        void print_vehicle_info( const vehicle *veh, int veh_part, const catacurses::window &w_look,
-                                 int column, int &line, int last_line );
-        void print_visibility_info( const catacurses::window &w_look, int column, int &line,
-                                    visibility_type visibility );
-        void print_items_info( const tripoint_bub_ms &lp, const catacurses::window &w_look, int column,
-                               int &line,
-                               int last_line );
-        void print_graffiti_info( const tripoint_bub_ms &lp, const catacurses::window &w_look, int column,
-                                  int &line, int last_line );
-
-        void print_debug_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                               int column, int &line );
-
         input_context get_player_input( std::string &action );
 
         /**
@@ -1243,8 +1201,6 @@ class game
          * has effectively done nothing.
          */
         bool disable_robot( const tripoint_bub_ms &p );
-        // Draws the pixel minimap based on the player's current location
-        void draw_pixel_minimap( const catacurses::window &w );
     private:
 
         //  int autosave_timeout();  // If autosave enabled, how long we should wait for user inaction before saving.
@@ -1367,12 +1323,11 @@ class game
         bool should_draw = true; // NOLINT(cata-serialize)
 
         tripoint_bub_ms ter_view_p; // NOLINT(cata-serialize)
-        catacurses::window w_terrain; // NOLINT(cata-serialize)
-        catacurses::window w_overmap; // NOLINT(cata-serialize)
-        catacurses::window w_omlegend; // NOLINT(cata-serialize)
-        catacurses::window w_minimap; // NOLINT(cata-serialize)
-        catacurses::window w_pixel_minimap; // NOLINT(cata-serialize)
         //only a pointer, can refer to w_messages_short or w_messages_long
+
+        game_frontend_windows *frontend_windows() const {
+            return frontend_windows_.get();
+        }
 
         //overmap UI singleton
         overmap_ui::overmap_draw_data_t overmap_data; // NOLINT(cata-serialize)
@@ -1420,9 +1375,6 @@ class game
         int mostseen = 0;
     private:
         shared_ptr_fast<Character> u_shared_ptr; // NOLINT(cata-serialize)
-
-        catacurses::window w_terrain_ptr; // NOLINT(cata-serialize)
-        catacurses::window w_minimap_ptr; // NOLINT(cata-serialize)
 
         // a member so that it's remembered over time
         std::string sFilter; // NOLINT(cata-serialize)
@@ -1481,8 +1433,6 @@ class game
                 const tripoint_rel_omt &last, bool iso );
 
         weak_ptr_fast<ui_adaptor> main_ui_adaptor; // NOLINT(cata-serialize)
-
-        std::unique_ptr<static_popup> wait_popup; // NOLINT(cata-serialize)
 
         // Render backend — owns the presentation-side pipeline.
         // Created during SDL / headless init via create_render_backend().
@@ -1555,8 +1505,6 @@ class game
         */
         void climb_down( const tripoint_bub_ms &examp );
 
-        void climb_down_menu_gen( const tripoint_bub_ms &examp, uilist &cmenu );
-        void climb_down_menu_gen( Character &you, const tripoint_bub_ms &examp, uilist &cmenu );
         bool climb_down_menu_pick( const tripoint_bub_ms &examp, int retval );
         void climb_down_using(
             const tripoint_bub_ms &examp,
@@ -1584,6 +1532,8 @@ class game
     private:
         // the currently occupied dimension
         dimension_id dimension_prefix;
+        std::unique_ptr<game_frontend_windows, void ( * )( game_frontend_windows * )>
+        frontend_windows_; // NOLINT(cata-serialize)
 };
 
 // Returns temperature modifier from direct heat radiation of nearby sources

@@ -41,6 +41,9 @@
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/menus/creature_ui.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "inventory.h"
 #include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"
@@ -60,6 +63,7 @@
 #include "pickup.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/panels.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -346,10 +350,10 @@ void advanced_inventory::print_items( side p, bool active )
         }
         // align right, so calculate formatted head length
         const std::string formatted_head = string_format( "%.1f/%.1f %s  %s/%s %s",
-                                           weight_carried, weight_capacity, weight_units(),
-                                           format_volume( volume_carried ),
-                                           format_volume( volume_capacity ),
-                                           volume_units_abbr() );
+            weight_carried, weight_capacity, weight_units(),
+            format_volume( volume_carried ),
+            format_volume( volume_capacity ),
+            volume_units_abbr() );
         const int hrightcol = columns - 1 - utf8_width( formatted_head );
         nc_color color = weight_carried > weight_capacity ? c_red : c_light_green;
         mvwprintz( window, point( hrightcol, 4 ), color, "%.1f", weight_carried );
@@ -491,7 +495,7 @@ void advanced_inventory::print_items( side p, bool active )
             }
             if( stolen ) {
                 item_name = string_format( "%s %s", stolen_string, it.display_money( sitem.items.size(),
-                                           charges_total ) );
+                    charges_total ) );
             } else {
                 item_name = it.display_money( sitem.items.size(), charges_total );
             }
@@ -722,7 +726,7 @@ int advanced_inventory::print_header( advanced_inventory_pane &pane, aim_locatio
     for( int i = 0; i < NUM_AIM_LOCATIONS; ++i ) {
         int data_location = screen_relative_location( static_cast<aim_location>( i ) );
         bool can_put_items = squares[data_location].canputitems( pane.get_cur_item_ptr() != nullptr ?
-                             pane.get_cur_item_ptr()->items.front() : item_location::nowhere );
+            pane.get_cur_item_ptr()->items.front() : item_location::nowhere );
         const char *bracket = pane.container_base_loc == data_location ||
                               data_location == AIM_CONTAINER ? "><" :
                               squares[data_location].can_store_in_vehicle() ||
@@ -730,7 +734,7 @@ int advanced_inventory::print_header( advanced_inventory_pane &pane, aim_locatio
         bool in_vehicle = pane.in_vehicle() && data_location == area && sel == area &&
                           area != AIM_ALL;
         bool all_brackets = area == AIM_ALL && ( data_location >= AIM_SOUTHWEST &&
-                            data_location <= AIM_NORTHEAST );
+            data_location <= AIM_NORTHEAST );
         nc_color bcolor = c_red;
         nc_color kcolor = c_red;
         // Highlight location [#] if it can receive items,
@@ -1401,7 +1405,8 @@ void advanced_inventory::redraw_sidebar()
     werase( minimap );
     werase( mm_border );
     draw_border( head );
-    Messages::display_messages( head, 2, 1, w_width - 1, head_height - 2 );
+    ccb::legacy_frontends::menus::display_messages_in_window( head, 2, 1, w_width - 1,
+            head_height - 2 );
     draw_minimap();
     right_print( head, 0, +3, c_white, string_format(
                      _( "< [<color_yellow>%s</color>] keybindings >" ),
@@ -1595,8 +1600,8 @@ void advanced_inventory::start_activity(
             }
         } else if( destarea == AIM_INVENTORY ) {
             const std::optional<tripoint_bub_ms> starting_pos = from_vehicle
-                    ? std::nullopt
-                    : std::optional<tripoint_bub_ms>( player_character.pos_bub() );
+                ? std::nullopt
+                : std::optional<tripoint_bub_ms>( player_character.pos_bub() );
             if( cata_mp::is_client_mode() ) {
                 cata_mp::client_request_pickup( { std::move( target_items ), std::move( quantities ), false } );
             } else {
@@ -2130,8 +2135,8 @@ void advanced_inventory::display()
             constexpr int min_w_height = 10;
             const int min_w_width = FULL_SCREEN_WIDTH;
             const int max_w_width = get_option<bool>( "AIM_WIDTH" ) ? TERMX : std::max( 120,
-                                    TERMX - 2 * ( panel_manager::get_manager().get_width_right() +
-                                                  panel_manager::get_manager().get_width_left() ) );
+                TERMX - 2 * ( panel_manager::get_manager().get_width_right() +
+                              panel_manager::get_manager().get_width_left() ) );
 
             w_height = std::max( min_w_height, TERMY - head_height );
             w_width = std::clamp( TERMX, min_w_width, max_w_width );
@@ -2146,9 +2151,9 @@ void advanced_inventory::display()
             minimap = catacurses::newwin( minimap_height, minimap_width,
                                           point( colstart + ( w_width - ( minimap_width + 1 ) ), headstart + 1 ) );
             panes[left].window = catacurses::newwin( w_height, w_width / 2, point( colstart,
-                                 headstart + head_height ) );
+                headstart + head_height ) );
             panes[right].window = catacurses::newwin( w_height, w_width / 2, point( colstart + w_width / 2,
-                                  headstart + head_height ) );
+                headstart + head_height ) );
 
             // 2 for the borders, 5 for the header stuff
             linesPerPage = w_height - 2 - 5;
@@ -2483,7 +2488,7 @@ void advanced_inventory::draw_minimap()
     tripoint pc = {getmaxx( minimap ) / 2, getmaxy( minimap ) / 2, 0};
     Character &player_character = get_player_character();
     // draw the 3x3 tiles centered around player
-    get_map().draw( minimap, player_character.pos_bub() );
+    map_draw_ui::draw( get_map(), minimap, player_character.pos_bub() );
     for( const side s : sides ) {
         char sym = get_minimap_sym( s );
         if( sym == '\0' ) {
@@ -2509,7 +2514,8 @@ void advanced_inventory::draw_minimap()
     }
 
     if( !invert_left || !invert_right ) {
-        player_character.draw( minimap, player_character.pos_bub(), invert_left || invert_right );
+        creature_ui::draw( player_character, minimap, player_character.pos_bub(),
+                           invert_left || invert_right );
     }
 }
 

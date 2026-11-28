@@ -38,7 +38,9 @@
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "game_ui.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/map_draw_ui.h"
 #include "input_enums.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "item.h"
@@ -57,6 +59,7 @@
 #include "npc.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/panels.h"
 #include "point.h"
 #include "legacy_frontends/menus/popup.h"
@@ -2283,7 +2286,7 @@ std::optional<tripoint_bub_ms> choose_adjacent( const tripoint_bub_ms &pos,
     [&]( const input_context & ctxt, const std::string & action ) {
         if( action == "SELECT" ) {
             const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates(
-                    g->w_terrain, g->ter_view_p.raw().xy(), true );
+                    game_windows( *g ).w_terrain, g->ter_view_p.raw().xy(), true );
             if( mouse_pos ) {
                 const tripoint_rel_ms vec = *mouse_pos - pos;
                 if( vec.x() >= -1 && vec.x() <= 1
@@ -2357,7 +2360,7 @@ std::optional<tripoint_bub_ms> choose_adjacent_highlight( map &here, const tripo
     if( !valid.empty() ) {
         hilite_cb = make_shared_fast<game::draw_callback_t>( [&]() {
             for( const tripoint_bub_ms &pos : valid ) {
-                here.drawsq( g->w_terrain, pos, drawsq_params().highlight( true ) );
+                map_draw_ui::drawsq( here, game_windows( *g ).w_terrain, pos, drawsq_params().highlight( true ) );
             }
         } );
         g->add_draw_callback( hilite_cb );

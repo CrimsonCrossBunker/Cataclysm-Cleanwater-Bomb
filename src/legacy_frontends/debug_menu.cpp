@@ -1,5 +1,6 @@
 #include "debug_menu.h"
 
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/menus/overmap_sidebar_ui.h"
 
 #include <algorithm>
@@ -117,6 +118,7 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
@@ -3893,16 +3895,17 @@ static void show_sound()
         const point offset {
             player_character.view_offset.xy().raw() + point( POSX - pos.x(), POSY - pos.y() )
         };
-        wattron( g->w_terrain, c_yellow );
+        const catacurses::window &w_ter = game_windows( *g ).w_terrain;
+        wattron( w_ter, c_yellow );
         for( const tripoint_bub_ms &sound : sounds_to_draw.first ) {
-            mvwaddch( g->w_terrain, sound.xy().raw() + offset, '?' );
+            mvwaddch( w_ter, sound.xy().raw() + offset, '?' );
         }
-        wattroff( g->w_terrain, c_yellow );
-        wattron( g->w_terrain, c_red );
+        wattroff( w_ter, c_yellow );
+        wattron( w_ter, c_red );
         for( const tripoint_bub_ms &sound : sounds_to_draw.second ) {
-            mvwaddch( g->w_terrain, sound.xy().raw() + offset, '?' );
+            mvwaddch( w_ter, sound.xy().raw() + offset, '?' );
         }
-        wattroff( g->w_terrain, c_red );
+        wattroff( w_ter, c_red );
     } );
     g->add_draw_callback( sound_cb );
 

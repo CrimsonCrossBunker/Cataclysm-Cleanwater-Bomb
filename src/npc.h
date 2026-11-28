@@ -865,8 +865,10 @@ class npc_template;
 /** Reserve a persisted NPC identity generation before the next allocation. */
 void reserve_platform_npc_identity_generation( std::uint64_t id );
 
+struct creature_ui;
 class npc : public Character
 {
+        friend struct creature_ui;
     public:
 
         npc();
@@ -959,7 +961,6 @@ class npc : public Character
     public:
         // Display
         nc_color basic_symbol_color() const override;
-        int print_info( const catacurses::window &w, int line, int vLines, int column ) const override;
         std::string opinion_text() const;
         std::string opinion_text( character_id who ) const;
         std::string describe_mission() const;
@@ -1495,8 +1496,6 @@ class npc : public Character
                                     const std::string &npc_speech ) const override;
 
         // The preceding are in npcmove.cpp
-
-        bool query_yn( const std::string &msg ) const override;
 
         std::vector < std::string > extended_description() const override;
         std::string get_epilogue() const;

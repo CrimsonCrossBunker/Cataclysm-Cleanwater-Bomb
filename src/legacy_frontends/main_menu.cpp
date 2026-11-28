@@ -64,6 +64,7 @@
 #include "music.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
 #include "legacy_frontends/menus/popup.h"

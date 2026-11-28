@@ -42,6 +42,7 @@
 #include "game_constants.h"
 #include "game_ui.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(_WIN32)

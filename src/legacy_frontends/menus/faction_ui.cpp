@@ -42,6 +42,7 @@
 #include "npc.h"
 #include "npc_radio.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -294,7 +295,7 @@ void faction_ui::your_faction_display() const
     cataimgui::draw_colored_text( desc_loc, col_width );
 
     const std::string food_text = string_format( _( "Food Supply: %s (%d kcal)" ),
-                                  yours->food_supply_text(), yours->food_supply().kcal() );
+        yours->food_supply_text(), yours->food_supply().kcal() );
     const nc_color food_col = yours->food_supply_color();
     cataimgui::draw_colored_text( food_text, food_col, col_width );
 
@@ -435,7 +436,7 @@ void faction_ui::your_follower_display()
     basecamp *temp_camp = nullptr;
     if( picked_follower->assigned_camp ) {
         std::optional<basecamp *> bcp = overmap_buffer.find_camp( (
-                                            *picked_follower->assigned_camp ).xy() );
+                *picked_follower->assigned_camp ).xy() );
         if( bcp ) {
             temp_camp = *bcp;
         }
@@ -475,7 +476,7 @@ void faction_ui::your_follower_display()
         }
     } else {
         const npc_radio::radio_contact_result rad = npc_radio::can_radio_contact( get_avatar(),
-                *picked_follower );
+            *picked_follower );
 
         switch( rad ) {
             case npc_radio::radio_contact_result::ALPHA_NO_RADIO:
@@ -515,7 +516,7 @@ void faction_ui::your_follower_display()
         status_col = c_light_red;
     }
     const std::string status_text = string_format( _( "Status: %s" ),
-                                    picked_follower->get_current_status() );
+        picked_follower->get_current_status() );
     cataimgui::draw_colored_text( colorize( status_text, status_col ), col_width );
 
     // Job and station
@@ -547,7 +548,7 @@ void faction_ui::your_follower_display()
 
     // Wield
     const std::string wielding_text = string_format( _( "Wielding: %s" ),
-                                      picked_follower->weapname_simple() );
+        picked_follower->weapname_simple() );
     cataimgui::draw_colored_text( wielding_text, col_width );
 
     const auto skillslist = Skill::get_skills_sorted_by( [&]( const Skill & a, const Skill & b ) {
@@ -567,8 +568,8 @@ void faction_ui::your_follower_display()
         }
     }
     const std::string best_combat_skill_text = string_format( "%s: %d",
-            picked_follower->best_combat_skill( combat_skills::NO_GENERAL ).first.obj().name(),
-            picked_follower->best_combat_skill( combat_skills::NO_GENERAL ).second );
+        picked_follower->best_combat_skill( combat_skills::NO_GENERAL ).first.obj().name(),
+        picked_follower->best_combat_skill( combat_skills::NO_GENERAL ).second );
 
     const std::string space = std::string( "  " );
 
@@ -672,7 +673,7 @@ void faction_ui::other_faction_display()
 
     // Attitude towards you
     const std::string attitude_text = string_format( _( "Attitude to you: %s" ),
-                                      fac_ranking_text( picked_faction->likes_u ) );
+        fac_ranking_text( picked_faction->likes_u ) );
     cataimgui::draw_colored_text( attitude_text, col_width );
 
 
@@ -809,7 +810,7 @@ void faction_ui::creature_display() const
 
     // Origin
     const std::string origin_list = string_format( "%s: %s", _( "Origin" ),
-                                    enumerate_as_string( cr.src.begin(), cr.src.end(),
+        enumerate_as_string( cr.src.begin(), cr.src.end(),
     []( const std::pair<mtype_id, mod_id> &source ) {
         return string_format( "'%s'", source.second->name() );
     }, enumeration_conjunction::arrow ) );
@@ -817,7 +818,7 @@ void faction_ui::creature_display() const
 
     // Size
     cataimgui::draw_colored_text( string_format( "%s: %s", _( "Size" ), colorize( cr.get_size_name(),
-                                  c_light_gray ) ), col_width );
+            c_light_gray ) ), col_width );
 
     // Species
     const std::string species_list = string_format( "%s: %s", colorize( _( "Species" ), c_white ),
@@ -987,13 +988,4 @@ void faction_ui::radio_the_faction()
     npc *n = applicable_repres[call_npc_query.ret];
     get_avatar().talk_to( get_talker_for( n ), true, false, false,
                           n->chatbin.talk_radio );
-}
-
-bool npc::query_yn( const std::string &msg ) const
-{
-    add_msg_debug( debugmode::DF_NPC,
-                   "%s declines this query_yn because they are an NPC (automatic, always declines).\n %s",
-                   disp_name(), msg );
-    // NPCs don't like queries - most of them are in the form of "Do you want to get hurt?".
-    return false;
 }

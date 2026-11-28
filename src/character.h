@@ -99,15 +99,11 @@ class profession;
 class recipe;
 class recipe_subset;
 class spell;
-class ui_adaptor;
+struct character_ui;
 class vehicle;
 class vpart_reference;
 enum scaling_stat : int;
 
-namespace catacurses
-{
-class window;
-}  // namespace catacurses
 namespace Pickup
 {
 struct pick_info;
@@ -514,6 +510,7 @@ struct intrinsic_quality_source {
 
 class Character : public Creature, public visitable
 {
+        friend struct character_ui;
     public:
         Character( const Character & ) = delete;
         Character &operator=( const Character & ) = delete;
@@ -1059,9 +1056,6 @@ class Character : public Creature, public visitable
 
         units::mass bodyweight_with_bionic() const;
 
-        // formats and prints encumbrance info to specified window
-        void print_encumbrance( ui_adaptor &ui, const catacurses::window &win, int line = -1,
-                                const item *selected_clothing = nullptr ) const;
         /** Returns true if the character is wearing power armor */
         bool is_wearing_power_armor( bool *hasHelmet = nullptr ) const;
         /** Returns true if the character is wearing active power */
@@ -2843,15 +2837,6 @@ class Character : public Creature, public visitable
         std::string get_name() const override;
 
         std::vector < std::string > get_grammatical_genders() const override;
-
-        /**
-         * It is supposed to hide the query_yn to simplify player vs. npc code.
-         */
-        template < typename ...Args >
-        bool query_yn( const char *const msg, Args &&... args ) const {
-            return query_yn( string_format( msg, std::forward < Args > ( args ) ... ) );
-        }
-        virtual bool query_yn( const std::string &msg ) const = 0;
 
         std::pair < bodypart_id, int > best_part_to_smash() const;
         virtual std::map < damage_type_id, int > smash_ability() const;

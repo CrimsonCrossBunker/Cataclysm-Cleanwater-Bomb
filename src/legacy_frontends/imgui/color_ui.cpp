@@ -24,6 +24,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "path_info.h"
 #include "point.h"
 #include "string_formatter.h"

@@ -44,6 +44,7 @@
 #include "game.h"
 #include "game_constants.h"
 #include "game_ui.h"
+#include "legacy_frontends/game_windows.h"
 #include "generic_factory.h"
 #include "horde_entity.h"
 #include "horde_map.h"
@@ -69,6 +70,7 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "north_america.h"
 #include "north_america_transport.h"
 #include "overmap.h"
@@ -1344,13 +1346,13 @@ static void draw( overmap_draw_data_t &data )
 #if defined( TILES )
     if( use_tiles && use_tiles_overmap ) {
         redraw_info = tiles_redraw_info { data.cursor_pos, uistate.overmap_show_overlays };
-        werase( g->w_overmap );
+        werase( game_windows( *g ).w_overmap );
         // trigger the actual redraw code in sdltiles.cpp
-        wnoutrefresh( g->w_overmap );
+        wnoutrefresh( game_windows( *g ).w_overmap );
         return;
     }
 #endif // TILES
-    draw_ascii( g->w_overmap, data );
+    draw_ascii( game_windows( *g ).w_overmap, data );
 }
 
 static bool create_note( const tripoint_abs_omt &curs, std::optional<std::string> context )
@@ -1772,8 +1774,8 @@ static void place_ter_or_special( const ui_adaptor &om_ui, tripoint_abs_omt &cur
             } else if( action == "LEVEL_UP" && curs.z() < OVERMAP_HEIGHT ) {
                 curs.z()++;
             } else if( action == "SELECT" ) {
-                if( std::optional<tripoint_rel_omt> mouse_pos = ctxt.get_coordinates_rel_omt( g->w_overmap,
-                    point::zero, true ); mouse_pos ) {
+                if( std::optional<tripoint_rel_omt> mouse_pos = ctxt.get_coordinates_rel_omt(
+                        game_windows( *g ).w_overmap, point::zero, true ); mouse_pos ) {
                     curs = curs + mouse_pos->xy();
                 }
             } else if( action == "zoom_out" ) {
@@ -2242,7 +2244,8 @@ static tripoint_abs_omt display()
 
         to_overmap_font_dimension( OVERMAP_WINDOW_WIDTH, OVERMAP_WINDOW_HEIGHT );
 
-        g->w_overmap = catacurses::newwin( OVERMAP_WINDOW_HEIGHT, OVERMAP_WINDOW_WIDTH, point::zero );
+        game_windows( *g ).w_overmap = catacurses::newwin( OVERMAP_WINDOW_HEIGHT, OVERMAP_WINDOW_WIDTH,
+            point::zero );
 
         ui.position_from_window( catacurses::stdscr );
     } );
@@ -2375,7 +2378,7 @@ static tripoint_abs_omt display()
                 curs += edge_scroll;
             }
         } else if( action == "SELECT" &&
-                   ( mouse_pos = ictxt.get_coordinates_rel_omt( g->w_overmap, point::zero, true ) ) ) {
+                   ( mouse_pos = ictxt.get_coordinates_rel_omt( game_windows( *g ).w_overmap, point::zero, true ) ) ) {
             curs += mouse_pos->xy().raw();
         } else if( action == "look" ) {
             tripoint_abs_ms pos = project_combine( curs, g->overmap_data.origin_remainder );

@@ -38,6 +38,8 @@
 #include "event.h"
 #include "event_bus.h"
 #include "finite_water.h"
+#include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/map_draw_ui.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "game.h"
@@ -65,6 +67,7 @@
 #include "npc.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/panels.h"
 #include "player_activity.h"
 #include "point.h"
@@ -177,12 +180,12 @@ static shared_ptr_fast<game::draw_callback_t> construction_preview_callback(
                         }
                         g->draw_highlight( loc );
                     } else {
-                        here.drawsq( g->w_terrain, loc,
-                                     drawsq_params().highlight( true )
-                                     .show_items( true )
-                                     .furniture_override( blink && preview
-                                                          ? furn_str_id( post_id )
-                                                          : furn_str_id::NULL_ID() ) );
+                        map_draw_ui::drawsq( here, game_windows( *g ).w_terrain, loc,
+                                             drawsq_params().highlight( true )
+                                             .show_items( true )
+                                             .furniture_override( blink && preview
+                                                     ? furn_str_id( post_id )
+                                                     : furn_str_id::NULL_ID() ) );
                     }
                 } else {
                     if( is_draw_tiles_mode() ) {
@@ -191,21 +194,21 @@ static shared_ptr_fast<game::draw_callback_t> construction_preview_callback(
                         }
                         g->draw_highlight( loc );
                     } else {
-                        here.drawsq( g->w_terrain, loc,
-                                     drawsq_params().highlight( true )
-                                     .show_items( true )
-                                     .terrain_override( blink && preview
-                                                        ? ter_str_id( post_id )
-                                                        : ter_str_id::NULL_ID() ) );
+                        map_draw_ui::drawsq( here, game_windows( *g ).w_terrain, loc,
+                                             drawsq_params().highlight( true )
+                                             .show_items( true )
+                                             .terrain_override( blink && preview
+                                                                ? ter_str_id( post_id )
+                                                                : ter_str_id::NULL_ID() ) );
                     }
                 }
             } else {
                 if( is_draw_tiles_mode() ) {
                     g->draw_highlight( loc );
                 } else {
-                    here.drawsq( g->w_terrain, loc,
-                                 drawsq_params().highlight( true )
-                                 .show_items( true ) );
+                    map_draw_ui::drawsq( here, game_windows( *g ).w_terrain, loc,
+                                         drawsq_params().highlight( true )
+                                         .show_items( true ) );
                 }
             }
         }
@@ -313,7 +316,7 @@ construction_id construction_menu( const bool blueprint )
         // plus 2 tiles of padding.
         const int reserve_tile_height = 5;
 #if defined( TILES )
-        const window_dimensions ter_dims = get_window_dimensions( g->w_terrain );
+        const window_dimensions ter_dims = get_window_dimensions( game_windows( *g ).w_terrain );
         const window_dimensions norm_dims = get_window_dimensions( catacurses::stdscr );
         const int tile_height = g->is_tileset_isometric()
                                 ? ter_dims.scaled_font_size.x / 2 : ter_dims.scaled_font_size.y;
@@ -709,7 +712,7 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
         }
         if( action == "MOUSE_MOVE" ) {
             const std::optional<tripoint_bub_ms> mouse_pos_raw = ctxt.get_coordinates(
-                    g->w_terrain, g->ter_view_p.raw().xy(), true );
+                    game_windows( *g ).w_terrain, g->ter_view_p.raw().xy(), true );
             if( mouse_pos_raw.has_value() && mouse_pos_raw->z() == loc.z()
                 && mouse_pos_raw->x() >= loc.x() - 1 && mouse_pos_raw->x() <= loc.x() + 1
                 && mouse_pos_raw->y() >= loc.y() - 1 && mouse_pos_raw->y() <= loc.y() + 1 ) {

@@ -18,9 +18,12 @@
 class basecamp;
 class Character;
 struct computer_terminal_window;
+class Creature;
+class game;
+struct game_frontend_windows;
+class input_context;
 class map;
 class scent_map;
-class static_popup;
 class tinymap;
 
 namespace catacurses
@@ -155,18 +158,16 @@ void with_gameplay_static_popup(
 
 void show_gameplay_wait_spinner( const std::string &msg );
 
-void show_gameplay_progress_popup(
-    std::unique_ptr<static_popup> &wait_popup, const std::string &wait_message );
+void show_gameplay_progress_popup( game &g_inst, const std::string &wait_message );
 
-void reset_gameplay_wait_popup( std::unique_ptr<static_popup> &wait_popup );
+void reset_gameplay_wait_popup( game &g_inst );
 
 void redraw_gameplay_ui();
 void redraw_invalidated_gameplay_ui();
 int gameplay_ui_stack_depth();
 void copy_text_to_clipboard( const std::string &text );
 bool is_imgui_clear_pending();
-void show_gameplay_wait_overlay(
-    std::unique_ptr<static_popup> &wait_popup, const std::string &wait_message );
+void show_gameplay_wait_overlay( game &g_inst, const std::string &wait_message );
 
 point gameplay_terrain_window_dims();
 bool has_gameplay_pixel_minimap();
@@ -317,8 +318,30 @@ class scoped_computer_terminal_ui
         std::unique_ptr<impl> pimpl_;
 };
 
-void draw_scent_map( const scent_map &scent, const catacurses::window &win,
-                     int div, const tripoint_bub_ms &center );
+game_frontend_windows *create_game_frontend_windows();
+void destroy_game_frontend_windows( game_frontend_windows *win );
+
+void display_messages_in_window(
+    const catacurses::window &ipk_target, int left, int top, int right, int bottom );
+
+void draw_scent_map_on_terrain(
+    game &g_inst, const scent_map &scent, int div, const tripoint_bub_ms &center );
+void draw_terrain_printz(
+    game &g_inst, const point &p, const nc_color &fg, const std::string &text );
+void draw_terrain_putch(
+    game &g_inst, const point &p, const nc_color &fg, int ch );
+void draw_terrain_putch(
+    game &g_inst, const point &p, const nc_color &fg, const std::string &ch );
+void draw_terrain_creature(
+    game &g_inst, const Creature &critter, const point_bub_ms &origin, bool inverted );
+void draw_terrain_creature(
+    game &g_inst, const Creature &critter, const tripoint_bub_ms &origin, bool inverted );
+void draw_terrain_highlight_tile(
+    game &g_inst, const map &here, const tripoint_bub_ms &p,
+    const std::optional<tripoint_bub_ms> &center = std::nullopt );
+std::optional<tripoint_bub_ms> get_terrain_mouse_coordinates(
+    const game &g_inst, const input_context &ctxt, const point &offset,
+    bool center_cursor = false );
 void set_imgui_alloced_pair_count_bridge( int count );
 void reset_imgui_client_bridge();
 void prime_imgui_frame_bridge();

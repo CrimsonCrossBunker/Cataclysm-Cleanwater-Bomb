@@ -589,5 +589,5 @@ void game::display_om_pathfinding_progress( size_t /* open_set */, size_t /* kno
 
 void game::wait_popup_reset()
 {
-    ccb::legacy_frontends::menus::reset_gameplay_wait_popup( wait_popup );
+    ccb::legacy_frontends::menus::reset_gameplay_wait_popup( *this );
 }

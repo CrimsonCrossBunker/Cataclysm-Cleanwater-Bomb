@@ -23,13 +23,17 @@
 #include "explosion_light.h" // IWYU pragma: keep
 #include "game.h"
 #include "game_constants.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input.h"
+#include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/menus/creature_ui.h"
 #include "map.h"
 #include "memory_fast.h"
 #include "monster.h"
 #include "mtype.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "player_activity.h"
 #include "point.h"
 #include "legacy_frontends/menus/popup.h"
@@ -168,32 +172,33 @@ void draw_explosion_curses( game &g, const tripoint_bub_ms &center, const int r,
     int frame = 0;
     shared_ptr_fast<game::draw_callback_t> explosion_cb =
     make_shared_fast<game::draw_callback_t>( [&]() {
-        wattron( g.w_terrain, col );
+        const catacurses::window &w_ter = game_windows( g ).w_terrain;
+        wattron( w_ter, col );
         if( r == 0 ) {
-            mvwaddch( g.w_terrain, point( p.y(), p.x() ), '*' );
+            mvwaddch( w_ter, point( p.y(), p.x() ), '*' );
         }
 
         for( int i = 1; i <= frame; ++i ) {
             // corner: top left
-            mvwaddch( g.w_terrain, p.xy().raw() + point( -i, -i ), '/' );
+            mvwaddch( w_ter, p.xy().raw() + point( -i, -i ), '/' );
             // corner: top right
-            mvwaddch( g.w_terrain, p.xy().raw() + point( i, -i ), '\\' );
+            mvwaddch( w_ter, p.xy().raw() + point( i, -i ), '\\' );
             // corner: bottom left
-            mvwaddch( g.w_terrain, p.xy().raw() + point( -i, i ), '\\' );
+            mvwaddch( w_ter, p.xy().raw() + point( -i, i ), '\\' );
             // corner: bottom right
-            mvwaddch( g.w_terrain, p.xy().raw() + point( i, i ), '/' );
+            mvwaddch( w_ter, p.xy().raw() + point( i, i ), '/' );
             for( int j = 1 - i; j < 0 + i; j++ ) {
                 // edge: top
-                mvwaddch( g.w_terrain, p.xy().raw() + point( j, -i ), '-' );
+                mvwaddch( w_ter, p.xy().raw() + point( j, -i ), '-' );
                 // edge: bottom
-                mvwaddch( g.w_terrain, p.xy().raw() + point( j, i ), '-' );
+                mvwaddch( w_ter, p.xy().raw() + point( j, i ), '-' );
                 // edge: left
-                mvwaddch( g.w_terrain, p.xy().raw() + point( -i, j ), '|' );
+                mvwaddch( w_ter, p.xy().raw() + point( -i, j ), '|' );
                 // edge: right
-                mvwaddch( g.w_terrain, p.xy().raw() + point( i, j ), '|' );
+                mvwaddch( w_ter, p.xy().raw() + point( i, j ), '|' );
             }
         }
-        wattroff( g.w_terrain, col );
+        wattroff( w_ter, col );
     } );
     g.add_draw_callback( explosion_cb );
 
@@ -218,14 +223,16 @@ void draw_custom_explosion_curses( game &g,
     avatar &player_character = get_avatar();
     // calculate screen offset relative to player + view offset position
     const tripoint_bub_ms center = player_character.pos_bub() + player_character.view_offset;
-    const tripoint topleft( center.x() - getmaxx( g.w_terrain ) / 2,
-                            center.y() - getmaxy( g.w_terrain ) / 2, 0 );
+    const catacurses::window &w_ter = game_windows( g ).w_terrain;
+    const tripoint topleft( center.x() - getmaxx( w_ter ) / 2,
+                            center.y() - getmaxy( w_ter ) / 2, 0 );
 
     explosion_animation anim;
 
     auto last_layer_it = layers.begin();
     shared_ptr_fast<game::draw_callback_t> explosion_cb =
     make_shared_fast<game::draw_callback_t>( [&]() {
+        const catacurses::window &w_draw = game_windows( g ).w_terrain;
         for( auto it = layers.begin(); it != std::next( last_layer_it ); ++it ) {
             for( const auto &pr : *it ) {
                 // update tripoint in relation to top left corner of curses window
@@ -237,39 +244,39 @@ void draw_custom_explosion_curses( game &g,
                 switch( ngh ) {
                     // '^', 'v', '<', '>'
                     case N_NORTH:
-                        mvwputch( g.w_terrain, p.xy(), col, '^' );
+                        mvwputch( w_draw, p.xy(), col, '^' );
                         break;
                     case N_SOUTH:
-                        mvwputch( g.w_terrain, p.xy(), col, 'v' );
+                        mvwputch( w_draw, p.xy(), col, 'v' );
                         break;
                     case N_WEST:
-                        mvwputch( g.w_terrain, p.xy(), col, '<' );
+                        mvwputch( w_draw, p.xy(), col, '<' );
                         break;
                     case N_EAST:
-                        mvwputch( g.w_terrain, p.xy(), col, '>' );
+                        mvwputch( w_draw, p.xy(), col, '>' );
                         break;
                     // '|' and '-'
                     case N_NORTH | N_SOUTH:
                     case N_NORTH | N_SOUTH | N_WEST:
                     case N_NORTH | N_SOUTH | N_EAST:
-                        mvwputch( g.w_terrain, p.xy(), col, '|' );
+                        mvwputch( w_draw, p.xy(), col, '|' );
                         break;
                     case N_WEST | N_EAST:
                     case N_WEST | N_EAST | N_NORTH:
                     case N_WEST | N_EAST | N_SOUTH:
-                        mvwputch( g.w_terrain, p.xy(), col, '-' );
+                        mvwputch( w_draw, p.xy(), col, '-' );
                         break;
                     // '/' and '\'
                     case N_NORTH | N_WEST:
                     case N_SOUTH | N_EAST:
-                        mvwputch( g.w_terrain, p.xy(), col, '/' );
+                        mvwputch( w_draw, p.xy(), col, '/' );
                         break;
                     case N_SOUTH | N_WEST:
                     case N_NORTH | N_EAST:
-                        mvwputch( g.w_terrain, p.xy(), col, '\\' );
+                        mvwputch( w_draw, p.xy(), col, '\\' );
                         break;
                     case N_NO_NEIGHBORS:
-                        mvwputch( g.w_terrain, p.xy(), col, '*' );
+                        mvwputch( w_draw, p.xy(), col, '*' );
                         break;
                     case N_WEST | N_EAST | N_NORTH | N_SOUTH:
                         break;
@@ -665,10 +672,11 @@ void draw_bullet_curses( map &m, const tripoint_bub_ms &t, const char bullet,
     }
 
     shared_ptr_fast<game::draw_callback_t> bullet_cb = make_shared_fast<game::draw_callback_t>( [&]() {
+        const catacurses::window &w_ter = game_windows( *g ).w_terrain;
         if( p != nullptr && p->z() == vp.z() ) {
-            m.drawsq( g->w_terrain, *p, drawsq_params().center( vp ) );
+            map_draw_ui::drawsq( m, w_ter, *p, drawsq_params().center( vp ) );
         }
-        mvwputch( g->w_terrain, t.xy().raw() - vp.xy().raw() + point( POSX, POSY ), c_red, bullet );
+        mvwputch( w_ter, t.xy().raw() - vp.xy().raw() + point( POSX, POSY ), c_red, bullet );
     } );
     g->add_draw_callback( bullet_cb );
     bullet_animation().progress();
@@ -836,9 +844,10 @@ void game::draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, con
         const tripoint_bub_ms vp = player_character.pos_bub() + player_character.view_offset;
         map &here = get_map();
         shared_ptr_fast<draw_callback_t> line_cb = make_shared_fast<draw_callback_t>( [&]() {
+            const catacurses::window &w_ter = game_windows( *g ).w_terrain;
             for( const tripoint_bub_ms &p : trajectory ) {
                 if( is_point_visible( p ) && p.z() == vp.z() ) {
-                    here.drawsq( g->w_terrain, p, drawsq_params().highlight( true ) );
+                    map_draw_ui::drawsq( here, w_ter, p, drawsq_params().highlight( true ) );
                 }
             }
         } );
@@ -944,9 +953,10 @@ void game::draw_bullet_line( const std::vector<tripoint_bub_ms> &trajectory, con
     const tripoint_bub_ms vp = player_character.pos_bub() + player_character.view_offset;
     map &here = get_map();
     shared_ptr_fast<draw_callback_t> line_cb = make_shared_fast<draw_callback_t>( [&]() {
+        const catacurses::window &w_ter = game_windows( *g ).w_terrain;
         for( const tripoint_bub_ms &p : trajectory ) {
             if( is_point_visible( p ) && p.z() == vp.z() ) {
-                here.drawsq( g->w_terrain, p, drawsq_params().highlight( true ) );
+                map_draw_ui::drawsq( here, w_ter, p, drawsq_params().highlight( true ) );
             }
         }
     } );
@@ -976,7 +986,7 @@ void hit_animation( const avatar &u, const tripoint_bub_ms &center, nc_color cCo
             // In case the window is resized during waiting, we always re-calculate the animation position
             const tripoint_rel_ms pos = relative_view_pos( u, center );
             if( pos.z() == 0 && is_valid_in_w_terrain( pos.xy() ) ) {
-                mvwprintz( g->w_terrain, pos.xy().raw(), cColor, cTile );
+                mvwprintz( game_windows( *g ).w_terrain, pos.xy().raw(), cColor, cTile );
             }
         } );
         g->add_draw_callback( hit_cb );
@@ -1105,19 +1115,19 @@ void draw_line_curses( game &g, const tripoint_bub_ms &center,
         const Creature *critter = creatures.creature_at( p, true );
 
         // NPCs and monsters get drawn with inverted colors
+        const catacurses::window &w = game_windows( g ).w_terrain;
         if( critter && player_character.sees( here, *critter ) ) {
-            critter->draw( g.w_terrain, center, true );
+            creature_ui::draw( *critter, w, center, true );
         } else if( noreveal && !player_character.sees( here,  p ) ) {
             // Draw a meaningless symbol. Avoids revealing tile, but keeps feedback
             const char sym = '?';
             const nc_color col = c_dark_gray;
-            const catacurses::window &w = g.w_terrain;
             const int k = p.x() + getmaxx( w ) / 2 - center.x();
             const int j = p.y() + getmaxy( w ) / 2 - center.y();
             mvwputch( w, point( k, j ), col, sym );
         } else {
             // This function reveals tile at p and writes it to the player's memory
-            here.drawsq( g.w_terrain, p, params );
+            map_draw_ui::drawsq( here, w, p, params );
         }
     }
 }
@@ -1161,13 +1171,14 @@ void draw_line_curses( game &g, const std::vector<tripoint_bub_ms> &points )
 {
     avatar &player_character = get_avatar();
     map &here = get_map();
+    const catacurses::window &w_ter = game_windows( g ).w_terrain;
     for( const tripoint_bub_ms &p : points ) {
-        here.drawsq( g.w_terrain, p, drawsq_params().highlight( true ) );
+        map_draw_ui::drawsq( here, w_ter, p, drawsq_params().highlight( true ) );
     }
 
     const tripoint_rel_ms p = points.empty() ? tripoint_rel_ms {POSX, POSY, 0} :
                               relative_view_pos( player_character, points.back() );
-    mvwputch( g.w_terrain, p.xy().raw(), c_white, 'X' );
+    mvwputch( w_ter, p.xy().raw(), c_white, 'X' );
 }
 } //namespace
 
@@ -1188,24 +1199,25 @@ void game::draw_line( const tripoint_bub_ms &/*p*/, const std::vector<tripoint_b
 void game::draw_cursor( const tripoint_bub_ms &p ) const
 {
     const tripoint_rel_ms rp = relative_view_pos( *this, p );
-    mvwputch_inv( w_terrain, rp.xy().raw(), c_light_green, 'X' );
+    mvwputch_inv( game_windows( *this ).w_terrain, rp.xy().raw(), c_light_green, 'X' );
     tilecontext->init_draw_cursor( p );
 }
 #else
 void game::draw_cursor( const tripoint_bub_ms &p ) const
 {
     const tripoint_rel_ms rp = relative_view_pos( *this, p );
-    mvwputch_inv( w_terrain, rp.xy().raw(), c_light_green, 'X' );
+    mvwputch_inv( game_windows( *this ).w_terrain, rp.xy().raw(), c_light_green, 'X' );
 }
 #endif
 
 void game::draw_cursor_unobscuring( const tripoint_bub_ms &p ) const
 {
     const tripoint_rel_ms rp = relative_view_pos( *this, p );
-    mvwputch_inv( w_terrain, ( rp.xy() + point::north_east ).raw(), c_cyan, "↙" );
-    mvwputch_inv( w_terrain, ( rp.xy() + point::south_east ).raw(), c_cyan, "↖" );
-    mvwputch_inv( w_terrain, ( rp.xy() + point::north_west ).raw(), c_cyan, "↘" );
-    mvwputch_inv( w_terrain, ( rp.xy() + point::south_west ).raw(), c_cyan, "↗" );
+    const catacurses::window &w_ter = game_windows( *this ).w_terrain;
+    mvwputch_inv( w_ter, ( rp.xy() + point::north_east ).raw(), c_cyan, "↙" );
+    mvwputch_inv( w_ter, ( rp.xy() + point::south_east ).raw(), c_cyan, "↖" );
+    mvwputch_inv( w_ter, ( rp.xy() + point::north_west ).raw(), c_cyan, "↘" );
+    mvwputch_inv( w_ter, ( rp.xy() + point::south_west ).raw(), c_cyan, "↗" );
 #if defined(TILES)
     tilecontext->init_draw_cursor( p );
 #endif
@@ -1240,7 +1252,7 @@ void draw_weather_curses( const catacurses::window &win, const weather_printable
 void game::draw_weather( const weather_printable &w ) const
 {
     if( !use_tiles ) {
-        draw_weather_curses( w_terrain, w );
+        draw_weather_curses( game_windows( *this ).w_terrain, w );
         return;
     }
 
@@ -1249,7 +1261,7 @@ void game::draw_weather( const weather_printable &w ) const
 #else
 void game::draw_weather( const weather_printable &w ) const
 {
-    draw_weather_curses( w_terrain, w );
+    draw_weather_curses( game_windows( *this ).w_terrain, w );
 }
 #endif
 
@@ -1260,6 +1272,7 @@ void draw_sct_curses( const game &g )
     avatar &player_character = get_avatar();
     const tripoint_rel_ms off = relative_view_pos( player_character,
         tripoint_bub_ms::zero );
+    const catacurses::window &w_ter = game_windows( g ).w_terrain;
 
     for( const scrollingcombattext::cSCT &text : SCT.vSCT ) {
         const int dy = off.y() + text.getPosY();
@@ -1274,8 +1287,8 @@ void draw_sct_curses( const game &g )
         nc_color const col1 = msgtype_to_color( text.getMsgType( "first" ),  is_old );
         nc_color const col2 = msgtype_to_color( text.getMsgType( "second" ), is_old );
 
-        mvwprintz( g.w_terrain, point( dx, dy ), col1, text.getText( "first" ) );
-        wprintz( g.w_terrain, col2, text.getText( "second" ) );
+        mvwprintz( w_ter, point( dx, dy ), col1, text.getText( "first" ) );
+        wprintz( w_ter, col2, text.getText( "second" ) );
     }
 }
 } //namespace
@@ -1321,14 +1334,14 @@ void game::draw_zones( const tripoint_bub_ms &start, const tripoint_bub_ms &end,
     if( use_tiles ) {
         tilecontext->init_draw_zones( start, end, offset );
     } else {
-        draw_zones_curses( w_terrain, start, end, offset );
+        draw_zones_curses( game_windows( *this ).w_terrain, start, end, offset );
     }
 }
 #else
 void game::draw_zones( const tripoint_bub_ms &start, const tripoint_bub_ms &end,
                        const tripoint_rel_ms &offset ) const
 {
-    draw_zones_curses( w_terrain, start, end, offset );
+    draw_zones_curses( game_windows( *this ).w_terrain, start, end, offset );
 }
 #endif
 

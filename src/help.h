@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_HELP_H
 #define CATA_SRC_HELP_H
 
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>

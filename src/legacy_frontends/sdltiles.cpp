@@ -56,6 +56,7 @@
 #include "game.h"
 #include "game_constants.h"
 #include "game_ui.h"
+#include "legacy_frontends/game_windows.h"
 #include "hash_utils.h"
 #include "horde_entity.h"
 #include "hover_mouse_input.h"
@@ -4647,7 +4648,7 @@ void cata_cursesport::curses_drawwindow( const catacurses::window &w )
     // Stale against the render epoch after a renderer rebuild: redraw in full.
     const bool force_full = win->last_render_epoch != curses_render_epoch;
     bool update = false;
-    if( g && w == g->w_terrain && use_tiles ) {
+    if( g && w == game_windows( *g ).w_terrain && use_tiles ) {
         // color blocks overlay; drawn on top of tiles and on top of overlay strings (if any).
         color_block_overlay_container color_blocks;
 
@@ -4754,7 +4755,7 @@ void cata_cursesport::curses_drawwindow( const catacurses::window &w )
         }
 
         update = true;
-    } else if( g && w == g->w_terrain && map_font ) {
+    } else if( g && w == game_windows( *g ).w_terrain && map_font ) {
         // When the terrain updates, predraw a black space around its edge
         // to keep various former interface elements from showing through the gaps
 
@@ -4780,14 +4781,14 @@ void cata_cursesport::curses_drawwindow( const catacurses::window &w )
         }
         // Special font for the terrain window
         update = draw_window( map_font, w, force_full );
-    } else if( g && w == g->w_overmap && use_tiles && use_tiles_overmap ) {
+    } else if( g && w == game_windows( *g ).w_overmap && use_tiles && use_tiles_overmap ) {
         overmap_tilecontext->draw_om( win->pos, overmap_ui::redraw_info.center,
                                       overmap_ui::redraw_info.blink );
         update = true;
-    } else if( g && w == g->w_overmap && overmap_font ) {
+    } else if( g && w == game_windows( *g ).w_overmap && overmap_font ) {
         // Special font for the terrain window
         update = draw_window( overmap_font, w, force_full );
-    } else if( g && w == g->w_pixel_minimap && pixel_minimap_option ) {
+    } else if( g && w == game_windows( *g ).w_pixel_minimap && pixel_minimap_option ) {
 #if defined(__ANDROID__) && defined(CCB_ANDROID_NEW_UI) && CCB_ANDROID_NEW_UI
         // Only the new Android UI publishes an explicit screen-space rectangle
         // and draws its minimap during refresh_display().  The curses window
@@ -8419,15 +8420,15 @@ static window_dimensions get_window_dimensions( const catacurses::window &win,
         const point &pos, const point &size )
 {
     window_dimensions dim;
-    if( use_tiles && g && win == g->w_terrain ) {
+    if( use_tiles && g && win == game_windows( *g ).w_terrain ) {
         // tiles might have different dimensions than standard font
         dim.scaled_font_size.x = tilecontext->get_tile_width();
         dim.scaled_font_size.y = tilecontext->get_tile_height();
-    } else if( map_font && g && win == g->w_terrain ) {
+    } else if( map_font && g && win == game_windows( *g ).w_terrain ) {
         // map font (if any) might differ from standard font
         dim.scaled_font_size.x = map_font->width;
         dim.scaled_font_size.y = map_font->height;
-    } else if( overmap_font && g && win == g->w_overmap ) {
+    } else if( overmap_font && g && win == game_windows( *g ).w_overmap ) {
         if( use_tiles && use_tiles_overmap ) {
             // tiles might have different dimensions than standard font
             dim.scaled_font_size.x = overmap_tilecontext->get_tile_width();
@@ -8458,11 +8459,11 @@ static window_dimensions get_window_dimensions( const catacurses::window &win,
     dim.window_pos_pixel = point( dim.window_pos_cell.x * fontwidth,
                                   dim.window_pos_cell.y * fontheight );
     // But the size of the window might not be.
-    if( use_tiles && g && win == g->w_terrain ) {
+    if( use_tiles && g && win == game_windows( *g ).w_terrain ) {
         // The terrain GUI has special size during rendering.
         dim.window_size_pixel.x = TERRAIN_WINDOW_TERM_WIDTH * fontwidth;
         dim.window_size_pixel.y = TERRAIN_WINDOW_TERM_HEIGHT * fontheight;
-    } else if( use_tiles && use_tiles_overmap && g && win == g->w_overmap ) {
+    } else if( use_tiles && use_tiles_overmap && g && win == game_windows( *g ).w_overmap ) {
         // The overmap GUI has special size during rendering.
         dim.window_size_pixel.x = OVERMAP_WINDOW_TERM_WIDTH * fontwidth;
         dim.window_size_pixel.y = OVERMAP_WINDOW_TERM_HEIGHT * fontheight;
@@ -8513,8 +8514,8 @@ window_dimensions get_window_dimensions_for_input( const catacurses::window &win
     // Terrain and tiled overmap sizes are already expressed in display-buffer
     // pixels because their render paths use terminal dimensions directly.
     const bool is_terrain_or_overmap =
-        ( use_tiles && g && win == g->w_terrain ) ||
-        ( use_tiles && use_tiles_overmap && g && win == g->w_overmap );
+        ( use_tiles && g && win == game_windows( *g ).w_terrain ) ||
+        ( use_tiles && use_tiles_overmap && g && win == game_windows( *g ).w_overmap );
     if( !is_terrain_or_overmap ) {
         dim.window_size_pixel.x /= display_scale;
         dim.window_size_pixel.y /= display_scale;
@@ -8532,7 +8533,7 @@ std::optional<tripoint_bub_ms> input_context::get_coordinates( const catacurses:
         return std::nullopt;
     }
 
-    const catacurses::window &capture_win = capture_win_ ? capture_win_ : g->w_terrain;
+    const catacurses::window &capture_win = capture_win_ ? capture_win_ : game_windows( *g ).w_terrain;
     const window_dimensions dim = get_window_dimensions_for_input( capture_win );
 
     const point &win_min = dim.window_pos_pixel;
@@ -8548,14 +8549,14 @@ std::optional<tripoint_bub_ms> input_context::get_coordinates( const catacurses:
 
     const point screen_pos = coordinate - win_min;
 
-    if( use_tiles && g && capture_win == g->w_terrain &&
+    if( use_tiles && g && capture_win == game_windows( *g ).w_terrain &&
         get_option<bool>( "RENDER3D_EXPERIMENTAL" ) && render3d::available() ) {
         // 3D mode: unproject through the 3D camera instead of the 2D tile grid
         return render3d::screen_to_tile( coordinate );
     }
 
-    const bool use_isometric = g->w_overmap &&
-                               capture_win == g->w_overmap ? false : g->is_tileset_isometric();
+    const bool use_isometric = game_windows( *g ).w_overmap &&
+                               capture_win == game_windows( *g ).w_overmap ? false : g->is_tileset_isometric();
 
     const point_bub_ms p = cata_tiles::screen_to_player(
                                screen_pos, dim.scaled_font_size, win_size,

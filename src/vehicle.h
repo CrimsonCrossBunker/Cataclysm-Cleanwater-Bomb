@@ -78,10 +78,7 @@ void handbrake( map &here );
 void practice_athletic_proficiency( Character &p );
 void practice_pilot_proficiencies( Character &p, bool &boating );
 
-namespace catacurses
-{
-class window;
-} // namespace catacurses
+struct vehicle_ui;
 
 namespace vehicles
 {
@@ -895,6 +892,7 @@ class vpart_display
  */
 class vehicle
 {
+        friend struct vehicle_ui;
     private:
         // TODO: Get rid of untyped overload.
         // Miscellaneous key/value pairs.
@@ -936,17 +934,6 @@ class vehicle
         // Returns a string for appliance info box.
         std::string print_fuel_indicator( map &here, const itype_id &fuel_type,
                                           std::map<itype_id, units::energy> fuel_usages );
-
-        // Vehicle fuel indicator (by fuel)
-        // TODO: Figure out what coordinate system "point" is in and type it.
-        void print_fuel_indicator( map &here, const catacurses::window &w, const point &p,
-                                   const itype_id &fuel_type,
-                                   bool verbose = false, bool desc = false );
-        // TODO: Figure out what coordinate system "point" is in and type it.
-        void print_fuel_indicator( map &here, const catacurses::window &w, const point &p,
-                                   const itype_id &fuel_type,
-                                   std::map<itype_id, units::energy> fuel_usages,
-                                   bool verbose = false, bool desc = false );
 
         // Calculate how long it takes to attempt to start an engine
         time_duration engine_start_time( map &here, const vehicle_part &vp ) const;
@@ -1095,14 +1082,6 @@ class vehicle
         void deserialize( const JsonObject &data );
         // deserializes parts from json to parts vector (clearing it first)
         void deserialize_parts( const JsonArray &data );
-        // Vehicle parts list - all the parts on a single tile
-        int print_part_list( const catacurses::window &win, int y1, int max_y, int width,
-                             int p,
-                             int hl = -1, bool detail = false, bool include_fakes = true ) const;
-
-        // Vehicle parts descriptions - descriptions for all the parts on a single tile
-        void print_vparts_descs( const catacurses::window &win, int max_y, int width, int p,
-                                 int &start_at, int &start_limit ) const;
         // towing functions
         void invalidate_towing( map &here, bool first_vehicle = false, Character *remover = nullptr );
         void do_towing_move( map &here );
@@ -1520,7 +1499,7 @@ class vehicle
         // Given a part and a flag, returns the indices of all contiguously adjacent parts
         // with the same flag on the X and Y Axis
         std::vector < std::vector < int>> find_lines_of_parts( int part, const std::string &flag,
-                                       bool only_healthy = true ) const;
+                bool only_healthy = true ) const;
 
         // Translate mount coordinates "p" using current pivot direction and anchor and return tile coordinates
         point_rel_ms coord_translate( const point_rel_ms &p ) const;
@@ -1576,24 +1555,6 @@ class vehicle
         // Returns a string for appliance info box.
         std::string print_fuel_indicators( map &here, int start_index = 0 );
 
-        // Vehicle fuel indicators (all of them)
-        // TODO: Figure out what coordinate system this uses and convert to it.
-        void print_fuel_indicators( map &here,
-                                    const catacurses::window &win, const point &, int start_index = 0,
-                                    bool fullsize = false, bool verbose = false, bool desc = false,
-                                    bool isHorizontal = false );
-
-        /**
-         * Vehicle speed gauge
-         *
-         * Prints: `target speed` `<` `current speed` `speed unit`
-         * @param spacing Sets size of space between components
-         * @warning if spacing is negative it is changed to 0
-         */
-        // TODO: Figure out what coordinate system this uses and convert to it, or remove it, as it's not used.
-        void print_speed_gauge( map &here, const catacurses::window &win, const point &,
-                                int spacing = 0 ) const;
-
         // Pre-calculate mount points for (idir=0) - current direction or
         // (idir=1) - next turn direction
         void precalc_mounts( int idir, const units::angle &dir, const point_rel_ms &pivot );
@@ -1646,7 +1607,7 @@ class vehicle
         // Checks how much certain fuel left in tanks.
         int64_t fuel_left( map &here, const itype_id &ftype,
                            const std::function < bool( const vehicle_part & ) > &filter = return_true < const vehicle_part
-                                   & > )
+                               & > )
         const;
         // Checks how much of an engine's current fuel is left in the tanks.
         int engine_fuel_left( map &here, const vehicle_part &vp ) const;

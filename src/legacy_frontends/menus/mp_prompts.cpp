@@ -10,6 +10,7 @@
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "legacy_frontends/menus/ui_manager.h"

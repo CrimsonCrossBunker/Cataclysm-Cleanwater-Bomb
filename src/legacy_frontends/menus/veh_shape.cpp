@@ -11,6 +11,7 @@
 #include "debug.h"
 #include "game.h"
 #include "game_constants.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
@@ -255,7 +256,8 @@ bool veh_shape::handle_cursor_movement( const std::string &action )
     } else if( action == "zoom_out" ) {
         g->zoom_out();
     } else if( action == "SELECT" ) {
-        const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( g->w_terrain );
+        const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates(
+                game_windows( *g ).w_terrain );
         if( !mouse_pos ) {
             return false;
         }

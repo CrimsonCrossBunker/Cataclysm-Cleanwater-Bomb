@@ -7,6 +7,7 @@
 #include "legacy_frontends/input/input.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "string_formatter.h"
 #include "translations.h"

@@ -18,11 +18,6 @@ enum debug_filter : int;
 }  // namespace debugmode
 struct game_message_params;
 
-namespace catacurses
-{
-class window;
-}  // namespace catacurses
-
 /**
  * For unit testing we just store all messages so they can be dumped in the
  * event of a test failure.
@@ -37,7 +32,7 @@ std::vector<std::pair<std::string, std::string>> Messages::recent_messages( size
     return { messages.end() - static_cast<std::ptrdiff_t>( count ), messages.end() };
 }
 std::vector<std::pair<std::string, std::string>> Messages::recent_messages_with_formatting(
-            const size_t count )
+    const size_t count )
 {
     // Headless tests preserve the supplied text, including inline formatting tags.
     // Display colours and message fading belong to the UI implementation.
@@ -67,7 +62,7 @@ void Messages::add_observer_msg( const game_message_params &params, std::string 
     }
 }
 std::vector<std::pair<std::string, std::string>> Messages::recent_messages_for_player(
-            size_t count, const player_id &recipient )
+    size_t count, const player_id &recipient )
 {
     std::vector<std::pair<std::string, std::string>> result;
     for( size_t i = messages.size() - std::min( count, messages.size() ); i < messages.size(); ++i ) {
@@ -92,7 +87,10 @@ bool Messages::has_undisplayed_messages()
     return false;
 }
 void Messages::display_messages() {}
-void Messages::display_messages( const catacurses::window &, int, int, int, int ) {}
+std::vector<Messages::display_message_snapshot> Messages::take_display_messages_snapshot( bool & )
+{
+    return {};
+}
 void Messages::serialize( JsonOut & ) {}
 void Messages::deserialize( const JsonObject & ) {}
 void add_msg( std::string m )

@@ -860,7 +860,7 @@ void game::handle_progress_ui()
                 ccb::legacy_frontends::menus::redraw_gameplay_ui();
             }
             ccb::legacy_frontends::menus::show_gameplay_wait_overlay(
-                wait_popup, wait_message );
+                *this, wait_message );
             first_redraw_since_waiting_started = false;
         }
     } else {

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "color.h"
 #include "coords_fwd.h"
 #include "debug.h"
 #include "enums.h"
@@ -17,13 +18,15 @@ class Creature;
 class JsonObject;
 class JsonOut;
 
-namespace catacurses
-{
-class window;
-} // namespace catacurses
-
 namespace Messages
 {
+
+struct display_message_snapshot {
+    std::string text_with_count;
+    nc_color color;
+    bool is_recent = false;
+    bool in_cooldown = false;
+};
 
 std::vector<std::pair<std::string, std::string>> recent_messages( size_t count );
 std::vector<std::pair<std::string, std::string>> recent_messages_with_formatting( size_t count );
@@ -35,8 +38,7 @@ void deactivate();
 size_t size();
 bool has_undisplayed_messages();
 void display_messages();
-void display_messages( const catacurses::window &ipk_target, int left, int top, int right,
-                       int bottom );
+std::vector<display_message_snapshot> take_display_messages_snapshot( bool &out_log_from_top );
 void serialize( JsonOut &json );
 void deserialize( const JsonObject &json );
 
@@ -128,7 +130,7 @@ inline void add_msg_if_player_sees( const tripoint_bub_ms &target,
         return;
     }
     return add_msg_if_player_sees( target, params, string_format( msg,
-                                   std::forward<Args>( args )... ) );
+            std::forward<Args>( args )... ) );
 }
 template<typename ...Args>
 inline void add_msg_if_player_sees( const Creature &target, const game_message_params &params,
@@ -138,7 +140,7 @@ inline void add_msg_if_player_sees( const Creature &target, const game_message_p
         return;
     }
     return add_msg_if_player_sees( target, params, string_format( msg,
-                                   std::forward<Args>( args )... ) );
+            std::forward<Args>( args )... ) );
 }
 template<typename ...Args>
 inline void add_msg_if_player_sees( const tripoint_bub_ms &target,
@@ -149,7 +151,7 @@ inline void add_msg_if_player_sees( const tripoint_bub_ms &target,
         return;
     }
     return add_msg_if_player_sees( target, params, string_format( msg,
-                                   std::forward<Args>( args )... ) );
+            std::forward<Args>( args )... ) );
 }
 template<typename ...Args>
 inline void add_msg_if_player_sees( const Creature &target, const game_message_params &params,
@@ -159,7 +161,7 @@ inline void add_msg_if_player_sees( const Creature &target, const game_message_p
         return;
     }
     return add_msg_if_player_sees( target, params, string_format( msg,
-                                   std::forward<Args>( args )... ) );
+            std::forward<Args>( args )... ) );
 }
 
 // This function acts as a marker to clang-tidy to enforce no translations

@@ -14,6 +14,7 @@
 #include "bodypart.h"
 #include "catacharset.h"
 #include "character.h"
+#include "legacy_frontends/menus/character_ui.h"
 #include "character_attire.h"
 #include "color.h"
 #include "coordinates.h"
@@ -31,6 +32,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "pimpl.h"
 #include "point.h"
 #include "string_formatter.h"
@@ -277,19 +279,19 @@ std::vector<std::string> clothing_properties(
                                width );
     coverage = worn_item.get_coverage( used_bp, item::cover_type::COVER_MELEE );
     add_folded_name_and_value( props, _( "Coverage (Melee):" ), string_format( "%3d",
-                               coverage ), width );
+            coverage ), width );
     coverage = worn_item.get_coverage( used_bp, item::cover_type::COVER_RANGED );
     add_folded_name_and_value( props, _( "Coverage (Ranged):" ), string_format( "%3d",
-                               coverage ), width );
+            coverage ), width );
     coverage = worn_item.get_coverage( used_bp, item::cover_type::COVER_VITALS );
     add_folded_name_and_value( props, _( "Coverage (Vitals):" ), string_format( "%3d",
-                               coverage ), width );
+            coverage ), width );
 
     const int encumbrance = worn_item.get_encumber( c, used_bp );
     add_folded_name_and_value( props, _( "Encumbrance:" ), string_format( "%3d", encumbrance ),
                                width );
     add_folded_name_and_value( props, _( "Warmth:" ), string_format( "%3d",
-                               worn_item.get_warmth( used_bp ) ), width );
+            worn_item.get_warmth( used_bp ) ), width );
     return props;
 }
 
@@ -318,26 +320,26 @@ void add_category_and_values( std::vector<std::string> &current_text, const int 
             current_text.emplace_back( trim_by_length( category_name, field_width ) );
             for( const std::pair<std::string, std::string> &name_and_value : names_and_values ) {
                 current_text.emplace_back( trimmed_name_and_value( spacer + name_and_value.first,
-                                           name_and_value.second, field_width ) );
+                        name_and_value.second, field_width ) );
             }
         }
     }
 }
 
 std::vector<std::pair<std::string, std::string>> collect_protection_subvalues(
-            const resistances &worst_res, const resistances &best_res, const resistances &median_res,
-            const bool display_median, const damage_type_id &type )
+    const resistances &worst_res, const resistances &best_res, const resistances &median_res,
+    const bool display_median, const damage_type_id &type )
 {
     std::vector<std::pair<std::string, std::string>> subvalues;
     subvalues.reserve( 2 + ( display_median ? 1 : 0 ) );
     subvalues.emplace_back( _( "Worst:" ), string_format( "%.2f",
-                            worst_res.type_resist( type ) ) );
+            worst_res.type_resist( type ) ) );
     if( display_median ) {
         subvalues.emplace_back( _( "Median:" ), string_format( "%.2f",
-                                median_res.type_resist( type ) ) );
+                median_res.type_resist( type ) ) );
     }
     subvalues.emplace_back( _( "Best:" ), string_format( "%.2f",
-                            best_res.type_resist( type ) ) );
+            best_res.type_resist( type ) ) );
     return subvalues;
 }
 
@@ -387,7 +389,7 @@ std::vector<std::string> clothing_protection( const item &worn_item, const int w
         if( dio->info_display == damage_info_order::info_disp::DETAILED ) {
             if( percent_worst > 0 ) {
                 std::vector<std::pair<std::string, std::string>> subvalues = collect_protection_subvalues(
-                            worst_res, best_res, median_res, display_median, dt.id );
+                        worst_res, best_res, median_res, display_median, dt.id );
                 add_category_and_values( prot, width, dtname, subvalues );
             } else {
                 skipped_details = true;
@@ -750,19 +752,19 @@ void outfit::sort_armor( Character &guy )
         std::string header_title = _( "Sort Armor" );
         wprintz( w_sort_cat, c_white, header_title );
         std::string temp = bp == bodypart_str_id::NULL_ID() ?  _( "All" ) : body_part_name_as_heading( bp,
-                           1 );
+            1 );
         temp = string_format( "  << %s >>", temp );
         wprintz( w_sort_cat, c_yellow, temp );
         int keyhint_offset = utf8_width( header_title ) + utf8_width( temp ) + 1;
         right_print( w_sort_cat, 0, 0, c_white, trim_by_length( string_format(
-                         _( "[<color_yellow>%s</color>] Hide sprite.  "
-                            "[<color_yellow>%s</color>] Change side.  "
-                            "Press [<color_yellow>%s</color>] for help.  "
-                            "Press [<color_yellow>%s</color>] to change keybindings." ),
-                         ctxt.get_desc( "TOGGLE_CLOTH" ),
-                         ctxt.get_desc( "CHANGE_SIDE" ),
-                         ctxt.get_desc( "USAGE_HELP" ),
-                         ctxt.get_desc( "HELP_KEYBINDINGS" ) ), getmaxx( w_sort_cat ) - keyhint_offset ) );
+                    _( "[<color_yellow>%s</color>] Hide sprite.  "
+                       "[<color_yellow>%s</color>] Change side.  "
+                       "Press [<color_yellow>%s</color>] for help.  "
+                       "Press [<color_yellow>%s</color>] to change keybindings." ),
+                    ctxt.get_desc( "TOGGLE_CLOTH" ),
+                    ctxt.get_desc( "CHANGE_SIDE" ),
+                    ctxt.get_desc( "USAGE_HELP" ),
+                    ctxt.get_desc( "HELP_KEYBINDINGS" ) ), getmaxx( w_sort_cat ) - keyhint_offset ) );
 
         // Left header
         std:: string storage_header = string_format( _( "Storage (%s)" ), volume_units_abbr() );
@@ -840,8 +842,8 @@ void outfit::sort_armor( Character &guy )
         }
 
         mvwprintz( w_encumb, point::east, c_white, _( "Encumbrance and Warmth" ) );
-        guy.print_encumbrance( ui, w_encumb, -1,
-                               ( leftListSize > 0 ) ? &*tmp_worn[leftListIndex] : nullptr );
+        character_ui::print_encumbrance( guy, ui, w_encumb, -1,
+                                         ( leftListSize > 0 ) ? &*tmp_worn[leftListIndex] : nullptr );
 
         // Right header
         std::string encumbrance_header = _( "Encumbrance" );
@@ -1031,9 +1033,10 @@ void outfit::sort_armor( Character &guy )
         } else if( action == "CHANGE_SIDE" ) {
             mid_pane.offset = 0;
             if( leftListIndex < leftListSize && tmp_worn[leftListIndex]->is_sided() ) {
-                if( player_character.query_yn( _( "Swap side for %s?" ),
-                                               colorize( tmp_worn[leftListIndex]->tname(),
-                                                       tmp_worn[leftListIndex]->color_in_inventory() ) ) ) {
+                if( player_character.is_avatar() &&
+                    query_yn( _( "Swap side for %s?" ),
+                              colorize( tmp_worn[leftListIndex]->tname(),
+                                        tmp_worn[leftListIndex]->color_in_inventory() ) ) ) {
                     guy.change_side( *tmp_worn[leftListIndex] );
                 }
             }
@@ -1127,7 +1130,7 @@ void outfit::sort_armor( Character &guy )
             mid_pane.offset = 0;
             // query (for now)
             if( leftListIndex < leftListSize ) {
-                if( player_character.query_yn( _( "Remove selected armor?" ) ) ) {
+                if( player_character.is_avatar() && query_yn( _( "Remove selected armor?" ) ) ) {
                     do_return_entry();
 
                     //create an item_location for player::takeoff to handle.
@@ -1176,38 +1179,38 @@ void outfit::sort_armor( Character &guy )
         } else if( action == "USAGE_HELP" ) {
             const std::vector<std::string> help_strings = {
                 string_format( _( "[<color_yellow>%s</color>]/[<color_yellow>%s</color>] to scroll the left pane (list of items).\n" ),
-                               ctxt.get_desc( "UP" ), ctxt.get_desc( "DOWN" ) ),
+                ctxt.get_desc( "UP" ), ctxt.get_desc( "DOWN" ) ),
                 string_format( _( "[<color_yellow>%s</color>]/[<color_yellow>%s</color>] to scroll the middle pane (item information).\n" ),
-                               ctxt.get_desc( "SCROLL_ITEM_INFO_UP" ), ctxt.get_desc( "SCROLL_ITEM_INFO_DOWN" ) ),
+                ctxt.get_desc( "SCROLL_ITEM_INFO_UP" ), ctxt.get_desc( "SCROLL_ITEM_INFO_DOWN" ) ),
                 string_format( _( "[<color_yellow>%s</color>]/[<color_yellow>%s</color>] to scroll the right pane (items grouped by body part).\n" ),
-                               ctxt.get_desc( "PREV_TAB" ), ctxt.get_desc( "NEXT_TAB" ) ),
+                ctxt.get_desc( "PREV_TAB" ), ctxt.get_desc( "NEXT_TAB" ) ),
                 string_format( _( "[<color_yellow>%s</color>]/[<color_yellow>%s</color>] to limit the left pane to a particular body part.\n" ),
-                               ctxt.get_desc( "LEFT" ), ctxt.get_desc( "RIGHT" ) ),
+                ctxt.get_desc( "LEFT" ), ctxt.get_desc( "RIGHT" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to select an item for reordering.\n" ),
-                               ctxt.get_desc( "MOVE_ARMOR" ) ),
+                ctxt.get_desc( "MOVE_ARMOR" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to assign special inventory letters to clothing.\n" ),
-                               ctxt.get_desc( "ASSIGN_INVLETS" ) ),
+                ctxt.get_desc( "ASSIGN_INVLETS" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to change the side on which item is worn.\n" ),
-                               ctxt.get_desc( "CHANGE_SIDE" ) ),
+                ctxt.get_desc( "CHANGE_SIDE" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to toggle item visibility on character sprite.\n" ),
-                               ctxt.get_desc( "TOGGLE_CLOTH" ) ),
+                ctxt.get_desc( "TOGGLE_CLOTH" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to sort worn items into natural layer order.\n" ),
-                               ctxt.get_desc( "SORT_ARMOR" ) ),
+                ctxt.get_desc( "SORT_ARMOR" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to equip a new item.\n" ),
-                               ctxt.get_desc( "EQUIP_ARMOR" ) ),
+                ctxt.get_desc( "EQUIP_ARMOR" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to equip a new item at the currently selected position.\n" ),
-                               ctxt.get_desc( "EQUIP_ARMOR_HERE" ) ),
+                ctxt.get_desc( "EQUIP_ARMOR_HERE" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to remove selected item.\n" ),
-                               ctxt.get_desc( "REMOVE_ARMOR" ) ),
+                ctxt.get_desc( "REMOVE_ARMOR" ) ),
                 string_format( _( "[<color_yellow>%s</color>] to toggle item as favorite.\n" ),
-                               ctxt.get_desc( "TOGGLE_FAVORITE" ) ),
+                ctxt.get_desc( "TOGGLE_FAVORITE" ) ),
                 "\n",
                 _( "Encumbrance explanation:\n" ),
                 _( "<color_light_gray>The first number is the summed encumbrance from all clothing on that bodypart."
-                   "The second number is an additional encumbrance penalty caused by wearing either multiple items "
-                   "on one of the bodypart's layers or wearing items the wrong way (e.g. a shirt over a backpack)."
-                   "The sum of these values is the effective encumbrance value your character has for that bodypart."
-                   "</color>" )
+                "The second number is an additional encumbrance penalty caused by wearing either multiple items "
+                "on one of the bodypart's layers or wearing items the wrong way (e.g. a shirt over a backpack)."
+                "The sum of these values is the effective encumbrance value your character has for that bodypart."
+                "</color>" )
             };
             std::string assembled_string;
             for( const std::string &current_line : help_strings ) {

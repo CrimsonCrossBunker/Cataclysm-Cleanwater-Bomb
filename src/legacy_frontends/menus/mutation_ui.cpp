@@ -30,6 +30,7 @@
 #include "npc.h"
 #include "npc_attack.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "requirements.h"
 #include "string_formatter.h"

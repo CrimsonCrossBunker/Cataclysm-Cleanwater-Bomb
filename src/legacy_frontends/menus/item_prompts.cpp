@@ -19,6 +19,7 @@
 #include "legacy_frontends/menus/spellbook_callback.h"
 #include "messages.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "translations.h"

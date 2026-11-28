@@ -14,6 +14,7 @@
 #include "cursesdef.h"
 #include "debug.h"
 #include "game.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
 #include "line.h"
 #include "map.h"
@@ -26,6 +27,7 @@
 #include "cata_utility.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap_ui.h"
 #include "legacy_frontends/menus/panels.h"
 #include "legacy_frontends/menus/popup.h"
@@ -94,8 +96,8 @@ shared_ptr_fast<game::draw_callback_t> zone_manager_ui::create_zone_callback(
             avatar &player_character = get_avatar();
             const tripoint_bub_ms pos = player_character.pos_bub( here );
             const point_rel_ms offset2( player_character.view_offset.xy() +
-                                        point( pos.x() - getmaxx( g->w_terrain ) / 2,
-                                               pos.y() - getmaxy( g->w_terrain ) / 2 ) );
+                                        point( pos.x() - getmaxx( game_windows( *g ).w_terrain ) / 2,
+                                               pos.y() - getmaxy( game_windows( *g ).w_terrain ) / 2 ) );
 
             tripoint_rel_ms offset;
 #if defined(TILES)

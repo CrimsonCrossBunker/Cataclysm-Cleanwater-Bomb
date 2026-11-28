@@ -43,6 +43,7 @@
 #include "math_parser_diag_value.h"
 #include "npc.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "legacy_frontends/menus/panels.h"

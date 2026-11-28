@@ -16,6 +16,7 @@
 #include "lua_platform_canvas.h"
 #include "music.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "sdlsound.h"
 #include "sounds.h"

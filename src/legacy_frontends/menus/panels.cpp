@@ -29,12 +29,15 @@
 #include "game_ui.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/game_tile_info_ui.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "json.h"
 #include "map.h"
 #include "messages.h"
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
@@ -350,7 +353,8 @@ static void draw_messages( const draw_args &args )
     werase( w );
     int line = getmaxy( w ) - 1;
     int maxlength = getmaxx( w );
-    Messages::display_messages( w, 1, 0 /*topline*/, maxlength - 1, line );
+    ccb::legacy_frontends::menus::display_messages_in_window( w, 1, 0 /*topline*/, maxlength - 1,
+            line );
     wnoutrefresh( w );
 }
 
@@ -360,7 +364,7 @@ static void draw_mminimap( const draw_args &args )
     const catacurses::window &w = args._win;
 
     werase( w );
-    g->draw_pixel_minimap( w );
+    game_tile_info_ui::draw_pixel_minimap( *g, w );
     wnoutrefresh( w );
 }
 #endif

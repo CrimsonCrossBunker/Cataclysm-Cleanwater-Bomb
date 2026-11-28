@@ -28,6 +28,7 @@
 #include "monster.h"
 #include "mtype.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "pet_slot.h"
 #include "pimpl.h"
 #include "pocket_type.h"

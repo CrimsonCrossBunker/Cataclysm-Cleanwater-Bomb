@@ -37,6 +37,7 @@
 #include "mp_world_session.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "point.h"

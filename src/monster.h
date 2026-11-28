@@ -39,6 +39,7 @@ class item;
 class map;
 enum class mon_trigger : int;
 enum class phase_id : int;
+struct creature_ui;
 struct monster_plan;
 struct mtype;
 
@@ -82,6 +83,7 @@ enum monster_horde_attraction {
 
 class monster : public Creature
 {
+        friend struct creature_ui;
         friend class editmap_ui;
     public:
         monster();
@@ -157,7 +159,6 @@ class monster : public Creature
         std::string skin_name() const override;
         void get_HP_Bar( nc_color &color, std::string &text ) const;
         std::pair<std::string, nc_color> get_attitude() const;
-        int print_info( const catacurses::window &w, int vStart, int vLines, int column ) const override;
         void print_info_imgui() const;
 
         // Information on how our symbol should appear

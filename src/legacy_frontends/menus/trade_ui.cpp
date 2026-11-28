@@ -28,6 +28,7 @@
 #include "npctrade_utils.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "ret_val.h"
 #include "shop_cons_rate.h"

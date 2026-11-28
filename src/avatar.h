@@ -43,6 +43,7 @@ class npc;
 class talker;
 class time_duration;
 enum class character_type : int;
+struct creature_ui;
 enum class pool_type;
 struct bionic;
 struct mtype;
@@ -84,6 +85,7 @@ enum class avatar_talk_to_result {
 
 class avatar : public Character
 {
+        friend struct creature_ui;
     public:
         avatar();
         avatar( const avatar & ) = delete;
@@ -162,8 +164,6 @@ class avatar : public Character
          * Open a menu to choose the NPC to take over.
          */
         void control_npc_menu( bool debug = false );
-        using Character::query_yn;
-        bool query_yn( const std::string &mes ) const override;
 
         //! @copydoc map_memory::is_valid() const
         bool is_map_memory_valid() const;
@@ -181,7 +181,6 @@ class avatar : public Character
         void memorize_clear_decoration( const tripoint_abs_ms &p, std::string_view prefix = "" );
 
         nc_color basic_symbol_color() const override;
-        int print_info( const catacurses::window &w, int vStart, int vLines, int column ) const override;
         std::string display_name( bool possessive = false, bool capitalize_first = false ) const;
 
         /** Resets stats, and applies effects in an idempotent manner */

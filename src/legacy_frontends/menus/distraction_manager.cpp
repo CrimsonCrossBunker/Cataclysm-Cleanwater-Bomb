@@ -7,6 +7,7 @@
 #include "cursesdef.h"
 #include "legacy_frontends/input/input_context.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "translations.h"
 #include "legacy_frontends/menus/ui_helpers.h"

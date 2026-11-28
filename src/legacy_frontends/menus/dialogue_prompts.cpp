@@ -9,6 +9,7 @@
 #include "game.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "ranged.h"

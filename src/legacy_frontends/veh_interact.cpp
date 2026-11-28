@@ -4,6 +4,7 @@
 #include <coordinates.h>
 #include <cursesdef.h>
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/vehicle_ui.h"
 #include <input_enums.h>
 #include <item_location.h>
 #include <type_id.h>
@@ -63,6 +64,7 @@
 #include "mp_inventory_activity.h"
 #include "npc.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "point.h"
@@ -992,14 +994,15 @@ shared_ptr_fast<ui_adaptor> veh_interact::create_or_get_ui_adaptor( map &here )
             display_veh( here );
 
             werase( w_parts );
-            veh->print_part_list( w_parts, 0, getmaxy( w_parts ) - 1, getmaxx( w_parts ), cpart,
-                                  highlight_part,
-                                  true, false );
+            vehicle_ui::print_part_list( *veh, w_parts, 0, getmaxy( w_parts ) - 1, getmaxx( w_parts ), cpart,
+                                         highlight_part,
+                                         true, false );
             wnoutrefresh( w_parts );
 
             werase( w_msg );
             if( !msg.has_value() ) {
-                veh->print_vparts_descs( w_msg, getmaxy( w_msg ), getmaxx( w_msg ), cpart, start_at, start_limit );
+                vehicle_ui::print_vparts_descs( *veh, w_msg, getmaxy( w_msg ), getmaxx( w_msg ), cpart, start_at,
+                                                start_limit );
             } else {
                 const int height = catacurses::getmaxy( w_msg );
                 const int width = catacurses::getmaxx( w_msg ) - 2;
@@ -3586,9 +3589,9 @@ void veh_interact::display_stats( map &here ) const
     i = std::max( i, 2 * stats_h );
 
     // Print fuel percentage & type name only if it fits in the window, 10 is width of "E...F 100%"
-    veh->print_fuel_indicators( here, *win[i], point( 0, row[i] ), fuel_index, true,
-                                ( getmaxx( *win[i] ) > 10 ),
-                                ( getmaxx( *win[i] ) > 10 ) );
+    vehicle_ui::print_fuel_indicators( *veh, here, *win[i], point( 0, row[i] ), fuel_index, true,
+                                       ( getmaxx( *win[i] ) > 10 ),
+                                       ( getmaxx( *win[i] ) > 10 ) );
 
 }
 

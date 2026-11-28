@@ -1,4 +1,5 @@
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 
 #include <cctype>
 // IWYU pragma: no_include <sys/errno.h>
@@ -59,9 +60,9 @@ static const std::chrono::duration<int, std::milli> base_mouse_delay =
 static const std::chrono::duration<int, std::milli> scrollwheel_delay =
     std::chrono::milliseconds( 500 );
 
-std::string string_from_int( const catacurses::chtype ch )
+std::string string_from_int( const int ch )
 {
-    catacurses::chtype charcode = ch;
+    int charcode = ch;
     // LINE_NESW  - X for on, O for off
     switch( ch ) {
         case LINE_XOXO:

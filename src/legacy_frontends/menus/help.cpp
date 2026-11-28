@@ -30,6 +30,7 @@
 #include "input_enums.h"
 #include "mod_id_compat.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "path_info.h"
 #include "point.h"
 #include "string_formatter.h"

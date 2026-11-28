@@ -50,6 +50,7 @@
 #include "mutation.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "legacy_frontends/menus/popup.h"
 #include "proficiency.h"

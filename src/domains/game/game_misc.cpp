@@ -31,6 +31,7 @@
 #include "debug_menu.h"
 #include "dialogue.h"
 #include "legacy_frontends/menus/editmap.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "end_screen.h"
 #include "enums.h"
 #include "event_bus.h"
@@ -144,8 +145,9 @@ void game::calc_driving_offset( vehicle *veh )
     // The maximal offset will leave at least this many tiles
     // between the PC and the edge of the main window.
     static const int border_range = 2;
-    point_rel_ms max_offset( ( getmaxx( w_terrain ) + 1 ) / 2 - border_range - 1,
-                             ( getmaxy( w_terrain ) + 1 ) / 2 - border_range - 1 );
+    const point terrain_dims = ccb::legacy_frontends::menus::gameplay_terrain_window_dims();
+    point_rel_ms max_offset( ( terrain_dims.x + 1 ) / 2 - border_range - 1,
+                             ( terrain_dims.y + 1 ) / 2 - border_range - 1 );
 
     // velocity at or below this results in no offset at all
     static const float min_offset_vel = 1 * vehicles::vmiph_per_tile;
@@ -191,8 +193,8 @@ void game::calc_driving_offset( vehicle *veh )
     // above leads to invisible area in front of the car.
     // It will display (getmax/2+offset) squares in one direction and
     // (getmax/2-offset) in the opposite direction (centered on the PC).
-    const point_rel_ms maxoff( ( sight * 2 + 1 - getmaxx( w_terrain ) ) / 2,
-                               ( sight * 2 + 1 - getmaxy( w_terrain ) ) / 2 );
+    const point_rel_ms maxoff( ( sight * 2 + 1 - terrain_dims.x ) / 2,
+                               ( sight * 2 + 1 - terrain_dims.y ) / 2 );
     if( maxoff.x() <= 0 ) {
         offset.x = 0;
     } else if( offset.x > 0 && offset.x > maxoff.x() ) {
@@ -254,7 +256,7 @@ void game::draw_async_anim_curses()
         const std::string ncstr = anim.second.first;
         const nc_color nccol = anim.second.second;
 
-        mvwprintz( w_terrain, p.xy().raw(), nccol, ncstr );
+        ccb::legacy_frontends::menus::draw_terrain_printz( *this, p.xy().raw(), nccol, ncstr );
     }
 }
 
@@ -288,7 +290,7 @@ void game::draw_blink_curses()
         const std::string ncstr = anim.second.first;
         const nc_color nccol = anim.second.second;
 
-        mvwprintz( w_terrain, p.raw().xy(), nccol, ncstr );
+        ccb::legacy_frontends::menus::draw_terrain_printz( *this, p.raw().xy(), nccol, ncstr );
     }
 }
 
@@ -455,8 +457,9 @@ void game::draw_vehicle_guidance()
             draw_highlight( p );
         } else {
             const point screen = p.xy().raw() - center.xy().raw() + point( POSX, POSY );
-            mvwputch( w_terrain, screen, estimate.count( p ) ? c_yellow : c_light_cyan,
-                      estimate.count( p ) ? '?' : '+' );
+            ccb::legacy_frontends::menus::draw_terrain_putch(
+                *this, screen, estimate.count( p ) ? c_yellow : c_light_cyan,
+                estimate.count( p ) ? '?' : '+' );
         }
     }
 }
@@ -488,7 +491,8 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
         return;
     }
     if( u.sees( here, critter ) || &critter == &u ) {
-        critter.draw( w_terrain, point_bub_ms( center.xy() ), false );
+        ccb::legacy_frontends::menus::draw_terrain_creature(
+            *this, critter, point_bub_ms( center.xy() ), false );
         return;
     }
     const_dialogue d( get_const_talker_for( u ), get_const_talker_for( critter ) );
@@ -496,7 +500,8 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
     if( !sees_with_special.is_empty() ) {
         const enchant_cache::special_vision_descriptions special_vis_desc =
             u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
-        mvwputch( w_terrain, point( mx, my ), special_vis_desc.color, special_vis_desc.symbol );
+        ccb::legacy_frontends::menus::draw_terrain_putch(
+            *this, point( mx, my ), special_vis_desc.color, special_vis_desc.symbol );
     }
 }
 
@@ -544,9 +549,9 @@ void game::draw_veh_dir_indicator( bool next )
     if( const std::optional<tripoint_rel_ms> indicator_offset = get_veh_dir_indicator_location(
             next ) ) {
         nc_color col = next ? c_white : c_dark_gray;
-        mvwputch( w_terrain, indicator_offset->raw().xy() - u.view_offset.xy().raw() + point( POSX, POSY ),
-                  col,
-                  'X' );
+        ccb::legacy_frontends::menus::draw_terrain_putch(
+            *this, indicator_offset->raw().xy() - u.view_offset.xy().raw() + point( POSX, POSY ),
+            col, 'X' );
     }
 }
 void game::toggle_debug_hour_timer()

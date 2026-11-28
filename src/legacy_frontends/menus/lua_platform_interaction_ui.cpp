@@ -23,6 +23,7 @@
 #include "lua_platform_interaction.h"
 #include "legacy_frontends/menus/lua_platform_interaction_ui.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap_ui.h"
 #include "legacy_frontends/menus/popup.h"
 #include "ranged.h"

@@ -8,6 +8,7 @@
 #include "legacy_frontends/input/input.h"
 #include "loading_ui.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "legacy_frontends/menus/ui_manager.h"
 

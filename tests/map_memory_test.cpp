@@ -21,9 +21,11 @@
 #include "cata_path.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "cursesdef.h"
 #include "enums.h"
 #include "game.h"
 #include "json.h"
+#include "legacy_frontends/map_draw_ui.h"
 #include "level_cache.h"
 #include "lru_cache.h"
 #include "map.h"
@@ -213,7 +215,7 @@ BENCHMARK_TEST_CASE( "map_memory_first_exploration_compressed_archive",
             ( PATH_INFO::world_base_save_path() / "mmr.dict" ).get_unrelative_path();
         {
             const std::shared_ptr<zzip_stack> packed = zzip_stack::create_from_folder(
-                        archive, source, dictionary );
+                    archive, source, dictionary );
             REQUIRE( packed != nullptr );
             REQUIRE( packed->get_entries().size() == archive_regions );
         }
@@ -364,7 +366,7 @@ TEST_CASE( "map_memory_region_presence", "[map_memory]" )
     CHECK( memory.has_memory_in_region( p1, p2 ) );
     CHECK_FALSE( memory.has_memory_in_region( p1, p1 ) );
     CHECK_FALSE( memory.has_memory_in_region( tripoint_abs_ms( p2.xy(), p2.z() + 1 ),
-                 tripoint_abs_ms( p2.xy(), p2.z() + 1 ) ) );
+            tripoint_abs_ms( p2.xy(), p2.z() + 1 ) ) );
 }
 
 TEST_CASE( "map_memory_remembers", "[map_memory]" )
@@ -784,7 +786,7 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
         const catacurses::window w = catacurses::newwin( 1, 1, point::zero );
         REQUIRE( static_cast<bool>( w ) );
         const auto memorize_ascii = [&]() {
-            here.drawsq( w, p, drawsq_params().center( p ).memorize( true ).output( false ) );
+            map_draw_ui::drawsq( here, w, p, drawsq_params().center( p ).memorize( true ).output( false ) );
         };
         const bool had_terrain_memory = GENERATE( false, true );
         INFO( "had terrain memory before drawing: " << had_terrain_memory );

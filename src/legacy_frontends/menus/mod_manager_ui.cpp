@@ -11,6 +11,7 @@
 #include "dependency_tree.h"
 #include "lua_platform_loader.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "string_formatter.h"
 
 mod_ui::mod_ui( mod_manager &mman )

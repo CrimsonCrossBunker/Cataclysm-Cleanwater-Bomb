@@ -569,32 +569,35 @@ void Messages::display_messages()
     player_messages.curmes = calendar::turn;
 }
 
-void Messages::display_messages( const catacurses::window &ipk_target, const int left,
-                                 const int top, const int right, const int bottom )
+namespace Messages
 {
+std::vector<display_message_snapshot> take_display_messages_snapshot(
+    bool &out_log_from_top )
+{
+    out_log_from_top = log_from_top;
     if( !size() ) {
-        return;
+        return {};
     }
 
-    std::vector<ccb::legacy_frontends::menus::gameplay_message_entry> entries;
+    std::vector<display_message_snapshot> entries;
     entries.reserve( size() );
     for( int i = static_cast<int>( size() ) - 1; i >= 0; --i ) {
         const game_message &m = player_messages.messages[i];
         if( message_exceeds_ttl( m ) ) {
             break;
         }
-        ccb::legacy_frontends::menus::gameplay_message_entry entry;
+        display_message_snapshot entry;
         entry.text_with_count = m.get_with_count();
         entry.color = m.get_color( player_messages.curmes );
         entry.is_recent = m.is_recent( player_messages.curmes );
         entry.in_cooldown = m.is_in_cooldown();
         entries.push_back( std::move( entry ) );
     }
-    ccb::legacy_frontends::menus::draw_messages_window_ui(
-        ipk_target, left, top, right, bottom, entries, log_from_top );
 
     player_messages.curmes = calendar::turn;
+    return entries;
 }
+} // namespace Messages
 
 void add_msg( std::string msg )
 {

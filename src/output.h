@@ -31,17 +31,6 @@
 #include "translations.h"
 #include "units_fwd.h"
 
-class input_context;
-
-struct input_event;
-
-namespace catacurses
-{
-class window;
-
-using chtype = int;
-} // namespace catacurses
-
 //      LINE_NESW  - X for on, O for off
 #define LINE_XOXO 4194424 // '|'   Vertical line. ncurses: ACS_VLINE; Unicode: U+2502
 #define LINE_OXOX 4194417 // '-'   Horizontal line. ncurses: ACS_HLINE; Unicode: U+2500
@@ -117,7 +106,7 @@ using chtype = int;
     #define LINE_XXXX LINE_XXXX_UNICODE
 #endif
 // Supports line drawing
-std::string string_from_int( catacurses::chtype ch );
+std::string string_from_int( int ch );
 
 // Some consistent colors
 #define BORDER_COLOR c_light_gray
@@ -219,138 +208,9 @@ std::string remove_color_tags( std::string_view s );
  */
 std::vector<std::string> foldstring( const std::string &str, int width, char split = ' ' );
 
-/**
- * Print text with embedded @ref color_tags, x, y are in curses system.
- * The text is not word wrapped, but may automatically be wrapped on new line characters or
- * when it reaches the border of the window (both is done by the curses system).
- * If the text contains no color tags, it's equivalent to a simple mvwprintz.
- *
- * @param w Window we are drawing in
- * @param p Curses-style coordinates to print text at.
- * @param text The text to print.
- * @param cur_color The current color (could have been set by a previously encountered color tag),
- * change to a color according to the color tags that are in the text.
- * @param base_color Base color that is used outside of any color tag.
- **/
-void print_colored_text( const catacurses::window &w, const point &p, nc_color &color,
-                         const nc_color &base_color, std::string_view text,
-                         report_color_error color_error = report_color_error::yes );
-/**
- * Print word wrapped text (with @ref color_tags) into the window.
- *
- * @param w Window we are printing in
- * @param begin_line Line in the word wrapped text that is printed first (lines before that are not printed at all).
- * @param text Text to print
- * @param base_color Color used outside of any color tags.
- * @param scroll_msg Optional, can be empty. If not empty and the text does not fit the window, the string is printed
- * on the last line (in light green), it should show how to scroll the text.
- * @return The maximal scrollable offset ([number of lines to be printed] - [lines available in the window]).
- * This allows the caller to restrict the begin_line number on future calls / when modified by the user.
- */
-int print_scrollable( const catacurses::window &w, int begin_line, const std::string &text,
-                      const nc_color &base_color, const std::string &scroll_msg );
-/**
- * Fold and print text in the given window. The function handles @ref color_tags and
- * uses them while printing.
- *
- * @param w Window we are printing in
- * @param begin The (row, column) index on which to start.
- * @param width The width used to fold the text (see @ref foldstring). `width + begin_y` should be
- * less than the window width, otherwise the lines will be wrapped by the curses system, which
- * defeats the purpose of using `foldstring`.
- * @param base_color The initially used color. This can be overridden using color tags.
- * @param text Actual message to print
- * @param split Character after string is folded
- * @return The number of lines of the formatted text (after folding). This may be larger than
- * the height of the window.
- */
-int fold_and_print( const catacurses::window &w, const point &begin, int width,
-                    const nc_color &base_color, const std::string &text, char split = ' ' );
-/**
- * Same as other @ref fold_and_print, but does string formatting via @ref string_format.
- */
-template<typename ...Args>
-inline int fold_and_print( const catacurses::window &w, const point &begin,
-                           const int width, const nc_color &base_color,
-                           const char *const mes, Args &&... args )
-{
-    return fold_and_print( w, begin, width, base_color, string_format( mes,
-                           std::forward<Args>( args )... ) );
-}
-/**
- * Like @ref fold_and_print, but starts the output with the N-th line of the folded string.
- * This can be used for scrolling large texts. Parameters have the same meaning as for
- * @ref fold_and_print, the function therefore handles @ref color_tags correctly.
- *
- * @param w Window we are printing in
- * @param begin The (row,column) index on which to start.
- * @param width The width used to fold the text (see @ref foldstring). `width + begin_y` should be
- * @param begin_line The index of the first line (of the folded string) that is to be printed.
- * The function basically removes all lines before this one and prints the remaining lines
- * with `fold_and_print`.
- * @param base_color The initially used color. This can be overridden using color tags.
- * @param text Actual message to print
- * @return Same as `fold_and_print`: the number of lines of the text (after folding). This is
- * always the same value, regardless of `begin_line`, it can be used to determine the maximal
- * value for `begin_line`.
- */
-int fold_and_print_from( const catacurses::window &w, const point &begin, int width,
-                         int begin_line, const nc_color &base_color, const std::string &text );
-/**
- * Same as other @ref fold_and_print_from, but does formatting via @ref string_format.
- */
-template<typename ...Args>
-inline int fold_and_print_from( const catacurses::window &w, const point &begin,
-                                const int width, const int begin_line, const nc_color &base_color,
-                                const char *const mes, Args &&... args )
-{
-    return fold_and_print_from( w, begin, width, begin_line, base_color,
-                                string_format( mes, std::forward<Args>( args )... ) );
-}
-/**
- * Prints a single line of text. The text is automatically trimmed to fit into the given
- * width. The function handles @ref color_tags correctly.  It does not handle any other
- * tags, and does not handle line breaks.
- *
- * @param w Window we are printing in
- * @param begin The coordinates of line start (curses coordinates)
- * @param width Maximal width of the printed line, if the text is longer, it is cut off.
- * @param base_color The initially used color. This can be overridden using color tags.
- * @param text Actual message to print
- */
-void trim_and_print( const catacurses::window &w, const point &begin, int width,
-                     const nc_color &base_color, const std::string &text,
-                     report_color_error color_error = report_color_error::yes );
 std::string trim_by_length( const std::string &text, int width );
-template<typename ...Args>
-inline void trim_and_print( const catacurses::window &w, const point &begin,
-                            const int width, const nc_color &base_color,
-                            const char *const mes, Args &&... args )
-{
-    return trim_and_print( w, begin, width, base_color,
-                           string_format( mes, std::forward<Args>( args )... ) );
-}
-template<typename ...Args>
-inline void trim_and_print( const catacurses::window &w, const point &begin,
-                            const int width, const nc_color &base_color,
-                            const report_color_error color_error,
-                            const char *const mes, Args &&... args )
-{
-    return trim_and_print( w, begin, width, base_color,
-                           string_format( mes, std::forward<Args>( args )... ),
-                           color_error );
-}
-void center_print( const catacurses::window &w, int y, const nc_color &FG,
-                   const std::string &text );
-int right_print( const catacurses::window &w, int line, int right_indent,
-                 const nc_color &FG, const std::string &text );
-void insert_table( const catacurses::window &w, int pad, int line, int columns,
-                   const nc_color &FG, const std::string &divider, bool r_align,
-                   const std::vector<std::string> &data );
 std::string satiety_bar( int calpereffv );
 std::string healthy_bar( int healthy );
-void scrollable_text( const std::function<catacurses::window()> &init_window,
-                      const std::string &title, const std::string &text );
 void add_folded_name_and_value( std::vector<std::string> &current_vector, const std::string &name,
                                 int value, int field_width );
 void add_folded_name_and_value( std::vector<std::string> &current_vector, const std::string &name,
@@ -359,119 +219,15 @@ std::string trimmed_name_and_value( const std::string &name, int value,
                                     int field_width );
 std::string trimmed_name_and_value( const std::string &name, const std::string &value,
                                     int field_width );
-
-void wputch( const catacurses::window &w, const nc_color &FG, int ch );
-// Using int ch is deprecated, use an UTF-8 encoded string instead
-void mvwputch( const catacurses::window &w, const point &p, const nc_color &FG, int ch );
-void mvwputch( const catacurses::window &w, const point &p, const nc_color &FG,
-               const std::string &ch );
-// Using int ch is deprecated, use an UTF-8 encoded string instead
-void mvwputch_inv( const catacurses::window &w, const point &p, const nc_color &FG, int ch );
-void mvwputch_inv( const catacurses::window &w, const point &p, const nc_color &FG,
-                   const std::string &ch );
-// Using int ch is deprecated, use an UTF-8 encoded string instead
-void mvwputch_hi( const catacurses::window &w, const point &p, const nc_color &FG, int ch );
-void mvwputch_hi( const catacurses::window &w, const point &p, const nc_color &FG,
-                  const std::string &ch );
-// draws a colored line of characters
-void mvwhline( const catacurses::window &win, const point &p, const nc_color &color, int ch,
-               int n );
-void mvwvline( const catacurses::window &win, const point &p, const nc_color &color, int ch,
-               int n );
-// draws a filled rectangle starting at p
-void mvwrectf( const catacurses::window &win, const point &p, int ch, int w, int h );
-void mvwrectf( const catacurses::window &win, const point &p, const nc_color &color, int ch, int w,
-               int h );
-
-void mvwprintz( const catacurses::window &w, const point &p, const nc_color &FG,
-                const std::string &text );
-template<typename ...Args>
-inline void mvwprintz( const catacurses::window &w, const point &p, const nc_color &FG,
-                       const char *const mes, Args &&... args )
-{
-    mvwprintz( w, p, FG, string_format( mes, std::forward<Args>( args )... ) );
-}
-
-void wprintz( const catacurses::window &w, const nc_color &FG, const std::string &text );
-template<typename ...Args>
-inline void wprintz( const catacurses::window &w, const nc_color &FG, std::string_view mes,
-                     Args &&... args )
-{
-    wprintz( w, FG, string_format( mes, std::forward<Args>( args )... ) );
-}
-
 std::string wrap60( const std::string &text );
-
-void draw_custom_border(
-    const catacurses::window &w, catacurses::chtype ls = 1, catacurses::chtype rs = 1,
-    catacurses::chtype ts = 1, catacurses::chtype bs = 1, catacurses::chtype tl = 1,
-    catacurses::chtype tr = 1, catacurses::chtype bl = 1, catacurses::chtype br = 1,
-    const nc_color &FG = BORDER_COLOR, const point &pos = point::zero, int height = 0, int width = 0 );
-void draw_border( const catacurses::window &w, nc_color border_color = BORDER_COLOR,
-                  const std::string &title = "", nc_color title_color = c_light_red );
-void draw_border_below_tabs( const catacurses::window &w, nc_color border_color = BORDER_COLOR );
-
-class border_helper
-{
-    public:
-        class border_info
-        {
-            public:
-                void set( const point &pos, const point &size );
-
-                // Prevent accidentally copying the return value from border_helper::add_border
-                border_info( const border_info & ) = delete;
-                border_info( border_info && ) = default;
-                border_info &operator=( const border_info & ) = delete;
-                border_info &operator=( border_info && ) = default;
-
-                friend class border_helper;
-            private:
-                explicit border_info( border_helper &helper );
-
-                point pos;
-                point size;
-                std::reference_wrapper<border_helper> helper;
-        };
-
-        border_info &add_border();
-        void draw_border( const catacurses::window &win, nc_color border_color = BORDER_COLOR );
-
-        friend class border_info;
-    private:
-        struct border_connection {
-            bool top = false;
-            bool right = false;
-            bool bottom = false;
-            bool left = false;
-
-            int as_curses_line() const;
-        };
-        std::optional<std::map<point, border_connection>> border_connection_map;
-
-        std::forward_list<border_info> border_info_list;
-};
 
 std::string word_rewrap( const std::string &ins, int width, uint32_t split = ' ' );
 std::vector<size_t> get_tag_positions( std::string_view s );
 std::vector<std::string> split_by_color( std::string_view s );
 
-bool query_yn( const std::string &text );
-template<typename ...Args>
-inline bool query_yn( const char *const msg, Args &&... args )
-{
-    return query_yn( string_format( msg, std::forward<Args>( args )... ) );
-}
-
 enum class query_ynq_result {
     quit, no, yes
 };
-query_ynq_result query_ynq( const std::string &text );
-template<typename ...Args>
-inline query_ynq_result query_ynq( const char *const msg, Args &&... args )
-{
-    return query_ynq( string_format( msg, std::forward<Args>( args )... ) );
-}
 
 //text query for getting integer input
 bool query_int( int &result, bool show_default, const std::string &text );
@@ -483,30 +239,6 @@ inline bool query_int( int &result, bool show_default, const char *const msg, Ar
 
 std::vector<std::string> get_hotkeys( std::string_view s );
 
-/**
- * @name Popup windows
- *
- * Each function displays a popup (above all other windows) with the given (formatted)
- * text. The popup function with the flags parameters does all the work, the other functions
- * call it with specific flags. The function can be called with a bitwise combination of flags.
- *
- * The functions return the key (taken from @ref getch) that was entered by the user.
- *
- * The message is a printf-like string. It may contain @ref color_tags, which are used while printing.
- *
- * - PF_GET_KEY cancels the popup on *any* user input.
- *   Without the flag the popup is only canceled when the user enters new-line, Space and Escape.
- *   This flag is passed by @ref popup_getkey.
- * - PF_ON_TOP makes the window appear on the top of the screen (at the upper most row). Without
- *   this flag, the popup is centered on the screen.
- *   The flag is passed by @ref popup_top.
- * - PF_FULLSCREEN makes the window have a size of `FULL_SCREEN_WIDTH` and `FULL_SCREEN_HEIGHT`.
- *   The `FULL_SCREEN` part is a misnomer from legacy code as the popup is not actually full-screen.
- *   This flag is passed by @ref full_screen_popup.
- * - PF_NONE is a placeholder for none of the above flags.
- *
- */
-/*@{*/
 enum PopupFlags {
     PF_NONE        = 0,
     PF_GET_KEY     = 1 << 0,
@@ -520,28 +252,6 @@ inline auto  format_as( PopupFlags pf )
 }
 
 PopupFlags popup_flag_from_string( const std::string &str );
-
-template<typename ...Args>
-inline int popup_getkey( const char *const mes, Args &&... args )
-{
-    return popup( string_format( mes, std::forward<Args>( args )... ), PF_GET_KEY );
-}
-template<typename ...Args>
-inline void popup_top( const char *const mes, Args &&... args )
-{
-    popup( string_format( mes, std::forward<Args>( args )... ), PF_ON_TOP );
-}
-template<typename ...Args>
-inline void popup( const char *mes, Args &&... args )
-{
-    popup( string_format( mes, std::forward<Args>( args )... ), PF_NONE );
-}
-int popup( const std::string &text, PopupFlags flags = PF_NONE );
-template<typename ...Args>
-inline void full_screen_popup( const char *mes, Args &&... args )
-{
-    popup( string_format( mes, std::forward<Args>( args )... ), PF_FULLSCREEN );
-}
 
 /*@}*/
 std::string format_item_info( const std::vector<iteminfo> &vItemDisplay,
@@ -598,29 +308,12 @@ struct item_info_data {
         unsigned int padding = 1;
 };
 
-input_event draw_item_info( const catacurses::window &win, item_info_data &data );
-
-input_event draw_item_info( int iLeft, int iWidth, int iTop, int iHeight, item_info_data &data );
-
-input_event draw_item_info( const std::function<catacurses::window()> &init_window,
-                            item_info_data &data );
-
 enum class item_filter_type : int {
     FIRST = 1, // used for indexing into tables
     FILTER = 1,
     LOW_PRIORITY = 2,
     HIGH_PRIORITY = 3
 };
-/**
- * Write some tips (such as precede items with - to exclude them) onto the window.
- *
- * @param win Window we are drawing in
- * @param starty Where to start relative to the top of the window.
- * @param height Every row from starty to starty + height - 1 will be cleared before printing the rules.
- * @param type Filter to use when drawing
-*/
-void draw_item_filter_rules( const catacurses::window &win, int starty, int height,
-                             item_filter_type type );
 /**
  * Get the tips printed by `draw_item_filter_rules` as a string.
  * @param type Filter to use when drawing
@@ -653,10 +346,6 @@ std::string string_replace( std::string text, const std::string &before, const s
 std::string replace_colors( std::string text );
 std::string uppercase_first_letter( std::string_view str );
 std::string lowercase_first_letter( std::string_view str );
-size_t shortcut_print( const catacurses::window &w, const point &p, nc_color text_color,
-                       nc_color shortcut_color, const std::string &fmt );
-size_t shortcut_print( const catacurses::window &w, nc_color text_color, nc_color shortcut_color,
-                       const std::string &fmt );
 std::string shortcut_text( nc_color shortcut_color, const std::string &fmt );
 
 /**
@@ -814,82 +503,6 @@ std::string get_labeled_bar( double val, int width, const std::string &label,
  */
 std::string get_labeled_bar( double val, int width, const std::string &label, char c );
 
-void draw_tab( const catacurses::window &w, int iOffsetX, std::string_view sText,
-               bool bSelected );
-inclusive_rectangle<point> draw_subtab( const catacurses::window &w, int iOffsetX,
-                                        const std::string &sText, bool bSelected,
-                                        bool bDecorate = true, bool bDisabled = false );
-
-// Draws multiple tabs, with the titles specified in tab_texts.
-// Also draws the line beneath the tabs and corners at the ends.
-// The selected tab (specified by current_tab) is drawn differently.
-// In total, something like the following:
-//   ┌──────┐ ┌──────┐
-//   │ TAB1 │ │ TAB2 │
-// ┌─┴──────┴─┘      └───────────┐
-std::map<size_t, inclusive_rectangle<point>> draw_tabs( const catacurses::window &,
-        const std::vector<std::string> &tab_texts, size_t current_tab, size_t offset = 0 );
-// As above, but specify current tab by its label rather than position
-std::map<std::string, inclusive_rectangle<point>> draw_tabs( const catacurses::window &,
-        const std::vector<std::string> &tab_texts, const std::string &current_tab );
-
-// This overload of draw_tabs is intended for use when you track the current
-// tab via some other value (like an enum) linked to each tab.  Expected use
-// looks something like this:
-//
-// tab_mode current_tab = ...;
-// const std::vector<std::pair<tab_mode, std::string>> tabs = {
-//      { tab_mode::first_tab, _( "FIRST_TAB" ) },
-//      { tab_mode::second_tab, _( "SECOND_TAB" ) },
-// };
-// draw_tabs( w, tabs, current_tab );
-template<typename TabList, typename CurrentTab, typename = std::enable_if_t<
-             std::is_same_v<CurrentTab,
-                            std::remove_const_t<typename TabList::value_type::first_type>>>>
-             std::map<CurrentTab, inclusive_rectangle<point>> draw_tabs( const catacurses::window &w,
-                     const TabList &tab_list, const CurrentTab &current_tab )
-{
-    std::vector<std::string> tab_text;
-    std::transform( tab_list.begin(), tab_list.end(), std::back_inserter( tab_text ),
-    []( const typename TabList::value_type & pair ) {
-        return pair.second;
-    } );
-    auto current_tab_it = std::find_if( tab_list.begin(), tab_list.end(),
-    [&current_tab]( const typename TabList::value_type & pair ) {
-        return pair.first == current_tab;
-    } );
-    cata_assert( current_tab_it != tab_list.end() );
-    std::map<size_t, inclusive_rectangle<point>> tab_map =
-                draw_tabs( w, tab_text, std::distance( tab_list.begin(), current_tab_it ) );
-
-    std::map<CurrentTab, inclusive_rectangle<point>> ret_map;
-    size_t i = 0;
-    for( const typename TabList::value_type &pair : tab_list ) {
-        if( tab_map.count( i ) > 0 ) {
-            ret_map.emplace( pair.first, tab_map.at( i ) );
-        }
-        i++;
-    }
-    return ret_map;
-}
-
-// Similar to the above, but where the order of tabs is specified separately
-// TabList is expected to be a map type.
-template<typename TabList, typename TabKeys, typename CurrentTab, typename = std::enable_if_t<
-             std::is_same_v<CurrentTab,
-                            std::remove_const_t<typename TabList::value_type::first_type>>>>
-             std::map<CurrentTab, inclusive_rectangle<point>> draw_tabs( const catacurses::window &w,
-                     const TabList &tab_list, const TabKeys &keys, const CurrentTab &current_tab )
-{
-    std::vector<typename TabList::value_type> ordered_tab_list;
-    for( const auto &key : keys ) {
-        auto it = tab_list.find( key );
-        cata_assert( it != tab_list.end() );
-        ordered_tab_list.push_back( *it );
-    }
-    return draw_tabs( w, ordered_tab_list, current_tab );
-}
-
 /**
  * Produces the largest subset of a list of tabs (for draw_tabs or draw_subtab) that can be displayed within max_width
  *
@@ -929,51 +542,8 @@ struct best_fit {
 best_fit find_best_fit_in_size( const std::vector<int> &size_of_items_to_fit, const int &selected,
                                 const int &allowed_size, const int &spacer_size = 0, const int &continuation_marker_size = 0 );
 
-// Legacy function, use class scrollbar instead!
-void draw_scrollbar( const catacurses::window &window, int iCurrentLine,
-                     int iContentHeight, int iNumLines, const point &offset = point::zero,
-                     nc_color bar_color = c_white, bool bDoNotScrollToEnd = false );
 void calcStartPos( int &iStartPos, int iCurrentLine, int iContentHeight,
                    int iNumEntries );
-
-class scrollbar
-{
-    public:
-        scrollbar();
-        // relative position of the scrollbar to the window
-        scrollbar &offset_x( int offx );
-        scrollbar &offset_y( int offy );
-        // total number of lines
-        scrollbar &content_size( int csize );
-        // index of the beginning line
-        scrollbar &viewport_pos( int vpos );
-        // number of lines shown
-        scrollbar &viewport_size( int vsize );
-        // window border color
-        scrollbar &border_color( nc_color border_c );
-        // scrollbar arrow color
-        scrollbar &arrow_color( nc_color arrow_c );
-        // scrollbar slot color
-        scrollbar &slot_color( nc_color slot_c );
-        // scrollbar bar color
-        scrollbar &bar_color( nc_color bar_c );
-        // can viewport_pos go beyond (content_size - viewport_size)?
-        scrollbar &scroll_to_last( bool scr2last );
-        // Sets up ability for the scrollbar to be dragged with the mouse
-        scrollbar &set_draggable( input_context &ctxt );
-        // draw the scrollbar to the window
-        void apply( const catacurses::window &window, bool draw_unneeded = false );
-        // Checks if the user is dragging the scrollbar with the mouse (set_draggable first)
-        bool handle_dragging( const std::string &action, const std::optional<point> &coord,
-                              int &position );
-    private:
-        int offset_x_v, offset_y_v;
-        int content_size_v, viewport_pos_v, viewport_size_v;
-        nc_color border_color_v, arrow_color_v, slot_color_v, bar_color_v;
-        bool scroll_to_last_v;
-        bool dragging = false;
-        inclusive_rectangle<point> scrollbar_area;
-};
 
 struct multiline_list_entry {
     bool active = false;
@@ -982,123 +552,11 @@ struct multiline_list_entry {
     std::vector<std::string> folded_text;
 };
 
-/** A class for handling and displaying lists of folded text
- * Handles folding of text, figuring out what text to display in the window, printing,
- * and standardized navigation.
- * Basic usage:
- * 1. Create a multiline_list( w ) where the window w is only used for this list
- * 2. Call create_entries() with the list data, ensuring that get_entry() is defined in the
- * data class
- * 3. Call set_up_navigation() with the local input_context to ensure all required actions
- * are registered
- * 4. Call print_entries() to display all of the folded text that fits and a scrollbar in
- * the window
- * 5. Call handle_navigation() to handle scrolling and selection of the text, including
- * arrow keys, page up/down, home/end, mousewheel scrolling, scrolling based on mouse position,
- * and click-and-drag of the scrollbar
- * 6. Call fold_entries() when the window is resized
- * See dialogue_win.cpp for example usage
- **/
-class multiline_list
-{
-        bool has_prefix;
-        int entry_position;
-        int offset_position;
-        int mouseover_position;
-        std::chrono::time_point<std::chrono::steady_clock> mouseover_delay_end;
-        size_t mouseover_accel_counter = 1;
-        std::vector<multiline_list_entry> entries;
-        std::vector<int> entry_sizes;
-        int total_length;
-        std::map<size_t, inclusive_rectangle<point>> entry_map;
-
-        std::unique_ptr<scrollbar> list_sb;
-        catacurses::window &w;
-
-        void add_entry( const multiline_list_entry &entry );
-        void create_entry_prep();
-        void print_line( int entry, const point &start, const std::string &text );
-
-    public:
-        explicit multiline_list( catacurses::window &win ) : w( win ) {
-            list_sb = std::make_unique<scrollbar>();
-        }
-
-        void activate_entry( size_t entry_pos, bool exclusive );
-
-        template <typename T> void create_entries( const std::vector<T> &entry_data ) {
-            create_entry_prep();
-            for( const T &entry : entry_data ) {
-                add_entry( entry.get_entry() );
-            }
-            fold_entries();
-        }
-
-        void fold_entries();
-        int get_entry_pos() const {
-            return entry_position;
-        }
-        int get_offset_pos() const {
-            return offset_position;
-        }
-        int get_entry_from_offset();
-        int get_entry_from_offset( int offset );
-        int get_offset_from_entry();
-        int get_offset_from_entry( int entry );
-        bool handle_navigation( std::string &action, input_context &ctxt );
-        void print_entries();
-        void set_entry_pos( int entry_pos, bool looping );
-        void set_offset_pos( int offset_pos, bool update_selection );
-        void set_up_navigation( input_context &ctxt );
-};
-
-/** A simple scrolling view onto some text.  Given a window, it will use the
- * leftmost column for the scrollbar and fill the rest with text.  When the
- * scrollbar is not needed it prints a vertical border in place of it, so the
- * expectation is that the given window will overlap the left edge of a
- * bordered window if one exists.
- * (Options to e.g. not print the border would be easy to add if needed).
- * Update the text with set_text (it will be wrapped for you).
- * scroll_up and scroll_down are expected to be called from handlers for the
- * keys used for that purpose.
- * Call draw when drawing related UI stuff.  draw calls werase/wnoutrefresh for its
- * window internally.
- * Has some built-in default navigation options, including mousewheel scrolling
- * when the mouse is over the window (tiles only) and a click-and-drag scrollbar
- * (technically works in curses, but is smoother in tiles).
- **/
 enum scrolling_key_scheme : int {
     no_scheme,
     angle_bracket_scroll,
     arrow_scroll,
     page_page
-};
-class scrolling_text_view
-{
-    public:
-        explicit scrolling_text_view( catacurses::window &w ) : w_( w ) {}
-
-        bool handle_navigation( const std::string &action, input_context &ctxt );
-        void set_up_navigation( input_context &ctxt,
-                                scrolling_key_scheme scheme = scrolling_key_scheme::no_scheme, bool enable_paging = false );
-        void set_text( const std::string &text, bool scroll_to_top = true );
-        void scroll_up();
-        void scroll_down();
-        void page_up();
-        void page_down();
-        void draw( const nc_color &base_color );
-    private:
-        int text_width();
-        int num_lines();
-        int max_offset();
-
-        catacurses::window &w_;
-        std::vector<std::string> text_;
-        int offset_ = 0;
-        std::string scroll_up_action;
-        std::string scroll_down_action;
-        bool paging_enabled = false;
-        scrollbar text_view_scrollbar;
 };
 
 class scrollingcombattext

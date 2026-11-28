@@ -46,8 +46,12 @@
 #include "creature_tracker.h"
 #include "cuboid_rectangle.h"
 #include "cursesdef.h"
+#include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/menus/dialogue_prompts.h"
 #include "legacy_frontends/menus/game_inventory_ui.h"
+#include "legacy_frontends/menus/game_tile_info_ui.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/iexamine_prompts.h"
 #include "legacy_frontends/menus/item_prompts.h"
@@ -97,6 +101,7 @@
 #include "npctrade.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
@@ -4465,19 +4470,6 @@ hint_rating rate_action_wield( const avatar &you, const item &it )
 
 } // namespace
 
-void game::climb_down_menu_gen( const tripoint_bub_ms &examp, uilist &cmenu )
-{
-    climb_down_menu_gen( get_avatar(), examp, cmenu );
-}
-
-void game::climb_down_menu_gen( Character &you, const tripoint_bub_ms &examp, uilist &cmenu )
-{
-    for( const ccb::internal::game_split::climb_down_option_entry &opt :
-         ccb::internal::game_split::collect_climb_down_options( you, examp ) ) {
-        cmenu.addentry( opt.encoded_id, opt.enabled, opt.hotkey, opt.text );
-    }
-}
-
 /* item submenu for 'i' and '/'
 * It use draw_item_info to draw item info and action menu
 *
@@ -5349,7 +5341,8 @@ look_around_result game::look_around(
         ui = std::make_unique<ui_adaptor>();
         ui->on_screen_resize( [&]( ui_adaptor & ui ) {
             int panel_width = panel_manager::get_manager().get_current_layout().panels().begin()->get_width();
-            int height = pixel_minimap_option ? TERMY - getmaxy( w_pixel_minimap ) : TERMY;
+            int height = pixel_minimap_option ? TERMY - getmaxy( game_windows( *this ).w_pixel_minimap ) :
+                         TERMY;
 
             if( height < panel_width / 2 ) {
                 height = panel_width / 2;
@@ -5471,7 +5464,7 @@ look_around_result game::look_around(
 
             int first_line = 1;
             const int last_line = getmaxy( w_info ) - 4;
-            pre_print_all_tile_info( lp, w_info, first_line, last_line, cache );
+            game_tile_info_ui::pre_print_all_tile_info( *this, lp, w_info, first_line, last_line, cache );
 
             wnoutrefresh( w_info );
         } );
@@ -5613,7 +5606,8 @@ look_around_result game::look_around(
             if( edge_scrolling ) {
                 center += action == "MOUSE_MOVE" ? edge_scroll * 2 : edge_scroll;
             } else if( action == "MOUSE_MOVE" ) {
-                const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
+                const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( game_windows(
+                        *this ).w_terrain,
                     ter_view_p.raw().xy(),
                     true );
                 if( mouse_pos ) {
@@ -5769,11 +5763,12 @@ void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bo
 
     ter_view_p = center;
 
-    here.draw( w_terrain, tripoint_bub_ms( center ) );
+    map_draw_ui::draw( here, game_windows( *this ).w_terrain, tripoint_bub_ms( center ) );
 
     if( draw_sounds ) {
-        draw_footsteps( w_terrain, tripoint_rel_ms( -center.x(), -center.y(), center.z() ) + point( POSX,
-                POSY ) );
+        draw_footsteps( game_windows( *this ).w_terrain, tripoint_rel_ms( -center.x(), -center.y(),
+                center.z() ) + point( POSX,
+                                      POSY ) );
     }
 
     for( Creature &critter : all_creatures() ) {
@@ -5784,7 +5779,7 @@ void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bo
         const tripoint_bub_ms &final_destination = destination_preview.back();
         tripoint_bub_ms line_center = pos + u.view_offset;
         draw_line( final_destination, line_center, destination_preview, true );
-        mvwputch( w_terrain,
+        mvwputch( game_windows( *this ).w_terrain,
                   final_destination.xy().raw() - u.view_offset.xy().raw() +
                   point( POSX - pos.x(), POSY - pos.y() ), c_white, 'X' );
     }
@@ -5830,16 +5825,17 @@ item_location pick_mortar_projectile(
 
 } // namespace ccb::legacy_frontends::menus
 
-void Creature::draw( const catacurses::window &w, const point_bub_ms &origin, bool inverted ) const
+void creature_ui::draw( const Creature &c, const catacurses::window &w,
+                        const point_bub_ms &origin, bool inverted )
 {
-    draw( w, tripoint_bub_ms( origin, posz() ), inverted );
+    draw( c, w, tripoint_bub_ms( origin, c.posz() ), inverted );
 }
 
-void Creature::draw( const catacurses::window &w, const tripoint_bub_ms &origin,
-                     bool inverted ) const
+void creature_ui::draw( const Creature &c, const catacurses::window &w,
+                        const tripoint_bub_ms &origin, bool inverted )
 {
     map &here = get_map();
-    const tripoint_bub_ms pos = pos_bub( here );
+    const tripoint_bub_ms pos = c.pos_bub( here );
 
     if( is_draw_tiles_mode() ) {
         return;
@@ -5847,22 +5843,39 @@ void Creature::draw( const catacurses::window &w, const tripoint_bub_ms &origin,
 
     point draw( point( getmaxx( w ) / 2 + pos.x(), getmaxy( w ) / 2 + pos.y() ) - origin.xy().raw() );
     if( inverted ) {
-        mvwputch_inv( w, draw, basic_symbol_color(), symbol() );
-    } else if( is_symbol_highlighted() ) {
-        mvwputch_hi( w, draw, basic_symbol_color(), symbol() );
+        mvwputch_inv( w, draw, c.basic_symbol_color(), c.symbol() );
+    } else if( c.is_symbol_highlighted() ) {
+        mvwputch_hi( w, draw, c.basic_symbol_color(), c.symbol() );
     } else {
-        mvwputch( w, draw, symbol_color(), symbol() );
+        mvwputch( w, draw, c.symbol_color(), c.symbol() );
     }
 }
 
-int avatar::print_info( const catacurses::window &w, int vStart, int, int column ) const
+int creature_ui::print_info( const Creature &c, const catacurses::window &w, int vStart,
+                             int vLines, int column )
+{
+    if( const avatar *a = c.as_avatar() ) {
+        return print_avatar_info( *a, w, vStart, vLines, column );
+    }
+    if( const npc *n = c.as_npc() ) {
+        return print_npc_info( *n, w, vStart, vLines, column );
+    }
+    if( const monster *m = c.as_monster() ) {
+        return print_monster_info( *m, w, vStart, vLines, column );
+    }
+    return vStart;
+}
+
+int creature_ui::print_avatar_info( const avatar &a, const catacurses::window &w, int vStart, int,
+                                    int column )
 {
     return vStart + fold_and_print( w, point( column, vStart ), getmaxx( w ) - column - 1, c_dark_gray,
                                     _( "You (%s)" ),
-                                    get_name() ) - 1;
+                                    a.get_name() ) - 1;
 }
 
-int npc::print_info( const catacurses::window &w, int line, int vLines, int column ) const
+int creature_ui::print_npc_info( const npc &n, const catacurses::window &w, int line, int vLines,
+                                 int column )
 {
     const map &here = get_map();
 
@@ -5873,38 +5886,38 @@ int npc::print_info( const catacurses::window &w, int line, int vLines, int colu
     mvwprintz( w, point( column, line++ ), c_light_blue, _( "-----CHARACTER-----" ) );
 
     // Print health bar and NPC name on the first line.
-    std::pair<std::string, nc_color> bar = get_hp_bar( hp_percentage(), 100 );
+    std::pair<std::string, nc_color> bar = get_hp_bar( n.hp_percentage(), 100 );
     mvwprintz( w, point( column, line ), bar.second, bar.first );
     const int bar_max_width = 5;
     const int bar_width = utf8_width( bar.first );
     mvwhline( w, point( column + 3, line ), c_white, '.', bar_max_width - bar_width );
     line += fold_and_print( w, point( column + bar_max_width + 1, line ),
-                            iWidth - bar_max_width - 1, basic_symbol_color(), get_name() );
+                            iWidth - bar_max_width - 1, n.basic_symbol_color(), n.get_name() );
 
     Character &player_character = get_player_character();
     // Hostility and current attitude indicator on the second line.
-    Attitude att = attitude_to( player_character );
+    Creature::Attitude att = n.attitude_to( player_character );
     const std::pair<translation, nc_color> res = Creature::get_attitude_ui_data( att );
     mvwprintz( w, point( column, line++ ), res.second, res.first.translated() );
     wprintz( w, c_light_gray, ";" );
-    wprintz( w, symbol_color(), " %s", npc_attitude_name( get_attitude() ) );
+    wprintz( w, n.symbol_color(), " %s", npc_attitude_name( n.get_attitude() ) );
 
     // Awareness indicator on the third line.
-    std::string senses_str = sees( here, player_character ) ? _( "Aware of your presence" ) :
+    std::string senses_str = n.sees( here, player_character ) ? _( "Aware of your presence" ) :
                              _( "Unaware of you" );
     line += fold_and_print( w, point( column, line ), iWidth,
-                            sees( here, player_character ) ? c_yellow : c_green,
+                            n.sees( here, player_character ) ? c_yellow : c_green,
                             senses_str );
 
     // Print what item the NPC is holding if any on the fourth line.
-    if( is_armed() ) {
+    if( n.is_armed() ) {
         line += fold_and_print( w, point( column, line ), iWidth, c_red,
                                 std::string( "<color_light_gray>" ) + _( "Wielding: " ) + std::string( "</color>" ) +
-                                get_wielded_item()->tname() );
+                                n.get_wielded_item()->tname() );
     }
 
     // Worn gear list on following lines.
-    const std::list<item_location> visible_worn_items = get_visible_worn_items();
+    const std::list<item_location> visible_worn_items = n.get_visible_worn_items();
     const std::string worn_str = enumerate_as_string( visible_worn_items.begin(),
     visible_worn_items.end(), []( const item_location & it ) {
         return it.get_item()->tname();
@@ -5924,8 +5937,8 @@ int npc::print_info( const catacurses::window &w, int line, int vLines, int colu
         return line;
     }
 
-    int visibility_cap = player_character.get_mutation_visibility_cap( this );
-    const std::string trait_str = visible_mutations( visibility_cap );
+    int visibility_cap = player_character.get_mutation_visibility_cap( &n );
+    const std::string trait_str = n.visible_mutations( visibility_cap );
     if( !trait_str.empty() ) {
         std::vector<std::string> trait_lines = foldstring( _( "Traits: " ) + trait_str, iWidth );
         int trait_numlines = trait_lines.size();

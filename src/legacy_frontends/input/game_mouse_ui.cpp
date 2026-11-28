@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "coordinates.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
@@ -36,7 +37,8 @@ bool game::handle_mouseview( input_context &ctxt, std::string &action )
     do {
         action = ctxt.handle_input();
         if( action == "MOUSE_MOVE" ) {
-            const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
+            const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( game_windows(
+                    *this ).w_terrain,
                 ter_view_p.raw().xy(),
                 true );
             if( mouse_pos && ( !liveview_pos || *mouse_pos != *liveview_pos ) ) {

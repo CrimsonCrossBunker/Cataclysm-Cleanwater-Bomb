@@ -608,9 +608,9 @@ bool game::handle_action()
                 return false;
             }
 
-            const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates( w_terrain,
-                ter_view_p.raw().xy(),
-                true );
+            const std::optional<tripoint_bub_ms> mouse_pos =
+                ccb::legacy_frontends::menus::get_terrain_mouse_coordinates(
+                    *this, ctxt, ter_view_p.raw().xy(), true );
             if( !mouse_pos ) {
                 return false;
             }

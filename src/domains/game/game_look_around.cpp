@@ -34,6 +34,7 @@
 #include "debug.h"
 #include "debug_capture.h"
 #include "legacy_frontends/menus/editmap.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "flexbuffer_json-inl.h"
@@ -220,11 +221,12 @@ void draw_trail( const tripoint_bub_ms &start, const tripoint_bub_ms &end, const
             sym = 'v';
         }
         if( pts.empty() ) {
-            mvwputch( g->w_terrain, point( POSX, POSY ), c_white, sym );
+            ccb::legacy_frontends::menus::draw_terrain_putch( *g, point( POSX, POSY ), c_white, sym );
         } else {
-            mvwputch( g->w_terrain, pts.back().raw().xy() - player_character.view_offset.xy().raw() +
-                      point( POSX - pos.x(), POSY - pos.y() ),
-                      c_white, sym );
+            ccb::legacy_frontends::menus::draw_terrain_putch(
+                *g, pts.back().raw().xy() - player_character.view_offset.xy().raw() +
+                point( POSX - pos.x(), POSY - pos.y() ),
+                c_white, sym );
         }
     }
 }

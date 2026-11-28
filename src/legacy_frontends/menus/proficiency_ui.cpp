@@ -17,6 +17,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "memory_fast.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "proficiency.h"
 #include "string_formatter.h"

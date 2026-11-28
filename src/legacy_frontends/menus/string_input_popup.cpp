@@ -11,6 +11,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "ret_val.h"
 #include "translation.h"

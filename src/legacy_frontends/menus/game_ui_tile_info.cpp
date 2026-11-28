@@ -54,13 +54,18 @@
 #include "game_ui.h"
 #include "iexamine.h"
 #include "imgui/imgui.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
 #include "item.h"
 #include "item_factory.h"
 #include "iteminfo_query.h"
 #include "itype.h"
+#include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/menus/creature_ui.h"
+#include "legacy_frontends/menus/game_tile_info_ui.h"
 #include "legacy_frontends/menus/iexamine_prompts.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/vehicle_ui.h"
 #include "lightmap.h"
 #include "magic_enchantment.h"
 #include "map.h"
@@ -78,6 +83,7 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmapbuffer.h"
 #include "legacy_frontends/menus/panels.h"
 #include "path_info.h"
@@ -101,6 +107,9 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#if !defined(TUI)
+    #include "legacy_frontends/curses/cursesport.h"
+#endif
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h"
     #include "legacy_frontends/sdl/sdl_utils.h"
@@ -129,11 +138,12 @@ static const std::map<creature_size, translation> monster_size_names_ui {
     { creature_size::huge, to_translation( "size adj", "huge" ) }
 };
 
-void game::print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                                const std::string_view area_name, int column,
-                                int &line,
-                                const int last_line,
-                                const visibility_variables &cache )
+void game_tile_info_ui::print_all_tile_info(
+    game &g_inst, const tripoint_bub_ms &lp, const catacurses::window &w_look,
+    const std::string_view area_name, int column,
+    int &line,
+    const int last_line,
+    const visibility_variables &cache )
 {
     map &here = get_map();
 
@@ -146,14 +156,14 @@ void game::print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::win
     switch( visibility ) {
         case visibility_type::CLEAR: {
             const optional_vpart_position vp = here.veh_at( lp );
-            print_terrain_info( lp, w_look, area_name, column, line, true );
-            print_fields_info( lp, w_look, column, line );
-            print_trap_info( lp, w_look, column, line );
+            print_terrain_info( g_inst, lp, w_look, area_name, column, line, true );
+            print_fields_info( g_inst, lp, w_look, column, line );
+            print_trap_info( g_inst, lp, w_look, column, line );
             print_part_con_info( lp, w_look, column, line );
-            print_creature_info( creature, w_look, column, line, last_line );
+            print_creature_info( g_inst, creature, w_look, column, line, last_line );
             print_vehicle_info( veh_pointer_or_null( vp ), vp ? vp->part_index() : -1, w_look, column, line,
                                 last_line );
-            print_items_info( lp, w_look, column, line, last_line );
+            print_items_info( g_inst, lp, w_look, column, line, last_line );
             print_graffiti_info( lp, w_look, column, line, last_line );
         }
         break;
@@ -162,21 +172,21 @@ void game::print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::win
         case visibility_type::DARK:
         case visibility_type::LIT:
         case visibility_type::HIDDEN:
-            print_terrain_info( lp, w_look, area_name, column, line, false );
+            print_terrain_info( g_inst, lp, w_look, area_name, column, line, false );
             print_visibility_info( w_look, column, line, visibility );
 
             static std::string raw_description;
             static std::string parsed_description;
             if( creature != nullptr ) {
-                const_dialogue d( get_const_talker_for( u ), get_const_talker_for( *creature ) );
-                const enchant_cache::special_vision sees_with_special = u.enchantment_cache->get_vision( d );
+                const_dialogue d( get_const_talker_for( g_inst.u ), get_const_talker_for( *creature ) );
+                const enchant_cache::special_vision sees_with_special = g_inst.u.enchantment_cache->get_vision( d );
                 if( !sees_with_special.is_empty() ) {
                     // handling against re-evaluation and snippet replacement on redraw
                     if( raw_description.empty() ) {
                         const enchant_cache::special_vision_descriptions special_vis_desc =
-                            u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
+                            g_inst.u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
                         raw_description = special_vis_desc.description.translated();
-                        parse_tags( raw_description, *u.as_character(), *creature );
+                        parse_tags( raw_description, *g_inst.u.as_character(), *creature );
                         parsed_description = raw_description;
                     }
                     mvwprintw( w_look, point( 1, ++line ), parsed_description );
@@ -217,8 +227,8 @@ void game::print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::win
     }
 }
 
-void game::print_visibility_info( const catacurses::window &w_look, int column, int &line,
-                                  visibility_type visibility )
+void game_tile_info_ui::print_visibility_info( const catacurses::window &w_look, int column,
+        int &line, visibility_type visibility )
 {
     const char *visibility_message = nullptr;
     switch( visibility ) {
@@ -246,8 +256,9 @@ void game::print_visibility_info( const catacurses::window &w_look, int column, 
     line += 2;
 }
 
-void game::print_terrain_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                               const std::string_view area_name, int column, int &line, bool visible )
+void game_tile_info_ui::print_terrain_info(
+    const game &g_inst, const tripoint_bub_ms &lp, const catacurses::window &w_look,
+    const std::string_view area_name, int column, int &line, bool visible )
 {
     map &here = get_map();
 
@@ -321,7 +332,7 @@ void game::print_terrain_info( const tripoint_bub_ms &lp, const catacurses::wind
     // Next print the string on any SIGN flagged furniture if any.
     std::string signage = here.get_signage( lp );
     if( !signage.empty() ) {
-        std::string sign_string = u.has_trait( trait_ILLITERATE ) ? "???" : signage;
+        std::string sign_string = g_inst.u.has_trait( trait_ILLITERATE ) ? "???" : signage;
         const int lines = fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
                                           _( "Sign: %s" ), sign_string );
         line += lines - 1;
@@ -353,9 +364,8 @@ void game::print_terrain_info( const tripoint_bub_ms &lp, const catacurses::wind
     ++line;
 }
 
-void game::print_furniture_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                                 int column,
-                                 int &line, bool visible )
+void game_tile_info_ui::print_furniture_info( const tripoint_bub_ms &lp,
+        const catacurses::window &w_look, int column, int &line, bool visible )
 {
     map &here = get_map();
 
@@ -432,9 +442,8 @@ void game::print_furniture_info( const tripoint_bub_ms &lp, const catacurses::wi
     }
 }
 
-void game::print_fields_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                              int column,
-                              int &line )
+void game_tile_info_ui::print_fields_info( const game &g_inst, const tripoint_bub_ms &lp,
+        const catacurses::window &w_look, int column, int &line )
 {
     map &here = get_map();
 
@@ -452,7 +461,7 @@ void game::print_fields_info( const tripoint_bub_ms &lp, const catacurses::windo
                                           here.ter( lp ) == ter_t_pit_shallow || here.ter( lp ) == ter_t_pit ) ) {
             const int max_width = getmaxx( w_look ) - column - 2;
             int lines = fold_and_print( w_look, point( column, ++line ), max_width, cur.color(),
-                                        get_fire_fuel_string( lp ) ) - 1;
+                                        g_inst.get_fire_fuel_string( lp ) ) - 1;
             line += lines;
         } else {
             mvwprintz( w_look, point( column, ++line ), cur.color(), cur.name() );
@@ -463,9 +472,8 @@ void game::print_fields_info( const tripoint_bub_ms &lp, const catacurses::windo
     mvwprintz( w_look, point( column, ++line ), c_white, "\n" );
 }
 
-void game::print_trap_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                            const int column,
-                            int &line )
+void game_tile_info_ui::print_trap_info( const game &g_inst, const tripoint_bub_ms &lp,
+        const catacurses::window &w_look, const int column, int &line )
 {
     map &here = get_map();
 
@@ -474,7 +482,7 @@ void game::print_trap_info( const tripoint_bub_ms &lp, const catacurses::window 
         return; // Nothing here!
     }
 
-    if( tr.can_see( lp, u ) ) {
+    if( tr.can_see( lp, g_inst.u ) ) {
         // Header. Only printed if we actually know there's a trap there. ;)
         mvwprintz( w_look, point( column, ++line ), c_light_blue, _( "-----TRAP-----" ) );
 
@@ -485,9 +493,8 @@ void game::print_trap_info( const tripoint_bub_ms &lp, const catacurses::window 
     }
 }
 
-void game::print_part_con_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                                const int column,
-                                int &line )
+void game_tile_info_ui::print_part_con_info( const tripoint_bub_ms &lp,
+        const catacurses::window &w_look, const int column, int &line )
 {
     map &here = get_map();
 
@@ -505,19 +512,19 @@ void game::print_part_con_info( const tripoint_bub_ms &lp, const catacurses::win
     }
 }
 
-void game::print_creature_info( const Creature *creature, const catacurses::window &w_look,
-                                const int column, int &line, const int last_line )
+void game_tile_info_ui::print_creature_info( const game &g_inst, const Creature *creature,
+        const catacurses::window &w_look, const int column, int &line, const int last_line )
 {
     const map &here = get_map();
 
     int vLines = last_line - line;
-    if( creature != nullptr && ( u.sees( here,  *creature ) || creature == &u ) ) {
-        line = creature->print_info( w_look, ++line, vLines, column );
+    if( creature != nullptr && ( g_inst.u.sees( here, *creature ) || creature == &g_inst.u ) ) {
+        line = creature_ui::print_info( *creature, w_look, ++line, vLines, column );
     }
 }
 
-void game::print_vehicle_info( const vehicle *veh, int veh_part, const catacurses::window &w_look,
-                               const int column, int &line, const int last_line )
+void game_tile_info_ui::print_vehicle_info( const vehicle *veh, int veh_part,
+        const catacurses::window &w_look, const int column, int &line, const int last_line )
 {
     if( veh ) {
         // Print the name of the vehicle.
@@ -528,7 +535,7 @@ void game::print_vehicle_info( const vehicle *veh, int veh_part, const catacurse
         }
         mvwprintz( w_look, point( column, ++line ), c_white, "%s", veh->name );
         // Then the list of parts on that tile.
-        line = veh->print_part_list( w_look, ++line, last_line, getmaxx( w_look ), veh_part );
+        line = vehicle_ui::print_part_list( *veh, w_look, ++line, last_line, getmaxx( w_look ), veh_part );
     }
 }
 
@@ -543,18 +550,18 @@ static void add_visible_items_recursive( std::map<std::string, std::pair<int, nc
     }
 }
 
-void game::print_items_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                             const int column,
-                             int &line,
-                             const int last_line )
+void game_tile_info_ui::print_items_info( const game &g_inst, const tripoint_bub_ms &lp,
+        const catacurses::window &w_look, const int column, int &line, const int last_line )
 {
     map &here = get_map();
 
-    if( !here.sees_some_items( lp, u ) ) {
+    if( !here.sees_some_items( lp, g_inst.u ) ) {
         return;
-    } else if( here.has_flag( ter_furn_flag::TFLAG_CONTAINER, lp ) && !here.could_see_items( lp, u ) ) {
+    } else if( here.has_flag( ter_furn_flag::TFLAG_CONTAINER, lp ) &&
+               !here.could_see_items( lp, g_inst.u ) ) {
         mvwprintw( w_look, point( column, ++line ), _( "You cannot see what is inside of it." ) );
-    } else if( u.has_effect_with_flag( json_flag_BLIND ) || u.worn_with_flag( flag_BLIND ) ) {
+    } else if( g_inst.u.has_effect_with_flag( json_flag_BLIND ) ||
+               g_inst.u.worn_with_flag( flag_BLIND ) ) {
         mvwprintz( w_look, point( column, ++line ), c_yellow,
                    _( "There's something there, but you can't see what it is." ) );
         return;
@@ -584,9 +591,8 @@ void game::print_items_info( const tripoint_bub_ms &lp, const catacurses::window
     }
 }
 
-void game::print_graffiti_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                                const int column, int &line,
-                                const int last_line )
+void game_tile_info_ui::print_graffiti_info( const tripoint_bub_ms &lp,
+        const catacurses::window &w_look, const int column, int &line, const int last_line )
 {
     map &here = get_map();
 
@@ -603,8 +609,8 @@ void game::print_graffiti_info( const tripoint_bub_ms &lp, const catacurses::win
     }
 }
 
-void game::print_debug_info( const tripoint_bub_ms &lp, const catacurses::window &w_look,
-                             const int column, int &line )
+void game_tile_info_ui::print_debug_info( const tripoint_bub_ms &lp,
+        const catacurses::window &w_look, const int column, int &line )
 {
     if( debug_mode ) {
         const map &here = get_map();
@@ -629,9 +635,9 @@ void game::print_debug_info( const tripoint_bub_ms &lp, const catacurses::window
     }
 }
 
-void game::pre_print_all_tile_info( const tripoint_bub_ms &lp, const catacurses::window &w_info,
-                                    int &first_line, const int last_line,
-                                    const visibility_variables &cache )
+void game_tile_info_ui::pre_print_all_tile_info( game &g_inst, const tripoint_bub_ms &lp,
+        const catacurses::window &w_info, int &first_line, const int last_line,
+        const visibility_variables &cache )
 {
     map &here = get_map();
 
@@ -641,7 +647,7 @@ void game::pre_print_all_tile_info( const tripoint_bub_ms &lp, const catacurses:
     om_vision_level vision = overmap_buffer.seen( omp );
     // we only need the area name and then pass it to print_all_tile_info() function below
     const std::string area_name = cur_ter_m->get_name( vision );
-    print_all_tile_info( lp, w_info, area_name, 1, first_line, last_line, cache );
+    print_all_tile_info( g_inst, lp, w_info, area_name, 1, first_line, last_line, cache );
 }
 
 namespace ccb::legacy_frontends::menus
@@ -649,20 +655,21 @@ namespace ccb::legacy_frontends::menus
 
 point gameplay_terrain_window_dims()
 {
-    return point( getmaxx( g->w_terrain ), getmaxy( g->w_terrain ) );
+    return point( getmaxx( game_windows( *g ).w_terrain ), getmaxy( game_windows( *g ).w_terrain ) );
 }
 
 bool has_gameplay_pixel_minimap()
 {
-    return static_cast<bool>( g->w_pixel_minimap );
+    return static_cast<bool>( game_windows( *g ).w_pixel_minimap );
 }
 
 void refresh_gameplay_pixel_minimap( const bool clear_before_refresh )
 {
+    const catacurses::window &w = game_windows( *g ).w_pixel_minimap;
     if( clear_before_refresh ) {
-        werase( g->w_pixel_minimap );
+        werase( w );
     }
-    wnoutrefresh( g->w_pixel_minimap );
+    wnoutrefresh( w );
 }
 
 void init_curses_interface_bridge()
@@ -741,10 +748,21 @@ nc_color scent_severity_color( const size_t level )
 
 } // namespace
 
-void draw_scent_map( const scent_map &scent, const catacurses::window &win,
-                     const int div, const tripoint_bub_ms &center )
+game_frontend_windows *create_game_frontend_windows()
+{
+    return new game_frontend_windows();
+}
+
+void destroy_game_frontend_windows( game_frontend_windows *win )
+{
+    delete win;
+}
+
+void draw_scent_map_on_terrain( game &g_inst, const scent_map &scent, const int div,
+                                const tripoint_bub_ms &center )
 {
     cata_assert( div != 0 );
+    const catacurses::window &win = game_windows( g_inst ).w_terrain;
     const point max( getmaxx( win ), getmaxy( win ) );
     for( int x = 0; x < max.x; ++x ) {
         for( int y = 0; y < max.y; ++y ) {
@@ -752,6 +770,50 @@ void draw_scent_map( const scent_map &scent, const catacurses::window &win,
             mvwprintz( win, point( x, y ), scent_severity_color( sn / 10 ), "%d", sn % 10 );
         }
     }
+}
+
+void draw_terrain_printz( game &g_inst, const point &p, const nc_color &fg,
+                          const std::string &text )
+{
+    mvwprintz( game_windows( g_inst ).w_terrain, p, fg, "%s", text );
+}
+
+void draw_terrain_putch( game &g_inst, const point &p, const nc_color &fg, const int ch )
+{
+    mvwputch( game_windows( g_inst ).w_terrain, p, fg, ch );
+}
+
+void draw_terrain_putch( game &g_inst, const point &p, const nc_color &fg, const std::string &ch )
+{
+    mvwputch( game_windows( g_inst ).w_terrain, p, fg, ch );
+}
+
+void draw_terrain_creature( game &g_inst, const Creature &critter, const point_bub_ms &origin,
+                            const bool inverted )
+{
+    creature_ui::draw( critter, game_windows( g_inst ).w_terrain, origin, inverted );
+}
+
+void draw_terrain_creature( game &g_inst, const Creature &critter, const tripoint_bub_ms &origin,
+                            const bool inverted )
+{
+    creature_ui::draw( critter, game_windows( g_inst ).w_terrain, origin, inverted );
+}
+
+void draw_terrain_highlight_tile( game &g_inst, const map &here, const tripoint_bub_ms &p,
+                                  const std::optional<tripoint_bub_ms> &center )
+{
+    drawsq_params params = drawsq_params().highlight( true );
+    if( center ) {
+        params.center( *center );
+    }
+    map_draw_ui::drawsq( here, game_windows( g_inst ).w_terrain, p, params );
+}
+
+std::optional<tripoint_bub_ms> get_terrain_mouse_coordinates(
+    const game &g_inst, const input_context &ctxt, const point &offset, const bool center_cursor )
+{
+    return ctxt.get_coordinates( game_windows( g_inst ).w_terrain, offset, center_cursor );
 }
 
 struct scoped_main_ui_bridge::impl {
@@ -766,6 +828,16 @@ scoped_main_ui_bridge::scoped_main_ui_bridge()
 scoped_main_ui_bridge::~scoped_main_ui_bridge() = default;
 
 } // namespace ccb::legacy_frontends::menus
+
+game_frontend_windows &game_windows( game &g_inst )
+{
+    return *g_inst.frontend_windows();
+}
+
+const game_frontend_windows &game_windows( const game &g_inst )
+{
+    return *g_inst.frontend_windows();
+}
 
 namespace
 {
@@ -869,14 +941,14 @@ void map::update_map_memory( avatar &you )
                 here.memory_cache_ter_set_dirty( p, false );
             } else if( here.memory_cache_ter_is_dirty( p ) ) {
                 const const_maptile tile = here.maptile_at_internal( p );
-                here.draw_maptile( catacurses::window(), p, tile,
-                                   drawsq_params().memorize( true ).output( false ).show_items( false ) );
+                map_draw_ui::draw_maptile( here, catacurses::window(), p, tile,
+                                           drawsq_params().memorize( true ).output( false ).show_items( false ) );
             }
         }
     }
 }
 
-void map::draw( const catacurses::window &w, const tripoint_bub_ms &center )
+void map_draw_ui::draw( map &here, const catacurses::window &w, const tripoint_bub_ms &center )
 {
     if( is_draw_tiles_mode() ) {
         return;
@@ -884,10 +956,10 @@ void map::draw( const catacurses::window &w, const tripoint_bub_ms &center )
 
     g->reset_light_level();
 
-    update_visibility_cache( center.z() );
-    const visibility_variables &cache = get_visibility_variables_cache();
+    here.update_visibility_cache( center.z() );
+    const visibility_variables &cache = here.get_visibility_variables_cache();
 
-    const auto &visibility_cache = get_cache_ref( center.z() ).visibility_cache;
+    const auto &visibility_cache = here.get_cache_ref( center.z() ).visibility_cache;
 
     int wnd_h = getmaxy( w );
     int wnd_w = getmaxx( w );
@@ -903,8 +975,8 @@ void map::draw( const catacurses::window &w, const tripoint_bub_ms &center )
     };
     avatar &player_character = get_avatar();
     player_character.prepare_map_memory_region(
-        get_abs( { min_mm_reg, center.z() } ),
-        get_abs( { max_mm_reg, center.z() } ) );
+        here.get_abs( { min_mm_reg, center.z() } ),
+        here.get_abs( { max_mm_reg, center.z() } ) );
 
     const auto draw_background = [&]( const tripoint_bub_ms & p ) {
         int sym = ' ';
@@ -942,13 +1014,13 @@ void map::draw( const catacurses::window &w, const tripoint_bub_ms &center )
         for( int wx = 0; wx < wnd_w; wx++ ) {
             wmove( w, point( wx, wy ) );
             const tripoint_bub_ms p = offs + tripoint_rel_ms( wx, wy, 0 );
-            if( !inbounds( p ) ) {
+            if( !here.inbounds( p ) ) {
                 draw_background( p );
                 continue;
             }
 
             const lit_level lighting = visibility_cache[p.x()][p.y()];
-            const visibility_type vis = get_visibility( lighting, cache );
+            const visibility_type vis = here.get_visibility( lighting, cache );
 
             if( draw_vision_effect( vis ) ) {
                 continue;
@@ -959,15 +1031,17 @@ void map::draw( const catacurses::window &w, const tripoint_bub_ms &center )
                 continue;
             }
 
-            const const_maptile curr_maptile = maptile_at_internal( p );
+            const const_maptile curr_maptile =
+                const_cast<const map &>( here ).maptile_at_internal( p );
             params
             .low_light( lighting == lit_level::LOW )
             .bright_light( lighting == lit_level::BRIGHT );
-            if( draw_maptile( w, p, curr_maptile, params ) ) {
+            if( draw_maptile( here, w, p, curr_maptile, params ) ) {
                 continue;
             }
-            const maptile tile_below = maptile_at_internal( p + tripoint::below );
-            draw_from_above( w, p + tripoint::below, tile_below, params );
+            const const_maptile tile_below =
+                const_cast<const map &>( here ).maptile_at_internal( p + tripoint::below );
+            draw_from_above( here, w, p + tripoint::below, tile_below, params );
         }
     }
 
@@ -981,24 +1055,25 @@ void map::draw( const catacurses::window &w, const tripoint_bub_ms &center )
             }
 
             const lit_level lighting = visibility_cache[p.x()][p.y()];
-            const visibility_type vis = get_visibility( lighting, cache );
+            const visibility_type vis = here.get_visibility( lighting, cache );
 
             if( vis != visibility_type::CLEAR ) {
                 continue;
             }
 
-            const maptile curr_maptile = maptile_at_internal( p );
+            const const_maptile curr_maptile =
+                const_cast<const map &>( here ).maptile_at_internal( p );
             mm_params
             .low_light( lighting == lit_level::LOW )
             .bright_light( lighting == lit_level::BRIGHT );
 
-            draw_maptile( w, p, curr_maptile, mm_params );
+            draw_maptile( here, w, p, curr_maptile, mm_params );
         }
     }
 }
 
-void map::drawsq( const catacurses::window &w, const tripoint_bub_ms &p,
-                  const drawsq_params &params ) const
+void map_draw_ui::drawsq( const map &here, const catacurses::window &w, const tripoint_bub_ms &p,
+                          const drawsq_params &params )
 {
     if( is_draw_tiles_mode() ) {
         if( params.highlight() ) {
@@ -1007,7 +1082,7 @@ void map::drawsq( const catacurses::window &w, const tripoint_bub_ms &p,
         return;
     }
 
-    if( !inbounds( p ) ) {
+    if( !here.inbounds( p ) ) {
         return;
     }
 
@@ -1019,18 +1094,19 @@ void map::drawsq( const catacurses::window &w, const tripoint_bub_ms &p,
     }
     wmove( w, point( k, j ) );
 
-    const const_maptile tile = maptile_at( p );
-    if( draw_maptile( w, p, tile, params ) ) {
+    const const_maptile tile = here.maptile_at( p );
+    if( draw_maptile( here, w, p, tile, params ) ) {
         return;
     }
 
     tripoint_bub_ms below( p + tripoint::below );
-    const const_maptile tile_below = maptile_at( below );
-    draw_from_above( w, below, tile_below, params );
+    const const_maptile tile_below = here.maptile_at( below );
+    draw_from_above( here, w, below, tile_below, params );
 }
 
-bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
-                        const const_maptile &curr_maptile, const drawsq_params &params ) const
+bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
+                                const tripoint_bub_ms &p, const const_maptile &curr_maptile,
+                                const drawsq_params &params )
 {
     drawsq_params param = params;
     nc_color tercol;
@@ -1039,7 +1115,7 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
     const furn_id actual_furn = curr_maptile.get_furn();
     const std::optional<furn_id> vehicle_ladder_furn =
         params.furniture_override().is_null() && !actual_furn ?
-        vehicle_ladder_furniture_at( p ) : std::nullopt;
+        here.vehicle_ladder_furniture_at( p ) : std::nullopt;
     const furn_t *curr_furn = &curr_maptile.get_furn_t();
     if( !params.furniture_override().is_null() ) {
         curr_furn = &params.furniture_override().obj();
@@ -1055,7 +1131,7 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
     bool draw_item_sym = false;
 
     if( curr_ter.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL ) ) {
-        memory_sym = sym = determine_wall_corner( p );
+        memory_sym = sym = here.determine_wall_corner( p );
         tercol = curr_ter.color();
     } else {
         memory_sym = sym = curr_ter.symbol();
@@ -1100,7 +1176,7 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
             memory_sym = sym = curr_trap.sym;
         }
     }
-    if( const_cast<map *>( this )->partial_con_at( p ) != nullptr ) {
+    if( const_cast<map &>( here ).partial_con_at( p ) != nullptr ) {
         tercol = tr_unfinished_construction_ui->color;
         memory_sym = sym = tr_unfinished_construction_ui->sym;
     }
@@ -1141,7 +1217,7 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
     std::string item_sym;
 
     if( param.show_items() && curr_maptile.get_item_count() > 0 &&
-        sees_some_items( p, player_character ) ) {
+        here.sees_some_items( p, player_character ) ) {
         if( sym != '.' && sym != '%' && !draw_item_sym ) {
             hi = true;
         } else {
@@ -1156,14 +1232,14 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
     }
 
     int veh_part = 0;
-    const vehicle *veh = veh_at_internal( p, veh_part );
+    const vehicle *veh = here.veh_at_internal( p, veh_part );
     if( veh != nullptr ) {
         const vpart_display vd = veh->get_display_of_tile( veh->part( veh_part ).mount_pos3() );
         sym = vd.symbol_curses;
         tercol = vd.color;
         item_sym.clear();
 
-        if( !veh->forward_velocity() && !veh->player_in_control( *this, player_character )
+        if( !veh->forward_velocity() && !veh->player_in_control( here, player_character )
             && !( player_character.get_grab_type() == object_type::VEHICLE
                   && veh->get_points().count( ( player_character.pos_abs() +
                                                 player_character.grab_point ) ) ) ) {
@@ -1176,9 +1252,9 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
         }
     }
 
-    if( param.memorize() && memory_cache_ter_is_dirty( p ) ) {
-        player_character.memorize_symbol( get_abs( p ), memory_sym );
-        memory_cache_ter_set_dirty( p, false );
+    if( param.memorize() && here.memory_cache_ter_is_dirty( p ) ) {
+        player_character.memorize_symbol( here.get_abs( p ), memory_sym );
+        here.memory_cache_ter_set_dirty( p, false );
     }
 
     if( curr_maptile.has_graffiti() ) {
@@ -1203,7 +1279,8 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
     }
 
     if( item_sym.empty() && sym == ' ' ) {
-        if( !zlevels || p.z() <= -OVERMAP_DEPTH || !curr_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
+        if( !here.zlevels || p.z() <= -OVERMAP_DEPTH ||
+            !curr_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
             tercol = c_black;
         } else {
             return false;
@@ -1220,8 +1297,9 @@ bool map::draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
     return true;
 }
 
-void map::draw_from_above( const catacurses::window &w, const tripoint_bub_ms &p,
-                           const const_maptile &curr_tile, const drawsq_params &params ) const
+void map_draw_ui::draw_from_above( const map &here, const catacurses::window &w,
+                                   const tripoint_bub_ms &p, const const_maptile &curr_tile,
+                                   const drawsq_params &params )
 {
     static const int AUTO_WALL_PLACEHOLDER = 2;
 
@@ -1231,7 +1309,7 @@ void map::draw_from_above( const catacurses::window &w, const tripoint_bub_ms &p
     const ter_t &curr_ter = curr_tile.get_ter_t();
     const furn_id actual_furn = curr_tile.get_furn();
     const std::optional<furn_id> vehicle_ladder_furn = !actual_furn ?
-        vehicle_ladder_furniture_at( p ) : std::nullopt;
+        here.vehicle_ladder_furniture_at( p ) : std::nullopt;
     const furn_t *curr_furn = vehicle_ladder_furn ? &vehicle_ladder_furn->obj() :
                               &curr_tile.get_furn_t();
     int part_below;
@@ -1242,7 +1320,7 @@ void map::draw_from_above( const catacurses::window &w, const tripoint_bub_ms &p
     } else if( curr_furn->movecost < 0 ) {
         sym = '.';
         tercol = curr_furn->color();
-    } else if( ( veh = veh_at_internal( p, part_below ) ) != nullptr ) {
+    } else if( ( veh = here.veh_at_internal( p, part_below ) ) != nullptr ) {
         const vpart_position vpp( const_cast<vehicle &>( *veh ), part_below );
         const vpart_display vd = veh->get_display_of_tile( vpp.mount_pos3(), true, true, true );
         const int roof = veh->roof_at_part( part_below );
@@ -1273,7 +1351,7 @@ void map::draw_from_above( const catacurses::window &w, const tripoint_bub_ms &p
     }
 
     if( sym == AUTO_WALL_PLACEHOLDER ) {
-        sym = determine_wall_corner( p );
+        sym = here.determine_wall_corner( p );
     }
 
     const std::bitset<NUM_VISION_MODES> &u_vision = get_player_character().get_vision_modes();
@@ -1294,7 +1372,8 @@ void map::draw_from_above( const catacurses::window &w, const tripoint_bub_ms &p
     }
 }
 
-int monster::print_info( const catacurses::window &w, int vStart, int vLines, int column ) const
+int creature_ui::print_monster_info( const monster &m, const catacurses::window &w, int vStart,
+                                     int vLines, int column )
 {
     const map &here = get_map();
 
@@ -1305,35 +1384,35 @@ int monster::print_info( const catacurses::window &w, int vStart, int vLines, in
     mvwprintz( w, point( column, vStart++ ), c_light_blue, _( "-----CREATURE-----" ) );
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        oss << get_tag_from_color( c_white ) << get_origin( type->src ) << "</color>" << "\n";
+        oss << get_tag_from_color( c_white ) << get_origin( m.type->src ) << "</color>" << "\n";
     }
 
     if( debug_mode ) {
-        oss << colorize( type->id.str(), c_white );
+        oss << colorize( m.type->id.str(), c_white );
     }
     oss << "\n";
 
     nc_color bar_color = c_white;
     std::string bar_str;
-    get_HP_Bar( bar_color, bar_str );
+    m.get_HP_Bar( bar_color, bar_str );
     oss << get_tag_from_color( bar_color ) << bar_str << "</color>";
     oss << "<color_white>" << std::string( 5 - utf8_width( bar_str ), '.' ) << "</color> ";
-    oss << get_tag_from_color( basic_symbol_color() ) << name() << "</color> ";
-    oss << "<color_h_white>" << get_effect_status() << "</color>";
+    oss << get_tag_from_color( m.basic_symbol_color() ) << m.name() << "</color> ";
+    oss << "<color_h_white>" << m.get_effect_status() << "</color>";
     vStart += fold_and_print( w, point( column, vStart ), max_width, c_white, oss.str() );
 
     Character &pc = get_player_character();
-    bool sees_player = sees( here, pc );
+    bool sees_player = m.sees( here, pc );
     const bool player_knows = !pc.has_trait( trait_INATTENTIVE_ui );
 
-    std::pair<std::string, nc_color> att = get_attitude();
+    std::pair<std::string, nc_color> att = m.get_attitude();
     if( player_knows ) {
         mvwprintz( w, point( column, vStart++ ), att.second, att.first );
     }
 
     const std::string difficulty_str = debug_mode ?
-                                       _( "Difficulty " ) + std::to_string( type->get_total_difficulty() ) :
-                                       type->get_difficulty_description();
+                                       _( "Difficulty " ) + std::to_string( m.type->get_total_difficulty() ) :
+                                       m.type->get_difficulty_description();
     vStart += fold_and_print( w, point( column, vStart ), max_width, c_white, difficulty_str );
 
     std::string senses_str = sees_player ? _( "Can see to your current location" ) :
@@ -1345,22 +1424,22 @@ int monster::print_info( const catacurses::window &w, int vStart, int vLines, in
                                   senses_str );
     }
 
-    const std::string speed_desc = speed_description(
-                                       speed_rating(),
-                                       has_flag( mon_flag_IMMOBILE ) || has_flag( json_flag_CANNOT_MOVE_ui ),
-                                       type->speed_desc );
+    const std::string speed_desc = monster::speed_description(
+                                       m.speed_rating(),
+                                       m.has_flag( mon_flag_IMMOBILE ) || m.has_flag( json_flag_CANNOT_MOVE_ui ),
+                                       m.type->speed_desc );
     vStart += fold_and_print( w, point( column, vStart ), max_width, c_white, speed_desc );
 
-    std::vector<std::string> lines = foldstring( type->get_description(), max_width );
+    std::vector<std::string> lines = foldstring( m.type->get_description(), max_width );
     int numlines = lines.size();
     wattron( w, c_light_gray );
     for( int i = 0; i < numlines && vStart < vEnd; i++ ) {
         mvwprintw( w, point( column, vStart++ ), lines[i] );
     }
 
-    if( !mission_fused.empty() ) {
+    if( !m.mission_fused.empty() ) {
         const std::string fused_desc = string_format( _( "Parts of %s protrude from its body." ),
-            enumerate_as_string( mission_fused ) );
+            enumerate_as_string( m.mission_fused ) );
         lines = foldstring( fused_desc, max_width );
         numlines = lines.size();
         for( int i = 0; i < numlines && vStart < vEnd; i++ ) {
@@ -1369,11 +1448,11 @@ int monster::print_info( const catacurses::window &w, int vStart, int vLines, in
     }
     wattroff( w, c_light_gray );
 
-    if( !type->petfood.food.empty() ) {
+    if( !m.type->petfood.food.empty() ) {
         vStart += fold_and_print( w, point( column, vStart ), max_width, c_light_blue,
                                   _( "Seems to be familiar with people and could be tamed with:" ) );
 
-        for( std::string food_category : type->petfood.food ) {
+        for( std::string food_category : m.type->petfood.food ) {
             std::vector<const itype *> food_items = Item_factory::find( [&]( const itype & t ) {
                 return t.use_methods.count( "PETFOOD" ) && t.comestible &&
                        t.comestible->petfood.count( food_category );
@@ -1384,17 +1463,17 @@ int monster::print_info( const catacurses::window &w, int vStart, int vLines, in
         }
     }
 
-    if( has_effect( effect_ridden_ui ) && mounted_player ) {
-        mvwprintz( w, point( column, ++vStart ), c_white, _( "Rider: %s" ), mounted_player->disp_name() );
+    if( m.has_effect( effect_ridden_ui ) && m.mounted_player ) {
+        mvwprintz( w, point( column, ++vStart ), c_white, _( "Rider: %s" ), m.mounted_player->disp_name() );
     }
 
-    if( size_bonus > 0 ) {
+    if( m.size_bonus > 0 ) {
         mvwprintz( w, point( column, ++vStart ), c_light_gray, _( " It is %s." ),
-                   monster_size_names_ui.at( get_size() ) );
+                   monster_size_names_ui.at( m.get_size() ) );
     }
 
     if( get_option<bool>( "ENABLE_ASCII_ART" ) ) {
-        const ascii_art_id art = type->get_picture_id();
+        const ascii_art_id art = m.type->get_picture_id();
         if( art.is_valid() ) {
             for( const std::string &line : art->picture ) {
                 fold_and_print( w, point( column, ++vStart ), max_width, c_white, line );
@@ -1559,7 +1638,7 @@ void game::toggle_pixel_minimap() const
 {
 #if defined(TILES)
     if( pixel_minimap_option ) {
-        clear_window_area( w_pixel_minimap );
+        clear_window_area( game_windows( *this ).w_pixel_minimap );
     }
     pixel_minimap_option = !pixel_minimap_option;
     mark_main_ui_adaptor_resize();
@@ -1665,12 +1744,15 @@ shared_ptr_fast<ui_adaptor> game::create_or_get_main_ui_adaptor()
             POSX = TERRAIN_WINDOW_WIDTH / 2;
             POSY = TERRAIN_WINDOW_HEIGHT / 2;
 
-            w_terrain = w_terrain_ptr = catacurses::newwin( TERRAIN_WINDOW_HEIGHT, TERRAIN_WINDOW_WIDTH,
+            game_frontend_windows &wins = game_windows( *this );
+            wins.w_terrain = wins.w_terrain_ptr = catacurses::newwin( TERRAIN_WINDOW_HEIGHT,
+                TERRAIN_WINDOW_WIDTH,
                 point( sidebar_left, 0 ) );
 
-            w_minimap = w_minimap_ptr = catacurses::newwin( MINIMAP_HEIGHT, MINIMAP_WIDTH, point::zero );
+            wins.w_minimap = wins.w_minimap_ptr = catacurses::newwin( MINIMAP_HEIGHT, MINIMAP_WIDTH,
+                point::zero );
 
-            w_pixel_minimap = catacurses::newwin( 1, 1, point::zero );
+            wins.w_pixel_minimap = catacurses::newwin( 1, 1, point::zero );
 
             ui.position_from_window( catacurses::stdscr );
         } );
@@ -1751,7 +1833,8 @@ void game::draw( ui_adaptor &ui )
     here.build_map_cache( ter_view_p.z() );
     here.update_visibility_cache( ter_view_p.z() );
 
-    werase( w_terrain );
+    const catacurses::window &w_ter = game_windows( *this ).w_terrain;
+    werase( w_ter );
     void_blink_curses();
     draw_ter();
     draw_vehicle_guidance();
@@ -1768,7 +1851,7 @@ void game::draw( ui_adaptor &ui )
     if( blink_active_phase ) {
         draw_blink_curses();
     }
-    wnoutrefresh( w_terrain );
+    wnoutrefresh( w_ter );
 
 #if defined(__ANDROID__)
     if( android_ui_mode::is_new_ui_build() ) {
@@ -1780,14 +1863,14 @@ void game::draw( ui_adaptor &ui )
     draw_panels( true );
 #endif
 
-    ui.set_cursor( w_terrain, -u.view_offset.xy().raw() + point( POSX, POSY ) );
+    ui.set_cursor( w_ter, -u.view_offset.xy().raw() + point( POSX, POSY ) );
 
     u.view_offset = real_offset;
 }
 
-void game::draw_pixel_minimap( const catacurses::window &w )
+void game_tile_info_ui::draw_pixel_minimap( game &g_inst, const catacurses::window &w )
 {
-    w_pixel_minimap = w;
+    game_windows( g_inst ).w_pixel_minimap = w;
 }
 
 bool game::is_in_viewport( const tripoint_bub_ms &p, int margin ) const
@@ -1795,9 +1878,10 @@ bool game::is_in_viewport( const tripoint_bub_ms &p, int margin ) const
     map &here = get_map();
 
     const tripoint_rel_ms diff( u.pos_bub( here ) + u.view_offset - p );
+    const catacurses::window &w_ter = game_windows( *this ).w_terrain;
 
-    return ( std::abs( diff.x() ) <= getmaxx( w_terrain ) / 2 - margin ) &&
-           ( std::abs( diff.y() ) <= getmaxy( w_terrain ) / 2 - margin );
+    return ( std::abs( diff.x() ) <= getmaxx( w_ter ) / 2 - margin ) &&
+           ( std::abs( diff.y() ) <= getmaxy( w_ter ) / 2 - margin );
 }
 
 #if defined(TILES)

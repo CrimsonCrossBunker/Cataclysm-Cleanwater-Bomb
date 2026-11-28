@@ -34,6 +34,9 @@
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "input_enums.h"
+#include "legacy_frontends/game_windows.h"
+#include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "item.h"
 #include "level_cache.h"
@@ -49,6 +52,7 @@
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "scent_map.h"
@@ -252,7 +256,7 @@ bool editmap_ui::get_direction( tripoint_rel_ms &p, const std::string &action,
         p.z() = 1;
     } else if( action == "SELECT" ) {
         const std::optional<tripoint_bub_ms> mouse_pos = ctxt.get_coordinates(
-                    g->w_terrain, g->ter_view_p.raw().xy(), true );
+                game_windows( *g ).w_terrain, g->ter_view_p.raw().xy(), true );
         if( !mouse_pos ) {
             return false;
         }
@@ -541,9 +545,10 @@ void editmap_ui::draw_main_ui_overlay()
 
     // update target point
     if( critter != nullptr ) {
-        critter->draw( g->w_terrain, target, true );
+        creature_ui::draw( *critter, game_windows( *g ).w_terrain, target, true );
     } else {
-        here.drawsq( g->w_terrain, target, drawsq_params().highlight( true ).center( target ) );
+        map_draw_ui::drawsq( here, game_windows( *g ).w_terrain, target,
+                             drawsq_params().highlight( true ).center( target ) );
     }
 
     if( blink ) {
@@ -639,7 +644,7 @@ void editmap_ui::draw_main_ui_overlay()
 #endif
             drawsq_params params = drawsq_params().center( tripoint_bub_ms( SEEX - 1, SEEY - 1, target.z() ) );
             for( const tripoint_omt_ms &p : tmpmap.points_on_zlevel() ) {
-                tmpmap.drawsq( g->w_terrain, rebase_bub( p ), params );
+                map_draw_ui::drawsq( tmpmap, game_windows( *g ).w_terrain, rebase_bub( p ), params );
             }
             tmpmap.rebuild_vehicle_level_caches();
 #ifdef TILES
@@ -726,7 +731,7 @@ void editmap_ui::draw_current_point_info()
                                                         map_cache.camera_cache[current_point.x()][current_point.y()]
                                                              ) );
         map::apparent_light_info al = map::apparent_light_helper( map_cache,
-                                      tripoint_bub_ms( current_point ) );
+            tripoint_bub_ms( current_point ) );
         int apparent_light = static_cast<int>(
                                  here.apparent_light_at( current_point, here.get_visibility_variables_cache() ) );
         cataimgui::TextColoredParagraphNewline( draw_color,
@@ -1058,26 +1063,26 @@ void editmap_ui::edit_items()
             item &it = *items.get_iterator_from_index( ilmenu.ret );
             uilist imenu;
             imenu.addentry( imenu_sep, false, 0, pgettext( "item manipulation debug menu entry",
-                            "-[ general ]-" ) );
+                    "-[ general ]-" ) );
             imenu.addentry( imenu_bday, true, -1, pgettext( "item manipulation debug menu entry", "bday: %d" ),
                             to_turn<int>( it.birthday() ) );
             imenu.addentry( imenu_damage, true, -1, pgettext( "item manipulation debug menu entry",
-                            "damage: %d" ), it.damage() );
+                    "damage: %d" ), it.damage() );
             imenu.addentry( imenu_degradation, true, -1, pgettext( "item manipulation debug menu entry",
-                            "degradation: %d" ), it.degradation() );
+                    "degradation: %d" ), it.degradation() );
             imenu.addentry( imenu_burnt, true, -1, pgettext( "item manipulation debug menu entry",
-                            "burnt: %d" ), static_cast<int>( it.burnt ) );
+                    "burnt: %d" ), static_cast<int>( it.burnt ) );
             imenu.addentry( imenu_tags, true, -1, pgettext( "item manipulation debug menu entry",
-                            "tags: %s" ), debug_menu::iterable_to_string( it.get_flags(), " ",
+                    "tags: %s" ), debug_menu::iterable_to_string( it.get_flags(), " ",
             []( const flag_id & f ) {
                 return f.str();
             } ) );
             imenu.addentry( imenu_delete, true, 'd', pgettext( "item manipulation debug menu entry",
-                            "delete item" ) );
+                    "delete item" ) );
             imenu.addentry( imenu_sep, false, 0, pgettext( "item manipulation debug menu entry",
-                            "-[ light emission ]-" ) );
+                    "-[ light emission ]-" ) );
             imenu.addentry( imenu_savetest, true, 's', pgettext( "item manipulation debug menu entry",
-                            "savetest" ) );
+                    "savetest" ) );
             imenu.input_category = "EDIT_ITEMS";
             imenu.additional_actions = {
                 { "HELP_KEYBINDINGS", translation() } // to refresh the view after exiting from keybindings
@@ -1156,7 +1161,7 @@ void editmap_ui::edit_items()
                                 }
                                 // NOLINTNEXTLINE(cata-translate-string-literal)
                                 imenu.entries[imenu_tags].txt = string_format( "tags: %s",
-                                                                debug_menu::iterable_to_string( it.get_flags(), " ",
+                                    debug_menu::iterable_to_string( it.get_flags(), " ",
                                 []( const flag_id & f ) {
                                     return f.str();
                                 } ) );
@@ -1589,20 +1594,20 @@ void editmap_ui::draw_select_menu()
         _( "Generate new mapgen" ),
         string_format( _( "Brush: %s" ), io::enum_to_string( brush.shape_basic_brush ) ),
         string_format( _( "[%s] Terrain: %s (%s)" ), get_drawing_symbol( brush.drawing_terrain ),
-                       brush.selected_terrain->name(), brush.selected_terrain.id().c_str() ),
+        brush.selected_terrain->name(), brush.selected_terrain.id().c_str() ),
         string_format( _( "[%s] Furniture: %s (%s)" ), get_drawing_symbol( brush.drawing_furniture ),
-                       brush.selected_furniture->name(), brush.selected_furniture.id().c_str() ),
+        brush.selected_furniture->name(), brush.selected_furniture.id().c_str() ),
         string_format( _( "[%s] Trap: %s (%s)" ), get_drawing_symbol( brush.drawing_trap ),
-                       brush.selected_trap->name(), brush.selected_trap.id().c_str() ),
+        brush.selected_trap->name(), brush.selected_trap.id().c_str() ),
         string_format( _( "[%s] Field: %s (%s)" ), get_drawing_symbol( brush.drawing_field ),
-                       brush.selected_field->get_name(), brush.selected_field.id().c_str() ),
+        brush.selected_field->get_name(), brush.selected_field.id().c_str() ),
         string_format( _( "[%s] Radiation: %d" ),
-                       get_drawing_symbol( brush.drawing_radiation ),  brush.selected_radiation )
+        get_drawing_symbol( brush.drawing_radiation ),  brush.selected_radiation )
     };
 
     cataimgui::TextColoredParagraphNewline( c_light_gray, _( "? to view keybindings" ) );
     cataimgui::TextColoredParagraphNewline( c_light_gray, string_format( _( "Fast scroll: %s" ),
-                                            editmap_state.fast_scroll ? _( "ON" ) : _( "OFF" ) ) );
+            editmap_state.fast_scroll ? _( "ON" ) : _( "OFF" ) ) );
     cataimgui::TextColoredParagraphNewline( c_light_green, editmap_state.mode == EMM_DRAWING ?
                                             _( "MODE: Draw" ) : _( "MODE: Select Brush Points" ) );
     ImGui::Separator();

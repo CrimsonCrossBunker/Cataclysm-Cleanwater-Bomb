@@ -33,6 +33,7 @@
 #include "line.h"
 #include "mapsharing.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "path_info.h"
 #include "point.h"
 #include "legacy_frontends/menus/popup.h"

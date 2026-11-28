@@ -12,6 +12,7 @@
 #include "diary.h"
 #include "legacy_frontends/input/input_context.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "scores_ui.h"
 #include "legacy_frontends/menus/string_editor_window.h"

@@ -73,6 +73,7 @@
 #include "npc.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap_ui.h"
 #include "path_info.h"
 #include "pimpl.h"

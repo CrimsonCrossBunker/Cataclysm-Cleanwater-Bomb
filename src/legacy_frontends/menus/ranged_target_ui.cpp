@@ -23,8 +23,11 @@
 #include "enums.h"
 #include "game.h"
 #include "gun_mode.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/map_draw_ui.h"
+#include "legacy_frontends/menus/creature_ui.h"
 #include "item.h"
 #include "item_location.h"
 #include "magic.h"
@@ -33,6 +36,7 @@
 #include "mapdata.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/panels.h"
 #include "point.h"
 #include "ranged_actions.h"
@@ -445,7 +449,7 @@ void target_ui::draw_terrain_overlay()
                         g->draw_highlight( tile );
                     } else {
 #endif
-                        get_map().drawsq( g->w_terrain, tile, params );
+                        map_draw_ui::drawsq( get_map(), game_windows( *g ).w_terrain, tile, params );
 #ifdef TILES
                     }
 #endif
@@ -481,7 +485,7 @@ void target_ui::draw_terrain_overlay()
                 g->draw_highlight( tile );
             } else {
 #endif
-                get_map().drawsq( g->w_terrain, tile, params );
+                map_draw_ui::drawsq( get_map(), game_windows( *g ).w_terrain, tile, params );
 #ifdef TILES
             }
 #endif
@@ -722,7 +726,7 @@ void target_ui::panel_target_info( int &text_y, bool fill_with_blank_if_no_targe
     if( dst_critter ) {
         if( you->sees( here, *dst_critter ) ) {
             int fix_for_print_info = max_lines - 2;
-            dst_critter->print_info( curses_state->w_target, text_y, fix_for_print_info, 1 );
+            creature_ui::print_info( *dst_critter, curses_state->w_target, text_y, fix_for_print_info, 1 );
             text_y += max_lines;
         } else {
             const std::vector<std::string> buf =

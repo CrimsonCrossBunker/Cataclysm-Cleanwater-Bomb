@@ -10,6 +10,7 @@
 #include "color.h"
 #include "cursesdef.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 
 class input_context;
 class ui_adaptor;

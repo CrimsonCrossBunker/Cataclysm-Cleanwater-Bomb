@@ -17,8 +17,10 @@
 #include "debug.h"
 #include "item.h"
 #include "itype.h"
+#include "legacy_frontends/menus/vehicle_ui.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "string_formatter.h"
 #include "tileray.h"
@@ -157,17 +159,17 @@ vpart_display vehicle::get_display_of_tile( const tripoint_rel_ms &dp, bool rota
  * @param hl The index of the part to highlight (if any).
  * @param detail Whether or not to show detailed contents for fuel components.
  */
-int vehicle::print_part_list( const catacurses::window &win, int y1,
-                              const int max_y, int width,
-                              int p, int hl /*= -1*/, bool detail, bool include_fakes ) const
+int vehicle_ui::print_part_list( const vehicle &veh, const catacurses::window &win, int y1,
+                                 const int max_y, int width,
+                                 int p, int hl /*= -1*/, bool detail, bool include_fakes )
 {
-    if( p < 0 || p >= static_cast<int>( parts.size() ) ) {
+    if( p < 0 || p >= static_cast<int>( veh.parts.size() ) ) {
         return y1;
     }
-    std::vector<int> pl = this->parts_at_relative( parts[p].mount_pos3(), true, include_fakes );
+    std::vector<int> pl = veh.parts_at_relative( veh.parts[p].mount_pos3(), true, include_fakes );
     int y = y1;
     for( size_t i = 0; i < pl.size(); i++ ) {
-        const vehicle_part &vp = parts[pl[i]];
+        const vehicle_part &vp = veh.parts[pl[i]];
         const vpart_info &vpi = vp.info();
         if( !vp.is_real_or_active_fake() ) {
             continue;
@@ -202,7 +204,7 @@ int vehicle::print_part_list( const catacurses::window &win, int y1,
         }
 
         if( vpi.has_flag( VPFLAG_CARGO ) ) {
-            const vehicle_stack vs = get_items( vp );
+            const vehicle_stack vs = veh.get_items( vp );
             //~ used/total volume of a cargo vehicle part
             partname += string_format( _( " (vol: %s/%s %s)" ),
                                        format_volume( vs.stored_volume() ),
@@ -229,7 +231,7 @@ int vehicle::print_part_list( const catacurses::window &win, int y1,
                         static_cast<int>( i ) == hl ? hilite( c_light_gray ) : c_light_gray, partname );
         wprintz( win, sym_color, right_sym );
 
-        if( i == 0 && vpart_position( const_cast<vehicle &>( *this ), pl[i] ).is_inside() ) {
+        if( i == 0 && vpart_position( const_cast<vehicle &>( veh ), pl[i] ).is_inside() ) {
             //~ indicates that a vehicle part is inside
             mvwprintz( win, point( width - 2 - utf8_width( _( "Interior" ) ), y ), c_light_gray,
                        _( "Interior" ) );
@@ -242,7 +244,7 @@ int vehicle::print_part_list( const catacurses::window &win, int y1,
     }
 
     // print the label for this location
-    const std::optional<std::string> label = vpart_position( const_cast<vehicle &>( *this ),
+    const std::optional<std::string> label = vpart_position( const_cast<vehicle &>( veh ),
         p ).get_label();
     if( label && y <= max_y ) {
         mvwprintz( win, point( 1, y++ ), c_light_red, _( "Label: %s" ), label->c_str() );
@@ -260,14 +262,15 @@ int vehicle::print_part_list( const catacurses::window &win, int y1,
  * @param start_at Which vehicle part to start printing at.
  * @param start_limit the part index beyond which the display is full
  */
-void vehicle::print_vparts_descs( const catacurses::window &win, int max_y, int width, int p,
-                                  int &start_at, int &start_limit ) const
+void vehicle_ui::print_vparts_descs( const vehicle &veh, const catacurses::window &win, int max_y,
+                                     int width, int p,
+                                     int &start_at, int &start_limit )
 {
-    if( p < 0 || p >= static_cast<int>( parts.size() ) ) {
+    if( p < 0 || p >= static_cast<int>( veh.parts.size() ) ) {
         return;
     }
 
-    std::vector<int> pl = this->parts_at_relative( parts[p].mount_pos3(), true );
+    std::vector<int> pl = veh.parts_at_relative( veh.parts[p].mount_pos3(), true );
     std::string msg;
 
     int lines = 0;
@@ -293,7 +296,7 @@ void vehicle::print_vparts_descs( const catacurses::window &win, int max_y, int 
         lines += 1;
     }
     for( size_t i = start_at; i < pl.size(); i++ ) {
-        const vehicle_part &vp = parts[ pl [ i ] ];
+        const vehicle_part &vp = veh.parts[ pl [ i ] ];
         std::string possible_msg;
         const nc_color name_color = vp.is_broken() ? c_dark_gray : c_light_green;
         possible_msg += colorize( vp.name(), name_color ) + "\n";
@@ -386,25 +389,26 @@ std::string vehicle::print_fuel_indicators( map &here, int start_index )
  * @param desc true if the name of the fuel should be at the end
  * @param isHorizontal true if the menu is not vertical
  */
-void vehicle::print_fuel_indicators( map &here, const catacurses::window &win, const point &p,
-                                     int start_index,
-                                     bool fullsize, bool verbose, bool desc, bool isHorizontal )
+void vehicle_ui::print_fuel_indicators( vehicle &veh, map &here, const catacurses::window &win,
+                                        const point &p, int start_index,
+                                        bool fullsize, bool verbose, bool desc, bool isHorizontal )
 {
-    auto fuels = get_printable_fuel_types( here );
+    auto fuels = veh.get_printable_fuel_types( here );
     if( fuels.empty() ) {
         return;
     }
     if( !fullsize ) {
-        for( const int part_idx : engines ) {
-            const vehicle_part &vp = parts[part_idx];
+        for( const int part_idx : veh.engines ) {
+            const vehicle_part &vp = veh.parts[part_idx];
             // if only one display, print the first engine that's on and consumes power
-            if( is_engine_on( vp ) && !is_perpetual_type( vp ) && !is_engine_type( vp, fuel_type_muscle ) ) {
-                print_fuel_indicator( here, win, p, vp.fuel_current(), verbose, desc );
+            if( veh.is_engine_on( vp ) && !veh.is_perpetual_type( vp ) &&
+                !veh.is_engine_type( vp, fuel_type_muscle ) ) {
+                print_fuel_indicator( veh, here, win, p, vp.fuel_current(), verbose, desc );
                 return;
             }
         }
         // or print the first fuel if no engines
-        print_fuel_indicator( here, win, p, fuels.front(), verbose, desc );
+        print_fuel_indicator( veh, here, win, p, fuels.front(), verbose, desc );
         return;
     }
 
@@ -414,7 +418,8 @@ void vehicle::print_fuel_indicators( map &here, const catacurses::window &win, c
 
     for( int i = start_index; i < max_size; i++ ) {
         const itype_id &f = fuels[i];
-        print_fuel_indicator( here, win, p + point( 0, yofs ), f, fuel_used_last_turn, verbose, desc );
+        print_fuel_indicator( veh, here, win, p + point( 0, yofs ), f, veh.fuel_used_last_turn, verbose,
+                              desc );
         yofs++;
     }
 
@@ -518,22 +523,24 @@ std::string vehicle::print_fuel_indicator( map &here, const itype_id &fuel_type,
  * @param desc true if the name of the fuel should be at the end
  * @param fuel_usages map of fuel types to consumption for verbose
  */
-void vehicle::print_fuel_indicator( map &here, const catacurses::window &win, const point &p,
-                                    const itype_id &fuel_type, bool verbose, bool desc )
+void vehicle_ui::print_fuel_indicator( vehicle &veh, map &here, const catacurses::window &win,
+                                       const point &p,
+                                       const itype_id &fuel_type, bool verbose, bool desc )
 {
     std::map<itype_id, units::energy> fuel_usages;
-    print_fuel_indicator( here, win, p, fuel_type, fuel_usages, verbose, desc );
+    print_fuel_indicator( veh, here, win, p, fuel_type, fuel_usages, verbose, desc );
 }
 
-void vehicle::print_fuel_indicator( map &here, const catacurses::window &win, const point &p,
-                                    const itype_id &fuel_type,
-                                    std::map<itype_id, units::energy> fuel_usages,
-                                    bool verbose, bool desc )
+void vehicle_ui::print_fuel_indicator( vehicle &veh, map &here, const catacurses::window &win,
+                                       const point &p,
+                                       const itype_id &fuel_type,
+                                       std::map<itype_id, units::energy> fuel_usages,
+                                       bool verbose, bool desc )
 {
     static constexpr std::array<char, 5> fsyms = { 'E', '\\', '|', '/', 'F' };
     nc_color col_indf1 = c_light_gray;
-    int cap = fuel_capacity( here, fuel_type );
-    int f_left = fuel_left( here, fuel_type );
+    int cap = veh.fuel_capacity( here, fuel_type );
+    int f_left = veh.fuel_left( here, fuel_type );
     nc_color f_color = item::find_type( fuel_type )->color;
     // NOLINTNEXTLINE(cata-text-style): not an ellipsis
     mvwprintz( win, p, col_indf1, "E...F" );
@@ -557,12 +564,12 @@ void vehicle::print_fuel_indicator( map &here, const catacurses::window &win, co
         int rate = 0;
         std::string units;
         if( fuel_data != fuel_usages.end() ) {
-            rate = consumption_per_hour( fuel_type, fuel_data->second );
+            rate = veh.consumption_per_hour( fuel_type, fuel_data->second );
             units = _( "mL" );
         }
         if( fuel_type == itype_battery ) {
-            rate += power_to_energy_bat( net_battery_charge_rate( here,/* include_reactors = */ true ),
-                                         1_hours );
+            rate += veh.power_to_energy_bat( veh.net_battery_charge_rate( here,/* include_reactors = */ true ),
+                                             1_hours );
             units = _( "kJ" );
         }
         if( rate != 0 && cap != 0 ) {
@@ -599,21 +606,21 @@ void vehicle::print_fuel_indicator( map &here, const catacurses::window &win, co
     }
 }
 
-void vehicle::print_speed_gauge( map &here, const catacurses::window &win, const point &p,
-                                 int spacing ) const
+void vehicle_ui::print_speed_gauge( const vehicle &veh, map &here, const catacurses::window &win,
+                                    const point &p, int spacing )
 {
     if( spacing < 0 ) {
         spacing = 0;
     }
 
     // Color is based on how much vehicle is straining beyond its safe velocity
-    const float strain = this->strain( here );
+    const float strain = veh.strain( here );
     nc_color col_vel = strain <= 0 ? c_light_blue :
                        ( strain <= 0.2 ? c_yellow :
                          ( strain <= 0.4 ? c_light_red : c_red ) );
     // Get cruising (target) velocity, and current (actual) velocity
-    const double t_speed = convert_velocity( cruise_velocity, VU_VEHICLE );
-    const double c_speed = convert_velocity( velocity, VU_VEHICLE );
+    const double t_speed = convert_velocity( veh.cruise_velocity, VU_VEHICLE );
+    const double c_speed = convert_velocity( veh.velocity, VU_VEHICLE );
     auto ndigits = []( double value ) {
         return ( value < 0 ? 1 : 0 ) +
                ( value == 0 ? 1 :

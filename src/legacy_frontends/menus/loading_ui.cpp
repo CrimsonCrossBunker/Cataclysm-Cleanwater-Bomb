@@ -5,6 +5,7 @@
 #include "loading_ui_random.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(TILES)

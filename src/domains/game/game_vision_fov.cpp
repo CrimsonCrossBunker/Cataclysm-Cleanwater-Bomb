@@ -310,9 +310,9 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
         if( visibility == visibility_type::CLEAR ) {
             const Creature *const creature = get_creature_tracker().creature_at( lp, true );
             if( creature != nullptr && u.sees( here, *creature ) ) {
-                creature->draw( w_terrain, view_center, true );
+                ccb::legacy_frontends::menus::draw_terrain_creature( *this, *creature, view_center, true );
             } else {
-                here.drawsq( w_terrain, lp, drawsq_params().highlight( true ).center( view_center ) );
+                ccb::legacy_frontends::menus::draw_terrain_highlight_tile( *this, here, lp, view_center );
             }
         } else {
             std::string visibility_indicator;
@@ -341,7 +341,8 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
             }
 
             const tripoint_rel_ms screen_pos = point_rel_ms( POSX, POSY ) + lp - view_center;
-            mvwputch( w_terrain, screen_pos.raw().xy(), visibility_indicator_color, visibility_indicator );
+            ccb::legacy_frontends::menus::draw_terrain_putch(
+                *this, screen_pos.raw().xy(), visibility_indicator_color, visibility_indicator );
         }
     }
 }
@@ -372,8 +373,8 @@ void game::display_scent()
         }
         div = *chosen_div;
         shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
-            ccb::legacy_frontends::menus::draw_scent_map(
-                scent, w_terrain, div * 2, u.pos_bub() + u.view_offset );
+            ccb::legacy_frontends::menus::draw_scent_map_on_terrain(
+                *this, scent, div * 2, u.pos_bub() + u.view_offset );
         } );
         g->add_draw_callback( scent_cb );
 

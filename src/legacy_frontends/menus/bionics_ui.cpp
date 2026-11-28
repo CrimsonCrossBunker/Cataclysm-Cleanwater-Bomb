@@ -33,6 +33,7 @@
 #include "map.h"
 #include "options.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "pimpl.h"
 #include "point.h"
 #include "string_formatter.h"

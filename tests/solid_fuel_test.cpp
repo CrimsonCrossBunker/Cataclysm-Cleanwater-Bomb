@@ -7,6 +7,7 @@
 #if defined(TILES)
     #include "cursesdef.h"
     #include "legacy_frontends/curses/cursesport.h"
+    #include "legacy_frontends/menus/vehicle_ui.h"
 #endif
 
 #include "cata_catch.h"
@@ -76,7 +77,7 @@ TEST_CASE( "solid_fuel_bunker_part_details_show_actual_volume", "[vehicle][fuel]
 
     const catacurses::window win = catacurses::newwin( 4, 80, point::zero );
     REQUIRE( static_cast<bool>( win ) );
-    veh->print_part_list( win, 0, 4, 80, bunker, -1, true );
+    vehicle_ui::print_part_list( *veh, win, 0, 4, 80, bunker, -1, true );
     const cata_cursesport::WINDOW *buffer = win.get<cata_cursesport::WINDOW>();
     std::string rendered;
     for( const cata_cursesport::curseline &line : buffer->line ) {

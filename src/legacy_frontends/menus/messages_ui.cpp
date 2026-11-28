@@ -18,6 +18,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "messages.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/panels.h"
 #include "point.h"
 #include "legacy_frontends/menus/popup.h"
@@ -520,6 +521,30 @@ void draw_messages_window_ui(
             }
         }
     }
+}
+
+void display_messages_in_window(
+    const catacurses::window &ipk_target, const int left, const int top,
+    const int right, const int bottom )
+{
+    bool log_from_top = false;
+    const std::vector<Messages::display_message_snapshot> raw_entries =
+        Messages::take_display_messages_snapshot( log_from_top );
+    if( raw_entries.empty() ) {
+        return;
+    }
+    std::vector<gameplay_message_entry> entries;
+    entries.reserve( raw_entries.size() );
+    for( const Messages::display_message_snapshot &src : raw_entries ) {
+        gameplay_message_entry entry;
+        entry.text_with_count = src.text_with_count;
+        entry.color = src.color;
+        entry.is_recent = src.is_recent;
+        entry.in_cooldown = src.in_cooldown;
+        entries.push_back( std::move( entry ) );
+    }
+    draw_messages_window_ui(
+        ipk_target, left, top, right, bottom, entries, log_from_top );
 }
 
 } // namespace ccb::legacy_frontends::menus

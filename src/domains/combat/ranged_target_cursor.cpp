@@ -42,6 +42,7 @@
 #include "color.h"
 #include "creature.h"
 #include "legacy_frontends/menus/combat_prompts.h"
+#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
@@ -136,7 +137,8 @@ bool target_ui::handle_cursor_movement( const std::string &action, bool &skip_re
         // Shift view/cursor with directional keys
         shift_view_or_cursor( delta.value() );
     } else if( action == "SELECT" &&
-               ( mouse_pos = ctxt.get_coordinates( g->w_terrain, g->ter_view_p.raw().xy() ) ) ) {
+               ( mouse_pos = ccb::legacy_frontends::menus::get_terrain_mouse_coordinates(
+                                 *g, ctxt, g->ter_view_p.raw().xy() ) ) ) {
         // Set pos by clicking with mouse
         mouse_pos->z() = you->posz() + you->view_offset.z();
         set_cursor_pos( *mouse_pos );

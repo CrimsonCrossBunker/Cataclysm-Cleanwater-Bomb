@@ -62,14 +62,11 @@ namespace vision_preparation
 class frame;
 } // namespace vision_preparation
 
-namespace catacurses
-{
-class window;
-} // namespace catacurses
 namespace cata::lua_platform
 {
 class script_mapgen_context;
 } // namespace cata::lua_platform
+struct map_draw_ui;
 class Character;
 class Creature;
 class avatar;
@@ -358,6 +355,7 @@ class map
         friend class cata::lua_platform::script_mapgen_context;
         friend class teleport;
         friend class editmap_ui;
+        friend struct map_draw_ui;
         friend std::list<item> map_cursor::remove_items_with( const std::function<bool( const item & )> &,
                 int );
 
@@ -525,18 +523,6 @@ class map
          * @param center The coordinate of the center of the viewport, this can
          *               be different from the player coordinate.
          */
-        void draw( const catacurses::window &w, const tripoint_bub_ms &center );
-
-        /**
-         * Draw the map tile at the given coordinate. Called by `map::draw()`.
-         *
-         * @param w The window we are drawing in
-         * @param p The tile on this map to draw.
-         * @param params Draw parameters.
-         */
-        void drawsq( const catacurses::window &w, const tripoint_bub_ms &p,
-                     const drawsq_params &params ) const;
-
         /**
          * Add currently loaded submaps (in @ref grid) to the @ref mapbuffer.
          * They will than be stored by that class and can be loaded from that class.
@@ -2291,18 +2277,6 @@ class map
                                   const furn_t &furniture, const ter_t &terrain,
                                   bool allow_floor, const vehicle *veh, int part ) const;
 
-        /**
-         * Internal version of the drawsq. Keeps a cached maptile for less re-getting.
-         * Returns false if it has drawn all it should, true if `draw_from_above` should be called after.
-         */
-        bool draw_maptile( const catacurses::window &w, const tripoint_bub_ms &p,
-                           const const_maptile &tile, const drawsq_params &params ) const;
-        /**
-         * Draws the tile as seen from above.
-         */
-        void draw_from_above( const catacurses::window &w, const tripoint_bub_ms &p,
-                              const const_maptile &tile, const drawsq_params &params ) const;
-
         int determine_wall_corner( const tripoint_bub_ms &p ) const;
         // apply a circular light pattern immediately, however it's best to use...
         void apply_light_source( const tripoint_bub_ms &p, float luminance );
@@ -2618,6 +2592,7 @@ bool generate_uniform_omt( const tripoint_abs_sm &p, const oter_id &terrain_type
 class tinymap : private map
 {
         friend class editmap_ui;
+        friend struct map_draw_ui;
     protected:
         tinymap( int mapsize, bool zlev ) : map( mapsize, zlev ) {};
 

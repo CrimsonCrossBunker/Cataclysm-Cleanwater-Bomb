@@ -48,6 +48,7 @@
 #include "mtype.h"
 #include "mutation.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"

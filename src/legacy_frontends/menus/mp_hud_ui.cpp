@@ -27,6 +27,7 @@
 #include "mp_world_session.h"
 #include "npc.h"
 #include "output.h"
+#include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/panels.h"
 #include "player_activity.h"
 #include "point.h"

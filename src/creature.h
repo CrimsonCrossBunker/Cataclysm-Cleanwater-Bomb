@@ -60,10 +60,7 @@ namespace enchant_vals
 enum class mod : int;
 }  // namespace enchant_vals
 
-namespace catacurses
-{
-class window;
-}  // namespace catacurses
+struct creature_ui;
 struct dealt_projectile_attack;
 struct field_immunity_data;
 struct pathfinding_settings;
@@ -256,6 +253,7 @@ using terminating_effect = struct terminating_effect_t {
 
 class Creature : public viewer
 {
+        friend struct creature_ui;
     public:
         ~Creature() override;
 
@@ -684,9 +682,9 @@ class Creature : public viewer
         bool has_effect_with_flag( const flag_id &flag, const bodypart_id &bp ) const;
         bool has_effect_with_flag( const flag_id &flag ) const;
         std::vector<std::reference_wrapper<const effect>> get_effects_with_flag(
-                    const flag_id &flag ) const;
+            const flag_id &flag ) const;
         std::vector<std::reference_wrapper<const effect>> get_effects_from_bp(
-                    const bodypart_id &bp ) const;
+            const bodypart_id &bp ) const;
         std::vector<std::reference_wrapper<const effect>> get_effects() const;
 
         /** Return the effect that matches the given arguments exactly. */
@@ -992,20 +990,6 @@ class Creature : public viewer
         virtual std::function<bool( const tripoint_bub_ms & )> get_path_avoid() const = 0;
 
         bool underwater;
-        void draw( const catacurses::window &w, const point_bub_ms &origin, bool inverted ) const;
-        void draw( const catacurses::window &w, const tripoint_bub_ms &origin, bool inverted ) const;
-        /**
-         * Write information about this creature.
-         * @param w the window to print the text into.
-         * @param vStart vertical start to print, that means the first line to print.
-         * @param vLines number of lines to print at most (printing less is fine).
-         * @param column horizontal start to print (column), horizontal end is
-         * one character before the right border of the window (to keep the border).
-         * @return The line just behind the last printed line, that means multiple calls
-         * to this can be stacked, the return value is acceptable as vStart for the next
-         * call without creating empty lines or overwriting lines.
-         */
-        virtual int print_info( const catacurses::window &w, int vStart, int vLines, int column ) const = 0;
 
         // Message related stuff
         // These functions print to the sidebar message log. Unlike add_msg which prints messages
@@ -1060,7 +1044,7 @@ class Creature : public viewer
                 return;
             }
             return add_msg_if_player( params, string_format( msg.translated(),
-                                      std::forward<Args>( args )... ) );
+                    std::forward<Args>( args )... ) );
         }
 
         virtual void add_msg_if_npc( const std::string &/*msg*/ ) const {}
